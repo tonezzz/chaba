@@ -1,0 +1,152 @@
+id: edge-exhaust-candlestick-screen
+title: 'Edge-exhaustion: candlestick-pattern family screen (tooling exists, no verdict yet)'
+column: done
+updated: 2026-12-24 04:23
+brief: scripts/candle-backtest.py was promoted to repo tooling (OPS-2096) but no strategy verdict exists - candlestick
+  patterns are an untested family in the registry. Cheap screen on daily + 1h SET data before deciding whether it
+  deserves a registry slot.
+priority: low
+program: edge-exhaust-program
+tags:
+- trading
+- set
+- research
+- screen
+spec: 'Repo: chaba + tony-dell data. Tooling: scripts/candle-backtest.py + tests (card candlestick-backtester-tooling
+  OPS-2096). TASKS: (1) Inventory which patterns the tool supports and its cost/fill conventions - confirm it uses
+  the registry 0.15%/side model and next-open or close fills consistent with other evals. (2) Screen on SET PIT
+  daily data (set_pit_stocks, members_on-gated universe where applicable) AND the set_intraday 1h archive for the
+  top liquid names: per-pattern forward returns at h=1d/5d/20d, day-level stats (cross-correlation aware), IS/OOS
+  split-half, BH-FDR across the pattern x horizon grid. (3) Only patterns surviving FDR + net-of-cost positive get
+  a second look; everything else joins the documented negative-results pile. (4) If any survive: registry entry
+  as candidate + paper-book proposal, NOT direct promotion. (5) Write docs/reports/edge-exhaust/candlestick-screen-<date>.md;
+  comment on card. This is a screen, not a deep eval - timebox it.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691215-170211-repo-chaba-tony-dell-data-tool
+  sweep:
+    stale_running: 2026-12-15 17:21
+  result: 'exit=0 sks/25691215-170211-repo-chaba-tony-dell-data-tool/transcript.json | devin-task-25691215-170211-repo-chaba-tony-dell-data-tool.service:
+    Consumed 7min 4.998s CPU time over 17min 24.882s wall clock time, 1.2G memory peak, 1G memory swap peak.'
+  verified: true
+ref: MED-2551
+comms:
+- at: 2026-12-15 14:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 14:46
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 14:51
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-15 15:50
+  from: devin
+  text: 'RESULTS (in-session exec; artifact ~/set-eval/paper/candle_screen_2026-12-15.json). Screened 287 PIT-member-gated
+    symbols x 14 patterns x horizons {1,5,20}d = 42 cells, 142,648 raw signals, 0.15%/side cost, IS/OOS split-half
+    + BH-FDR q=0.05.
+
+
+    IMPORTANT CAVEAT: signals overlap heavily across symbols/days (shooting_star n=19k) so Welch t-stats are cross-correlation
+    INFLATED — treat p-values as optimistic; the IS/OOS sign-consistency requirement is the real filter.
+
+
+    8 cells ''survive'' but they are O'
+- at: 2026-12-15 16:51
+  from: devin
+  text: 'FOLLOW-UP: re-screened with clustered_edge (daily collapse + Newey-West h-1, commit 4982bddcc55) — the
+    honest-inference version. Artifact ~/set-eval/paper/candle_screen_clustered_2026-12-15.json.
+
+
+    RESULT: v1 edges shrank ~50-75% under daily collapse (e.g. shooting_star h5 +0.39%->+0.15%, h20 falls below
+    cost threshold). Only ONE of 42 cells clears the 0.3% cost bar: evening_star h20 edge +1.04%/t=1.99/p=0.047
+    — and with 42 cells tested, ~2 false positives at p<0.05 are expected; it does NOT surv'
+- at: 2026-12-15 17:01
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 17:02
+  from: chaba
+  text: started devin-task-25691215-170211-repo-chaba-tony-dell-data-tool on tony-dell (dispatch executor=devin)
+- at: 2026-12-15 17:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [candlestick-backtester-tooling] done: scripts/candle-backtest.py + tests/test_c;
+    Write-door audits must trace the tool''s HTTP client, not just the registry backe; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer injected 8 lesson(s): i; Probing via `litellm-chaba.env` `LITELLM_KEY` works directly against `http://100;
+    SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; When two dispatches backfill
+    the same registry rows under dif'
+- at: 2026-12-15 17:06
+  from: devin
+  text: 'dispatch 17:02 picked up where 16:51 comms left off: daily PIT leg already screened (v1 Welch + v2 clustered_edge
+    artifacts in ~/set-eval/paper/). Gap found: the set_intraday 1h leg was never run, and no report file exists.
+    Running consolidated candle_screen.py (experiments/trading-strategy-eval/) covering both legs with clustered
+    inference + IS/OOS + BH-FDR; daily leg in progress.'
+- at: 2026-12-15 17:18
+  from: devin
+  text: 'DONE — verdict: family screened-negative, no registry candidate. Closed the gap left by the 16:51 comms:
+    ran the missing set_intraday 1h leg (top-30 liquid, ~2y) and consolidated both legs into experiments/trading-strategy-eval/candle_screen.py
+    with clustered_edge inference + IS/OOS split-half + BH-FDR (the v2 run lacked IS/OOS; daily numbers reproduce
+    exactly).
+
+
+    RESULT: 0/78 cells direction-consistent after FDR+cost+inspection. All 8 mechanical survivors (2 daily: shooting_star|h5,
+    three_black_'
+- at: 2026-12-15 17:21
+  from: chaba
+  text: 'merge-sweep: devin-task-25691215-170211-repo-chaba-tony-dell-data-tool no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-15 17:22
+  from: tony-dell
+  text: 'finished (ok): exit=0 sks/25691215-170211-repo-chaba-tony-dell-data-tool/transcript.json | devin-task-25691215-170211-repo-chaba-tony-d'
+- at: 2026-12-15 17:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 17:22
+  from: chaba
+  text: pushed dispatch/25691215-170211-repo-chaba-tony-dell-data-tool to origin
+- at: 2026-12-15 17:22
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 85.3s)
+- at: 2026-12-15 17:22
+  from: chaba
+  text: auto-merged d3baa071 (dispatch/25691215-170211-repo-chaba-tony-dell-data-tool) → origin/master
+- at: 2026-12-15 17:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-170211-repo-chaba-tony-dell-data-tool,
+    branch dispatch/25691215-170211-repo-chaba-tony-dell-data-tool'
+- at: 2026-12-15 17:24
+  from: chaba
+  text: 'merge-sweep: dispatch/25691215-170211-repo-chaba-tony-dell-data-tool already in origin/master (ancestor
+    re-check after merge failure) — marked verified (exit_code=0; outcome doc dispatch-outcome-25691215-170211-repo-chaba-tony-dell-data-tool.md)
+    — auto-closed'
+- at: 2026-12-15 17:24
+  from: local
+  text: 'pub milestone: card verified: edge-exhaust-candlestick-screen on idc03 — dispatch/25691215-170211-repo-chaba-tony-dell-data-tool
+    already in origin/master (ancestor re-check after merge failure) — dispatch/25691215-170211-repo-chaba-tony-dell-data-tool
+    already in origin/master (ancestor re-check after merge failure) — verified — auto-closed [evt-0a8bc48b6ad70ec4]'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (d3baa07) [2026-12-15T10:24]
+    — maps to MED-2551'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (d3baa07) [2026-12-15T10:23]
+    — maps to MED-2551'
+- at: 2026-12-24 04:23
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-15 17:01
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 17:24
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691215-170211-repo-chaba-tony-dell-data-tool.md

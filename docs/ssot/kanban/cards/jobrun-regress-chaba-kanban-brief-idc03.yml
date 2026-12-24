@@ -1,7 +1,7 @@
 id: jobrun-regress-chaba-kanban-brief-idc03
 title: Job-run regression — chaba-kanban-brief on idc03
-column: review
-updated: 2026-12-23 06:29
+column: done
+updated: 2026-12-23 16:58
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -35,3 +35,69 @@ comms:
 
     - rc-streak: 27 consecutive failing runs (latest rc=None, result=timeout, ts=2026-12-23T06:18:58+07:00)'
   req: jrd-jobrun-regress-chaba-kanban-brief-idc03-e0
+- at: 2026-12-23 15:24
+  from: devin
+  text: 'ROOT CAUSE: not LLM — the job spends its whole 5m cap re-fetching jobruns from MDDB: ledger is now ~385k
+    docs, each fetch truncates at max_pages=8x1000 (~45s), loops ~5x until the unit kills it. Options: (a) tighten
+    the fetch window the script queries, (b) raise JOBRUNS_MAX_PAGES, (c) archive/rotate old job-runs docs out of
+    the live collection (384k docs is the deeper smell — every pager + MCP list pays that cost). Related: litellm
+    :4000 also DOWN on idc03 (connection refused) — separate failure'
+- at: 2026-12-23 15:25
+  from: devin
+  text: 'CORRECTION on the litellm note: :4000 is UP on idc03''s tailnet IP (watchdog probes 100.102.134.91:4000
+    every 5m, latest 200 at 15:20) — it just doesn''t bind loopback, so my 127.0.0.1 curl was a bad probe. The env
+    vars are fine; the timeout is purely the jobruns-ledger fetch loop (385k docs, 8x1000-page cap). If the LLM
+    leg also proves slow it''s secondary — fix the fetch first.'
+- at: 2026-12-23 15:34
+  from: devin
+  text: 'FIX pushed 97e09fb: jobruns.fetch_runs now pushes job_id+host into the MetaFilter server-side — check_job_green
+    went from ~8 whole-window pages (385k docs in the 45d window, ~45s/fetch, looping until the 5m kill) to 1 page
+    (668 docs, 0.7s verified live). idc03 picks it up on next repo-sync; the streak should die on the next tick.
+    The 385k-window number also maps the ledger: 716k docs total = ~330k pre-meta-ts residue (permanent, unmatched
+    by the 21d sweep) + ~8.6k/day inflow. Residue is purgeabl'
+- at: 2026-12-23 15:34
+  from: devin
+  text: 'raised request job-runs-ledger-is-716k-docs-330k-perman-684757: job-runs ledger is 716k docs: ~330k permanent
+    no-ts residue (sweep can''t match) + inflow ~8.6k/day. Purge residue? Mecha'
+- at: 2026-12-23 15:41
+  from: tony
+  text: 'answered job-runs-ledger-is-716k-docs-330k-perman-684757: purge — one-off script purges the 330k no-ts
+    docs — shrinks every unfiltered scan + meta-index cost'
+- at: 2026-12-23 15:41
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-23 15:46
+  from: chaba
+  text: 'answer-sweep: ''purge — one-off script purges the 330k no-ts docs — shrinks '' resolves job-runs-ledger-is-716k-docs-330k-perman-684757
+    — no board action (option ''purge'' action=none)'
+- at: 2026-12-23 16:58
+  from: devin
+  text: 'PURGE RUNNING (Tony-approved): deleteWhere chain on {ts:{exists:false}} via /tmp/jr_purge.py on idc03,
+    PID 1641898. First call already drained 1000 (330,423 -> 329,423 matched). ~330 calls at ~2.6-11s each, est
+    <1h. Log: /tmp/jr_purge.log on idc03. Deletes are per-doc commits — safe to re-run/interrupt.'
+requests:
+- id: job-runs-ledger-is-716k-docs-330k-perman-684757
+  ask: 'job-runs ledger is 716k docs: ~330k permanent no-ts residue (sweep can''t match) + inflow ~8.6k/day. Purge
+    residue? Mechanism verified: /v1/search filter {ts:{exists:false}} isolates exactly 330,423 docs; drain via
+    export + delete-batch chunks (the prune-old-docs bulk path, ~500doc/1s, ~1-2h one-off). All residue is >30d
+    old — past every consumer window. Irreversible but bounded.'
+  status: answered
+  at: 2026-12-23 15:34
+  from: devin
+  options:
+  - id: purge
+    label: one-off script purges the 330k no-ts docs — shrinks every unfiltered scan + meta-index cost
+    action: none
+  - id: leave
+    label: bounded residue — costs are only per-scan; the fetch fix removes the urgent one
+    action: none
+  answer: purge — one-off script purges the 330k no-ts docs — shrinks every unfiltered scan + meta-index cost
+  executed: 2026-12-23 none
+verified: 'auto 2026-12-23T10:45+00:00'
+auto_close:
+  by: kanban-act
+  at: '2026-12-23T10:45+00:00'
+  note: >-
+    auto-closed by kanban-act: all auto_done_when checks passed
+  checks:
+    - 'job_green:chaba-kanban-brief@idc03 -> pass'

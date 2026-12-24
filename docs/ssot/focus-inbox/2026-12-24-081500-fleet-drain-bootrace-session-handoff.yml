@@ -1,0 +1,50 @@
+id: handoff-fleet-drain-bootrace-20261224
+title: Fleet drain + boot-race session handoff — drain in flight, all else done
+type: handoff
+status: draft
+tags: [handoff]
+at: "2026-12-24T08:15:00Z"
+objective: >-
+  Fleet review-column sweep + mddb drain work: host-logs inflow quartet,
+  job-runs residue purge, host-logs expired backlog drain, boot-race
+  verifies, chronic-failure batch.
+as_of: "2026-12-24 ~15:15 ICT"
+current_state: in progress (one autonomous drain remains; everything else done)
+canonical_refs:
+  - docs/ssot/ssot.learning.fleet-drain-and-bootrace-2026-12-24.yml (session lessons)
+  - card host-logs-inflow-3x-estimate-100k-day-pr-845311 (drain status comms)
+  - card prune-old-docs-timer-cap-vs-backlog (closed — keep 3h)
+  - docs/kb/host-reboot-verification.md (procedure followed)
+staged_or_live_state:
+  - >-
+    idc03 host-logs drain RUNNING: prune-old-docs.py --only host-logs
+    --budget-seconds 0, PID 841209 (relaunched post tailscale-verify),
+    log /tmp/hl_purge.log (buffered — progress prints at collection end).
+    ~60k deleted of ~390-414k expired at last batch line. Verified healthy
+    at +2.5h: export phase is server-side CPU-bound (mddb-ops ~85% CPU,
+    rchar flat is normal — not hung). Idempotent — kill/restart safe.
+    When done: verify ts lt now-3d count ~0 via :11026 /v1/search,
+    then next mddb compaction reclaims freelist.
+open_asks_decisions:
+  - item: kk-mac AE disk-cache cap (KK's call — physical AE prefs setting, else it regrows ~47G/wk)
+    sink: card disk-auto-kk-mac-System-Volumes-Data (comms)
+  - item: ollama-tailnet-fwd.socket on dell is a hand-unit w/ new FreeBind drop-in — codify into whichever generator owns the tailnet-fwd family
+    sink: card tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g (comms)
+  - item: pytest-suite 40 fails on omen — next clean run post-sync decides real-vs-mid-sync-stale
+    sink: self-verifying tick; escalate to card if still red
+  - item: picks-tracker first run 21:03 ICT on tony-dell (user-added job, landed upstream)
+    sink: self-verifying tick
+next_action: >-
+  Let the idc03 drain finish; verify expired count ~0; then nothing —
+  review column is down to real-work cards.
+where_filed:
+  - drain runbook/status -> card host-logs-inflow-3x-estimate-100k-day-pr-845311 comms
+  - lessons -> docs/ssot/ssot.learning.fleet-drain-and-bootrace-2026-12-24.yml
+  - prune cap decision -> card SYS-3189 (done)
+  - kk-mac leftovers -> card disk-auto-kk-mac comms
+  - all card outcomes -> per-card comms lines (posted)
+notes: >-
+  state labels: canonical(served) for all pushed commits; live runtime
+  for the idc03 drain process (dies with host; /tmp logs are ephemeral —
+  recreate command is in the card comment if lost). Fleet session counted
+  ~15 review cards resolved, 7 commits pushed.

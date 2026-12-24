@@ -1,0 +1,123 @@
+id: board-api-claim-enforcement-gaps-hold-or-6ec80f
+title: board-api claim enforcement gaps — hold orphans live sessions, /claim skips blocked_by/labels/column scope
+column: done
+updated: 2026-12-24 04:23
+tags:
+- dispatch
+- board-api
+- bugfix
+- claim-path
+spec: 'Audit 2026-12-15 (dispatch pipeline review). Both in scripts/board/board-api.py:
+
+
+  S3 do=hold on a RUNNING card (~L2024-2031): sets status=idle + column=backlog with no status check. The devin-task
+  unit keeps running but load_dispatch_cards only loads queued|starting|running|held|failed -> unit becomes invisible
+  to finish_one forever; do_finish refuses (status!=running); session finishes into a worktree nobody closes out.
+  Completely silent. Fix: refuse hold while status==running (or record hold flag the finish path honors).
+
+
+  S6 do_claim (~L2296-2441) doesn''t enforce what kanban-dispatch''s local loop enforces (L1714-1816): blocked_by,
+  action.labels vs claiming host, target_host, column scope. A buggy/stale runner claims a blocked/unsatisfiable
+  card first-wins and locks out honest hosts. Fix: replicate _blocker_released + unsatisfiable_reasons + column
+  in (backlog,doing) checks in do_claim.
+
+
+  Acceptance: hold on running card returns error + comms note; do_claim refuses blocked_by-unsatisfied and wrong-host
+  claims with reason; tests for both.'
+ref: OPS-2614
+comms:
+- at: 2026-12-15 20:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 20:18
+  from: devin
+  text: dispatch after OPS-2612 lands — both edit board-api.py
+- at: 2026-12-16 10:03
+  from: chaba
+  text: classified as devin (kw:pipeline conf 1.00)
+- at: 2026-12-16 10:03
+  from: tony
+  text: queued for processing
+- at: 2026-12-16 10:04
+  from: tony-dell
+  text: claimed
+- at: 2026-12-16 10:04
+  from: chaba
+  text: started devin-task-25691216-100443-audit-2026-12-15-dispatch-pipe on tony-dell (dispatch)
+- at: 2026-12-16 10:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-polish-run] stalled-claim reaper: moved doing/running -> backlog/failed
+    ; [llm-speculative-decode-bench] stalled-claim reaper: moved doing/running -> back; [ylg-gold-wallet-sell-spread-measure]
+    stalled-claim reaper: moved doing/running ; A dispatch that finishes its edits but dies before reconcile can
+    leave the work ; Every dead-claim path uses one rule: under the cap -> status=queued + column=bac; [trl-schema-and-registry]
+    primer injected 8 lesson(s): `lane_'
+- at: 2026-12-16 10:11
+  from: devin
+  text: dispatch started — audited board-api.py do_action(hold)/do_claim vs kanban-dispatch+runner-agent gates;
+    also found _blocker_released was deleted entirely by the S10 dedup (060c372) — kanban-dispatch would NameError
+    on any blocked_by card; restoring it via shared dr.blocker_released
+- at: 2026-12-16 10:40
+  from: devin
+  text: S3+S6 implemented + tested. hold refuses on live claims (running/starting/claimed) with comms note; do_claim
+    now enforces column scope (backlog/doing), runner/target_host pins, action.labels+types vs declared fleet, blocked_by
+    release, and dr.unsatisfiable_reasons. Also restored _blocker_released in kanban-dispatch (S10 dedup left a
+    live NameError) as a thin wrapper over new shared dr.blocker_released. New tests/board/test_board_api_claim_gates.py
+    (25 tests); fixed stale S9 push_capable_locked +
+- at: 2026-12-16 10:45
+  from: devin
+  text: 'Done — committed on dispatch branch (ce6dadb + b9db25c outcome doc). S3: do=hold refuses on running/starting/claimed
+    with comms note. S6: do_claim now enforces column scope, runner/target_host pins, labels+types vs declared fleet,
+    blocked_by release, unsatisfiable_reasons. Bonus fix: restored _blocker_released in kanban-dispatch (S10 dedup
+    left live NameError) via new shared dr.blocker_released. Tests: new test_board_api_claim_gates.py (25 pass);
+    repaired stale S9 push_capable_locked + live /dev'
+- at: 2026-12-16 10:48
+  from: chaba
+  text: 'merge-sweep: devin-task-25691216-100443-audit-2026-12-15-dispatch-pipe no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-16 10:48
+  from: chaba
+  text: 'merge-sweep: merged 9a81568d (dispatch/25691216-100443-audit-2026-12-15-dispatch-pipe from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691216-100443-audit-2026-12-15-dispatch-pipe.md)
+    — auto-closed'
+- at: 2026-12-16 10:48
+  from: local
+  text: 'pub milestone: card verified: board-api-claim-enforcement-gaps-hold-or-6ec80f on idc03 — merged 9a81568d
+    (dispatch/25691216-100443-audit-2026-12-15-dispatch-pipe from tony-dell) -> origin/master — verified — a — merged
+    9a81568d (dispatch/25691216-100443-audit-2026-12-15-dispatch-pipe from tony-dell) -> origin/master — verified
+    — auto-closed [evt-61f40a2580dda52a]'
+- at: 2026-12-16 10:48
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691216-100443-audit-2026-12-15-dispatch-pipe,
+    branch dispatch/25691216-100443-audit-2026-12-15-dispatch-pipe on tony-dell'
+- at: 2026-12-16 10:51
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-16 10:51
+  from: chaba
+  text: pushed dispatch/25691216-100443-audit-2026-12-15-dispatch-pipe to origin
+- at: 2026-12-16 10:51
+  from: chaba
+  text: dispatch/25691216-100443-audit-2026-12-15-dispatch-pipe already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-24 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797390232
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691216-100443-audit-2026-12-15-dispatch-pipe
+  sweep:
+    stale_running: 2026-12-16 10:48
+  verified: true
+claim:
+  since: 2026-12-16 10:04
+auto_close:
+  by: merge-sweep
+  at: 2026-12-16 10:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691216-100443-audit-2026-12-15-dispatch-pipe.md

@@ -154,8 +154,14 @@ def fetch_us10y(refresh: bool) -> list[tuple[int, float]]:
     if path.exists() and not refresh:
         try:
             blob = json.loads(path.read_text())
-            return [(int(t), float(c)) for t, c in blob["series"]]
-        except (OSError, json.JSONDecodeError, KeyError, TypeError):
+            age = (datetime.now(timezone.utc)
+                   - datetime.fromisoformat(blob["fetched_at"])).days
+            if age <= 30:
+                return [(int(t), float(c)) for t, c in blob["series"]]
+            print(f"us10y cache stale ({age}d) — refetching",
+                  file=sys.stderr)
+        except (OSError, json.JSONDecodeError, KeyError, TypeError,
+                ValueError):
             pass
     now = int(time.time())
     url = ("https://query1.finance.yahoo.com/v8/finance/chart/"

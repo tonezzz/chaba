@@ -1,0 +1,41 @@
+id: repurpose-sda-wd-750g-usb-as-storage-red-a046e7
+title: Repurpose sda (WD 750G USB) as storage + redundant backup
+column: doing
+updated: 2026-12-24 14:17
+brief: 'Tony 2026-12-24: offload sda (WD7500BPVT 698G USB, NTFS EXT_OS 28G + EXT_DATA2 559G media archive) to gdrive,
+  then reuse the disk for storage + redundant backup. gdrive has 3.37TiB free; folder convention gdrive:Disk-Archive/<label>/
+  for this kind of disk (more disks to follow).'
+priority: medium
+program: ops
+tags:
+- ops
+- backup
+- storage
+- tony-dell
+- disks
+note: 'PHASE 1 RUNNING: systemd --user unit disk-offload-wd750g.service on tony-dell runs ~/.local/bin/disk-offload-wd750g.sh
+  -> rclone copy EXT_DATA2 then EXT_OS to gdrive:Disk-Archive/wd-750gb/. Log: ~/logs/disk-offload-wd750g.log. ~365-560G
+  at ~3.6MiB/s uplink, ETA ~1-1.5d. Copy-only; source untouched.
+
+  PHASE 2 (after offload): rclone check/size verify gdrive vs source.
+
+  PHASE 3 (Tony gate - destructive): wipe sda, new partition scheme (proposal: single ext4 ''archive'' or split
+  storage/backup), fsta...'
+help: 'status: systemctl --user status disk-offload-wd750g; tail ~/logs/disk-offload-wd750g.log; verify: rclone
+  check /run/media/tony/EXT_DATA2 gdrive:Disk-Archive/wd-750gb/EXT_DATA2'
+ref: OPS-3210
+comms:
+- at: 2026-12-24 14:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-24 14:17
+  from: chaba
+  text: 'note truncated at 500 chars (316 dropped) — long spec/done-conditions text belongs in spec:'
+- at: 2026-12-24 14:17
+  from: chaba
+  text: 'schema: program ''ops'' is not in docs/ssot/ssot.programs.yml — register it there or fix the slug (unregistered
+    programs mint phantom sections on program-grouped surfaces)'
+- at: 2026-12-24 14:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares convention)'

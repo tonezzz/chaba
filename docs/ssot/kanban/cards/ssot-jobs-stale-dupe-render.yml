@@ -1,7 +1,7 @@
 id: ssot-jobs-stale-dupe-render
 title: ssot.jobs.yml stale dual-host dupes — mail-* tony_dell copies of idc03-canonical jobs still in manifest
-column: backlog
-updated: 2026-12-19 20:02
+column: done
+updated: 2026-12-23 15:20
 spec: 'Found 2026-12-14 during gold-jump-hazard work: render-jobs.py --host tony_dell emitted units for 14 manifest
   jobs never before rendered/committed; committed as render catch-up (1c49f7a). Several are DUPLICATES: gmail-mail-watch/hotmail-mail-watch/gmail-mail-archive/hotmail-mail-archive/mail-finance-digest
   exist as host:idc03 (canonical, notes say "tony_dell copy removed" per OPS-2274 dedup) AND host:tony_dell entries
@@ -28,4 +28,29 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-23 15:17
+  from: devin
+  text: 'Verified resolved 2026-12-23 (session dig): the 5 named mail-* jobs (gmail-mail-watch, hotmail-mail-watch,
+    gmail-mail-archive, hotmail-mail-archive, mail-finance-digest) exist ONLY as host:idc03 in current ssot.jobs.yml
+    — tony_dell copies already removed. systemd/generated/tony_dell/ has no mail-watch/archive/digest manifests,
+    and tony-dell ~/.config/systemd/user has no such units installed. Remaining tony_dell mail-adjacent units (gmail-bank-fetch,
+    gmail-statement-index, gmail-token-watch, sett'
+- at: 2026-12-23 15:17
+  from: tony
+  text: closed by tony
+- at: 2026-12-23 15:20
+  from: devin
+  text: test
+- at: 2026-12-23 15:20
+  from: devin
+  text: 'Verified on origin/master: all 5 mail jobs (gmail-mail-watch, hotmail-mail-watch, gmail-mail-archive, hotmail-mail-archive,
+    mail-finance-digest) exist exactly once in ssot.jobs.yml, all host:idc03 (OPS-2274 dedup already landed). No
+    tony_dell entries in ssot.jobs.yml, jobs.con01/mn01 catalogs, or systemd/generated/tony_dell/ (only legit gmail-bank/email-sync
+    units remain). jobs-render-drift --repo-only: 0 fail. Resolved as verified-already-clean. (Ignore stray test
+    comment above — API probe.)'
+- at: 2026-12-23 15:20
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-19'
+action:
+  status: done

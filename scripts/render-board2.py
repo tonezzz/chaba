@@ -27,7 +27,7 @@ STATE = REPO / "docs/ssot/kanban/.render-state-board2"
 # /srv/public mount, so each render mirrors them into the app dir where
 # Caddy's file_server exposes them as attachments/<card-id>/<file>
 ATTACH_SRC = REPO / "docs/ssot/kanban/attachments"
-POLL_SECONDS = 10
+POLL_SECONDS = 4
 
 # reuse the data pipeline from render-board.py (same dir, dash filename)
 _spec = importlib.util.spec_from_file_location(
@@ -221,9 +221,10 @@ PAGE = r"""<!doctype html>
     </div>
     <button id="rail-btn" class="zoom-btn" style="width:auto;padding:0 8px;font-size:12px" title="toggle the side panel rail">☰ panels</button>
     <a href="archive.html" class="zoom-btn" style="width:auto;padding:0 8px;font-size:12px;text-decoration:none" title="archived done cards">🗄 archive</a>
+    <button id="music-btn" class="zoom-btn" style="width:auto;padding:0 8px;font-size:12px" title="music library (Navidrome)">🎵 Music</button>
     <div class="ml-auto flex items-center gap-2">
       <span id="ny-pill" class="badge bg-amber-800/70 text-amber-100 px-2 py-0.5 rounded cursor-pointer hidden"></span>
-      <span id="gen" class="text-[10px] text-slate-500"></span>
+      <span id="gen" class="text-[10px] text-slate-500"></span> <span id="fresh" class="text-[10px] text-slate-600" title="data freshness — age of the newest card change this page has merged; tick = cards changed in the last poll"></span>
     </div>
   </nav>
 
@@ -233,6 +234,7 @@ PAGE = r"""<!doctype html>
     <div id="rail-backdrop"></div>
     <div id="rail">
       <div class="dock" id="needs-you"></div>
+      <div class="dock" id="lanes-panel"></div>
     </div>
   </div>
 
@@ -255,6 +257,17 @@ PAGE = r"""<!doctype html>
     </div>
   </div>
 
+  <!-- music overlay: full-screen embed of /apps/music/ (the shared
+       Navidrome client — same app the Chaba PWA iframes). iframe src is
+       lazy-set on first open so the library isn't fetched on board load. -->
+  <div id="mmodal" class="hidden fixed inset-0 z-[80] flex flex-col" style="background:#0b1120">
+    <div class="flex items-center gap-2 px-3 py-2 bg-card border-b border-slate-700 shrink-0">
+      <span class="text-[10px] uppercase tracking-wide text-slate-500">Music</span>
+      <button class="dock-x ml-auto" title="close music (Esc)">✕</button>
+    </div>
+    <iframe title="music" class="flex-1 w-full border-0"></iframe>
+  </div>
+
 <script>
 const API = '/apps/board-api';
 const POLL = __POLL_SECONDS__ * 1000;
@@ -269,6 +282,25 @@ const SLIM_FIELDS = 'id,title,ref,column,priority,updated,brief,note,' +
   'program,lab,review_kind,checks,requests,ask,awaiting_action,' +
   'action,claim,tags,comms';
 let DATA = null, sel = null;
+// delta poll state (board2-slim-poll-activity-visuals, 2026-12-24): the
+// slim projection is still ~1.7MB across ~1200 cards — far too much for a
+// 10s tick. After the first full fetch we poll /cards?since=<max updated>
+// (inclusive lexicographic per board-api) and merge rows by id; a tick
+// with no changes is ~100 bytes and skips the re-render entirely.
+// Periodic full resync covers card deletions/archive moves the delta
+// cannot see.
+let cardMap = null, maxUpdated = '', lastFullSync = 0;
+let lastChangeTs = 0;   // epoch ms of the newest real change merged
+function paintFresh(nChanged) {
+  const el = document.getElementById('fresh');
+  if (!el) return;
+  el.style.color = '';   // clear any error-state tint from a failed tick
+  if (!lastChangeTs) { el.textContent = ''; return; }
+  const sec = Math.max(0, Math.round((Date.now() - lastChangeTs) / 1000));
+  const age = sec < 90 ? sec + 's' : Math.round(sec / 60) + 'm';
+  el.textContent = '· Δ ' + age + (nChanged ? ' · +' + nChanged : '');
+}
+const FULL_RESYNC_MS = 10 * 60 * 1000;
 let q = localStorage.getItem('b2-q') || '';
 let autoOpen = JSON.parse(localStorage.getItem('b2-auto') || '{}');
 // ops-disk group toggle — absent/true = open (surfaced), false = closed
@@ -280,11 +312,11 @@ let density = localStorage.getItem('b2-density') || 'normal';
 // dock-panel collapse state, persisted per panel (b2-panel-collapsed).
 // Defaults: needs-you open (ambient decisions signal) — it is the
 // rail's only dock and fills the height until collapsed.
-const panelCollapsed = {ny: false};
+const panelCollapsed = {ny: false, lanes: false};
 try {
   const pc = JSON.parse(localStorage.getItem('b2-panel-collapsed') || 'null');
   if (pc && typeof pc === 'object') {
-    for (const k of ['ny'])
+    for (const k of ['ny', 'lanes'])
       if (typeof pc[k] === 'boolean') panelCollapsed[k] = pc[k];
   } else if (localStorage.getItem('b2-ny-collapsed') === '1') {
     panelCollapsed.ny = true;   // legacy b2-ny-collapsed migration
@@ -546,7 +578,9 @@ function dockHeadHtml(title, count, collapsed, tip, extra) {
     `<span class="col-tog">${collapsed ? '▸' : '▾'}</span></div>`;
 }
 function dockKey(dock) {
-  return dock.id === 'needs-you' ? 'ny' : 'detail';
+  if (dock.id === 'needs-you') return 'ny';
+  if (dock.id === 'lanes-panel') return 'lanes';
+  return 'detail';
 }
 function toggleDock(dock) {
   const key = dockKey(dock);
@@ -883,7 +917,7 @@ function nyItemKey(it) {
 
 function nyItemHtml(it) {
   const c = it.c;
-  const head = `<button class="ny-card text-xs font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2" data-id="${esc(c.id)}">${esc(c.title || c.id)}</button>` +
+  const head = `<button class="ny-card text-sm font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2" data-id="${esc(c.id)}">${esc(c.title || c.id)}</button>` +
     `<span class="text-[10px] text-slate-500">${esc(c.id)} · ${esc(c.column || 'backlog')}</span>`;
   const btns = actBtnsHtml(c);
   if (it.wait) {
@@ -895,30 +929,30 @@ function nyItemHtml(it) {
       && !['queued', 'running'].includes(a.status || '');
     const act = dispatchable
       ? `<button class="abtn text-xs bg-sky-700 hover:bg-sky-600 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" data-do="queue">▶ queue it</button>`
-      : `<span class="text-[10px] text-slate-500">${w.kind === 'triage' ? 'no action armed — spec one or triage manually' : 'not runner-dispatchable'}</span>`;
+      : `<span class="text-xs text-slate-500">${w.kind === 'triage' ? 'no action armed — spec one or triage manually' : 'not runner-dispatchable'}</span>`;
     return `<div class="border border-sky-700/40 rounded p-2 bg-sky-950/20">` +
       `<div class="flex items-baseline gap-2 flex-wrap">${head}` +
-      `<span class="text-[10px] text-slate-400">owner: ${esc(w.owner)}</span>${act}</div>` +
-      `<div class="text-xs text-sky-200 mt-1">⏸ ${esc(w.reason)}</div>` +
-      `<div class="text-[11px] text-slate-400 mt-0.5">next: ${esc(w.next)}</div></div>`;
+      `<span class="text-xs text-slate-400">owner: ${esc(w.owner)}</span>${act}</div>` +
+      `<div class="text-sm text-sky-200 mt-1">⏸ ${esc(w.reason)}</div>` +
+      `<div class="text-xs text-slate-400 mt-0.5">next: ${esc(w.next)}</div></div>`;
   }
   if (it.staleReview != null)
     return `<div class="border border-violet-700/40 rounded p-2 bg-violet-950/20">` +
       `<div class="flex items-center gap-2 flex-wrap">${head}` +
-      `<span class="text-xs text-violet-200">in review ${it.staleReview}h — no verification entry</span>` +
+      `<span class="text-sm text-violet-200">in review ${it.staleReview}h — no verification entry</span>` +
       `<button class="ny-verify text-xs bg-emerald-800 hover:bg-emerald-700 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" title="post a 'verified' comment — the merge-guard/heuristic then clears this row">✔ verify</button>` +
       `${btns}</div></div>`;
   if (it.staleClaim != null)
     return `<div class="border border-slate-600/60 rounded p-2 bg-slate-800/40">` +
       `<div class="flex items-center gap-2 flex-wrap">${head}` +
-      `<span class="text-xs text-slate-300">claim ${it.staleClaim}h old — reclaimable per doing SLA</span>` +
+      `<span class="text-sm text-slate-300">claim ${it.staleClaim}h old — reclaimable per doing SLA</span>` +
       `${btns}</div></div>`;
   if (it.failed) {
     const res = (c.action || {}).result;
     const st = (c.action || {}).status || 'failed';
     return `<div class="border border-red-700/40 rounded p-2 bg-red-950/20">` +
       `<div class="flex items-center gap-2 flex-wrap">${head}` +
-      `<span class="text-xs text-red-300">dispatch ${esc(st)}</span>` +
+      `<span class="text-sm text-red-300">dispatch ${esc(st)}</span>` +
       `${btns}</div>` +
       (res ? `<div class="text-xs text-slate-400 mt-1">${esc(String(res).slice(0, 160))}</div>` : '') +
       `</div>`;
@@ -927,13 +961,114 @@ function nyItemHtml(it) {
   if (nyFlash[key])
     return `<div class="border border-emerald-700/50 rounded p-2 bg-emerald-950/30">` +
       `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>` +
-      `<div class="text-xs text-emerald-300 mt-1">✓ ${esc(it.ask ? askOf(c).question : it.r.ask)} → ${esc((pendingAns[key] || {}).answer || '')}</div></div>`;
-  const askLine = `<div class="text-xs text-amber-200 mt-1">❓ ${esc(it.ask ? askOf(c).question : it.r.ask)}</div>`;
+      `<div class="text-sm text-emerald-300 mt-1">✓ ${esc(it.ask ? askOf(c).question : it.r.ask)} → ${esc((pendingAns[key] || {}).answer || '')}</div></div>`;
+  const askLine = `<div class="text-sm text-amber-200 mt-1">❓ ${esc(it.ask ? askOf(c).question : it.r.ask)}</div>`;
   const ctrl = it.ask ? askAnswerHtml(c) : reqAnswerHtml(c, it.r);
   return `<div class="border border-amber-700/40 rounded p-2 bg-amber-950/30">` +
     `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>${askLine}${ctrl}` +
     (btns ? `<div class="flex flex-wrap gap-1.5 mt-1.5 ml-4">${btns}</div>` : '') +
     `</div>`;
+}
+
+// lanes panel (board2-lanes-panel-single-pane-for-queue-aa9eed) —
+// read-only one-glance lane state: per-lane queue depth, inflight,
+// brake countdown, devin-lane caps, free_lane->devin leak count.
+// Data: GET /queue + /devin-lane + /brake, all fail-soft, 30s cadence.
+let lanesData = {q: null, dl: null, br: null, err: 0};
+async function pollLanes() {
+  try {
+    const [q, dl, br] = await Promise.all([
+      getApi('/queue'), getApi('/devin-lane'), getApi('/brake')]);
+    lanesData = {q, dl, br, err: 0};
+  } catch (e) { lanesData.err++; }
+  renderLanes();
+}
+function laneOf(c) {
+  const a = c.action || {};
+  return a.lane || (a.executor ? 'free_lane' : 'unassigned');
+}
+function renderLanes() {
+  const el = document.getElementById('lanes-panel');
+  if (!el) return;
+  const collapsed = panelCollapsed.lanes;
+  const cls = 'dock' + (collapsed ? ' collapsed' : '');
+  if (el.className !== cls) el.className = cls;
+  const {q, dl, br} = lanesData;
+  const queued = (q && Array.isArray(q.queued)) ? q.queued : [];
+  // per-lane rows
+  const lanes = {};
+  let leaks = 0;
+  for (const c of queued) {
+    const ln = laneOf(c);
+    lanes[ln] = (lanes[ln] || 0) + 1;
+    const a = c.action || {};
+    if ((a.lane || 'free_lane') === 'free_lane' && a.executor === 'devin') leaks++;
+  }
+  const nowS = Date.now() / 1000;
+  let html = '';
+  // brake banner first — the thing most often missed
+  const brakes = [];
+  if (dl && dl.brake && dl.brake.until && dl.brake.until > nowS)
+    brakes.push({fam: 'devin', until: dl.brake.until, sig: dl.brake.sig || '', by: dl.brake.by || ''});
+  if (br && br.families) for (const [fam, b] of Object.entries(br.families)) {
+    if (b && b.until && b.until > nowS && fam !== 'devin')
+      brakes.push({fam, until: b.until, sig: b.sig || '', by: b.by || ''});
+  }
+  for (const b of brakes) {
+    const mins = Math.max(0, Math.round((b.until - nowS) / 60));
+    html += `<div class="border border-red-700/50 rounded p-2 mb-1.5 bg-red-950/30 text-xs text-red-200">` +
+      `⛔ <b>${esc(b.fam)}</b> brake ${esc(b.sig)} — ${mins}m left${b.by ? ' · by ' + esc(b.by) : ''}</div>`;
+  }
+  // devin lane caps
+  if (dl && dl.ok !== false) {
+    const inflight = dl.inflight || 0;
+    const stats = (dl.stats && dl.stats.today) ? dl.stats.today : null;
+    html += `<div class="text-xs text-slate-300 mb-1">devin lane: cap <b>${dl.cap}</b>` +
+      (dl.effective_cap !== dl.cap ? ` → effective <b class="text-amber-300">${dl.effective_cap}</b>` : '') +
+      ` · inflight <b>${inflight}</b>` +
+      (stats && typeof stats === 'object' && stats.rate_limits ? ` · <span class="text-amber-300">${stats.rate_limits} rate-limits today</span>` : '') +
+      `</div>`;
+  }
+  // inflight lease rows — what is actually running right now
+  const leases = (dl && Array.isArray(dl.leases)) ? dl.leases : [];
+  if (leases.length) {
+    html += '<div class="mt-1">' + leases.map(l => {
+      const cid = l.card || l.key || '';
+      const short = cid.length > 42 ? cid.slice(0, 41) + '…' : cid;
+      return `<div class="text-xs text-sky-200" title="${esc(cid)}">▶ ${esc(short)} <span class="text-slate-500">on ${esc(l.host || '?')}</span></div>`;
+    }).join('') + '</div>';
+  }
+  // per-lane depth rows
+  const names = Object.keys(lanes).sort();
+  if (names.length) {
+    html += '<div class="text-xs text-slate-400">' + names.map(ln =>
+      `${esc(ln)} <b class="text-slate-200">${lanes[ln]}</b>`).join(' · ') + '</div>';
+  } else {
+    html += '<div class="text-[11px] text-slate-600 italic">queue empty</div>';
+  }
+  if (leaks) html += `<div class="text-xs text-amber-300 mt-1">⚠ ${leaks} free_lane card${leaks > 1 ? 's' : ''} pinned executor=devin (KNB-2301 leak)</div>`;
+  // per-host runner readiness strip — hosts{} ships in /queue already:
+  // heartbeat staleness + active dispatch count at a glance
+  if (q && q.hosts && typeof q.hosts === 'object') {
+    const hs = Object.entries(q.hosts).map(([name, h]) => {
+      const act = (h.active || []).length;
+      const stale = h.stale;
+      const cls = stale ? 'text-red-400' : (act ? 'text-emerald-300' : 'text-slate-400');
+      const dotc = stale ? '●' : (act ? '●' : '○');
+      return `<span class="${cls}" title="${esc(name)}: ${stale ? 'heartbeat STALE' : 'heartbeat ok'}, ${act} active dispatch${act === 1 ? '' : 'es'}">${dotc} ${esc(name.replace('tony-', ''))}${act ? ' ' + act : ''}</span>`;
+    }).join(' ');
+    html += `<div class="text-[11px] mt-1 flex flex-wrap gap-x-2 gap-y-0.5">${hs}</div>`;
+  }
+  const hw = q && Array.isArray(q.human_waiting) ? q.human_waiting.length : 0;
+  if (hw) html += `<div class="text-[11px] text-slate-500 mt-1">${hw} human-waiting (see Needs Tony)</div>`;
+  if (lanesData.err) html += `<div class="text-[10px] text-slate-600 mt-1">lane read failing — showing last good</div>`;
+  const total = queued.length + brakes.length;
+  const full = dockHeadHtml('Lanes', total, collapsed,
+    'lane/dispatch state at one glance — queued depth, brakes, caps (read-only, 30s refresh)') +
+    `<div class="dock-body">${html}</div>`;
+  if (el.dataset.lanesig === full) return;
+  el.dataset.lanesig = full;
+  el.innerHTML = full;
 }
 
 function renderNeedsYou() {
@@ -1153,6 +1288,7 @@ document.addEventListener('keydown', (e) => {
 // one layer at a time (card → rail overlay → keyboard focus)
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (!document.getElementById('mmodal').classList.contains('hidden')) { closeMusic(); return; }
     if (sel) { closePanel(); setRail(false); }
     else if (railOpen) setRail(false);
     else if (kbId) { kbId = null; kbClearFocus(); }
@@ -1337,6 +1473,23 @@ function closePanel() {
   renderPanel();
 }
 
+// music overlay — full-screen /apps/music/ embed. Sits above the card
+// modal; Esc closes it first (see the keydown handler below).
+function openMusic() {
+  const el = document.getElementById('mmodal');
+  const f = el.querySelector('iframe');
+  if (!f.dataset.loaded) { f.src = '/apps/music/'; f.dataset.loaded = '1'; }
+  el.classList.remove('hidden');
+}
+function closeMusic() {
+  document.getElementById('mmodal').classList.add('hidden');
+}
+document.getElementById('music-btn').onclick = openMusic;
+document.getElementById('mmodal').querySelector('.dock-x').onclick = closeMusic;
+document.getElementById('mmodal').addEventListener('click', (e) => {
+  if (e.target.id === 'mmodal') closeMusic();
+});
+
 async function api(path, body) {
   try {
     // 60s: writes serialize on the board-api flock which kanban-commit
@@ -1495,10 +1648,60 @@ async function checkVer() {
   } catch (e) {}
 }
 
+async function fetchDeltaCards() {
+  const r = await getApi('/cards?fields=' + SLIM_FIELDS +
+    '&comms_tail=3&limit=1000&since=' + encodeURIComponent(maxUpdated));
+  if (!r || r.ok === false || !Array.isArray(r.cards))
+    throw new Error((r && r.error) || 'delta read failed');
+  if (r.truncated) throw new Error('delta truncated — full resync');
+  return r.cards;
+}
+
 async function load() {
   let j = null, slim = true;
+  // function-scoped: the render path below references it for paintFresh()
+  // (block-scoping it inside the first try threw ReferenceError at the
+  // gen line and took the whole board down — 2026-12-24 regression)
+  let changed = null;
   try {
-    const cards = await fetchSlimCards();
+    const needFull = !cardMap || (Date.now() - lastFullSync) > FULL_RESYNC_MS;
+    if (needFull) {
+      const cards = await fetchSlimCards();
+      cardMap = {};
+      maxUpdated = '';
+      for (const c of cards) {
+        cardMap[c.id] = c;
+        const u = String(c.updated || '');
+        if (u > maxUpdated) maxUpdated = u;
+      }
+      lastFullSync = Date.now();
+      lastChangeTs = Date.now();
+      changed = cards.length ? cards : null;   // first load always renders
+    } else {
+      const delta = await fetchDeltaCards();
+      // since= is inclusive — the card(s) at maxUpdated re-arrive every
+      // tick. Only a byte-different row (or a new id) is a real change;
+      // otherwise the merge is a no-op and the render is skipped.
+      let realChange = false;
+      for (const c of delta) {
+        const old = cardMap[c.id];
+        if (!old || JSON.stringify(old) !== JSON.stringify(c)) { realChange = true; lastChangeTs = Date.now(); }
+        cardMap[c.id] = c;
+        const u = String(c.updated || '');
+        if (u > maxUpdated) maxUpdated = u;
+      }
+      changed = realChange ? delta : [];
+    }
+    if (!needFull && changed.length === 0) {
+      // nothing changed since the last tick — skip transfer-to-DOM work
+      // entirely; the live dot still ticks so the page does not look dead
+      const dot0 = document.getElementById('live-dot');
+      dot0.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      paintFresh(0);
+      void checkVer();
+      return;
+    }
+    const cards = Object.values(cardMap);
     j = {generated: GENERATED, page_version: PAGE_VER,
          columns: COLUMNS, cards: cards};
   } catch (e) {
@@ -1506,8 +1709,19 @@ async function load() {
     try {
       const r = await fetch('cards.json?t=' + Date.now(), {cache: 'no-store'});
       j = await r.json();
+      cardMap = {};
+      for (const c of (j.cards || [])) {
+        cardMap[c.id] = c;
+        const u = String(c.updated || '');
+        if (u > maxUpdated) maxUpdated = u;
+      }
+      lastFullSync = Date.now();
     } catch (e2) {
       document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500';
+      try {
+        const f = document.getElementById('fresh');
+        if (f) { f.textContent = '· ⚠ data fetch failed: ' + (e2 && e2.message ? e2.message : String(e2)).slice(0, 70); f.style.color = '#f87171'; }
+      } catch (e3) {}
       return;
     }
   }
@@ -1529,6 +1743,7 @@ async function load() {
     if (sel) void ensureDetail();
     if (slim) void checkVer();
     document.getElementById('gen').textContent = 'v' + (DATA.page_version||'') + ' · ' + (DATA.generated||'');
+    paintFresh(Array.isArray(changed) ? changed.length : 0);
     // deep-links: #card=<id> always; bare #<id> when it names a live card
     // (archive.html links that way). Only adopt on CHANGE so a manual
     // dock collapse isn't undone by the next poll.
@@ -1553,12 +1768,21 @@ async function load() {
       const ny = document.getElementById('needs-you');
       if (ny) ny.scrollIntoView({block: 'nearest'});
     }
-  } catch (e) { document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500'; }
+  } catch (e) {
+    document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500';
+    // surface the actual error — a bare red dot is undiagnosable without
+    // devtools (the 2026-12-24 blank-board regression cost a probe cycle)
+    try {
+      const f = document.getElementById('fresh');
+      if (f) { f.textContent = '· ⚠ ' + (e && e.message ? e.message : String(e)).slice(0, 90); f.style.color = '#f87171'; }
+    } catch (e2) {}
+  }
 }
 applyDensity();
 applyRailW();
 applyTicker();
 load(); setInterval(load, POLL);
+pollLanes(); setInterval(pollLanes, 30000);
 // background tabs throttle setInterval hard (up to ~1/hr) — re-check
 // the build version on focus so a stale page self-heals instead of
 // needing a manual refresh

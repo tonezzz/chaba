@@ -19,7 +19,37 @@ PROJECT_DIR = os.environ.get('DEVIN_PROJECT_DIR', os.getcwd())
 PROJECT_NAME = pathlib.Path(PROJECT_DIR).name or 'this project'
 MEMORY_FILE = pathlib.Path.home() / '.local/share/devin/notebook-summaries/session-memory.md'
 
+def is_noise_end(body):
+    # A bare 'ended (reason: X)' with no checkpoint — or the trivial
+    # 'No staged changes to commit' one — carries no durable
+    # information. 250/334 entries in the memory file were exactly
+    # this shape (2026-12-23): pure noise drowning every real recall.
+    # Real checkpoints (commit hashes, errors) still get recorded.
+    lines = [l for l in body.strip().splitlines() if l.strip()]
+    if len(lines) > 2:
+        return False
+    if not lines or not lines[0].startswith('Session '):
+        return False
+    if len(lines) == 1:
+        return True
+    return lines[1].strip() in (
+        'Git checkpoint: No staged changes to commit',)
+
+
+def already_recorded(title, body):
+    # Sessions re-end repeatedly (app restarts fire SessionEnd again
+    # for the same session id — tasty-mountain x9 before this fix).
+    # Skip when the identical entry is already in the file.
+    try:
+        text = MEMORY_FILE.read_text(encoding='utf-8')
+    except Exception:
+        return False
+    return f'## {title}\n\n{body}' in text
+
+
 def append_to_memory(title, body):
+    if is_noise_end(body) or already_recorded(title, body):
+        return
     try:
         MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
         with open(MEMORY_FILE, 'a', encoding='utf-8') as f:

@@ -1,0 +1,505 @@
+id: devjev-colab-t4-sweep
+title: Run the packaged Colab T4 sweep for the 14GB DevJev packs
+column: backlog
+updated: 2026-12-24 17:42
+brief: 'ncm-code-blocks/devjev/colab/ packages the sweep (EXPLORATORY, never run). A T4 (16GB) could execute the
+  packs that declare gpu_gb: 14 -- idc02 is CPU-only, omen a shared 4GB card, kk-mac MPS. Blocked on Tony: no Colab
+  session can be launched from the agent side (Google auth). The 9.5G nest assets must be uploaded to the Colab
+  VM; sessions are ephemeral, so this is a one-off experiment, not a durable oracle host. Pre-registered gates as
+  in the DevJev preregs; no retune after results.'
+priority: low
+tags:
+- devjev
+- colab
+ref: OPS-3160
+comms:
+- at: 2026-12-23 14:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares colab, gpu)'
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares blocked, cpu,
+    gpu)'
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares colab, pack)'
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares block, ncm)'
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-agent-survives-app-update'' (review/done shares package)'
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares colab)'
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gpu-pilot-xgb-cuda-vs-hgb'' (backlog/idle shares gpu)'
+- at: 2026-12-23 14:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares block, blocked, shared)'
+- at: 2026-12-23 14:18
+  from: devin
+  text: 'raised request need-a-colab-t4-session-google-auth-to-r-4a8688: Need a Colab T4 session (Google auth) to
+    run the packaged sweep at ncm-code-blocks/devjev/colab/. Options: open a Colab '
+- at: 2026-12-23 14:40
+  from: tony
+  text: 'answered need-a-colab-t4-session-google-auth-to-r-4a8688: open-colab-myself'
+- at: 2026-12-23 14:40
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-23 16:01
+  from: tony
+  text: 'queue refused — spec: is empty with 1 answered-but-unexecuted ask(s) (need-a-colab-t4-session-google-auth-to-r-4a8688)
+    — answer-sweep auto-composes spec: from the answers; a human can also write spec: directly (answer-sweep-consume-gap)'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'spec: is empty with 1 answered-but-unexecuted ask(s) (need-a-colab-t4-session-google-auth-to-r-4a8688)
+    — answer-sweep auto-composes spec: from the answers; a human can also write spec: directly (answer-sweep-consume-gap)'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'answer-sweep: consumed 1 dead-letter answer(s) -> queued for processing (spec auto-composed)'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.80 > 0.7)'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.80 > 0.7)'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:02
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.34 > 0.8)'
+- at: 2026-12-23 16:02
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:02
+  from: chaba
+  text: 'idc02 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 16:02
+  from: chaba
+  text: 'tony-omen defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:04
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-23 16:06
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:09
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:10
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 16:15
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 16:15
+  from: chaba
+  text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:18
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:20
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 18:18
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-23 18:25
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.06 > 1.0)'
+- at: 2026-12-23 19:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 22:01
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 22:01
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 22:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.60 > 0.7)'
+- at: 2026-12-23 22:02
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 22:03
+  from: chaba
+  text: 'tony-omen defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 22:07
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'idc02 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 22:11
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:12
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-23 22:15
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:16
+  from: chaba
+  text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:29
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:32
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.95 > 0.8)'
+- at: 2026-12-24 00:21
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 00:29
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.13 > 1.6)'
+- at: 2026-12-24 00:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-24 01:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 03:45
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 04:02
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 04:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.05 > 0.7)'
+- at: 2026-12-24 04:02
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 04:02
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 04:04
+  from: chaba
+  text: 'tony-omen defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'idc02 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 04:12
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~237s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:20
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:27
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-24 04:31
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 05:18
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
+- at: 2026-12-24 06:22
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 06:54
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-24 07:44
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-24 08:15
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~206s left)'
+- at: 2026-12-24 08:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:23
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-24 08:38
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 10:02
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.97 > 1.2)'
+- at: 2026-12-24 10:02
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 10:03
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 10:03
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.58 > 0.7)'
+- at: 2026-12-24 10:03
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 10:04
+  from: chaba
+  text: 'tony-omen defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 10:04
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 10:11
+  from: chaba
+  text: 'idc02 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 10:11
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:12
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 10:12
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.80 > 1.6)'
+- at: 2026-12-24 10:13
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 10:17
+  from: chaba
+  text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:17
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 10:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.79 > 0.7)'
+- at: 2026-12-24 10:32
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 12:22
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 12:57
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-24 13:16
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-24 14:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 15:27
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.31 > 1.0)'
+- at: 2026-12-24 15:53
+  from: devin
+  text: 'card stamped: ansible=na: one-off Colab experiment; no fleet host configuration by devin: 2026-12-24 hygiene
+    sweep: ansible-first disposition triage'
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 16:03
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 16:03
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.55 > 0.7)'
+- at: 2026-12-24 16:04
+  from: chaba
+  text: 'tony-omen defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 16:05
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 16:08
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 16:13
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 16:25
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-24 by devin: 2026-12-24 hygiene sweep: spec references re-verified
+    during queue triage'
+- at: 2026-12-24 16:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.11 > 0.7)'
+- at: 2026-12-24 16:48
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 16:49
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 17:10
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:11
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:12
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:12
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~200s left)'
+requests:
+- id: need-a-colab-t4-session-google-auth-to-r-4a8688
+  ask: 'Need a Colab T4 session (Google auth) to run the packaged sweep at ncm-code-blocks/devjev/colab/. Options:
+    open a Colab notebook yourself and paste the sweep | provide a colab CLI token so I can drive it | skip and
+    leave the 14GB packs unexecuted.'
+  status: answered
+  at: 2026-12-23 14:18
+  from: devin
+  options:
+  - open-colab-myself
+  - provide-colab-token
+  - skip
+  suggested: skip
+  answer: open-colab-myself
+  executed: 2026-12-23 consume
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798016464
+spec: "Run the packaged Colab T4 sweep for the 14GB DevJev packs\nncm-code-blocks/devjev/colab/ packages the sweep
+  (EXPLORATORY, never run). A T4 (16GB) could execute the packs that declare gpu_gb: 14 -- idc02 is CPU-only, omen
+  a shared 4GB card, kk-mac MPS. Blocked on Tony: no Colab session can be launched from the agent side (Google auth).
+  The 9.5G nest assets must be uploaded to the Colab VM; sessions are ephemeral, so this is a one-off experiment,
+  not a durable oracle host. Pre-registered gates as in the DevJev preregs; no retune after results.\n\nDecisions
+  captured in answered board asks (answer-sweep auto-compose):\n- need-a-colab-t4-session-google-auth-to-r-4a8688:
+  Need a Colab T4 session (Google auth) to run the packaged sweep at ncm-code-blocks/devjev/colab/. Options: open
+  a Colab notebook yourself and paste the sweep | provide a colab CLI token so I can drive it | skip and leave the
+  14GB packs unexecuted.\n  answer: open-colab-myself"
+claim: {}
+ansible: 'na: one-off Colab experiment; no fleet host configuration'
+spec_verified: '2026-12-24'

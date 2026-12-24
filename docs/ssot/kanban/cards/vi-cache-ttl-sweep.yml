@@ -1,0 +1,59 @@
+id: vi-cache-ttl-sweep
+title: Sweep vi-* scripts for forever-cache / silent-staleness patterns
+column: review
+updated: 2026-12-24 11:56
+brief: 'OPS-3154 found vi-score.py fetch_fundamentals cached external data with no TTL for ~10+ days silently. Audit
+  sibling vi-* scripts (vi-flags, vi-paper, vi-us-*, vi-backtest, vi-eval, market-calls, vi-observer) for the same
+  pattern: disk caches of remote data with no age check, and producer jobs lacking ''did I emit signal'' guards.'
+priority: medium
+tags:
+- vi-score,tech-debt,audit
+spec: 'Audit scope: scripts/vi-*.py + related market-data producers. For each disk cache of remote/fetched data
+  check: (1) is there a max-age/TTL or fetched_at check on read? (2) does --refresh fully bypass? (3) does the consuming
+  job warn/fail when output is empty or unchanged-for-N-runs? Known-good references: vi-flags.py fetch_timeseries
+  (has max_age_days), vi-paper.py fetch_fundamentals_fresh (FUND_MAX_AGE_DAYS=75), vi-score.py post-OPS-3154 (fundamentals_stale).
+  Known-bad fixed: vi-score.py pre-3154. Deliverable: table of cache sites x TTL-status x consumer-guard, filed
+  as report or card comms; fix trivial misses inline if <30min each, card the rest. Lesson filed: lesson-3224775f7be6.'
+ref: OPS-3202
+comms:
+- at: 2026-12-24 11:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''tech_shock'' (verdict/NULL owned by tech-shock-events-study)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares good, producer)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cach, cache)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares fully)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares did)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    sibling)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares related)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares related)'
+- at: 2026-12-24 11:56
+  from: devin
+  text: 'DONE in-session (2026-12-23). Full audit: docs/reports/vi-cache-ttl-audit-2026-12-23.md. Verdict: TH live
+    path is now clean (vi-score post-3154, vi-flags, vi-paper all TTL''d); US leg already healthy (vi-us-edgar 21d
+    TTL, vi-us-paper range-validated). ONE real residual: vi-backtest.py fetch_timeseries+fetch_bars = forever caches
+    with no fetched_at — same silent-staleness class, shared by 5 research scripts. Carded as OPS-3203 (needs max-age
+    defaults decision). Two minors noted: vi-evaluate panel '
+- at: 2026-12-24 11:56
+  from: devin
+  text: moved backlog -> review
+review_kind: verify

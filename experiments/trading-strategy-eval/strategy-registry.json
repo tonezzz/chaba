@@ -1,6 +1,6 @@
 {
  "schema_version": "strategy-registry/v1",
- "updated": "2026-12-19",
+ "updated": "2026-12-23",
  "program": "trading-strategy-evaluation-program",
  "canonical_review_brief": "Reports:Trading-Strategy-Evaluation-Program",
  "wave_1": [
@@ -186,7 +186,7 @@
     "report": "docs/reports/2026-12-15-mai-executable-proxy.md",
     "scorecard": "docs/reports/trading-strategy-eval/mai-proxy-2026-12-15/proxy-scorecard.json",
     "eval_script": "experiments/trading-strategy-eval/mai_proxy_eval.py",
-    "window": "2015-06-02→2026-12-14",
+    "window": "2015-06-02\u21922026-12-14",
     "index_baseline": {
      "total_ret_pct": 75.09,
      "sharpe": 0.626,
@@ -197,12 +197,12 @@
      "tdex_set50_etf": {
       "corr_daily": 0.598,
       "te_ann_pct": 14.4,
-      "note": "tracks SET50 TRI (corr 0.92 vs SET50) — wrong index; dual-mom proxy-native +13.2%/Sharpe 0.17"
+      "note": "tracks SET50 TRI (corr 0.92 vs SET50) \u2014 wrong index; dual-mom proxy-native +13.2%/Sharpe 0.17"
      },
      "bset100_etf": {
-      "corr_daily": 0.590,
+      "corr_daily": 0.59,
       "te_ann_pct": 15.35,
-      "note": "SET100 tracker; proxy-native −12.1%/−0.12"
+      "note": "SET100 tracker; proxy-native \u221212.1%/\u22120.12"
      },
      "bmscg_mid_small_etf": {
       "corr_daily": 0.693,
@@ -218,18 +218,18 @@
       "corr_daily": 0.812,
       "te_ann_pct": 10.56,
       "beta": 0.847,
-      "dualmom_proxy_native": "+69.2%/Sharpe 0.53/maxDD −33.4%",
+      "dualmom_proxy_native": "+69.2%/Sharpe 0.53/maxDD \u221233.4%",
       "med_member_turnover_mthb": 0.522,
       "members_ge2m_thb_day": 35,
-      "caveat": "current-membership lookahead (basket B&H +14~22% vs MAI −68%); basket breadth grew 56→198 names over sample; only 14 names have complete 2015+ history"
+      "caveat": "current-membership lookahead (basket B&H +14~22% vs MAI \u221268%); basket breadth grew 56\u2192198 names over sample; only 14 names have complete 2015+ history"
      },
      "ew_basket_liquid_subsets": {
-      "corr_daily": "0.59–0.73",
-      "note": "turnover-filtered subsets (≥1M/≥2M/≥5M THB/day) track worse AND lose the dual-mom signal (Sharpe −0.19 to +0.29)"
+      "corr_daily": "0.59\u20130.73",
+      "note": "turnover-filtered subsets (\u22651M/\u22652M/\u22655M THB/day) track worse AND lose the dual-mom signal (Sharpe \u22120.19 to +0.29)"
      },
-     "mai_futures": "do not exist — TFEX lists SET50 index futures only"
+     "mai_futures": "do not exist \u2014 TFEX lists SET50 index futures only"
     },
-    "verdict": "NO ADEQUATE PROXY — keep incubate-paper; the edge lives in the illiquid mai long tail that no tradeable instrument replicates",
+    "verdict": "NO ADEQUATE PROXY \u2014 keep incubate-paper; the edge lives in the illiquid mai long tail that no tradeable instrument replicates",
     "recommendation": "Do not promote. Only remaining path: PIT mai universe + capacity-constrained basket, likely uneconomic at 0.5M THB/day median member turnover."
    },
    "exact_rules": {
@@ -258,20 +258,20 @@
    "edge_hypothesis": "Same dual-momentum mechanism as mai-dual-momentum, but requiring px >= SMA200 at entry filters counter-trend momentum whipsaws: 50 of the canonical rule's 54 entries occur below sma200, yet the gated variant shows better in-sample risk-adjusted results (+97%/Sharpe 0.76/maxDD -15% vs +75%/0.63/-21% on the 2026-12-14 data cut) on far fewer round-trips.",
    "provenance": {
     "parent": "mai-dual-momentum",
-    "discovered": "2026-12-15 during edge-exhaust-mai-dual-mom (OPS-2536) — the delta behind an unfaithful external re-implementation that added px>=sma200 at entry",
+    "discovered": "2026-12-15 during edge-exhaust-mai-dual-mom (OPS-2536) \u2014 the delta behind an unfaithful external re-implementation that added px>=sma200 at entry",
     "registered_under": "edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99 (OPS-2567), 2026-12-19",
     "evidence": "docs/reports/edge-exhaust/mai-dual-mom-2026-12-15.json reproduction.wrong_variant_entry_px_ge_sma"
    },
    "universe": {
     "primary": "mai.csv",
     "benchmark": "mai.csv buy-and-hold",
-    "execution_caveat": "MAI index is not directly tradable — same caveat as mai-dual-momentum; signal-quality evidence only until an executable proxy is chosen (see parent executable_proxy: NO ADEQUATE PROXY verdict 2026-12-15)."
+    "execution_caveat": "MAI index is not directly tradable \u2014 same caveat as mai-dual-momentum; signal-quality evidence only until an executable proxy is chosen (see parent executable_proxy: NO ADEQUATE PROXY verdict 2026-12-15)."
    },
    "exact_rules": {
-    "source": "live/set_paper_trade.py --entry-sma-gate (opt-in flag added 2026-12-19; default off — canonical rule untouched); scorer experiments/trading-strategy-eval/score_wave1.py run_mai(entry_sma_gate=True)",
+    "source": "live/set_paper_trade.py --entry-sma-gate (opt-in flag added 2026-12-19; default off \u2014 canonical rule untouched); scorer experiments/trading-strategy-eval/score_wave1.py run_mai(entry_sma_gate=True)",
     "momentum_window_trading_days": 126,
     "entry": "long when mom6m(MAI) > 0 and mom6m(USD/THB) < 0 AND MAI close >= SMA200(MAI)",
-    "exit": "exit when MAI close < SMA200(MAI) — unchanged from canonical",
+    "exit": "exit when MAI close < SMA200(MAI) \u2014 unchanged from canonical",
     "sma_window_trading_days": 200,
     "fill_convention": "signal at close transitions position at that close; new position earns from the next close-to-close return",
     "cost_model": "0.15% per side",
@@ -282,14 +282,18 @@
     "tag": "oos-sma200entry",
     "runner": "live/set_paper_trade.py --from 2026-12-19 --tag oos-sma200entry --entry-sma-gate --mtf-log",
     "dir": "~/set-eval/paper on tony-dell",
-    "files": ["ledger_oos-sma200entry.csv", "trades_oos-sma200entry.json", "summary_oos-sma200entry.json"],
+    "files": [
+     "ledger_oos-sma200entry.csv",
+     "trades_oos-sma200entry.json",
+     "summary_oos-sma200entry.json"
+    ],
     "wired_in_job": "set-paper-trade (docs/ssot/infrastructure/ssot.jobs.yml), added 2026-12-19",
-    "note": "Separate tag from canonical 'oos' — the gated variant is a different strategy and must never share the canonical book. OOS start = registry date 2026-12-19; anything earlier is post-hoc in-sample."
+    "note": "Separate tag from canonical 'oos' \u2014 the gated variant is a different strategy and must never share the canonical book. OOS start = registry date 2026-12-19; anything earlier is post-hoc in-sample."
    },
    "execution_notes": [
     "DIFFERENT STRATEGY, not a patch: canonical mai-dual-momentum has NO entry SMA gate; 50/54 canonical entries occur below sma200. Do not merge ledgers or rules.",
-    "In-sample edge is statistically weak: only 5 round-trips (10 trade events) on the scored window — less meaningful than canonical's 54 RT, and it would fail deflated-Sharpe at any plausible trial count (docs/reports/edge-exhaust/mai-dual-mom-2026-12-15.md §5).",
-    "The gate was selected on the same window it is scored on (post-hoc variant discovered via an external re-implementation delta) — treat all in-sample numbers as hypothesis-generating; the oos-sma200entry forward ledger is the honest arbiter.",
+    "In-sample edge is statistically weak: only 5 round-trips (10 trade events) on the scored window \u2014 less meaningful than canonical's 54 RT, and it would fail deflated-Sharpe at any plausible trial count (docs/reports/edge-exhaust/mai-dual-mom-2026-12-15.md \u00a75).",
+    "The gate was selected on the same window it is scored on (post-hoc variant discovered via an external re-implementation delta) \u2014 treat all in-sample numbers as hypothesis-generating; the oos-sma200entry forward ledger is the honest arbiter.",
     "Scorecard: docs/reports/trading-strategy-eval/mai-dual-momentum-sma200-entry/scorecard.json"
    ]
   },
@@ -298,7 +302,7 @@
    "name": "MAI Ordinal '100' Flat Overlay -> PIT Small-Cap Basket",
    "wave": null,
    "status": "candidate",
-   "status_reason": "edge-exhaust basket eval 2026-12-15: +182.1%/SR 0.80 @1x cost vs +7.6%/0.13 always-long and +18.6%/0.25 dual-mom on the same PIT basket — but in-sample same-regime transfer, not true OOS; forward paper ledger accumulating since 2026-12-19 (set-ord100-paper job). Promote only on forward evidence.",
+   "status_reason": "edge-exhaust basket eval 2026-12-15: +182.1%/SR 0.80 @1x cost vs +7.6%/0.13 always-long and +18.6%/0.25 dual-mom on the same PIT basket \u2014 but in-sample same-regime transfer, not true OOS; forward paper ledger accumulating since 2026-12-19 (set-ord100-paper job). Promote only on forward evidence.",
    "registered": "2026-12-19",
    "asset_class": "thai-equities",
    "primary_horizon": "H2-weeks",
@@ -321,20 +325,20 @@
     "report": "docs/reports/edge-exhaust/mai-ordinal-basket-2026-12-15.md",
     "json": "docs/reports/edge-exhaust/mai-ordinal-basket-2026-12-15.json",
     "window": "2016-01-04->2026-12-14 (eval); forward ledger insample backfill from 2015-06-01 + oos from 2026-12-19",
-    "finding": "ord100_flat20 basket @1x: +182.1% total / CAGR 9.9% / Sharpe 0.80 / maxDD -31.4% / 54.2% exposure vs always-long +7.6%/0.13/-58.8% and dual-mom-mapped +18.6%/0.25/-20.1%; survives 2x cost (+135.8%/0.67). Decomposition: flat-window days cum -67.3% vs invested days +237.5% — crash-continuation detector parking through drawdown regimes (2018/2020/2022/2023/2024/2025 flat-window returns all negative). Beats always-long 8/11 years, dual-mom 9/11.",
+    "finding": "ord100_flat20 basket @1x: +182.1% total / CAGR 9.9% / Sharpe 0.80 / maxDD -31.4% / 54.2% exposure vs always-long +7.6%/0.13/-58.8% and dual-mom-mapped +18.6%/0.25/-20.1%; survives 2x cost (+135.8%/0.67). Decomposition: flat-window days cum -67.3% vs invested days +237.5% \u2014 crash-continuation detector parking through drawdown regimes (2018/2020/2022/2023/2024/2025 flat-window returns all negative). Beats always-long 8/11 years, dual-mom 9/11.",
     "forward": "~/set-eval/paper/ledger_{insample,oos}_ord100.csv + summary_{insample,oos}_ord100.json via set-ord100-paper job (tony-dell, daily ~07:50 after the set data chain); insample backfill from 2015-06-01 for provenance, oos accumulating from activation 2026-12-19"
    },
    "caveats": [
-    "In-sample same-regime transfer, NOT true OOS: the '100' pattern was selected on the MAI index — the same Thai small-cap market the basket holds. Legitimate transfer test (different instrument, real costs, PIT membership) but the crisis-alpha is concentrated in drawdown years; regime dependence is the open question forward OOS must answer.",
-    "ord100_flat20 beats the REGISTERED dual-mom rule on the same basket (+182%/0.80 vs +18.6%/0.25 @1x) but dual-mom holds the live OOS book (tag=oos running since 2026-12-12) while ord100 had zero forward data at registration — do not crown it on backtest evidence.",
-    "Complementary, not competing: dual-mom is a slow regime filter (~25.6% exposure on this basket), ord100 is a fast crash-continuation overlay (~54% invested). The natural next experiment is a combined book (dual-mom gate AND ord100 flat) — noted here, NOT built.",
+    "In-sample same-regime transfer, NOT true OOS: the '100' pattern was selected on the MAI index \u2014 the same Thai small-cap market the basket holds. Legitimate transfer test (different instrument, real costs, PIT membership) but the crisis-alpha is concentrated in drawdown years; regime dependence is the open question forward OOS must answer.",
+    "ord100_flat20 beats the REGISTERED dual-mom rule on the same basket (+182%/0.80 vs +18.6%/0.25 @1x) but dual-mom holds the live OOS book (tag=oos running since 2026-12-12) while ord100 had zero forward data at registration \u2014 do not crown it on backtest evidence.",
+    "Complementary, not competing: dual-mom is a slow regime filter (~25.6% exposure on this basket), ord100 is a fast crash-continuation overlay (~54% invested). The natural next experiment is a combined book (dual-mom gate AND ord100 flat) \u2014 noted here, NOT built.",
     "TR correction matters: always-long TR +10.3% vs raw-price -29.4% (Thai dividend yield); set_pit_stocks_tr is rebuilt daily by the set-ord100-paper job via build_total_return.py before each run.",
     "Inherited conventions: month-end days earn 0, BoP membership effective-dated ~2 weeks ahead of effective, daily-rebalanced EW approximation, cost panel is a static calibrated artifact (rebuild via cost_model_v2.py if stale)."
    ],
    "execution_notes": [
-    "Registered 2026-12-19 under card edge-exhaust-mai-ord100-paper at Tony's JOB-card spec: status candidate (NOT incubate-paper — forward evidence must accrue first).",
+    "Registered 2026-12-19 under card edge-exhaust-mai-ord100-paper at Tony's JOB-card spec: status candidate (NOT incubate-paper \u2014 forward evidence must accrue first).",
     "Paper-only: no promotion, no Telegram alerting, dual-mom book untouched.",
-    "Sibling script (not a set_paper_trade.py leg) because the ord100 execution is the PIT basket pipeline, not the single-index dual-mom path — spec's documented fallback."
+    "Sibling script (not a set_paper_trade.py leg) because the ord100 execution is the PIT basket pipeline, not the single-index dual-mom path \u2014 spec's documented fallback."
    ]
   },
   {
@@ -426,15 +430,15 @@
    "edge_hypothesis": "Fine-level SET sector (industry-group) trailing-12m momentum predicts next-month sector returns, conditioned on the SET trailing-6m regime (momentum crashes when the market trend breaks).",
    "universe": {
     "primary": "union of SET50+SET100 PIT members (set_constituents_pit.csv)",
-    "classification": "set_pit_sectors.csv CURRENT snapshot (harvested 2026-12-14) — NOT point-in-time; no sector-history archive exists. Bounded residual quantified in pit_sector_check; SET reclassifies rarely.",
+    "classification": "set_pit_sectors.csv CURRENT snapshot (harvested 2026-12-14) \u2014 NOT point-in-time; no sector-history archive exists. Bounded residual quantified in pit_sector_check; SET reclassifies rarely.",
     "execution_caveat": "Mark-only sector-level weights, NOT a tradable instrument ledger; sector ETFs are thin. Stock-level basket expression scored via basket-Oracle 2026-12-15 (see basket_oracle evidence). Execution mapping decided only if OOS holds."
    },
    "pit_sector_check": {
     "date": "2026-12-15",
     "card": "god-sector-rotation-contract",
-    "verdict": "current-snapshot, NOT point-in-time — same survivorship class as the membership bug, but bounded and direction-quantified",
+    "verdict": "current-snapshot, NOT point-in-time \u2014 same survivorship class as the membership bug, but bounded and direction-quantified",
     "evidence": "docs/reports/edge-exhaust/sector-mom12-pit-2026-12-15.json coverage + unknown_member_returns blocks (set_sector_pit_audit.py)",
-    "findings": "7.55% of PIT member-months carry UNKNOWN sector (max 22%/month, concentrated 2005-2009; 1,987 member-months excluded of 26,301). Excluded UNKNOWN members underperformed known-sector members by ~0.5pp/month (cum -70.2% vs +39.8% over 229 months) — dropping them mildly FLATTERS group returns. Membership churn EoP->BoP is small (789 member-months over 263 months) and the BoP rescore slightly IMPROVES results (+362.7%/Sharpe 0.56 vs +358.3%/0.55), so the audit's membership lookahead did not inflate the edge. Residual risk: historical sector RECLASSIFICATIONS are invisible to a current snapshot — no PIT sector archive exists; mitigated only by SET's rare reclassification cadence and by periodic re-harvest diffs (fetch_set_sectors.py).",
+    "findings": "7.55% of PIT member-months carry UNKNOWN sector (max 22%/month, concentrated 2005-2009; 1,987 member-months excluded of 26,301). Excluded UNKNOWN members underperformed known-sector members by ~0.5pp/month (cum -70.2% vs +39.8% over 229 months) \u2014 dropping them mildly FLATTERS group returns. Membership churn EoP->BoP is small (789 member-months over 263 months) and the BoP rescore slightly IMPROVES results (+362.7%/Sharpe 0.56 vs +358.3%/0.55), so the audit's membership lookahead did not inflate the edge. Residual risk: historical sector RECLASSIFICATIONS are invisible to a current snapshot \u2014 no PIT sector archive exists; mitigated only by SET's rare reclassification cadence and by periodic re-harvest diffs (fetch_set_sectors.py).",
     "recommendation": "Accept as bounded caveat for incubate-paper; if a sector-history source appears (SET industry-review archives), rebuild the map PIT and re-score before any pilot/adopt decision."
    },
    "holdout": {
@@ -457,7 +461,7 @@
     "In-sample 2007->2026-12-11: +358% total, CAGR 7.97%, Sharpe 0.55, maxDD -44% vs SET buy-hold +112%.",
     "The regime6m gate was SELECTED on this same window (in-sample selection bias); the ungated fine mom12 (net 6.46%/yr spread) is the cleaner claim.",
     "Monthly mark-only ledger accumulates forward OOS: ledger_sector_sector-mom12{,-oos}_mom12_regime6m.csv + summary_sector_*.json in ~/set-eval/paper on tony-dell; set-sector-paper job reruns monthly.",
-    "Contract freeze 2026-12-15 (card god-sector-rotation-contract): registered=2026-12-14 (exact_rules freeze), holdout 2026-12-14->2027-03-31 declared, PIT sector-map check done (current-snapshot, bounded — see pit_sector_check), basket-Oracle scored on the stock-level basket expression (see basket_oracle).",
+    "Contract freeze 2026-12-15 (card god-sector-rotation-contract): registered=2026-12-14 (exact_rules freeze), holdout 2026-12-14->2027-03-31 declared, PIT sector-map check done (current-snapshot, bounded \u2014 see pit_sector_check), basket-Oracle scored on the stock-level basket expression (see basket_oracle).",
     "TRL stage-6 verdict marginal (2026-12-15, card edge-exhaust-sector-mom12-pit): docs/reports/trading-lifecycle/edge-exhaust-sector-mom12-pit/stage-6.json"
    ],
    "basket_oracle": {
@@ -465,8 +469,8 @@
     "card": "god-sector-rotation-contract",
     "scorer": "experiments/trading-strategy-eval/score_sector_basket.py",
     "artifacts": "docs/reports/trading-strategy-eval/sector-mom12/",
-    "expression": "stock-level basket: BoP PIT members of top-tercile fine sectors, group-balanced weights, regime6m gate, 0.15% cost — the tradeable mapping of the mark-only rules",
-    "result": "1,093 closed episodes from 3,674 lots: actual mean +4.92%/median -0.30%; constrained capture median +70.4%; hindsight capture median -4.4% (mean -59.9% skewed by tail episodes). Stock-basket daily +339.4% vs SET buy-hold +120.0% (excess +219.4pp), CAGR 7.7%, Sharpe 0.59, maxDD -41.5%, invested 57.2% of days — retains ~94% of the mark-only +362.7%/0.56 BoP group ledger. Edge is implementable at stock level; exit-timing oracle is a secondary lens (edge is selection+regime, not exits)."
+    "expression": "stock-level basket: BoP PIT members of top-tercile fine sectors, group-balanced weights, regime6m gate, 0.15% cost \u2014 the tradeable mapping of the mark-only rules",
+    "result": "1,093 closed episodes from 3,674 lots: actual mean +4.92%/median -0.30%; constrained capture median +70.4%; hindsight capture median -4.4% (mean -59.9% skewed by tail episodes). Stock-basket daily +339.4% vs SET buy-hold +120.0% (excess +219.4pp), CAGR 7.7%, Sharpe 0.59, maxDD -41.5%, invested 57.2% of days \u2014 retains ~94% of the mark-only +362.7%/0.56 BoP group ledger. Edge is implementable at stock level; exit-timing oracle is a secondary lens (edge is selection+regime, not exits)."
    },
    "decision": {
     "date": "2026-12-15",
@@ -475,7 +479,7 @@
     "evidence": "docs/reports/trading-lifecycle/edge-exhaust-sector-mom12-pit/stage-6.json",
     "trl_stage": 6,
     "verdict": "marginal",
-    "note": "Sector-level 12-month momentum survives both hard gates: PIT rescore +362.7%/BoP 0.56 on point-in-time membership (vs +183%/0.58 survivorship-biased baseline) and cost-model-v2 +296.6%/BoP 0.52 even at 2x calibrated per-name costs. Held at marginal rather than pass because BOOK-stage evidence is mark-only sector weights with no executable single-name proxy — the edge is real but the tradeable expression is unproven. Verdict: incubate to forward PAPER with caveats; LIVE promotion stays gated on >=63 paper OOS days (stage-7 artifact)."
+    "note": "Sector-level 12-month momentum survives both hard gates: PIT rescore +362.7%/BoP 0.56 on point-in-time membership (vs +183%/0.58 survivorship-biased baseline) and cost-model-v2 +296.6%/BoP 0.52 even at 2x calibrated per-name costs. Held at marginal rather than pass because BOOK-stage evidence is mark-only sector weights with no executable single-name proxy \u2014 the edge is real but the tradeable expression is unproven. Verdict: incubate to forward PAPER with caveats; LIVE promotion stays gated on >=63 paper OOS days (stage-7 artifact)."
    },
    "wave2_tournament": {
     "date": "2026-12-19",
@@ -483,7 +487,7 @@
     "verdict": "paper",
     "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
     "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
-    "note": "Strongest equity candidate in the wave-2 slate: satisfies all seven contract items incl. verified holdout 2026-12-14->2027-03-31 (the 'true OOS separation' the card asked for — prior holdout-hygiene criticism resolved), basket-Oracle on the tradeable stock-basket expression, and cost-v2 survival. Verdict: continue forward paper; first OOS month-end 2026-12-31 lands on the 2027-01/02 set-sector-paper run; promote only on holdout evidence."
+    "note": "Strongest equity candidate in the wave-2 slate: satisfies all seven contract items incl. verified holdout 2026-12-14->2027-03-31 (the 'true OOS separation' the card asked for \u2014 prior holdout-hygiene criticism resolved), basket-Oracle on the tradeable stock-basket expression, and cost-v2 survival. Verdict: continue forward paper; first OOS month-end 2026-12-31 lands on the 2027-01/02 set-sector-paper run; promote only on holdout evidence."
    }
   },
   {
@@ -504,7 +508,7 @@
    "exact_rules": {
     "source": "experiments/gold-thb-usd-causality/research/set_sector_ls_v2.py (v2 engine) / live/set_sector_ls_paper.py (v3 borrow-aware ledger)",
     "score": "mom12 = prod(1+r)-1 over trailing 12 monthly group returns (fine level = set.or.th sector code, ~27 groups, EW member returns, >=2 members)",
-    "pick": "top tercile LONG / bottom tercile SHORT at STOCK level: group -1/n_bot (or +1/n_top) split EW across eligible member stocks (PIT member, known sector, live<=45d, finite price); short leg additionally requires SET100-PIT membership AND borrow-snapshot coverage (Bualuang SBL 2026-12-04 + TFEX SSF 2026-12-18) at entry — unborrowable names substituted same-sector next-best, zero-coverage groups dropped to uncovered_notional",
+    "pick": "top tercile LONG / bottom tercile SHORT at STOCK level: group -1/n_bot (or +1/n_top) split EW across eligible member stocks (PIT member, known sector, live<=45d, finite price); short leg additionally requires SET100-PIT membership AND borrow-snapshot coverage (Bualuang SBL 2026-12-04 + TFEX SSF 2026-12-18) at entry \u2014 unborrowable names substituted same-sector next-best, zero-coverage groups dropped to uncovered_notional",
     "gate": "flat month when SET trailing-6m return <= 0 (same regime6m convention as sector-mom12)",
     "cost_model": "long leg 0.15% x |dw|; short leg real SBL borrow 3.5%/yr calendar-day accrued on outstanding notional + 10bp per-roll spread on |dw|; 15% WHT lender-side noted not modeled; on-call recall unmodeled (operational risk); ledger sensitivity nets: asym short 45bp/|dw|, 5%/yr borrow, 0.50%/leg flat",
     "execution_rules": "cover-on-SET100-demotion: shorted name leaving SET100 mid-hold force-covered first trading day after valid_to (73 events/19y, drag -7.9% = mildly helpful); no short entry across XD/XR/XW/XB/SPLIT ex-date inside hold month (141 exclusions); uptick rule flagged - never bound (worst held-name prior-day -7.96%); ATO/ATC avoided by month-end-close rebalance",
@@ -527,7 +531,7 @@
     "In-sample 2007->2026-12 only; regime6m gate carries the parent eval's in-sample selection bias.",
     "Short-leg expression DECIDED 2026-12-18 (card set-short-leg-feasibility, Tony request answer): SBL borrow basket + SSF/ETF fill-ins. ~27 names/month across ~5 bottom-tercile sectors; ~30% unborrowed residual handled by same-sector next-best-name substitution.",
     "v2 rules encoded 2026-12-18 (card sector-ls-v2-cover-on-demotion-rule-real-0fca7f): cover-on-SET100-demotion (73 forced covers/19y, drag -7.9% - covering HELPED as demoted names rebounded); no borrow across XD/XR/XW/XB/SPLIT (141 entry exclusions, ~36pp cost); uptick never bound (worst held-name prior-day -7.96%); SBL on-call recall + ATO/ATC unmodeled operational risks.",
-    "Forward paper ledger LIVE in the set-sector-paper job (tony-dell, 2nd monthly 07:40) since 2026-12-18 merge (cards sector-ls-v2-cover-on-demotion-rule-real-0fca7f + sector-mom12-ls-paper-ledger): live/set_sector_ls_paper.py runs the v2 engine with the borrow-coverage overlay (v3 rules) emitting ~/set-eval/paper/ledger_ls_sector-mom12-ls{,-oos}_mom12_regime6m_lsv3.csv + summary_ls_*.json + covers_ls_*.json. Rows carry rules_hash (pins rules + SBL/SSF snapshot sha256), long/short holdings, borrow routes, substitutions/uncovered_names/dropped_groups, uncovered_notional, cost components, sensitivity nets (asym/borrow5/flat50), and benchmark columns (SET buy-hold, EW-all-PIT, sector-mom12 LO gated ledger). Forward-only oos tag from 2026-12-14 — first row is the 2026-12-31 rebalance, lands on the 2027-02-02 run once Jan-2027 month-end data exists. In-sample v2 seed (pre-borrow-overlay): docs/reports/set-sector-ls-v2-ledger/.",
+    "Forward paper ledger LIVE in the set-sector-paper job (tony-dell, 2nd monthly 07:40) since 2026-12-18 merge (cards sector-ls-v2-cover-on-demotion-rule-real-0fca7f + sector-mom12-ls-paper-ledger): live/set_sector_ls_paper.py runs the v2 engine with the borrow-coverage overlay (v3 rules) emitting ~/set-eval/paper/ledger_ls_sector-mom12-ls{,-oos}_mom12_regime6m_lsv3.csv + summary_ls_*.json + covers_ls_*.json. Rows carry rules_hash (pins rules + SBL/SSF snapshot sha256), long/short holdings, borrow routes, substitutions/uncovered_names/dropped_groups, uncovered_notional, cost components, sensitivity nets (asym/borrow5/flat50), and benchmark columns (SET buy-hold, EW-all-PIT, sector-mom12 LO gated ledger). Forward-only oos tag from 2026-12-14 \u2014 first row is the 2026-12-31 rebalance, lands on the 2027-02-02 run once Jan-2027 month-end data exists. In-sample v2 seed (pre-borrow-overlay): docs/reports/set-sector-ls-v2-ledger/.",
     "LS always-on is WORSE than LO ungated (bear-regime spread bleed); the gate is still required.",
     "set-daily-gainer-ls stays rejected: dead-cat cohort borrow coverage ~47% < 50% bar and unborrowable names carry the edge (same memo)."
    ]
@@ -537,23 +541,23 @@
    "name": "Global Overnight Overlay (bovespa/msci_em/ftse composite confirmation on sector-mom12)",
    "wave": 2,
    "status": "reject",
-   "status_reason": "wave-2 tournament 2026-12-19 (trading-wave2-replacement-god-tournament): rejected as a standalone God candidate — in-sample overlay shows no return edge vs its own base (+206.9%/Sharpe 0.53/maxDD -35.6% vs +358.3%/0.55/-44.1%) and only ~8pp drawdown improvement; the 98 vetoed months averaged +0.93%/month FOR the book. The daily lead-lag edge (bovespa/msci_em/ftse ~26-40bps next-day on SET) does not transfer to the monthly gate. Survives only as a mark-only overlay variant on sector-mom12 under forward paper — never a God slot.",
+   "status_reason": "wave-2 tournament 2026-12-19 (trading-wave2-replacement-god-tournament): rejected as a standalone God candidate \u2014 in-sample overlay shows no return edge vs its own base (+206.9%/Sharpe 0.53/maxDD -35.6% vs +358.3%/0.55/-44.1%) and only ~8pp drawdown improvement; the 98 vetoed months averaged +0.93%/month FOR the book. The daily lead-lag edge (bovespa/msci_em/ftse ~26-40bps next-day on SET) does not transfer to the monthly gate. Survives only as a mark-only overlay variant on sector-mom12 under forward paper \u2014 never a God slot.",
    "registered": "2026-12-14",
    "asset_class": "global-equity-overlay",
    "primary_horizon": "H1-month",
-   "edge_hypothesis": "The wave-2 global survivors (bovespa primary, msci_em/ftse secondary — Phase-D joint t 3.0-4.2 beyond SPX+SET) carry overnight risk info that lands between SET's close and next open; as a monthly confirmation filter on the sector-mom12 regime gate they might veto bad months the SET-only regime misses.",
+   "edge_hypothesis": "The wave-2 global survivors (bovespa primary, msci_em/ftse secondary \u2014 Phase-D joint t 3.0-4.2 beyond SPX+SET) carry overnight risk info that lands between SET's close and next open; as a monthly confirmation filter on the sector-mom12 regime gate they might veto bad months the SET-only regime misses.",
    "universe": {
     "primary": "mark-only overlay on the sector-mom12 base book (SET sector mom12 top-tercile + regime6m gate, PIT-BOP membership)",
     "predictors": "bovespa, msci_em, ftse daily closes (Yahoo append-only fetch_global_indexes_wave2.py), ffilled <=5d onto the SET calendar",
-    "execution_caveat": "NOT a tradable instrument — a confirmation filter on an existing mark-only ledger; no standalone expression exists or is proposed."
+    "execution_caveat": "NOT a tradable instrument \u2014 a confirmation filter on an existing mark-only ledger; no standalone expression exists or is proposed."
    },
    "exact_rules": {
     "source": "experiments/gold-thb-usd-causality/live/set_timing_overlay_paper.py --tag global-overlay",
     "composite": "comp_21d = mean over trailing 21 SET-calendar days ending at rebalance date d of mean(daily return of bovespa, msci_em, ftse); each ffilled <=5d",
-    "gate": "invest = regime_up AND comp_21d > 0 — the composite can VETO a month (flat) but never resurrect a regime-down month; NaN composite does not veto",
+    "gate": "invest = regime_up AND comp_21d > 0 \u2014 the composite can VETO a month (flat) but never resurrect a regime-down month; NaN composite does not veto",
     "cost_model": "0.15% x |dw| identical to the base sector ledger",
     "rebalance": "month-end close marks, same cadence as set-sector-paper",
-    "parameters": "none searched — ONE pre-registered rule (card set-timing-overlay-variant-bovespa-msci-928c46)"
+    "parameters": "none searched \u2014 ONE pre-registered rule (card set-timing-overlay-variant-bovespa-msci-928c46)"
    },
    "evidence": {
     "report": "docs/reports/set-timing-overlay-2026-12-14.md",
@@ -561,12 +565,12 @@
     "summary": "docs/reports/trading-verdicts-src/set-eval-paper/summary_sector_global-overlay_mom12_regime6m_global.json",
     "ledgers": "~/set-eval/paper/ledger_sector_global-overlay{,-oos}_mom12_regime6m_global.csv",
     "window": "2007-01-31 -> 2026-12-11 (239 monthly marks)",
-    "finding": "In-sample: overlay +206.9% total / CAGR 5.81% / Sharpe 0.53 / maxDD -35.6% vs un-overlaid base +358.3% / 7.97% / 0.55 / -44.1% and SET buy-hold +119.6%. 98/239 veto months (41%); vetoed months averaged +0.93%/month for the book — the composite sign is ~coin-flip against the book's own momentum at monthly aggregation. Daily next-day edge (~26-43bps) is real but too fast/small for the monthly horizon and cannot survive daily-frequency costs."
+    "finding": "In-sample: overlay +206.9% total / CAGR 5.81% / Sharpe 0.53 / maxDD -35.6% vs un-overlaid base +358.3% / 7.97% / 0.55 / -44.1% and SET buy-hold +119.6%. 98/239 veto months (41%); vetoed months averaged +0.93%/month for the book \u2014 the composite sign is ~coin-flip against the book's own momentum at monthly aggregation. Daily next-day edge (~26-43bps) is real but too fast/small for the monthly horizon and cannot survive daily-frequency costs."
    },
    "execution_notes": [
-    "Registered 2026-12-19 under the wave-2 tournament for provenance — the variant itself dates to card set-timing-overlay-variant-bovespa-msci-928c46 (2026-12-14).",
+    "Registered 2026-12-19 under the wave-2 tournament for provenance \u2014 the variant itself dates to card set-timing-overlay-variant-bovespa-msci-928c46 (2026-12-14).",
     "Forward OOS ledger (tag global-overlay-oos, from 2026-12-14) keeps marking monthly via set-timing-overlay-paper job; honest retirement path per the 2026-12-14 report: let it mark cheaply, close on evidence if OOS confirms no benefit.",
-    "Session/intraday baseline independently REJECTED global overnight direction as an intraday signal (orders the overnight gap but priced at the open) — consistent verdict from both horizons.",
+    "Session/intraday baseline independently REJECTED global overnight direction as an intraday signal (orders the overnight gap but priced at the open) \u2014 consistent verdict from both horizons.",
     "wave2_tournament verdict 2026-12-19: reject as God-slot candidate; overlay role continues under sector-mom12's paper umbrella."
    ],
    "wave2_tournament": {
@@ -575,7 +579,7 @@
     "verdict": "reject",
     "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
     "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
-    "note": "Rejected as a God candidate per card spec ('likely overlay rather than standalone God' — confirmed). Satisfies all seven contract items incl. single pre-registered rule and forward OOS ledger; the reject is on evidence (no in-sample return edge, vetoed months net-positive for the book), not on contract failure."
+    "note": "Rejected as a God candidate per card spec ('likely overlay rather than standalone God' \u2014 confirmed). Satisfies all seven contract items incl. single pre-registered rule and forward OOS ledger; the reject is on evidence (no in-sample return edge, vetoed months net-positive for the book), not on contract failure."
    }
   },
   {
@@ -606,7 +610,7 @@
     "json": "docs/reports/set-daily-gainer-2026-12-15.json",
     "v2_report": "docs/reports/set-daily-gainer-v2-2026-12-18.md",
     "v2_json": "docs/reports/set-daily-gainer-v2-2026-12-18.json",
-    "v2_finding": "KILL-OR-PROMOTE tests (2026-12-18): (1) borrow coverage of dead-cat events = 46.8% SET100-PIT / 46.0% Bualuang-SBL-snapshot at >=+3%, 38.6%/38.8% at >=+5% - below the 50% promote bar (e5 SET100∩SBL 27.5% below 30% dead-on-arrival). (2) Entry timing: naive next-open entry is net-NEGATIVE (edge is overnight-gap); zero-plus-compliant open entry beats close-entry on price but ~8-13% of gap-down shorts go unfilled. (3) Uptick rule costs only ~2-9bp (flag 0-6%) - not the killer. (4) Volume-filtered pooled basket thins (not thickens) and degrades edge (net Sharpe -0.17 vs +1.75). Borrow-masked realistic sim: net Sharpe -0.10 (e3) / +0.33 (e5) / -0.87 (pooled), avg short basket 0.26-0.83 names with 69-85% zero-days.",
+    "v2_finding": "KILL-OR-PROMOTE tests (2026-12-18): (1) borrow coverage of dead-cat events = 46.8% SET100-PIT / 46.0% Bualuang-SBL-snapshot at >=+3%, 38.6%/38.8% at >=+5% - below the 50% promote bar (e5 SET100\u2229SBL 27.5% below 30% dead-on-arrival). (2) Entry timing: naive next-open entry is net-NEGATIVE (edge is overnight-gap); zero-plus-compliant open entry beats close-entry on price but ~8-13% of gap-down shorts go unfilled. (3) Uptick rule costs only ~2-9bp (flag 0-6%) - not the killer. (4) Volume-filtered pooled basket thins (not thickens) and degrades edge (net Sharpe -0.17 vs +1.75). Borrow-masked realistic sim: net Sharpe -0.10 (e3) / +0.33 (e5) / -0.87 (pooled), avg short basket 0.26-0.83 names with 69-85% zero-days.",
     "finding": "Phenotype split confirmed: continuation cell fwd21 +2.40% vs +1.90% baseline; negative-mom6 gainers revert below baseline at all horizons. BUT daily-path profile shows ~2/3 of the up-regime 21d spread is the day-1 dead-cat reversal (+66bp at >=3%, +149bp at >=5%); >=5% pops then drift NEGATIVE days 2-21. Regime-gated 1-day LS sim: net Sharpe 1.75 (>=3%) / 2.97 (>=5%) in-sample, h>=5 negative net. Endpoint fwd21 spread (+2.9-3.7% gross) overstates harvestable edge ~3x (survivor gate + compounding + overlap)."
    },
    "execution_notes": [
@@ -618,55 +622,65 @@
    ]
   },
   {
-    "id": "god-pit-liquidity-premium",
-    "name": "PIT-Native Liquidity Premium God (all listed SET names)",
-    "wave": null,
-    "status": "reject",
-    "registered": "2026-12-15",
-    "asset_class": "thai-equities",
-    "primary_horizon": "H3-months",
-    "edge_hypothesis": "Bottom-turnover decile/quintile across ALL listed SET names (not index members) earns a liquidity premium vs the equal-weight all-universe benchmark, where the effect is actually implementable.",
-    "universe": {
-      "primary": "all_pit_listed",
-      "source": "data/set_pit_stocks minus index tickers (290 names); liveness <=45 calendar days on raw series; NO index-membership gate — PIT by construction",
-      "benchmarks": "bench_ew_universe.csv (daily EW mean of live-universe returns, gross) + bench_median_universe.csv (daily cross-sectional median, gross)"
+   "id": "god-pit-liquidity-premium",
+   "name": "PIT-Native Liquidity Premium God (all listed SET names)",
+   "wave": null,
+   "status": "reject",
+   "registered": "2026-12-15",
+   "asset_class": "thai-equities",
+   "primary_horizon": "H3-months",
+   "edge_hypothesis": "Bottom-turnover decile/quintile across ALL listed SET names (not index members) earns a liquidity premium vs the equal-weight all-universe benchmark, where the effect is actually implementable.",
+   "universe": {
+    "primary": "all_pit_listed",
+    "source": "data/set_pit_stocks minus index tickers (290 names); liveness <=45 calendar days on raw series; NO index-membership gate \u2014 PIT by construction",
+    "benchmarks": "bench_ew_universe.csv (daily EW mean of live-universe returns, gross) + bench_median_universe.csv (daily cross-sectional median, gross)"
+   },
+   "exact_rules": {
+    "liquidity_measure": "trailing median daily turnover in THB, turnover = close * volume",
+    "turnover_window_trading_days": 252,
+    "turnover_min_periods": 126,
+    "selection": "at each month-end close, rank eligible names ascending by trailing median turnover; pick bottom decile (10%), quintile (20%), or fixed bottom-10",
+    "weighting": "equal weight across selected names",
+    "rebalance": "month-end close; new weights earn returns from the next trading day",
+    "drift": "weights drift with prices between rebalances",
+    "cost_model": "0.15% times portfolio turnover at each rebalance",
+    "cash_policy": "flat before the first rebalance and whenever fewer than one eligible name exists"
+   },
+   "evaluation": {
+    "date": "2026-12-15",
+    "card": "god-pit-native-liquidity-premium",
+    "report": "docs/reports/2026-12-15-god-pit-liquidity-premium.md",
+    "artifacts": "docs/reports/god-pit-liquidity-premium-2026-12-15/ (raw) + docs/reports/god-pit-liquidity-premium-2026-12-15-scrub/ (corporate-action scrubbed)",
+    "window": "2016-01-04 -> 2026-12-14",
+    "raw": {
+     "decile_ret_pct": 756.69,
+     "bench_ew_ret_pct": 83.53,
+     "decile_sharpe": 1.12
     },
-    "exact_rules": {
-      "liquidity_measure": "trailing median daily turnover in THB, turnover = close * volume",
-      "turnover_window_trading_days": 252,
-      "turnover_min_periods": 126,
-      "selection": "at each month-end close, rank eligible names ascending by trailing median turnover; pick bottom decile (10%), quintile (20%), or fixed bottom-10",
-      "weighting": "equal weight across selected names",
-      "rebalance": "month-end close; new weights earn returns from the next trading day",
-      "drift": "weights drift with prices between rebalances",
-      "cost_model": "0.15% times portfolio turnover at each rebalance",
-      "cash_policy": "flat before the first rebalance and whenever fewer than one eligible name exists"
+    "scrubbed": {
+     "decile_ret_pct": 75.78,
+     "bench_ew_ret_pct": 2.44,
+     "decile_sharpe": 0.4,
+     "quintile_ret_pct": 52.24,
+     "bottom10_ret_pct": 89.22
     },
-    "evaluation": {
-      "date": "2026-12-15",
-      "card": "god-pit-native-liquidity-premium",
-      "report": "docs/reports/2026-12-15-god-pit-liquidity-premium.md",
-      "artifacts": "docs/reports/god-pit-liquidity-premium-2026-12-15/ (raw) + docs/reports/god-pit-liquidity-premium-2026-12-15-scrub/ (corporate-action scrubbed)",
-      "window": "2016-01-04 -> 2026-12-14",
-      "raw": {"decile_ret_pct": 756.69, "bench_ew_ret_pct": 83.53, "decile_sharpe": 1.12},
-      "scrubbed": {"decile_ret_pct": 75.78, "bench_ew_ret_pct": 2.44, "decile_sharpe": 0.4, "quintile_ret_pct": 52.24, "bottom10_ret_pct": 89.22},
-      "scrub_method": "single-day |stock return| > 0.35 zeroed as non-trading gap (unadjusted corporate actions/par changes fabricate ~10x overnight moves; 597 cell-days panel-wide), applied to strategy legs AND benches identically",
-      "liquidity_floor_sensitivity": "premium does NOT survive executable-size gates: floor 1M THB/day -> +5.8% (~bench), floors 5M/10M/50M -> -39% to -55%",
-      "subperiod_stability": "scrubbed decile beats bench in 2016-18/2019-21/2022-24 but loses badly in 2025-end (-35.1% vs -9.8%)",
-      "oracle_capture": "pit-oracle-replay.json — raw (un-scrubbed) basket-Oracle; decile median hindsight capture -26.6%, constrained +60.4%; episodes dominated by real microcap moonshots (JTS +718%) but contaminated by the same corporate-action artifacts"
-    },
-    "execution_notes": [
-      "Headline raw numbers are ~90% corporate-action artifact plus an artifact-inflated EW bench; the scrubbed run is the honest read.",
-      "Residual unadjusted-corporate-action noise below the 35% band and the no-terminal-loss delist convention remain caveats in both directions.",
-      "Turnover score itself is computed on unadjusted close*volume; par-change windows can distort trailing liquidity ranks."
-    ],
-    "decision": {
-      "date": "2026-12-15",
-      "outcome": "recommend-reject",
-      "card": "god-pit-native-liquidity-premium",
-      "evidence": "docs/reports/2026-12-15-god-pit-liquidity-premium.md",
-      "note": "PIT-native framing works (no membership lookahead possible) and the scrubbed bottom-decile does beat the scrubbed EW bench (+75.8% vs +2.4%, Sharpe 0.40), but the edge lives entirely in sub-1M-THB/day names: at a 1M floor it is ~flat and at >=5M floors it is negative. Not executable at any real size; recent subperiod (2025-end) is also negative. Recommendation: reject — revisit only if a corporate-action-adjusted price panel (par-change/split adjusted) lands, which would also clean the EW bench."
-    }
+    "scrub_method": "single-day |stock return| > 0.35 zeroed as non-trading gap (unadjusted corporate actions/par changes fabricate ~10x overnight moves; 597 cell-days panel-wide), applied to strategy legs AND benches identically",
+    "liquidity_floor_sensitivity": "premium does NOT survive executable-size gates: floor 1M THB/day -> +5.8% (~bench), floors 5M/10M/50M -> -39% to -55%",
+    "subperiod_stability": "scrubbed decile beats bench in 2016-18/2019-21/2022-24 but loses badly in 2025-end (-35.1% vs -9.8%)",
+    "oracle_capture": "pit-oracle-replay.json \u2014 raw (un-scrubbed) basket-Oracle; decile median hindsight capture -26.6%, constrained +60.4%; episodes dominated by real microcap moonshots (JTS +718%) but contaminated by the same corporate-action artifacts"
+   },
+   "execution_notes": [
+    "Headline raw numbers are ~90% corporate-action artifact plus an artifact-inflated EW bench; the scrubbed run is the honest read.",
+    "Residual unadjusted-corporate-action noise below the 35% band and the no-terminal-loss delist convention remain caveats in both directions.",
+    "Turnover score itself is computed on unadjusted close*volume; par-change windows can distort trailing liquidity ranks."
+   ],
+   "decision": {
+    "date": "2026-12-15",
+    "outcome": "recommend-reject",
+    "card": "god-pit-native-liquidity-premium",
+    "evidence": "docs/reports/2026-12-15-god-pit-liquidity-premium.md",
+    "note": "PIT-native framing works (no membership lookahead possible) and the scrubbed bottom-decile does beat the scrubbed EW bench (+75.8% vs +2.4%, Sharpe 0.40), but the edge lives entirely in sub-1M-THB/day names: at a 1M floor it is ~flat and at >=5M floors it is negative. Not executable at any real size; recent subperiod (2025-end) is also negative. Recommendation: reject \u2014 revisit only if a corporate-action-adjusted price panel (par-change/split adjusted) lands, which would also clean the EW bench."
+   }
   },
   {
    "id": "mean-reversion",
@@ -706,7 +720,7 @@
     "verdict": "reject",
     "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
     "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
-    "note": "Wave-2 tournament confirms reject: family falsified under the full contract (5 variants -32.6%..-77.6% net AND gross, FX/XAU negative, oracle hindsight capture -43.7%). The card's 'freeze a simple executable hypothesis' conditional is NOT met — the volume-climax>=3x hint is a sub-bucket of the dead family, non-monotonic, still net-negative; freezing it would be re-testing a falsified hypothesis under a new name. A genuinely different MR hypothesis needs a new card, not this tournament."
+    "note": "Wave-2 tournament confirms reject: family falsified under the full contract (5 variants -32.6%..-77.6% net AND gross, FX/XAU negative, oracle hindsight capture -43.7%). The card's 'freeze a simple executable hypothesis' conditional is NOT met \u2014 the volume-climax>=3x hint is a sub-bucket of the dead family, non-monotonic, still net-negative; freezing it would be re-testing a falsified hypothesis under a new name. A genuinely different MR hypothesis needs a new card, not this tournament."
    }
   },
   {
@@ -767,9 +781,9 @@
    "primary_horizon": "H3-H4 months-years",
    "edge_hypothesis": "Quality-at-a-reasonable-price Thai stocks (vi-score v1 composite + IV gate) compound over years; dividends/value carry the return engine where daily-trading signals have all failed. Selection input, not a timing trigger.",
    "universe": {
-    "primary": "thai-top80-siamchart-turnover (live) / PIT: SET50+SET100 members_on ∪ PIT top-80 trailing-turnover (eval)",
+    "primary": "thai-top80-siamchart-turnover (live) / PIT: SET50+SET100 members_on \u222a PIT top-80 trailing-turnover (eval)",
     "benchmarks": "EW of TH scored universe (live, gross) / EW all priced PIT candidates (eval, gross)",
-    "survivorship_caveat": "RESOLVED-BEST-EFFORT 2026-12-15: PIT book rescore on true membership bounds the bias — v1abs excess +32.2pp (current80) -> +10.4pp (PIT); residual dark-cohort (12 unscorable delisted names, 3.6% of candidate-quarters) ~1-3pp. See pit-book + pit-universe-delisted evidence."
+    "survivorship_caveat": "RESOLVED-BEST-EFFORT 2026-12-15: PIT book rescore on true membership bounds the bias \u2014 v1abs excess +32.2pp (current80) -> +10.4pp (PIT); residual dark-cohort (12 unscorable delisted names, 3.6% of candidate-quarters) ~1-3pp. See pit-book + pit-universe-delisted evidence."
    },
    "exact_rules": {
     "source": "scripts/vi-paper.py + scripts/vi-score.py (vi-score v1 absolute scorer)",
@@ -794,8 +808,8 @@
    "execution_notes": [
     "Brought under contract 2026-12-15 (card god-vi-quality-value): exact_rules frozen, unified scorecard published, survivorship/PIT audit completed via sibling edge-exhaust cards, holdout = live paper ledger from 2026-12-13.",
     "Kill criteria live in vi-paper.py: 2 consecutive refreshes trailing bench OR score-vs-forward Spearman<=0 for 2+ refreshes; shadow variants race with PROMO bar (4 refreshes, 3/4 quarter wins, retire gap <-15pp); AUTO-PROMOTE kill-switch VI_AUTO_PROMOTE=0.",
-    "Rank-percentile scorer beat v1abs on PIT (+36.4% vs -0.2%) — scorer-semantics sensitivity is the biggest open question; any respec must register a new variant and race forward, not swap the live selector on backtest evidence.",
-    "US sleeve exists (vi-us-paper-ledger) but VI-US evidence is degenerate (vi-us-degenerate-flags) — TH only scored here.",
+    "Rank-percentile scorer beat v1abs on PIT (+36.4% vs -0.2%) \u2014 scorer-semantics sensitivity is the biggest open question; any respec must register a new variant and race forward, not swap the live selector on backtest evidence.",
+    "US sleeve exists (vi-us-paper-ledger) but VI-US evidence is degenerate (vi-us-degenerate-flags) \u2014 TH only scored here.",
     "Layer-2 VI entry trigger remains excluded/do-not-prioritize per program."
    ],
    "decision": {
@@ -813,7 +827,7 @@
     "verdict": "paper",
     "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
     "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
-    "note": "Strongest cross-sectional prior in the wave-2 slate but thinnest live evidence: PIT book -0.2%/Sharpe 0.09 yet +10.4pp vs honest bench over only 18 quarterly rebalances; survivorship bound ~22pp. Satisfies all seven contract items (basket-Oracle documented N/A for the quarterly EW book). Verdict: continue forward paper — next quarterly read 2027-02-15; kill criteria + shadow-variant promotion bar already wired. Note: score_wave1.py has no vi evaluator, so roster promotion would need code, not a registry flip."
+    "note": "Strongest cross-sectional prior in the wave-2 slate but thinnest live evidence: PIT book -0.2%/Sharpe 0.09 yet +10.4pp vs honest bench over only 18 quarterly rebalances; survivorship bound ~22pp. Satisfies all seven contract items (basket-Oracle documented N/A for the quarterly EW book). Verdict: continue forward paper \u2014 next quarterly read 2027-02-15; kill criteria + shadow-variant promotion bar already wired. Note: score_wave1.py has no vi evaluator, so roster promotion would need code, not a registry flip."
    }
   },
   {
@@ -910,37 +924,37 @@
   },
   {
    "id": "trend-donchian",
-   "name": "Trendline God T1 — Donchian Channel Breakout (indexes + top-liquidity PIT basket)",
+   "name": "Trendline God T1 \u2014 Donchian Channel Breakout (indexes + top-liquidity PIT basket)",
    "wave": 2,
    "status": "candidate",
-   "status_reason": "phase-1 scored 2026-12-19: verdict INCUBATE-FORWARD (weak) — not falsified but no demonstrated excess (all 18 tradeable cells NW-t<0 vs own bench; systematic ~40-60% maxDD reduction; best tradeable Sharpe 0.31 ~= bench; idx-mai legs strong but untradable; basket oracle median episode negative). Phase-2 2026-12-19 sensitivities RESOLVED: decile cohort statistically identical to quintile (best n120-low20 +24.5%/NWt-0.10/DSR0.009); pre-2016 index window confirms mechanism (all 6 idx-mai cells positive, 2 clearing DSR>=0.95 — untradable) while every set50/set100 cell keeps NWt<0. Verdict unchanged. Forward holdout 2026-12-19->2027-06-30 accrues by retrospective re-score; no paper-ledger job justified yet",
+   "status_reason": "phase-1 scored 2026-12-19: verdict INCUBATE-FORWARD (weak) \u2014 not falsified but no demonstrated excess (all 18 tradeable cells NW-t<0 vs own bench; systematic ~40-60% maxDD reduction; best tradeable Sharpe 0.31 ~= bench; idx-mai legs strong but untradable; basket oracle median episode negative). Phase-2 2026-12-19 sensitivities RESOLVED: decile cohort statistically identical to quintile (best n120-low20 +24.5%/NWt-0.10/DSR0.009); pre-2016 index window confirms mechanism (all 6 idx-mai cells positive, 2 clearing DSR>=0.95 \u2014 untradable) while every set50/set100 cell keeps NWt<0. Verdict unchanged. Forward holdout 2026-12-19->2027-06-30 accrues by retrospective re-score; no paper-ledger job justified yet",
    "registered": "2026-12-19",
    "asset_class": "thai-equity-index+stocks",
    "primary_horizon": "H2-weeks-to-H3-months",
-   "edge_hypothesis": "Long-only trend-following on close-breakout of the prior N-day closing channel harvests SET trending regimes; index expressions carry the prior (sector-mom12 incumbent is the proof trend works at index/sector level), the top-liquidity PIT basket is the tradeable equity expression. Stock-level trend timing already died once (stock-trend, p-it-artifact) — the basket expression is INDEX-LEVEL timing on a stock basket, not per-stock timing.",
+   "edge_hypothesis": "Long-only trend-following on close-breakout of the prior N-day closing channel harvests SET trending regimes; index expressions carry the prior (sector-mom12 incumbent is the proof trend works at index/sector level), the top-liquidity PIT basket is the tradeable equity expression. Stock-level trend timing already died once (stock-trend, p-it-artifact) \u2014 the basket expression is INDEX-LEVEL timing on a stock basket, not per-stock timing.",
    "family": "trendline-god-family",
    "universe": {
     "expressions": {
-     "idx-set50": "set50.csv (^SET50) daily OHLC — price-return index; no TR index exists (documented caveat, same as all index legs)",
-     "idx-set100": "set100.csv (^SET100) daily OHLC — price-return index",
-     "idx-mai": "mai.csv (^MAI) daily OHLC — price-return index; MAI not directly tradable, signal-quality evidence unless an executable proxy is chosen (same caveat class as mai-dual-momentum)",
-     "basket-ew": "top-liquidity PIT stock basket per equity_selection_funnel below — Donchian signal runs on the basket's own EW total-return index; when long, hold the EW cohort"
+     "idx-set50": "set50.csv (^SET50) daily OHLC \u2014 price-return index; no TR index exists (documented caveat, same as all index legs)",
+     "idx-set100": "set100.csv (^SET100) daily OHLC \u2014 price-return index",
+     "idx-mai": "mai.csv (^MAI) daily OHLC \u2014 price-return index; MAI not directly tradable, signal-quality evidence unless an executable proxy is chosen (same caveat class as mai-dual-momentum)",
+     "basket-ew": "top-liquidity PIT stock basket per equity_selection_funnel below \u2014 Donchian signal runs on the basket's own EW total-return index; when long, hold the EW cohort"
     },
-    "survivorship": "stock legs use set_pit_stocks_tr tr_close (delisted names kept for the days they traded) + 45d liveness — PIT by construction, no membership lookahead possible"
+    "survivorship": "stock legs use set_pit_stocks_tr tr_close (delisted names kept for the days they traded) + 45d liveness \u2014 PIT by construction, no membership lookahead possible"
    },
    "equity_selection_funnel": {
-    "stage_0_data": "prices = data/set_pit_stocks_tr/<T>.csv tr_close (total-return adjusted); turnover = raw set_pit_stocks close*volume (unadjusted — CA-window distortion caveat carried from god-pit-liquidity-premium); index tickers excluded",
-    "stage_1_pit_universe": "ticker eligible on date d iff it has a raw price row within 45 calendar days (LIVE_DAYS=45, score_wave1_pit convention) and first_raw <= d; no index-membership gate — set_pit_stocks is PIT by construction",
-    "stage_2_liquidity_floor": "at each month-end close m: trailing median daily turnover THB = median(close_raw*volume) over trailing 252 trading days, min 126 valid obs; keep TOP QUINTILE (turnover >= 80th percentile of eligible names) — canonical; top-decile (>=90th pct) is a declared sensitivity, not a second canonical cohort",
+    "stage_0_data": "prices = data/set_pit_stocks_tr/<T>.csv tr_close (total-return adjusted); turnover = raw set_pit_stocks close*volume (unadjusted \u2014 CA-window distortion caveat carried from god-pit-liquidity-premium); index tickers excluded",
+    "stage_1_pit_universe": "ticker eligible on date d iff it has a raw price row within 45 calendar days (LIVE_DAYS=45, score_wave1_pit convention) and first_raw <= d; no index-membership gate \u2014 set_pit_stocks is PIT by construction",
+    "stage_2_liquidity_floor": "at each month-end close m: trailing median daily turnover THB = median(close_raw*volume) over trailing 252 trading days, min 126 valid obs; keep TOP QUINTILE (turnover >= 80th percentile of eligible names) \u2014 canonical; top-decile (>=90th pct) is a declared sensitivity, not a second canonical cohort",
     "stage_3_trend_prefilter": "same month-end: keep names with tr_close > SMA200(tr_close, 200d) AND ATR14(raw OHLC)/raw_close >= 0.005 (dead-name floor so breakouts are not rounding errors); survivors = basket cohort",
     "stage_4_basket": "cohort EW-weighted, effective next trading day, held to next month-end (weights drift with tr_close); empty cohort -> basket index earns 0; delisted mid-hold names carry last tr_close (ffill <=60 rows) then drop at next rebalance",
-    "basket_index": "B_t = prod(1 + mean_{i in cohort_m}(tr_close_i,t/tr_close_i,t-1 - 1)) — a CLOSE-ONLY cumulative index; Donchian/regression signals run on B's close series uniformly with the index legs",
+    "basket_index": "B_t = prod(1 + mean_{i in cohort_m}(tr_close_i,t/tr_close_i,t-1 - 1)) \u2014 a CLOSE-ONLY cumulative index; Donchian/regression signals run on B's close series uniformly with the index legs",
     "benchmarks": "each index leg vs its own buy-and-hold; basket leg vs set100.csv buy-and-hold AND daily EW mean return across stage-1-eligible names (gross, no cost)"
    },
    "exact_rules": {
-    "source": "experiments/trading-strategy-eval/trendline_eval.py (phase-1 scorer; semantics frozen here 2026-12-19 BEFORE any run — register-before-score rule)",
+    "source": "experiments/trading-strategy-eval/trendline_eval.py (phase-1 scorer; semantics frozen here 2026-12-19 BEFORE any run \u2014 register-before-score rule)",
     "signal_timing": "indicators at close t use bars <= t only; position transitions at close t earn from close t -> t+1 (repo convention, same as score_wave1.run_mai)",
-    "channel": "close-based Donchian on the CLOSE series only — uniform across index OHLC series and the close-only basket index: entry_level_N(t) = max(close_{t-N..t-1}); exit_low_M(t) = min(close_{t-M..t-1}); both exclude bar t",
+    "channel": "close-based Donchian on the CLOSE series only \u2014 uniform across index OHLC series and the close-only basket index: entry_level_N(t) = max(close_{t-N..t-1}); exit_low_M(t) = min(close_{t-M..t-1}); both exclude bar t",
     "entry": "flat -> long at close t when close_t > entry_level_N(t)",
     "exits": {
      "donchian-low-10": "long -> flat at close t when close_t < exit_low_10(t)",
@@ -950,88 +964,93 @@
     "reentry": "after any exit the same entry rule may re-fire; no cooldown; max one position",
     "grid": "entry_n in {55, 120} x exit in {donchian-low-10, donchian-low-20, atr-trail-3} = 6 cells per expression; 4 expressions -> 24 scored variants",
     "position": "long-only 100% notional or flat cash; no leverage, no shorts",
-    "cost_model": "0.15% per side per unit |dw| — index legs charge on each flip; basket legs charge on signal flips AND monthly cohort-rebalance turnover (COST_BASKET convention); top-quintile cohort makes the flat rate adequate — ADV-participation sensitivity remains available via capacity_analysis.py",
+    "cost_model": "0.15% per side per unit |dw| \u2014 index legs charge on each flip; basket legs charge on signal flips AND monthly cohort-rebalance turnover (COST_BASKET convention); top-quintile cohort makes the flat rate adequate \u2014 ADV-participation sensitivity remains available via capacity_analysis.py",
     "window": "2016-01-04 -> data end for ALL expressions (comparable to the PIT basket evidence base; N=120 needs ~6mo warmup before first eligible signal)",
     "split_half": "sign check split at 2021-01-01",
     "holdout": "insample evidence ends at data end; forward paper holdout declared 2026-12-19 -> 2027-06-30 for any survivor (calendar time is the binding constraint per program-ledger-2026-12-18)",
     "stats": "scorecard-schema metrics + day-level Newey-West t on daily active return (lag 5) + split-half sign check + deflated_sharpe.py vs trials.cumulative at scoring time",
     "oracle": "basket-position episode Oracle via oracle_replay.py for the basket expression; documented N/A for single-instrument index legs"
    },
-   "scored_variants_inventory": "24 canonical cells scored phase-1 (family ordinals 1120-1143) + declared sensitivities SCORED phase-2 2026-12-19: decile cohort basket +6 (ordinals 1163-1168), pre-2016 index history +18 (ordinals 1171-1176, 1179-1184, 1187-1192). trend-donchian-index shares the index cells — dedup, +0 canonical.",
+   "scored_variants_inventory": "24 canonical cells scored phase-1 (family ordinals 1120-1143) + declared sensitivities SCORED phase-2 2026-12-19: decile cohort basket +6 (ordinals 1163-1168), pre-2016 index history +18 (ordinals 1171-1176, 1179-1184, 1187-1192). trend-donchian-index shares the index cells \u2014 dedup, +0 canonical.",
    "plan": {
     "cadence": "daily-close",
-    "gate_inputs": ["set50/set100/mai index closes", "trend funnel cohort (monthly)"],
+    "gate_inputs": [
+     "set50/set100/mai index closes",
+     "trend funnel cohort (monthly)"
+    ],
     "entry_text": "close > prior N-day closing high (N in {55,120})",
     "exit_text": "close < prior M-day closing low (M in {10,20}) or 3xATR14 chandelier trail",
-    "review_note": "phase-2 2026-12-19: sensitivities resolved, verdict unchanged INCUBATE-FORWARD (weak); forward holdout 2026-12-19->2027-06-30 accrues by retrospective re-score; no live signal adapter or paper ledger yet — daily brief renders monitor-only via the generic plan_declared builder"
+    "review_note": "phase-2 2026-12-19: sensitivities resolved, verdict unchanged INCUBATE-FORWARD (weak); forward holdout 2026-12-19->2027-06-30 accrues by retrospective re-score; no live signal adapter or paper ledger yet \u2014 daily brief renders monitor-only via the generic plan_declared builder"
    },
    "execution_notes": [
     "Registered 2026-12-19 under card trading-trendline-god-family at Tony's approved FULL FAMILY decision (board request two-ambiguities-gate-phase-0, answer 2026-12-19): Donchian + regression channel first-class, pivot-trendline phase-2 gated, index-level variants allowed.",
     "Phase-0 deliverable = frozen semantics + funnel + contract only; NO scoring has run. cumulative_scored_variants unchanged (1119) until phase-1 scores the 24+8 canonical cells.",
-    "Honesty clause honored: stock-level trend timing died as stock-trend (p-it-artifact); the ONLY stock expression here is index-level timing on a diversified top-liquidity basket — per-stock Donchian signals are explicitly NOT pre-registered (would need their own card).",
+    "Honesty clause honored: stock-level trend timing died as stock-trend (p-it-artifact); the ONLY stock expression here is index-level timing on a diversified top-liquidity basket \u2014 per-stock Donchian signals are explicitly NOT pre-registered (would need their own card).",
     "Phase-0 report: docs/reports/trading-strategy-eval/trendline-god-family-phase0-2026-12-19.md",
-    "Phase-1 score 2026-12-19 (dispatch run-experiments-trading-strate): 24 canonical cells scored; scorecards+ledgers in docs/reports/trading-strategy-eval/trendline-phase1/; verdict+roll-up docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.{md,json}. Wave-2 seven-point contract: all applicable items met (oracle N/A on index legs per freeze). T3 gate stays CLOSED — no contract survivor. Sensitivities not run.",
-    "Phase-2 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): declared sensitivities scored — decile-cohort basket x6 + pre-2016 index x18 (ordinals 1163-1168, 1171-1192 interleaved with T2 cells); verdict UNCHANGED incubate-forward (weak). Two idx-mai pre-2016 cells clear DSR>=0.95 (n55/n120-atr-trail-3: 0.9522/0.9689) — untradable signal-quality evidence only. Report docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.{md,json}."
+    "Phase-1 score 2026-12-19 (dispatch run-experiments-trading-strate): 24 canonical cells scored; scorecards+ledgers in docs/reports/trading-strategy-eval/trendline-phase1/; verdict+roll-up docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.{md,json}. Wave-2 seven-point contract: all applicable items met (oracle N/A on index legs per freeze). T3 gate stays CLOSED \u2014 no contract survivor. Sensitivities not run.",
+    "Phase-2 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): declared sensitivities scored \u2014 decile-cohort basket x6 + pre-2016 index x18 (ordinals 1163-1168, 1171-1192 interleaved with T2 cells); verdict UNCHANGED incubate-forward (weak). Two idx-mai pre-2016 cells clear DSR>=0.95 (n55/n120-atr-trail-3: 0.9522/0.9689) \u2014 untradable signal-quality evidence only. Report docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.{md,json}."
    ]
   },
   {
    "id": "trend-donchian-index",
-   "name": "Trendline God T4 — Donchian Channel Breakout, index-only variant of T1",
+   "name": "Trendline God T4 \u2014 Donchian Channel Breakout, index-only variant of T1",
    "wave": 2,
    "status": "candidate",
-   "status_reason": "phase-1 scored 2026-12-19 via shared T1 index cells (+0 trials): verdict INCUBATE-FORWARD (inherits trend-donchian) — index legs are signal-quality/benchmark expressions, not independently tradable; no separate paper path. Phase-2 2026-12-19: pre-2016 sensitivity resolved on the shared index cells — verdict inherits T1 unchanged",
+   "status_reason": "phase-1 scored 2026-12-19 via shared T1 index cells (+0 trials): verdict INCUBATE-FORWARD (inherits trend-donchian) \u2014 index legs are signal-quality/benchmark expressions, not independently tradable; no separate paper path. Phase-2 2026-12-19: pre-2016 sensitivity resolved on the shared index cells \u2014 verdict inherits T1 unchanged",
    "registered": "2026-12-19",
    "asset_class": "thai-equity-index",
    "primary_horizon": "H2-weeks-to-H3-months",
-   "edge_hypothesis": "Same Donchian mechanism as trend-donchian restricted to the three index expressions — the cheapest candidate in the family (no funnel, no basket construction, no stock-panel compute) and the expression class with the best prior (index/sector-level trend is where the program's surviving edge lives).",
+   "edge_hypothesis": "Same Donchian mechanism as trend-donchian restricted to the three index expressions \u2014 the cheapest candidate in the family (no funnel, no basket construction, no stock-panel compute) and the expression class with the best prior (index/sector-level trend is where the program's surviving edge lives).",
    "family": "trendline-god-family",
    "universe": {
     "expressions": {
-     "idx-set50": "set50.csv (^SET50) daily OHLC — price-return index",
-     "idx-set100": "set100.csv (^SET100) daily OHLC — price-return index",
-     "idx-mai": "mai.csv (^MAI) daily OHLC — price-return index; not directly tradable, signal-quality evidence"
+     "idx-set50": "set50.csv (^SET50) daily OHLC \u2014 price-return index",
+     "idx-set100": "set100.csv (^SET100) daily OHLC \u2014 price-return index",
+     "idx-mai": "mai.csv (^MAI) daily OHLC \u2014 price-return index; not directly tradable, signal-quality evidence"
     }
    },
    "exact_rules": {
-    "source": "IDENTICAL to trend-donchian.exact_rules — same channel, entry, exits, grid, timing, cost, window, stats; only the expression set differs (3 index legs, basket-ew excluded)",
+    "source": "IDENTICAL to trend-donchian.exact_rules \u2014 same channel, entry, exits, grid, timing, cost, window, stats; only the expression set differs (3 index legs, basket-ew excluded)",
     "grid": "entry_n in {55, 120} x exit in {donchian-low-10, donchian-low-20, atr-trail-3} = 6 cells x 3 index expressions",
-    "scored_cells_dedup": "the 18 index cells are THE SAME scored variants as trend-donchian's index legs — trials.cumulative_scored_variants counts each unique (rule, expression, params) once; this entry exists so index evidence can promote independently of the basket legs"
+    "scored_cells_dedup": "the 18 index cells are THE SAME scored variants as trend-donchian's index legs \u2014 trials.cumulative_scored_variants counts each unique (rule, expression, params) once; this entry exists so index evidence can promote independently of the basket legs"
    },
    "plan": {
     "cadence": "daily-close",
-    "gate_inputs": ["set50/set100/mai index closes"],
+    "gate_inputs": [
+     "set50/set100/mai index closes"
+    ],
     "entry_text": "close > prior N-day closing high (N in {55,120})",
     "exit_text": "close < prior M-day closing low (M in {10,20}) or 3xATR14 chandelier trail",
-    "review_note": "phase-1 scored 2026-12-19 via shared T1 index cells (+0 trials): INCUBATE-FORWARD (inherits trend-donchian) — index legs are signal-quality/benchmark expressions, not independently tradable; no separate paper path; daily brief renders monitor-only via the generic plan_declared builder"
+    "review_note": "phase-1 scored 2026-12-19 via shared T1 index cells (+0 trials): INCUBATE-FORWARD (inherits trend-donchian) \u2014 index legs are signal-quality/benchmark expressions, not independently tradable; no separate paper path; daily brief renders monitor-only via the generic plan_declared builder"
    },
    "execution_notes": [
-    "Optional T4 per card spec ('index-level only variant of T1 — cheapest, best prior'). Registered as its own candidate so a surviving index cell can go to paper without waiting on basket machinery.",
+    "Optional T4 per card spec ('index-level only variant of T1 \u2014 cheapest, best prior'). Registered as its own candidate so a surviving index cell can go to paper without waiting on basket machinery.",
     "No separate scoring run needed: phase-1 scores trend-donchian's 4 expressions once; this entry reads the 3 index legs of that same scorecard.",
     "Phase-1 2026-12-19: reads the 18 idx-* cells of the trend-donchian score (same scored variants, dedup). Verdict + evidence: docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md.",
-    "Phase-2 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): pre-2016 index-window sensitivity scored on shared T1 cells (ordinals 1171-1192 interleaved with T2); inherits T1 verdict unchanged — INCUBATE-FORWARD (weak). Report docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.{md,json}."
+    "Phase-2 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): pre-2016 index-window sensitivity scored on shared T1 cells (ordinals 1171-1192 interleaved with T2); inherits T1 verdict unchanged \u2014 INCUBATE-FORWARD (weak). Report docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.{md,json}."
    ]
   },
   {
    "id": "trend-regression-channel",
-   "name": "Trendline God T2 — OLS Regression Channel Pullback-to-Mean",
+   "name": "Trendline God T2 \u2014 OLS Regression Channel Pullback-to-Mean",
    "wave": 2,
    "status": "reject",
-   "status_reason": "phase-1 scored 2026-12-19: verdict REJECT — falsified on every tradeable expression (net -38.7%/-29.2% set50, -34.6%/-19.4% set100, -31.7%/+4.3% basket-ew; whipsaw churn 69-87 RT/expression on L20; NW-t -1.71..-0.49; DSR=0). Phase-2 2026-12-19 sensitivities scored for completeness (all-candidates directive): decile basket L60 +42.0%/NWt+0.17/DSR0.023 is the only non-falsified print — single post-hoc cell, noise-level stats, does NOT change reject; pre-2016 index legs remain falsified on tradeable expressions (set100 L60 -33.7%). Economic falsification, not contract failure — do not re-test L{20,60} pullback variants without a new edge hypothesis (new card)",
+   "status_reason": "phase-1 scored 2026-12-19: verdict REJECT \u2014 falsified on every tradeable expression (net -38.7%/-29.2% set50, -34.6%/-19.4% set100, -31.7%/+4.3% basket-ew; whipsaw churn 69-87 RT/expression on L20; NW-t -1.71..-0.49; DSR=0). Phase-2 2026-12-19 sensitivities scored for completeness (all-candidates directive): decile basket L60 +42.0%/NWt+0.17/DSR0.023 is the only non-falsified print \u2014 single post-hoc cell, noise-level stats, does NOT change reject; pre-2016 index legs remain falsified on tradeable expressions (set100 L60 -33.7%). Economic falsification, not contract failure \u2014 do not re-test L{20,60} pullback variants without a new edge hypothesis (new card)",
    "registered": "2026-12-19",
    "asset_class": "thai-equity-index+stocks",
    "primary_horizon": "H2-weeks-to-H3-months",
-   "edge_hypothesis": "In an established uptrend (positive OLS slope over L bars), pullbacks to the regression mean mark low-risk re-entry points; exits on slope sign flip or lower-channel breakdown cut losers early — a mean-anchored trend variant distinct from T1's breakout trigger.",
+   "edge_hypothesis": "In an established uptrend (positive OLS slope over L bars), pullbacks to the regression mean mark low-risk re-entry points; exits on slope sign flip or lower-channel breakdown cut losers early \u2014 a mean-anchored trend variant distinct from T1's breakout trigger.",
    "family": "trendline-god-family",
    "universe": {
-    "expressions": "IDENTICAL 4-expression set as trend-donchian: idx-set50, idx-set100, idx-mai (price-return indexes) + basket-ew (top-liquidity PIT funnel basket, same equity_selection_funnel — see trend-donchian entry for the frozen funnel text)",
+    "expressions": "IDENTICAL 4-expression set as trend-donchian: idx-set50, idx-set100, idx-mai (price-return indexes) + basket-ew (top-liquidity PIT funnel basket, same equity_selection_funnel \u2014 see trend-donchian entry for the frozen funnel text)",
     "survivorship": "same as trend-donchian (set_pit_stocks_tr + 45d liveness, PIT by construction)"
    },
    "exact_rules": {
     "source": "experiments/trading-strategy-eval/trendline_eval.py (phase-1 scorer; semantics frozen here 2026-12-19 BEFORE any run)",
-    "signal_timing": "identical convention — indicators at close t use bars <= t; transitions at close t earn from close t -> t+1",
+    "signal_timing": "identical convention \u2014 indicators at close t use bars <= t; transitions at close t earn from close t -> t+1",
     "regression": "per series at each close t: OLS fit of close on bar index over the trailing L bars (t-L+1..t inclusive); slope b_t in close-per-bar; fitted_t = regression value at bar t; sigma_t = population std (ddof=0) of the L residuals; upper_t = fitted_t + 2*sigma_t; lower_t = fitted_t - 2*sigma_t",
-    "entry": "flat -> long at close t when ALL hold: b_t > 0 (uptrend slope) AND close_{t-1} > fitted_{t-1} (was above the mean — this is a pullback, not a breakdown entry) AND close_t <= fitted_t (pulled back to/below the mean) AND close_t >= lower_t (still inside the channel — same-bar crashes through the lower band do NOT qualify)",
-    "exit": "long -> flat at close t when b_t < 0 (slope sign flipped) OR close_t < lower_t (channel breakdown); upper-band tags do NOT trigger exits (no take-profit rule — trend exit only)",
+    "entry": "flat -> long at close t when ALL hold: b_t > 0 (uptrend slope) AND close_{t-1} > fitted_{t-1} (was above the mean \u2014 this is a pullback, not a breakdown entry) AND close_t <= fitted_t (pulled back to/below the mean) AND close_t >= lower_t (still inside the channel \u2014 same-bar crashes through the lower band do NOT qualify)",
+    "exit": "long -> flat at close t when b_t < 0 (slope sign flipped) OR close_t < lower_t (channel breakdown); upper-band tags do NOT trigger exits (no take-profit rule \u2014 trend exit only)",
     "reentry": "after exit the entry conditions may re-fire; no cooldown; max one position",
     "grid": "L in {20, 60} trading days = 2 cells per expression; 4 expressions -> 8 scored variants",
     "position": "long-only 100% notional or flat cash; no leverage, no shorts",
@@ -1039,68 +1058,73 @@
     "window": "2016-01-04 -> data end for ALL expressions",
     "split_half": "sign check split at 2021-01-01",
     "holdout": "insample evidence ends at data end; forward paper holdout declared 2026-12-19 -> 2027-06-30 for any survivor",
-    "stats": "identical pipeline — scorecard-schema metrics + NW t (lag 5) on daily active return + split-half sign + deflated_sharpe vs trials.cumulative",
+    "stats": "identical pipeline \u2014 scorecard-schema metrics + NW t (lag 5) on daily active return + split-half sign + deflated_sharpe vs trials.cumulative",
     "oracle": "basket-position episode Oracle for the basket expression; N/A documented for index legs"
    },
    "scored_variants_inventory": "8 canonical cells scored phase-1 (family ordinals 1126-1127, 1134-1135, 1142-1143, 1150-1151) + declared sensitivities SCORED phase-2 2026-12-19: decile cohort basket +2 (ordinals 1169-1170), pre-2016 index history +6 (ordinals 1177-1178, 1185-1186, 1193-1194).",
    "plan": {
     "cadence": "daily-close",
-    "gate_inputs": ["set50/set100/mai index closes", "trend funnel cohort (monthly)"],
+    "gate_inputs": [
+     "set50/set100/mai index closes",
+     "trend funnel cohort (monthly)"
+    ],
     "entry_text": "OLS slope > 0 over L bars AND close pulls back to the regression mean inside the channel",
     "exit_text": "slope flips negative OR close breaks below lower channel (fitted - 2 sigma)",
-    "review_note": "phase-1 scored 2026-12-19: REJECT — falsified on every tradeable expression; status reject so no daily plan is rendered (plan block kept as frozen record)"
+    "review_note": "phase-1 scored 2026-12-19: REJECT \u2014 falsified on every tradeable expression; status reject so no daily plan is rendered (plan block kept as frozen record)"
    },
    "execution_notes": [
     "Registered 2026-12-19 under card trading-trendline-god-family (same FULL FAMILY decision as trend-donchian).",
     "Phase-0 = frozen semantics only; NO scoring has run. Phase-1 expected trials increment: +24 (T1) +8 (T2) = +32 canonical, +14 more if both declared sensitivities run.",
-    "Distinct mechanism from T1: regression-channel mean-pullback entry vs breakout entry — correlated but not identical signals; both reported, no cherry-picking.",
+    "Distinct mechanism from T1: regression-channel mean-pullback entry vs breakout entry \u2014 correlated but not identical signals; both reported, no cherry-picking.",
     "Phase-1 score 2026-12-19: 8 canonical cells scored; scorecards+ledgers in docs/reports/trading-strategy-eval/trendline-phase1/; verdict+roll-up docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.{md,json}.",
-    "Phase-2 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): declared sensitivities scored under the all-candidates directive — verdict stays REJECT. Noted honestly: basket-ew/L60@decile-cohort +42.03%/Sharpe0.39 is the family's only non-falsified T2 print but is a single sensitivity cell with NWt+0.17/DSR0.023 — recorded, not resurrected. Report docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.{md,json}."
+    "Phase-2 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): declared sensitivities scored under the all-candidates directive \u2014 verdict stays REJECT. Noted honestly: basket-ew/L60@decile-cohort +42.03%/Sharpe0.39 is the family's only non-falsified T2 print but is a single sensitivity cell with NWt+0.17/DSR0.023 \u2014 recorded, not resurrected. Report docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.{md,json}."
    ]
   },
   {
    "id": "trend-pivot-trendline",
-   "name": "Trendline God T3 — Pivot-Trendline Break/Retest (PHASE-2 GATED)",
+   "name": "Trendline God T3 \u2014 Pivot-Trendline Break/Retest (PHASE-2 GATED)",
    "wave": 2,
    "status": "candidate",
-   "status_reason": "phase-2 scored 2026-12-19 (gate met: phase-1 T1 INCUBATE-FORWARD not-falsified + OPS-2708 donchian-overlay incubate-forward cells on same frozen T1 machinery): verdict INCUBATE-FORWARD (weak) — not falsified (positive net all 3 index legs, maxDD -7..-11pp vs bench, strongest MAI signal in family: idx-mai +101.8%/Sharpe0.73/NWt+3.25 untradable) but no demonstrated excess on tradeable expressions (idx-set50/100 NWt -0.47/-0.34, Sharpe 0.15-0.16, DSR<=0.003). Forward holdout 2026-12-19->2027-06-30 accrues by retrospective re-score; retest entry remains a declared variant (+3 if ever scored, new registration first)",
+   "status_reason": "phase-2 scored 2026-12-19 (gate met: phase-1 T1 INCUBATE-FORWARD not-falsified + OPS-2708 donchian-overlay incubate-forward cells on same frozen T1 machinery): verdict INCUBATE-FORWARD (weak) \u2014 not falsified (positive net all 3 index legs, maxDD -7..-11pp vs bench, strongest MAI signal in family: idx-mai +101.8%/Sharpe0.73/NWt+3.25 untradable) but no demonstrated excess on tradeable expressions (idx-set50/100 NWt -0.47/-0.34, Sharpe 0.15-0.16, DSR<=0.003). Forward holdout 2026-12-19->2027-06-30 accrues by retrospective re-score; retest entry remains a declared variant (+3 if ever scored, new registration first)",
    "registered": "2026-12-19",
    "asset_class": "thai-equity-index",
    "primary_horizon": "H2-weeks-to-H3-months",
-   "edge_hypothesis": "Classic chartist pivot-trendline: confirmed fractal pivot lows anchor a rising trendline; breaks above it (or successful retests) mark trend-continuation entries, exits on structure break. Included for completeness per Tony's decision but explicitly deferred — do NOT let it block T1/T2.",
+   "edge_hypothesis": "Classic chartist pivot-trendline: confirmed fractal pivot lows anchor a rising trendline; breaks above it (or successful retests) mark trend-continuation entries, exits on structure break. Included for completeness per Tony's decision but explicitly deferred \u2014 do NOT let it block T1/T2.",
    "family": "trendline-god-family",
-   "phase_gate": "GATE MET + SCORED 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): phase-1 T1 INCUBATE-FORWARD (not falsified) + OPS-2708 donchian-overlay incubate-forward cells on the same frozen T1 machinery = gate met per card spec. Canonical cell scored x3 index expressions (ordinals 1160-1162); frozen definition now stands — any parameter change is a NEW registration",
+   "phase_gate": "GATE MET + SCORED 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): phase-1 T1 INCUBATE-FORWARD (not falsified) + OPS-2708 donchian-overlay incubate-forward cells on the same frozen T1 machinery = gate met per card spec. Canonical cell scored x3 index expressions (ordinals 1160-1162); frozen definition now stands \u2014 any parameter change is a NEW registration",
    "universe": {
-    "expressions": "index legs only for phase 2 (idx-set50, idx-set100, idx-mai); basket expression NOT pre-registered — would need its own funnel justification",
-    "survivorship": "n/a — index series only"
+    "expressions": "index legs only for phase 2 (idx-set50, idx-set100, idx-mai); basket expression NOT pre-registered \u2014 would need its own funnel justification",
+    "survivorship": "n/a \u2014 index series only"
    },
    "exact_rules": {
     "source": "canonical phase-2 definition frozen 2026-12-19; scorer extension of trendline_eval.py if gated in",
-    "fractal_pivots": "pivot low at bar i CONFIRMED at close i+2 when low_i < low_j for all j in [i-2, i+2], j != i; pivot high symmetric on highs; only confirmed pivots usable — no lookahead",
+    "fractal_pivots": "pivot low at bar i CONFIRMED at close i+2 when low_i < low_j for all j in [i-2, i+2], j != i; pivot high symmetric on highs; only confirmed pivots usable \u2014 no lookahead",
     "anchor": "long trendline = straight line through the two most recent confirmed pivot lows; valid only when its slope > 0 (rising lows); short side defined symmetrically but NOT traded (long-only family)",
     "entry_break": "flat -> long at close t when close_t > trendline_value_t (close crosses above the extended anchor line)",
-    "entry_retest": "DECLARED VARIANT, not canonical: after a break, long when close pulls back to within 0.5*ATR14 of the line and closes back above it — if used it is +1 scored variant and must be registered before scoring",
+    "entry_retest": "DECLARED VARIANT, not canonical: after a break, long when close pulls back to within 0.5*ATR14 of the line and closes back above it \u2014 if used it is +1 scored variant and must be registered before scoring",
     "exit": "long -> flat at close t when close_t < most_recent_confirmed_pivot_low (structure break)",
     "grid": "canonical cell = 5-bar fractal (frac=2) x last-2-pivot anchor x break entry x pivot-low exit; retest entry is the only declared variant",
     "position": "long-only 100% notional or flat cash",
     "cost_model": "0.15%/side per flip (index legs)",
     "window": "2016-01-04 -> data end",
-    "stats": "identical pipeline — scorecard metrics + NW t (lag 5) + split-half + deflated_sharpe"
+    "stats": "identical pipeline \u2014 scorecard metrics + NW t (lag 5) + split-half + deflated_sharpe"
    },
-   "scored_variants_inventory": "3 canonical cells SCORED 2026-12-19 (ordinals 1160-1162): 1 cell x 3 index expressions. Retest entry remains DECLARED, unscored (+3 variants if used — must be registered before scoring)",
+   "scored_variants_inventory": "3 canonical cells SCORED 2026-12-19 (ordinals 1160-1162): 1 cell x 3 index expressions. Retest entry remains DECLARED, unscored (+3 variants if used \u2014 must be registered before scoring)",
    "plan": {
     "cadence": "daily-close",
-    "gate_inputs": ["set50/set100/mai index closes"],
+    "gate_inputs": [
+     "set50/set100/mai index closes"
+    ],
     "entry_text": "close crosses above the rising 2-confirmed-pivot-low trendline (canonical break entry; retest variant not canonical)",
     "exit_text": "close < most recent confirmed pivot low (structure break)",
-    "review_note": "phase-2 scored 2026-12-19: INCUBATE-FORWARD (weak) — positive net all legs but no demonstrated excess on tradeable expressions; holdout 2026-12-19->2027-06-30 accrues by re-score; monitor-only declared plan via the generic plan_declared builder"
+    "review_note": "phase-2 scored 2026-12-19: INCUBATE-FORWARD (weak) \u2014 positive net all legs but no demonstrated excess on tradeable expressions; holdout 2026-12-19->2027-06-30 accrues by re-score; monitor-only declared plan via the generic plan_declared builder"
    },
    "execution_notes": [
     "Registered 2026-12-19 under card trading-trendline-god-family per Tony's decision: 'pivot-trendline break/retest included but phase-2 gated on T1/T2 life'.",
-    "Honesty note: pivot-trendline is the easiest family member to overfit (anchor choice, confirmation lag, retest tolerance are all researcher degrees of freedom) — the phase gate exists precisely because its evidentiary bar is higher, not lower.",
-    "Plan block added 2026-12-19 by card trading-tg-report-trendline-integration — the generic daily_loop plan_declared builder renders it with zero new Python; no bespoke adapter while the phase-2 gate stays closed.",
-    "Phase-1 2026-12-19 (card trading-trendline-god-family-phase1-score): T1/T2 produced NO contract survivor (T1 weak-incubate only, T2 rejected) — phase-2 gate remains CLOSED; 0 variants scored; frozen canonical definition stands for any future re-freeze.",
-    "Phase-2 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): gate MET per card spec (T1 incubate-forward + OPS-2708 overlay winners) — canonical scored via pivot_trendline_position in trendline_eval.py, ordinals 1160-1162; verdict INCUBATE-FORWARD (weak). Entry implemented literally per exact_rules (close_t > trendline_value_t while flat; no extra cross requirement). Scorecards+ledgers: docs/reports/trading-strategy-eval/trendline-phase2/; roll-up docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.{md,json}."
+    "Honesty note: pivot-trendline is the easiest family member to overfit (anchor choice, confirmation lag, retest tolerance are all researcher degrees of freedom) \u2014 the phase gate exists precisely because its evidentiary bar is higher, not lower.",
+    "Plan block added 2026-12-19 by card trading-tg-report-trendline-integration \u2014 the generic daily_loop plan_declared builder renders it with zero new Python; no bespoke adapter while the phase-2 gate stays closed.",
+    "Phase-1 2026-12-19 (card trading-trendline-god-family-phase1-score): T1/T2 produced NO contract survivor (T1 weak-incubate only, T2 rejected) \u2014 phase-2 gate remains CLOSED; 0 variants scored; frozen canonical definition stands for any future re-freeze.",
+    "Phase-2 2026-12-19 (card trading-trendline-phase2-t3-sensitivities): gate MET per card spec (T1 incubate-forward + OPS-2708 overlay winners) \u2014 canonical scored via pivot_trendline_position in trendline_eval.py, ordinals 1160-1162; verdict INCUBATE-FORWARD (weak). Entry implemented literally per exact_rules (close_t > trendline_value_t while flat; no extra cross requirement). Scorecards+ledgers: docs/reports/trading-strategy-eval/trendline-phase2/; roll-up docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.{md,json}."
    ]
   },
   {
@@ -1108,35 +1132,35 @@
    "name": "Donchian Trend Flat-Gate Overlay on Incubate-Paper Books (sector-mom12, mai-dual-momentum)",
    "wave": 2,
    "status": "incubate-paper",
-   "status_reason": "scored 2026-12-19 (card trading-donchian-overlay-on-incubate-books): 8 cells, verdicts 4 incubate-forward / 4 reject / 0 candidate. Hypothesis PARTIALLY confirmed on the idx-set100 gate only: mark-only + basket-n55 keep 62-81% of return while cutting maxDD 14-17pp and lifting Sharpe +0.05-0.07 (mark-only h2 flips +18.5%/+22.7% vs base -3.7%); n55 dominates n120 throughout. idx-mai gate REJECTED (redundant on self-timing dual-mom, Sharpe down); O3 per-name cohort Donchian reject (degenerate -1.73% incumbent, NW-t insignificant). O3 ran under a broader promise rule than the registered >=90%/10pp trigger — deviation flagged in scorecard JSON o3 block. Evidence: docs/reports/trading-strategy-eval/donchian-overlay-2026-12-19.{md,json}",
+   "status_reason": "scored 2026-12-19 (card trading-donchian-overlay-on-incubate-books): 8 cells, verdicts 4 incubate-forward / 4 reject / 0 candidate. Hypothesis PARTIALLY confirmed on the idx-set100 gate only: mark-only + basket-n55 keep 62-81% of return while cutting maxDD 14-17pp and lifting Sharpe +0.05-0.07 (mark-only h2 flips +18.5%/+22.7% vs base -3.7%); n55 dominates n120 throughout. idx-mai gate REJECTED (redundant on self-timing dual-mom, Sharpe down); O3 per-name cohort Donchian reject (degenerate -1.73% incumbent, NW-t insignificant). O3 ran under a broader promise rule than the registered >=90%/10pp trigger \u2014 deviation flagged in scorecard JSON o3 block. Evidence: docs/reports/trading-strategy-eval/donchian-overlay-2026-12-19.{md,json}",
    "registered": "2026-12-19",
    "asset_class": "thai-equity-overlay",
    "primary_horizon": "H1-month-to-H2-weeks",
-   "edge_hypothesis": "Phase-1 T1 showed the classic trend signature — no return excess vs buy-hold but systematic ~40-60% maxDD reduction (basket-ew n120-low20 Sharpe 0.31 vs bench 0.18). Reframed as a RISK OVERLAY: gate incumbent incubate-paper books flat when the relevant index's Donchian state is off. The overlay only needs to preserve most incumbent return while cutting drawdown — it is not required to beat buy-hold outright.",
+   "edge_hypothesis": "Phase-1 T1 showed the classic trend signature \u2014 no return excess vs buy-hold but systematic ~40-60% maxDD reduction (basket-ew n120-low20 Sharpe 0.31 vs bench 0.18). Reframed as a RISK OVERLAY: gate incumbent incubate-paper books flat when the relevant index's Donchian state is off. The overlay only needs to preserve most incumbent return while cutting drawdown \u2014 it is not required to beat buy-hold outright.",
    "family": "trendline-god-family",
    "parent_card": "trading-donchian-overlay-on-incubate-books",
    "parent_program_card": "trading-trendline-god-family",
    "universe": {
     "gate_indexes": {
-     "idx-set100": "set100.csv (^SET100) daily OHLC close — price-return index; gates the sector-mom12 book (O1)",
-     "idx-mai": "mai.csv (^MAI) daily OHLC close — price-return index; gates the mai-dual-momentum book (O2); MAI not tradable, signal-quality overlay evidence"
+     "idx-set100": "set100.csv (^SET100) daily OHLC close \u2014 price-return index; gates the sector-mom12 book (O1)",
+     "idx-mai": "mai.csv (^MAI) daily OHLC close \u2014 price-return index; gates the mai-dual-momentum book (O2); MAI not tradable, signal-quality overlay evidence"
     },
     "books": {
-     "sector-mom12-mark-only": "BoP (lag=1 PIT) fine-sector mom12 top-tercile EW + regime6m gate — canonical mark-only book, regime_overlay_eval.sector_panels/sector_book/sector_run machinery; base reproduces +362.7%/Sharpe 0.56 evidence",
-     "sector-mom12-stock-basket": "daily stock-level basket ledger docs/reports/trading-strategy-eval/sector-mom12/ledger_sector_basket_daily.csv (+339.4%/Sharpe 0.59) — the tradeable expression; gate applied to its daily net returns",
+     "sector-mom12-mark-only": "BoP (lag=1 PIT) fine-sector mom12 top-tercile EW + regime6m gate \u2014 canonical mark-only book, regime_overlay_eval.sector_panels/sector_book/sector_run machinery; base reproduces +362.7%/Sharpe 0.56 evidence",
+     "sector-mom12-stock-basket": "daily stock-level basket ledger docs/reports/trading-strategy-eval/sector-mom12/ledger_sector_basket_daily.csv (+339.4%/Sharpe 0.59) \u2014 the tradeable expression; gate applied to its daily net returns",
      "mai-dual-momentum": "canonical live dual-mom (mom6m>0 & thb6m<0 entry, exit px<sma200, 0.15%/side) regenerated via score_wave1.load_mai+run_mai to data end"
     }
    },
    "exact_rules": {
-    "source": "experiments/trading-strategy-eval/donchian_overlay_eval.py (phase-1 scorer; semantics frozen here 2026-12-19 BEFORE any run — register-before-score rule)",
-    "gate_definition": "gate_t = position series from trendline_eval.donchian_position(close, entry_n, 'donchian-low-20', m=20) on the gate index close — the frozen T1 state machine VERBATIM (entry: close_t > max(close_{t-entry_n..t-1}); exit: close_t < min(close_{t-20..t-1}); re-entry allowed, no cooldown, max one position). entry_n in {120, 55} = the T1 n120-donchian-low-20 and n55-donchian-low-20 cells. Indicators causal (bars <= t only; transition at close t conditions the next period).",
-    "gate_warmup": "state machine runs over FULL index history (start=None) so the gate reflects actual trend state when each incumbent book starts — no artificial flat warmup inside the scored window; still strictly causal",
+    "source": "experiments/trading-strategy-eval/donchian_overlay_eval.py (phase-1 scorer; semantics frozen here 2026-12-19 BEFORE any run \u2014 register-before-score rule)",
+    "gate_definition": "gate_t = position series from trendline_eval.donchian_position(close, entry_n, 'donchian-low-20', m=20) on the gate index close \u2014 the frozen T1 state machine VERBATIM (entry: close_t > max(close_{t-entry_n..t-1}); exit: close_t < min(close_{t-20..t-1}); re-entry allowed, no cooldown, max one position). entry_n in {120, 55} = the T1 n120-donchian-low-20 and n55-donchian-low-20 cells. Indicators causal (bars <= t only; transition at close t conditions the next period).",
+    "gate_warmup": "state machine runs over FULL index history (start=None) so the gate reflects actual trend state when each incumbent book starts \u2014 no artificial flat warmup inside the scored window; still strictly causal",
     "gate_semantics": "flat-gate only: gated exposure = book exposure AND gate_on; the overlay can force FLAT but can never add exposure beyond the incumbent's own rules",
-    "o1_mark_only": "monthly book: at each month-end decision date d, invest = (top-tercile mom12 nonempty) AND regime_up(SET mom6>0) AND gate_on(d); cost 0.15% x |dw| on group weights exactly like set_sector_paper/ssp.run (full exit = turnover 1.0, re-entry = full buy) — regime_overlay_eval.sector_run accounting",
+    "o1_mark_only": "monthly book: at each month-end decision date d, invest = (top-tercile mom12 nonempty) AND regime_up(SET mom6>0) AND gate_on(d); cost 0.15% x |dw| on group weights exactly like set_sector_paper/ssp.run (full exit = turnover 1.0, re-entry = full buy) \u2014 regime_overlay_eval.sector_run accounting",
     "o1_stock_basket": "daily: gated_net_ret_t = base_net_ret_t x gate_{t-1} - 0.0015 x |gate_t - gate_{t-1}| x invested_t (regime_overlay_eval.apply_daily_w convention; book's own turnover costs stay inside base_net_ret; overlay cost fires only on gate flips while the book is invested)",
     "o2_mai": "daily: same apply_daily_w convention on the canonical dual-mom ledger; invested_t = book pos LONG for leg t->t+1; gate on mai.csv close",
-    "o3_optional": "basket-ew expression gated by its own cohort Donchian (per-name trend exit inside the monthly cohort) — CONDITIONAL: scored only if O1/O2 show promise (>=1 gated variant preserves >=90% of base total return while cutting maxDD >=10pp); else recorded not-run with reason",
-    "cost_model": "0.15%/side per |dw| — mark-only via group-weight turnover, daily books via apply_daily_w overlay-cost convention; identical to incumbent cost conventions",
+    "o3_optional": "basket-ew expression gated by its own cohort Donchian (per-name trend exit inside the monthly cohort) \u2014 CONDITIONAL: scored only if O1/O2 show promise (>=1 gated variant preserves >=90% of base total return while cutting maxDD >=10pp); else recorded not-run with reason",
+    "cost_model": "0.15%/side per |dw| \u2014 mark-only via group-weight turnover, daily books via apply_daily_w overlay-cost convention; identical to incumbent cost conventions",
     "point_in_time": "sector book BoP lag=1 membership (set_pit_stocks raw + set_pit_sectors snapshot, bounded caveat carried); MAI index signal-quality only; gate uses only index closes <= decision date",
     "window": "each incumbent's native scored window, hard-capped 2026-12-18 (last trading day before declared holdout); sector mark-only 2007-01->last month-end <= cap, basket daily 2007-01-03->2026-12-14 (ledger end), MAI 2015-06->2026-12-18 (regenerated to cap)",
     "split_half": "sign check at 2021-01-01 on gated-vs-base return",
@@ -1146,78 +1170,158 @@
    "scored_variants_inventory": "6 canonical cells: O1 x4 (n120-low20 + n55-low20 gates x {mark-only, stock-basket}) + O2 x2 (n120-low20 + n55-low20 on mai-dual-momentum). O3 conditional +2 (basket-ew cohort Donchian n120/n55) only if O1/O2 show promise. Each scored parameterization increments cumulative_scored_variants from 1151.",
    "plan": {
     "cadence": "daily-close gate state; monthly decisions for mark-only book, daily for basket/MAI books",
-    "gate_inputs": ["set100.csv close", "mai.csv close"],
+    "gate_inputs": [
+     "set100.csv close",
+     "mai.csv close"
+    ],
     "entry_text": "book invests only when incumbent rules AND Donchian gate state = long",
     "exit_text": "gate flat when index close < prior-20d closing low while in a position; re-enter on prior-Nd closing-high breakout (N in {120,55})",
     "review_note": "research-only overlay study; verdicts reject/incubate-forward/candidate per variant; survivors noted on parent card trading-trendline-god-family for the tournament ledger"
    },
    "execution_notes": [
-    "Registered 2026-12-19 under card trading-donchian-overlay-on-incubate-books (OPS-2708) at phase-0 freeze — BEFORE first score per register-before-score rule.",
+    "Registered 2026-12-19 under card trading-donchian-overlay-on-incubate-books (OPS-2708) at phase-0 freeze \u2014 BEFORE first score per register-before-score rule.",
     "Follow-on to trendline-god-family phase-1 (OPS-2692): T1 Donchian was not falsified but showed no return excess; this card tests the risk-overlay reframing on books that already carry an edge.",
-    "Gate reuses frozen T1 n120-donchian-low-20 / n55-donchian-low-20 cells verbatim — no new signal parameters; the only new degree of freedom is WHERE the gate sits (which is the pre-registered hypothesis).",
+    "Gate reuses frozen T1 n120-donchian-low-20 / n55-donchian-low-20 cells verbatim \u2014 no new signal parameters; the only new degree of freedom is WHERE the gate sits (which is the pre-registered hypothesis).",
     "Research-only: no live job, no paper ledger changes; overlay verdicts feed the tournament ledger on the parent card.",
-    "Scored 2026-12-19: +8 trials (ordinals 1152-1159; 6 canonical + 2 O3 exploratory under trigger deviation). Survivors for the tournament ledger: idx-set100-gated sector-mom12 mark-only (n120/n55) + stock-basket n55 — risk-overlay candidates, return-cost trade-off deferred to forward holdout."
+    "Scored 2026-12-19: +8 trials (ordinals 1152-1159; 6 canonical + 2 O3 exploratory under trigger deviation). Survivors for the tournament ledger: idx-set100-gated sector-mom12 mark-only (n120/n55) + stock-basket n55 \u2014 risk-overlay candidates, return-cost trade-off deferred to forward holdout."
    ]
   },
   {
    "id": "donchian-overlay-ext",
-   "name": "Donchian Trend Flat-Gate Overlay — Book Extensions (sector-mom12-ls, vi-quality-value, gold)",
+   "name": "Donchian Trend Flat-Gate Overlay \u2014 Book Extensions (sector-mom12-ls, vi-quality-value, gold)",
    "wave": 2,
    "status": "reject",
-   "status_reason": "scored 2026-12-19 (card trading-donchian-overlay-book-extensions): 10 cells, verdicts 0 candidate / 0 incubate-forward / 10 reject. The idx-set100 Donchian gate's edge does NOT generalize beyond the long-only sector-mom12 expression: X1 LS book keeps 66-72% return but DD improves only 5.7pp (n120) or worsens -3.7pp (n55) at 28-34% return cost; X2 VI quarterly flat-skip is degenerate-negative (gated -16.0% vs base -1.3%, 13/18 quarters flat, n120/n55 gate states identical at all 18 decision dates); X3 gold both-directions fail hard — gate-long-only keeps 22-31% of B&H return, gate-as-overlay turns the +28.9k THB base book into -1.0k THB (n120) / +7.9k (n55) and the +40.3k sm2 book into +2.8k/+16.0k — consistent with the mtf regime-map finding that gold edge concentrates counter-trend. No combined-book next experiment warranted. Evidence: docs/reports/trading-strategy-eval/donchian-overlay-ext-2026-12-19.{md,json}",
+   "status_reason": "scored 2026-12-19 (card trading-donchian-overlay-book-extensions): 10 cells, verdicts 0 candidate / 0 incubate-forward / 10 reject. The idx-set100 Donchian gate's edge does NOT generalize beyond the long-only sector-mom12 expression: X1 LS book keeps 66-72% return but DD improves only 5.7pp (n120) or worsens -3.7pp (n55) at 28-34% return cost; X2 VI quarterly flat-skip is degenerate-negative (gated -16.0% vs base -1.3%, 13/18 quarters flat, n120/n55 gate states identical at all 18 decision dates); X3 gold both-directions fail hard \u2014 gate-long-only keeps 22-31% of B&H return, gate-as-overlay turns the +28.9k THB base book into -1.0k THB (n120) / +7.9k (n55) and the +40.3k sm2 book into +2.8k/+16.0k \u2014 consistent with the mtf regime-map finding that gold edge concentrates counter-trend. No combined-book next experiment warranted. Evidence: docs/reports/trading-strategy-eval/donchian-overlay-ext-2026-12-19.{md,json}",
    "registered": "2026-12-19",
    "asset_class": "multi-asset-overlay",
    "primary_horizon": "H1-month-to-H3-months",
-   "edge_hypothesis": "Follow-on to donchian-overlay (OPS-2708): the idx-set100 Donchian flat-gate was the only winning overlay on the sector-mom12 books (kept 62-81% return, maxDD -14..-17pp). Tony directive 'all candidates': test the same gate pattern on the remaining incubate/candidate books — the dollar-neutral sector-mom12-ls expression, the VI-TH quality-value quarterly book, and the gold xau_thb strategy — in BOTH directions where the book has its own signals (gate-as-overlay) and as a standalone long-only trend book (gate-long-only).",
+   "edge_hypothesis": "Follow-on to donchian-overlay (OPS-2708): the idx-set100 Donchian flat-gate was the only winning overlay on the sector-mom12 books (kept 62-81% return, maxDD -14..-17pp). Tony directive 'all candidates': test the same gate pattern on the remaining incubate/candidate books \u2014 the dollar-neutral sector-mom12-ls expression, the VI-TH quality-value quarterly book, and the gold xau_thb strategy \u2014 in BOTH directions where the book has its own signals (gate-as-overlay) and as a standalone long-only trend book (gate-long-only).",
    "family": "trendline-god-family",
    "parent_card": "trading-donchian-overlay-book-extensions",
    "parent_program_card": "trading-trendline-god-family",
    "universe": {
     "gate_indexes": {
-     "idx-set100": "set100.csv (^SET100) daily close — gates ALL cells (X1, X2, X3-overlay); declared single gate index per card spec",
-     "xau_thb_bg": "xau_usd*usd_thb*0.4729 daily close — the gold book's own traded instrument; gates X3 gate-long-only cells (declared choice over GC=F: the book's P&L is THB-denominated, GC=F would ignore the FX leg)"
+     "idx-set100": "set100.csv (^SET100) daily close \u2014 gates ALL cells (X1, X2, X3-overlay); declared single gate index per card spec",
+     "xau_thb_bg": "xau_usd*usd_thb*0.4729 daily close \u2014 the gold book's own traded instrument; gates X3 gate-long-only cells (declared choice over GC=F: the book's P&L is THB-denominated, GC=F would ignore the FX leg)"
     },
     "books": {
-     "sector-mom12-ls": "v2 execution-realistic dollar-neutral LS ledger — research/set_sector_ls_v2.py simulate() with regime6m gate + real borrow (3.5%/yr) + cover-on-demotion + CA-exclusion; canonical base reproduces docs/reports/set-sector-ls-v2-ledger (+205.3%/Sharpe 0.53/maxDD -28.3%)",
-     "vi-quality-value": "PIT book pit:v1abs (vi-score v1 absolute + IV gate, quarterly rebalance, COST_RT=0.004 one-side-turnover) — canonical artifact docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json; gate evaluated AT each quarterly rebalance entry date",
-     "gold-paper": "live/paper_trade.py canonical strategy on xau_thb_bg (cost_rt=0.0012 measured YLG) + scored variant sm2-t15-mh730 (sell_max=2, trail=15, maxhold=730 — best active MTF variant per survivor_verdicts)"
+     "sector-mom12-ls": "v2 execution-realistic dollar-neutral LS ledger \u2014 research/set_sector_ls_v2.py simulate() with regime6m gate + real borrow (3.5%/yr) + cover-on-demotion + CA-exclusion; canonical base reproduces docs/reports/set-sector-ls-v2-ledger (+205.3%/Sharpe 0.53/maxDD -28.3%)",
+     "vi-quality-value": "PIT book pit:v1abs (vi-score v1 absolute + IV gate, quarterly rebalance, COST_RT=0.004 one-side-turnover) \u2014 canonical artifact docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json; gate evaluated AT each quarterly rebalance entry date",
+     "gold-paper": "live/paper_trade.py canonical strategy on xau_thb_bg (cost_rt=0.0012 measured YLG) + scored variant sm2-t15-mh730 (sell_max=2, trail=15, maxhold=730 \u2014 best active MTF variant per survivor_verdicts)"
     }
    },
    "exact_rules": {
-    "source": "experiments/trading-strategy-eval/donchian_overlay_ext_eval.py (scorer; semantics frozen here 2026-12-19 BEFORE any run — register-before-score rule)",
-    "gate_definition": "IDENTICAL to donchian-overlay.exact_rules.gate_definition — frozen T1 donchian_position(close, entry_n, 'donchian-low-20', m=20) on the gate series, full-history causal state machine; entry_n in {120, 55} = the two T1 cells scored in the parent overlay",
+    "source": "experiments/trading-strategy-eval/donchian_overlay_ext_eval.py (scorer; semantics frozen here 2026-12-19 BEFORE any run \u2014 register-before-score rule)",
+    "gate_definition": "IDENTICAL to donchian-overlay.exact_rules.gate_definition \u2014 frozen T1 donchian_position(close, entry_n, 'donchian-low-20', m=20) on the gate series, full-history causal state machine; entry_n in {120, 55} = the two T1 cells scored in the parent overlay",
     "gate_semantics": "flat-gate only: gated exposure = book exposure AND gate_on; the overlay can force FLAT but never adds exposure",
-    "x1_sector_ls": "monthly: at each month-end decision date d, invest = regime_up(SET mom6>0) AND gate_on(d) — Donchian is an ADDITIONAL veto on top of the incumbent regime6m gate (registry: 'the gate is still required'). Re-simulated through set_sector_ls_v2.simulate() so unwind/re-entry turnover, borrow accrual, cover-on-demotion and CA rules are all priced by the real engine — not a ledger patch",
-    "x2_vi_th": "gate index = idx-set100 (DECLARED choice over book-NAV: book NAV has only ~18 quarterly obs — insufficient for n120 Donchian warmup; index gate is the same expression tested on the other books). At each quarterly rebalance entry date d (first cal day >= quarter-end score date), gate_on(d) = Donchian state at close d (ffill). Gate OFF -> book targets cash (flat-skip): full liquidation at COST_RT=0.004 x one-side turnover (~0.4% NAV), stays flat until next gate-ON rebalance (re-entry ~0.4%). Book marks daily between rebalances exactly like vi-th-pit-book.simulate (EW drift, delist freeze, flat COST_RT cost model). Selections taken verbatim from the scored artifact pit:v1abs — no re-scoring",
-    "x3_gold_long_only": "daily: pure Donchian trend book on xau_thb_bg — pos=1 when gate on, 0 when off; pos_t earns xau_thb_bg return t->t+1; transition cost = 0.0006 per unit |dw| (0.12% RT measured YLG, half per side — paper_trade cost_rt convention). Benchmark = xau_thb_bg buy-and-hold",
-    "x3_gold_overlay": "daily: Donchian flat-gate via paper_trade.run(ext_flat=~gate_on) on two books: (a) base canonical rules, (b) sm2-t15-mh730 scored variant (mtf features joined, sell_max=2/trail=15/maxhold=730). ext_flat=True forces the book flat (blocks buys, sells LONG->USD_LEG->normal convert) — the overlay can only force flat. cost_rt=0.0012",
+    "x1_sector_ls": "monthly: at each month-end decision date d, invest = regime_up(SET mom6>0) AND gate_on(d) \u2014 Donchian is an ADDITIONAL veto on top of the incumbent regime6m gate (registry: 'the gate is still required'). Re-simulated through set_sector_ls_v2.simulate() so unwind/re-entry turnover, borrow accrual, cover-on-demotion and CA rules are all priced by the real engine \u2014 not a ledger patch",
+    "x2_vi_th": "gate index = idx-set100 (DECLARED choice over book-NAV: book NAV has only ~18 quarterly obs \u2014 insufficient for n120 Donchian warmup; index gate is the same expression tested on the other books). At each quarterly rebalance entry date d (first cal day >= quarter-end score date), gate_on(d) = Donchian state at close d (ffill). Gate OFF -> book targets cash (flat-skip): full liquidation at COST_RT=0.004 x one-side turnover (~0.4% NAV), stays flat until next gate-ON rebalance (re-entry ~0.4%). Book marks daily between rebalances exactly like vi-th-pit-book.simulate (EW drift, delist freeze, flat COST_RT cost model). Selections taken verbatim from the scored artifact pit:v1abs \u2014 no re-scoring",
+    "x3_gold_long_only": "daily: pure Donchian trend book on xau_thb_bg \u2014 pos=1 when gate on, 0 when off; pos_t earns xau_thb_bg return t->t+1; transition cost = 0.0006 per unit |dw| (0.12% RT measured YLG, half per side \u2014 paper_trade cost_rt convention). Benchmark = xau_thb_bg buy-and-hold",
+    "x3_gold_overlay": "daily: Donchian flat-gate via paper_trade.run(ext_flat=~gate_on) on two books: (a) base canonical rules, (b) sm2-t15-mh730 scored variant (mtf features joined, sell_max=2/trail=15/maxhold=730). ext_flat=True forces the book flat (blocks buys, sells LONG->USD_LEG->normal convert) \u2014 the overlay can only force flat. cost_rt=0.0012",
     "cost_model": "per-book native: LS engine real costs (0.15%/side long + 3.5%/yr borrow + 10bp roll + CA/cover rules); VI flat COST_RT=0.004 one-side-turnover; gold 0.0012 RT half-per-side; SET index legs price-return caveat carried",
     "point_in_time": "LS book PIT membership + borrow coverage as v2; VI book PIT universe + selections frozen from scored artifact; gold index-level signal only",
     "window": "each book's own scored window hard-capped 2026-12-18 (holdout 2026-12-19 -> 2027-06-30 untouched): X1 LS 2007-01->last month-end <= cap; X2 VI pit:v1abs 2022-06->cal end; X3 gold 2015-06-01->2026-12-18",
-    "split_half": "sign check at 2021-01-01 where the window spans it (X1, X3); X2 window starts 2022 — split N/A, reported",
+    "split_half": "sign check at 2021-01-01 where the window spans it (X1, X3); X2 window starts 2022 \u2014 split N/A, reported",
     "stats": "gated vs ungated incumbent on identical windows: total return, CAGR, Sharpe, maxDD, time-in-market/exposure, per-quarter/per-month detail; Newey-West t lag 5 on overlay-minus-base return diff (monthly freq X1, daily freq X2/X3); deflated_sharpe.py vs trials.cumulative at each cell's ordinal",
     "holdout": "insample evidence capped 2026-12-18; forward holdout 2026-12-19 -> 2027-06-30 untouched"
    },
-   "scored_variants_inventory": "10 cells: X1 x2 (idx-set100 n120/n55-low20 on sector-mom12-ls) + X2 x2 (idx-set100 n120/n55 flat-skip on vi-quality-value pit:v1abs) + X3 x6 (gate-long-only n120/n55 on xau_thb_bg + gate-as-overlay n120/n55 on {gold base, gold sm2-t15-mh730}). Each scored parameterization increments cumulative_scored_variants — ordinals 1195-1204 at landing (see execution_notes re ordinal renumbering).",
+   "scored_variants_inventory": "10 cells: X1 x2 (idx-set100 n120/n55-low20 on sector-mom12-ls) + X2 x2 (idx-set100 n120/n55 flat-skip on vi-quality-value pit:v1abs) + X3 x6 (gate-long-only n120/n55 on xau_thb_bg + gate-as-overlay n120/n55 on {gold base, gold sm2-t15-mh730}). Each scored parameterization increments cumulative_scored_variants \u2014 ordinals 1195-1204 at landing (see execution_notes re ordinal renumbering).",
    "plan": {
     "cadence": "monthly decisions X1, quarterly decisions X2, daily X3",
-    "gate_inputs": ["set100.csv close", "xau_thb_bg (xau_usd*usd_thb*0.4729)"],
+    "gate_inputs": [
+     "set100.csv close",
+     "xau_thb_bg (xau_usd*usd_thb*0.4729)"
+    ],
     "entry_text": "book invests only when incumbent rules AND Donchian gate state = long (X3 gate-long-only IS the Donchian book itself)",
     "exit_text": "gate flat when gate-series close < prior-20d closing low while in a position; re-enter on prior-Nd closing-high breakout (N in {120,55})",
-    "review_note": "research-only; verdicts reject/incubate-forward/candidate per cell; survivors noted for combined-book next experiments (ord100+dual-mom precedent) — combos NOT built here per card spec"
+    "review_note": "research-only; verdicts reject/incubate-forward/candidate per cell; survivors noted for combined-book next experiments (ord100+dual-mom precedent) \u2014 combos NOT built here per card spec"
    },
    "execution_notes": [
     "Registered 2026-12-19 under card trading-donchian-overlay-book-extensions BEFORE first score per register-before-score rule.",
-    "X2 gate-index decision DECLARED: idx-set100 (book-NAV rejected — 18 quarterly obs cannot warm up n120 Donchian; also keeps the gate expression identical across all three books).",
+    "X2 gate-index decision DECLARED: idx-set100 (book-NAV rejected \u2014 18 quarterly obs cannot warm up n120 Donchian; also keeps the gate expression identical across all three books).",
     "X2 implementation note: selections reused verbatim from the scored artifact (no re-scoring of vi-score); the gated book re-marks daily through the same simulate() accounting so flat/re-entry costs are exact, not approximated.",
     "X3 tests BOTH directions per card spec after the mtf regime-map precedent (edge concentrated counter-trend at extremes, sell-side adverse selection in persistent uptrends): gate-long-only isolates the raw Donchian trend expression on the traded instrument; gate-as-overlay tests whether the flat-gate adds anything on top of the canonical strategy AND its best scored MTF variant.",
     "Research-only: no live job, no paper ledger changes.",
-    "Scored 2026-12-19 against trials base 1159 (provisional ordinals 1160-1169); dispatch branch conflicted on this file and phase-2 (trendline-god-family T3+sensitivities) landed first claiming ordinals 1160-1194 — ordinals renumbered 1195-1204 at re-land 2026-12-20 and the scorer re-run so report DSR/ordinals are self-consistent (identical rules, identical 2026-12-18-capped data; verdicts unchanged). +10 trials. All 10 cells reject — the gate does not transfer off the long-only sector-mom12 expression. Base reproductions: X1 LS engine exact (+205.26%/0.53/-28.32%/239mo = canonical v2_realborrow); X2 VI control -1.68% nav-end vs artifact -0.20% (window extended to 2026-12-18 cap + cumprod-vs-nav-end normalization; relative gated-vs-base comparison on identical window is the scored quantity); X3 buy-hold +213.67% sanity. X2 degeneracy: n120/n55 gate states identical at all 18 quarterly entries — effectively one gate expression scored twice. No gate survives -> no combined-book next experiment (per card spec, combos not built)."
+    "Scored 2026-12-19 against trials base 1159 (provisional ordinals 1160-1169); dispatch branch conflicted on this file and phase-2 (trendline-god-family T3+sensitivities) landed first claiming ordinals 1160-1194 \u2014 ordinals renumbered 1195-1204 at re-land 2026-12-20 and the scorer re-run so report DSR/ordinals are self-consistent (identical rules, identical 2026-12-18-capped data; verdicts unchanged). +10 trials. All 10 cells reject \u2014 the gate does not transfer off the long-only sector-mom12 expression. Base reproductions: X1 LS engine exact (+205.26%/0.53/-28.32%/239mo = canonical v2_realborrow); X2 VI control -1.68% nav-end vs artifact -0.20% (window extended to 2026-12-18 cap + cumprod-vs-nav-end normalization; relative gated-vs-base comparison on identical window is the scored quantity); X3 buy-hold +213.67% sanity. X2 degeneracy: n120/n55 gate states identical at all 18 quarterly entries \u2014 effectively one gate expression scored twice. No gate survives -> no combined-book next experiment (per card spec, combos not built)."
+   ]
+  },
+  {
+   "id": "chirp-matched-filter-suite",
+   "name": "Chirp/Matched-Filter Anomaly Suite (OPS-2735 program)",
+   "wave": null,
+   "status": "dead",
+   "status_reason": "no-tradable-edge",
+   "registered": "2026-12-23",
+   "registered_late": "retroactive \u2014 hypotheses tested 2026-12-19..22 before registration (process miss; AGENTS.md anomaly-research workflow rules added 2026-12-19 in response)",
+   "asset_class": "multi (SET equities, global indices, crypto, PM2.5)",
+   "primary_horizon": "mixed",
+   "edge_hypothesis": "Deterministic 'chirp' schedules (calendar, session, event, diurnal) imprint detectable structure on returns that survives matched-filter + null-hypothesis controls.",
+   "candidates": [
+    {
+     "id": "set-weekday-tom",
+     "verdict": "dead-on-instrument",
+     "note": "day-of-week + TOM real historically (H4 survivor in lab-anomaly-sweep) but decaying; Tue-overnight +21bps index -> +6.9bps t=1.10 on S50 futures vs ~5-10bps RT cost"
+    },
+    {
+     "id": "xau-leadlag-set",
+     "verdict": "dead",
+     "note": "1-day XAU lead confounded by USD/THB (t=0.84 under controls)"
+    },
+    {
+     "id": "leadlag-network-30pairs",
+     "verdict": "dead",
+     "note": "all hits contemporaneous/mechanical"
+    },
+    {
+     "id": "us-macro-event-filter",
+     "verdict": "dead",
+     "note": "CPI/NFP next-day SET: all 6 cells null, n=135/class; caveat: 2020-21 BLS scheduled-vs-actual dates approx"
+    },
+    {
+     "id": "periodic-folding",
+     "verdict": "dead",
+     "note": "2-120d fold best p=0.11"
+    },
+    {
+     "id": "intraday-hourly-chirps",
+     "verdict": "dead",
+     "note": "106 series x ~485d 1h: bar-lag p~1.0, same-hour day-lag max|corr|0.08, cross-asset leads contemporaneous only"
+    },
+    {
+     "id": "asset-class-dow-scan",
+     "verdict": "dead",
+     "note": "70 daily + 29 crypto: weekday chirp is Thai-specific; nothing survives Bonferroni"
+    },
+    {
+     "id": "crypto-hourly",
+     "verdict": "partial-signal",
+     "note": "hour-of-day null; same-hour day-lag @12UTC negative 7/8 symbols (BTC -0.272 p=0.000) \u2014 coherent but modest, tradeability unproven; weekend drift sub-cost"
+    },
+    {
+     "id": "pm25-set-crossdomain",
+     "verdict": "dead",
+     "note": "daily PM2.5 vs SET all |r|<=0.064, n=830"
+    },
+    {
+     "id": "pm25-environmental",
+     "verdict": "validated-non-tradable",
+     "note": "diurnal p=0.000 all 3 cities, BKK weekend -4.2ug/m3 p=0.000, burning season p=0.000 \u2014 method validation positive, no trade instrument"
+    }
+   ],
+   "evidence": {
+    "report": "docs/reports/chirp-matched-filter-pilot-2026-12-19.md",
+    "addenda": "1-13 (pilot, XAU lead, decomposition, futures kill, event filter, intraday, asset scan, crypto, PM2.5, allocation backtest)",
+    "artifacts": "experiments/chirp-market-pilot/out/*.json"
+   },
+   "dsr_check": "best surviving market candidate (SET Tue-overnight, generous Sharpe 1.46 ann., n=313 weekly obs) -> DSR 0.55 @N~2000, required 2.09 \u2014 fails; consistent with kill-on-instrument result",
+   "execution_notes": [
+    "Retired 2026-12-23: registered retroactively for trial accounting (OPS-2829). Do not re-test variants without new data (5m/15m tape maturing ~mid-2027, OPS-2745) or new exogenous schedules.",
+    "PM2.5 environmental chirps are a validated measurement result, not an alpha claim \u2014 kept as reference, not a strategy."
    ]
   }
  ],
  "multiple_testing": {
-  "rule": "Every new strategy or variant MUST be registered here BEFORE its first score. Every scored variant increments trials.cumulative_scored_variants. Promotion requires deflated Sharpe DSR>=0.95 (Bailey-Lopez de Prado 2014) against trials.cumulative at the candidate's own T — see experiments/trading-strategy-eval/deflated_sharpe.py + multiple_testing_census.py.",
+  "rule": "Every new strategy or variant MUST be registered here BEFORE its first score. Every scored variant increments trials.cumulative_scored_variants. Promotion requires deflated Sharpe DSR>=0.95 (Bailey-Lopez de Prado 2014) against trials.cumulative at the candidate's own T \u2014 see experiments/trading-strategy-eval/deflated_sharpe.py + multiple_testing_census.py.",
   "effective": "2026-12-15",
   "card": "edge-exhaust-registry-multiple-testing",
   "report": "docs/reports/edge-exhaust/multiple-testing-2026-12-15.md",
@@ -1228,30 +1332,33 @@
    "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
   },
   "trials": {
-   "cumulative_scored_variants": 1204,
-   "last_census": "2026-12-18",
-   "last_increment": "donchian-overlay-ext (card trading-donchian-overlay-book-extensions, scored 2026-12-19, re-landed 2026-12-20): +10 cells scored — X1 x2 (idx-set100 n120/n55-low20 on sector-mom12-ls v2 engine) + X2 x2 (idx-set100 flat-skip on vi-quality-value pit:v1abs; n120/n55 gate states identical at all 18 quarterly decision dates — degenerate duplicate, still counted per counter_rule) + X3 x6 (xau_thb_bg gate-long-only n120/n55 + idx-set100 overlay n120/n55 on {gold base, sm2-t15-mh730}); verdicts 0 candidate / 0 incubate-forward / 10 reject; ordinals 1195-1204 (renumbered at re-land — first run held provisional 1160-1169 before phase-2 claimed 1160-1194; scorer re-run on refreshed set_pit_stocks panel, X2 shifted, verdicts unchanged); prior: trendline-god-family phase-2 +35 (T3 pivot-trendline x3 + sensitivities +32, ordinals 1160-1194); prior: donchian-overlay +8; prior: trendline-god-family phase-1 +32 canonical cells (trend-donchian 24 + trend-regression-channel 8); prior: god-session-gap-fade-revival +13",
+   "cumulative_scored_variants": 1954,
+   "last_census": "2026-12-23",
+   "last_increment": "chirp-matched-filter-suite retroactive registration (OPS-2829): +~750 scored cells estimated across experiments/chirp-market-pilot/out/*.json (pilot 14 + expand 30 + calendar/overnight robust ~50 + cost grid ~5 + event 6 + xau-leadlag 24 + asset scan 70 + intraday ~320 (106 series x ~3 tests) + crypto 29+~30 + pm25 12+36; allocation_backtest excluded \u2014 portfolio eval not hypothesis test). Count is an estimate, documented method; cumulative 1204->1954. DSR check on best surviving candidate (Tue-overnight Sharpe~1.46): DSR 0.55, fails.",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment",
    "pending_pre_registrations": {
-    "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants — increment happens per scored parameterization at scoring — trendline-god-family FULLY CONSUMED 2026-12-19 (phase-1 +32 canonical; phase-2 +35 = T3 canonical x3 + all declared sensitivities +32: decile cohort +8 basket, pre-2016 index +24); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation); donchian-overlay-ext +10 CONSUMED 2026-12-20 at re-land (ordinals 1195-1204 after phase-2 merge; all 10 reject); no pending pre-registrations remain"
+    "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants \u2014 increment happens per scored parameterization at scoring \u2014 trendline-god-family FULLY CONSUMED 2026-12-19 (phase-1 +32 canonical; phase-2 +35 = T3 canonical x3 + all declared sensitivities +32: decile cohort +8 basket, pre-2016 index +24); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation); donchian-overlay-ext +10 CONSUMED 2026-12-20 at re-land (ordinals 1195-1204 after phase-2 merge; all 10 reject); no pending pre-registrations remain"
    }
   },
   "dsr_bar_annualized_sharpe": {
    "note": "minimum Sharpe to clear DSR>=0.95 at 5%, normal moments (skew=0, kurt=3), T=2800 daily obs; fat-tailed candidates need ~0.05-0.08 more",
    "N_50": 1.18,
-   "N_150": 1.30,
+   "N_150": 1.3,
    "N_500": 1.41,
    "N_1000": 1.47,
    "N_2000": 1.53
   },
   "survivor_verdicts_2026_12_15": {
-   "mai-dual-momentum": "DSR 0.13 @N=1000 — does NOT clear; keep incubate-paper, forward OOS is the arbiter",
-   "sector-mom12": "DSR 0.21 @N=1000 — does NOT clear; PIT audit + forward OOS pending",
-   "stock-mom6-PIT": "DSR 0.01 @N=1000 — dead regardless",
-   "gold-paper-base": "DSR 0.19 @N=1000 — does NOT clear; also below buy-hold Sharpe 0.74",
-   "gold-sm2-mh730": "DSR 0.25 @N=1000 — best active MTF variant, still does NOT clear",
+   "mai-dual-momentum": "DSR 0.13 @N=1000 \u2014 does NOT clear; keep incubate-paper, forward OOS is the arbiter",
+   "sector-mom12": "DSR 0.21 @N=1000 \u2014 does NOT clear; PIT audit + forward OOS pending",
+   "stock-mom6-PIT": "DSR 0.01 @N=1000 \u2014 dead regardless",
+   "gold-paper-base": "DSR 0.19 @N=1000 \u2014 does NOT clear; also below buy-hold Sharpe 0.74",
+   "gold-sm2-mh730": "DSR 0.25 @N=1000 \u2014 best active MTF variant, still does NOT clear",
    "vi-score-TH-fwd12m": "rho +0.18/date clears VI-family bar only under pooled-n; fails under conservative effective-n (overlapping 12m windows)",
    "vi-quality-value-pit-v1abs": "PIT book Sharpe 0.09 / excess +10.4pp vs honest bench; DSR not computed (18 quarterly obs); forward OOS arbiter"
+  },
+  "survivor_verdicts_2026_12_23": {
+   "chirp-suite": "all market-timing candidates dead at instrument/cost/sub-cost; PM2.5 environmental validated non-tradable; crypto 12UTC day-lag = unproven registry candidate"
   }
  },
  "deferred_or_reference": [

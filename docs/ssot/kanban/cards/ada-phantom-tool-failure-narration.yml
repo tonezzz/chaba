@@ -1,0 +1,105 @@
+id: ada-phantom-tool-failure-narration
+title: Ada narrates tool failure without calling the tool (phantom-unreachable)
+column: backlog
+updated: 2026-12-23 15:39
+priority: medium
+tags:
+- ada-voice
+- grounding
+- session-audit
+spec: 'Evidence (idc03 journal, session=46e21cd543, ada-kk :8007):
+
+  - 15:11:26 cms_read search trip -> count 0
+
+  - 15:16:34 cms_read get kanban-brief -> no page in ada-cms-pages-kk
+
+  - Ada then narrated "cannot pull data from kanban board" / "cannot create card" — journal shows NO kanban function_call
+  at all.
+
+
+  Root cause class: unrelated read misses are treated as proof a different tool/surface is down; the model confabulates
+  a failure narrative instead of attempting the tool or saying "I did not try".
+
+
+  Fix direction (ada-voice): tool_guide.yml kanban stanza gains an explicit rule — never claim board unreachable/write-failed
+  without a kanban call this session; cms_read/memory misses say nothing about board-api. Consider the same one-liner
+  in DEFAULT_ADA_INSTRUCTIONS parity block if it generalizes (phantom failure claims, not just kanban). Optionally
+  a scenario test: seed cms miss, ask board question, assert kanban is called.
+
+
+  Done-when: guidance shipped in tool_guide (+instructions if generalized) and a scenario or unit check shows the
+  model attempts kanban before declaring it down.'
+verify: tool_guide carries the no-phantom-failure rule; deployed; scenario or journal evidence of kanban attempted
+  before failure narration
+action:
+  type: dispatch
+  status: idle
+  queued_at: 1798014542
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-23 15:29
+  from: chaba
+  text: classified as free_lane (kw:try* conf 1.00)
+- at: 2026-12-23 15:29
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-23 15:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 15:29
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares grounding)'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price-sp''
+    (review/done shares grounding)'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-con01-consumer-proof'' (review/done shares proof)'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares proof)'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''review-heap-tranche-2-machine-alert-producers'' (review/done shares
+    different)'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rust-report-ledger-pilot'' (backlog/idle shares parity)'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares unrelated)'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-ada-scenario-smoke'' (backlog/idle shares scenario)'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-23 15:29
+  from: devin
+  text: put on hold — Devin session implementing in-session per Tony 2026-12-23
+- at: 2026-12-23 15:39
+  from: devin
+  text: 'in-session progress (Devin, 2026-12-23): guidance half shipped — tool_guide.yml kanban stanza now forbids
+    claiming board unreachable/write-failed without a kanban call THIS session (ada-voice 5f092fe, deploying to
+    idc03). Generalization to DEFAULT_ADA_INSTRUCTIONS skipped: DONE MEANS DONE + ERROR TRUTHFULNESS rules already
+    cover the class globally; kanban needed the explicit surface-level rule. Remaining for dispatch/verify: scenario
+    or journal check that the model attempts kanban before declari'
+note: 'Session 46e21cd543 (2026-12-23, ada-kk): Ada claimed kanban board unreachable + could not create card — zero
+  kanban calls in journal; two cms_read misses (kk-scoped bank) were treated as board-down evidence.'
+ref: ADA-3169

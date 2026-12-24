@@ -146,3 +146,103 @@ FLAT (SET mom6 −8.4%), so every gated variant holds zero positions.
 **Verdict: close — already adjudicated.** The parent eval's "no new
 tradeable edge" verdict applies; TRANS adds no independent signal.
 No registry change.
+
+## ENERG addendum — card `set-anomaly-sector-energ` (2026-12-23)
+
+The same R1 rule fired for ENERG (6 mom6>0 gainers across 2 runs since
+2026-12-16; today's cluster members RPC +2.6%/mom6 +8.3, AI +1.8%/+17.4,
+BAFS +1.6%/−6.7 dead_cat; ENERG sec_rank 4/17, top tercile). Per-sector
+cut of `cluster_days` (sector EW fwd21, n=571 ENERG cluster-days
+all-time, 370 repeat):
+
+| event | regime | n | sec fwd21 mean | med | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 152 | +0.50% | +0.76% | 0.53 |
+| cluster | dn | 50 | −0.03% | −0.97% | 0.42 |
+| repeat | up | 333 | **+1.26%** | +0.89% | 0.58 |
+| repeat | dn | 36 | +1.26% | +1.52% | 0.56 |
+
+ENERG is **below the all-sector cluster mean**: repeat-up +1.26% vs
++2.26% cross-sector, and far below the standout sectors (BANK +5.49%,
+CONMAT +5.20%, CONS +4.10%). Non-repeat cluster days in up regimes are
+barely positive (+0.50%, hit>0 0.53 — coin-flip). The dn-regime repeat
+cell (+1.26%, n=36) is the only cell at/above baseline, but dn-regime
+positions are gated out by the SET-mom6 regime filter anyway, and n is
+small.
+
+Today's tape adds a caution flag the BANK/TRANS days didn't have: the
+same top-tercile ENERG sector is printing **both** gainers and heavy
+losers simultaneously (SUPER −8.3% breakdown, TOP/GPSC/BGRIM −3 to
+−4% pullbacks all ENERG 4/17,T) — intra-sector dispersion, not clean
+sector momentum. Regime remains FLAT (SET mom6 −8.4%), so every gated
+variant holds zero positions regardless.
+
+**Verdict: close — already adjudicated.** The parent eval's "no new
+tradeable edge" verdict applies; ENERG adds no independent signal and
+is weaker than the cross-sector repeat-cluster average. No registry
+change.
+
+## INSUR addendum — card `set-anomaly-sector-insur` (2026-12-24)
+
+The same R1 rule fired for INSUR (3 momentum-fit gainers across 3 runs
+since 2026-12-16; today's cluster member THRE +28.6%/mom6 +25.0,
+INSUR sec_rank 15/17 bottom tercile; the only other INSUR name on the
+tape, BLA +1.5%, is mom6 −13.1 `dead_cat` — not momfit). Per-sector
+cut of `cluster_days` (sector EW fwd21):
+
+| event | regime | n | sec fwd21 mean | med | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 8 | +1.99% | **+0.00%** | 0.38 |
+| cluster | dn | 1 | +0.00% | +0.00% | 0.00 |
+| repeat | — | **0** | — | — | — |
+
+INSUR is the **thinnest cluster sector in the panel**: 9 cluster-days
+all-time (next-rarest PETRO 11, vs PROP 606 / ENERG 573), and the only
+sector with **zero repeat-cluster-days ever**. Five of the nine events
+print exactly 0.00% sector fwd21 — the mean (+1.99%) is carried by two
+events (2024-09-06 +12.42%, 2024-09-25 +3.40%); the rest are flat-to-
+negative. There is no historical instance of the eval-level pattern
+the anomaly claims to detect recurring — the scan's "across 3 runs"
+counts top-25-list appearances (no magnitude floor, small sector), not
+≥3-name ≥+3% cluster days, so R1 firing here is list-membership noise.
+
+Today's tape fails the tradeable cells twice over: THRE's sector is
+bottom-tercile by sector momentum (15/17 — same failure mode as
+TRANS 16/17), and regime is FLAT (SET mom6 −8.4%), so every gated
+variant holds zero positions regardless.
+
+**Verdict: close — already adjudicated, and weaker than siblings.**
+The parent eval's "no new tradeable edge" verdict applies; INSUR adds
+no independent signal and has effectively no eval-level history to
+support one (n=9, n_repeat=0, median fwd21 = 0). No registry change.
+
+## PROP addendum — card `set-anomaly-sector-prop` (2026-12-23)
+
+The same R1 rule fired for PROP (3 mom6>0 gainers across 2 runs since
+2026-12-16; sibling of the BANK/TRANS/FOOD triggers). Per-sector cut of
+`cluster_days` (sector EW fwd21, n=606 PROP cluster-days all-time,
+419 repeat — one of the largest sector samples):
+
+| event | regime | n | sec fwd21 mean | hit>0 |
+|---|---|---|---|---|
+| cluster | up | 558 | **+2.53%** | 0.57 |
+| cluster | dn | 46 | +1.22% | 0.52 |
+| repeat | up | 403 | **+2.93%** | 0.58 |
+| repeat | dn | 16 | +3.50% | 0.69 |
+| non-repeat | up | 155 | +1.51% | 0.55 |
+| non-repeat | dn | 30 | +0.00% | 0.43 |
+
+PROP is **above the all-sector mean but not an outlier**: repeat-up
++2.93% sits between the all-sector repeat-up mean (+2.26%) and the
+standouts (BANK +5.49%, CONMAT +5.20%, CONS +4.10%). First-time PROP
+clusters carry only +1.51% in up regimes — below the all-sector cluster
+mean (+1.87%) — so the recurrence conditioning is doing the work, same
+as every other sector. Today's member (MJD +26.9%, mom6 +6.5) is
+`sector_laggard` phenotype with PROP sec_rank 12/17 — mid-pack, and the
+regime is FLAT (SET mom6 −8.4%), so every gated variant holds zero
+positions regardless.
+
+**Verdict: close — already adjudicated.** The parent eval's "no new
+tradeable edge" verdict applies; PROP adds no independent signal. The
+repeat-cluster strength is real but regime-gated and in-sample — same
+caveats as BANK/TRANS. No registry change.

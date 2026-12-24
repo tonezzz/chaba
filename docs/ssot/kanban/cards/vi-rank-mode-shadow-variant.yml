@@ -1,0 +1,77 @@
+id: vi-rank-mode-shadow-variant
+title: VI rank-mode shadow variant in vi-paper — port pit:rank selection geometry
+column: review
+updated: 2026-12-23 15:16
+brief: pit:rank (cross-sectional percentile ranks, top-quintile, no absolute 60-gate/MOS gate) beat pit:v1abs by
+  ~37pp total return on identical PIT universe+picks (vi-scorer-semantics-respec-2026-12-19). Port as opt-in shadow
+  variant in vi-paper.py to get live forward evidence vs the absolute-gate book.
+priority: medium
+tags:
+- vi-score,experiment
+spec: 'Add a shadow variant to scripts/vi-paper.py SHADOW_VARIANTS: same TH top-80 turnover universe and refresh
+  cadence, but selection = cross-sectional percentile ranks of the existing component scores (methodology per vi-th-pit-book.py
+  rank leg — read that script first for exact rank construction), top-quintile (~16 names), no absolute score>=60
+  or P/IV MOS gate (keep a minimal data-quality gate only). Runs mark-only alongside the live book; compare quarterly
+  via vi-scoreboard. Evidence: pit sim +47.0pp excess vs v1abs +10.4pp (TR prices); respec doc docs/reports/edge-exhaust/vi-scorer-semantics-respec-2026-12-19.md.
+  Depends on vi-incremental-scorer-empty-fix for live scoring to work; shadow can start once scorer emits ranks.
+  No promotion without Tony sign-off (same bar as other shadow variants).'
+ref: OPS-3157
+comms:
+- at: 2026-12-23 14:05
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 14:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-scorer-v2-adoption-decision'' (backlog/idle shares empty, incremental,
+    quarterly, refresh, scorer, sign)'
+- at: 2026-12-23 14:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-incremental-scorer-empty-fix'' (backlog/idle shares empty, incremental,
+    pick, scorer, universe)'
+- at: 2026-12-23 14:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares pick, sign)'
+- at: 2026-12-23 14:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares excess, sign)'
+- at: 2026-12-23 14:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-pit-fundamentals-archive'' (backlog/idle shares quarterly, scorer)'
+- at: 2026-12-23 14:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares selection)'
+- at: 2026-12-23 14:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares opt)'
+- at: 2026-12-23 14:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares sign)'
+- at: 2026-12-23 14:32
+  from: devin
+  text: 'Status note (2026-12-23): prerequisite OPS-3154 done — weekly incremental now emits fresh scores incl.
+    stale-refresh leg, so rank-mode shadow has live score inputs. vi-th-pit-book.py rank leg is the reference implementation
+    for rank construction. Still needs: shadow variant implementation in vi-paper.py (mark-only), then quarterly
+    comparison vs live book via vi-scoreboard.'
+- at: 2026-12-23 15:12
+  from: devin
+  text: 'APPROVED by Tony 2026-12-23 — build the rank-mode shadow variant in vi-paper.py. ALSO in scope per OPS-3156
+    decision: a scorer-v2 shadow variant (--scorer v2, mark-only) using the same shadow mechanism — two shadow legs,
+    one implementation pass. Both mark-only, no promotion without sign-off.'
+- at: 2026-12-23 15:13
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-23 15:16
+  from: devin
+  text: 'DONE — turned out the machinery already existed (prior art OPS-2566/OPS-2452): SHADOW_VARIANTS in vi-paper.py
+    already carries v1-rank-q, v1-rank-top6 (pct-projection rank) and vbt-rank (metric-level rankvbt = pit:rank
+    semantics), plus scorer-v2/scorer-v2-cap2 for the OPS-3156 decision. What was missing: the three rank variants
+    were never SEEDED — ledger[''shadow''] only tracked the 6 older variants.
+
+
+    Ran ''vi-paper.py seed-shadow'' on tony-dell (live scoring 79 names + bars + rankvbt panels):
+
+    - v1-r'
+- at: 2026-12-23 15:16
+  from: devin
+  text: moved doing -> review
+review_kind: verify

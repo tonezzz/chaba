@@ -216,7 +216,7 @@ def render_markdown(doc: dict, states: list[dict], timeline_path: Path,
         f"- Generated: {now_iso()} by `scripts/report-system.py`",
         f"- Registry: `{REGISTRY_PATH.relative_to(REPO)}`",
         f"- Overall: **{overall}** — " + ", ".join(
-            f"{_BADGE[k]} {v}" for k, v in sorted(
+            f"{_BADGE.get(k, k)} {v}" for k, v in sorted(
                 counts.items(), key=lambda kv: -_WORST.get(kv[0], 0))),
         "",
         "Layered reporting standard: L0 raw -> L1 producer -> L2 domain -> L3 "

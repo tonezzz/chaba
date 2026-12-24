@@ -1,0 +1,122 @@
+id: 2026-12-24-chaba-phone-persona-verify-r2
+title: "chaba-phone persona row/lock/switch — on-device verification round 2 (spec-gap-spec-gap remainder)"
+card: chaba-phone-persona-icon-menu-spec-gap-spec-gap
+parent_cards: chaba-phone-persona-icon-menu (OPS-3126), chaba-phone-persona-icon-menu-spec-gap, chaba-phone-persona-icon-menu-spec-gap-spec-gap (OPS-3182)
+date: 2026-12-24
+dispatch: 20261224-161858-remainder-of-chaba-phone-perso
+status: partial — transport/lane/backend layer fully verified on the CURRENT installed build; UI row/lock/tap and the successful gated claim remain human-gated (PIN lockscreen + enrolled fingerprint + voice)
+
+device_state: |
+  Phone chaba-phone (HONOR NAA-LX2, Android 15 / MagicOS 9), tailnet
+  100.92.65.6, LAN 192.168.2.79. adb wireless TLS live (omen holds
+  192.168.2.79:41165; port rotates — rediscover by nc-scan if refused).
+  - Installed: dev.chaba.phone.debug versionName 0.9.67+e4c8743
+    versionCode 67 — the v2 persona UX (persona chat screen, persona
+    tap starts session, no auto-start), from branches
+    dispatch/20261223-persona-icon-menu-v2 / fix/app-update-survival.
+    e4c8743 is NOT in origin/main but is far ahead of the vc17 verify
+    build; persona code (92a7b90) IS an ancestor of origin/main.
+  - ChabaService RUNNING (agents: heartbeat/inbox/control/dcim/update);
+    voice_wanted=false -> NO VoiceSession, mic cold (by design).
+  - Persisted pref: persona=ada_dev (fell back during the 2026-12-23
+    flap per prior trail doc), input_mode open, earpiece unset.
+  - Locks: 3 fingerprints enrolled (dumpsys fingerprint prints[0]
+    count=3, past auth sessions ok); lockscreen = PIN pad
+    (mDreamingLockscreen=true, GoogleTrustAgent Extend Unlock grants
+    only during interactive use). wm dismiss-keyguard FAILS — secure
+    lock. No PIN stored in ~/.config/secrets on omen/idc03 (checked).
+  - Consequence: ZERO UI automation possible — uiautomator dumps show
+    only systemui NotificationShade/PIN pad. App process alive
+    (MainActivity in history, paused behind keyguard); am start
+    delivers to the running instance, no service side-effects.
+    ChabaService is exported=false -> `am startservice` refused
+    ("Requires permission not exported"); force-stop would leave the
+    agent FGS dead until Tony taps (BootReceiver fires only on
+    BOOT_COMPLETED/MY_PACKAGE_REPLACED; MainActivity onCreate does
+    NOT restart the service — "no auto-start anywhere" is deliberate).
+    => every UI-level check (row render, lock badges, tap->chat,
+    BiometricPrompt, refusal status) and the gated claim itself are
+    human-only this run.
+
+code_audit_e4c8743: |
+  Re-verified at the installed commit (git show e4c8743:...):
+  - Personas.kt: lanes reordered Dev-leftmost; ADA_DEV retargeted
+    omen:8005 -> wss idc03 /apps/ha/ada-ha (key ADA_API_KEY_DEV);
+    ADA_LAB same endpoint (ADA_API_KEY_LAB); claimants unchanged
+    (chaba/kaewta {tony,kk}, ada_dev/ada_lab {tony}, guest {});
+    GUEST still needs ADA_API_KEY_GUEST — absent from omen
+    gradle.properties -> configured=false -> "soon" by design.
+  - IdentityGate.claimFor: p==current -> true; !configured -> "lane
+    isn't provisioned yet"; service stopped OR session==null OR
+    !isConnected -> PersonaBus.apply UNGATED (pref + setPersona;
+    gate deferred to voice start); live session -> canClaim (10-min
+    voice-match TTL, tony unlocks all) else run() = BiometricPrompt
+    BIOMETRIC_STRONG (120s timeout, aborts BEFORE voice match on
+    failure) -> captureClip(3) -> SpeakerApi.match(target lane,
+    fallback chaba) -> noteMatch -> owner_assertion if bio passed.
+  - ChabaHome PersonaRow: lock badge = configured && !canClaim;
+    tap -> onPersonaRequest(claimFor) + open PersonaChatScreen +
+    startVoiceService if service stopped. Top-bar personaBadge.
+  - ChabaService/VoiceSession: setPersona -> voiceSession.
+    switchPersona = connGen bump + ws.close(1000,"persona switch") +
+    connect() iff streaming — the mid-session reconnect path; only
+    reachable via successful claimFor (or ungated no-session apply,
+    which has no live socket to switch).
+  - Net: with voice live, EVERY configured lane requires fingerprint
+    + confident tony/kk voice match — no unattended path exists.
+    Biometric is the hard gate (prints enrolled => prompt always
+    fires; cancel/timeout aborts before the voice step).
+
+lane_probe_evidence: |
+  Direct WS+REST probes from tony-omen using the EXACT baked
+  credentials (device_id=chaba-phone + per-lane api_key from omen
+  ~/.gradle/gradle.properties — same values BuildConfig baked into
+  0.9.67). This verifies the switch TARGETS the app will dial:
+  - WS ready (wss://idc03.taila0626a.ts.net/apps/ha/<lane>/ws):
+      chaba   -> ada-tony :8002  READY session=2483a6649b (7.4s)
+      kaewta  -> ada-kk   :8007  READY session=1076276707 (2.0s)
+      ada_dev -> ada-ha   :8006  READY session=528c053ae5 (0.8s)
+      ada_lab -> ada-ha   :8006  READY session=703beb7340 (0.7s)
+    All four configured lanes authenticate and reach ready — no dead
+    lane, no bad key. Sessions closed immediately after ready.
+  - REST /api/speakers/match (the gate's voice-match dependency),
+    3s silent PCM16@16k clip:
+      chaba   HTTP 200 in 5.0s (first attempt >20s read-timeout =
+              cold speaker-model load; app SpeakerApi timeout is 20s
+              so a COLD first match could null — worth noting) ->
+              match="ผู้ใหญ่ใจดี" score 0.781 thr 0.4
+      kaewta  HTTP 200 -> match="ผู้ใหญ่ใจดี" score 0.781 thr 0.45
+    Silence scores above threshold against a non-claimant profile
+    (name does not normalize to tony/kk -> canClaim still false) —
+    the gate is NOT spoofable with silence; a real tony/kk voice
+    clip is required. All_scores show other enrolled profiles far
+    below (e.g. michael 0.023 on chaba lane).
+  - Backend units live on idc03: ada-ha-tony, ada-kk, ada-ha-ada all
+    active running; ada-guest absent (unprovisioned, consistent).
+
+prior_coverage_still_valid: |
+  2026-12-23-chaba-phone-persona-verify.yml (vc17/0.9.1 verify build)
+  already proved on-device: row render + lock badges + Guest "soon",
+  live lock REFUSAL on Kaewta/Chaba/Ada-Dev taps (biometric cancel ->
+  "can't claim ... staying on X"), persisted persona=kaewta -> service
+  restart -> WS session on ada-kk with KK-scoped tools (google-kk
+  tasks returned, kanban refused), pref persistence. The v2 UX
+  changed the tap target (chat screen instead of in-place select)
+  but the gate/claim/routing machinery audited above is unchanged.
+
+human_runbook_for_tony: |
+  ~90 seconds, phone in hand:
+  1. Unlock chaba-phone, open Chaba App.
+  2. Tap any persona icon (e.g. Chaba) -> chat screen opens -> tap
+     the big mic button -> wait for "link: live" (~10s).
+  3. Go Back to home, tap Kaewta -> BiometricPrompt appears ->
+     fingerprint -> "SPEAK NOW — 3 s voice clip" -> say a sentence ->
+     expect "verified <you> — switched to Kaewta", badge ->
+     "Kaewta · KK", chat shows Kaewta, new WS session lands on ada-kk
+     (journalctl --user -u ada-kk on idc03 shows session + caller
+     chaba-phone).
+  4. Tap mic-end/CallEnd to hang up; persona pref persists.
+  Failure modes to note: biometric cancel -> "fingerprint
+  cancelled/failed"; voice no-match -> stays on prior lane (correct
+  refusal); cold /api/speakers/match on ada-tony can exceed the app's
+  20s timeout on first hit (observed 20s+ cold, 5s warm).

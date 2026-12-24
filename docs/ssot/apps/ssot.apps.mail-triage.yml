@@ -19,51 +19,17 @@ config:
 notes: |
   PURPOSE
     Single data source for "what tier is this sender, and where does it
-    file". Today the logic is hardcoded in
-    scripts/ops/gmail-mail-archive.py (RULES / NOISE_DOMAINS /
-    NOISE_SENDERS / SHORT_FUSE_SENDERS); this file is meant to supersede
-    those tables over time — loaders should prefer this file when present
-    and fall back to the script constants.
-
-  TIERS (card spec)
-    A Records   — keep forever. Bank statements, receipts/invoices,
-                  accounts/security, personal. Files under
-                  Archive/Finance|Work|Personal (existing labels).
-    B Reference — keep. Research/newsletters worth searching later.
-                  No trash; optional digest rollups.
-    C Noise     — digest -> trash. Marketing digests, social, forums,
-                  expired promos, notification storms.
-
-  MATCH SEMANTICS
-    rules[] is evaluated top-to-bottom, FIRST MATCH WINS.
-    `sender` rules are placed before `domain` rules so specific senders
-    beat broad domains; tier-A/B rules precede tier-C rules at the same
-    specificity so a noise catch-all can never shadow a records
-    classification.
-      sender: list of lowercase substrings matched against the whole
-              lowercased From header (display name + address) — same
-              semantics as gmail-mail-archive.py RULES.
-      domain: sender-domain == value OR endswith('.'+value) — covers
-              subdomains (mail.grammarly.com matches grammarly.com).
-    Both fields accept a string or a list. Unmatched mail falls to
-    `defaults` — deliberately tier B: the done-condition is "no
-    tier-A/B losses", so auto-trash requires an explicit rule, never
-    an absence of one.
+    file" (card gmail-old-mail-triage-plan, OPS-2680). Supersedes the
+    tables hardcoded in scripts/ops/gmail-mail-archive.py: loaders prefer
+    this file and fall back to the script constants. Tiers, match
+    semantics and defaults are structured below (tiers:,
+    match_semantics:, defaults:); tier C trashes only after the window's
+    digest is delivered and the marker label applied.
 
   FIELD GUIDE
-    tier:        A | B | C
-    topic:       archive label path under Archive/ for tiers A/B
-                 (e.g. Finance/Bank-Statements); for tier C it is the
-                 digest lane the gmail-mail-digest job would roll up
-                 (e.g. Digest/Marketing).
-    group:       tier-C digest rollup group (marketing|social|
-                 notifications|saas|dev).
-    fuse_days:   optional fast-file window — mail younger than the
-                 normal archive fuse but older than this is filed
-                 early. Ported from NOISE_DOMAINS (7) / SHORT_FUSE (1).
-    source:      provenance — archive-script | bank-mail | census-2026-12
-                 | manual.
-    added:       YYYY-MM-DD the rule landed.
+    tier: A | B | C. topic: archive label path (A/B) or digest lane (C).
+    group: tier-C rollup group. fuse_days: fast-file window.
+    source: provenance. added: YYYY-MM-DD the rule landed.
 
 match_semantics:
   order: first-match-wins

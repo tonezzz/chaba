@@ -1,7 +1,7 @@
 id: opencode-pilot-20261220-dryrun2
 title: 'opencode lane pilot 3/3: storage-dryrun inventory on idc02 (stage=S3)'
 column: backlog
-updated: 2026-12-23 11:07
+updated: 2026-12-24 17:17
 brief: 'OPS-2747 measurement chore. Read-only storage survey through executor=opencode pinned to idc02; declared
   artifact under evals/opencode-lane/out/. Supersedes opencode-pilot-20261220-dryrun (archived pre-queue: envelope
   stage floor S1 cannot pass closeout while lane sits at S3).'
@@ -55,11 +55,11 @@ action:
       stale_s: 300
     timeout_s: 420
   status: failed
-  queued_at: 1797998036
+  queued_at: 1798105648
   attempts: 1
-  last_failure: 'exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1797998723.service:
-    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-dryrun2-1797998723.service: Consumed
-    10.770s CPU time.'
+  last_failure: 'exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1798105705.service:
+    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-dryrun2-1798105705.service: Consumed
+    47.740s CPU time.'
   sweep:
     stale_running: 2026-12-20 02:36
     zero_commit: 2026-12-22 14:29
@@ -67,14 +67,14 @@ action:
     fetch_failed: 2026-12-22 23:29
     verify_hold: 2026-12-22 23:29
   lane_stall:
-    qts: 1797993686
+    qts: 1798014580
     parked: true
-    at: 1797995579
+    at: 1798016464
   runner: idc02
-  task_id: opencode-pilot-20261220-dryrun2-1797998723
-  result: 'exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1797998723.service:
-    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-dryrun2-1797998723.service: Consumed
-    10.770s CPU time.'
+  task_id: opencode-pilot-20261220-dryrun2-1798105705
+  result: 'exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1798105705.service:
+    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-dryrun2-1798105705.service: Consumed
+    47.740s CPU time.'
 ref: OPS-2796
 comms:
 - at: 2026-12-20 01:36
@@ -438,6 +438,288 @@ comms:
 - at: 2026-12-23 11:07
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-23 11:37'
-spec_verified: '2026-12-20'
+- at: 2026-12-23 14:08
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-23 14:35
+  from: idc02
+  text: claimed
+- at: 2026-12-23 14:36
+  from: chaba
+  text: started devin-task-opencode-pilot-20261220-dryrun2-1798011359 on idc02 (dispatch executor=opencode profile=storage-dryrun
+    model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-23 14:36
+  from: idc02
+  text: 'finished (failed): exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1798011359.servi
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-23 14:36
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-23 15:36'
+- at: 2026-12-23 15:11
+  from: tony
+  text: retry requested
+- at: 2026-12-23 15:12
+  from: idc02
+  text: claimed
+- at: 2026-12-23 15:12
+  from: chaba
+  text: started devin-task-opencode-pilot-20261220-dryrun2-1798013527 on idc02 (dispatch executor=opencode profile=storage-dryrun
+    model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-23 15:13
+  from: idc02
+  text: 'finished (failed): exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1798013527.servi
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-23 15:43'
+- at: 2026-12-23 15:29
+  from: tony
+  text: retry requested
+- at: 2026-12-23 15:30
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-23 15:46
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: spec/brief references live infra but `ansible:`
+    is missing or lacks a reason — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — fix action.labels/host pins or teach a runner the capability'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'unclaimable by the declared runner fleet: spec/brief/action cites live infra but `ansible:` is missing
+    or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — fix action.labels/host pins or teach a runner the capability (card dispatch-claim-eligibility-visibility)'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'lane stall: envelope opencode-pilot-20261220-dryrun2 unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-23 16:01
+  from: chaba
+  text: 'lane stall: model=litellm/gemini-3.5-flash-lite is opencode-namespace evidence — parked for triage (/action
+    do=retry re-arms; /card-set re-routes)'
+- at: 2026-12-23 16:02
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:09
+  from: chaba
+  text: 'tony-macbook notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 16:10
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 16:15
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 16:15
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 16:20
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 18:18
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-23 19:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 22:09
+  from: chaba
+  text: 'tony-macbook notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:11
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:15
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:16
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:29
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 00:21
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 00:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-24 01:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 04:10
+  from: chaba
+  text: 'tony-macbook notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 04:30
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 06:21
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 06:54
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-24 08:38
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 10:10
+  from: chaba
+  text: 'tony-macbook notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 10:11
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:12
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 10:17
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 10:17
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 10:30
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 12:22
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 13:16
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-24 16:10
+  from: chaba
+  text: 'tony-macbook notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 16:12
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 16:13
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 16:17
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 16:18
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 16:20
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-24, ansible=na: read-only opencode lane evaluation artifact; no host
+    configuration by devin: 2026-12-24 hygiene sweep: current-queue ansible-first triage'
+- at: 2026-12-24 16:21
+  from: idc02
+  text: claimed
+- at: 2026-12-24 16:22
+  from: chaba
+  text: started devin-task-opencode-pilot-20261220-dryrun2-1798104110 on idc02 (dispatch executor=opencode profile=storage-dryrun
+    model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-24 16:23
+  from: idc02
+  text: 'finished (failed): exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1798104110.servi
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-24 16:23
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-24 16:53'
+- at: 2026-12-24 16:47
+  from: tony
+  text: retry requested
+- at: 2026-12-24 16:48
+  from: idc02
+  text: claimed
+- at: 2026-12-24 16:48
+  from: chaba
+  text: started devin-task-opencode-pilot-20261220-dryrun2-1798105705 on idc02 (dispatch executor=opencode profile=storage-dryrun
+    model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-24 16:50
+  from: idc02
+  text: 'finished (failed): exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1798105705.servi
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-24 17:20'
+- at: 2026-12-24 17:17
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+spec_verified: '2026-12-24'
 claim:
-  since: 2026-12-23 11:05
+  since: 2026-12-24 16:48
+ansible: 'na: read-only opencode lane evaluation artifact; no host configuration'

@@ -1,0 +1,76 @@
+id: vi-pit-fundamentals-archive
+title: PIT fundamentals snapshot archive — unblock honest VI scorer backtests
+column: review
+updated: 2026-12-23 14:32
+brief: 'Every VI scorer honest-backtest attempt hits the same wall: Yahoo data is current-snapshot only, no point-in-time
+  fundamentals. Build a quarterly archive job so future scorer variants can be evaluated honestly.'
+priority: medium
+tags:
+- vi-score,infrastructure
+spec: 'New recurring job (tony-dell, systemd user timer, quarterly cadence aligned with SET reporting seasons ~Feb/May/Aug/Nov):
+  for each universe name (~80 TH liquid + optionally US large caps), snapshot the raw responses vi-score.py consumes
+  — quoteSummary (valuation/owner fields) and fundamentals-timeseries (annual FCF/OCF/debt/equity, op_margin, revenue)
+  — into an append-only dated store, e.g. data/vi-fundamentals-pit/YYYY-MM/<SYM>.json.gz or parquet. Include fetch
+  timestamp + scorer version tag. First run = baseline snapshot of current data (accept that history starts now;
+  note survivorship caveat for delisted names — pair with existing set_pit_stocks TR panel which already handles
+  delist freeze). Deliverable: job script + timer + one baseline snapshot + docs/ssot/jobs entry. Unblocks: vi-score
+  v2 adoption eval, rank-mode shadow variant eval, all future scorer changes.'
+ref: OPS-3155
+comms:
+- at: 2026-12-23 14:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares equity,
+    pair, version)'
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares attempt,
+    handle)'
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares handle,
+    mode)'
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares honest, yahoo)'
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares cadence,
+    reporting)'
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bonus-dividend-season-deep-dive-full-div-ff131c'' (review/idle
+    shares season)'
+- at: 2026-12-23 14:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-pilot-candidates-strategy-registry-dsr-7c05e3'' (backlog/idle
+    shares honest)'
+- at: 2026-12-23 14:32
+  from: devin
+  text: 'DONE in-session (2026-12-23). Built scripts/vi-fundamentals-pit-snapshot.py: copies data/vi-score/fundamentals/*.json
+    verbatim -> data/vi-fundamentals-pit/snapshots/<YYYY-MM-DD>/ + manifest.json (per-symbol fetched_at, run_at,
+    git_sha, fetched_at min/max). Immutable snapshots — same-date rerun refuses without --force.
+
+
+    Baseline snapshot taken: 81 files, 0 unreadable, fetched_at 2026-12-13..2026-12-23 (vi-paper refreshes share
+    FUND_DIR so caches were already warm).
+
+
+    Job declared in ssot.jobs.yml '
+- at: 2026-12-23 14:32
+  from: devin
+  text: moved backlog -> review
+review_kind: verify

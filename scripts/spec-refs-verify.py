@@ -53,10 +53,19 @@ except ImportError:
 # --- reference patterns: MUST stay in sync with INFRA_RE in
 # scripts/ssot-validate-all.mjs (the lint this script evidences) -----------
 
-HOST_RE = re.compile(
-    r"\b(?:tony-omen|tony-dell|tony-macbook|kk-macbook|kk-mac|"
-    r"michael-ha|mn01|idc0[1-9]|con0[1-9])\b"
-)
+# OPS-3150: prefer card_schema.infra_host_alt() — inventory-derived
+# hostnames join the corpus without a code edit; static fallback keeps
+# the tool alive outside a repo checkout.
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "board"))
+    import card_schema as _card_schema
+    _HOST_ALT = _card_schema.infra_host_alt()
+except Exception:
+    _HOST_ALT = (
+        r"tony-omen|tony-dell|tony-macbook|kk-macbook|kk-mac|"
+        r"michael-ha|mn01|idc0[1-9]|con0[1-9]"
+    )
+HOST_RE = re.compile(r"\b(?:" + _HOST_ALT + r")\b")
 FQDN_RE = re.compile(r"[\w.-]+\.taila0626a\.ts\.net")
 UNIT_RE = re.compile(
     r"\b[a-zA-Z0-9_.-]+\.(?:service|timer|socket|path|mount)\b"

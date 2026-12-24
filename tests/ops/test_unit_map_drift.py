@@ -189,6 +189,39 @@ class GuardCase(unittest.TestCase):
         rc, findings = self._run()
         self.assertEqual(rc, 0, findings)
 
+    def test_ssot_only_unit_rename_needs_no_deploy_map(self):
+        # A unit mentioned only in SSOT (no deploy map names it) still
+        # needs the SSOT updated on a rename, but there is no map to edit.
+        self._write("docs/ssot/infrastructure/ssot.jobs.yml",
+                    "units: [only-ssot.service]\n")
+        self._write("systemd/only-ssot.service",
+                    "[Service]\nExecStart=/opt/only/run.py\n")
+        self._stage()
+        _sh(self.root, "commit", "-qm", "add ssot-only unit")
+        (self.root / "systemd/only-ssot.service").rename(
+            self.root / "systemd/only-ssot2.service")
+        jobs = self.root / "docs/ssot/infrastructure/ssot.jobs.yml"
+        jobs.write_text(jobs.read_text().replace(
+            "only-ssot.service", "only-ssot2.service"))
+        self._stage()
+        rc, findings = self._run()
+        self.assertEqual(rc, 0, findings)
+
+    def test_ssot_only_unit_rename_without_ssot_update_fails(self):
+        self._write("docs/ssot/infrastructure/ssot.jobs.yml",
+                    "units: [only-ssot.service]\n")
+        self._write("systemd/only-ssot.service",
+                    "[Service]\nExecStart=/opt/only/run.py\n")
+        self._stage()
+        _sh(self.root, "commit", "-qm", "add ssot-only unit")
+        (self.root / "systemd/only-ssot.service").rename(
+            self.root / "systemd/only-ssot2.service")
+        self._stage()
+        rc, findings = self._run()
+        self.assertEqual(rc, 1)
+        drift = self._fails(findings, "unit-map-drift")
+        self.assertTrue(any("SSOT" in f["detail"] for f in drift), findings)
+
     def test_delete_of_mapped_unit_without_map_update_fails(self):
         (self.root / "systemd/foo.service").unlink()
         self._stage()

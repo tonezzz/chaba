@@ -22,5 +22,8 @@ ExecStart={{ colab_node_bin }} %h/CascadeProjects/chaba/scripts/colab/colab-t4-c
 Restart=on-failure
 RestartSec=300
 
-[Install]
-WantedBy=default.target
+# Static unit — NO [Install] section (OPS-3181): automated revive is owned
+# by colab-lane.timer -> colab-lane.service -> this script. An enabled
+# .service would double-fire at login alongside the timer's 3min-post-boot
+# tick and two playwright drivers would fight over the same notebook tab.
+# Manual use only: systemctl --user start colab-t4-connect.service

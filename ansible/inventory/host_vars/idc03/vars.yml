@@ -219,6 +219,11 @@ secrets_slots:
 # Per-lane HA backend env stores (subdir slots — SEC-1647). Values live in
 # vault.yml secrets_vault / secrets-config.yml under the same relative-path
 # key; the secrets role creates the parent dir 0700 and writes the file 0600.
+# GEMINI_API_KEY is rotating_vars on all four lanes (OPS-2731, 2026-12-23):
+# lane keys are ops-managed (gemini-tier switcher, stopgap borrows — kk-ha
+# borrowed the tony key 2026-12-22 while the paid project was spend-capped),
+# so vault seeds go stale; converge must preserve the live value and
+# secrets-vault-sync pushes it back.
 - name: tony-ha/backend.env
   consumers:
   - ada-ha-tony.service
@@ -230,17 +235,25 @@ secrets_slots:
   - ada-tg-relay.service
   - mddb-memory-standard.service
   - ops-health-report.service
+  rotating_vars:
+  - GEMINI_API_KEY
 - name: ada-ha/backend.env
   consumers:
   - ada-ha-ada.service
+  rotating_vars:
+  - GEMINI_API_KEY
 - name: kk-ha/backend.env
   consumers:
   - ada-kk.service
   - ada-tg-relay-kk.service
+  rotating_vars:
+  - GEMINI_API_KEY
 - name: michael-ha/backend.env
   consumers:
   - ada-ai-kraut.service
   - ada-tg-relay-mn.service
+  rotating_vars:
+  - GEMINI_API_KEY
 - name: trade-api.env
   consumers:
   - trade-api.service

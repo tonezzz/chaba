@@ -1,0 +1,54 @@
+title: memory_search bank=all single-embed fan-out — staged as ada-voice Drop 34
+subtitle: spec-gap remainder of embed-path-boot-persistence (MEM-2986 item 4);
+  verified patch staged in integrations/ada-voice, apply+deploy tracked by MEM-3128
+icon: git-branch
+id: 2026-12-24-memory-search-single-embed-drop
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-24"
+completed: "2026-12-24"
+card: embed-path-boot-persistence-ada-memory-s-e962c1-spec-gap
+parent_card: embed-path-boot-persistence-ada-memory-s-e962c1
+impl_card: ada-memory-search-bank-all-embed-query-o-bf4b39
+
+context: >
+  Parent card done-when item 4 (optional): "bank=all embeds the query
+  once and fans the vector out instead of N server-side embeds." The
+  prior dispatch declared it not-done — code lives in ada-voice
+  (backend/memory_ops.py gather fan-out) and the open question was
+  whether mddb /v1/vector-search accepts a precomputed vector.
+
+finding: >
+  mddb already supports it: VectorSearchRequest.queryVector exists in
+  mddb-fork and — verified LIVE 2026-12-24 against the deployed
+  2.19.14-quantpersist (:11023 leader) and 2.19.14-vectorskip (:11027
+  cms) images — a shim-embedded bge-m3/1024 vector returns identical
+  doc rankings and scores (delta ~1e-5, float32 round-trip) vs the
+  text-query path; response reports model=bge-m3 dims=1024. bge-m3 has
+  no task prefix in mddb's OllamaProvider (only nomic-embed-text does),
+  so a raw /api/embed vector is semantically identical to the
+  server-side embed. Server still uses `query` text for pending-doc
+  matching and passage terms, so the client keeps sending both.
+  SRCH-020 query decomposition is skipped when a vector is supplied —
+  ada-voice does not request it.
+
+work_done:
+  - "Wrote the ada-voice change in a scratch tree (/tmp/av-main @ origin/main 950d767): MddbClient.vector_search gains query_vector; memory_ops gains _embed_query_pool (ollama /api/embed vs ADA_EMBED_SHIM_URL default :11436), lazy _SharedQueryVector (one embed per memory_search, only when the vector leg is reached), _single_embed_client gate (type() is MddbClient — test doubles stay hermetic; ADA_MEMORY_SINGLE_EMBED=0 kill-switch), plane gate to leader/cms only."
+  - "New tests/test_memory_search_single_embed.py — 9 tests, all pass; regression 186+311+16 green across memory/mddb/tool_runner/bge-shadow/rerank suites."
+  - "LIVE smoke with real MddbClient + real planes: bank=all over leader+cms+ops banks issued exactly 1 embed-pool call (1024-dim), cms bank returned real vector hits, ops bank correctly degraded-by-design; 0.59s warm."
+  - "Staged as integrations/ada-voice Drop 34: backend/memory_ops.single-embed-fanout.patch (git apply --check clean vs 950d767) + tests/test_memory_search_single_embed.py + README entry."
+  - "Posted findings + drop pointer on impl card ada-memory-search-bank-all-embed-query-o-bf4b39 (MEM-3128) — its 'does mddb accept a vector' open question is now answered; remaining work is apply+test+deploy."
+
+spec_coverage_resolution: >
+  Outcome doc marks parent item 4 done: implemented and verified as a
+  staged ada-voice drop — the only landing zone available to a chaba
+  dispatch (ada-voice edit point is tony-dell; this host cannot push
+  ada-voice). Merge+deploy+prod verification is owned by MEM-3128,
+  which this drop reduces to an apply-and-verify task.
+
+lessons:
+  - "mddb /v1/vector-search has accepted queryVector for a long time (VectorSearchRequest.queryVector) — check the fork source before assuming an API addition is needed; deployed 2.19.14 images honor it."
+  - "bge-m3 needs no query prefix in mddb's OllamaProvider.taskPrefixes (nomic-embed-text only) — a raw embed-pool /api/embed vector is interchangeable with the server-side embed."
+  - "Lazy shared-future (_SharedQueryVector) beats eager embed: fts-first confident hits and ops-only fan-outs never pay for an embed they don't need, and embed failure degrades to the old per-bank path."
+  - "Gate client-side optimization on type(mddb) is MddbClient — AsyncMock(spec=) spoofs isinstance, and explicit-signature fakes break on unexpected kwargs; pass query_vector only when resolved."

@@ -1,0 +1,158 @@
+id: colab-serve-lane-hands-off
+title: Hands-off revive for colab-serve lane (colab-gemma3 LiteLLM leg)
+column: done
+updated: 2026-12-24 16:32
+brief: colab-serve-worker.ipynb lane is down with no automated revive; build a colab-serve-connect equivalent of
+  colab-t4-connect.mjs or fold into the same timer.
+priority: medium
+tags:
+- colab
+- litellm
+spec: 'From OPS-3161 capacity pass 2026-12-23: the colab-serve lane (scripts/colab/colab-serve-worker.ipynb — ollama
+  gemma3:12b + reverse-SSH colabtun@idc03 exposing :11434 -> upstream-fwd-11448 -> LiteLLM model colab-gemma3) is
+  DOWN: idc03:11448 accepts TCP then resets (no tunnel backend). It has NO hands-off revive path — unlike the job-console
+  lane which now has colab-t4-connect.service+.timer.
+
+
+  Constraints: (1) serve-worker and job-console are ALTERNATIVE uses of the single free-T4 session — a revive script
+  must not fight the job-console runtime; needs a mode/priority decision (serve vs batch per session). (2) Notebook
+  URL + cell layout differ (Run-all vs cell1+cell2). (3) colabtun keypair lives on idc03; health probe = curl http://100.102.134.91:11448/api/tags
+  or LiteLLM colab-gemma3 1-token probe (mcp-colab colab_model_probe).
+
+
+  Done-condition: documented decision on serve-vs-batch session arbitration + a revive path (script+unit or explicit
+  ''manual-only by design'' record) verified once live.'
+ref: OPS-3166
+comms:
+- at: 2026-12-23 15:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares 102,
+    134)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares colab, mode, tunnel)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    http, reverse, serve)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares colab, runtime)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, ssh)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares cell, fwd)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-provision-guest-chaba-bac-8ebc3d'' (backlog/queued
+    shares backend)'
+- at: 2026-12-23 15:13
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-23 by devin: serve-lane-down verified live via :11448 reset probe;
+    job-console timer deployed same day'
+- at: 2026-12-23 15:43
+  from: devin
+  text: 'Implemented + deployed hands-off (commit 4211d75 on master).
+
+
+    What shipped:
+
+    - scripts/colab/colab-lane-arbitrate.mjs — single decision point per tick: fresh job-console runtime -> batch
+    already-fresh; pending demand -> batch revive (preempts live serve via Runtime->Disconnect, LiteLLM chains fall
+    through by design); no demand + no serve -> colab-serve-connect.mjs idle-fill revive. Demand = queue/demand/<pack>.json
+    markers (written by colab_pack_submit) + un-acked control/requests; markers expire'
+- at: 2026-12-23 15:43
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-23 18:33
+  from: devin
+  text: 'SERVE REVIVE IS ONE STEP FROM LIVE — blocked on a Tony-only key registration.
+
+
+    Progress with OPS-3181 fixes deployed: arbiter tick 18:08 chose serve idle-fill -> colab-serve-connect ran the
+    FULL sequence cleanly: T4 connect, notebook reload, all 10 cells (keepalive detection fixed, cell-7 smoke test
+    passed ''colab worker ready'' after notebook timeout patch), keep-alive fired. Verify loop is polling :11448
+    now.
+
+
+    BLOCKER: tunnel cell gets ''colabtun@157.85.102.125: Permission denied (publickey)'' — t'
+- at: 2026-12-23 18:33
+  from: devin
+  text: 'raised request authorize-the-colab-serve-pubkey-on-idc0-a9d53e: Authorize the Colab serve pubkey on idc03
+    (sudo needed — see comms for exact command). Tunnel self-connects within 15s a'
+- at: 2026-12-23 18:44
+  from: devin
+  text: 'CORRECTION to my earlier request — the key WAS accepted (sshd: ''Accepted publickey for colabtun'' 18:43)
+    but sessions open+close instantly: my suggested authorized_keys line used permitopen= which only covers -L forwarding;
+    -R needs permitlisten=. Fix on idc03: in /home/colabtun/.ssh/authorized_keys change ''permitopen="127.0.0.1:11434"''
+    to ''permitlisten="127.0.0.1:11434"'' on the colab-serve-worker line (restrict may stay). Tunnel retries every
+    15s; self-completes.'
+- at: 2026-12-24 06:47
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-24 08:39
+  from: tony
+  text: 'answered authorize-the-colab-serve-pubkey-on-idc0-a9d53e: done'
+- at: 2026-12-24 08:39
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-24 08:43
+  from: devin
+  text: 'ROOT CAUSE FOUND 2026-12-24: COLAB_TUN_KEY secret was never created, so every ephemeral Colab runtime generated
+    a fresh keypair; authorized_keys could never stay valid. Verified: yesterday key SHA256:3WMk/... accepted, today
+    runtime offers SHA256:Emjmf... rejected. Stopped colab-lane.timer+service to halt retry churn. Stable keypair
+    generated on tony-macbook at ~/.local/state/colab-tun-key{,.pub}. Tony-only one-time steps: (1) Colab UI secret
+    COLAB_TUN_KEY = private key file contents, notebook a'
+- at: 2026-12-24 08:47
+  from: chaba
+  text: 'answer-sweep: executed ''done'' -> moved to done'
+- at: 2026-12-24 15:33
+  from: devin
+  text: 'DEEPER ROOT CAUSE #2 found + fixed 2026-12-24: even with correct key+permitlisten, idc03 sshd refused -R
+    — global ''AllowTcpForwarding no'' in 60-chaba-hardening.conf (ansible-managed). authorized_keys options can
+    only LIMIT forwarding, not re-enable it. Fix shipped to master (7ae2f5122): sshd_forwarding_exceptions in the
+    drop-in template -> ''Match User colabtun / AllowTcpForwarding remote'' + ''Match all'' reset; declared in ssot.sshd-hardening.yml
+    + hosts.yml. Converged via ansible-playbook --limit'
+- at: 2026-12-24 16:32
+  from: devin
+  text: 'SERVE LANE PROVEN LIVE END-TO-END 2026-12-24 ~09:10Z, then correctly PREEMPTED by real batch demand. Full
+    chain verified with my own probes: colabtun auth accepted (stable embedded key SHA256:BKClSh...), session stayed
+    open, -R bound idc03 127.0.0.1:11434, ollama answered through upstream-fwd-11448 -> ollama-l7-proxy -> tunnel:
+    GET /api/tags = 200 listing qwen3:8b (from macbook AND idc03-local). THREE root causes fixed this session: (1)
+    COLAB_TUN_KEY secret never existed -> key rotated every run'
+spec_verified: '2026-12-23'
+review_kind: verify
+requests:
+- id: authorize-the-colab-serve-pubkey-on-idc0-a9d53e
+  ask: Authorize the Colab serve pubkey on idc03 (sudo needed — see comms for exact command). Tunnel self-connects
+    within 15s after; verify window catches it automatically.
+  status: answered
+  at: 2026-12-23 18:33
+  from: devin
+  options:
+  - done
+  suggested: done
+  escalated_at: 2026-12-24 06:47
+  answer: done
+  executed: 2026-12-24 close
+action:
+  status: done
+claim: {}

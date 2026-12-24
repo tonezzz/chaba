@@ -1,0 +1,63 @@
+id: vi-backtest-cache-ttl
+title: vi-backtest.py caches never expire — add fetched_at + max-age (audit F1)
+column: review
+updated: 2026-12-24 11:57
+brief: 'OPS-3202 audit finding: vi-backtest.py fetch_timeseries + fetch_bars return any existing cache regardless
+  of age and store no fetched_at. Same silent-staleness class as OPS-3154 one level down — ''current'' analyses
+  on data/vi-backtest/ can silently use year-old bars. Shared infra for vi-flags-backtest, vi-mom-interact, vi-div-decomp,
+  vi-cohort-decay, vi-th-pit-book.'
+priority: medium
+tags:
+- vi-score,tech-debt
+spec: 'Add fetched_at to both cache writes in scripts/vi-backtest.py; add max_age_days param (suggest bars ~400d,
+  timeseries ~400d — PIT panel builders may need opt-out or longer TTL since they reconstruct history deliberately);
+  print cache age on hit so staleness is visible in logs. Check all callers (vi-flags-backtest.py, vi-mom-interact.py,
+  vi-div-decomp.py, vi-cohort-decay.py, vi-th-pit-book.py, vi-evaluate.py) for --refresh semantics before choosing
+  defaults. Full audit: docs/reports/vi-cache-ttl-audit-2026-12-23.md (also lists F2 vi-evaluate panel date-dimension
+  + F3 vi-cohort-decay us10y one-liner as optional riders).'
+ref: OPS-3203
+comms:
+- at: 2026-12-24 11:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''tech_shock'' (verdict/NULL owned by tech-shock-events-study)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-cache-ttl-sweep'' (backlog/idle shares 3154, age, cach, cache,
+    debt, fetch)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares cach, need,
+    store)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bonus-dividend-season-deep-dive-full-div-ff131c'' (review/idle
+    shares date, div)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares default,
+    opt)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares print,
+    store)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cach, cache)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-rank-mode-shadow-variant'' (review/idle shares opt, semantic)'
+- at: 2026-12-24 11:57
+  from: devin
+  text: 'DONE in-session (2026-12-23). Implemented audit F1+F3 together: vi-backtest.py fetch_timeseries+fetch_bars
+    now take max_age_days (default CACHE_MAX_AGE_DAYS=400, mtime-based — zero schema change, backward compatible
+    for all positional callers); stale hits print ''cache stale: SYM kind age=Nd'' to stderr and refetch; max_age_days=None
+    = legacy forever-cache for any PIT-sensitive caller that needs it. vi-cohort-decay fetch_us10y got a 30d TTL
+    on its stored fetched_at (was write-only). Verified: fres'
+- at: 2026-12-24 11:57
+  from: devin
+  text: moved backlog -> review
+review_kind: verify

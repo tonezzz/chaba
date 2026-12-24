@@ -246,6 +246,7 @@ def render():
     p("")
     p("== Holdings ==")
     p("{| class='wikitable'")
+    p("|-")
     p("! asset !! holding !! value (฿) !! cost (฿) !! unrealized (฿)")
     tot_val = tot_cost = 0.0
     have = False
@@ -259,6 +260,7 @@ def render():
             tot_val += val
         if cost:
             tot_cost += cost
+        p("|-")
         p(f"| Gold (YLG){' ⚠' if g.get('cb_error') else ''} || "
           f"{bg:,.2f} BG || {baht(val)} || {baht(cost)} || {baht(unr)}")
     order = ["K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"]
@@ -268,6 +270,7 @@ def render():
         have = True
         tot_val += d["value"]
         tot_cost += d["cost"]
+        p("|-")
         p(f"| {f} || {d['units']:,.0f}u || {baht(d['value'])} || "
           f"{baht(d['cost'])} || {d['unrealized']:+,.0f}")
     for sec in s.get("securities") or []:
@@ -278,12 +281,14 @@ def render():
         tot_cost += sec.get("cost_thb") or 0.0
         stale_sec = sec.get("as_of") and sec["as_of"] < "2026-10-01"
         live_tag = " ·live" if sec.get("live_marks") else ""
+        p("|-")
         p(f"| {sec.get('broker', 'Broker')} (SET){live_tag}"
           f"{' ⚠' if stale_sec else ''} || "
           f"{tick} || {baht(sec.get('value_thb'))} || "
           f"{baht(sec.get('cost_thb'))} || "
           f"{(sec.get('unrealized_thb') or 0):+,.0f}")
     if have:
+        p("|-")
         p(f"| '''TOTAL investments''' || || '''{baht(tot_val)}''' || "
           f"'''{baht(tot_cost)}''' ||")
     p("|}")
@@ -303,21 +308,27 @@ def render():
     if accts or unitem or debts:
         p("== Cash & wallets ==")
         p("{| class='wikitable'")
+        p("|-")
         p("! account !! balance (฿) !! as of !!")
         for a in sorted(accts, key=lambda x: -(x.get("balance_thb") or 0)):
             flag = " ⚠" if a.get("note") else ""
+            p("|-")
             p(f"| {a.get('bank')} {a.get('label')}{flag} || "
-              f"{baht(a.get('balance_thb'))} || {a.get('as_of') or '?'} |")
+              f"{baht(a.get('balance_thb'))} || {a.get('as_of') or '?'}")
         for u in unitem:
+            p("|-")
             p(f"| {u.get('label')} (unitemized) || "
-              f"{baht(u.get('value_thb'))} || {u.get('as_of') or '?'} |")
+              f"{baht(u.get('value_thb'))} || {u.get('as_of') or '?'}")
         if ctot.get("cash_thb") is not None:
-            p(f"| '''TOTAL cash''' || '''{baht(ctot['cash_thb'])}''' || |")
+            p("|-")
+            p(f"| '''TOTAL cash''' || '''{baht(ctot['cash_thb'])}''' ||")
         for d in debts:
+            p("|-")
             p(f"| {d.get('bank')} {d.get('label')} || "
-              f"{baht(d.get('balance_thb'))} || {d.get('as_of') or '?'} |")
+              f"{baht(d.get('balance_thb'))} || {d.get('as_of') or '?'}")
         if ctot.get("net_cash_thb") is not None:
-            p(f"| '''NET CASH''' || '''{baht(ctot['net_cash_thb'])}''' || |")
+            p("|-")
+            p(f"| '''NET CASH''' || '''{baht(ctot['net_cash_thb'])}''' ||")
         p("|}")
         stale = sorted({a.get("as_of") for a in accts + unitem
                         if a.get("as_of") and a["as_of"] < "2026-11-01"})

@@ -1,0 +1,83 @@
+id: 2026-12-24-chaba-phone-app-update-survival-verify
+title: "chaba-phone — app-update survival VERIFIED LIVE: specialUse FGS fallback + WorkManager keepalive"
+card: chaba-phone-agent-survives-app-update-spec-gap
+parent_card: chaba-phone-agent-survives-app-update
+parent_trail: 2026-12-23-chaba-phone-app-update-survival.yml
+ref: OPS-3125
+date: 2026-12-24
+dispatch: 20261224-160447-remainder-of-chaba-phone-agent
+host: con01 (dispatch), idc03 (adb/watchdog), tony-omen (chaba-phone repo + builds)
+status: verified-live — DONE-WHEN passes literally, twice; keepalive complement shipped + observed firing
+
+repo_state: |
+  chaba-phone worktree ~/chaba-phone-updfix on branch fix/app-update-survival,
+  based on dispatch/20261223-persona-icon-menu-v2 tip (contains main@4af65f9):
+    7e8609d fix(service): typeless FGS mask 0  (cherry-pick of abab93b — SUPERSEDED)
+    0aec802 feat(service): WorkManager keepalive resurrects ChabaService ~15min
+    77bd33f fix(service): specialUse FGS type as locked-restart fallback
+  Unpushed, unmerged — phone runs this build (vc70/0.9.70+77bd33f).
+  Prior mask0 experiment branch fix/fgs-typeless-mask0 @abab93b remains
+  unmerged/superseded.
+
+what_changed: |
+  1. KeepAliveWorker.kt (agent/): CoroutineWorker + KeepAliveScheduler +
+     KeepAliveInitializer — WorkManager periodic 15min, no constraints,
+     ExistingPeriodicWorkPolicy.KEEP, armed by androidx.startup
+     InitializationProvider meta-data (same pattern as DcimSyncWorker).
+     doWork: if !ChabaService.running -> ContextCompat.startForegroundService.
+  2. ChabaService.startInForeground candidates: mask 0 replaced by
+     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE (0x40000000).
+  3. Manifest: FOREGROUND_SERVICE_SPECIAL_USE permission,
+     foregroundServiceType="microphone|camera|location|specialUse",
+     PROPERTY_SPECIAL_USE_FGS_SUBTYPE="chaba_device_agent".
+
+verified_findings: |
+  1. mask=0 HYPOTHESIS DISPROVEN on-device (MagicOS 9 / API35, targetSdk34):
+     "startForeground mask=0x0 failed: Starting FGS with type none ...
+     has been prohibited" — typeless FGS is rejected outright on API34+.
+  2. specialUse WORKS: ForegroundServiceTypePolicy marks it
+     foregroundOnlyPermission=false — needs only install-time
+     FOREGROUND_SERVICE_SPECIAL_USE, no while-in-use eligible state.
+  3. DONE-WHEN literal pass #1 (16:37 +07, phone Asleep+DreamingLockscreen):
+     install -r vc69->vc70 over cached process; Start proc for
+     BootReceiver +0.2s; Background started FGS Allowed
+     (SYSTEM_ALERT_WINDOW + PACKAGE_REPLACED); typed masks 0xc8/0x80 fail,
+     specialUse succeeds -> isForeground=true types=0x40000000;
+     PhoneCmdAgent agent loop start. force-stop com.termux (watchdog
+     stopped) -> posted phone-cmd: status -> 16:39 reply
+     "[chaba-phone] phone-cmd (pushed) status {batt 100, ...}" <60s.
+  4. DONE-WHEN literal pass #2 (16:41 +07, over RUNNING service):
+     pre-install isForeground types=0x40000000; install -r same APK ->
+     Start proc for broadcast +1.4s; FGS Allowed; agent loop start +1.2s;
+     isForeground types=0x40000000. phone-cmd: status -> 16:42 pushed
+     reply <60s. Termux still dead -> takeover path both times.
+  5. KeepAliveWorker observed live: first install fired it ~1s after
+     process start ("ChabaService down — restart requested" ->
+     onStartCommand), second install logged "periodic keepalive
+     scheduled (every 15min)" via ChabaApp/Initializer on process start.
+  6. Restore: phone-watchdog.service+timer restarted; its escalation
+     injected 'bash ~/start-all.sh' ~2min post-force-stop -> :8000/:8022
+     LISTEN again (production recovery path, no manual step).
+
+caveats: |
+  - Phone has SECURE keyguard (locksettings get-disabled=false): remote
+    unlock impossible, so "running service while locked" precondition
+    was only reachable AFTER the specialUse build was already installed
+    and running — pass #2 above is the literal done-when; pass #1 was
+    over a cached/dead service (harder cold-start case).
+  - PhoneCmdAgent answers via /ws-control push (<25s) while connected;
+    the 120s poll path remains as fallback — done-when ~2min satisfied
+    by push in both runs.
+  - specialUse FGS carries no mic/camera/location types: after a locked
+    update-restart the service is foreground but while-in-use types are
+    absent until next eligible-state start (app open). Voice mic capture
+    may be limited in that window; phone-cmd/heartbeat/inbox/control
+    agents are unaffected (no mic needed).
+  - fix/app-update-survival branch is unmerged — needs merge to
+    chaba-phone canonical main or the next main build regresses.
+
+coordination: |
+  mask0 worktree ~/chaba-phone-mask0 and branch fix/fgs-typeless-mask0
+  superseded by 77bd33f on fix/app-update-survival. Sibling dispatch
+  branches (persona-icon-menu-v2 etc.) untouched; this worktree is
+  ~/chaba-phone-updfix (new, kept for follow-up merge).

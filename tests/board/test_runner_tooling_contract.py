@@ -160,6 +160,74 @@ class ToolingPinTest(unittest.TestCase):
                              f"{key}: pin must be a full lowercase sha256")
 
 
+class CatalogV2Test(unittest.TestCase):
+    """schemaVersion 2 fields (OPS-3151): class/delivery/scope are the
+    declared write-path + managed-ness contract; pins stay in `tools`."""
+
+    CLASSES = {"required", "leaf", "catalog-only"}
+    DELIVERIES = {"ansible", "repo-sync", "self-update", "manual"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = json.loads(MANIFEST.read_text())
+
+    def test_schema_version_is_2(self):
+        self.assertEqual(self.doc.get("schemaVersion"), 2)
+
+    def test_every_tool_declares_class_and_delivery(self):
+        for key, pin in self.doc["tools"].items():
+            with self.subTest(tool=key):
+                self.assertIn(pin.get("class"), self.CLASSES)
+                delivery = pin.get("delivery")
+                self.assertIsInstance(delivery, list)
+                self.assertTrue(delivery)
+                for d in delivery:
+                    self.assertIn(d, self.DELIVERIES)
+                self.assertTrue(pin.get("scope"))
+                self.assertTrue(pin.get("update_policy"))
+
+    def test_leaf_semantics_preserved(self):
+        # The non-required tools must stay leaf — sync-runner-tools.sh
+        # never bootstraps them (_provisioned() returns 1 for unknown names).
+        leaf = {k for k, v in self.doc["tools"].items()
+                if v.get("class") == "leaf"}
+        self.assertEqual(leaf, {"devin_dispatch_watch", "claude_dispatch",
+                                "devin_dispatch_prune", "dispatch_queue",
+                                "dispatch_repos", "card_schema",
+                                "cards_dump", "report_ledger_rs"})
+        required = {k for k, v in self.doc["tools"].items()
+                    if v.get("class") == "required"}
+        self.assertEqual(required, {"runner_agent", "devin_dispatch"})
+
+    def test_external_section_points_not_duplicates(self):
+        ext = self.doc.get("external") or {}
+        self.assertEqual(len(ext), 5)
+        for key, e in ext.items():
+            with self.subTest(external=key):
+                self.assertEqual(
+                    e.get("catalog"),
+                    "docs/ssot/infrastructure/ssot.software-versions.yml")
+                self.assertTrue((REPO / e["catalog"]).is_file())
+                # pointer only — no source/dest/sha256 copies allowed
+                for banned in ("source", "dest", "sha256"):
+                    self.assertNotIn(banned, e)
+
+    def test_package_managed_filters_present(self):
+        pkg = self.doc.get("package_managed") or {}
+        for section in ("names", "prefixes", "patterns", "link_markers"):
+            self.assertTrue(pkg.get(section), f"package_managed.{section}")
+
+    def test_deploys_section_present_and_disjoint(self):
+        deploys = self.doc.get("deploys") or {}
+        self.assertGreater(len(deploys), 40)
+        tool_dests = {v["dest"] for v in self.doc["tools"].values()}
+        for key, e in deploys.items():
+            with self.subTest(deploy=key):
+                self.assertNotIn(e["dest"], tool_dests)
+                self.assertIn(e.get("class"), self.CLASSES)
+                self.assertIsInstance(e.get("delivery"), list)
+
+
 class ToolingPinGateMergeTest(unittest.TestCase):
     """Regression for the ops-1036 conflict-resolution shape (OPS-1326).
 

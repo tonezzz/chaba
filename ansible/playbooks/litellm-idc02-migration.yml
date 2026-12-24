@@ -249,6 +249,10 @@
       # rollback playbook no longer owns live idc03 units.
       - kkmac-admission-shim.service
       - kkmac-ollama-tunnel.service
+      # OPS-3166: ollama Host-header guard returns 403 for any non-localhost
+      # Host — upstream-fwd-11448 now chains through this L7 Host-rewrite
+      # proxy (127.0.0.1:11449 -> 127.0.0.1:11434) before the colabtun -R.
+      - ollama-l7-proxy.service
     fwd_sockets:
       - litellm-fwd.socket
       - upstream-fwd-11446.socket
@@ -258,6 +262,7 @@
     # Units that must stay enabled on idc03 (non-socket services).
     fwd_enabled_units:
       - kkmac-admission-shim.service
+      - ollama-l7-proxy.service
     # Retired gateway units + declared-disabled fallbacks — converge
     # keeps them disabled so a stray enable cannot resurrect the retired
     # stack or the flapping tunnel fallback.
@@ -309,6 +314,18 @@
       loop: "{{ fwd_enabled_units }}"
       loop_control:
         label: "{{ item }}"
+      changed_when: false
+      failed_when: false
+      tags: [units]
+
+    - name: Restart L7 proxy + repointed forwarder when units changed
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart {{ item }}"
+        executable: /bin/bash
+      loop:
+        - ollama-l7-proxy.service
+        - upstream-fwd-11448.service
+      when: fwd_unit_copy.results | selectattr('changed') | list | length > 0
       changed_when: false
       failed_when: false
       tags: [units]

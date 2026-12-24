@@ -1,0 +1,10 @@
+[Unit]
+Description=Memory access probe — unified daily quick-tier test over all memory planes (MEM-3229) (job:memory-access-probe, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/chaba/memory-access-probe.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/memory-access-probe.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job memory-access-probe --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

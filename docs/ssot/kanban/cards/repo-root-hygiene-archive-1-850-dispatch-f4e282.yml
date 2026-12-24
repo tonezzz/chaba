@@ -1,0 +1,85 @@
+id: repo-root-hygiene-archive-1-850-dispatch-f4e282
+title: 'Repo root hygiene: archive 1,850 dispatch-outcome-*.md + strays (GitHub 1k-file truncation)'
+column: backlog
+updated: 2026-12-23 17:51
+spec: 'GitHub repo browser truncates tonezzz/chaba root at 1,000 files (1,878 tracked root entries, 923 omitted).
+  Root cause: 1,850 dispatch-outcome-<tid>.md files accumulated at repo root since Oct — devin-dispatch.sh writes
+  them as session scratch/completion markers (merge-sweep.py + dispatch_repos.py read them for in-flight dispatches
+  only), but nothing archives them after close-out.
+
+
+  DECIDED (Tony, 2026-12-23): archive, not delete; card first, PR later.
+
+
+  WORK ITEMS:
+
+  1. One-time cleanup PR: git mv dispatch-outcome-*.md older than ~7 days -> docs/dispatch-outcomes/ (keep last
+  week at root for in-flight safety). ~1,840 files, mechanical rename, preserves history.
+
+  2. Systemic fix: merge-sweep (or janitor job) archives outcome docs >Nd into docs/dispatch-outcomes/YYYY-MM/ at
+  dispatch close-out, so root never regrows. Must keep SESSION_SCRATCH_RE glob working for in-flight tids — only
+  touch docs older than the threshold.
+
+  3. Strays to delete/move on same PR: EMPTY, Manage, probe-marker-jev-model-chain-probe{2,4,5,6}.txt, jev-model-chain-probe.marker,
+  snapshot.json, .tmp-corpus-stats.py, .wiki-kb-migrate-state.json (verify each is unreferenced first; docker-compose-diagram.md
+  may be legit docs).
+
+
+  Notes: card comms reference outcome filenames but not root paths — safe. Files are also matched by dispatch-outcome*
+  globs in dispatch_repos.py ~L2877/3920/4107-4130 and merge-sweep.py ~L53/91/1157/2215-2270 — audit those before
+  choosing archive path/naming.'
+ref: OPS-3165
+comms:
+- at: 2026-12-23 14:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares git,
+    touch)'
+- at: 2026-12-23 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload'' (review/done shares migrate, move)'
+- at: 2026-12-23 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares later, move)'
+- at: 2026-12-23 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    git, safety)'
+- at: 2026-12-23 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-warning-storm-idc03'' (review/done shares
+    git, reference)'
+- at: 2026-12-23 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares preserve, snapshot)'
+- at: 2026-12-23 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares corpu, threshold)'
+- at: 2026-12-23 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares chain,
+    marker)'
+- at: 2026-12-23 15:20
+  from: devin
+  text: 'Processed in-session 2026-12-23 -> PR #422 (chore/root-hygiene-dispatch-outcomes). Done: 1,399 aged outcome
+    docs git-mv to docs/dispatch-outcomes/<YYYY-MM>/ (7d cutoff; 2569-* clock-bug names bucketed by commit date),
+    4 strays removed (EMPTY, Manage, snapshot.json, .tmp-corpus-stats.py — probe markers + .wiki-kb-migrate-state.json
+    kept, they are referenced deliverables/state). Systemic: merge-sweep.archive_outcome_docs() added — runs each
+    sweep pass, throwaway-worktree + HEAD:base push like merg'
+- at: 2026-12-23 17:28
+  from: devin
+  text: 'Follow-up cleanup 2026-12-23 -> PR #425 (chore/repo-bloat-untrack): untracked .dispatch-scratch/ (749 files
+    ~25MB media/scratch, now gitignored — rm --cached only, local files kept) + 26 stray .pyc/__pycache__ files.
+    BIG-FILE findings NOT yet actioned (need Tony decision — some may be intentional): docs/reports/edge-exhaust/*.json
+    ~70MB backtest dumps, stacks/web/mddb/backups/backup-20260812-101413.db 16MB, backups/ada-memory/infrastructure-ssot.json
+    8.9MB, ncm-code-blocks/ncm-trained/data-v2/su'
+- at: 2026-12-23 17:51
+  from: devin
+  text: 'Dig complete 2026-12-23 — verdicts on the big files: (1) edge-exhaust 83MB/130 files = ACTIVE vi-* research
+    program data, heavily referenced by scripts+cards+tests -> LEAVE, needs a data-tier decision not deletion. (2)
+    backups/ada-memory 14MB = INTENTIONAL shared-bank backup path (backup-mddb-banks.py --git + mirror-mddb-backups.sh
+    rsync) -> LEAVE, working as designed. (3) mediapipe wasm 36MB = offline PWA vendor assets -> LEAVE. (4) sudoku_train.pt
+    17MB = NCM research data referenced by ncm-tra'

@@ -1,0 +1,56 @@
+id: merge-sweep-double-dispatch-zero-diff-stranding
+title: 'merge-sweep: double-dispatch race strands verified+coverage-complete cards (zero-diff second merge)'
+column: backlog
+updated: 2026-12-24 15:31
+tags:
+- process
+- kanban
+- merge-sweep
+- race
+spec: 'Found by the controlled selfclose demo OPS-3216 (2026-12-24). Chain: (1) dispatch A (151419) claims card,
+  commits deliverable 7f6419dbd82, but gets stamped stale_running 15:15 then zero_commit 15:16 + verify_hold 15:17
+  — its evaluation ran before its push/merge landed; (2) retry dispatch B (151820) redelivers the IDENTICAL artifact
+  aceff002998; when B merges, A commit is already in master, so B branch is zero-diff — merge fails with already-in-origin/master
+  ancestor-check; (3) final state: action.status=done, verified=true, BOTH outcome docs carry complete spec_coverage,
+  artifact provably in master — yet the card sits in review with sticky verify_hold and drain_verified never closes
+  it. WORK: (a) drain_verified must re-evaluate held cards when new evidence lands (a later verified:true or a retry
+  merge), not only at first-merge time — the hold should be a snapshot, not a tombstone; (b) zero-diff-merge attribution:
+  when branch B is zero-diff BECAUSE a sibling dispatch already delivered the identical artifact, credit the card
+  rather than punishing the retry — check base-tree presence of the declared deliverable (outcome doc or spec artifact)
+  as delivery evidence; (c) prevent the double-dispatch itself: kanban-dispatch should not requeue while attempt
+  A push/merge is still in flight (stale_running threshold vs push latency). Test: re-run the OPS-3216 demo pattern;
+  card must self-close unattended.'
+ref: KNB-3219
+comms:
+- at: 2026-12-24 15:31
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 15:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares later, stamped)'
+- at: 2026-12-24 15:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares artifact, held, latency,
+    threshold)'
+- at: 2026-12-24 15:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares base, complete)'
+- at: 2026-12-24 15:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, complete)'
+- at: 2026-12-24 15:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares unattended)'
+- at: 2026-12-24 15:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-rank-mode-shadow-variant'' (review/idle shares identical)'
+- at: 2026-12-24 15:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares attempt,
+    landed, master, origin)'
+- at: 2026-12-24 15:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares credit,
+    master, snapshot)'

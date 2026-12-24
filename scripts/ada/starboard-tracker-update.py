@@ -33,7 +33,13 @@ import yaml
 
 REPO = Path(os.environ.get("REPO") or
             Path(__file__).resolve().parents[2])
-CARD = REPO / "docs/ssot/kanban/cards/starboard-windsurf-catalogs.yml"
+# The card moved to archive/ once the project wound down; read it from
+# either place so the tracker can't silently publish an empty page.
+CARD_CANDIDATES = (
+    REPO / "docs/ssot/kanban/cards/starboard-windsurf-catalogs.yml",
+    REPO / "docs/ssot/kanban/cards/archive/starboard-windsurf-catalogs.yml",
+)
+CARD = next((p for p in CARD_CANDIDATES if p.is_file()), CARD_CANDIDATES[0])
 MANIFEST = REPO / "reports/starboard-catalogs/catalogs.yml"
 MDDB = os.environ.get(
     "MDDB_BASE_URL", "http://100.102.134.91:11027/v1").rstrip("/")

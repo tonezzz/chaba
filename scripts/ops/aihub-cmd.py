@@ -115,6 +115,30 @@ def cmd_eval(a):
     return 0 if res.get("ok") else 1
 
 
+def cmd_command(a):
+    """Generic passthrough for any bridge command action.
+
+    Builds the command JSON from the flags and enqueues it verbatim, so new
+    bridge actions don't need a new subcommand here. Known actions:
+    navigate {url,new_tab?,active?}, click/fill {url?|tab_id?, selector?|text?, value?},
+    eval_js {url?|tab_id?, code, world?}.
+    """
+    cmd = {"id": f"aihub-cmd-{int(time.time())}", "action": a.action}
+    for k in ("url", "tab_id", "selector", "text", "value", "code", "world",
+              "new_tab", "active", "slug"):
+        v = getattr(a, k, None)
+        if v is not None and v is not False:  # absent/False = bridge default; keep "" values
+            cmd[k] = v
+    rc, out, err = enqueue(cmd)
+    if rc != 0:
+        print(err, file=sys.stderr); return 1
+    res = wait_result(cmd["id"], a.timeout)
+    if not res:
+        print(f"timeout: no ack for {cmd['id']} within {a.timeout}s", file=sys.stderr); return 2
+    print(redact(json.dumps(res, indent=1, default=str)))
+    return 0 if res.get("ok") else 1
+
+
 def cmd_parse(a):
     d = json.load(open(a.dump)) if not a.dump.startswith("/home/") else json.loads(
         subprocess.run(["ssh", "-o", "BatchMode=yes", BRIDGE_HOST, "cat", a.dump],
@@ -146,8 +170,13 @@ def main():
     sp = sub.add_parser("eval"); sp.add_argument("--url", required=True); sp.add_argument("--code", required=True)
     sp.add_argument("--main-world", action="store_true"); sp.add_argument("--timeout", type=int, default=180)
     sp = sub.add_parser("parse"); sp.add_argument("--dump", required=True); sp.add_argument("--grep", default="")
+    sp = sub.add_parser("cmd"); sp.add_argument("action", help="bridge action: navigate|click|fill|eval_js|navigate_capture")
+    for k in ("url", "tab_id", "selector", "text", "value", "code", "world", "slug"):
+        sp.add_argument(f"--{k.replace('_', '-')}")
+    sp.add_argument("--new-tab", action="store_true"); sp.add_argument("--active", action="store_true")
+    sp.add_argument("--timeout", type=int, default=180)
     a = ap.parse_args()
-    return {"capture": cmd_capture, "eval": cmd_eval, "parse": cmd_parse}[a.cmd](a)
+    return {"capture": cmd_capture, "eval": cmd_eval, "parse": cmd_parse, "cmd": cmd_command}[a.cmd](a)
 
 
 if __name__ == "__main__":

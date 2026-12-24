@@ -74,6 +74,20 @@ exceptions:
       (sshd_password_auth: "no" in ansible/inventory/hosts.yml) once decided.
       All other directives still get the baseline.
     last_verified: "2026-12-04"
+  idc03:
+    forwarding_exceptions:
+      - user: colabtun
+        mode: remote
+        reason: >-
+          Colab serve lane (OPS-3166): the ephemeral Colab T4 runtime opens
+          `ssh -R 127.0.0.1:11434:127.0.0.1:11434 colabtun@idc03` so LiteLLM's
+          upstream-fwd-11448 can reach the notebook's ollama. Global
+          AllowTcpForwarding stays "no"; the Match User block grants remote
+          forwarding to colabtun only, and the authorized_keys
+          permitlisten="127.0.0.1:11434" option pins the listen address.
+          Rendered via sshd_forwarding_exceptions in
+          ansible/inventory/hosts.yml (sshd_managed group).
+    last_verified: "2026-12-24"
 
 dropped_from_scope:
   allowusers_denyusers: >-
@@ -88,7 +102,7 @@ hosts:                         # effective state after 2026-12-04 converge
   tony-omen:     { class: linux_desktop, exceptions: [] }
   tony-dell:     { class: linux_desktop, exceptions: [] }
   idc02:         { class: linux_server,  exceptions: [] }
-  idc03:         { class: linux_server,  exceptions: [] }
+  idc03:         { class: linux_server,  exceptions: ["colabtun remote forwarding (OPS-3166)"] }
   con01:         { class: linux_server,  exceptions: ["passwordauthentication was effectively yes — FIXED to no; matches ssot.security.con01.yml claim"] }
   mn01:          { class: linux_desktop, exceptions: [] }
   tony-macbook:  { class: portable_laptop, exceptions: ["passwordauthentication yes (declared)"] }

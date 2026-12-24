@@ -435,6 +435,85 @@ def html_to_wikitext(markup: str) -> str:
     return text.strip()
 
 
+# --- wikitext table lint -----------------------------------------------------
+#
+# The 2026-12-23 wiki breakage: generators emitted `{|` tables with one
+# row per line but no `|-` separators, so MediaWiki merged every row into
+# a single <tr> (25 pages affected). A second variant used single `|` as
+# a cell separator — only `||` splits cells on one line; a lone `|`
+# renders literally. Both are unambiguous wikitext bugs, so the write
+# doors reject them instead of publishing silently-broken tables.
+
+_WT_OPEN = re.compile(r"^\s*\{\|")
+_WT_CLOSE = re.compile(r"^\s*\|\}")
+_WT_CELL = re.compile(r"^\|(?!!|\-|\}|\+)")   # '|' cell line (incl. '||')
+_WT_HDR = re.compile(r"^!")
+_WT_PROTECTED = re.compile(
+    r"\[\[[^\]]*\]\]|\{\{[^{}]*\}\}|\[[^\[\]\n]*\]"
+    r"|<nowiki>.*?</nowiki>|<pre>.*?</pre>", re.S)
+
+
+def _wt_mask_pipes(s: str) -> str:
+    """Blank out '|' inside [[links]] and {{templates}} so lone-pipe
+    detection can't shred them."""
+    def rep(m):
+        return m.group(0).replace("|", "\x00")
+    return _WT_PROTECTED.sub(rep, s)
+
+
+def lint_wikitext_tables(text: str) -> list[str]:
+    """Return a list of wikitext table problems; [] means clean.
+
+    Two checks per `{| ... |}` block:
+      1. merged-table — >=2 cell-bearing lines but zero `|-` row
+         separators (everything collapses into one <tr>).
+      2. lone-pipe — an unescaped single `|` inside a row line. `||` is
+         the only same-line cell separator; literal pipes must be `\\|`
+         or `{{!}}`. `|`/`!` inside [[..]]/{{..}} are masked first.
+    """
+    problems: list[str] = []
+    lines = (text or "").split("\n")
+    i, tno = 0, 0
+    while i < len(lines):
+        if not _WT_OPEN.match(lines[i]):
+            i += 1
+            continue
+        # self-contained one-line table '{| ... |}' — nothing to lint
+        if "|}" in lines[i].split("{|", 1)[1]:
+            i += 1
+            continue
+        tno += 1
+        j = i
+        while j < len(lines) and not _WT_CLOSE.match(lines[j]):
+            j += 1
+        if j >= len(lines):
+            problems.append(f"table {tno}: unclosed '{{|'")
+            break
+        block = lines[i + 1:j]
+        dash = sum(1 for l in block if l.strip().startswith("|-"))
+        cell_lines = [l for l in block
+                      if _WT_CELL.match(l.strip())
+                      or _WT_HDR.match(l.strip())]
+        if dash == 0 and len(cell_lines) >= 2:
+            problems.append(
+                f"table {tno}: {len(cell_lines)} row lines but no "
+                "'|-' separators — all rows merge into one")
+        for l in cell_lines:
+            s = _wt_mask_pipes(l.strip())
+            # drop the row marker, cell separators, header separators,
+            # and escaped literal pipes; any '|' left is a lone pipe.
+            body = s.lstrip("|!").strip()
+            body = body.replace("||", "").replace("!!", "")
+            body = body.replace("\\|", "")
+            if "|" in body:
+                problems.append(
+                    f"table {tno}: lone '|' in row {l.strip()[:60]!r} — "
+                    "use '||' between cells or '\\|' for a literal pipe")
+                break
+        i = j + 1
+    return problems
+
+
 def lesson_wiki_title(topic: str, prefix: str = "Education:") -> str:
     """Readable Education: page title from a lesson topic — the
     lesson-<md5> slug never leaks to readers. First letter of each
@@ -617,6 +696,22 @@ class TelegramSink(Sink):
                 value = ev.get(key)
                 if value:
                     payload[field] = value
+        photo = (ev.get("meta") or {}).get("tg_photo_path")
+        if photo:
+            # Image card: relay sendPhoto with the rendered text as
+            # caption (1024 cap inside relay). Any photo-path failure
+            # falls back to the plain text send — image is additive,
+            # never a delivery blocker.
+            try:
+                r = self._poster({**payload, "photo_path": str(photo)})
+                if isinstance(r, dict) and r.get("ok") is False:
+                    raise DeliveryError(
+                        f"telegram relay -> {r.get('error')}")
+                return {"ref": f"tg:{(r or {}).get('message_thread_id', '')}"
+                               f"/photo"
+                       if isinstance(r, dict) else "tg/photo"}
+            except DeliveryError:
+                pass
         r = self._poster(payload)
         if isinstance(r, dict) and r.get("ok") is False:
             raise DeliveryError(f"telegram relay -> {r.get('error')}")
@@ -829,6 +924,10 @@ class MediaWikiSink(Sink):
         })["query"]["tokens"]["csrftoken"]
         ev = self._prepare_event(ev, title)
         wikitext = self._wikitext(ev)
+        table_problems = lint_wikitext_tables(wikitext)
+        if table_problems:
+            raise Skip("wikitext table lint failed: "
+                       + "; ".join(table_problems[:3]))
         edited = self._api({
             "action": "edit", "title": title, "text": wikitext,
             "summary": f"{self.edit_label} {ev['event_id']}",

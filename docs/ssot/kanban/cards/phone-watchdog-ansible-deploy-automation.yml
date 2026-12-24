@@ -1,7 +1,7 @@
 id: phone-watchdog-ansible-deploy-automation
 title: Automate phone-watchdog deployment to idc03 with Ansible
-column: backlog
-updated: 2026-12-22 20:20
+column: done
+updated: 2026-12-23 18:22
 brief: phone-watchdog production deploys still rely on manual copy/restart; make the repeatable path governed and
   idempotent.
 priority: medium
@@ -58,4 +58,45 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-22 by devin: idc03 host/path/service verified live during OPS-3050
     deployment'
+- at: 2026-12-23 16:06
+  from: devin
+  text: '2026-12-23 implementation PR opened: https://github.com/tonezzz/chaba/pull/423. Local verification: YAML
+    parse, ansible-lint RC0 (3 nonfatal systemctl idiom warnings), syntax-check RC0, full ssot validation RC0. Host
+    probe/plan/apply remains post-merge on tony-dell via scripts/ansible-run.sh.'
+- at: 2026-12-23 16:06
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-23 18:04
+  from: devin
+  text: '2026-12-23 PR #423 approved by Tony and merged as f33f403d9cb. Host verification is running from a clean
+    /tmp/ops3067/wt worktree on tony-dell because the exec checkout is dirty/behind; probe/plan/apply evidence will
+    be posted here.'
+- at: 2026-12-23 18:14
+  from: devin
+  text: 'Ansible verification progress 2026-12-23: clean controller worktree /tmp/ops3067/wt @ c1bb66d3527 on tony-dell.
+    Probe rc=0: idc03 ok=9 changed=0 unreachable=0 failed=0 skipped=14. Plan --check --diff rc=0: idc03 ok=12 changed=0
+    unreachable=0 failed=0 skipped=11; no deployment/restart delta predicted. Gated apply now running; final service/hash/phone
+    verification follows.'
+- at: 2026-12-23 18:15
+  from: chaba
+  text: ansible-run playbook playbooks/phone-watchdog-deploy.yml limit=idc03 apply=True check=False rc=0 dur=14s
+    git=c1bb66d3527 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-23 18:22
+  from: devin
+  text: 'card stamped: ansible=ansible/playbooks/phone-watchdog-deploy.yml by devin: OPS-3067 playbook implemented,
+    merged, and host-verified'
+- at: 2026-12-23 18:22
+  from: devin
+  text: 'Final host verification 2026-12-23: probe rc=0 ok=9 changed=0 failed=0; plan --check --diff rc=0 ok=12
+    changed=0 failed=0; gated apply rc=0 ok=20 changed=0 failed=0 skipped=3, 14s, controller tony-dell clean worktree
+    @ c1bb66d3527. Verification report: result=in-sync; source=installed sha256 b5ec7902e15bb3502c8d11128a1a191fdc5374b1b31a11df2fd3c25827988a04;
+    backup=none because no content delta; service=[loaded,active,running,static]; status_file=True; phone_ssh_rc=0;
+    phoneapp_rc=0 http=200. Rollb'
+- at: 2026-12-23 18:22
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-22'
+review_kind: verify
+ansible: ansible/playbooks/phone-watchdog-deploy.yml
+action:
+  status: done

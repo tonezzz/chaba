@@ -1,0 +1,222 @@
+---
+# phone-node.yml — governed ops for the Honor phone node (chaba-phone).
+#
+# Cards: OPS-3171 (this playbook), SYS-3170 (dell->phone ssh/ansible
+# target), parent OPS-2605. Canonical phone SSOT:
+# docs/ssot/apps/ssot.apps.android-node.yml; recovery runbook:
+# docs/kb/android-honor-freezer-recovery.md.
+#
+# The phone is NOT directly manageable from the ansible controller in the
+# frozen state — Honor CachedFreezerManager blackholes the com.termux UID
+# when locked+asleep, and adb TLS endpoints are ephemeral/unlock-gated.
+# idc03 holds the authorized phone ssh key (~/.ssh/id_ed25519_phone) and
+# runs phone-watchdog (the poke-hold/thaw daemon). This playbook
+# therefore runs ON idc03 and delegates every phone contact to the
+# watchdog script or the idc03->phone ssh hop — keys never leave idc03.
+#
+# Verbs ( -e phone_action=... ):
+#   status            (default, read-only, ungated): watchdog unit state,
+#                      log tail, ssh probe, phoneapp /status.json probe.
+#   thaw              gated: ~/.local/bin/phone-watchdog.sh --once —
+#                      single-shot adb wake/poke-hold recovery (bounded
+#                      by PHONE_WATCHDOG_HOLD, default 300s).
+#   watchdog-restart  gated: systemctl --user restart phone-watchdog —
+#                      picks up script/config changes; daemon returns
+#                      to guard mode.
+#   app-restart       gated: pkill the phoneapp.py python process over
+#                      ssh — svc.sh respawns it (~30s), then poll :8000.
+#                      Use after deploying a new phoneapp.py.
+#   deploy-app        gated: copy the canonical
+#                      scripts/host/chaba-phone/phoneapp.py from the
+#                      idc03 chaba checkout to the phone (timestamped
+#                      .bak kept on-device), sha256-verify, then run the
+#                      app-restart sequence and poll :8000.
+#
+# Apply gate (thaw/watchdog-restart/app-restart):
+#   -e phone_apply=true -e card_id=<CARD> --limit idc03
+# Read-only status needs no gate but still wants --limit idc03.
+#
+# Usage:
+#   scripts/ansible-run.sh playbooks/phone-node.yml --limit idc03
+#   scripts/ansible-run.sh playbooks/phone-node.yml --limit idc03 \
+#     -e phone_action=thaw -e phone_apply=true -e card_id=<CARD>
+
+- name: Honor phone node ops (delegated via idc03)
+  hosts: idc03
+  gather_facts: false
+  become: false
+  any_errors_fatal: false
+
+  vars:
+    phone_action: status
+    phone_apply: false
+    phone_tailnet_ip: "100.92.65.6"
+    phone_ssh_port: "8022"
+    phone_ssh_key: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519_phone"
+    phone_watchdog_bin: "{{ lookup('env', 'HOME') }}/.local/bin/phone-watchdog.sh"
+    phone_watchdog_log: "{{ lookup('env', 'HOME') }}/.local/state/phone-watchdog.log"
+    phone_ssh_opts: "-o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new"
+    # Canonical phoneapp.py — prefer the served (writer) checkout on
+    # idc03, fall back to the exec checkout. Both are kept current by
+    # repo-sync timers.
+    phoneapp_src_candidates:
+      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba-tony-dell/scripts/host/chaba-phone/phoneapp.py"
+      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba/scripts/host/chaba-phone/phoneapp.py"
+
+  tasks:
+    # ---------- shared probes (read-only, run for every verb) ----------
+
+    - name: Probe phone-watchdog unit state
+      ansible.builtin.command: systemctl --user is-active phone-watchdog.service
+      register: phone_wd_active
+      changed_when: false
+      failed_when: false
+
+    - name: Tail phone-watchdog log
+      ansible.builtin.command: tail -n 15 {{ phone_watchdog_log }}
+      register: phone_wd_log
+      changed_when: false
+      failed_when: false
+
+    - name: Probe phone sshd (idc03 -> phone :8022)
+      ansible.builtin.command: >-
+        timeout 15 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }} 'echo ssh-ok'
+      register: phone_ssh_probe
+      changed_when: false
+      failed_when: false
+
+    - name: Probe phoneapp telemetry endpoint
+      ansible.builtin.command: >-
+        timeout 10 curl -sf http://{{ phone_tailnet_ip }}:8000/status.json
+      register: phone_app_probe
+      changed_when: false
+      failed_when: false
+
+    - name: Report phone node status
+      ansible.builtin.debug:
+        msg:
+          - "watchdog={{ phone_wd_active.stdout | default('?') }}"
+          - "ssh={{ 'ok' if (phone_ssh_probe.rc | default(1)) == 0 else 'fail' }}"
+          - "phoneapp={{ 'ok' if (phone_app_probe.rc | default(1)) == 0 else 'fail' }}"
+          - "watchdog_log_tail:"
+          - "{{ phone_wd_log.stdout_lines | default([]) | join('\n') }}"
+
+    # ---------- apply gate for mutating verbs ----------
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          phone-node {{ phone_action }} requires -e phone_apply=true,
+          -e card_id=<CARD>, and an explicit --limit idc03.
+      when:
+        - phone_action != 'status'
+        - phone_apply | bool
+
+    - name: Refuse mutating verbs without phone_apply
+      ansible.builtin.assert:
+        that:
+          - phone_apply | bool
+        fail_msg: >-
+          phone_action={{ phone_action }} mutates phone/watchdog state.
+          Re-run with -e phone_apply=true -e card_id=<CARD> --limit idc03.
+      when: phone_action != 'status'
+
+    # ---------- verbs ----------
+
+    - name: Thaw — single-shot watchdog recovery
+      ansible.builtin.command: >-
+        timeout 360 {{ phone_watchdog_bin }} --once
+      register: phone_thaw
+      changed_when: true
+      when: phone_action == 'thaw'
+
+    - name: Show thaw result (watchdog logs to file, not stdout)
+      ansible.builtin.command: tail -n 10 {{ phone_watchdog_log }}
+      register: phone_thaw_log
+      changed_when: false
+      failed_when: false
+      when: phone_action == 'thaw'
+
+    - name: Show thaw log tail
+      ansible.builtin.debug:
+        var: phone_thaw_log.stdout_lines
+      when: phone_action == 'thaw'
+
+    - name: Restart phone-watchdog daemon
+      ansible.builtin.command: systemctl --user restart phone-watchdog.service
+      register: phone_wd_restart
+      changed_when: true
+      when: phone_action == 'watchdog-restart'
+
+    - name: Verify watchdog came back active
+      ansible.builtin.command: systemctl --user is-active phone-watchdog.service
+      register: phone_wd_post
+      changed_when: false
+      retries: 5
+      delay: 2
+      until: phone_wd_post.stdout == 'active'
+      when: phone_action == 'watchdog-restart'
+
+    - name: Resolve canonical phoneapp.py source on idc03
+      ansible.builtin.shell: >-
+        for f in {{ phoneapp_src_candidates | join(' ') }}; do
+        [ -f "$f" ] && { echo "$f"; exit 0; }; done; exit 1
+      register: phoneapp_src
+      changed_when: false
+      when: phone_action == 'deploy-app'
+
+    - name: Backup on-device phoneapp.py (timestamped)
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        "cp ~/phoneapp.py ~/phoneapp.py.bak-$(date +%Y%m%d-%H%M%S) 2>/dev/null || true"
+      changed_when: false
+      when: phone_action == 'deploy-app'
+
+    - name: Deploy phoneapp.py to the phone
+      ansible.builtin.command: >-
+        timeout 30 scp -i {{ phone_ssh_key }} -P {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} {{ phoneapp_src.stdout }}
+        tony@{{ phone_tailnet_ip }}:phoneapp.py
+      changed_when: true
+      when: phone_action == 'deploy-app'
+
+    - name: Verify deployed phoneapp.py sha256 matches source
+      ansible.builtin.shell: >-
+        src=$(sha256sum {{ phoneapp_src.stdout }} | cut -d' ' -f1);
+        dst=$(timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'sha256sum ~/phoneapp.py' | cut -d' ' -f1);
+        [ "$src" = "$dst" ] && { echo "sha256 match: $src"; exit 0; };
+        echo "MISMATCH src=$src dst=$dst" >&2; exit 1
+      register: phoneapp_sha
+      changed_when: false
+      when: phone_action == 'deploy-app'
+
+    - name: Restart phoneapp.py on the phone (svc.sh respawns)
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        "pkill -f '^python3 .*phoneapp.py' || true"
+      register: phone_app_kill
+      changed_when: true
+      when: phone_action in ['app-restart', 'deploy-app']
+
+    - name: Wait for phoneapp to respawn and answer
+      ansible.builtin.command: >-
+        timeout 10 curl -sf http://{{ phone_tailnet_ip }}:8000/status.json
+      register: phone_app_post
+      changed_when: false
+      retries: 12
+      delay: 5
+      until: phone_app_post.rc == 0
+      when: phone_action in ['app-restart', 'deploy-app']
+
+    - name: Reject unknown phone_action
+      ansible.builtin.fail:
+        msg: "unknown phone_action={{ phone_action }} (status|thaw|watchdog-restart|app-restart|deploy-app)"
+      when: phone_action not in ['status', 'thaw', 'watchdog-restart', 'app-restart', 'deploy-app']

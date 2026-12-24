@@ -7,12 +7,12 @@ review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: 95% used (21.9 GiB free)
+note: 96% used (19.0 GiB free)
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-22 12:03
+updated: 2026-12-23 15:20
 comms:
 - at: 2026-11-14 14:06
   from: chaba
@@ -280,6 +280,12 @@ comms:
 - at: 2026-12-22 12:03
   from: chaba
   text: 'review-sweep: still pressured — /System/Volumes/Data 91% used, 42.1GiB free. Card stays in review.'
+- at: 2026-12-23 15:20
+  from: devin
+  text: 'Refill anatomy (96%, 20G free): AE regenerated its ENTIRE 47G disk cache in 10d — clearing was a treadmill
+    fix. Durable fix is KK''s call: After Effects > Settings > Media & Disk Cache > cap ''Maximum Disk Cache Size''
+    (e.g. 15G) or point it at an external volume. Also: KK removed retired qwen2.5:32b — adanest/.ollama now 13G.
+    Desktop grew 48->57G. Next clear buys ~10d again; the cap is the fix.'
 action:
   status: done
 claim: {}

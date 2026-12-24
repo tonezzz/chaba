@@ -1924,9 +1924,9 @@ def render_markdown(doc: dict) -> str:
 
 def _wt_table(headers: list[str], rows: list[list[str]]) -> str:
     """Minimal markdown-ish table -> wikitext."""
-    out = ["{| class=wikitable"]
-    out.append("! " + " !! ".join(headers))
+    out = ["{| class=wikitable", "|-", "! " + " !! ".join(headers)]
     for r in rows:
+        out.append("|-")
         out.append("| " + " || ".join(str(c) for c in r))
     out.append("|}")
     return "\n".join(out)

@@ -1,0 +1,685 @@
+id: fleet-tooling-catalog-v2-unify-runner-to-4bb113-spec-gap
+title: 'fleet-tooling-catalog-v2-unify-runner-to-4bb113: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-24 17:46
+brief: 'Auto-carded by merge-sweep: dispatch 20261223-152826-context-verified-2026-12-23-on covered only part of
+  fleet-tooling-catalog-v2-unify-runner-to-4bb113''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of fleet-tooling-catalog-v2-unify-runner-to-4bb113 — spec_coverage gap declared by dispatch 20261223-152826-context-verified-2026-12-23-on
+  (outcome doc dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md).
+
+  Parent card: docs/ssot/kanban/cards/fleet-tooling-catalog-v2-unify-runner-to-4bb113.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=fleet-tooling-catalog-v2-unify-runner-to-4bb113 sig=0d41a970416d59da run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: manifest v2 single catalog; uncataloged audit on existing schedule; contract tests pass; one full
+  converge+audit cycle drift:false
+
+
+  --- parent spec (context) ---
+
+  CONTEXT (verified 2026-12-23 on tony-dell): the runner-tool layer already has a working control plane — scripts/devin/runner-tooling.manifest.json
+  pins sha256 for 7 dispatch tools; ansible/playbooks/deploy-runner-tools.yml converges them to ~/.local/bin (checksum-gated
+  + post-deploy hash assert); runner-tools-converge.timer (2h, per-host local scope + tony-dell fleet pass) heals
+  drift; sync-runner-tools.sh heals on every git-safe-pull tick; audit-runner-tools.yml + runner-drift-rearm.py
+  audit->card; verify-runner-tools-sync.yml (ansible-runner-tool-guard job) previews drift daily and already distinguishes
+  required-vs-leaf tools. Last converge 2026-12-23 12:13 rc=0 drift:false.
+
+
+  GAPS: (1) only 7 of ~114 ~/.local/bin entries on tony-dell are pinned — cast-*, chaba-*, deploy-*, backup scripts
+  etc. are deployed by other playbooks or by hand with no content pin and no drift audit; (2) three overlapping
+  catalogs: runner-tooling.manifest.json (sha pins), docs/ssot/infrastructure/ssot.software-versions.yml (5 versioned
+  tools: opencode_standalone, opencode_cli_npm, openchamber_web, devin_cli, devin_desktop), ssot.host-software.yml
+  (capability probes); (3) write paths are undeclared per tool (ansible copy | repo-sync hook | runner-agent _self_update
+  | manual); (4) ''in manifest'' != ''managed'' because leaf tools are deliberately unpinned.
+
+
+  WORK:
+
+  1. Generalize scripts/devin/runner-tooling.manifest.json into a fleet tooling catalog (rename or version-bump;
+  keep schemaVersion discipline). Proposed per-tool fields: {source, dest, sha256, hosts|scope, class: required|leaf|catalog-only,
+  delivery: ansible|repo-sync|self-update|manual, probe?, update_policy?}. Migrate the existing 7 entries unchanged
+  (same pins — do NOT recompute).
+
+  2. Add an UNCATALOGED-BINARY audit (report-only): probe lists ~/.local/bin per managed host, subtracts manifest
+  dests + known package-managed names (pip/npm/pipx/ansible/pipx globals), emits findings to runner-drift-rearm
+  or a report artifact for human classification (pin / declare leaf / remove). Must never auto-delete.
+
+  3. Reference (not duplicate) the 5 ssot.software-versions.yml tools in the catalog — single listing, keep their
+  probe/policy fields where they live; catalog holds the pointer.
+
+  4. Declare delivery: per tool and have audit-runner-tools.yml (or a sibling) verify installed bytes match the
+  declared path''s expectation; drift on a ''manual'' tool is report-only.
+
+  5. Update tests/board/test_runner_tooling_contract.py and any manifest consumers (sync-runner-tools.sh, runner-tools-converge.sh,
+  deploy/audit/verify playbooks, runner-fleet-health.py) for the v2 schema — backward-compatible read of v1 during
+  migration is fine.
+
+
+  CONSTRAINTS: ansible stays the actuator (no control-plane rewrite — assessed and rejected: drift is convergence/process,
+  not language). Do not change pin values. Leaf-tool semantics (update-only, never bootstrapped) must be preserved
+  — encode class explicitly. All probes stdlib bash/python3 (hosts have no yaml guarantee). Card mutations via board-api
+  only.
+
+
+  DONE WHEN: manifest v2 is the single catalog for managed ~/.local/bin tools; uncataloged-binary audit runs report-only
+  on the existing audit schedule; contract tests pass; one full converge+audit cycle shows drift:false.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798107003
+  lane: devin
+  lane_source: fallback
+  attempts: 1
+  result: 'exit=1 -task-20261224-165830-remainder-of-fleet-tooling-cat.service: Failed with result ''exit-code''.
+    | devin-task-20261224-165830-remainder-of-fleet-tooling-cat.service: Consumed 32.999s CPU time over 10min 17.244s
+    wall clock time, 1G memory peak.'
+  last_failure: 'exit=1 -task-20261224-165830-remainder-of-fleet-tooling-cat.service: Failed with result ''exit-code''.
+    | devin-task-20261224-165830-remainder-of-fleet-tooling-cat.service: Consumed 32.999s CPU time over 10min 17.244s
+    wall clock time, 1G memory peak.'
+comms:
+- at: 2026-12-23 15:59
+  from: chaba
+  text: classified as devin (fallback conf 0.25)
+- at: 2026-12-23 15:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-tooling-catalog-v2-unify-runner-to-4bb113'' (review/done
+    shares 4bb113, bin, software, tooling, uncataloged, unify)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares etc, overlapping,
+    unify)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-host-software-alert'' (backlog/idle shares capability,
+    software)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares copy, deployed,
+    etc, rename, web)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, git, managed, sibling)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares declare, deployed, undeclared)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: auto-carded from fleet-tooling-catalog-v2-unify-runner-to-4bb113's spec_coverage gap — dispatch 20261223-152826-context-verified-2026-12-23-on
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md)
+    carry the context
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.84 > 0.7)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-23 16:00
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-23 16:00
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 16:02
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:04
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-23 16:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:09
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:10
+  from: chaba
+  text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:15
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:15
+  from: chaba
+  text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:18
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:20
+  from: chaba
+  text: 'con01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:22
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 17:09
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 18:02
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 18:18
+  from: chaba
+  text: 'mn01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 18:25
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.06 > 1.0)'
+- at: 2026-12-23 19:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 19:54
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 21:10
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.53 > 0.7)'
+- at: 2026-12-23 22:07
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 22:11
+  from: chaba
+  text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:12
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-23 22:16
+  from: chaba
+  text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:29
+  from: chaba
+  text: 'con01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:32
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.95 > 0.8)'
+- at: 2026-12-23 22:57
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 23:03
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 00:07
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-24 00:09
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 00:21
+  from: chaba
+  text: 'mn01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 00:29
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 00:29
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.13 > 1.6)'
+- at: 2026-12-24 00:32
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 00:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-24 01:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 02:10
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 02:19
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 03:45
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-24 03:45
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:49
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 04:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.92 > 0.7)'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:15
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~165s left)'
+- at: 2026-12-24 04:15
+  from: chaba
+  text: 'mn01 defers: staggered release window (~54s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~238s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'idc02 defers: staggered release window (~185s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~142s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'con01 defers: staggered release window (~58s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:18
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:18
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:19
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:20
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:27
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-24 04:28
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:29
+  from: chaba
+  text: 'con01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 05:18
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
+- at: 2026-12-24 06:21
+  from: chaba
+  text: 'mn01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 06:54
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-24 07:44
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-24 07:44
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-24 08:10
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 08:14
+  from: chaba
+  text: 'mn01 defers: staggered release window (~37s left)'
+- at: 2026-12-24 08:14
+  from: chaba
+  text: 'con01 defers: staggered release window (~84s left)'
+- at: 2026-12-24 08:15
+  from: chaba
+  text: 'idc02 defers: staggered release window (~185s left)'
+- at: 2026-12-24 08:15
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~206s left)'
+- at: 2026-12-24 08:16
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~88s left)'
+- at: 2026-12-24 08:16
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-24 08:18
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:23
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-24 08:34
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:38
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 08:38
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 08:39
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.33 > 0.7)'
+- at: 2026-12-24 10:02
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.97 > 1.2)'
+- at: 2026-12-24 10:11
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:11
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:12
+  from: chaba
+  text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:12
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.80 > 1.6)'
+- at: 2026-12-24 10:17
+  from: chaba
+  text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:23
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 10:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.79 > 0.7)'
+- at: 2026-12-24 10:29
+  from: chaba
+  text: 'con01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 12:17
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 12:22
+  from: chaba
+  text: 'mn01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 12:22
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 12:57
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-24 13:16
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-24 14:17
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 14:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 14:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 14:41
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 15:17
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 15:19
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-24 15:27
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.31 > 1.0)'
+- at: 2026-12-24 15:53
+  from: devin
+  text: 'card stamped: ansible=ansible/playbooks/deploy-runner-tools.yml by devin: 2026-12-24 hygiene sweep: ansible-first
+    disposition triage'
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-24 15:59
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-24 16:22
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-24 16:25
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-24 by devin: 2026-12-24 hygiene sweep: spec references re-verified
+    during queue triage'
+- at: 2026-12-24 16:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.11 > 0.7)'
+- at: 2026-12-24 16:48
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 16:57
+  from: mn01
+  text: claimed
+- at: 2026-12-24 16:58
+  from: chaba
+  text: started devin-task-20261224-165830-remainder-of-fleet-tooling-cat on mn01 (dispatch)
+- at: 2026-12-24 16:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): Manifest-pinned tool playbooks (deploy-devin-dispatch*.yml) are cheap to fully
+    v; [fleet-tooling-catalog-v2-unify-runner-to-4bb113] primer injected 8 lesson(s): M; "runner-tools-converge.timer
+    fires every 2h per host; each host''s runner-drift-r; runner-agent `_self_update()` ignores the manifest pin
+    (mtime-guard only) while ; [fleet-tooling-catalog-v2-unify-runner-to-4bb113] DONE (commit f40a459e05c + out;
+    [runner-tooling-catalog-gaps] primer injected 8 lesson(s): "r'
+- at: 2026-12-24 17:06
+  from: devin
+  text: 'starting remainder verify on mn01: DONE-WHEN items only — manifest v2 single catalog, uncataloged audit
+    on schedule, contract tests, one converge+audit cycle drift:false. Checking live state + running contract tests.'
+- at: 2026-12-24 17:10
+  from: mn01
+  text: 'finished (failed): exit=1 -task-20261224-165830-remainder-of-fleet-tooling-cat.service: Failed with result
+    ''exit-code''. | devin-task-202612 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-24 17:10
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261224-165830-remainder-of-fleet-tooling-cat (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-24 17:10
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-24 17:40'
+- at: 2026-12-24 17:10
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:10
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:10
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-24T10:40:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:10
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:11
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-24T10:40:03Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:11
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:11
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-24T10:40:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:11
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:12
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:12
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:13
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:32
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:40
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:42
+  from: chaba
+  text: 'idc02 defers: staggered release window (~201s left)'
+- at: 2026-12-24 17:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~65s left)'
+- at: 2026-12-24 17:42
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~143s left)'
+- at: 2026-12-24 17:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~195s left)'
+- at: 2026-12-24 17:46
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+ref: OPS-3173
+ansible: ansible/playbooks/deploy-runner-tools.yml
+spec_verified: '2026-12-24'
+claim:
+  since: 2026-12-24 16:57

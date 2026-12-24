@@ -5945,6 +5945,10 @@ def do_wiki_page(body: dict, frm: str) -> dict:
         raise ValueError("wikitext required")
     if len(text) > WIKI_PAGE_TEXT_MAX:
         raise ValueError(f"wikitext over {WIKI_PAGE_TEXT_MAX} chars")
+    table_problems = pub.lint_wikitext_tables(text)
+    if table_problems:
+        raise ValueError("wikitext table lint failed: "
+                         + "; ".join(table_problems[:3]))
     markers = body.get("markers")
     if markers is not None and (
             not isinstance(markers, list) or len(markers) > 20
@@ -6376,7 +6380,8 @@ def _gemini_thai(html_text: str) -> str:
     if cached:
         return cached
     prompt = ("Translate the following HTML lesson to natural Thai. "
-              "Keep HTML tags, code, URLs, and proper names verbatim. "
+              "Keep HTML tags, code, URLs, wikitext table markup "
+              "({|, |-, !, ||, |}), and proper names verbatim. "
               "Output ONLY the translated HTML.\n\n" + html_text)
     base = os.environ.get(
         "BOARD_API_LITELLM_URL", "http://100.102.134.91:4000")

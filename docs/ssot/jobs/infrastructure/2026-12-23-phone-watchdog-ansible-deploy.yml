@@ -1,0 +1,42 @@
+id: 2026-12-23-phone-watchdog-ansible-deploy
+title: phone-watchdog idc03 deployment automation
+card: phone-watchdog-ansible-deploy-automation
+ref: OPS-3067
+date: 2026-12-23
+status: implemented and locally lint-verified; idc03 probe/plan/apply verification follows merge on the tony-dell Ansible controller
+
+scope: |
+  Narrow repeatable deployment of scripts/host/idc03/phone-watchdog.sh to
+  idc03 ~/.local/bin/phone-watchdog.sh. No watchdog poke, thaw,
+  launcher-reset, foreground-escalation, or in-use gate policy is changed.
+
+implementation: |
+  ansible/playbooks/phone-watchdog-deploy.yml is probe-only by default and
+  requires phone_watchdog_deploy_apply=true, card_id, and explicit
+  --limit idc03 for mutation. It stats and shell-validates the exact
+  committed controller-side script, compares remote sha256, copies with
+  Ansible backup:true, restarts only phone-watchdog.service when content
+  changed or the service is inactive, then verifies installed hash, shell
+  syntax, user-service state, daemon-start log evidence, machine-readable
+  status-file presence, and bounded phone ssh/phoneapp reachability.
+  ansible/README.md now names the playbook and its gate.
+
+verification:
+  yaml_parse: python3 yaml.safe_load ansible/playbooks/phone-watchdog-deploy.yml -> OK, 1 play, 22 tasks
+  jinja_literal_gate: python3 scripts/ops/check-ansible-jinja-literals.py -> RC0
+  ansible_lint: ansible-lint playbooks/phone-watchdog-deploy.yml -> RC0; 3 non-fatal command-instead-of-module warnings only (systemctl command is the documented repo idiom for user-bus access)
+  ansible_syntax_check: ansible-playbook playbooks/phone-watchdog-deploy.yml --syntax-check --limit idc03 -> RC0
+  galaxy_collections: ansible-galaxy collection install -r ansible/requirements.yml -> RC0
+  host_apply: not run pre-merge; probe/plan/apply must run from tony-dell using scripts/ansible-run.sh after merge
+
+code_decision:
+  winner: copy-backup-handler
+  verdict: gates-ood-suspect
+  choice_backend: jevos
+  note: jev-student noul gates collapsed out-of-domain; jevos choice winner matched the minimal repo-idiom design and was applied.
+
+rollback: |
+  If apply deploys a bad script, restore the backup_file reported by the
+  copy task over ~/.local/bin/phone-watchdog.sh on idc03 and restart only
+  phone-watchdog.service. The playbook does not alter unit definitions,
+  watchdog state files, adb endpoints, or any other service.

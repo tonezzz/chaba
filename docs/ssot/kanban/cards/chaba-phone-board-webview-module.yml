@@ -1,7 +1,7 @@
 id: chaba-phone-board-webview-module
 title: 'chaba-phone: ''board'' module — WebView to hosted board2 so kanban survives Termux death'
-column: doing
-updated: 2026-12-23 13:49
+column: review
+updated: 2026-12-24 14:00
 brief: 'OPS-3127 item 4: phoneapp.py :8000 /kanban PWA is Termux-only. Add a native ''board'' module that WebViews
   the hosted board UI (board2 static on edges) — kanban keeps working when Termux is dead. Native rebuild of kanban
   screens is the heavier alternative; WebView first.'
@@ -60,7 +60,7 @@ spec: 'GOAL: Tony can browse/act on the kanban board from Chaba App even when th
   state on latest main before editing. Push dispatch/* branch only — merge to main is Tony''s call.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798007582
   lane: devin
   lane_source: fallback
@@ -68,6 +68,12 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691223-134914-goal-tony-can-browse-act-on-th
+  result: 'exit=0 25691223-134914-goal-tony-can-browse-act-on-th/transcript.json | devin-task-25691223-134914-goal-tony-can-browse-act-on-th.service:
+    Consumed 1min 37.161s CPU time over 56min 2.897s wall clock time, 1.2G memory peak, 716.8M memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-23 14:58
+    spec_cov_carded: chaba-phone-board-webview-module-spec-gap
 comms:
 - at: 2026-12-23 13:33
   from: chaba
@@ -159,7 +165,47 @@ comms:
     is host-scoped: con01/mn01/idc03/kk-mac/tony-omen cannot p; [honor-phone-native-app] dispatch 21:09 progress:
     parent-eval state check done —; "merge-sweep can false-positive a live dispatch as inactive and auto-retry the
     s; Dispatch branches go stale fast (kanban-commit every ~15min +'
+- at: 2026-12-23 14:34
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.4098025946695019 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-23 14:51
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691223-134914-goal-tony-can-browse-act-on-th/transcript.json | devin-task-25691223-134914-goal-tony-can-browse-'
+- at: 2026-12-23 14:51
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 14:51
+  from: chaba
+  text: pushed dispatch/25691223-134914-goal-tony-can-browse-act-on-th to origin
+- at: 2026-12-23 14:51
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 14:51
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 14:51
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 14:51
+  from: chaba
+  text: auto-merged 4274420e (dispatch/25691223-134914-goal-tony-can-browse-act-on-th) → origin/master
+- at: 2026-12-23 14:51
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691223-134914-goal-tony-can-browse-act-on-th,
+    branch dispatch/25691223-134914-goal-tony-can-browse-act-on-th'
+- at: 2026-12-23 14:58
+  from: chaba
+  text: 'merge-sweep: verified — held in review (multi-item spec but dispatch-outcome-25691223-134914-goal-tony-can-browse-act-on-th.md
+    has no spec_coverage declaration — coverage unverified: "GOAL", "CURRENT STATE (verified 2026-12-23)", "RECOMMENDED
+    DESIGN (WebView first — cheapest correct v1)", "ALTERNATIVE (defer unless WebView disappoints)", "VERIFY" +1
+    more)'
+- at: 2026-12-24 14:00
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as chaba-phone-board-webview-module-spec-gap
+    (1 item(s): Push dispatch/* branch only — merge to main is Tony''s call)'
 ref: KNB-3148
 claim:
   since: 2026-12-23 13:48
-  session: 25691223-134914-goal-tony-can-browse-act-on-th
+review_kind: verify

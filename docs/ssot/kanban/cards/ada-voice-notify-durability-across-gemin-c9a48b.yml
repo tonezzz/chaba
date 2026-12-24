@@ -1,7 +1,7 @@
 id: ada-voice-notify-durability-across-gemin-c9a48b
 title: 'ada-voice: notify durability across Gemini Live provider swaps + reconnect observability'
 column: review
-updated: 2026-12-23 12:32
+updated: 2026-12-24 16:15
 priority: high
 tags:
 - ada-voice
@@ -46,17 +46,24 @@ action:
   type: dispatch
   repo: ada-voice
   status: done
-  queued_at: 1798000322
+  queued_at: 1798015419
   lane: devin
   lane_source: fallback
-  runner: tony-dell
-  attempts: 1
-  task_id: 25691223-115904-four-items-all-in-ada-voice-pw
-  result: 'exit=0 s.image.version=1.11.0, org.opencontainers.image.licenses=MIT) | devin-task-25691223-115904-four-items-all-in-ada-voice-pw.service:
-    Consumed 5min 47.265s CPU time over 16min 6.138s wall clock time, 1.9G memory peak, 913.1M memory swap peak.'
-  verified: false
+  attempts: 2
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261224-155353-four-items-all-in-ada-voice-pw/transcript.json
+    | devin-task-20261224-155353-four-items-all-in-ada-voice-pw.service: Consumed 2min 32.060s CPU time, 1.2G memory
+    peak, 0B memory swap peak.'
+  verified: true
   sweep:
     merge_err: 2026-12-23 12:32
+    zero_commit: 2026-12-23 15:43
+    zero_commit_streak: 1
+    close_held: 2026-12-24 16:15
+    spec_cov_carded: ada-voice-notify-durability-across-gemin-c9a48b-spec-gap
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: idc02
+  task_id: 20261224-155353-four-items-all-in-ada-voice-pw
 comms:
 - at: 2026-12-23 11:32
   from: chaba
@@ -198,9 +205,471 @@ comms:
   text: 'merge-sweep: landing devin-task-25691223-115904-four-items-all-in-ada-voice-pw failed: push: fatal: could
     not read Username for ''https://github.com'': No such device or address — 2 commit(s) not in origin/main: work
     stranded, not merged'
+- at: 2026-12-23 15:43
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-23 15:46
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: spec/brief references live infra but `ansible:`
+    is missing or lacks a reason — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — fix action.labels/host pins or teach a runner the capability'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'unclaimable by the declared runner fleet: spec/brief/action cites live infra but `ansible:` is missing
+    or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — fix action.labels/host pins or teach a runner the capability (card dispatch-claim-eligibility-visibility)'
+- at: 2026-12-23 16:02
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:09
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:10
+  from: chaba
+  text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:15
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:15
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 16:19
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 17:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.97 > 0.7)'
+- at: 2026-12-23 17:32
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 17:32
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 17:33
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 17:33
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 17:34
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 17:35
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-23 17:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.57 > 1.5)'
+- at: 2026-12-23 17:42
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 17:44
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.89 > 0.7)'
+- at: 2026-12-23 18:06
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 18:18
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-23 18:25
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.06 > 1.0)'
+- at: 2026-12-23 19:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 19:54
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 21:10
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 21:27
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 22:09
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:16
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:28
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 22:57
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 23:02
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 23:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.78 > 0.7)'
+- at: 2026-12-23 23:32
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 23:34
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 23:35
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 23:45
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.80 > 0.7)'
+- at: 2026-12-24 00:09
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 00:21
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 00:26
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 00:29
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.13 > 1.6)'
+- at: 2026-12-24 00:32
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 00:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-24 01:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 02:10
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 02:12
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 02:30
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-24 03:45
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 03:46
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 04:09
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:11
+  from: chaba
+  text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 04:15
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~166s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~239s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'idc02 defers: staggered release window (~186s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~146s left)'
+- at: 2026-12-24 04:16
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 04:18
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:19
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:20
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:20
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:28
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 05:33
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.02 > 0.7)'
+- at: 2026-12-24 05:33
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 05:34
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 05:35
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 05:46
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.88 > 0.7)'
+- at: 2026-12-24 06:21
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 06:54
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-24 08:11
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 08:15
+  from: chaba
+  text: 'idc02 defers: staggered release window (~187s left)'
+- at: 2026-12-24 08:15
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~208s left)'
+- at: 2026-12-24 08:16
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~94s left)'
+- at: 2026-12-24 08:18
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:23
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-24 08:38
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 08:38
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 08:39
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 09:04
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-24 10:02
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.97 > 1.2)'
+- at: 2026-12-24 10:02
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 10:10
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:11
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:12
+  from: chaba
+  text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:12
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.80 > 1.6)'
+- at: 2026-12-24 10:17
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 10:23
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 10:29
+  from: chaba
+  text: 'con01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 11:33
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.15 > 0.7)'
+- at: 2026-12-24 11:33
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 11:35
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 11:36
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 12:11
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.83 > 0.7)'
+- at: 2026-12-24 12:17
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 12:22
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 12:22
+  from: chaba
+  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 13:16
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-24 14:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 14:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 15:16
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 15:26
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
+- at: 2026-12-24 15:27
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.31 > 1.0)'
+- at: 2026-12-24 15:52
+  from: devin
+  text: 'card stamped: ansible=na: ada-voice code repair; no repeatable host configuration by devin: 2026-12-24
+    hygiene sweep: ansible-first disposition triage'
+- at: 2026-12-24 15:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 15:53
+  from: idc02
+  text: claimed
+- at: 2026-12-24 15:53
+  from: chaba
+  text: started devin-task-20261224-155353-four-items-all-in-ada-voice-pw on idc02 (dispatch)
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-voice-notify-durability-across-gemin-c9a48b] primer injected 8 lesson(s):
+    [; [gemini-live-1008-flaps-on-chaba-phone-te-53041b] DONE (design/analysis dispatch; [ada-voice-notify-durability-across-gemin-c9a48b]
+    test gate failed — merge held:; [gemini-live-1008-flaps-on-chaba-phone-te-53041b] [mail-ci-cardify] CI failure
+    m; [gemini-live-1008-flaps-on-chaba-phone-te-53041b] [mail-ci-cardify] CI failure m; "Provider-instance queues
+    (_pending_notifications) die silent'
+- at: 2026-12-24 16:02
+  from: devin
+  text: 'attempt 2: cherry-picked stranded eed36cfb onto current main (clean apply) as acfcf6a; fixed the merge-gate
+    failure — test used types.SessionResumptionUpdate which does not exist in deployed google-genai 2.24.0 (real
+    name: LiveServerSessionResumptionUpdate). Gates green: tool-lint clean, pytest 2239 passed/8 skipped. Outcome
+    doc committed (a1c95a7). Prod rollout still blocked in-session — the prod script ff-merges origin/main and this
+    branch cannot be pushed; spec_coverage marks that item not-do'
+- at: 2026-12-24 16:07
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261224-155353-four-items-all-in-ada-voice-pw/transcript.json
+    | devin-task'
+- at: 2026-12-24 16:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-24 16:07
+  from: chaba
+  text: pushed dispatch/20261224-155353-four-items-all-in-ada-voice-pw to origin
+- at: 2026-12-24 16:07
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 233.9s)
+- at: 2026-12-24 16:07
+  from: chaba
+  text: auto-merged 54555f90 (dispatch/20261224-155353-four-items-all-in-ada-voice-pw) → origin/main
+- at: 2026-12-24 16:07
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261224-155353-four-items-all-in-ada-voice-pw,
+    branch dispatch/20261224-155353-four-items-all-in-ada-voice-pw'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261224-155353-four-items-all-in-ada-voice-pw.md
+    declares not-done/partial: "Deploy per repo AGENTS.md: tool-lint + pytest green, then de")'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-voice-notify-durability-across-gemin-c9a48b-spec-gap
+    (1 item(s): Deploy per repo AGENTS.md: tool-lint + pytest green, then deploy-ada.sh on idc03)'
 note: 'Server-side half of gemini-live-1008-flaps-on-chaba-phone-te-53041b (ADA-3057). Design/analysis: chaba docs/ssot/jobs/ada/2026-12-23-gemini-live-1008-flaps-design.yml
   — journal-verified on idc03 2026-12-22.'
 ref: ADA-3138
 claim:
-  since: 2026-12-23 11:58
+  since: 2026-12-24 15:53
 review_kind: verify
+ansible: 'na: ada-voice code repair; no repeatable host configuration'

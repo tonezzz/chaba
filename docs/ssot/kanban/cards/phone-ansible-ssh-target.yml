@@ -1,0 +1,92 @@
+id: phone-ansible-ssh-target
+title: chaba-phone as governed ansible ssh target (Termux python)
+column: done
+updated: 2026-12-23 16:03
+brief: 'Make the Honor phone a first-class ansible target: Termux already has python3.14; needs a dell->phone ssh
+  key, inventory entry, and host_vars so ansible can run real modules (copy/template/service) against phoneapp/svc.sh
+  instead of ad-hoc scp+ssh via idc03.'
+priority: medium
+tags:
+- phone
+- ansible
+- chaba-phone
+spec: 'Verified 2026-12-23: Termux on chaba-phone (100.92.65.6) already has python 3.14.11 + pip installed; sshd
+  on :8022 reachable over tailnet (currently only idc03''s key authorized); phoneapp :8000 healthy; adb TLS endpoint
+  works from dell. Work: (1) generate a dedicated dell->phone ed25519 key, authorize pubkey in phone ~/.ssh/authorized_keys
+  via the idc03 hop (never copy the idc03 private key off idc03); (2) add inventory host chaba-phone to ansible/inventory/hosts.yml
+  + host_vars (ansible_host=100.92.65.6, ansible_port=8022, ansible_user=tony, ansible_ssh_private_key_file, ansible_python_interpreter=<termux
+  python path>); (3) prove with ansible -m ping + a read-only setup/gather_facts; (4) document frozen-state caveat
+  (CachedFreezerManager blackholes Termux ssh when locked+asleep — adb/watchdog remains the thaw path; ansible target
+  is for unfrozen windows). Follow ansible-first governed procedure; phone mutations need card_id gate.'
+ref: SYS-3170
+comms:
+- at: 2026-12-23 15:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares authorized,
+    currently, private, remain, ssh)'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-board-webview-module'' (review/done shares 8000, module,
+    phoneapp)'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, generate)'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares ping, prove)'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-dcim-native-immich-sync'' (doing/running shares honor,
+    hop, ssh)'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-store-forward'' (review/done shares ping, tailnet)'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-fleet-converge-broken'' (backlog/idle shares template,
+    var)'
+- at: 2026-12-23 15:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares generate, module)'
+- at: 2026-12-23 15:57
+  from: devin
+  text: 'card stamped: ansible=na: one-off key+inventory provisioning; governed phone ops playbook is OPS-3171 by
+    devin: ansible-first disposition: provisioning task, not a playbook run'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 16:03
+  from: devin
+  text: 'DONE inline 2026-12-23 (merged master c64ffaa): dedicated dell->phone ed25519 key ~/.ssh/id_ed25519_phone_dell
+    authorized on phone via idc03 hop (idc03 key untouched); ''phones'' inventory group in ansible/inventory/hosts.yml
+    with ansible_become=false + Termux python3.14 interpreter; ssot.apps.android-node.yml sshd note updated. Verified:
+    ansible-run.sh ad chaba-phone -m ping -> pong; -m command uptime -> live 6:50 uptime. Frozen-state caveat documented
+    in inventory comment (CachedFreezerManager b'
+- at: 2026-12-23 16:03
+  from: devin
+  text: closed by devin
+ansible: 'na: one-off key+inventory provisioning; governed phone ops playbook is OPS-3171'
+action:
+  status: done

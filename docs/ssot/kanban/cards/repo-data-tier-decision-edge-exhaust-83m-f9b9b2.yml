@@ -1,0 +1,58 @@
+id: repo-data-tier-decision-edge-exhaust-83m-f9b9b2
+title: 'Repo data-tier decision: edge-exhaust 83MB research data + git-history rewrite option'
+column: backlog
+updated: 2026-12-23 18:24
+spec: 'Follow-up from OPS-3165 repo-bloat pass (2026-12-23). Two related decisions for Tony:
+
+
+  1. EDGE-EXHAUST DATA TIER: docs/reports/edge-exhaust/ = 83MB / 130 files of vi-* research outputs, actively referenced
+  by ~15 scripts (vi-*.py), dozens of kanban cards, tests, job records. Not litter — working data. Options: (a)
+  leave in git (status quo — clone cost grows with every run), (b) move data files to external storage (rclone/gdrive
+  or host dir) + gitignore + symlink/manifests, scripts read from data dir — needs vi-* script path audit first,
+  (c) compress/rotate old run dirs. Recommendation: (b) if clone size becomes painful; audit which of the 130 files
+  are inputs vs outputs first.
+
+
+  2. HISTORY REWRITE: git rm stops future growth but the ~65MB+ already committed stays in history forever. If repo
+  clone size matters, BFG/filter-repo can purge .dispatch-scratch media, edge-exhaust JSONs, *.pyc, mddb .db from
+  ALL history — requires force-push to master (ruleset bypass needed or coordinated), all clones re-clone, and dispatch
+  branches rebased. High effort, real risk — only worth it if .git size is actually hurting (check `du -sh .git`
+  first; GitHub repo size limit is soft ~5GB, we''re likely far under).
+
+
+  Also flagged: ncm-code-blocks/ncm-trained/data-v2/sudoku_train.pt 17MB model data in git — same data-tier question
+  if NCM work continues.'
+ref: OPS-3188
+comms:
+- at: 2026-12-23 18:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 18:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-23 18:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares branch,
+    committed, master, related)'
+- at: 2026-12-23 18:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, input,
+    push)'
+- at: 2026-12-23 18:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares leave, record, require)'
+- at: 2026-12-23 18:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares forever, grow, purge)'
+- at: 2026-12-23 18:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/queued shares block, ncm)'
+- at: 2026-12-23 18:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares block, ncm)'
+- at: 2026-12-23 18:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222'' (backlog/idle
+    shares bloat, old)'

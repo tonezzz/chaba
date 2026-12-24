@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-contract-intel-collect
 title: Timer contract-intel-collect on tony-dell failing
-column: backlog
-updated: 2026-12-19 20:02
+column: done
+updated: 2026-12-23 18:53
 priority: high
 tags:
 - timer-alert
@@ -26,9 +26,21 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-23 18:53
+  from: devin
+  text: 'Fixed + verified 2026-12-23: root cause was born-broken — exec appended to %h/contract-intel/*.log but
+    the dir was never created, so every run since 2026-12-16 failed in <1s on the redirect (job-runs.jsonl 100%
+    rc=1, pipeline NEVER ran). ssot.jobs.yml exec now mkdir -p first (9f24406a8b9, rendered units installed on tony-dell).
+    Manual run: Result=success — collect: 150 govradar rows + 8 RSS -> contract-intel-2026-12-23.{md,json} committed+pushed;
+    setnews: 39 symbols, 6 new items.'
+- at: 2026-12-23 18:53
+  from: devin
+  text: closed by devin
 spec: 'Goal: Investigate the failure of the systemd user service `contract-intel-collect.service` on host `tony-dell`
   which exited with an error code on 2026-12-16 at 06:31. Host: tony-dell. Repo: chaba. Constraints: Inspect the
   journal using `journalctl --user -u contract-intel-collect.service` on `tony-dell` and cross-reference the CMS
   `timer-timeline-tony-dell` as noted in the card. Testable done-condition: The root cause of the service exit-code
   failure is identified and documented in the kanban card comments or CMS timeline.'
 spec_verified: '2026-12-19'
+action:
+  status: done

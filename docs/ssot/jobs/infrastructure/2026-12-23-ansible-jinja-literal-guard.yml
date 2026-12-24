@@ -1,0 +1,57 @@
+id: 2026-12-23-ansible-jinja-literal-guard
+title: "CI/pre-commit guard: reject bash '${#' array-length expansion in jinja-templated surfaces"
+card: ci-guard-reject-bash-array-length-expans-3ee253
+ref: card timer-alert-idc02-ansible-repo-sync-tooling (the incident this prevents)
+date: 2026-12-23
+dispatch: 20261223-150244-recurring-bug-class-verified-2
+status: done — gate committed on dispatch branch; merges via normal sweep
+
+problem: |
+  ansible/playbooks/repo-sync-recover.yml was unparseable for ~1 day
+  (2026-12-22→23) because a merge resurrected '${#DATA_PAT[@]}' — bash
+  array-length expansion. Ansible jinja-templates every task arg
+  (shell/command/copy content/template results) and jinja2 reads '{#'
+  as a comment opener, so the task loader dies with "failed at
+  splitting arguments, either an unbalanced jinja2 block or quotes" —
+  the whole playbook, including the tooling_refresh self-repair lane,
+  could not run. The file's own comments already warned about the
+  sequence; nothing enforced it. host-login-screen.yml had the same
+  latent bug in a copy: content: daemon script.
+
+fix: |
+  scripts/ops/check-ansible-jinja-literals.py — cheap static grep for the
+  literal '${#' over the jinja-exposed surface:
+    - ansible/**/*.{yml,yaml,j2}
+    - scripts/**/*.j2
+    - repo files referenced as src: of ansible.builtin.template tasks
+      (resolved for {{ playbook_dir }}, {{ repo_root }},
+      {{ controller_repo }} anchors)
+  copy:/script: deploy VERBATIM — scripts/**/*.sh keep '${#arr[@]}' as
+  legal bash and are NOT flagged (60+ legit uses would FP otherwise).
+  Escape hatch: a '${#' line carrying the marker 'ansible-jinja-ok' is
+  skipped.
+
+wiring: |
+  - .husky/pre-commit + .githooks/pre-commit: --staged mode, runs when
+    any staged path is under ansible/ or scripts/; opt out
+    CHABA_PRECOMMIT_JINJA=0 or --no-verify.
+  - .github/workflows/ansible-lint.yml + repo-lint.yml: full-repo scan
+    step (covers ansible/** and scripts/**/**.j2 changes respectively).
+  - tests/ops/test_check_ansible_jinja_literals.py: 8 tests — hit
+    detection, ok-marker, scope rules, src resolution, repo-clean.
+
+live_violations_fixed: |
+  - repo-sync-recover.yml: '${#DATA_PAT[@]}' x3 -> '${_EXCL[*]:-}'
+    emptiness tests + "${_EXCL[@]}". NOTE: the resurrected DATA_PAT array
+    was never even defined in the current script — the guard fields
+    (rescue_data_paths / rescue_excluded_dirty) would have silently
+    never fired even if jinja had not broken. _EXCL is the live exclude
+    list populated from repo_sync_rescue_excludes.
+  - host-login-screen.yml: '${#displays[@]}' -> '[ -z
+    "${displays[*]:-}" ]' in the copy: content: screen-timeout daemon.
+
+verify: |
+  python3 scripts/ops/check-ansible-jinja-literals.py        # rc=0 clean
+  python3 scripts/ops/check-ansible-jinja-literals.py --staged
+  python3 -m unittest tests.ops.test_check_ansible_jinja_literals
+  # negative test: stage any ansible/**/*.yml containing '${#' -> rc=1

@@ -1,0 +1,70 @@
+id: mddb-embed-retired-coldcopy-delete
+title: Delete mddb-embed-11028-retired cold copy after 2026-12-27 rollback window
+column: backlog
+updated: 2026-12-24 09:31
+brief: 'Time-gated cleanup: ~/backups/mddb-embed-11028-retired-20261220/ (20G) on idc02 is the cold copy of the
+  retired mddb-embed :11028 bank. RESTORE.md says KEEP UNTIL ~2026-12-27 (7-day rollback window per host-hygiene-rules
+  R9), then delete the whole dir. No automated job exists — jobs.yml only documents the retention in a comment.
+  Delete on/after 2026-12-27 if no rollback was needed.'
+priority: low
+tags:
+- disk
+- idc02
+- ops
+spec: 'On idc02 as tony: verify date >= 2026-12-27 AND mddb-embed.service still inactive (systemctl --user is-active
+  mddb-embed.service != active) AND no rollback comms on card mddb-embed-11028-retire-execution. Then rm -rf ~/backups/mddb-embed-11028-retired-20261220/
+  (dir is owned partly by container uid 100999 — may need podman unshare or sudo). Also verify ~/mddb-backups/mddb-embed-*.db.gz
+  retention still covers the nightly leg before deleting. ~20G reclaim.'
+ref: OPS-3199
+comms:
+- at: 2026-12-24 09:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-coldcopy-delete-20261227'' (backlog/idle shares 11028,
+    coldcopy, retention, retired, rollback)'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares inactive, retired, rollback)'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares inactive,
+    retire)'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, sudo)'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document)'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares cold)'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares cleanup, need,
+    retention, user)'
+- at: 2026-12-24 09:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares container, podman, user)'

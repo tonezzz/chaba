@@ -143,6 +143,18 @@ persons:
         - yt
         - ada_look
         - ada_track_device
+        # voice-status reads (2026-12-24, Tony ask — "ask for an update
+        # with voice"): all policy:read, all designed for exactly this.
+        # ada_fleet_jobs = the fleet-jobs-report verb (docs/kb/
+        # ada-report-verb-contract.md — one fast MDDB read of the page
+        # fleet-jobs-report.timer renders every 4h on idc03; stale/missing
+        # -> she says the timestamp, never recomputes on a voice turn).
+        # nest_status = DevNest/KK-Mac queue snapshot (the Live-status
+        # instruction already names it — the lane simply lacked the tool).
+        # host_status = live-first "what is <host> doing" via board-api.
+        - ada_fleet_jobs
+        - nest_status
+        - host_status
       exclude:
         # Deliberate drops (declared-surface complement). Both have live
         # fallbacks on this lane: get_home_state answers entity/domain
@@ -266,6 +278,15 @@ persons:
         # Places API enabled (ADA_PLACES_API_KEY or GOOGLE_MAPS_API_KEY
         # in the lane env) — include only once both are live.
         - kk_places
+        # voice-status reads (2026-12-24, parity with persons.tony): all
+        # policy:read AND secondary_allowed — declared safe for non-owner
+        # voices by the tools.d manifest. kk gets the same "any update?"
+        # surface: fleet-jobs report verb, DevNest queue snapshot, live
+        # host status. (Note: the fleet report's LiteLLM spend section is
+        # audible to her — manifest already judged that acceptable.)
+        - ada_fleet_jobs
+        - nest_status
+        - host_status
       exclude:
         # CMS-only memory pilot drops (card
         # kk-cms-only-memory-pilot-acceptance, 2026-11-26): the four

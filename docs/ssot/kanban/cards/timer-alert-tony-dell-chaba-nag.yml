@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-chaba-nag
 title: Timer chaba-nag on tony-dell disabled
-column: backlog
-updated: 2026-12-19 20:02
+column: done
+updated: 2026-12-23 15:21
 priority: high
 tags:
 - timer-alert
@@ -26,9 +26,19 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-23 15:21
+  from: devin
+  text: 'Stale alert: job relocated to idc03 (OPS-2274 dedup). Verified 2026-12-23: ssot.jobs.yml host=idc03; idc03
+    timer active + service Result=success; no tony_dell unit remains. Dell-side condition is intentional, not a
+    failure.'
+- at: 2026-12-23 15:21
+  from: devin
+  text: closed by devin
 spec: 'Goal: Ensure `chaba-nag.timer` is enabled and active on `tony-dell`. Host: tony-dell. Repo: chaba. Constraints:
   Verify if the disabled state is deliberate per CMS `timer-timeline`; if not, execute `systemctl --user enable
   --now chaba-nag.timer`. Testable done-condition: `systemctl --user is-active chaba-nag.timer` and `systemctl --user
   is-enabled chaba-nag.timer` both return active/enabled status on `tony-dell` or the state is confirmed as a documented
   deliberate exception.'
 spec_verified: '2026-12-19'
+action:
+  status: done

@@ -4,6 +4,6 @@ Description=Contract intel daily collect — e-GP bids/awards + news RSS -> cata
 [Service]
 Type=oneshot
 TimeoutStartSec=1200
-ExecStart=/usr/bin/bash -c 'rc=0; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_govradar.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_rss.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_scan.py >> %h/contract-intel/scan.log 2>&1 || rc=1; /bin/bash %h/CascadeProjects/chaba/scripts/contract-intel-commit.sh >> %h/contract-intel/scan.log 2>&1 || rc=1; exit $rc'
+ExecStart=/usr/bin/bash -c 'rc=0; mkdir -p %h/contract-intel; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_govradar.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_rss.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_scan.py >> %h/contract-intel/scan.log 2>&1 || rc=1; /bin/bash %h/CascadeProjects/chaba/scripts/contract-intel-commit.sh >> %h/contract-intel/scan.log 2>&1 || rc=1; exit $rc'
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job contract-intel-collect --host tony_dell --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

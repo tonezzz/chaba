@@ -122,6 +122,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -1886,6 +1887,56 @@ def _tg_send(text: str) -> dict:
         return {"ok": False, "error": str(e)}
 
 
+def _trendlines_photo(regime: dict, data_dir: Path, day: str,
+                      state_dir: Path) -> str | None:
+    """Render the T1b trendline status card (docs/kb/tg-card-catalog.md)
+    to PNG via scripts/ops/tg_card_render.py — returns the PNG path for
+    publish meta tg_photo_path, or None on any failure (image cards are
+    additive; the text card always delivers)."""
+    try:
+        sig = regime.get("donchian_index") or {}
+        if not any(isinstance(s, dict) and s.get("state") in ("flat", "long")
+                   for s in sig.values()):
+            return None
+        repo = ROOT.parent.parent
+        sys.path.insert(0, str(repo / "scripts" / "ops"))
+        import tg_card_render as tcr  # noqa: PLC0415
+        closes_by_leg = {}
+        for leg, csv_name in sa.DONCHIAN_INDEX_CSV.items():
+            try:
+                df = sa.te.load_index(Path(data_dir), csv_name)
+                closes_by_leg[leg] = [
+                    float(x) for x in df["close"].astype(float).tail(30)]
+            except Exception:
+                continue
+        variables = tcr.trendlines_vars(
+            sig, closes_by_leg=closes_by_leg, day=day,
+            journal_url=WIKI_JOURNAL_URL)
+        out_dir = Path(state_dir).parent / "tg-cards"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        png = tcr.render_card(
+            "trendlines", variables, fmt="portrait",
+            out=out_dir / f"trendlines-{day}.png")
+        # The telegram sink + devnest relay both run on idc03 — the
+        # photo_path must be readable THERE, so push the PNG over ssh
+        # and hand the sink the remote path. ssh failure -> no photo
+        # (text card still delivers).
+        remote = f"set-eval/tg-cards/trendlines-{day}.png"
+        r = subprocess.run(
+            ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes",
+             "idc03", f"mkdir -p set-eval/tg-cards && cat > {remote}"],
+            input=Path(png).read_bytes(), capture_output=True, timeout=30)
+        if r.returncode != 0:
+            print(f"[daily-loop] photo push to idc03 failed: "
+                  f"{r.stderr.decode()[:200]}", file=sys.stderr)
+            return None
+        return f"/home/tony/{remote}"
+    except Exception as e:  # noqa: BLE001
+        print(f"[daily-loop] trendlines photo failed: {e}",
+              file=sys.stderr)
+        return None
+
+
 def publish_event(title: str, body: str, idem: str, dry_run: bool,
                   meta_extra: dict | None = None) -> dict:
     meta = {"summary": title[:80], "daily_loop": True,
@@ -2601,8 +2652,12 @@ def run_brief(a, log) -> int:
             log(f"chabagold: {results['chabagold']}")
         if not a.no_publish:
             try:
+                photo = _trendlines_photo(regime, data_dir, day,
+                                          state_dir)
                 results["publish"] = publish_event(
-                    title, body[:3500], idem, dry_run=False)
+                    title, body[:3500], idem, dry_run=False,
+                    meta_extra=({"tg_photo_path": photo}
+                                if photo else None))
             except Exception as e:
                 results["publish_error"] = str(e)
                 log(f"publish FAILED: {e}")

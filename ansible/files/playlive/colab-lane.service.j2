@@ -1,0 +1,26 @@
+[Unit]
+Description=Colab lane arbiter — pick batch-vs-serve for the single T4 session each tick
+# Runs colab-lane-arbitrate.mjs: fresh job-console runtime -> batch
+# already-fresh path; pending demand (queue/demand markers or un-acked
+# queue-start requests) -> batch revive (preempting a live serve session);
+# otherwise -> serve-worker revive as idle-fill LLM capacity.
+# Requires playlive-chrome CDP (:9228), the notebooks signed in
+# (gnome-libsecret os_crypt — docs/kb/chrome-linux-oscrypt-keyring.md),
+# and rclone gdrive:ada-nest.
+After=playlive-chrome.service
+Wants=playlive-chrome.service
+
+[Service]
+Type=simple
+Environment="CDP_URL=http://127.0.0.1:9228"
+Environment="STATE_FILE=%h/.local/state/colab-lane-arbitrate.jsonl"
+# Lane-script knobs propagate through the arbiter's child env (same
+# values as colab-t4-connect.service so batch retry semantics are kept).
+Environment="MAX_ATTEMPTS=40"
+Environment="RETRY_S=450"
+ExecStart={{ colab_node_bin }} %h/CascadeProjects/chaba/scripts/colab/colab-lane-arbitrate.mjs
+Restart=on-failure
+RestartSec=300
+
+# No [Install] section: this unit is triggered by colab-lane.timer only.
+# Enabling it would double-fire alongside the timer's post-boot tick.

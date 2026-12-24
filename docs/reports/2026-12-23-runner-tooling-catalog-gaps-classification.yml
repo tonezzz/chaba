@@ -1,0 +1,1463 @@
+title: Runner tooling catalog gaps — classification of audit-runner-tools.yml findings
+card: runner-tooling-catalog-gaps
+ref: OPS-3174
+date: 2026-12-23
+methodology:
+- 'Re-ran the audit verbatim: extracted the python block from ansible/playbooks/audit-runner-tools.yml and executed
+  it on every host with a freshly generated --audit-context (schemaVersion 2, 10 tools, 66 deploys, 5 external).
+  Hosts idc02/tony-dell/tony-macbook cross-checked against their live runner-tooling-audit.json reports (16:09-16:10
+  +0700); idc03/tony-omen/mn01/con01 re-run directly (con01 via tony-dell relay — its sshd refuses direct keys and
+  -J forwarding).'
+- Deploy verdicts recomputed against `git show origin/master:<source>` exactly like tooling_catalog._blob_sha256
+  — NOT the stale reports/local-bin-audit/raw census (collected 2026-12-22 20:13, before the 14:45 fleet-restic/job-run
+  converge wave; pinned-tool 'DRIFT' lines in that census are artifacts of the converge, live pins all verify OK).
+- managed_by / referenced_by evidence from reports/local-bin-audit/uncataloged-evidence.json + census unit_refs
+  (live systemd references) + repo greps for install sources.
+- 'Totals: 240 host-findings, 159 unique names — 8 deploy-registry findings, 152 UNCATALOGED names (incl. 7 backup/.bak
+  strays).'
+summary:
+  declare_leaf: ~45 names — repo source exists and installed bytes match or drift is the intended signal
+  catalog_only: 5 names — ansible-rendered/inline-managed, no byte source
+  package_managed: ~45 names — pip entry-point stubs + tool-installed binaries the audit's exclusion set doesn't
+    cover yet
+  remove_candidates: ~15 names — stale copies, .bak files, stray data files
+  promote_then_declare: ~30 names — host-local scripts with live unit/job references needing a repo home first
+  needs_decision: ~10 names — host-local, unreferenced; promote vs remove
+  converge_only: 3 deploy drifts already correctly declared — redeploy, no manifest change
+  no_action: 5 findings — by-design absences (digest-only playbook, leaf-class tools not yet fleet-deployed)
+deploy_registry_findings:
+- finding: DRIFT-INFO dell-restic-offsite-copy.sh (tony-dell, class=required)
+  verdict: converge_only
+  detail: 'installed 83461064d6be vs repo 577fe8c7fb08. Entry already declared (ansible:tony-dell-base.yml). Action:
+    re-run tony-dell-base deploy of ansible/files/tony-dell/local-bin/dell-restic-offsite-copy.sh.'
+- finding: DRIFT-INFO job-run (tony-dell; mn01+tony-omen already converged 14:45)
+  verdict: converge_only
+  detail: 'installed 9de2f66a8329 vs repo 855960871ac7 (scripts/devin/job-run.sh, leaf, manual delivery). Action:
+    copy repo file to dell ~/.local/bin/job-run.'
+- finding: DRIFT-INFO playlive-chrome-launch.sh (tony-macbook, required)
+  verdict: converge_only + declare-leaf-for-dell
+  detail: macbook installed 7a13acc6e0b3 vs repo 8905aada1232 — redeploy via ansible:deploy-playlive-browser.yml.
+    Separately tony-dell has an identical-to-repo copy + live playlive-chrome.service → add dell to playlive_chrome_launch
+    hosts (see declare_leaf).
+- finding: MISSING-INFO emergency-watchdog.py (ALL 7 hosts)
+  verdict: no_action
+  detail: ansible/playbooks/emergency-watchdog.yml is DIGEST_ONLY; apply requires -e emergency_watchdog_apply=true.
+    Declared leaf-optional — absence is by design until operator applies. No manifest change.
+- finding: MISSING-INFO cards-dump + report-ledger-rs (ALL 7 hosts)
+  verdict: no_action
+  detail: leaf tools landed today (74f9eb02b30 rust board-scan); leaf absence tolerated by design. They arrive via
+    normal tool sync.
+- finding: MISSING-INFO card_schema.py (mn01; other hosts pending next converge — their last audit predates today's
+    catalog)
+  verdict: no_action
+  detail: leaf tool; con01/idc03/tony-omen already have it OK.
+- finding: MISSING-INFO staleness-sentinel.sh (tony-omen only)
+  verdict: needs_decision
+  detail: Was DRIFT-INFO in yesterday's census; the file is now GONE from omen (deleted between census and audit).
+    Leaf class. Check whether omen's staleness unit still references it — restore from scripts/ops/staleness-sentinel.sh
+    if the unit is live, else accept.
+uncataloged_classification:
+  declare_leaf:
+  - names:
+    - backup-heartbeat-report.sh
+    hosts:
+    - con01
+    - idc02
+    - idc03
+    - mn01
+    - tony-dell
+    - tony-macbook
+    - tony-omen
+    source: scripts/ops/backup-heartbeat-report.sh
+    delivery:
+    - ansible
+    class: leaf
+    evidence: all 7 installed sha256 == repo (ed1d6c8e004c); playbook-ref
+  - names:
+    - fleet-restic-backup.sh
+    hosts:
+    - con01
+    source: scripts/ops/fleet-restic-backup.sh
+    action: extend fleet_restic_backup hosts +con01 (currently [idc03,idc02,tony-omen,tony-macbook,mn01]); con01
+      runs restic backups (inventory restic_repo_url) but was never declared. Installed copy is the OLD 6315B rev
+      — will correctly flag DRIFT-INFO until ansible:fleet-restic.yml converges it.
+  - names:
+    - sidecar-collector
+    hosts:
+    - con01
+    source: ansible/files/tony-omen/local-bin/sidecar-collector
+    action: 'add con01 entry. All 6 other copies byte-match the omen ansible file (79b8944e271f); con01 has no ansible/files/con01
+      source — either point source at the omen file or add a con01 copy (see manifest_schema_gaps: per-host-source
+      assumption). Unit sidecar-collector.service is live on con01.'
+  - names:
+    - audit-cast.sh
+    hosts:
+    - tony-dell
+    source: ansible/files/tony-omen/local-bin/audit-cast.sh
+    action: extend omen_audit_cast hosts +tony-dell — dell copy is byte-identical (436fbb202729) and audit-cast.service
+      is live on BOTH hosts; only omen was declared.
+  - names:
+    - dell-restic-offsite-prune.sh
+    hosts:
+    - tony-dell
+    source: ansible/files/tony-dell/local-bin/dell-restic-offsite-prune.sh
+    evidence: installed == repo (5f3881ef6192); unit dell-restic-offsite-prune.* live
+  - names:
+    - mddb-backup-offload.sh
+    hosts:
+    - idc03
+    source: scripts/mddb/mddb-backup-offload.sh
+    evidence: installed == repo (repo-sync classified)
+  - names:
+    - phone-watchdog.sh
+    hosts:
+    - idc03
+    source: scripts/host/idc03/phone-watchdog.sh
+    evidence: repo canonical per script header; repo file is v3.12 (committed today a2e868f32c6, 40751B) vs installed
+      v3.10-era (28039B) — declare leaf; DRIFT-INFO until the in-flight v3.12 deploy lands. Unit phone-watchdog.service
+      live.
+  - names:
+    - chaba-dell-health-agent.py
+    hosts:
+    - tony-dell
+    - tony-omen
+    source: scripts/host/tony-dell/chaba-dell-health-agent.py
+    evidence: both == repo (3a598e0a98cd)
+  - names:
+    - cms-h3-index.py
+    hosts:
+    - tony-dell
+    - tony-omen
+    source: scripts/host/tony-dell/cms-h3-index.py
+    evidence: both == repo (ee7f821dbd6f)
+  - names:
+    - cms-h3-publish.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    source: scripts/host/tony-dell/cms-h3-publish.sh
+    evidence: repo file exists; installed copies diverge (host-only) — declare leaf to surface DRIFT, then reconcile
+      which side is newer (cms-h3-publish.service is a declared ssot.jobs unit).
+  - names:
+    - tony-dell-monitor.sh
+    hosts:
+    - tony-dell
+    source: scripts/tony-dell-monitor.sh
+    evidence: dell == repo (97ad6ec13e21); omen copy is a stale divergent — see remove_candidates.
+  - names:
+    - mcp-debug-h3-sync.sh
+    hosts:
+    - tony-omen
+    source: ansible/files/tony-dell/local-bin/mcp-debug-h3-sync.sh
+    evidence: omen copy diverges from the dell ansible source (which dell itself matches and is already declared)
+      — likely a stale copy; declare to surface DRIFT or remove (see remove_candidates).
+  - names:
+    - chaba-ask
+    hosts:
+    - tony-omen
+    source: scripts/chaba-ask
+    evidence: repo script exists; omen copy diverges — declare leaf.
+  - names:
+    - barrier-pin-vt.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    source: scripts/barrier/barrier-pin-vt.sh
+    evidence: repo canonical exists (6de8b3e91e1b, 1066B); installed copies diverge. Unit barrier-pin-vt.service
+      + sudoers chvt grant reference it — align installed to repo then declare leaf.
+  - names:
+    - gpu-llama-worker.py
+    hosts:
+    - tony-omen
+    source: ansible/files/gpu-llama-worker.py
+    evidence: ansible source exists (be9bc8515ce1); installed diverges; gpu-llama-worker.service live — declare
+      leaf, redeploy via tony-omen-user-services or archived gpu-llama-worker playbook path.
+  - names:
+    - restic-gdrive-mirror.sh
+    hosts:
+    - tony-dell
+    source: scripts/ops/restic-gdrive-mirror.sh
+    evidence: ansible role restic-gdrive-mirror installs this exact source; installed copy diverged (host-only)
+      — declare leaf; redeploy via ansible/playbooks/restic-gdrive-mirror.yml.
+  - names:
+    - cast-desktop-run.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    source: stacks/services/cast-browser/cast-desktop-run.sh
+    evidence: stacks/services/cast-browser is the canonical home (README + cast-desktop@.service); installed copies
+      diverge — declare leaf; cast-desktop@.service live on both.
+  - names:
+    - nbapi
+    - nlm
+    - nlm-add
+    hosts:
+    - tony-omen
+    source: ansible/files/tony-dell/local-bin/{nbapi,nlm,nlm-add}
+    evidence: omen copies byte-match the DELL ansible files (cross-host copies); dell entries already declared —
+      add omen entries with the same sources.
+  - names:
+    - nlm-cite
+    - nlm-explain-log
+    - nlm-pr-draft
+    - nlm-status
+    - nlmq
+    hosts:
+    - tony-omen
+    source: scripts/{nlm-cite,nlm-explain-log,nlm-pr-draft,nlm-status,nlmq}
+    evidence: all 5 == repo scripts/ (repo-sync classified)
+  - names:
+    - open-jev-reclaim.sh
+    hosts:
+    - tony-omen
+    source: ansible/files/tony-omen/local-bin/open-jev-reclaim.sh
+    evidence: == repo (430e39c76f7e); open-jev-reclaim.service live
+  - names:
+    - plug-watch.py
+    hosts:
+    - tony-dell
+    source: ansible/files/tony-omen/local-bin/plug-watch.py
+    evidence: dell copy == omen ansible file; omen declared — add dell entry (dell unit status unverified — check
+      before assuming use).
+  - names:
+    - ha-stall-watchdog.sh
+    hosts:
+    - tony-dell
+    source: ansible/files/tony-omen/local-bin/ha-stall-watchdog.sh
+    evidence: same cross-host pattern as plug-watch.py
+  - names:
+    - cast-ha-selected.sh
+    hosts:
+    - tony-dell
+    source: ansible/files/tony-omen/local-bin/cast-ha-selected.sh
+    evidence: same; cast-ha-panel.service is omen-side only — dell copy may be stale, verify use before declaring
+      vs removing.
+  - names:
+    - cast-browser-server.mjs
+    hosts:
+    - tony-dell
+    source: ansible/files/tony-omen/local-bin/cast-browser-server.mjs
+    evidence: same; cast-browser.service is omen-side — dell copy may be stale, verify.
+  - names:
+    - chrome-cdp-open.sh
+    - chrome-cdp-profile.sh
+    hosts:
+    - tony-dell
+    source: ansible/files/playlive/{chrome-cdp-open.sh,chrome-cdp-profile.sh}
+    evidence: dell copies == repo (2564179c6e9e / a85f79adfd91); macbook entries already declared for same sources
+      — extend hosts or add dell entries.
+  - names:
+    - playlive-chrome-launch.sh
+    hosts:
+    - tony-dell
+    source: ansible/files/playlive/playlive-chrome-launch.sh
+    evidence: dell copy == repo (8905aada1232) + playlive-chrome.service live on dell — add dell to playlive_chrome_launch
+      hosts.
+  - names:
+    - phone-screen
+    hosts:
+    - tony-dell
+    source: ansible/files/phone-screen-launcher/phone-screen
+    evidence: dell == repo (b029f90081db)
+  - names:
+    - yomi-backup.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    source: ansible/files/idc03/local-bin/yomi-backup.sh
+    evidence: both copies == idc03 ansible file (3e2dad14a1bc); idc03 declared — likely failover standbys, declare
+      leaf.
+  - names:
+    - yt-cast-detect.py
+    - yt-vtt-translate.py
+    hosts:
+    - tony-dell
+    source: scripts/ops/{yt-cast-detect.py,yt-vtt-translate.py}
+    evidence: dell copies == repo (omen entries already declared for the same sources)
+  - names:
+    - google-chrome-launcher.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    source: ansible/files/mcp-scripts/google-chrome-launcher.sh
+    evidence: symlinks into repo checkouts (dell -> ~/.config/devin/mcp-scripts/, omen -> chaba-tony-dell scripts/mcp-scripts/).
+      sha12() follows links so a deploys entry byte-checks the target — declare leaf or catalog-only; omen's scripts/mcp-scripts
+      path may be stale (repo file lives under ansible/files/mcp-scripts/).
+  catalog_only:
+  - names:
+    - ocb-converge.sh
+    hosts:
+    - con01
+    - tony-dell
+    source: ansible/playbooks/templates/ocb-converge.sh.j2 via converge-ocb-services.yml (per-host render; con01
+      8KB vs dell 41KB)
+  - names:
+    - fleet-converge.sh
+    hosts:
+    - idc02
+    - tony-dell
+    source: ansible/playbooks/templates/fleet-converge.sh.j2 via converge-fleet-services.yml (per-host render)
+  - names:
+    - mcp-health-ssh.sh
+    hosts:
+    - idc02
+    source: ansible/playbooks/templates/mcp-health-ssh.sh.j2 via converge-fleet-services.yml
+  - names:
+    - chaba-session-capture
+    hosts:
+    - idc03
+    - tony-dell
+    - tony-omen
+    source: ansible/playbooks/session-capture.yml (copy/template; two content variants observed — idc03 1870B vs
+      dell/omen 1860B)
+  - names:
+    - jevos-swap-reclaim.sh
+    hosts:
+    - idc03
+    source: ansible/playbooks/archive/idc03-swap-placement.yml content:-inline (playbook archived but unit jevos-swap-reclaim.*
+      is live; header says do-not-edit)
+  - names:
+    - git-cred-github-pat.sh
+    hosts:
+    - tony-omen
+    verdict_detail: git credential helper for github.com; canonical token slot documented in its header (ssot.secrets.yml).
+      Security-sensitive — keep host-local; catalog-only note recommended, NOT a repo deploy (token path is host-specific
+      by design).
+  package_managed:
+    pip_stubs:
+      names:
+      - pytest
+      - py.test
+      - black
+      - blackd
+      - hf
+      - httpx
+      - httpx2
+      - idna
+      - isympy
+      - jsonschema
+      - kernels
+      - mcp
+      - mcp-proxy
+      - mcp-reverse-proxy
+      - pip-audit
+      - proton
+      - proton-viewer
+      - tiny-agents
+      - torchrun
+      - torchfrtrace
+      - tqdm
+      - transformers
+      - typer
+      - uvicorn
+      - websockets
+      - wsdump
+      - yamllint
+      - cffi-gen-src
+      - doesitcache
+      - dotenv
+      - backend-test-tools
+      hosts_observed: idc02, tony-omen, con01, mn01 as listed per-host
+      evidence: all verified `import re / import sys` entry-point stubs; backend-test-tools = onnx.backend.test.cmd_tools;
+        hermes-* are ~/.hermes/ shims (tool-installed, separate bucket)
+    tool_installed:
+      names:
+      - agy
+      - barrierc
+      - crush
+      - deno
+      - go2rtc
+      - lazydocker
+      - lnav
+      - node
+      - ollama
+      - restic
+      - python3.12
+      - python3.13
+      - corepack
+      - pnpm
+      - pnpx
+      - esphome
+      - esptool
+      - esptool.py
+      - py-spy
+      - batch-transcribe
+      - hermes
+      - hermes-acp
+      - hermes-agent
+      evidence: 'ELF binaries, symlinks into tool dirs, or venv shebangs. link_markers gaps: .local/share/esphome,
+        .local/share/esp32-tools, .local/share/batch-transcribe, .local/share/uv/python, .local/node, opt/node-*,
+        .hermes — extend link_markers or names.'
+    external_tool:
+      names:
+      - mcp-debug
+      hosts:
+      - con01
+      - idc03
+      - tony-dell
+      - tony-macbook
+      - tony-omen
+      evidence: symlink -> ~/mcp-debug/mcp-debug.py, a standalone single-file tool (not a git repo, not package-managed).
+        Recommend an external/ catalog-only note rather than package_managed.
+  remove_candidates:
+  - names:
+    - runner-agent.py
+    hosts:
+    - idc02
+    - idc03
+    - mn01
+    - tony-dell
+    - tony-omen
+    reason: stale pre-rename copy of scripts/board/runner-agent.py (~205KB, Nov 19); live tool is ~/.local/bin/runner-agent
+      (pin-verified). No repo/unit reference to the .py bin path.
+  - names:
+    - deploy-ada.sh
+    hosts:
+    - idc02
+    - idc03
+    - tony-dell
+    - tony-omen
+    reason: 3 divergent copies (11758B x2, 9970B, 9951B) vs repo scripts/deploy-ada.sh (11127B); only an ARCHIVED
+      playbook (idc03-swap-workload-reclaim.yml) ever installed it to ~/.local/bin. Leftover manual copies — remove.
+  - names:
+    - devin-cleanup.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    reason: superseded — the devin-cleanup job ExecStarts repo scripts/devin/devin-cleanup.py directly; the .sh
+      is a pre-repo port.
+  - names:
+    - tony-dell-monitor.sh
+    - mcp-debug-h3-sync.sh
+    hosts:
+    - tony-omen
+    reason: stale divergent copies; canonical lives on tony-dell/repo — remove omen copies (verify no omen unit
+      references first).
+  - names:
+    - yt-live-api.py
+    - yt-vtt-dub.py
+    - yt-whisper-vtt.py
+    hosts:
+    - tony-dell
+    reason: dell copies diverge from repo scripts/ops versions that omen runs declared — likely stale; verify no
+      dell-side caller then remove.
+  - names:
+    - devin-dispatch.bak-20261107
+    - devin.old-3000.11.3
+    - fleet-restic-backup.sh.bak-20261127
+    - runner-agent.bak-20261126-084041
+    hosts:
+    - tony-macbook
+    reason: .bak/.old backups incl. a 194MB old devin ELF; patterns *.bak/*.old don't catch .bak-<date>/old-<ver>
+      suffixes — consider extending package_managed.patterns to *.bak-* / *.old-* too.
+  - names:
+    - phone-watchdog.sh.bak-v310-20261223-085912
+    - phone-watchdog.sh.bak-v310-20261223-095332
+    - phone-watchdog.sh.bak-v310-20261223-095827
+    hosts:
+    - idc03
+    reason: created TODAY by repeated manual v3.10 deploy attempts — evidence the phone-watchdog deploy path is
+      manual/scattered; remove after v3.12 lands, and see followup card suggestion.
+  - names:
+    - node_modules
+    - package.json
+    - package-lock.json
+    - yt-dub-fixmap.th.json
+    hosts:
+    - tony-omen
+    reason: stray non-executable data files in ~/.local/bin (an npm 'bin' package.json + a translation fixmap JSON)
+      — remove.
+  promote_then_declare:
+  - names:
+    - clip-sync
+    hosts:
+    - tony-dell
+    - tony-omen
+    refs: clip-sync-dell/omen bidirectional clipboard units (barrier image clipboard, card 2026-10-04)
+  - names:
+    - open-jev-leash.sh
+    hosts:
+    - tony-omen
+    refs: open-jev-leash.service (hourly bench-scorer leash)
+  - names:
+    - connect2socks.py
+    hosts:
+    - tony-macbook
+    refs: connect2socks.service
+  - names:
+    - gmail-netdata-hygiene.py
+    hosts:
+    - idc03
+    refs: gmail-netdata-hygiene.service + .timer
+  - names:
+    - barrier-client-watchdog.sh
+    - barrier-enforce-lan.sh
+    hosts:
+    - tony-omen
+    refs: barrier seat enforcement stack (barrierc companion)
+  - names:
+    - cast-compose.py
+    - cast-desktop-thumb.sh
+    - cast-ha-page.mjs
+    - cast-ha-page.sh
+    - cast-queue.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    refs: vcast/cast pipeline (ssot.apps.vcast.yml); natural home is stacks/services/cast-browser/ alongside cast-desktop-run.sh
+  - names:
+    - chaba-playwright-mcp
+    hosts:
+    - tony-dell
+    - tony-omen
+    refs: MCP server wrapper (playlive hosts)
+  - names:
+    - devin-launcher.sh
+    - devin-vacuum-when-closed.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    refs: desktop session helpers; vacuum-when-closed logic is mirrored by the repo devin-session-prune job — candidate
+      to retire in favor of the job, or promote as scripts/devin/.
+  - names:
+    - dub-batch.sh
+    - yt-frame.sh
+    - yt-live.sh
+    - yt-bench-translate.py
+    hosts:
+    - tony-dell
+    - tony-omen
+    refs: yt-live/dub pipeline scripts; repo has scripts/ops/yt-* siblings — promote to scripts/ops/ for consistency
+  - names:
+    - line-launcher.sh
+    - xset-blank-5min.sh
+    - tuya-ir
+    - rika-watchdog.py
+    - restart-workflows-mcp
+    - vacuum-devin.sh
+    - switch-cast-desktop-workspace.sh
+    - yomi-failover-to-omen.sh
+    hosts: tony-dell/tony-omen as listed
+    refs: host-local desktop/device helpers; promote per-host or retire
+  - names:
+    - gemini-tier
+    - mddb-embed-verify-24h-post.py
+    hosts:
+    - idc03
+    refs: idc03 ops scripts (gemini key tiering; mddb verify-bar measurement for card mddb-embed-throughput-idc03)
+  - names:
+    - tony-dell-mcp-health.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    refs: cross-host health cache feeding tony-dell-monitor.sh
+  - names:
+    - rotate-or-key
+    hosts:
+    - idc02
+    - tony-dell
+    - tony-omen
+    refs: OpenRouter key rotation helper — 3 divergent host copies; promote to scripts/ops/ canonical
+  - names:
+    - mddb-follower-watchdog.sh
+    - mddb-lab-pull.sh
+    - gdrive-inventory.py
+    - jack-enroll
+    hosts:
+    - idc02
+    refs: idc02 mddb/gdrive ops scripts — promote to scripts/mddb|ops or scripts/host/idc02/
+  - names:
+    - archive-pack.py
+    hosts:
+    - idc02
+    - mn01
+    refs: 'canonical home is ~/ansible/scripts/archive-pack.py on mn01 — a SEPARATE ansible checkout outside chaba.
+      Catalog-only note: not chaba-repo-managed by design; consider whether it should move into chaba scripts/ops/.'
+  - names:
+    - phone
+    - vcast
+    hosts:
+    - tony-macbook
+    refs: macbook CLIs (Honor-phone adb helper; vcast control) — host-local by nature; catalog-only note or promote
+      to scripts/host/tony-macbook/.
+  needs_decision:
+  - names:
+    - devin-vacuum-when-closed.sh
+    hosts:
+    - tony-dell
+    - tony-omen
+    note: superseded? repo devin-session-prune job covers the same logic — likely remove after confirming no manual
+      workflow depends on it.
+  - names:
+    - tony-dell-mcp-health.sh
+    hosts:
+    - tony-omen
+    note: omen copy of a dell-side monitor — probably stale, remove.
+  - names:
+    - dub-batch.sh
+    - yt-frame.sh
+    - yt-live.sh
+    - yt-bench-translate.py
+    hosts:
+    - tony-dell
+    note: if the yt-live pipeline only runs on omen, dell copies are stale — remove; else promote.
+  - names:
+    - gemini-tier
+    hosts:
+    - idc03
+    note: edits env files across hosts — powerful; promote to repo for reviewability or keep host-local with a catalog
+      note.
+manifest_schema_gaps:
+- 'Rendered/inline-managed files have no deploys slot: ocb-converge.sh, fleet-converge.sh, chaba-session-capture,
+  mcp-health-ssh.sh, jevos-swap-reclaim.sh are ansible-managed but per-host rendered or content:-inline — want=sha256(repo
+  file) can never match. Options: (a) deploys entry flag rendered:true judged by template-name presence only, (b)
+  catalog-only entries that silence UNCATALOGED without byte-checking, (c) leave as acknowledged noise. Recommend
+  (b) short-term.'
+- 'package_managed.names is becoming a dumping ground (~45 additions recommended). Better: teach the audit to detect
+  pip entry-point stubs (shebang + `import re`/`import sys` loader shape) and shebang-into- tool-dir / ELF-tool
+  binaries directly — then names stays small.'
+- 'link_markers misses common tool dirs: .local/share/esphome, .local/share/esp32-tools, .local/share/uv/python,
+  .local/node, opt/node-*, .hermes, .local/share/batch-transcribe.'
+- deploys sources assume per-host ansible/files/<host>/ layout; several undeclared copies byte-match ANOTHER host's
+  source (dell==omen cast files, omen==dell nlm files, con01==omen sidecar-collector). Works today (source is just
+  a repo path) but produces odd cross-host entries — consider a shared ansible/files/_shared/ convention.
+- package_managed.patterns misses .bak-<date>/.old-<ver> suffixes — devin-dispatch.bak-20261107, devin.old-3000.11.3,
+  fleet-restic-backup.sh.bak-20261127, runner-agent.bak-20261226, phone-watchdog.sh.bak-v310-* all slip through.
+recommended_followups:
+- Apply the declare_leaf set in one manifest commit (all additive; contract tests cover structure). Expect intentional
+  DRIFT-INFO on phone-watchdog.sh, cms-h3-publish.sh, chaba-ask, barrier-pin-vt.sh, gpu-llama-worker.py, restic-gdrive-mirror.sh,
+  cast-desktop-run.sh, mcp-debug-h3-sync.sh(omen), fleet-restic-backup.sh(con01) — that IS the signal working.
+- 'Converge the 3 declared drifts: tony-dell-base (offsite-copy), deploy-playlive-browser (macbook launch), manual
+  job-run copy to dell.'
+- 'Remove-candidates need operator hands (dispatch-guard blocks deploy/promote paths anyway): runner-agent.py x5,
+  deploy-ada.sh x4, devin-cleanup.sh x2, .bak/.old strays, omen npm/json strays.'
+- 'File a card for phone-watchdog deploy-path cleanup: 6 .bak-v310 files in 2 days on idc03 = manual deploys bypassing
+  ansible; the v3.12 repo file needs a declared delivery path (ansible or repo-sync) once merged.'
+- File a card for the manifest schema gaps above (rendered-source class + audit-side package detection) — they will
+  keep generating noise every audit run until addressed.
+verification:
+- 'Fresh audit outputs: /tmp/findings/{mn01,con01,idc03,tony-omen}-fresh.txt (this session) + ~/.local/state/chaba/runner-tooling-audit.json
+  on idc02/tony-dell/tony-macbook.'
+- 'Repo-source hashes: /tmp/src_hashes.py output embedded per-entry as evidence; hash-match map reports/local-bin-audit/hash-matches.json.'
+- No manifest or host state was modified — classification only.
+
+reaudit_delta_2026-12-23-18xx:
+  context: >-
+    Card re-spawned 18:06 after the 2h runner-tools-converge wave posted new
+    fingerprints on tony-macbook (fp=17337830664a0e80) and tony-dell
+    (fp=24b2f188bf8467dc). Second dispatch verified the delta against saved
+    pre-wave audit JSONs and fresh verbatim re-runs.
+  method: >-
+    Per-host current state: live runner-tooling-audit.json on con01 (18:07),
+    idc02 (18:09), tony-macbook + tony-dell (18:06 local pass); audit python
+    block re-run verbatim with a fresh --audit-context (10 tools / 66 deploys
+    / 5 external) on idc03, mn01, tony-omen; chaba-phone checked directly via
+    the dell->phone key (port 8022).
+  delta:
+    - '-9 findings, +0. Every removal is a resolution, none is a new name.'
+    - 'DRIFT-INFO playlive-chrome-launch.sh (tony-macbook) RESOLVED —
+      installed sha256 now == ansible/files/playlive source (8905aada1232),
+      verified byte-for-byte.'
+    - 'DRIFT-INFO dell-restic-offsite-copy.sh (tony-dell) RESOLVED —
+      installed == ansible/files/tony-dell source (577fe8c7fb08).'
+    - 'DRIFT-INFO job-run (tony-dell) RESOLVED — installed == repo
+      scripts/devin/job-run.sh (855960871ac7). All three converge_only
+      verdicts executed; no manifest change needed.'
+    - 'MISSING-INFO cards-dump + report-ledger-rs gone on con01/idc03/mn01/
+      tony-omen and card_schema.py gone on mn01 — leaf tools arrived via
+      normal tool sync since the 17:41 fresh runs (by-design no_action
+      verdict confirmed in practice).'
+  coverage: >-
+    0 unclassified findings across all 8 hosts (154 unique names vs 159 in
+    the first pass — the 5-name shrink is the resolved MISSING-INFO leaf
+    tools). 0 UNJUDGED tokens, 0 DRIFT, 0 MISSING-DEST actionable findings
+    anywhere. Every current finding carries a verdict from this document.
+  chaba_phone: >-
+    ~/.local/bin is EMPTY (0 entries) — zero UNCATALOGED/report findings.
+    Its catalog tools would surface only as actionable MISSING-DEST on the
+    runner-tool-drift-fleet card when a fleet audit reaches it, not here.
+  caveats:
+    - 'tony-dell fleet pass (chaba-phone:con01:idc02:idc03:mn01:macbook:omen)
+      apply FAILED 18:18:55 — no fleet-wide audit ran; per-host timers cover
+      the same ground on their own cadence. Next fleet attempt ~20:0x.'
+    - 'idc03/mn01/tony-omen have no local ansible converge (skip by design);
+      their ~/.local/bin can only change via repo-sync/tool sync or manual
+      installs — the 17:41->18:2x window showed no drift.'
+  verdict: >-
+    Classification queue is COMPLETE for the current fingerprint wave —
+    apply phase is unblocked (declare_leaf ~45 / catalog_only 5 /
+    package_managed ~45 per the tables above; remove_candidates and
+    converge_only-resolved need no further classification).
+
+reaudit_delta_2026-12-23-20xx:
+  context: >-
+    Card re-spawned 20:07 (third dispatch) after the ~20:0x converge wave —
+    tony-dell posted fp=2cd1ad8368d0e022 at 20:08. The wave coincides with
+    the CRD per-host wallpaper rollout (commit 81c2a10d73a, 19:51) which
+    installed new ~/.local/bin entries fleet-wide at ~20:10.
+  method: >-
+    Fresh per-host audit JSONs: con01 20:08:11, idc02 20:09:26 (local),
+    tony-dell 20:08:41, tony-macbook 20:10:02. idc03/mn01/tony-omen skip
+    local converge (no ansible — by design) and their fleet-pass coverage
+    depends on tony-dell, so the audit python block was re-run verbatim
+    with a fresh --audit-context (10 tools / 66 deploys / 5 external)
+    ~20:15. chaba-phone checked directly via the dell->phone key (8022):
+    ~/.local/bin EMPTY (0 entries).
+  totals: >-
+    156 unique names / 234 host-findings across 8 hosts. +2 new names vs
+    the 18:24 pass (154), -5 resolved, 0 actionable (no DRIFT /
+    MISSING-DEST / DRIFT-INFO / UNJUDGED anywhere; drift card still
+    fp=cleared since 2026-12-10).
+  new_names:
+    - name: crd-apply-wallpaper.sh
+      hosts: [mn01, tony-dell, tony-omen, tony-macbook]
+      verdict: declare_leaf -> deploys registry entry
+      evidence: >-
+        ansible-managed: ansible/playbooks/crd-host-wallpaper.yml copies
+        ansible/files/crd/crd-apply-wallpaper.sh to ~/.local/bin on exactly
+        these 4 hosts (its `hosts:` list). Installed 20:10 on all 4.
+      proposed_entry:
+        dest: crd-apply-wallpaper.sh
+        source: ansible/files/crd/crd-apply-wallpaper.sh
+        hosts: [tony-dell, mn01, tony-omen, tony-macbook]
+        required: false
+        deploy: ansible:crd-host-wallpaper.yml
+        class: leaf
+        delivery: [ansible]
+      caveat: >-
+        INSTALLED BYTES ARE A NEWER UNCOMMITTED REVISION: installed
+        sha256 77953af3edf2 (3036B) vs repo 6746fd89a6f0 (2831B) on all 4
+        hosts — the deployed copy adds the phase-3 crd-host-overlay.py
+        launcher that commit 81c2a10d73a does not contain. The CRD session
+        is iterating live; expect intentional DRIFT-INFO after declaration
+        until the v2 revision is committed and the playbook re-converges.
+        (Process note: crd-host-wallpaper.yml has no dirty-checkout guard
+        like deploy-runner-tools.yml — it happily deploys uncommitted bytes.)
+    - name: crd-host-overlay.py
+      hosts: [mn01, tony-omen]
+      verdict: promote_then_declare (in-flight — verify before apply)
+      evidence: >-
+        2202B GTK always-on-top click-through hostname chip for CRD
+        sessions (sha256 0ce4e4220333, identical on both hosts), deployed
+        ~20:10, RUNNING as live processes (mn01 pid 2999309, omen pid
+        225265). NOT in the repo (not in 81c2a10d73a, absent at
+        origin/master 2b49940dfad), no playbook installs it, no
+        autostart/systemd/session hook — launched manually and by the
+        uncommitted v2 crd-apply-wallpaper.sh when present. Only 2 of the
+        4 CRD hosts have it (dell/macbook absent).
+      note: >-
+        Same CRD hostname-distinction effort as the wallpaper commit —
+        xfdesktop proved unreliable so the overlay window is the reliable
+        surface. Needs ansible/files/crd/ home + playbook wiring (or a
+        session-hook entry) once the experiment settles. If the owning
+        session abandons it, it is a remove-candidate instead — do NOT
+        declare until a repo source exists.
+  resolved_since_18xx:
+    - 'card_schema.py + cards-dump: leaf tools now OK fleet-wide (were
+      MISSING-INFO absences) — by-design verdict confirmed.'
+    - 'dell-restic-offsite-copy.sh + job-run DRIFT-INFOs stay converged —
+      still absent from findings.'
+    - 'pnpm: no longer flagged anywhere (package-managed gap closed).'
+    - 'phone-watchdog.sh.bak-v310 strays on idc03: 3 remain (was 6 at first
+      pass — partial cleanup already happened).'
+  coverage: >-
+    After classifying the 2 new names above, 0 unclassified findings
+    remain across all 8 hosts. Every current UNCATALOGED / MISSING-INFO
+    carries a verdict in this document. 0 UNJUDGED tokens.
+  followup_routing: >-
+    crd-apply-wallpaper.sh belongs to the OPS-3185 apply pass (deploys
+    entry, leaf class) — comms left on that card. crd-host-overlay.py is
+    in-flight uncommitted work; the CRD session should land it in-repo,
+    after which it becomes a second deploys entry (same playbook). No
+    remove-candidate or schema-gap action needed for either.
+
+reaudit_delta_2026-12-23-22xx:
+  context: >-
+    Card re-spawned 22:06 (fourth dispatch) after the ~22:05 converge wave —
+    tony-dell posted fp=723d67caf6959a57 (22:06, 64 findings) and
+    tony-macbook posted fp=7e8a4d6424e44c84 (22:10, 17 findings). idc02
+    deduped (fp=7695600580746dc8, unchanged since 16:09). The CRD overlay
+    rollout kept spreading: crd-host-overlay.py reached tony-dell and
+    tony-macbook since the 20:15 pass.
+  method: >-
+    Fresh per-host audit JSONs: con01 22:09:25, idc02 22:09:50,
+    tony-macbook 22:10:25 (local converge ticks), tony-dell 22:06:31
+    (local pass). idc03/mn01/tony-omen skip local converge (no ansible —
+    by design) and tony-dell's fleet pass FAILED at apply 22:15:14 (rc=1,
+    second consecutive fleet-apply failure after 18:18), so the audit
+    python block was re-run verbatim with a fresh --audit-context
+    (10 tools / 66 deploys / 5 external, byte-identical to the 17:14
+    catalog) on each ~22:20. chaba-phone checked directly via the
+    dell->phone key (8022): ~/.local/bin EMPTY (0 entries).
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts. +2
+    host-findings vs the 20xx pass (234), +0 unique names. 0
+    unclassified, 0 UNJUDGED, 0 actionable (no DRIFT / MISSING-DEST /
+    DRIFT-INFO anywhere — drift card still fp=cleared).
+  delta:
+    - 'crd-host-overlay.py host spread COMPLETE: was [mn01, tony-omen] at
+      20:15, now all 4 CRD hosts [mn01, tony-dell, tony-macbook,
+      tony-omen]. sha256 0ce4e4220333 byte-identical on mn01+dell;
+      RUNNING live on both (mn01 pid 2999309 since ~20:10, dell pid
+      1406031). Still no repo home — promote_then_declare verdict
+      stands; the CRD session should land it under ansible/files/crd/
+      + playbook wiring.'
+    - 'crd-apply-wallpaper.sh still the uncommitted v2 rev
+      (77953af3edf2, 3036B) on all 4 CRD hosts — declare deploys-registry
+      leaf entry stands; expect DRIFT-INFO until v2 commits.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen — the
+      needs_decision verdict (check omen staleness unit, restore from
+      scripts/ops/) is unchanged; file remains absent.'
+    - 'idc02 findings byte-identical to 16:09 (fp dedupe) — 35 names,
+      all classified. con01 identical 10-name set. phone-watchdog.sh.bak-
+      v310 strays on idc03 steady at 3.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass: check OK 22:10, apply
+    FAILED 22:15:14 (rc=1, service exit-code) — no fleet audit ran this
+    cycle, so ansible-less hosts depended on verbatim re-runs. Second
+    consecutive fleet-apply failure (18:18 also failed); per-host timers
+    covered idc02/macbook/con01, but idc03/mn01/omen have no fallback —
+    worth a look if it recurs at 00:05.
+  coverage: >-
+    After the spread note above, 0 unclassified findings remain across
+    all 8 hosts — every current UNCATALOGED / MISSING-INFO /
+    DRIFT-INFO / UNJUDGED carries a verdict in this document. Unique-name
+    count unchanged at 156; the queue is stable.
+  verdict: >-
+    Classification queue remains COMPLETE for the current fingerprint
+    wave — no new names to judge, apply phase (OPS-3185) unblocked.
+    Only live item is the in-flight CRD overlay: once its owning session
+    commits ansible/files/crd/crd-host-overlay.py + playbook wiring it
+    becomes a second deploys entry beside crd-apply-wallpaper.sh.
+
+reaudit_delta_2026-12-24-00xx:
+  context: >-
+    Card re-spawned 00:05 (fifth dispatch, mn01) — a MANUAL re-spawn from
+    the report page, not a new fingerprint wave: no catalog-gap fp=
+    comments since 22:10. The ~00:05 converge wave still ran: mn01's
+    timer fired 00:05:47 and SKIPped (no ansible, by design); tony-dell
+    local pass completed 00:09 (64 findings, fp=723d67caf6959a57
+    deduped), idc02 00:06 (35, deduped), tony-macbook 00:09 (17,
+    deduped). tony-dell fleet pass: mn01 excluded from apply (this
+    dispatch active), check OK 00:13, apply in-flight at report time.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 00:09:23, idc02 00:06:03,
+    tony-macbook 00:09:30 (local converge ticks). idc03/mn01/tony-omen
+    skip local converge by design, so the audit python block was re-run
+    verbatim with a fresh --audit-context (10 tools / 66 deploys / 5
+    external — byte-identical catalog to the 17:14 pass, manifest
+    unchanged) ~00:15; con01 via the tony-dell relay (direct keys
+    refused); chaba-phone via the dell->phone key (:8022).
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts — IDENTICAL to
+    the 22xx pass. +0 new names, +0 host-findings, 0 unclassified, 0
+    UNJUDGED, 0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO
+    anywhere; ansible-runner-tools-drift still fp=cleared since
+    2026-12-10, runner-tool-drift-fleet re-audit clean 00:06/00:09).
+  delta:
+    - 'CRD overlay caveat RESOLVED — both files now have repo homes and
+      installed==repo bytes on all 4 CRD hosts. The 22xx note "still
+      uncommitted, no repo home" was stale: commits 520694dedd6
+      (crd-host-overlay.py) + 77c2da9220d (apply-script v2 + playbook
+      install task) landed on master 20:18-20:19 — after the 20:15
+      audit but the 22xx dispatch apparently checked before they were
+      fetchable.'
+    - 'crd-host-overlay.py: promote_then_declare -> declare_leaf.
+      Source ansible/files/crd/crd-host-overlay.py (sha256 0ce4e4220333)
+      == installed on mn01/tony-dell/tony-macbook/tony-omen (verified
+      00:1x); crd-host-wallpaper.yml gained an "Install host overlay
+      script" task (same hosts list: tony-dell:mn01:tony-omen:
+      tony-macbook). Live process still running on mn01 (pid 2999309,
+      since ~20:10). Proposed deploys entry: dest crd-host-overlay.py,
+      source ansible/files/crd/crd-host-overlay.py, hosts the 4 CRD
+      hosts, required false, deploy ansible:crd-host-wallpaper.yml,
+      class leaf, delivery [ansible]. Expect OK, not DRIFT-INFO.'
+    - 'crd-apply-wallpaper.sh: declare_leaf caveat resolved — repo file
+      is now the v2 rev (sha256 77953af3edf2, committed 77c2da9220d)
+      == installed on all 4 hosts. The earlier "expect intentional
+      DRIFT-INFO until v2 commits" no longer applies; entry verifies OK
+      on declaration.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'idc03 phone-watchdog.sh.bak-v310 strays steady at 3; con01
+      findings byte-identical to the 16:08 set (fp=9f6b961eaaa2eec7 —
+      the spec''s "latest fingerprint" is this same unchanged wave).'
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable for a third
+    consecutive wave; apply phase (OPS-3185) now has TWO clean CRD
+    deploys entries ready (crd-apply-wallpaper.sh + crd-host-overlay.py,
+    both byte-verified).
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge.
+    Follow-up routing: OPS-3185 apply pass should add both CRD entries
+    (comms posted there); all other verdicts unchanged.
+
+reaudit_delta_2026-12-24-02xx:
+  context: >-
+    Card re-spawned 02:06 (sixth dispatch, tony-dell) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~02:05 converge
+    wave ran on schedule: tony-dell local pass full cycle 02:08-02:09
+    (64 findings, fp=723d67caf6959a57 deduped — byte-identical to
+    22:06), idc02 02:07:06 (35), tony-macbook 02:07:48 (17), con01
+    02:07:06 (10). Spec's fp=9f6b961eaaa2eec7 remains the stale 16:08
+    con01 wave — con01's 10-name set is still byte-identical to it.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 02:09:21 (local pass), idc02
+    02:07:06, tony-macbook 02:07:48, con01 02:07:06 (all local converge
+    ticks). idc03/mn01/tony-omen skip local converge (no ansible — by
+    design) so the audit python block was re-run verbatim ~02:12 with a
+    freshly generated --audit-context (10 tools / 66 deploys / 5
+    external — manifest unchanged since 74f9eb02b30). chaba-phone via
+    the dell->phone key (:8022): ~/.local/bin EMPTY (0 entries).
+    CRD pair sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts — IDENTICAL to
+    the 00xx and 22xx passes (fourth consecutive stable wave). +0 new
+    names, +0 host-findings, +0 resolved, 0 unclassified, 0 UNJUDGED,
+    0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO anywhere; only
+    MISSING-INFOs are the by-design emergency-watchdog.py x7 +
+    staleness-sentinel.sh on omen).
+  delta:
+    - 'con01 now SELF-CONVERGES: ansible-playbook present in
+      ~/.local/bin and runner-tools-converge.timer ran a full local
+      pass 02:06-02:07 (check/apply/audit/re-audit, rc=0) — first local
+      audit JSON observed. Prior passes treated con01 as ansible-less
+      (verbatim re-run / dell relay); its 10 findings match the
+      classified set exactly, so coverage actually IMPROVED this wave.'
+    - 'CRD pair re-verified: crd-apply-wallpaper.sh 77953af3edf2 +
+      crd-host-overlay.py 0ce4e4220333 installed==repo on all 4 CRD
+      hosts (dell/mn01/macbook/omen) — declare_leaf verdicts hold; both
+      deploys entries will verify OK on the OPS-3185 apply pass.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'idc03 phone-watchdog.sh.bak-v310 strays steady at 3; chaba-phone
+      ~/.local/bin still empty; every other per-host set identical to
+      the classified wave.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass (chaba-phone:con01:idc02:
+    idc03:mn01:macbook:omen) FAILED AGAIN at apply 02:18:48 (rc=1,
+    service exit-code) after check passed 02:13:22 — this is the FIFTH
+    consecutive fleet-apply failure (job-runs.jsonl: 18:06, 20:07, 22:05,
+    00:08, 02:08 on 12-23/24 all rc=1; only the local self-pass
+    succeeds). Already tracked by card timer-alert-tony-dell-runner-
+    tools-converge (OPS-3180, backlog/high) — evidence comms posted
+    there. Consequence for THIS card: ansible-less hosts
+    (idc03/mn01/tony-omen) get no automated audit coverage on fleet
+    cycles; the verbatim re-runs above are the coverage. Apply-failure
+    root cause needs OPS-3180 — the apply transcript is deleted by the
+    script's EXIT trap, so the next investigator should re-run
+    deploy-runner-tools.yml --check fleet-wide or patch the trap to
+    preserve $WORK on failure.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable for a fourth
+    consecutive wave; apply phase (OPS-3185) remains unblocked with two
+    byte-verified CRD deploys entries ready.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    no verdict changes. Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-24-04xx:
+  context: >-
+    Card re-spawned 04:06 (seventh dispatch, mn01) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~04:05 converge
+    wave ran on schedule and its audit JSONs were fetched live at
+    04:17-04:19 before the next tick: tony-dell local pass 04:10:24
+    (64 findings, fp=723d67caf6959a57 deduped), idc02 04:07:52 (35),
+    tony-macbook 04:10:27 (17), con01 04:06:22 (10 — still
+    self-converging). Spec's fp=9f6b961eaaa2eec7 remains the stale
+    16:08 con01 wave — con01's 10-name set is still byte-identical.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 04:10:24, idc02 04:07:52,
+    tony-macbook 04:10:27, con01 04:06:22 (all local converge ticks,
+    fetched via ssh before overwrite). idc03/mn01/tony-omen skip local
+    converge (no ansible — by design) so the audit python block was
+    re-run verbatim ~04:18 with a freshly generated --audit-context
+    (10 tools / 66 deploys / 5 external — manifest unchanged since
+    74f9eb02b30). mn01 run locally; idc03/tony-omen via ssh with the
+    script+catalog staged in /tmp/rt-gaps-0417/. chaba-phone via the
+    dell->phone key (:8022): ~/.local/bin EMPTY (0 entries). CRD pair
+    sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts — IDENTICAL to
+    the 00xx/02xx/22xx passes (fifth consecutive stable wave). +0 new
+    names, +0 host-findings, +0 resolved, 0 unclassified, 0 UNJUDGED,
+    0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO anywhere; only
+    MISSING-INFOs are the by-design emergency-watchdog.py x7 +
+    staleness-sentinel.sh on omen).
+  delta:
+    - 'CRD pair re-verified: crd-apply-wallpaper.sh 77953af3edf2 +
+      crd-host-overlay.py 0ce4e4220333 installed==repo on all 4 CRD
+      hosts (mn01/tony-dell/macbook/tony-omen) — declare_leaf verdicts
+      hold; both deploys entries will verify OK on the OPS-3185 apply
+      pass.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'idc03 phone-watchdog.sh.bak-v310 strays steady at 3; con01
+      findings byte-identical; every other per-host set identical to
+      the classified wave — verified by name-set diff, not just
+      counts.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass FAILED AGAIN at apply
+    04:18:26 (rc=1, service exit-code) after fleet apply started
+    04:14:19 — SIXTH consecutive fleet-apply failure (job-runs:
+    18:06, 20:07, 22:05, 00:08, 02:08, 04:08 on 12-23/24). Local
+    self-pass on tony-dell still succeeds (check ~04:09, apply
+    04:10:01-12, audit 04:10:16, re-audit 04:10:21, JSON 04:10:24).
+    Fleet host list this cycle included mn01
+    (chaba-phone:con01:idc02:idc03:mn01:tony-macbook:tony-omen) — the
+    active-dispatch exclusion did not trigger. Already tracked by
+    timer-alert-tony-dell-runner-tools-converge (OPS-3180,
+    backlog/high) — 6th-failure evidence comms posted there.
+    Consequence unchanged: ansible-less hosts (idc03/mn01/tony-omen)
+    get no automated fleet audit coverage; verbatim re-runs are the
+    coverage.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable for a fifth
+    consecutive wave; apply phase (OPS-3185) remains unblocked with two
+    byte-verified CRD deploys entries ready.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    no verdict changes. Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-24-06xx:
+  context: >-
+    Card re-spawned 06:05 (eighth dispatch, tony-omen) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~06:05 converge
+    wave ran on schedule; audit JSONs fetched live 06:08-06:10 before
+    the next tick: tony-macbook 06:05:51 (17 findings), idc02 06:07:40
+    (35), con01 06:09:00 (10), tony-dell local pass 06:09:20 (64).
+    Spec's fp=9f6b961eaaa2eec7 is literally still current — con01's
+    06:08 re-audit reproduced that exact fingerprint (comment_deduped).
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 06:09:20, idc02 06:07:40,
+    tony-macbook 06:05:51, con01 06:09:00 (all local converge ticks,
+    fetched via ssh before overwrite). idc03/mn01/tony-omen skip local
+    converge (no ansible — by design) so the audit python block was
+    re-run verbatim ~06:09 with a freshly generated --audit-context
+    (10 tools / 66 deploys / 5 external — manifest unchanged since
+    74f9eb02b30). mn01 reached directly via tailscale IP
+    (tony@100.106.196.22 — the mn01.taila0626a.ts.net name fails host
+    key verification from tony-omen); idc03 direct; tony-omen run
+    locally. Audit script staged at /tmp/rt-gaps-0607/ on each host.
+    chaba-phone via the dell->phone key (:8022): ~/.local/bin EMPTY
+    (0 entries). CRD pair sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts — IDENTICAL to
+    the 00xx/02xx/04xx/22xx passes (sixth consecutive stable wave).
+    +0 new names, +0 host-findings, +0 resolved, 0 unclassified,
+    0 UNJUDGED, 0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO
+    anywhere; only MISSING-INFOs are the by-design
+    emergency-watchdog.py x7 + staleness-sentinel.sh on omen).
+    Per-host fingerprint dedupe confirms byte-identical findings:
+    con01 fp=9f6b961eaaa2eec7, idc02 fp=7695600580746dc8,
+    tony-macbook fp=7e8a4d6424e44c84, tony-dell fp=723d67caf6959a57 —
+    all comment_deduped:true.
+  delta:
+    - 'CRD pair re-verified: crd-apply-wallpaper.sh 77953af3edf2 +
+      crd-host-overlay.py 0ce4e4220333 installed==repo-verified values
+      on all 4 CRD hosts (mn01/tony-dell/macbook/tony-omen) —
+      declare_leaf verdicts hold; both deploys entries remain ready
+      for the OPS-3185 apply pass.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'idc03 phone-watchdog.sh.bak-v310 strays steady at 3; con01
+      findings byte-identical (same fp as the spec wave); every other
+      per-host set identical to the classified wave — verified by
+      name-set extraction, not just counts.'
+    - 'FLEET APPLY EXCLUSION OBSERVED: tony-dell 06:09 fleet pass
+      detected this dispatch running on tony-omen and excluded it
+      from apply ("active dispatch on tony-omen — excluding from
+      apply to avoid restarting runner-agent mid-task") — the
+      dispatch-safety guard worked as designed.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass FAILED AGAIN at apply
+    06:17:45 (rc=1, service exit-code) after apply started 06:13:09 —
+    SEVENTH consecutive fleet-apply failure (job-runs: 18:06, 20:07,
+    22:05, 00:08, 02:08, 04:09, 06:08 on 12-23/24; 16:09 also rc=1
+    makes 8 since the last rc=0 at 14:05). Local self-pass on
+    tony-dell still succeeds (check 06:08:48, audit JSON 06:09:20).
+    Fleet host list this cycle: chaba-phone:con01:idc02:idc03:mn01:
+    tony-macbook:tony-omen:!tony-omen — tony-omen excluded by the
+    active-dispatch guard (this session runs there). Already tracked
+    by timer-alert-tony-dell-runner-tools-converge (OPS-3180,
+    backlog/high) — 7th-failure evidence comms posted there.
+    Consequence unchanged: ansible-less hosts (idc03/mn01/tony-omen)
+    get no automated fleet audit coverage; verbatim re-runs are the
+    coverage.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable for a sixth
+    consecutive wave; apply phase (OPS-3185) remains unblocked with two
+    byte-verified CRD deploys entries ready.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    no verdict changes. Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-24-08xx:
+  context: >-
+    Card re-spawned 08:06 (ninth dispatch, mn01) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~08:05 converge
+    wave ran on schedule; audit JSONs fetched live 08:17-08:19 before
+    the next tick: tony-dell local pass 08:09:58 (64 findings,
+    fp=723d67caf6959a57 deduped), idc02 08:06:42 (35), tony-macbook
+    08:10:02 (17), con01 08:08:46 (10 — still self-converging). Spec's
+    fp=9f6b961eaaa2eec7 remains the stale 16:08 con01 wave — con01's
+    10-name set is still byte-identical to it.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 08:09:58, idc02 08:06:42,
+    tony-macbook 08:10:02, con01 08:08:46 (all local converge ticks,
+    fetched via ssh before overwrite; con01 via the tony-dell relay).
+    idc03/mn01/tony-omen skip local converge (no ansible — by design;
+    mn01's 08:07:47 timer run SKIPped rc=0) so the audit python block
+    was re-run verbatim ~08:18 with a freshly generated --audit-context
+    (10 tools / 66 deploys / 5 external — manifest unchanged since
+    74f9eb02b30). mn01 run locally; idc03/tony-omen via ssh with the
+    script+catalog staged in /tmp/rt-gaps-0817/. chaba-phone via the
+    dell->honor-phone key (:8022): ~/.local/bin EMPTY (0 entries).
+    CRD pair sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    153 unique names / 233 host-findings across 8 hosts — -3 vs the
+    00xx-06xx passes (156/236). +0 new names, -3 host-findings, all
+    resolutions: the three phone-watchdog.sh.bak-v310-* strays on
+    idc03 (085912/095332/095827, classified remove_candidates at first
+    pass) are GONE — someone completed the cleanup that was partial
+    at the 20xx pass (6->3 then, 3->0 now). 0 unclassified, 0 UNJUDGED,
+    0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO anywhere; only
+    MISSING-INFOs are the by-design emergency-watchdog.py x7 +
+    staleness-sentinel.sh on omen).
+  delta:
+    - 'phone-watchdog.sh.bak-v310 strays on idc03: 3 -> 0 — RESOLVED.
+      The remove_candidates verdict executed; the idc03 set is now
+      14 findings (was 17 at 04xx).'
+    - 'CRD pair re-verified: crd-apply-wallpaper.sh 77953af3edf2 +
+      crd-host-overlay.py 0ce4e4220333 installed==repo on all 4 CRD
+      hosts (mn01/tony-dell/macbook/tony-omen) — declare_leaf verdicts
+      hold; both deploys entries remain ready for the OPS-3185 apply
+      pass.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'Every other per-host set name-identical to the classified wave —
+      verified by name-set extraction/diff, not just counts: the four
+      JSON hosts match the 04xx wave exactly; tony-omen matches 06xx;
+      mn01 matches 04xx.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass FAILED AGAIN — 8th
+    consecutive rc=1 (job-runs: 16:09, 18:06, 20:07, 22:05, 00:08,
+    02:08, 04:09, 06:08, 08:09 on 12-23/24; last rc=0 was 14:05 on
+    12-23) — but with a NEW failure mode: fleet check mode started
+    08:10:21 and the --check itself FAILED 08:13:22 (rc=1); the
+    previous seven cycles passed check and failed at apply. The
+    fleet-check.txt transcript was again deleted by the script's EXIT
+    trap so the failing host/task is unknown; all 8 hosts ansible-ping
+    SUCCESS at ~08:2x, so it was transient or task-level, not
+    reachability. Local self-pass on tony-dell still succeeds (audit
+    JSON 08:09:58, fp deduped). mn01/idc03/tony-omen have no local
+    ansible so verbatim re-runs remain their only audit coverage.
+    Already tracked by timer-alert-tony-dell-runner-tools-converge
+    (OPS-3180, backlog) — 8th-failure evidence comms posted there.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. First non-stable wave since 20xx: the only delta
+    is cleanup of already-classified remove_candidates, so the
+    classification queue remains COMPLETE — apply phase (OPS-3185)
+    unblocked with two byte-verified CRD deploys entries ready.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    one resolved cluster (-3 idc03 .bak strays). Report-only: no
+    manifest or host mutations.
+
+reaudit_delta_2026-12-24-10xx:
+  context: >-
+    Card re-spawned 10:06 (tenth dispatch, idc02) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~10:0x converge
+    wave ran on schedule; audit JSONs fetched live 10:06-10:11 before
+    the next tick: tony-dell local pass 10:06:25 (64 findings,
+    fp=723d67caf6959a57 deduped), tony-macbook 10:06:38 (17), con01
+    10:10:15 (10 — self-converge rc=0, reproduced spec fp
+    9f6b961eaaa2eec7 exactly on both audit legs). idc02's own local
+    pass SKIPPED at 10:07:42 ("all targets busy — active dispatch on
+    idc02"), so its 08:06 JSON stood in for the wave header while a
+    verbatim re-run supplied the 10xx reading.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 10:06:25, tony-macbook
+    10:06:38, con01 10:10:15 (local converge ticks, fetched via ssh
+    before overwrite; con01 direct from idc02 — its sshd accepts the
+    idc02 key, the dell-relay note applies only to mn01/omen
+    sources). idc02/mn01/idc03/tony-omen covered by the audit python
+    block re-run verbatim ~10:08-10:10 with a freshly generated
+    --audit-context (10 tools / 66 deploys / 5 external — catalog.json
+    BYTE-IDENTICAL to the 08xx artifact, manifest unchanged since
+    74f9eb02b30). mn01/idc03/tony-omen still skip local converge
+    (encrypted host_vars, no vault password — converged by the
+    controller fleet pass only; tony-omen's timer rc=0 SKIP at
+    10:07:45). Audit script staged at /tmp/rt-gaps-1007/ on each host.
+    chaba-phone via the dell->honor-phone key (:8022, 100.92.65.6):
+    ~/.local/bin EMPTY (0 entries). CRD pair sha256 re-verified on
+    all 4 CRD hosts.
+  totals: >-
+    153 unique names / 233 host-findings across 8 hosts — IDENTICAL
+    to the 08xx pass (first stable wave at the post-cleanup baseline;
+    00xx-06xx held 156/236 until the idc03 .bak-stray removal).
+    +0 new names, +0 host-findings, +0 resolved, 0 unclassified,
+    0 UNJUDGED, 0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO
+    anywhere; only MISSING-INFOs are the by-design
+    emergency-watchdog.py x7 + staleness-sentinel.sh on omen).
+    Name-set diffs vs the saved 08xx artifacts are EMPTY on every
+    host — verified by extraction/diff, not just counts: verbatim
+    hosts diffed against mn01:/tmp/rt-gaps-0817/out-*.txt; JSON hosts
+    against the 08xx saved audit JSONs. Per-host fingerprint dedupe
+    confirms byte-identical findings on self-converging hosts:
+    tony-dell fp=723d67caf6959a57, con01 fp=9f6b961eaaa2eec7 — both
+    comment_deduped:true.
+  delta:
+    - 'CRD pair sha MOVED fleet-wide, verdicts unchanged:
+      crd-apply-wallpaper.sh installed+repo now c855db6c736b on all 4
+      CRD hosts (mn01/tony-dell/macbook/tony-omen) — was
+      77953af3edf2 at 08xx. Repo side advanced via commits
+      1f19b0e9698 (session-file shape + disable GL compositing) and
+      3aa490b100b (USER-unbound abort fix under set -u); installed
+      bytes track repo exactly, so declare_leaf holds and the
+      pending deploys-registry entry will pin the new rev when
+      OPS-3185 applies. crd-host-overlay.py unchanged
+      (0ce4e4220333 everywhere).'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO present on all 7 POSIX
+      hosts — by-design digest-only absence, no_action verdict
+      holds.'
+    - 'chaba-phone ~/.local/bin still EMPTY (0 entries) — zero
+      findings possible, unchanged.'
+  infra_note: >-
+    tony-dell runner-tools-converge 10xx fleet pass FAILED AGAIN —
+    NINTH consecutive failure, NEW MODE: the apply leg (started
+    10:13:27, deploy-runner-tools.yml --limit all-7-remote) was still
+    running when systemd killed the unit at the 15-min TimeoutStartSec
+    (10:20:45, SIGTERM, service_result=timeout, job-run rc=null) —
+    previous eight cycles died rc=1 exit-code in ~9-10 min during
+    apply. Last observed activity: ansible ssh-mux connecting to
+    con01 (100.72.146.39) with a second playbook process retrying —
+    the apply appears to hang on con01 specifically (newly
+    self-converging host; its runner-agent restart or a slow task may
+    be the stall). Local self-pass on tony-dell still succeeds (audit
+    JSON 10:06:25, fp=723d67caf6959a57 deduped). Tracked by
+    timer-alert-tony-dell-runner-tools-converge (OPS-3180,
+    backlog/high) — timeout-mode evidence comms posted there.
+    mn01/idc03/tony-omen have no local ansible so verbatim re-runs
+    remain their only audit coverage; idc02's local pass skipped on
+    the active-dispatch guard (this session) — verbatim re-run
+    covered it.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable at the
+    post-cleanup baseline (153 names / 233 host-findings); apply
+    phase (OPS-3185) remains unblocked with the CRD deploys entries
+    ready (now pinning the c855db6c736b apply-script rev).
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    no verdict changes; one fleet-wide sha rotation on
+    crd-apply-wallpaper.sh tracked (installed==repo, declare_leaf
+    holds). Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-24-12xx:
+  context: >-
+    Card re-spawned 12:07 (twelfth dispatch, idc02) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments introducing a new fingerprint since
+    22:10 on 12-23. The ~12:0x converge wave ran on schedule; audit
+    JSONs fetched live 12:10-12:12 before the next tick: tony-dell
+    local pass 12:07:31 (64 findings, fp=723d67caf6959a57 deduped),
+    tony-macbook 12:08:21 (17), con01 12:08:51 (10 — self-converge
+    rc=0 12:09:03, reproduced spec fp 9f6b961eaaa2eec7 exactly on
+    both audit legs, comment_deduped). idc02's own local pass RAN
+    this wave (unlike the 10xx active-dispatch skip): rc=0 12:10:19,
+    audit JSON 12:10:15 (35 findings), and it posted its stable
+    fp=7695600580746dc8 findings comment at 12:10 — same fingerprint
+    as the original 12-23 16:09 wave, not a new wave.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 12:07:31, tony-macbook
+    12:08:21, con01 12:08:51, idc02 12:10:15 (all local converge
+    ticks, fetched via ssh/cat before overwrite). mn01/idc03/
+    tony-omen covered by the audit python block re-run verbatim
+    ~12:11-12:12 with the 10xx catalog (BYTE-IDENTICAL regeneration
+    — manifest unchanged since 74f9eb02b30; 10 tools / 66 deploys /
+    5 external) staged at /tmp/rt-gaps-1007/ on each host (mn01 keeps
+    prior-wave artifacts). chaba-phone via the dell->honor-phone key
+    (:8022, 100.92.65.6): ~/.local/bin EMPTY (0 entries). CRD pair
+    sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    153 unique names / 233 host-findings across 8 hosts — IDENTICAL
+    to the 10xx and 08xx passes (stable at the post-cleanup
+    baseline). +0 new names, +0 host-findings, +0 resolved, 0
+    unclassified, 0 UNJUDGED, 0 actionable — token histogram across
+    all fresh audits is exactly 225 UNCATALOGED + 8 MISSING-INFO
+    (emergency-watchdog.py x7 + staleness-sentinel.sh on omen);
+    zero DRIFT / MISSING-DEST / DRIFT-INFO / UNJUDGED. Name-set diffs
+    vs the saved 10xx artifacts are EMPTY on every host — verified
+    by per-name extraction/diff, not just counts: verbatim hosts
+    diffed against /tmp/rt-gaps-1007/out-*.txt; JSON hosts against
+    the 10xx saved audit JSONs plus idc02's fresh local JSON.
+    Per-host sets: tony-dell 64, tony-omen 85, idc02 35, tony-macbook
+    17, idc03 14, con01 10, mn01 8 — all name-identical to 10xx.
+    All 153 unique names re-verified present verbatim in this
+    document's verdict table.
+  delta:
+    - 'CRD pair sha UNCHANGED fleet-wide: crd-apply-wallpaper.sh
+      c855db6c736b + crd-host-overlay.py 0ce4e4220333 on all 4 CRD
+      hosts (mn01/tony-dell/macbook/tony-omen) — the 10xx rotation
+      held, installed==repo, declare_leaf verdict stands.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO present on all 7 POSIX
+      hosts — by-design digest-only absence, no_action verdict
+      holds.'
+    - 'chaba-phone ~/.local/bin still EMPTY (0 entries) — zero
+      findings possible, unchanged.'
+    - 'idc02 local converge ran clean this wave (rc=0) and posted
+      its stable fp=7695600580746dc8 findings — first local-pass
+      coverage since the 08xx wave (10xx skipped on the
+      active-dispatch guard).'
+  infra_note: >-
+    tony-dell runner-tools-converge 12xx fleet pass FAILED AGAIN —
+    TENTH consecutive failure, back to exit-code mode: apply leg
+    (deploy-runner-tools.yml over all 7 remote hosts) ran
+    12:11:25->12:15:38 (~4min) then rc=1 — faster than the 9th
+    wave's 15-min TimeoutStartSec hang on con01, matching the
+    ~4-10min exit-code mode of failures 1-8. fleet-apply.txt under
+    /tmp/runner-converge-3971624/ was already cleaned before
+    capture, so the failing host/task is not recoverable from this
+    dispatch; job-runs.jsonl records only rc=1/service_result=
+    exit-code. Local self-pass on tony-dell succeeded (audit JSON
+    12:07:31, fp=723d67caf6959a57 deduped). mn01/idc03/tony-omen
+    have no local ansible so verbatim re-runs remain their only
+    audit coverage while fleet apply keeps failing before the
+    audit leg. Evidence comms posted on
+    timer-alert-tony-dell-runner-tools-converge (OPS-3180,
+    backlog/high).
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable at the
+    post-cleanup baseline (153 names / 233 host-findings) for a
+    third consecutive wave; apply phase (OPS-3185) remains
+    unblocked.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    no verdict changes, zero deltas vs 10xx. Report-only: no
+    manifest or host mutations.
+
+reaudit_delta_2026-12-24-14xx:
+  context: >-
+    Card re-spawned 14:07 (thirteenth dispatch, idc02) — again a
+    MANUAL re-spawn from the report page, not a new fingerprint
+    wave: no catalog-gap fp= comments introducing a new fingerprint
+    since 22:10 on 12-23. The ~14:0x converge wave ran on schedule;
+    audit JSONs fetched live 14:07-14:11 before the next tick:
+    tony-dell local pass 14:07:12 (64 findings,
+    fp=723d67caf6959a57 deduped), tony-macbook 14:09:48 (17),
+    con01 14:08:30 (10 — self-converge rc=0 14:08:43, reproduced
+    spec fp 9f6b961eaaa2eec7 exactly, comment_deduped). idc02's own
+    local pass ran clean again (rc=0 14:11:16, audit JSON
+    14:11:13, 35 findings) — second consecutive wave with local
+    coverage.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 14:07:12, tony-macbook
+    14:09:48, con01 14:08:30, idc02 14:11:13 (all local converge
+    ticks, fetched via ssh/cat before overwrite). mn01/idc03/
+    tony-omen covered by the audit python block re-run verbatim
+    ~14:11-14:12 with the NEW catalog staged at
+    /tmp/rt-gaps-1408/ on each host — FIRST catalog change since
+    74f9eb02b30: dispatch_repos pin rotated 338c529a3cc2 ->
+    56879b695e72 (source edit 152b4ea3c2a 13:25 + manifest bump
+    same-commit per the runner-tooling contract). Regenerated
+    --audit-context otherwise identical: 10 tools / 66 deploys /
+    5 external. Installed dispatch_repos.py sha256-verified
+    == new pin on ALL 7 POSIX hosts directly (repo-sync delivered
+    before the audit wave) — verbatim outputs show OK
+    pin=56879b695e72 inst=56879b695e72 on mn01/idc03/tony-omen.
+    chaba-phone via the dell->honor-phone key (:8022,
+    100.92.65.6): ~/.local/bin EMPTY (0 entries). CRD pair
+    sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    153 unique names / 233 host-findings across 8 hosts —
+    IDENTICAL to the 12xx/10xx/08xx passes (stable at the
+    post-cleanup baseline, fourth consecutive wave). +0 new
+    names, +0 host-findings, +0 resolved, 0 unclassified,
+    0 UNJUDGED, 0 actionable — token histogram across all fresh
+    audits is exactly 225 UNCATALOGED + 8 MISSING-INFO
+    (emergency-watchdog.py x7 + staleness-sentinel.sh on omen);
+    zero DRIFT / MISSING-DEST / DRIFT-INFO / UNJUDGED. Name-set
+    diffs vs the saved 12xx artifacts are EMPTY on every host —
+    verified by per-name extraction/diff, not just counts: the
+    ONLY line differing in the verbatim re-runs is the
+    dispatch_repos pin rotation itself (OK->OK); JSON hosts
+    diffed against the 12xx saved audit JSONs plus idc02's
+    fresh local JSON. Per-host sets: tony-dell 64, tony-omen 85,
+    idc02 35, tony-macbook 17, idc03 14, con01 10, mn01 8 —
+    all name-identical to 12xx. All 153 unique names
+    re-verified present verbatim in this document's verdict
+    table.
+  delta:
+    - 'dispatch_repos pin rotation absorbed cleanly: the only
+      catalog change this wave (152b4ea3c2a outcome_spec_coverage
+      fix) reached all 7 POSIX hosts via repo-sync BEFORE the
+      14xx audits — installed==pin 56879b695e72 everywhere,
+      zero DRIFT findings. Contract (edit source + bump sha256
+      same commit) held.'
+    - 'CRD pair sha UNCHANGED fleet-wide: crd-apply-wallpaper.sh
+      c855db6c736b + crd-host-overlay.py 0ce4e4220333 on all 4
+      CRD hosts (mn01/tony-dell/macbook/tony-omen) — declare_leaf
+      verdict stands.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO present on all 7 POSIX
+      hosts — by-design digest-only absence, no_action verdict
+      holds.'
+    - 'chaba-phone ~/.local/bin still EMPTY (0 entries) — zero
+      findings possible, unchanged.'
+    - 'idc02 local converge ran clean again (rc=0 14:11:16) —
+      second consecutive wave with local-pass coverage.'
+  infra_note: >-
+    tony-dell runner-tools-converge 14xx fleet pass FAILED AGAIN —
+    ELEVENTH consecutive failure, exit-code mode: apply leg
+    (deploy-runner-tools.yml over all 7 remote hosts) ran
+    14:12:07->14:18:19 (~6min12s) then rc=1 at 14:18:19 —
+    matching the ~4-10min exit-code mode of failures 1-8 and 10,
+    NOT the 9th wave's 15-min TimeoutStartSec hang. fleet-apply.txt
+    under /tmp/runner-converge-138695/ was already cleaned before
+    capture, so the failing host/task is not recoverable from this
+    dispatch; journal timestamps are the only surviving evidence.
+    Local legs all clean (dell audit JSON 14:07:12,
+    fp=723d67caf6959a57 deduped). The failure is unrelated to this
+    wave's catalog change — all 7 POSIX hosts already carried
+    installed==pin 56879b695e72 via repo-sync before the apply leg
+    ran. mn01/idc03/tony-omen have no local ansible so verbatim
+    re-runs remain their only audit coverage while fleet apply
+    keeps failing before the audit leg. Evidence comms posted on
+    timer-alert-tony-dell-runner-tools-converge (OPS-3180,
+    backlog/high).
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a
+    verdict in this document. The classification queue is stable
+    at the post-cleanup baseline (153 names / 233 host-findings)
+    for a fourth consecutive wave; apply phase (OPS-3185)
+    remains unblocked.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to
+    judge, no verdict changes, zero deltas vs 12xx beyond the
+    cleanly-absorbed dispatch_repos pin rotation. Report-only:
+    no manifest or host mutations.

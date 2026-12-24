@@ -1,0 +1,137 @@
+id: ssot-jobs-yml-register-ada-memory-digest-e5873b
+title: 'ssot.jobs.yml: register ada-memory-digest + ada-memory-search-ledger timers (ADA-3052)'
+column: backlog
+updated: 2026-12-24 17:12
+brief: Codify the two ADA-3052 memory timers (digest + ledger rollup) in ssot.jobs.yml; hand units already live
+  on idc03, rendered units supersede on converge.
+priority: medium
+tags:
+- ada-3052
+- ssot-jobs
+- memory-context-loop
+spec: "Register the two ADA-3052 memory-context-loop jobs in docs/ssot/infrastructure/ssot.jobs.yml, render systemd/generated/idc03/
+  units, and install on idc03.\n\nContext: ada-voice commit 36a07ac (merged to origin/main 2026-12-24) added scripts/ada/memory_digest.py
+  (per-instance digest -> ops-plane ada-ha-recall-summary-<instance>/memory-digest, plus --promote bounded auto-prime).
+  scripts/ada/memory_search_ledger_report.py already existed. Hand-installed user units are ALREADY live on idc03:~/.config/systemd/user/
+  — ada-memory-search-ledger.timer enabled + first manual run rc=0 on 2026-12-24 (CMS publish ok -> report/memory-search-ledger);
+  ada-memory-digest.{service,timer} installed but timer DISABLED until the ada-voice deploy lands the script on
+  idc03. This card codifies both jobs in the manifest so jobs-render-drift stays green and jobs-units-converge owns
+  the units going forward (rendered units supersede the hand-installed pair — same unit names).\n\nAdd these two
+  entries to the jobs: list in docs/ssot/infrastructure/ssot.jobs.yml (schema per existing entries; emit_run:true
+  is REQUIRED for dispatch:systemd):\n\n- id: ada-memory-digest\n  name: Ada per-instance memory digest -> ops-plane
+  memory-digest docs (+ bounded auto-prime)\n  host: idc03\n  dispatch: systemd\n  emit_run: true\n  on_calendar:
+  '*-*-* 05:50:00'\n  persistent: true\n  timeout: 15m\n  cwd: '%h/CascadeProjects/ada-voice'\n  condition_path:
+  '%h/CascadeProjects/ada-voice/scripts/ada/memory_digest.py'\n  exec: /usr/bin/env bash -lc 'PY=.venv/bin/python;
+  [ -x \"$PY\" ] || PY=python3; exec \"$PY\" scripts/ada/memory_digest.py --all --promote --apply'\n  note: 'ADA-3052
+  arm2+arm3 (card ada-memory-context-loop). condition_path skips runs until the ada-voice deploy lands the script
+  — enabling the timer before deploy is safe (skipped, not failed).'\n\n- id: ada-memory-search-ledger\n  name:
+  Ada memory-search ledger weekly rollup -> CMS report/memory-search-ledger\n  host: idc03\n  dispatch: systemd\n
+  \ emit_run: true\n  on_calendar: 'Mon *-*-* 06:10:00'\n  persistent: true\n  timeout: 5m\n  cwd: '%h/CascadeProjects/ada-voice'\n
+  \ condition_path: '%h/CascadeProjects/ada-voice/scripts/ada/memory_search_ledger_report.py'\n  exec: /usr/bin/env
+  bash -lc 'PY=.venv/bin/python; [ -x \"$PY\" ] || PY=python3; exec \"$PY\" scripts/ada/memory_search_ledger_report.py
+  --days 7'\n  note: 'ADA-3052 arm6 (card ada-memory-context-loop). Hand-installed pair already live on idc03 since
+  2026-12-24 (enabled, first run rc=0); rendered unit supersede on converge.'\n\nThen: python3 scripts/render-jobs.py
+  --check (validate), python3 scripts/render-jobs.py --host idc03 (regenerate systemd/generated/idc03/), commit
+  ssot.jobs.yml + generated units, and install on idc03 — prefer ansible/playbooks/jobs-units-converge.yml (jobs_units
+  group, jobs_units_apply=true) per render-jobs.py docs; render-jobs.py --host idc03 --install --ids ada-memory-digest,ada-memory-search-ledger
+  is the deprecated fallback and must run ON idc03. After converge, ada-memory-digest.timer may be enabled immediately
+  — condition_path makes pre-deploy runs skip cleanly.\n\nDONE WHEN: entries merged to chaba master; systemd/generated/idc03/{ada-memory-digest,ada-memory-search-ledger}.{service,timer}
+  committed; scripts/ops/jobs-render-drift.py clean for idc03; both timers active on idc03 (digest skipped-runs
+  pre-deploy are expected, not failures)."
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798101393
+  target_host: idc03
+  lane: devin
+  lane_source: fallback
+ref: ADA-3215
+comms:
+- at: 2026-12-24 15:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'spec-refs: 3 refs — 1 ok, 0 stale, 2 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cascadeproject, hand, venv)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/idle shares install,
+    manifest, regenerate, rendered, schema)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-context-loop'' (review/done shares context, prime, recall,
+    rollup)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    exec, master, origin)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares env, existed, merged)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares manifest, skipped)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    validate)'
+- at: 2026-12-24 15:08
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-24, ansible=ansible/playbooks/jobs-units-converge.yml by devin: fix
+    OPS-3150 ansible disposition + stamp verified refs'
+- at: 2026-12-24 15:36
+  from: chaba
+  text: spec host pin — target_host=idc03
+- at: 2026-12-24 15:36
+  from: chaba
+  text: classified as devin (fallback conf 0.22)
+- at: 2026-12-24 15:36
+  from: devin
+  text: queued for processing
+- at: 2026-12-24 15:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.33 > 0.7)'
+- at: 2026-12-24 15:40
+  from: devin
+  text: queued via /action do=queue by dispatch 20261224-153134 (OPS-3218 gen=3) — card was specced+spec_verified+ansible-stamped
+    but never auto-armed to queued; this manifest registration is the last uncovered piece of the ada-memory-context-loop
+    spec-gap chain (OPS-3218 R4). Rollup timer itself already live on idc03 (hand units, next Mon 06:10, CMS page
+    report/memory-search-ledger verified fresh 2026-12-24); rendered units will supersede on converge.
+- at: 2026-12-24 16:48
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 17:11
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:12
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+spec_verified: '2026-12-24'
+ansible: ansible/playbooks/jobs-units-converge.yml
+claim: {}

@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ansible-repo-sync-tooling
 title: Timer ansible-repo-sync-tooling on idc02 failing
 column: backlog
-updated: 2026-12-23 07:01
+updated: 2026-12-24 09:22
 priority: high
 tags:
 - timer-alert
@@ -66,6 +66,85 @@ comms:
 - at: 2026-12-23 07:01
   from: tony
   text: moved done -> backlog
+- at: 2026-12-23 14:04
+  from: devin
+  text: 'ROOT CAUSE FOUND + FIX VERIFIED (2026-12-23).
+
+
+    Failure: ansible-playbook playbooks/repo-sync-recover.yml exits 4 at task-load — ''[ERROR]: failed at splitting
+    arguments, either an unbalanced jinja2 block or quotes'' at the ''Recover eligible checkout'' shell task (line
+    ~430). Reproduced locally with --syntax-check on the canonical checkout.
+
+
+    Cause: merge cfee02a8f10 (12-13 Devin checkpoint, OPS-2329 rescue-exclude feature) vs the 12-15 preserve-paths
+    implementation (7f1a2daf/15ebe09d). The 12-22 mer'
+- at: 2026-12-23 14:04
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-23 14:04
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 lane_pool=con01/idc02 executor=opencode)
+- at: 2026-12-23 14:04
+  from: tony
+  text: queued for processing
+- at: 2026-12-23 14:04
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.03 > 1.5)'
+- at: 2026-12-23 14:04
+  from: kk-mac
+  text: claimed
+- at: 2026-12-23 14:04
+  from: kk-mac
+  text: 'finished (failed): start failed: opencode executor: list indices must be integers or slices, not str —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-23 14:04
+  from: chaba
+  text: 'kk-mac retry backoff: fail 1/3 — next claim not before 12-23 14:34'
+- at: 2026-12-23 14:05
+  from: con01
+  text: claimed
+- at: 2026-12-23 14:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.14 > 0.8)'
+- at: 2026-12-23 14:05
+  from: chaba
+  text: started devin-task-timer-alert-idc02-ansible-repo-sync-tooling-179800950 on con01 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-23 14:07
+  from: con01
+  text: 'finished (ok): exit=0 er-alert-idc02-ansible-repo-sync-tooling-179800950.service - runner timer-alert-idc02-ansible-repo-sync-tooling
+    s'
+- at: 2026-12-23 14:07
+  from: chaba
+  text: 'staged profile closeout held: metric differs from the frozen executor identity'
+- at: 2026-12-23 14:17
+  from: chaba
+  text: 'merge-sweep: dispatch/timer-alert-idc02-ansible-repo-sync-tooling-179800950 already in origin/master but
+    verified withheld — opencode:profile-run session — artifact verdict not landed yet (profile-verified.json/artifact_landed
+    incomplete); the runner closeout owns this card''s verified stamp; unit: exit_code=0'
+- at: 2026-12-23 14:17
+  from: local
+  text: 'pub alert: card unverified: timer-alert-idc02-ansible-repo-sync-tooling on idc03 — verified withheld —
+    opencode:profile-run session — artifact verdict not landed yet (profile-verified.json/artifact_lande — verified
+    withheld — opencode:profile-run session — artifact verdict not landed yet (profile-verified.json/artifact_landed
+    incomplete); the runner closeout owns  [evt-a1c94dd35056ca42]'
+- at: 2026-12-23 20:08
+  from: devin
+  text: 'FIXED 2026-12-23: chicken-and-egg — idc02 checkout 75 commits behind, stale playbook crashes on ${# jinja
+    parse so the sync job could never pull its own fix (8dc0fbe already upstream). Manual git-safe-pull landed 1bc844c;
+    dirty audit-container-env.yml rescued.'
+- at: 2026-12-24 09:16
+  from: chaba
+  text: 'merge-sweep: dispatch/timer-alert-idc02-ansible-repo-sync-tooling-179800950 already in origin/master —
+    marked verified (exit_code=0; 18565 file(s) changed vs base) — auto-closed'
+- at: 2026-12-24 09:16
+  from: local
+  text: 'pub milestone: card verified: timer-alert-idc02-ansible-repo-sync-tooling on idc03 — dispatch/timer-alert-idc02-ansible-repo-sync-tooling-179800950
+    already in origin/master — verified — auto-closed — dispatch/timer-alert-idc02-ansible-repo-sync-tooling-179800950
+    already in origin/master — verified — auto-closed [evt-01ae5f9ee058cbae]'
+- at: 2026-12-24 09:22
+  from: tony
+  text: moved done -> backlog
 spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host `idc02` which exited with an error
   code on 2026-12-10 at 06:54. The runner must inspect the systemd user journal on `idc02` using `journalctl --user
   -u ansible-repo-sync-tooling.service` and consult the CMS `timer-timeline-idc02` for context. The target host
@@ -74,3 +153,61 @@ spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host
   tooling issue.
 action:
   status: done
+  type: dispatch
+  queued_at: 1798009498
+  lane: free_lane
+  lane_source: timer-alert
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/timer-alert-idc02-ansible-repo-sync-tooling.json
+  lane_envelope:
+    id: timer-alert-idc02-ansible-repo-sync-tooling
+    card: timer-alert-idc02-ansible-repo-sync-tooling
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/timer-alert-idc02-ansible-repo-sync-tooling.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 er-alert-idc02-ansible-repo-sync-tooling-179800950.service - runner timer-alert-idc02-ansible-repo-sync-tooling
+    staged read-only profile. | devin-task-timer-alert-idc02-ansible-repo-sync-tooling-179800950.service: Consumed
+    35.528s CPU time.'
+  last_failure: 'start failed: opencode executor: list indices must be integers or slices, not str'
+  runner: con01
+  task_id: timer-alert-idc02-ansible-repo-sync-tooling-179800950
+  verified: true
+  sweep:
+    verify_hold: 2026-12-23 14:17
+claim:
+  since: 2026-12-23 14:05
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-24 09:16
+  note: verified — exit_code=0; 18565 file(s) changed vs base

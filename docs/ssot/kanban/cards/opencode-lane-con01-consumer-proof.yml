@@ -1,11 +1,11 @@
 id: opencode-lane-con01-consumer-proof
 title: con01 free_lane consumer proof — read-only host health report
-column: review
-updated: 2026-12-23 07:30
+column: done
+updated: 2026-12-24 16:31
 brief: 'Queued free_lane card pinned to con01: once the con01 opencode lane reaches S3 this claims through the normal
   runner path and lands a verified ops-readonly artifact — the consumer proof and second serving host for opencode-lane-enable-opencode-lanes-1-on-16be2f.'
 priority: low
-spec_verified: '2026-12-22'
+spec_verified: '2026-12-24'
 tags:
 - opencode
 - lane
@@ -23,7 +23,7 @@ action:
   lane: free_lane
   llm_key_alias: chaba
   status: done
-  queued_at: 1797984587
+  queued_at: 1798100581
   executor: opencode
   task_class: report
   artifact: evals/opencode-lane/out/opencode-lane-con01-consumer-proof.json
@@ -60,20 +60,21 @@ action:
       stale_s: 300
     timeout_s: 420
   lane_stall:
-    qts: 1797943645
+    qts: 1798100581
     parked: true
-    at: 1797945445
-  attempts: 1
+    at: 1798102431
+  attempts: 2
   last_failure: 'start failed: stage-aware profile controller requires opencode on PATH'
-  runner: con01
-  task_id: opencode-lane-con01-consumer-proof-1797984846
-  result: 'exit=0 Started devin-task-opencode-lane-con01-consumer-proof-1797984846.service - runner opencode-lane-con01-consumer-proof
-    staged read-only profile. | devin-task-opencode-lane-con01-consumer-proof-1797984846.service: Consumed 28.757s
+  result: 'exit=0 Started devin-task-opencode-lane-con01-consumer-proof-1798104070.service - runner opencode-lane-con01-consumer-proof
+    staged read-only profile. | devin-task-opencode-lane-con01-consumer-proof-1798104070.service: Consumed 23.618s
     CPU time.'
-  verified: false
   sweep:
     fetch_failed: 2026-12-23 07:29
     verify_hold: 2026-12-23 07:30
+    conflict_sig: 99d471ad1da2|docs/ssot/jobs/infrastructure/2026-12-22-log-shipper-lifecycle-selfmatch.yml, scripts/ada/log-shipper.py
+  runner: con01
+  task_id: opencode-lane-con01-consumer-proof-1798104070
+  verified: true
 comms:
 - at: 2026-12-22 19:47
   from: chaba
@@ -195,7 +196,127 @@ comms:
     session — artifact verdict not landed yet (profile-verified.json/artifact_lande — verified withheld — opencode:profile-run
     session — artifact verdict not landed yet (profile-verified.json/artifact_landed incomplete); the runner closeout
     owns  [evt-1fb8ce15aa9aadba]'
+- at: 2026-12-24 14:16
+  from: chaba
+  text: 'merge-sweep: dispatch/opencode-lane-con01-consumer-proof-1797984846 conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-12-22-log-shipper-lifecycle-selfmatch.yml,
+    scripts/ada/log-shipper.py — merge aborted, card stays for human resolution'
+- at: 2026-12-24 14:16
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/opencode-lane-con01-consumer-proof-1797984846:
+    2 commit(s) conflict with origin/master i'
+- at: 2026-12-24 15:22
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-24 15:22
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-24 15:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-24 15:23
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 15:23
+  from: chaba
+  text: 'idc03 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 15:23
+  from: chaba
+  text: 'tony-dell notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 15:23
+  from: chaba
+  text: 'tony-macbook notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 15:24
+  from: chaba
+  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 15:25
+  from: chaba
+  text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
+    disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set ansible:
+    <playbook path> or `na: <reason>`'
+- at: 2026-12-24 15:26
+  from: chaba
+  text: 'con01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 15:26
+  from: chaba
+  text: 'idc02 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'lane stall: envelope opencode-lane-con01-consumer-proof unserved — queued >30m targeting con01 executor=opencode'
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'lane stall: model=litellm/gemini-3.5-flash-lite is opencode-namespace evidence — parked for triage (/action
+    do=retry re-arms; /card-set re-routes)'
+- at: 2026-12-24 16:19
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-24 16:20
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-24, ansible=na: read-only lane consumer proof; no host configuration
+    by devin: 2026-12-24 hygiene sweep: current-queue ansible-first triage'
+- at: 2026-12-24 16:21
+  from: con01
+  text: claimed
+- at: 2026-12-24 16:21
+  from: chaba
+  text: started devin-task-opencode-lane-con01-consumer-proof-1798104070 on con01 (dispatch executor=opencode profile=ops-readonly
+    model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-24 16:22
+  from: con01
+  text: 'finished (ok): exit=0 Started devin-task-opencode-lane-con01-consumer-proof-1798104070.service - runner
+    opencode-lane-con01-consumer-pr'
+- at: 2026-12-24 16:22
+  from: chaba
+  text: 'staged profile closeout held: metric differs from the frozen executor identity'
+- at: 2026-12-24 16:31
+  from: chaba
+  text: 'merge-sweep: dispatch/opencode-lane-con01-consumer-proof-1798104070 already in origin/master — marked verified
+    (exit_code=0; 3 file(s) changed vs base) — auto-closed'
+- at: 2026-12-24 16:31
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-con01-consumer-proof on idc03 — dispatch/opencode-lane-con01-consumer-proof-1798104070
+    already in origin/master — verified — auto-closed — dispatch/opencode-lane-con01-consumer-proof-1798104070 already
+    in origin/master — verified — auto-closed [evt-254771a4b14f5c30]'
 ref: OPS-3061
 claim:
-  since: 2026-12-23 07:14
+  since: 2026-12-24 16:21
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/opencode-lane-con01-consumer-proof-1797984846: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-12-22-log-shipper-lifecycle-selfmatch.yml,
+    scripts/ada/log-shipper.py. Merge con01:/home/tony/CascadeProjects/dispatch-wt-opencode-lane-con01-consumer-proof-1797984846
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-24 14:16
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-24 queue (already queued)
+ansible: 'na: read-only lane consumer proof; no host configuration'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-24 16:31
+  note: verified — exit_code=0; 3 file(s) changed vs base

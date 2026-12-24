@@ -1,0 +1,253 @@
+---
+# phone-watchdog-deploy.yml — governed deployment of the idc03 phone watchdog.
+#
+# Card: phone-watchdog-ansible-deploy-automation (OPS-3067), created after
+# the OPS-3050/v3.10 deployment showed production deploys still depended on
+# manual copy/restart. This playbook makes only that narrow path repeatable:
+#
+#   scripts/host/idc03/phone-watchdog.sh  ->  ~/.local/bin/phone-watchdog.sh
+#
+# Probe-only by default. Apply requires all of:
+#   -e phone_watchdog_deploy_apply=true -e card_id=<card> --limit idc03
+#
+# The copy module's backup:true creates a timestamped sibling backup only
+# when content changes. Rollback: restore the reported backup_file over
+# ~/.local/bin/phone-watchdog.sh and restart phone-watchdog.service (or use
+# playbooks/unit-lifecycle.yml for the restart half). This playbook does not
+# change watchdog poke/thaw/foreground policy; it only deploys the committed
+# script exactly as written.
+#
+# Usage (from ansible/, controller = tony-dell):
+#   scripts/ansible-run.sh playbooks/phone-watchdog-deploy.yml --limit idc03
+#   scripts/ansible-run.sh playbooks/phone-watchdog-deploy.yml --check --diff \
+#     --limit idc03 -e phone_watchdog_deploy_apply=true \
+#     -e card_id=phone-watchdog-ansible-deploy-automation
+#   scripts/ansible-run.sh playbooks/phone-watchdog-deploy.yml --limit idc03 \
+#     -e phone_watchdog_deploy_apply=true \
+#     -e card_id=phone-watchdog-ansible-deploy-automation
+
+- name: Govern phone-watchdog deployment on idc03
+  hosts: idc03
+  gather_facts: true
+  become: false
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    phone_watchdog_deploy_apply: false
+    pw_src: "{{ playbook_dir }}/../../scripts/host/idc03/phone-watchdog.sh"
+    pw_home: "/home/{{ ansible_user }}"
+    pw_dest: "/home/{{ ansible_user }}/.local/bin/phone-watchdog.sh"
+    pw_service: phone-watchdog.service
+    pw_state_file: "/home/{{ ansible_user }}/.local/state/phone-watchdog-status.json"
+    pw_log_file: "/home/{{ ansible_user }}/.local/state/phone-watchdog.log"
+    pw_phone_tailnet: 100.92.65.6
+
+  tasks:
+    - name: Stat committed watchdog source on the controller
+      ansible.builtin.stat:
+        path: "{{ pw_src }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: pw_source_stat
+      delegate_to: localhost
+
+    - name: Validate committed watchdog shell syntax on the controller
+      ansible.builtin.command: bash -n {{ pw_src }}
+      changed_when: false
+      delegate_to: localhost
+
+    - name: Resolve remote uid for user-bus commands
+      ansible.builtin.command: id -u
+      register: pw_remote_uid
+      changed_when: false
+      check_mode: false
+
+    - name: Probe installed watchdog file
+      ansible.builtin.stat:
+        path: "{{ pw_dest }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: pw_installed_before
+      check_mode: false
+
+    - name: Probe phone-watchdog service state
+      ansible.builtin.command:
+        cmd: systemctl --user show {{ pw_service }} -p LoadState,ActiveState,SubState,UnitFileState --value
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ pw_remote_uid.stdout }}"
+      register: pw_service_before
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report current deployment posture
+      ansible.builtin.debug:
+        msg:
+          - "source={{ pw_source_stat.stat.checksum }}"
+          - "installed={{ pw_installed_before.stat.checksum | default('missing') }}"
+          - "service={{ pw_service_before.stdout_lines | default([]) }}"
+          - "apply={{ phone_watchdog_deploy_apply | bool }} check_mode={{ ansible_check_mode }}"
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          phone-watchdog-deploy apply requires -e
+          phone_watchdog_deploy_apply=true, -e card_id=<CARD>, and an
+          explicit --limit idc03.
+      when: phone_watchdog_deploy_apply | bool
+
+    - name: Ensure user bin directory exists
+      ansible.builtin.file:
+        path: "{{ pw_home }}/.local/bin"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0755"
+      when: phone_watchdog_deploy_apply | bool
+
+    - name: Deploy committed phone-watchdog script with timestamped backup
+      ansible.builtin.copy:
+        src: "{{ pw_src }}"
+        dest: "{{ pw_dest }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0755"
+        backup: true
+      register: pw_deploy
+      when: phone_watchdog_deploy_apply | bool
+
+    - name: Restart only phone-watchdog when content changed or service is inactive
+      ansible.builtin.command:
+        cmd: systemctl --user restart {{ pw_service }}
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ pw_remote_uid.stdout }}"
+      changed_when: true
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+        - (pw_deploy.changed | default(false)) or
+          ((pw_service_before.stdout_lines | default([]))[1] | default('')) != 'active'
+
+    - name: Allow watchdog daemon to write its startup line
+      ansible.builtin.pause:
+        seconds: 2
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+        - pw_deploy.changed | default(false)
+
+    - name: Verify installed watchdog file hash
+      ansible.builtin.stat:
+        path: "{{ pw_dest }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: pw_installed_after
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+
+    - name: Require installed hash to match the committed source
+      ansible.builtin.assert:
+        that:
+          - pw_installed_after.stat.checksum == pw_source_stat.stat.checksum
+        fail_msg: >-
+          {{ pw_dest }} hash {{ pw_installed_after.stat.checksum }} !=
+          committed source {{ pw_source_stat.stat.checksum }}
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+
+    - name: Validate installed watchdog shell syntax
+      ansible.builtin.command: bash -n {{ pw_dest }}
+      changed_when: false
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+
+    - name: Probe post-deploy service state
+      ansible.builtin.command:
+        cmd: systemctl --user show {{ pw_service }} -p LoadState,ActiveState,SubState,UnitFileState --value
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ pw_remote_uid.stdout }}"
+      register: pw_service_after
+      changed_when: false
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+
+    - name: Require phone-watchdog service active after deployment
+      ansible.builtin.assert:
+        that:
+          - (pw_service_after.stdout_lines | default([]))[0] | default('') == 'loaded'
+          - (pw_service_after.stdout_lines | default([]))[1] | default('') == 'active'
+        fail_msg: >-
+          {{ pw_service }} is not active after deployment:
+          {{ pw_service_after.stdout_lines | default([]) }}
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+
+    - name: Read recent watchdog log for startup evidence
+      ansible.builtin.command: tail -30 {{ pw_log_file }}
+      register: pw_log_tail
+      changed_when: false
+      failed_when: false
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+
+    - name: Require daemon startup evidence after a changed deployment
+      ansible.builtin.assert:
+        that:
+          - "'daemon start' in (pw_log_tail.stdout | default(''))"
+        fail_msg: >-
+          No watchdog daemon start line found in the last 30 log lines after
+          deployment. Tail: {{ pw_log_tail.stdout_lines | default([]) }}
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+        - pw_deploy.changed | default(false)
+
+    - name: Probe watchdog machine-readable status file
+      ansible.builtin.stat:
+        path: "{{ pw_state_file }}"
+      register: pw_status_file
+      when:
+        - phone_watchdog_deploy_apply | bool
+        - not ansible_check_mode
+
+    - name: Probe phone ssh reachability (bounded, report-only)
+      ansible.builtin.command: >-
+        timeout 8 ssh -i {{ pw_home }}/.ssh/id_ed25519_phone -p 8022
+        -o BatchMode=yes -o ConnectTimeout=4
+        -o StrictHostKeyChecking=accept-new tony@{{ pw_phone_tailnet }} true
+      register: pw_phone_ssh
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Probe phoneapp consumer endpoint (bounded, report-only)
+      ansible.builtin.command: >-
+        timeout 8 curl -fsS -o /dev/null -w '%{http_code}'
+        http://{{ pw_phone_tailnet }}:8000/status.json
+      register: pw_phoneapp
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report deployment verification
+      ansible.builtin.debug:
+        msg:
+          - "result={{ 'redeployed' if (pw_deploy.changed | default(false)) else 'in-sync' }}"
+          - "source={{ pw_source_stat.stat.checksum }}"
+          - "installed={{ pw_installed_after.stat.checksum | default(pw_installed_before.stat.checksum | default('missing')) }}"
+          - "backup={{ pw_deploy.backup_file | default('none') }}"
+          - "service={{ pw_service_after.stdout_lines | default(pw_service_before.stdout_lines | default([])) }}"
+          - "status_file={{ pw_status_file.stat.exists | default(false) }}"
+          - "phone_ssh_rc={{ pw_phone_ssh.rc }} phoneapp_rc={{ pw_phoneapp.rc }} phoneapp_http={{ pw_phoneapp.stdout | default('') }}"
+          - "rollback=restore backup_file over {{ pw_dest }} and restart {{ pw_service }}"
+      when: phone_watchdog_deploy_apply | bool

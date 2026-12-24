@@ -1,0 +1,68 @@
+id: set-dist-climax-scanner
+title: SET distribution-climax scanner — daily anomaly rule for manipulated microcaps
+column: backlog
+updated: 2026-12-24 14:02
+tags:
+- trading
+- set
+- anomaly-scan
+spec: 'From report-win-manipulation-study (KNB-3124). Implement LATE_DIST_CLIMAX as a new rule in set-anomaly-scan
+  (R4): flag tier-2 stocks printing volume>=8x 20d-median + close in bottom half of day range + >50% above 120d
+  low + (mature variant: runup>100% AND >=2 prior climaxes in 60d). 2023+ backtest: n=194, mean -14.3%, median -22.6%
+  fwd-60d. Use as exit/avoid flag, NOT buy signal. Regime-gate: suppress or downgrade during market-wide volume
+  manias (2020-21 squeeze era had +13% fwd — signal whipsaws). Output: card/comment via existing anomaly-scan filing
+  pattern. Data: Yahoo daily bars already fetched in ~/tmp-stock-analysis/set_bars10y on tony-dell; production version
+  should use the same loaders as set_anomaly_scan.py.'
+ref: DEV-3208
+comms:
+- at: 2026-12-24 13:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares fwd, mean)'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-backtest-cache-ttl'' (review/idle shares bar, fetched)'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares median)'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares 2023)'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares dist)'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares version)'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-stress-puzzle-replay-suite'' (backlog/idle shares whipsaw)'
+- at: 2026-12-24 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares buy, stock, yahoo)'
+- at: 2026-12-24 13:52
+  from: devin
+  text: 'Spec refined with regime gate after addendum-3 digs: gate on trailing-7d universe climax count <15 (mania
+    weeks >30 = squeeze era, signal whipsaws +8.9% fwd). LATE variant confirmed. Revival-long and precursor digs
+    both dead ends — climax day is the marker. Full spec in report-win-manipulation-study attachment WIN-manipulation-study.md
+    §10.'

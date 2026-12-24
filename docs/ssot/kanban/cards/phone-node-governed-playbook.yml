@@ -1,0 +1,82 @@
+id: phone-node-governed-playbook
+title: phone-node.yml governed ansible playbook for Honor phone ops
+column: done
+updated: 2026-12-24 14:45
+brief: Wrap phone-watchdog verbs (status/thaw/revive/restart-service) in a governed ansible playbook callable via
+  ansible-run.sh, so phone ops get the standard approval+audit trail instead of ad-hoc ssh idc03.
+priority: medium
+tags:
+- phone
+- ansible
+- chaba-phone
+spec: 'Canonical watchdog lives at scripts/host/idc03/phone-watchdog.sh (+ .service/.timer) on idc03; only idc03
+  holds the authorized phone ssh/adb keys. Ansible controller is tony-dell. Playbook ansible/playbooks/phone-node.yml
+  should: hosts=idc03 (where the keys live), expose verbs via -e phone_action=status|thaw|revive|restart-svc:<name>|probe,
+  delegate the actual phone contact to phone-watchdog.sh / ssh -i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6
+  on idc03; gate mutations behind -e phone_apply=true + card_id + --limit idc03 per the governed ansible procedure;
+  read-only status/probe runs ungated. Once phone-ansible-ssh-target lands, optionally add direct-from-dell tasks
+  via the new ssh target. Rollback: n/a (read-only wrapper) — state that.'
+ref: OPS-3171
+comms:
+- at: 2026-12-23 15:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-ansible-ssh-target'' (backlog/idle shares governed, hoc,
+    svc, target)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares controller,
+    ungated)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares approval, land)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-dcim-native-immich-sync'' (doing/running shares direct)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-supervisor-reconcile'' (backlog/idle shares svc)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-serve-lane-hands-off'' (review/idle shares revive)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares trail)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares expose)'
+- at: 2026-12-23 16:03
+  from: devin
+  text: 'DONE inline 2026-12-23 (merged master 1959916): ansible/playbooks/phone-node.yml runs on idc03 (only host
+    with phone keys), delegates to phone-watchdog.sh --once / systemctl --user / ssh pkill. Verbs: status (ungated),
+    thaw, watchdog-restart, app-restart — mutating verbs gated on phone_apply+card_id+--limit. Verified live: status
+    run -> watchdog=active ssh=ok phoneapp=ok, log tail healthy (guard mode, ssh=ok heartbeats). ansible-lint +
+    SSOT gates passed in pre-commit.'
+- at: 2026-12-23 16:03
+  from: devin
+  text: closed by devin
+- at: 2026-12-24 14:45
+  from: chaba
+  text: ansible-run playbook playbooks/phone-node.yml limit=idc03 apply=True check=False rc=0 dur=15s git=4848e51eaaf
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+action:
+  status: done

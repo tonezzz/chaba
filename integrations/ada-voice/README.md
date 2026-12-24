@@ -1,7 +1,7 @@
 # ada-voice drop-ins
 
 Staged files for the **ada-voice repo** (`tonezzz/ada-voice`), produced by
-chaba dispatches. Thirty-three drops live here:
+chaba dispatches. Thirty-four drops live here:
 
 **Patch currency (audited 2026-11-13 vs ada-voice `main` @ `8223b56`,
 card `chaba-merge-gate-ada-drops-rot-audit`):** a staged `.patch` has
@@ -2608,3 +2608,113 @@ unittest tests.test_speaker_id` — **46/46 OK** (6 new
 `SpeakerMergeSaveTest` cases). `speaker_admin.py --help` and both
 `--url` positions exercised; connection-error path verified. Not yet
 applied upstream.
+
+---
+
+## Drop 34 — memory_search bank=all single-embed fan-out (MEM-3128)
+
+**Status: STAGED, verified, NOT yet applied upstream.** Spec item carried
+over from card `embed-path-boot-persistence-ada-memory-s-e962c1`
+(done-when 4, optional) — remainder card
+`embed-path-boot-persistence-ada-memory-s-e962c1-spec-gap`, impl card
+`ada-memory-search-bank-all-embed-query-o-bf4b39` (MEM-3128).
+
+Today `bank='all'` (and comma-bank lists) fans out via
+`asyncio.gather` and every bank's `/v1/vector-search` embeds the query
+**server-side** — N embed-pool-shim hits per voice query. During the
+2026-12-22 embed-pool outage that shape turned a single degraded pool
+into a ~30min memory blackout. This drop embeds the query **once**
+client-side (same shim, same bge-m3/1024 space) and hands every bank
+the vector — mddb's `/v1/vector-search` accepts `queryVector` and skips
+its own embed (verified live 2026-12-24 on both embedding planes:
+`:11023` leader and `:11027` cms return identical rankings/scores for
+text-query vs precomputed-vector; `model=bge-m3 dims=1024`).
+
+### What the drop does
+
+- **`backend/mddb_client.py`
+  (`backend/memory_ops.single-embed-fanout.patch`)** —
+  `vector_search()` gains `query_vector: list[float] | None`; when set,
+  the payload carries `queryVector` and mddb uses it verbatim. `query`
+  is still sent — the server needs the text for pending-doc matching
+  (`pendingDocsFor`) and passage terms even with a supplied vector.
+- **`backend/memory_ops.py`** (same patch) —
+  - `_embed_query_pool(q)`: one ollama `/api/embed` call against
+    `ADA_EMBED_SHIM_URL` (default `http://100.102.134.91:11436`,
+    model `ADA_EMBED_SHIM_MODEL` default `bge-m3:latest`, timeout
+    `ADA_EMBED_SHIM_TIMEOUT_S` default 10s). Any failure → `None`.
+  - `_SharedQueryVector`: lazy once-per-search holder — the first bank
+    to reach the vector leg starts the embed, the rest await the same
+    task. Exactly one `/api/embed` per `memory_search` regardless of
+    bank count; never fires when the vector leg isn't reached (fts-first
+    confident hits, listing queries, ops-only fan-outs).
+  - `_single_embed_client(mddb)`: gate — `type(mddb) is MddbClient`
+    (not isinstance; AsyncMock(spec=) spoofs `__class__`) plus the
+    `ADA_MEMORY_SINGLE_EMBED=0` kill-switch. Test doubles keep the old
+    per-call path so suites stay hermetic.
+  - `_bank_docs` resolves the shared vector only for planes that embed
+    (`_collection_plane` in `("leader", "cms")`); ops/logs stores have
+    no embedding provider and keep the degraded-listing path. The
+    `query_vector` kwarg is only passed when a vector resolved, so
+    explicit-signature fakes see the old call shape.
+  - `memory_search` bank=all/comma-list path creates the holder and
+    threads `qvec` through `_gather_bank_docs` /
+    `_search_banks_fts_first` (fts-first phase-2 vector leg included)
+    → `_timed_bank_docs[_fts]` → `_bank_docs[_fts]`.
+    Single-bank search is unchanged (one bank = one embed either way).
+- **`tests/test_memory_search_single_embed.py` (NEW file — `cp` into
+  `<ada-voice>/tests/`)** — 9 tests: one embed call + identical vector
+  on every bank, embed-failure fallback (no `query_vector` kwarg),
+  listing/single-bank/duck-typed never embed, ops bank never sees the
+  vector, fts-first confident skips the embed, `_SharedQueryVector`
+  single-flight + raise→None.
+
+### Install (ada-voice worktree)
+
+1. `cd <ada-voice> && git apply \
+   <chaba>/integrations/ada-voice/backend/memory_ops.single-embed-fanout.patch`
+   — base `origin/main` @ `950d767` (verified `git apply --check`
+   clean); if it no longer applies, re-dispatch rather than
+   hand-merging.
+2. `cp <chaba>/integrations/ada-voice/tests/test_memory_search_single_embed.py \
+   tests/test_memory_search_single_embed.py`
+3. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest
+   tests/ -x -q` — deploy via the standard ada deploy script
+   (`scripts/deploy-ada.sh`; idc02 staging first, idc03 prod needs the
+   usual drain approval).
+4. Env knobs (all optional): `ADA_EMBED_SHIM_URL`,
+   `ADA_EMBED_SHIM_MODEL`, `ADA_EMBED_SHIM_TIMEOUT_S`,
+   `ADA_MEMORY_SINGLE_EMBED=0` (rollback to per-bank embeds without a
+   redeploy).
+
+### Verified
+
+- Patch `git apply --check` clean vs ada-voice `origin/main` @ `950d767`;
+  applied tree compiles.
+- `pytest tests/test_memory_search_single_embed.py` — **9/9 pass**;
+  regression: `test_memory_banks.py test_memory_fts_first.py
+  test_memory_pending.py test_mddb_client.py
+  test_memory_recall_extras.py test_memory_write_guard.py` — 186 pass;
+  `test_tool_runner.py test_bge_memory_shadow.py` — 311 pass;
+  `test_rerank_refine.py test_memory_digest.py` — 16 pass.
+- LIVE smoke (2026-12-24, real MddbClient + real planes): bank=all over
+  leader+cms+ops banks issued **exactly 1** embed-pool call (1024-dim
+  bge-m3), cms bank returned real vector hits, ops bank correctly
+  degraded-by-design; elapsed 0.59s warm.
+- mddb server side needs NO change — `queryVector` already shipped
+  (verified live on deployed `2.19.14-quantpersist`/`vectorskip`
+  images). The earlier card's open question "does mddb accept a
+  precomputed vector" is answered: yes.
+
+### Notes for the applier
+
+- Deployed mddb applies `queryVector` verbatim and still uses `query`
+  for pending-doc text matching; SRCH-020 query decomposition is
+  skipped when a vector is supplied (it needs text to split) — same
+  trade-off the server documents; ada-voice doesn't request
+  decomposition today.
+- All embedding planes share one vector space (bge-m3/1024 via
+  embed-pool-shim :11436) — verified `model=bge-m3 dims=1024` on both
+  :11023 and :11027. If a plane ever moves models, gate
+  `_collection_plane(...) in ("leader","cms")` tighter or drop the
+  shared vector.

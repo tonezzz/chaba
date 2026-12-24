@@ -6231,11 +6231,27 @@ def claim_pass(st: dict) -> bool:
     by_id = {c.get("id"): c for c in cards}
     local_n, remote_n = _cap_counts(st)
     changed = False
+    ansible_warn = os.environ.get("KANBAN_ANSIBLE_GATE", "warn") == "warn"
     for card in cards:
         if local_n >= CAP and remote_n >= REMOTE_CAP:
             break  # both classes full — nothing left to claim
         cid = card.get("id") or ""
         typ = claimable(card)
+        if typ and ansible_warn:
+            # OPS-3150 warn-mode visibility on runner hosts — the claim
+            # proceeds; the debounced note is the burn-in pressure
+            # (kanban-dispatch logs its own warn; strict mode holds in
+            # _claimable instead).
+            drw = dr_module()
+            if drw is not None:
+                try:
+                    agap = drw.ansible_disposition_gap(card)
+                except Exception:
+                    agap = ""
+                if agap:
+                    note_defer(card, "ansible-gate",
+                               f"ansible-first warn: {agap}",
+                               verb="notes")
         if not typ:
             # KNB-0036: defer notes explain why a QUEUED card in an
             # actionable column was not claimed. A done/review card with
@@ -6266,17 +6282,33 @@ def claim_pass(st: dict) -> bool:
             # runner can serve gets the reason + awaiting_action on the
             # board instead of sitting queued invisibly
             dr = dr_module()
+            agap = ""
             if dr is not None:
                 try:
                     gap = dr.unsatisfiable_reasons(
                         card, local_host=HOST, push_probe=push_capable)
+                    agap = dr.ansible_disposition_gap(card)
                 except Exception:
                     gap = []
-                if gap:
+                strict = os.environ.get(
+                    "KANBAN_ANSIBLE_GATE", "warn") == "strict"
+                if agap:
+                    # OPS-3150: a spec-contract gap, not a fleet gap —
+                    # its own note with the fix, not the
+                    # labels/capability suffix. awaiting_action only in
+                    # strict; warn burn-in stays a soft note.
+                    note_defer(
+                        card, "ansible-gate",
+                        f"ansible-first gate: {agap} — set ansible: "
+                        "<playbook path> or `na: <reason>`",
+                        awaiting=strict,
+                        verb="defers" if strict else "notes")
+                rest = [r for r in gap if r != agap]
+                if rest:
                     note_defer(
                         card, "unclaimable",
                         "unclaimable by the declared runner fleet: "
-                        + "; ".join(gap)
+                        + "; ".join(rest)
                         + " — fix action.labels/host pins or teach a "
                           "runner the capability",
                         awaiting=True)

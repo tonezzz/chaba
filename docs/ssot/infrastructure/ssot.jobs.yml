@@ -378,7 +378,9 @@ jobs:
     daily report. Second ExecStart assumes the idc02 web-srv layout.'
 - id: chaba-cached-videos
   name: yt-live media cache -> CMS cached-videos-report
-  host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
+  host: tony_dell   # 2026-12-23: the scanned cache is local to tony-dell
+  # (the OPS-0725 2026-10-17 move to idc03 left it scanning an empty dir and
+  # publishing 0 cached every run); CMS writes still go to MDDB :11027.
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* *:02/30:00'
@@ -412,12 +414,14 @@ jobs:
     KANBAN_BRIEF_LLM_URL: http://100.102.134.91:4000/v1
     KANBAN_BRIEF_LLM_MODEL: chat-local
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-brief.py
   - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-act.py
+  - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-brief.py
   - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/nest-overview.py
   note: 'three-step ExecStart chain (exec: list renders one ExecStart per line, in order — a failed step skips the
     rest). kanban-brief.py ranks open cards do-first/delegate/schedule/park by deterministic rules -> managed block
-    on CMS kanban-brief (en+th), 30m registry gate. Then kanban-act.py auto-closes column:review cards carrying
+    on CMS kanban-brief (en+th), 30m registry gate. kanban-act.py runs FIRST (2026-12-23, card
+    kanban-act-gated-by-kanban-brief-step — a brief hang/timeout used to kill the unit before auto-close
+    ever evaluated; act-first also means the brief ranks the post-close board) — auto-closes column:review cards carrying
     autonomy:t2 whose auto_done_when checks all pass (card_done/page_exists/ file_exists/service_active/git_merged/verified_true/job_green
     — bounded vocabulary, no shell; job_green:<job>@<host>[:N] reads the MDDB job-runs plane, added 2026-12-19 card kanban-review-heap-auto-triage); rk=decide and open-request cards are held; every close emits a kanban_act ops
     event. Then nest-overview.py. Deployed 2026-10-06; exec/env/cwd captured into this manifest 2026-10-08 (kanban-act-loop)
@@ -3672,6 +3676,11 @@ jobs:
   name: BGE education shadow refresh (lesson sync + snapshot + report)
   host: idc03
   dispatch: systemd
+  enabled: false      # RETIRED 2026-12-23 — orphan of the :11028 retire
+                      # (mddb-embed-11028-retire-execution, MEM-2709): all
+                      # three legs hit BGE_HYBRID_MDDB_URL -> 100.123.163.11:11028
+                      # which is masked+retired; verdict was 'shadow compared
+                      # bge vs bge' — no signal to lose. Daily rc=1 since Dec-20.
   emit_run: true
   on_calendar: '*-*-* 07:00:00'
   persistent: true
@@ -5159,6 +5168,35 @@ jobs:
     ~/.local/share/chaba/recall/ (runtime state, not a canonical sink);
     the golden set is validated by the same script with --validate-golden.
     Runs weekly after ada-memory-distill (Sun 09:45).'
+- id: memory-access-probe
+  name: Memory access probe — unified daily quick-tier test over all memory planes (MEM-3229)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:15:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba/memory-access-probe.py'
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/memory-access-probe.py
+  note: 'card memory-access-probe (MEM-3229, Tony ask 2026-12-24):
+    unified daily memory-access test — the fast signal between the
+    weekly ablation (Sun 10:30), monthly LLM-judge, Wed scenario memory
+    suite, and daily structural memory-verify. Quick tier: structural
+    checks (context.md fresh/size vs ssot.chaba.memory.yml hard limit,
+    memory-report.json clean, render timer active) + recall-ablation
+    over a pinned 10-case golden subset (QUICK_IDS in the script —
+    stratified domains, tune+heldout, 2 unanswerable) + recall-canary
+    --top 3 (12 known-answer bank questions, real vector-search path).
+    Regression = per-case hit->miss diff or canary pass->miss vs
+    ~/.local/share/chaba/memory-access/state.json baseline. Reports to
+    ~/.local/share/chaba/memory-access/memory-access-<date>.{json,md};
+    exit 0 on completed run (measurement not gate). --full runs the
+    whole 31-case golden + canary top-5 manually. Stdlib+pyyaml; reuses
+    recall-ablation.py + recall-canary.py. TIMING 06:15 before Tony''s
+    day, after overnight render-memory cycles. Install via render-jobs
+    --host tony_dell --ids memory-access-probe --install after merge +
+    repo-sync on tony-dell.'
 - id: recall-ledger-aggregate
   name: Fleet recall-ledger aggregation (fetch per-host ledgers -> fleet metrics)
   host: tony_dell
@@ -10093,7 +10131,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 20m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/bash -c 'rc=0; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_govradar.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_rss.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_scan.py >> %h/contract-intel/scan.log 2>&1 || rc=1; /bin/bash %h/CascadeProjects/chaba/scripts/contract-intel-commit.sh >> %h/contract-intel/scan.log 2>&1 || rc=1; exit $rc'
+  exec: /usr/bin/bash -c 'rc=0; mkdir -p %h/contract-intel; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_govradar.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_rss.py >> %h/contract-intel/collect.log 2>&1 || rc=1; /usr/bin/python3 %h/CascadeProjects/chaba/experiments/contract-intel/live/contract_scan.py >> %h/contract-intel/scan.log 2>&1 || rc=1; /bin/bash %h/CascadeProjects/chaba/scripts/contract-intel-commit.sh >> %h/contract-intel/scan.log 2>&1 || rc=1; exit $rc'
   note: 'card contract-intelligence-pipeline-governmen-b10102
     (OPS-2449, Tony directive 2026-12-14 + scope expansion to ALL
     projects). Daily contract-event pipeline: gov-radar e-GP mirror
@@ -10124,7 +10162,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 45m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/bash -c 'rc=0; cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python ../contract-intel/live/contract_set_news.py --days 14 >> %h/contract-intel/set-news.log 2>&1 || rc=1; cd %h/CascadeProjects/chaba && /usr/bin/python3 experiments/contract-intel/live/contract_scan.py >> %h/contract-intel/scan.log 2>&1 || rc=1; /bin/bash scripts/contract-intel-commit.sh >> %h/contract-intel/scan.log 2>&1 || rc=1; exit $rc'
+  exec: /usr/bin/bash -c 'rc=0; mkdir -p %h/contract-intel; cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python ../contract-intel/live/contract_set_news.py --days 14 >> %h/contract-intel/set-news.log 2>&1 || rc=1; cd %h/CascadeProjects/chaba && /usr/bin/python3 experiments/contract-intel/live/contract_scan.py >> %h/contract-intel/scan.log 2>&1 || rc=1; /bin/bash scripts/contract-intel-commit.sh >> %h/contract-intel/scan.log 2>&1 || rc=1; exit $rc'
   note: 'card contract-intelligence-pipeline-governmen-b10102
     (OPS-2449). SET leg of the contract-intel pipeline: per-symbol
     /api/set/news/search over the ~39-name watch universe
@@ -10719,6 +10757,74 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Install via render-jobs --host tony_dell --install after merge +
     repo-sync on tony-dell; runbook docs/ssot/jobs/trading/
     2026-12-18-set-anomaly-scan.yml.'
+- id: picks-tracker
+  name: Published-picks basket tracker — 10 equities + gold_THB/USDTHB vs SET/book (KNB-3201)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 21:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path:
+  - '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/picks_tracker.py'
+  - '%h/CascadeProjects/chaba/scripts/picks-tracker-commit.sh'
+  cwd: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality'
+  exec:
+  - /usr/bin/bash -c '.venv/bin/python live/picks_tracker.py >> %h/set-eval/picks-tracker.log 2>&1'
+  - /bin/bash %h/CascadeProjects/chaba/scripts/picks-tracker-commit.sh
+  note: 'card picks-tracker-daily-report (KNB-3201, Tony ask
+    2026-12-24): recurring "did following the picks make profit?"
+    exercise. live/picks_tracker.py marks a static 10-name EW basket
+    (momentum5 SCB,TU,CBG,CHG,BDMS = the 2026-12-23 TG picks + VI5
+    PTTEP,KBANK,TISCO,BBL,ADVANC) plus synthetic gold_THB
+    (XAUUSD x USDTHB) and a USDTHB leg against SET index and the
+    23-name near52w paper book (~/set-eval/paper/
+    ledger_oos_near52w.csv). Inception 2026-11-30 (book start), one-time
+    ~0.7% RT cost hair-cut; reports gross-vs-net honestly, per-name
+    open->close (the "buy at morning open" result) and close->close,
+    data-freshness block (xau/usd_thb legs lag equities), and a
+    3-sentence plain-language read. Stdlib only — no network, reads
+    the local PIT panel refreshed by set-factor-paper 07:30.
+    Outputs docs/reports/picks-tracker-<date>.{json,md} committed via
+    ExecStart[1] picks-tracker-commit.sh (set-anomaly-scan-commit.sh
+    twin). TIMING 21:00 after set-anomaly-scan 20:30; misses self-heal
+    via persistent=true. Install via render-jobs --host tony_dell
+    --install after merge + repo-sync on tony-dell.'
+- id: research-wiki-digest
+  name: Research wiki digest — Reports:Research-* layered P&L/verdict pages over all books+exploration (KNB research-wiki-layers)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 21:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_research_digest.py'
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_research_digest.py
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
+  note: 'card research-wiki-layers (Tony ask 2026-12-24): daily wiki
+    report with layers+summary — profit/loss simulation result and
+    analyzing result, plus an efficient follow-up system for ALL
+    simulation/prediction/research/exploring. Writes four page families
+    under Reports: (MediaWiki on idc03): Research-Index (master map),
+    Research-Daily (rolling digest: P&L snapshot table + registry
+    verdict deltas), Research-Books/<slug> per-book detail (Picks-Basket,
+    Near52w-Book, Sector-Mom12, Dual-Mom-MAI, Gold-Book, VI-Pilot,
+    Buyback-Cohort), Research-Queue (registry stages + open trading
+    cards). Machine-owned CHABA-GEN marker blocks; hand content outside
+    markers preserved; unchanged fingerprint -> no write (no revid
+    churn). Reads local sources: ~/set-eval/paper/summary_*.json +
+    ledger_*.csv, docs/reports/picks-tracker-*.json + vi-rank-pilot-
+    ledger.json, strategy-registry.json, ~/gold-eval/gold_position.json,
+    ~/gold-eval/forecast/buyback_live/*. Wiki reads via api.php env
+    (~/.config/secrets/wiki-h3-gizmo.env on tony-dell); writes via
+    board-api /wiki/page (server-side readback verify). Stdlib only.
+    TIMING 21:30 after picks-tracker 21:00 + repo data settled;
+    persistent=true self-heals misses. Install via render-jobs --host
+    tony_dell --ids research-wiki-digest --install after merge +
+    repo-sync on tony-dell.'
 - id: vi-score-incremental-weekly
   name: VI scorecard incremental coverage — missing TH names -> dated scorecard+flags+commit
   host: tony_dell

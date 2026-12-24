@@ -506,3 +506,32 @@ sleeve) stands and is now quantified — equal-ish weights with gold
 maxDD ~−10%). The specific *picks* carry more selection/window risk
 than the card suggested; sizing should follow the sleeves, not the
 names.
+
+## Addendum 14 — Registry retro-registration + deflated-Sharpe accounting (OPS-2829, 2026-12-24)
+
+The suite's candidates were tested before the register-before-score
+rule existed in practice. Retro-registered 2026-12-24 as
+`chirp-matched-filter-suite` in
+`experiments/trading-strategy-eval/strategy-registry.json` (status
+`dead`, 12 enumerated candidates with verdicts).
+
+**Trial accounting:** `multiple_testing.census` cumulative scored
+variants 1204 → **1954** (+~750 estimated cells across
+`experiments/chirp-market-pilot/out/*.json`; method documented in
+`last_increment` — intraday per-series tests aggregated, allocation
+backtest excluded as portfolio-eval not hypothesis-test). CENSUS row
+added to `multiple_testing_census.py`.
+
+**Deflated-Sharpe check on the best surviving candidate** — SET
+Tue-overnight anomaly, generous inputs (ann. Sharpe ~1.46 derived
+from t=3.57/√313 weekly obs, n=313, 52 periods/yr):
+
+- N=2000 trials: **DSR = 0.55 — FAILS** (required Sharpe 2.09;
+  expected-max-of-N noise Sharpe 1.41)
+- Even the in-sample-best cell cannot clear the multiple-testing bar;
+  consistent with the kill-on-instrument result (futures t=1.10).
+
+**Verdicts recorded:** all market-timing candidates dead; PM2.5
+environmental chirps validated-but-non-tradable (reference);
+crypto 12UTC day-lag = coherent unproven candidate (tradeability
+untested — would need its own registration before any pursuit).

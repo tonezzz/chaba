@@ -1,0 +1,136 @@
+id: colab-aihub-control-plane
+title: 'Consolidate Colab control plane: AI Hub + mcp-colab + colab-mcp + playlive CDP into one lane'
+column: done
+updated: 2026-12-24 11:52
+brief: 'Tony ask 2026-12-23: use AI Hub to control Colab sessions together with MCP and other tools; consolidate
+  into one control plane; prove feasibility hands-off.'
+priority: medium
+tags:
+- colab
+- aihub
+- control-plane
+spec: 'Tony (2026-12-23): ''how can we use aihub to control colab session together with mcp and our other tools?
+  how to consolidate it into one control plane so we can use it efficiently? please also start it hands-off to prove
+  the feasibility''
+
+
+  Existing pieces (verified in repo):
+
+  - mcp-colab (mcp-servers/mcp-colab/server.py): Drive-based pack queue + runtime registry + tunnel/LiteLLM probe.
+  Controls managed sessions only; cannot start/stop a Colab runtime or see uninstrumented sessions.
+
+  - colab-mcp (googlecolab/colab-mcp, server key ''colab'', omen+macbook): kernel-level cell tools via open_colab_browser_connection
+  -> CDP automation Chrome.
+
+  - playlive CDP Chrome (:9228, tony-macbook + omen): playwright loop scripts/colab/colab-t4-connect.mjs + colab-t4-connect.service
+  = hands-off runtime revive (verified 2026-12-07 and 2026-12-22).
+
+  - AI Hub (aihub-cmd.py -> bridge on tony-dell :9876, extension commands navigate/eval_js/click/fill): logged-in
+  page capture + light UI automation on ANY allowlisted site incl. colab.research.google.com if host-permissioned.
+
+  - LiteLLM gateway colab-qwen3 alias + ada-nest/queue runner.py drains packs on the T4.
+
+
+  Design questions to answer:
+
+  1. Role split: who owns runtime lifecycle (start/connect/T4 select = playlive CDP loop today), kernel execution
+  (colab-mcp cells), batch work (mcp-colab pack queue), and UI-only surfaces AI Hub can uniquely reach (session
+  list, dialogs, quota pages, non-notebook Colab surfaces).
+
+  2. Should AI Hub get a colab.research.google.com host permission + allow_hosts entry so it becomes the generic
+  ''eyes/hands on the Colab web UI'' lane, complementing CDP playwright (which is notebook-specific)?
+
+  3. One control plane: likely a thin facade (extend mcp-colab or a new mcp-colab-ui toolset) that exposes a single
+  session-oriented API: ensure_runtime(boot) -> run_cell/run_pack -> status -> publish, routing each step to the
+  right backend.
+
+  4. Failure ladder: queue-request -> connect-script retry -> AI Hub/manual nudge -> card a request.
+
+
+  Done-condition: documented lane map + at least one hands-off end-to-end proof (runtime connect -> cell1 register
+  -> queue_start -> pack result), recorded on this card.'
+ref: OPS-3161
+comms:
+- at: 2026-12-23 14:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares non, permission, quota, specific)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares ask, click,
+    drive, permission)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares fill, ladder, likely,
+    thin)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares based,
+    boot, condition, right)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares aihub,
+    bridge, extension, hub)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares colab, qwen3, tunnel)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares ask, design, lifecycle,
+    together)'
+- at: 2026-12-23 14:26
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-23 by devin: references verified against repo+live units on tony-macbook
+    2026-12-23'
+- at: 2026-12-23 14:35
+  from: devin
+  text: 'HANDS-OFF FEASIBILITY PROVEN 2026-12-23 (tony-macbook): started colab-t4-connect.service -> first attempt
+    hit transient notebook-load FATAL (landed on colab home, connect-button timeout; auto-restart 300s) -> attempt
+    2 connected kernel, ran cell1, PREFLIGHT-OK on Tesla T4 15GB, autoqueue fired: boot_id 6dd7d62c-edff-42a0-948a-53d5b5a01e73,
+    runner pid 3598 registered at gdrive:ada-nest/queue/runner.id epoch 15. Queue lane is live end-to-end with zero
+    human steps. Journal: journalctl --user -u col'
+- at: 2026-12-23 14:50
+  from: devin
+  text: 'SHIPPED in-session (merged to master, branch feat/colab-aihub-plane): (1) aihub-cmd.py gains generic ''cmd''
+    passthrough exposing all bridge actions; verified live navigate+click ack round-trips on the Colab notebook
+    tab. (2) ai-hub-extension 0.4.7: extractPage pierces shadow roots — fixes ''empty page'' on Colab SPA surfaces.
+    (3) mcp-colab gains colab_ui tool = single door for the Colab web-UI fallback lane. (4) KB lane map + failure
+    ladder written (colab-mcp-jobs.md, aihub-page-capture.md). HARD F'
+- at: 2026-12-23 14:50
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-23 15:13
+  from: devin
+  text: 'CAPACITY PASS 2026-12-23 (in-session): KB intent mapped — 3 lanes: (a) colab-serve-worker.ipynb = gemma3:12b
+    ollama + colabtun reverse-SSH into LiteLLM colab-gemma3 chain leg; (b) job-console pack queue (ada-nest); (c)
+    google-colab-cli ''colab run --gpu T4'' on-demand fresh VMs (venv on omen only). FINDINGS: serve lane is DOWN
+    — idc03:11448 proxyd accepts then resets (no colabtun backend); job-console T4 alive but queue has ZERO runnable
+    packs (9 undone = Tony-gated preview-v2 resume-authorized, i'
+- at: 2026-12-23 16:48
+  from: devin
+  text: 'Extension 0.4.7 verified live on tony-dell (2026-12-23 ~16:48): manifest synced to 0.4.7, capture of the
+    Colab job-console notebook now returns 20.9k chars of real SPA text (was empty before the shadow-DOM piercing
+    fix). Last manual step done — lane fully operational.'
+- at: 2026-12-24 11:52
+  from: tony
+  text: closed by tony
+spec_verified: '2026-12-23'
+review_kind: verify
+action:
+  status: done

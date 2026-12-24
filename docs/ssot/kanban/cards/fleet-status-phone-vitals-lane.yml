@@ -1,0 +1,78 @@
+id: fleet-status-phone-vitals-lane
+title: 'fleet-status: add chaba-phone vitals lane via phoneapp /status.json'
+column: backlog
+updated: 2026-12-24 15:17
+brief: The Honor phone is invisible in the daily fleet-status host-vitals rollup — VITALS_HOSTS only covers ssh-probeable
+  Linux/macOS hosts and the phone's Telemetry (battery/temp/wifi/mem/storage) lives in phoneapp /status.json on
+  :8000.
+priority: low
+tags:
+- monitoring
+- phone
+- chaba-phone
+spec: 'scripts/chaba/fleet-status.py VITALS_HOSTS probes via ssh+linux commands — phone can''t join that lane. Add
+  a separate phone lane: http://100.92.65.6:8000/status.json (tailnet, reachable from tony-dell/idc03 when unfrozen;
+  CachedFreezerManager blackholes it when locked+asleep — treat unreachable/stale telemetry as data, never a crash,
+  same fail-soft contract as VITALS_HOSTS). Surface battery_pct, battery_temp_c, wifi_rssi, mem_avail_mb, storage_free,
+  net_type, and telemetry age in the host-vitals table or a phone line. Watchdog already covers freeze recovery
+  on idc03 — this lane is observability, not alerting. Canonical phone SSOT: docs/ssot/apps/ssot.apps.android-node.yml.'
+ref: AUD-3213
+comms:
+- at: 2026-12-24 15:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-board-webview-module'' (review/done shares 8000, phoneapp)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares linux, maco)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares contract,
+    treat)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a48b'' (backlog/queued
+    shares observability)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (backlog/idle
+    shares observability)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-hardening-2'' (review/idle shares alerting)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-audit-ansible-mcp-verify-log-shipper-20261206'' (backlog/idle
+    shares maco)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares treat)'
+- at: 2026-12-24 15:06
+  from: devin
+  text: 'card stamped: ansible=na: fleet-status.py producer change, not an ansible playbook by devin: ansible-first
+    disposition'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+ansible: 'na: fleet-status.py producer change, not an ansible playbook'

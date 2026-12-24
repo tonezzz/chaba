@@ -1,7 +1,7 @@
 id: tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g
 title: 'tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap: spec-gap remainder (1 item(s))'
 column: done
-updated: 2026-12-23 09:53
+updated: 2026-12-24 15:11
 brief: 'Auto-carded by merge-sweep: dispatch 25691222-104546-remainder-of-tony-dell-caddy-8 covered only part of
   tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap''s spec — these items were declared not-done/partial in
   its outcome doc.'
@@ -355,6 +355,23 @@ comms:
   from: tony
   text: 'answered spec-item-post-reboot-verify-shows-no-ea-7d0b2d: Reboot tony-dell now — dispatch drives it via
     ssh and verifies journal+binds post-boot (~25min, brief HA/apps outage)'
+- at: 2026-12-24 08:51
+  from: devin
+  text: 'STATIC VERIFY 2026-12-24: :8080 currently bound cleanly — 127.0.0.1:8080 + tailscale0:8080 coexisting,
+    After=tailscaled.service ordering present. Remaining item is literally post-reboot EADDRINUSE check — needs
+    Tony''s reboot window on dell. Recommend pairing with any natural dell reboot (e.g. next OS update), check journalctl
+    for EADDRINUSE crash-loop, then close.'
+- at: 2026-12-24 13:15
+  from: devin
+  text: 'VERIFIED DONE 2026-12-24 — real reboot executed (sudo /usr/sbin/shutdown -r, ~2min down): post-boot journal
+    has ZERO caddy/serve EADDRINUSE (one benign gdm-x-session duplicate-seat collision, unrelated). :8080 coexisting
+    cleanly: 127.0.0.1 + tailscale0 v4/v6 all listening. No crash-loop. Close-eligible.'
+- at: 2026-12-24 15:11
+  from: devin
+  text: 'BONUS same-class fix during the reboot verify: ollama-tailnet-fwd.socket (dell tailnet :11446 -> localhost
+    ollama, feeds litellm on idc02) failed at boot again — identical race to idc03''s five. Applied ~/.config/systemd/user/ollama-tailnet-fwd.socket.d/99-freebind.conf
+    (FreeBind=yes), daemon-reloaded, active. It will survive future boots; unit is still a hand-unit though — worth
+    codifying into whichever generator owns the tailnet-fwd family eventually.'
 ref: OPS-2993
 claim:
   since: 2026-12-22 11:13

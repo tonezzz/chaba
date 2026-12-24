@@ -1,0 +1,198 @@
+id: daily-trading-loop-pre-open-opportunitie-726e7d
+title: Daily trading loop — pre-open opportunities brief, intraday tracking, post-close benchmark
+column: done
+updated: 2026-12-24 04:23
+tags:
+- trading-strategy-eval
+- daily-loop
+- shadow-alerts
+- benchmarks
+- program
+spec: 'Tony directive 2026-12-16 (chat): ''generate top investment opportunities (what, when, why, methods) before
+  and after each market open, analyze reality while it''s going on, summarize when closed — evaluate/benchmark our
+  god/strategies/clawbot, close the loop as we learn.''
+
+
+  ~70% already exists — this card is the missing orchestration layer, not a rebuild:
+
+
+  EXISTING (verified):
+
+  - trading-shadow-alerts job (tony_dell, ~07:40): recomputes wave-1 god signal states via frozen score_wave1.py
+  engines, diffs state.json, emits staged alerts via board-api /publish (telegram+board+json), maintains opportunity
+  journal (schema trading-opportunity-journal/v1, entry/exit records) + Reports:Trading-Strategy-Evaluation-Program/Journal
+  wiki page.
+
+  - Paper ledgers: set_paper_trade (daily insample+oos+mtf), set_stock_screen (daily), set_sector_paper (monthly),
+  set_factor_paper.
+
+  - collect_set_intraday.py: append-only 5m/15m/1h Yahoo bars for SET100 universe + indices (tony_dell).
+
+  - session_intraday_baseline.py: verified SET session calendar (pre-open 09:30, open ~10:00, lunch 12:30-13:30,
+  close auction 16:30-16:40).
+
+  - ada-market-report 06:45 daily snapshot.
+
+
+  MISSING (the actual build):
+
+  1. PRE-OPEN BRIEF (~08:45 ICT, after shadow-alerts state refresh, before 09:30 pre-open): per active strategy/god
+  — today''s intended actions as structured records {what, when, why (which conditioner fired), method (strategy
+  id), invalidation}. Sources: shadow-alerts state + registry conditioners + sector-mom12 gate state + regime inputs
+  (SET mom6, USDTHB, MAI dual-mom). Output: board-api /publish (telegram topic + wiki Reports page + card comms)
+  + journal ''plan'' records. NO-OP days must be explicit (''all strategies flat — reason: regime gate'') — silence
+  is not a plan.
+
+  2. INTRAINTRA TRACKING (~12:45 and ~16:00): mark open plan positions vs plan (fill quality vs assumed price, unrealized
+  P&L, invalidation hits). Publish ONLY on material deviation (noise policy: progress throttled, never heartbeat-to-telegram).
+  Intraday bars from set_intraday archive.
+
+  3. POST-CLOSE RECONCILIATION (~17:00): close journal entries with outcome {hit/miss/invalidated, attribution:
+  signal vs execution/slippage vs regime-flip}, per-strategy scoreboard update (hit rate, mean fwd return vs unconditional
+  baseline, net-of-cost), append to Reports journal.
+
+  4. LEARNING LOOP (weekly, e.g. Sunday): digest card — which theories gained/lost evidence this week; auto-flag
+  registry candidates whose paper evidence crossed promote/retire thresholds for Tony decision (never auto-promote).
+
+
+  DESIGN CONSTRAINTS (existing rules apply): publication noise policy (no heartbeat publishing), field ownership
+  (producers touch note/updated/their meta only), PIT discipline, cost model sf.COST conventions, idempotent /publish
+  keys, private-first visibility. Jobs go in ssot.jobs.yml -> render-jobs on tony_dell (data lives there).
+
+
+  Suggested phasing: Phase 1 = pre-open brief + post-close reconciliation (the visible loop); Phase 2 = intraday
+  tracking; Phase 3 = weekly learning digest. First dispatch should spec Phase 1 against the existing shadow-alerts/journal
+  code — likely extends it rather than replaces.
+
+
+  Deliverable per phase: working timers on tony_dell + journal schema extension + first week''s reports under docs/reports/
+  + comms evidence.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797386785
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261216-091348-tony-directive-2026-12-16-chat
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261216-091348-tony-directive-2026-12-16-chat/transcript.json
+    | devin-task-20261216-091348-tony-directive-2026-12-16-chat.service: Consumed 1min 10.340s CPU time, 297.6M
+    memory peak, 0B memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-16 09:37
+ref: OPS-2640
+comms:
+- at: 2026-12-16 09:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-16 09:06
+  from: devin
+  text: 'NOTIFY ROUTING (Tony directive 2026-12-16, read this before starting): every loop output — pre-open brief,
+    intraday deviation alerts, post-close reconciliation, weekly digest — MUST also post to Telegram ChabaGold group.
+    Use experiments/gold-thb-usd-causality/live/tg_send.py send_gold_bot() (direct @ChabaGoldBot -> ''ChabaGold''
+    group; creds ~/.config/secrets/gold-tg-bot.env on tony-dell; fallback send_relay). Working pattern: scripts/vi-paper.py
+    _tg_send_promo(). ChabaGold is Tony''s continuous re'
+- at: 2026-12-16 09:06
+  from: tony
+  text: queued for processing
+- at: 2026-12-16 09:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:07
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:07
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:07
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.57 > 0.7)'
+- at: 2026-12-16 09:07
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:07
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.76 > 0.75)'
+- at: 2026-12-16 09:07
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:13
+  from: con01
+  text: claimed
+- at: 2026-12-16 09:13
+  from: chaba
+  text: started devin-task-20261216-091348-tony-directive-2026-12-16-chat on con01 (dispatch executor=devin)
+- at: 2026-12-16 09:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): The correct output of a duplicate dispatch is itself a demonstration of the
+    stan; `wave1-scorecards.json` regen drops status=retire strategies — preserve a retire; board-api `/publish`
+    and `/wiki/page` validate `from` via job_actor — daemon cal; [god-vi-quality-value] merge-sweep: verified gate
+    failed — no delivered work — h; [set-all-universe-expand] merge-sweep: verified gate failed — no delivered work
+    ; [trading-session-intraday-god-baseline] primer injected 8 les'
+- at: 2026-12-16 09:19
+  from: devin
+  text: 'dispatch started (con01). Phase 1 scope: daily_loop.py brief+reconcile modes extending shadow-alerts journal
+    (plan/reconcile record kinds), 2 new tony_dell timers (08:45 brief, 17:30 reconcile), ChabaGold TG fan-out per
+    routing comms. Exploring done — writing code now.'
+- at: 2026-12-16 09:24
+  from: devin
+  text: 'SCOPE DECISION (Tony 2026-12-16): FULL BUILD — all four phases in this dispatch: (1) pre-open brief ~08:45
+    ICT, (2) intraday tracking ~12:45/16:00, (3) post-close reconciliation ~17:00, (4) weekly learning digest. Do
+    NOT phase-trim. If the build genuinely cannot fit one session, implement in phase order and card the remainder
+    explicitly rather than silently descoping. ChabaGold TG routing from previous comms still applies to every phase
+    output.'
+- at: 2026-12-16 09:33
+  from: devin
+  text: 'Phase 1 landed + live-verified. daily_loop.py (brief 08:45 / reconcile 17:30 ICT, tony_dell) extends shadow-alerts
+    journal with kind=plan (what/when/why/method/invalidation per active strategy — explicit flat plans, never silence)
+    + kind=reconcile (marks via set_intraday->EOD->stored, plan checks vs post-close regime, closures hit/miss/invalidated+attribution,
+    per-strategy scoreboard). Outputs: /publish milestone (reconcile only on material deviation), ChabaGold TG,
+    journal wiki page. Jobs decla'
+- at: 2026-12-16 09:36
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261216-091348-tony-directive-2026-12-16-chat/transcript.json
+    | devin-task-2'
+- at: 2026-12-16 09:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-16 09:36
+  from: chaba
+  text: pushed dispatch/20261216-091348-tony-directive-2026-12-16-chat to origin
+- at: 2026-12-16 09:36
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 105.5s)
+- at: 2026-12-16 09:36
+  from: chaba
+  text: auto-merged d7e48b69 (dispatch/20261216-091348-tony-directive-2026-12-16-chat) → origin/master
+- at: 2026-12-16 09:36
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261216-091348-tony-directive-2026-12-16-chat,
+    branch dispatch/20261216-091348-tony-directive-2026-12-16-chat'
+- at: 2026-12-16 09:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261216-091348-tony-directive-2026-12-16-chat no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-16 09:37
+  from: chaba
+  text: 'merge-sweep: dispatch/20261216-091348-tony-directive-2026-12-16-chat already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261216-091348-tony-directive-2026-12-16-chat.md) — auto-closed'
+- at: 2026-12-16 09:37
+  from: local
+  text: 'pub milestone: card verified: daily-trading-loop-pre-open-opportunitie-726e7d on idc03 — dispatch/20261216-091348-tony-directive-2026-12-16-chat
+    already in origin/master — verified — auto-closed — dispatch/20261216-091348-tony-directive-2026-12-16-chat
+    already in origin/master — verified — auto-closed [evt-4a7e79d8dc844f9b]'
+- at: 2026-12-24 04:23
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-16 09:13
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-16 09:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261216-091348-tony-directive-2026-12-16-chat.md

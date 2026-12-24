@@ -341,6 +341,30 @@ async function loadConfig() {
 // Injected verbatim — must be self-contained (no closure references).
 function extractPage() {
   const clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+  // body.innerText does not pierce shadow roots — SPA shells built from web
+  // components (Colab's colab-external-homepage, etc.) report empty text.
+  // Collect each open shadow root's text once; nested roots are visited via
+  // recursion and deduped by the root object itself.
+  const shadowBits = [];
+  const seenRoots = new Set();
+  const visit = (root) => {
+    let els;
+    try {
+      els = root.querySelectorAll("*");
+    } catch (e) {
+      return;
+    }
+    for (const el of els) {
+      const sr = el.shadowRoot;
+      if (sr && !seenRoots.has(sr)) {
+        seenRoots.add(sr);
+        const t = clean(sr.textContent).slice(0, 20000);
+        if (t) shadowBits.push(t);
+        visit(sr);
+      }
+    }
+  };
+  visit(document);
   const rows = [];
   const seen = new Set();
   for (const sel of ["table tbody tr", '[role="row"]', ".mat-row", "tr"]) {
@@ -356,9 +380,11 @@ function extractPage() {
     }
     if (rows.length >= 400) break;
   }
+  const bodyText = clean(document.body ? document.body.innerText : "");
+  const deepText = shadowBits.length ? "\n" + shadowBits.join("\n") : "";
   return {
     url: location.href,
-    text: clean(document.body ? document.body.innerText : "").slice(0, 200000),
+    text: (bodyText + deepText).slice(0, 200000),
     rows,
   };
 }
