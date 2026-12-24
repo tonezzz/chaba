@@ -1,0 +1,51 @@
+id: git-safe-push-branch-path-unbound-dest
+title: git-safe-push.sh crashes on non-detached branches (DEST unbound)
+column: backlog
+updated: 2026-12-24 14:44
+brief: 'scripts/git-safe-push.sh dies with ''DEST: unbound variable'' under set -u whenever the checkout is on a
+  normal branch — DEST is only assigned inside the detached-HEAD branch of the script but referenced unconditionally
+  in the ahead-count preflight.'
+priority: medium
+tags:
+- tooling
+- git
+spec: 'Found 2026-12-23 running from a session worktree on branch feat/phone-ansible-target: ''scripts/git-safe-push.sh:
+  line 69: DEST: unbound variable'', exit 1. Root cause: DEST is set only in the detached-HEAD else-branch (~line
+  45-58) but the preflight at ~line 62 does ''[ -n "" ]'' under set -u. Fix: initialize DEST="" near BRANCH assignment
+  (or guard the reference with ${DEST:-}). After fix, verify both paths: (a) branch checkout pushes <branch> as
+  before, (b) detached HEAD still resolves upstream/default-branch target. Note the script''s own header says it
+  wraps pushes for non-dell checkouts — the branch path presumably worked before the detached-HEAD feature was added;
+  check git log -p scripts/git-safe-push.sh for when DEST was introduced.'
+ref: OPS-3211
+comms:
+- at: 2026-12-24 14:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    git, header, line)'
+- at: 2026-12-24 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares reference,
+    tooling)'
+- at: 2026-12-24 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares head, line)'
+- at: 2026-12-24 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares else)'
+- at: 2026-12-24 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-retired-coldcopy-delete'' (backlog/idle shares say)'
+- at: 2026-12-24 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-con01-consumer-proof'' (review/done shares normal)'
+- at: 2026-12-24 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares feature, inside, non)'
+- at: 2026-12-24 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares die,
+    git, push)'
