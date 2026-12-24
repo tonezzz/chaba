@@ -1,0 +1,27 @@
+id: timer-alert-tony-dell-nest-queue-health
+title: Timer nest-queue-health on tony-dell unarmed — no next elapse
+column: backlog
+updated: 2026-12-25 02:43
+priority: high
+auto_done_when:
+- job_green:nest-queue-health@tony_dell
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`nest-queue-health.timer` on `tony-dell` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-25 02:26. Fix: `systemctl --user restart nest-queue-health.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-dell`.'
+ref: OPS-3266
+comms:
+- at: 2026-12-25 02:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 02:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 02:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-omen-cam-frame-refresh'' (backlog/idle shares
+    elapse, unarmed)'
