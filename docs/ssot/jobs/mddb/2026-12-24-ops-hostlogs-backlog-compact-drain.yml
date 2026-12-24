@@ -1,0 +1,67 @@
+---
+title: "mddb-ops host-logs backlog — off-cycle compact executed, drain relaunched (MEM-2967)"
+subtitle: >
+  2026-12-24 ~18:45-19:10 +07, card
+  ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (con01 dispatch).
+  Tony's approved option (compact off-cycle, then extended drain) was
+  found half-executed: the 65G cms rollback had already been freed and a
+  manual host-logs drain was running — but on the still-bloated 28.6GB DB
+  where the delete path stays collapsed (~0.5 docs/s), so the drain was
+  churning bloat instead of draining it. This session stopped the
+  ineffective drain, ran the declared compact lane
+  (ansible/playbooks/mddb-ops-maintenance.yml --tags compact,
+  mddb_compact_target=ops), and relaunched the drain on the compacted
+  6.5GB DB.
+icon: database-search
+date: 2026-12-24
+card: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
+status: compacted-drain-verified-running
+owner: devin
+
+summary: |
+  Verified live state first: mddb-ops :11026 healthy but mddb.db had
+  regrown 8.58GB -> 28.59GB in ~2 days (delete churn + meta-index
+  bloat, metaIndexCount ~3.5M on host-logs alone; ~88k docs/day inflow).
+  host-logs stood at ~702k docs with ~400k expired (>3d). A
+  prune-old-docs.py --only host-logs --budget-seconds 0 drain (PID
+  841209, orphaned nohup since 13:14) was running but the compact lane's
+  own drain-gate only matches host-logs-drain.py — the real blocker was
+  DB state, not the drain's existence. Killed the drain (SIGTERM;
+  per-chunk deletes are idempotent), ran the compact lane via
+  scripts/ansible-run.sh from the dispatch worktree — all gates passed
+  (health, units inactive, headroom 170GB avail vs ~17GB needed,
+  size-gate reclaim est ~20GB), mddb-ops down ~20min — then relaunched
+  the identical drain command. Post-compact: mddb.db 28.59GB -> 6.53GB
+  (reclaim 22.06GB), docs 702,298 -> 702,750 (no loss), write probe 0s,
+  rollback retained at mddb.db.precompact-1798112500 (keep-newest-1
+  policy pruned older rollbacks).
+
+verified_state:
+  pre_compact: "mddb.db=28,592,975,872B; host-logs ~692-702k docs (stats 5min-cached), metaIndexCount ~3.5M; df avail 170.5GB; load ~3.4-10.6 on 4 cores"
+  drain_pre: "prune-old-docs.py --only host-logs --budget-seconds 0 PID 841209 since 13:14, single ESTABLISHED conn to :11026, 0% CPU client-side, empty log (script prints only per-collection summaries) — effective delete rate ~0.1-0.6 docs/s on bloated DB"
+  compact_run: "ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true -e mddb_compact_target=ops — ok=55 changed=11 failed=0; mddbd -compact-db offline ~18:41->~19:00 +07; health-gate 200; doc-count assert passed; write probe <10s (0s)"
+  post_compact: "mddb.db=6,532,018,176B (28.59->6.53GB, reclaim 22,060,957,696B); docs 702,298->702,750; df avail 162.9GB post (rollback file retained); result JSON reports/mddb-compact/mddb-compact-latest-ops.json on controller + /home/tony/var/chaba/mddb-compact-latest-ops.json on idc03; copied to tony-dell ~/CascadeProjects/chaba/reports/mddb-compact/ for job metrics"
+  drain_post: "relaunched 2026-12-24 ~19:02 +07: cd ~/CascadeProjects/chaba && nohup python3 scripts/ada/prune-old-docs.py --only host-logs --budget-seconds 0 > /tmp/hl_purge.log 2>&1 & (PID 1785463) — export phase first, then 500-doc delete-batch chunks @1s spacing"
+  drain_rate_verified: "host-logs documentCount 694,951 @19:06:49 -> 683,720 @19:12:26 (-11,231/~5.6min ~= -33/s net of ~1/s inflow); metaIndexCount 3,503,525 -> 3,445,209 also falling; dbSize stable ~6.55GB. Delete path recovered to ~30+ docs/s — ~400k expired ETA ~3-4h continuous; nohup survives session end, nightly 09:30 timer resumes regardless"
+  rollback: "mddb.db.precompact-1798112500 retained in ~/.config/containers/mddb-ops/data/ (28.6GB); lane pruned all older precompact files per keep-newest-1"
+
+root_cause_chain:
+  - "host-logs inflow ~88k docs/day vs 3d retention (~264k steady-state) — backlog built while sweep died at 3h cap"
+  - "delete-batch on bloated bbolt (28-33GB, multi-M meta-index) collapses to ~0.1-0.6 docs/s — every chunk risks the 300s client timeout and leaves orphaned server-side committers"
+  - "delete churn itself regrows the DB: 8.58GB post-12-22-compact -> 28.6GB in ~2 days — drain-on-bloat is self-defeating; compact MUST precede drain"
+  - "compact lane drain-gate matches only host-logs-drain.py — a prune-old-docs.py --only host-logs drain does NOT trip it (gate gap worth noting)"
+
+followups:
+  - "verify drain rate post-compact: host-logs documentCount should drop ~20+/s net of inflow; /tmp/hl_purge.log fills only at sweep end (per-collection summary) — use /v1/stats 5-min samples or journal"
+  - "if delete speed does NOT recover post-compact, root cause is not bloat — next suspect is per-delete meta-index cost (metaIndexCount 3.5M) or the fork (card option 'fork/script fix' remains open)"
+  - "metaIndexCount ~3.5M on host-logs vs ~700k docs — investigate whether mddb rebuilds/shrinks meta index on compact or whether index entries are leaked per revision (3,490 revs only — ratio looks wrong)"
+  - "compact lane drain-gate should match prune-old-docs.py --only host-logs too, or document that manual drains must be stopped before compact"
+
+non_goals:
+  - "no collection drops, no fork changes, no retention policy changes"
+  - "did not touch mddb-cms or leader banks"
+
+verification:
+  - "curl http://100.102.134.91:11026/v1/health -> healthy; /v1/stats databaseSize=6532018176"
+  - "ansible result: DB 28592975872 -> 6532018176, docs 702298 -> 702750, write probe 0s"
+  - "drain process alive: pgrep -af 'prune-old-docs.py --only host-logs' on idc03"
