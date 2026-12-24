@@ -144,6 +144,17 @@ edges:
   #   con01 tailnet :2283; /api/* skip-auth so the Immich app's own
   #   /api/auth login works. Same Google OAuth client + allowlist.
 
+  # kanban.surf-thailand.com edge (idc02 caddy, added 2026-12-24 — card
+  #   google-sso-edge-apps): dedicated Board2/kanban surface behind CF Access.
+  #   / -> 308 /apps/board2/ (root redirect because generated board2 assets are
+  #   relative to /apps/board2/); /apps/board* -> idc02 web origin :8099;
+  #   /apps/board-api/* -> idc03:10000 with X-Board-Edge-Key exactly like the
+  #   tony-ha public edge so writes attribute as edge:<cf-email>.
+  # map3d.surf-thailand.com edge (idc02 caddy, added 2026-12-24 — second-wave
+  #   domain in the same card): dedicated GEV/3D-map surface behind CF Access.
+  #   / -> 308 /apps/gev/; /apps/gev* proxies unchanged to the idc02 web origin,
+  #   which owns the exact gev/api/gev-cmd/gev-live websocket/gev/token split.
+  #   Whole-host CF Access is mandatory because token/cmd/api are control routes.
 services:
   # fabric exports — where an app actually listens (bind 127.0.0.1 unless
   # noted); `tailnet` = canonical address other edges proxy to.

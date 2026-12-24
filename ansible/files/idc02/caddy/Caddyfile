@@ -624,6 +624,68 @@ wiki.surf-thailand.com, wiki-internal.surf-thailand.com {
 	}
 }
 
+
+# Kanban dedicated edge — card google-sso-edge-apps (2026-12-24). CF Access
+# gates the whole host; root is only a convenience redirect because board2's
+# generated HTML uses relative assets under /apps/board2/.
+kanban.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+
+	# board-api writes must keep the public-edge vouch path exactly as on
+	# tony-ha: the edge secret lets board-api attribute writes as edge:<cf-email>.
+	handle /apps/board-api {
+		redir * /apps/board-api/ 308
+	}
+	handle_path /apps/board-api/* {
+		reverse_proxy https://idc03.taila0626a.ts.net:10000 {
+			header_up Host idc03.taila0626a.ts.net
+			header_up X-Board-Edge-Key {$BOARD_EDGE_KEY}
+		}
+	}
+
+	# Rendered board statics (board2 plus the compatibility board/gantt/diagram
+	# paths) are mirrored on the local idc02 web origin.
+	handle /apps/board* {
+		reverse_proxy http://127.0.0.1:8099 {
+			header_up Host idc02-web-origin
+		}
+	}
+
+	@root path /
+	handle @root {
+		redir /apps/board2/ 308
+	}
+	handle {
+		respond 404
+	}
+}
+
+# 3D map/GEV dedicated edge — second-wave domain selected 2026-12-24. The
+# whole host is CF-Access gated because /apps/gev/token, /apps/gev/api and
+# /apps/gev-cmd are control/API routes, not public machine endpoints.
+map3d.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+
+	# Proxy the existing /apps/gev* route family unchanged through the idc02
+	# web origin; that origin owns the exact strip/proxy/static/websocket split
+	# for gev, gev/api, gev-cmd, gev-live and gev/token.
+	handle /apps/gev* {
+		reverse_proxy http://127.0.0.1:8099 {
+			header_up Host idc02-web-origin
+		}
+	}
+
+	@root path /
+	handle @root {
+		redir /apps/gev/ 308
+	}
+	handle {
+		respond 404
+	}
+}
+
 # KK music edge — card kk-music-public-edge (2026-12-22). Google OAuth via
 # oauth2-proxy quadlets on this host (stacks/idc02/oauth2-proxy/):
 #   :4180 musics root  -> navidrome on tony-dell tailnet :4533 (/rest/* bypass

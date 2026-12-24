@@ -191,6 +191,50 @@ services:
   - 'DNS/Access: CF dashboard -> surf-thailand.com A record + opencode-ada app'
   - 'Restart edge: ssh idc02 systemctl --user restart caddy-edge.service'
 
+
+- id: kanban-public-edge
+  name: kanban public edge
+  type: http
+  url: 'https://kanban.surf-thailand.com/'
+  expected_status: 302
+  timeout: 10
+  category: web
+  profiles:
+  - home
+  - mobile
+  host: cloud
+  note: 'Dedicated Board2 surface. 302 to cloudflareaccess.com = DNS -> CF
+    Access -> idc02 caddy chain present; after login the root redirects to
+    /apps/board2/. A 200 here anonymous would mean Access bypass; 5xx means
+    edge/upstream failure.'
+  verification:
+  - 'curl -sI https://kanban.surf-thailand.com/ — expect 302 to Access'
+  - 'curl -sI https://kanban.surf-thailand.com/apps/board2/ — expect 302 to Access'
+  recovery_actions:
+  - 'DNS/Access: CF dashboard -> kanban.surf-thailand.com CNAME + Access app'
+  - 'Restart edge: ssh idc02 systemctl --user restart caddy-edge.service'
+
+- id: map3d-public-edge
+  name: map3d public edge
+  type: http
+  url: 'https://map3d.surf-thailand.com/'
+  expected_status: 302
+  timeout: 10
+  category: web
+  profiles:
+  - home
+  - mobile
+  host: cloud
+  note: 'Dedicated GEV/3D map surface. 302 to cloudflareaccess.com = DNS ->
+    CF Access -> idc02 caddy chain present; after login the root redirects to
+    /apps/gev/. Token/cmd/api routes must remain behind the same gate.'
+  verification:
+  - 'curl -sI https://map3d.surf-thailand.com/ — expect 302 to Access'
+  - 'curl -sI https://map3d.surf-thailand.com/apps/gev/ — expect 302 to Access'
+  recovery_actions:
+  - 'DNS/Access: CF dashboard -> map3d.surf-thailand.com CNAME + Access app'
+  - 'Restart edge: ssh idc02 systemctl --user restart caddy-edge.service'
+
 - id: node-red
   name: Node-RED
   type: http
