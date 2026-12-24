@@ -1,0 +1,35 @@
+{
+ "unit": "ansible/playbooks/macbook-stay-on.yml",
+ "purpose": "One-off codification of the 2026-11-27 'stay on' bundle for tony-macbook: GNOME idle sleep-inactive-*-type='nothing', HA automation.mac_plug_charge_band_80_60 parked off, and /etc/systemd/logind.conf.d/hibernate.conf rewritten to HandleLidSwitch=suspend — read-only preflight by default, apply gated on macbook_stay_on_apply.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Scope discipline is exemplary: hosts pinned to tony-macbook AND an assert refuses runs without --limit tony-macbook — satisfies target_policy better than most fleet playbooks",
+  "Read-only by default: apply half gated on macbook_stay_on_apply; uri GET probe is check_mode:false because it is read-only; the POST that mutates HA is gated",
+  "Secret hygiene: HA admin token sourced on tony-omen via env file, never logged (no_log on both token read and the POST)",
+  "Backup before overwrite on the privileged logind drop-in (backup:true + rollback note in file content); become scoping is correct — become:false play default with become:true only on the two privileged tasks, working around ansible.cfg become=True for BatchMode preflight",
+  "community.general.dconf is a declared dependency (ansible/requirements.yml); probes compute drift facts rather than blind-applying",
+  "Desired state is consistent with declared truth where it exists: HandleLidSwitch=suspend matches the hibernate fix direction documented in docs/ssot/ssot.mysystem.macbook.yml (SYS-1410 / macbook-disable-hibernate.sh option a)"
+ ],
+ "drift_or_risk": [
+  "Orphaned playbook: no ssot.jobs.yml entry, no converge-check SAFE_CONVERGES row, no audit counterpart, not in playbook_registry — nothing scheduled or checked will ever notice if the stay-on state drifts back. For a bundle whose whole point is 'keep this host config converged', there is no converge loop",
+  "Managed expected-state is not declared in the mapped/live SSOT surfaces: the GNOME sleep-inactive-*-type='nothing' keys and the HA entity automation.mac_plug_charge_band_80_60 appear only in job notes (docs/ssot/jobs/infrastructure/2026-11-25-macbook-daytime-runner.yml, jobs/home-assistant/2026-11-24-omen-battery-charge-band.yml) — ssot.home-assistant.automations.yml does not list mac_plug_charge_band_80_60 at all, so the declare-verify symmetry rule (change-procedure step 9) has no declaring file to check against on the next audit",
+  "var_contract.gated_apply expects card_id/card_ref traceability on gated apply runs; this playbook's apply gate has neither an in-playbook assert nor any job that would supply them (unlike mddb-follower-compact/mddb-ops-maintenance whose ssot.jobs.yml exec lines pass -e card_id=...)",
+  "ssot.automation.macbook.yml (the file a reader would reach for) is marked obsolete — the header's cited SSOT evidence partially points at dead documentation"
+ ],
+ "verdict": "debt",
+ "followups": [
+  {
+   "kind": "card",
+   "ref": "conformance-sweep-20261224 macbook-stay-on",
+   "note": "File card: either register macbook-stay-on.yml properly (ssot.jobs.yml periodic converge or converge-check row + declare the managed state — gsettings idle keys, logind drop-in, HA automation entity — in the live SSOT surfaces) or mark the playbook historical in its header so future audits stop re-deriving this."
+  }
+ ],
+ "children": [],
+ "evidence": "read of playbook + rubric SSOTs; yaml.safe_load OK; ansible-playbook --check --syntax-check clean; grep-verified absence of macbook-stay-on/mac_plug_charge_band_80_60/sleep-inactive declarations across docs/ssot (excluding job notes and kanban), ssot.jobs.yml, converge-check.py SAFE_CONVERGES, playbook_registry; confirmed community.general in ansible/requirements.yml",
+ "at": "2026-12-24T23:59:00+07:00",
+ "actor": "devin"
+}
