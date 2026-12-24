@@ -10,9 +10,20 @@ set -euo pipefail
 # non-zero for "activating" — and a Type=oneshot is "activating" for its whole
 # run — so the old >/dev/null check never fired and this restart SIGTERMed
 # mddb-ops mid-pull at 04:31. Match the state text instead.
-case "$(systemctl --user is-active mddb-backup.service 2>/dev/null || true)" in
-  active|activating|reloading) echo backup-running; exit 0 ;;
-esac
+for unit in mddb-backup.service prune-old-docs.service device-telemetry-prune.service; do
+  case "$(systemctl --user is-active "$unit" 2>/dev/null || true)" in
+    active|activating|reloading) echo "${unit}-running"; exit 0 ;;
+  esac
+done
+# 2026-12-24 (MEM-2967): skip while compaction maintenance flag is active (<6h)
+# or a standalone prune/drain process is running.
+maint_flag="/home/tony/.local/state/mddb-ops-maintenance/active"
+if [ -f "$maint_flag" ] && [ -n "$(find "$maint_flag" -mmin -360 2>/dev/null)" ]; then
+  echo maintenance-flag-active; exit 0
+fi
+if pgrep -f 'prune-old-docs\.py|host-logs-drain\.py' >/dev/null 2>&1; then
+  echo standalone-prune-running; exit 0
+fi
 systemctl --user restart mddb-ops.service
 ok=0
 for i in $(seq 1 20); do
