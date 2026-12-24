@@ -337,7 +337,7 @@ def main() -> int:
         collections = kept
         if policy_skipped:
             print(f"policy-skipped {len(policy_skipped)} collection(s): "
-                  f"{', '.join(sorted(policy_skipped))}")
+                  f"{', '.join(sorted(c.get('name') for c in policy_skipped))}")
     print(f"reindexing {len(collections)} collections via async jobs "
           f"(sweep budget {SWEEP_BUDGET_S}s, launch cutoff in "
           f"{max(0, launch_deadline - time.time()):.0f}s, "
