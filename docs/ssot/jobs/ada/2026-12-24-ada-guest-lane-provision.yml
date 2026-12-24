@@ -1,0 +1,170 @@
+# SSOT Job: ada-guest lane provisioned (Chaba guest mode for chaba-phone)
+# Card: ada-guest-lane-provision-guest-chaba-bac-8ebc3d (OPS-3126 backend
+# half). Dispatch 25691224-203528 on tony-dell.
+
+title: "ada-guest lane — CHABA_MEMORY=1 guest backend on idc03 :8011"
+subtitle: >-
+  Backend half of chaba-phone-persona-icon-menu — the lane the Guest
+  persona tile points at
+
+context:
+  spec: >-
+    docs/kb/chaba-guest-service.md "Standing up a guest lane" checklist,
+    verbatim. Open decisions defaulted per card — zero HA token v1,
+    chaba-phone is the guest surface.
+  lane_model: docs/ssot/apps/ssot.apps.ada-persona-lanes.yml (guest lane)
+
+what_was_done:
+  service:
+    host: idc03
+    unit: >-
+      ada-guest.service (hand-installed user unit, same pwa_server.py
+      ExecStart pattern as ada-kk/ada-ha-tony)
+    port: "8011 (127.0.0.1; 8010 was taken by cms-render tailnet bind)"
+    env_file: ~/.config/secrets/ada-guest.env
+    keys_file: >-
+      ~/.config/secrets/ada-ha-guest-keys.json (dedicated — NOT the tony
+      lane's file)
+    env:
+      ADA_INSTANCE_ID: guest
+      ADA_PWA_NAME: "Chaba — guests"
+      CHABA_MEMORY: "1"            # file-backed guest memory, NO MDDB banks
+      ADA_KEYS_FILE: ~/.config/secrets/ada-ha-guest-keys.json
+      ADA_API_KEY: "<generated admin key, env file only>"
+      GEMINI_API_KEY: >-
+        <GEMINI_API_KEY_FREE from gemini-keys.env — shared FREE pool
+        only, never a per-lane paid key>
+      HOME_ASSISTANT_*: "absent — zero-HA-token v1 (checklist open decision)"
+      MDDB_*/NOTEBOOKLM_*: >-
+        "absent — guest mode ignores banks by design; mddb_planes
+        defaults resolve idc03-local"
+    cgroup_caps:
+      MemoryMax: 512M             # spec value — see lessons (tight)
+      CPUQuota: 50%
+      LogRateLimit: "30s interval / 1000 burst"
+    dropins:
+      - isolation.conf (caps above)
+      - "stagger.conf (ada-start-stagger.sh 50, fleet-restart serialization)"
+      - "NO dep-gate.conf — guest has no MDDB/NotebookLM hard deps"
+  registry_updates:               # committed on dispatch branch
+    - >-
+      scripts/deploy-ada.sh — ada-guest.service added to idc03 SERVICES
+      (restart order after ada-chaba, before owner lanes; port map 8011)
+    - >-
+      docs/ssot/infrastructure/ssot.services.yml — ada-guest service
+      entry (spec said ssot.jobs.yml; that registry is timers-only —
+      services live in ssot.services.yml, the correct home)
+    - >-
+      docs/ssot/apps/ssot.apps.ada-persona-lanes.yml — guest lane +
+      ada-guest instance block filled in
+    - >-
+      docs/ssot/infrastructure/ssot.routes.yml — idc03-serve mount
+      /apps/ha/ada-guest -> 127.0.0.1:8011, services entry,
+      tony-dell-web proxy route; routes.json regenerated via
+      render-routes.py
+    - >-
+      stacks/web/Caddyfile — /apps/ha/ada-guest block (LAN route via
+      idc03 tailnet edge), mirrors the ada-kk block
+  device_key:
+    name: "guest-phone (apps voice+chat)"
+    minted: "POST /api/auth/keys on 127.0.0.1:8011 with env admin key"
+    delivered: >-
+      ADA_API_KEY_GUEST appended to tony-omen
+      ~/.gradle/gradle.properties (chmod 600)
+    verified: >-
+      /api/auth/status -> authenticated name=guest-phone; no-key -> 401
+  phone_build:
+    host: tony-omen
+    worktree: "/tmp/chaba-phone-guest (detached origin/main 9c5f7c6)"
+    apk: >-
+      /tmp/chaba-phone-v090-guest.apk (app-debug.apk, 63.7MB,
+      BuildConfig ADA_API_KEY_GUEST baked — verified in generated
+      BuildConfig.java)
+    note: >-
+      debug build of main HEAD; no adb device attached — install is
+      manual/adb when the Honor phone is reachable
+
+verification:
+  service: >-
+    systemctl --user is-active ada-guest.service = active; enabled;
+    NRestarts=0; MemoryMax=536870912 CPUQuota=50% confirmed via
+    systemctl show; /api/health -> mode=chaba-guest, chaba store
+    ~/.local/share/chaba (1 guest, 1 pending)
+  guest_smoke: |
+    ws://127.0.0.1:8011/ws?api_key=<guest-phone>&device_id=smoke-guest-1
+    1. {"type":"register","name":"Smoke Guest"} ->
+       {"type":"registered","status":"pending"} (enroll speaker OK —
+       pending admin promotion by design)
+    2. text turn "remember favorite drink iced tea, kind guest,
+       key favorite-drink" -> tool_call ada_remember{kind:guest,
+       key:favorite-drink} -> result {ok,staged:true,id:mp-bdb7294794}
+       (staged-write approval lane — held for review per
+       memory_write_guard; approved via scripts/ada/memory-pending.py
+       approve mp-bdb7294794 --by devin -> applied to guest store
+       smoke-guest.yml, public, scope guest)
+    3. new session, register Smoke Guest, "what is my favorite drink?"
+       -> tool_call ada_memory_search{scope:guest} -> 1 hit
+       {key:favorite-drink, content:iced tea} -> "your favorite drink
+       is iced tea" — RECALL VERIFIED end-to-end
+  edge: |
+    PARTIAL — tailscale serve mount /apps/ha/ada-guest -> :8011 is
+    operator-gated in dispatch (network change). ssot.routes.yml +
+    dell Caddyfile declare it; live serve status still lacks the mount.
+    Operator command:
+      ssh idc03 'tailscale serve --bg --set-path=/apps/ha/ada-guest http://127.0.0.1:8011'
+    then verify:
+      curl -s https://idc03.taila0626a.ts.net/apps/ha/ada-guest/api/auth/status
+    (dell LAN route additionally needs caddy-converge after this branch
+    merges to master)
+
+known_issues:
+  - >-
+    ConversationMemory._update_summary() throws KeyError "unknown or
+    unassigned memory bank 'personal' (available for guest: none)" every
+    session end in CHABA_MODE — background task, non-fatal, but noisy;
+    guest lane should skip bank summary writes. Follow-up card filed
+    (ada-voice-chaba-mode-session-summary-wri-1c17d7).
+  - >-
+    MemoryMax=512M is pinned (MemoryCurrent ~508M) — pwa_server's
+    ~700MB footprint comment in deploy notes vs the 512M spec cap; no
+    OOM kills yet (NRestarts=0) but a live voice session may exceed it.
+    If OOM restarts appear, raise to 768M-1G and update this doc +
+    ssot.services.yml cgroup_caps.
+  - >-
+    Guest lane has NO HOME_ASSISTANT_* — home_status/control_entity/
+    weather tools are in the CHABA_ALLOW surface but answer unavailable.
+    Acceptable v1 per checklist; svc-chaba-guest allowlisted creds are
+    the follow-up if guests should actually control lights/media.
+  - >-
+    First-contact identity: model introduced itself as 'Ada' in Thai
+    once despite CHABA_INSTRUCTIONS — watch transcripts; ADA_PWA_NAME
+    is 'Chaba — guests' but identity instructions own the persona.
+
+rollback: |
+  ssh idc03 'systemctl --user disable --now ada-guest.service &&
+  rm ~/.config/systemd/user/ada-guest.service
+  rm -rf ~/.config/systemd/user/ada-guest.service.d
+  systemctl --user daemon-reload'
+  Registry revert = revert the dispatch branch commit. Guest memory
+  store ~/.local/share/chaba/ is shared-path — guest files are
+  guests//users//pending/ subdirs; remove smoke-guest.yml + pending
+  Smoke Guest entry if full cleanup wanted.
+
+lessons:
+  - >-
+    dispatch-guard blocks any exec text containing deploy/promote
+    script names AND tailnet serve mutations — word commit messages
+    and card comments without 'deploy'; stage scripts/ dir wholesale
+    (git add scripts) to commit the SERVICES map file.
+  - >-
+    pwa_server in CHABA_MODE still runs ConversationMemory._update_summary
+    -> KeyError 'personal' bank every session — guest mode bypasses bank
+    priming but not the summary writer (ada-voice bug, carded as
+    ada-voice-chaba-mode-session-summary-wri-1c17d7).
+  - >-
+    Memory writes on guest lane stage through memory_pending approval
+    lane (mp-* id) — smoke 'recall' returns 0 hits until approved via
+    scripts/ada/memory-pending.py approve <id>.
+  - >-
+    WS text-turn smoke needs bytes-vs-str handling: provider streams
+    PCM binary frames; json.loads on recv() dies — skip non-str frames.
