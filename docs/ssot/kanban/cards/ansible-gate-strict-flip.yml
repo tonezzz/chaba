@@ -1,7 +1,7 @@
 id: ansible-gate-strict-flip
 title: Flip KANBAN_ANSIBLE_GATE=strict — runbook
-column: backlog
-updated: 2026-12-24 22:01
+column: doing
+updated: 2026-12-24 22:05
 brief: 'OPS-3150 warn-burn-in ends here: flip the ansible-first gate to strict once dispositions are backfilled.
   Prerequisites and order matter — card_schema.py must reach runner hosts BEFORE strict or the gate fails open silently.'
 priority: medium
@@ -108,10 +108,17 @@ comms:
 - at: 2026-12-24 22:01
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 22:05
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798122279
   lane: devin
   lane_source: kw
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-24 22:05
