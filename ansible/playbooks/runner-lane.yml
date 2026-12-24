@@ -15,9 +15,12 @@
 # the host_vars entry AND the stale drop-in by hand (or extending this
 # playbook with an absent-list).
 #
-# Scope: Linux systemd hosts only (`all:!disabled:!macos`) — launchd
-# runners would need the plist path runner-cap.yml uses; no macOS host
-# serves lane executors today.
+# Scope: Linux systemd hosts only (`all:!disabled:!macos:!phones`) —
+# launchd runners would need the plist path runner-cap.yml uses; no
+# macOS host serves lane executors today, and `phones` (chaba-phone,
+# Termux/Android — no systemd --user) must never be targeted: with a
+# fleet-wide runner_lane_dropins default it would otherwise get a
+# meaningless drop-in dir + a failing unit restart on every run.
 #
 # Preflight: when any declared drop-in sets OPENCODE_LANES=1 the play
 # asserts an opencode binary resolves (OPENCODE_BIN, then the same
@@ -34,7 +37,7 @@
 #   ansible-playbook playbooks/runner-lane.yml --limit con01
 
 - name: Manage runner-agent lane env drop-ins
-  hosts: all:!disabled:!macos
+  hosts: all:!disabled:!macos:!phones
   gather_facts: true
   become: false
   vars:

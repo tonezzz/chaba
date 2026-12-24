@@ -17,6 +17,10 @@ runner_lane_dropins:
   opencode-lane.conf:
   - OPENCODE_LANES=1
   - OPENCODE_BIN=%h/.opencode/bin/opencode
+  # OPS-3150 strict flip (card ansible-gate-strict-flip) — mirrors the
+  # group_vars/all entry; host_vars replaces (not merges) the group dict.
+  ansible-gate.conf:
+  - KANBAN_ANSIBLE_GATE=strict
 secrets_slots:
 - name: ada-dev.env
   consumers:
