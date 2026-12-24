@@ -10761,6 +10761,41 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     twin). TIMING 21:00 after set-anomaly-scan 20:30; misses self-heal
     via persistent=true. Install via render-jobs --host tony_dell
     --install after merge + repo-sync on tony-dell.'
+- id: research-wiki-digest
+  name: Research wiki digest — Reports:Research-* layered P&L/verdict pages over all books+exploration (KNB research-wiki-layers)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 21:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_research_digest.py'
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/wiki_research_digest.py
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
+  note: 'card research-wiki-layers (Tony ask 2026-12-24): daily wiki
+    report with layers+summary — profit/loss simulation result and
+    analyzing result, plus an efficient follow-up system for ALL
+    simulation/prediction/research/exploring. Writes four page families
+    under Reports: (MediaWiki on idc03): Research-Index (master map),
+    Research-Daily (rolling digest: P&L snapshot table + registry
+    verdict deltas), Research-Books/<slug> per-book detail (Picks-Basket,
+    Near52w-Book, Sector-Mom12, Dual-Mom-MAI, Gold-Book, VI-Pilot,
+    Buyback-Cohort), Research-Queue (registry stages + open trading
+    cards). Machine-owned CHABA-GEN marker blocks; hand content outside
+    markers preserved; unchanged fingerprint -> no write (no revid
+    churn). Reads local sources: ~/set-eval/paper/summary_*.json +
+    ledger_*.csv, docs/reports/picks-tracker-*.json + vi-rank-pilot-
+    ledger.json, strategy-registry.json, ~/gold-eval/gold_position.json,
+    ~/gold-eval/forecast/buyback_live/*. Wiki reads via api.php env
+    (~/.config/secrets/wiki-h3-gizmo.env on tony-dell); writes via
+    board-api /wiki/page (server-side readback verify). Stdlib only.
+    TIMING 21:30 after picks-tracker 21:00 + repo data settled;
+    persistent=true self-heals misses. Install via render-jobs --host
+    tony_dell --ids research-wiki-digest --install after merge +
+    repo-sync on tony-dell.'
 - id: vi-score-incremental-weekly
   name: VI scorecard incremental coverage — missing TH names -> dated scorecard+flags+commit
   host: tony_dell
