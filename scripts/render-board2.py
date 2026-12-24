@@ -294,6 +294,7 @@ let lastChangeTs = 0;   // epoch ms of the newest real change merged
 function paintFresh(nChanged) {
   const el = document.getElementById('fresh');
   if (!el) return;
+  el.style.color = '';   // clear any error-state tint from a failed tick
   if (!lastChangeTs) { el.textContent = ''; return; }
   const sec = Math.max(0, Math.round((Date.now() - lastChangeTs) / 1000));
   const age = sec < 90 ? sec + 's' : Math.round(sec / 60) + 'm';
@@ -1717,6 +1718,10 @@ async function load() {
       lastFullSync = Date.now();
     } catch (e2) {
       document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500';
+      try {
+        const f = document.getElementById('fresh');
+        if (f) { f.textContent = '· ⚠ data fetch failed: ' + (e2 && e2.message ? e2.message : String(e2)).slice(0, 70); f.style.color = '#f87171'; }
+      } catch (e3) {}
       return;
     }
   }
@@ -1763,7 +1768,15 @@ async function load() {
       const ny = document.getElementById('needs-you');
       if (ny) ny.scrollIntoView({block: 'nearest'});
     }
-  } catch (e) { document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500'; }
+  } catch (e) {
+    document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500';
+    // surface the actual error — a bare red dot is undiagnosable without
+    // devtools (the 2026-12-24 blank-board regression cost a probe cycle)
+    try {
+      const f = document.getElementById('fresh');
+      if (f) { f.textContent = '· ⚠ ' + (e && e.message ? e.message : String(e)).slice(0, 90); f.style.color = '#f87171'; }
+    } catch (e2) {}
+  }
 }
 applyDensity();
 applyRailW();
