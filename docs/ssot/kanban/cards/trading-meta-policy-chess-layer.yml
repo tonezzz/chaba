@@ -1,7 +1,7 @@
 id: trading-meta-policy-chess-layer
 title: Meta-policy chess layer — regime-conditional sleeve switching
 column: backlog
-updated: 2026-12-25 00:07
+updated: 2026-12-25 01:50
 brief: 'Tony 2026-12-19: treat strategy portfolio like a chess game — simulate paper trades, switch between equity
   sleeves for max profit/min risk. Systematic exploration under the existing 5-gate contract (PIT, TR, cost-v2,
   purged-WF+DSR, paper promotion). Move set must be SMALL and pre-registered — free search dies to DSR at N~1151.'
@@ -50,3 +50,10 @@ comms:
     include per-episode breakdown — replay the combined sleeve NAV tape WITH its regime-label column through experiments/trading-strategy-eval/stress_replay.py
     against stress-episodes.json; episodes{} per catalog id gives net_ret/maxDD/turnover/regime_flips(whipsaw)/bench_corr.
     Contract also recorded in the catalog meta_policy_contract block + docs/kb/stress-episode-replay.md.'
+- at: 2026-12-25 01:50
+  from: devin
+  text: 'phase-3 contract hardened (spec-gap remainder, commit 4ba25a84c2c): stress_replay.py now has oracle-bound
+    (emit meta-policy-oracle-stress/v1 artifact — policies.<name>.episodes{} per catalog id) + check-oracle-bound
+    (enforces every catalog id present + regime_flips non-null, i.e. tape MUST carry a regime-label column). Catalog
+    meta_policy_contract.artifact/enforcement + docs/kb/stress-episode-replay.md document both. When phase 3 lands:
+    build combined sleeve NAV tape with regime column -> oracle'
