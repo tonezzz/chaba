@@ -1,0 +1,36 @@
+id: timer-alert-idc03-wp-heartbeat
+title: Timer wp-heartbeat on idc03 unarmed — no next elapse
+column: backlog
+updated: 2026-12-25 01:43
+priority: high
+auto_done_when:
+- job_green:wp-heartbeat@idc03
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`wp-heartbeat.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-25 01:27. Fix: `systemctl --user restart wp-heartbeat.timer` on the host (jobs-units-converge
+  re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+ref: OPS-3259
+comms:
+- at: 2026-12-25 01:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 01:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-chaba-pub-outbox-drain'' (backlog/idle shares
+    elapse, unarmed)'
+- at: 2026-12-25 01:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-litellm-liveliness-guard'' (backlog/idle shares
+    elapse, unarmed)'
+- at: 2026-12-25 01:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-ops-percussion'' (backlog/idle shares elapse,
+    unarmed)'
+- at: 2026-12-25 01:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-omen-cam-frame-refresh'' (backlog/idle shares
+    elapse, unarmed)'
