@@ -281,6 +281,15 @@ const SLIM_FIELDS = 'id,title,ref,column,priority,updated,brief,note,' +
   'program,lab,review_kind,checks,requests,ask,awaiting_action,' +
   'action,claim,tags,comms';
 let DATA = null, sel = null;
+// delta poll state (board2-slim-poll-activity-visuals, 2026-12-24): the
+// slim projection is still ~1.7MB across ~1200 cards — far too much for a
+// 10s tick. After the first full fetch we poll /cards?since=<max updated>
+// (inclusive lexicographic per board-api) and merge rows by id; a tick
+// with no changes is ~100 bytes and skips the re-render entirely.
+// Periodic full resync covers card deletions/archive moves the delta
+// cannot see.
+let cardMap = null, maxUpdated = '', lastFullSync = 0;
+const FULL_RESYNC_MS = 10 * 60 * 1000;
 let q = localStorage.getItem('b2-q') || '';
 let autoOpen = JSON.parse(localStorage.getItem('b2-auto') || '{}');
 // ops-disk group toggle — absent/true = open (surfaced), false = closed
@@ -1525,10 +1534,55 @@ async function checkVer() {
   } catch (e) {}
 }
 
+async function fetchDeltaCards() {
+  const r = await getApi('/cards?fields=' + SLIM_FIELDS +
+    '&comms_tail=3&limit=1000&since=' + encodeURIComponent(maxUpdated));
+  if (!r || r.ok === false || !Array.isArray(r.cards))
+    throw new Error((r && r.error) || 'delta read failed');
+  if (r.truncated) throw new Error('delta truncated — full resync');
+  return r.cards;
+}
+
 async function load() {
   let j = null, slim = true;
   try {
-    const cards = await fetchSlimCards();
+    const needFull = !cardMap || (Date.now() - lastFullSync) > FULL_RESYNC_MS;
+    let changed = null;
+    if (needFull) {
+      const cards = await fetchSlimCards();
+      cardMap = {};
+      maxUpdated = '';
+      for (const c of cards) {
+        cardMap[c.id] = c;
+        const u = String(c.updated || '');
+        if (u > maxUpdated) maxUpdated = u;
+      }
+      lastFullSync = Date.now();
+      changed = cards.length ? cards : null;   // first load always renders
+    } else {
+      const delta = await fetchDeltaCards();
+      // since= is inclusive — the card(s) at maxUpdated re-arrive every
+      // tick. Only a byte-different row (or a new id) is a real change;
+      // otherwise the merge is a no-op and the render is skipped.
+      let realChange = false;
+      for (const c of delta) {
+        const old = cardMap[c.id];
+        if (!old || JSON.stringify(old) !== JSON.stringify(c)) realChange = true;
+        cardMap[c.id] = c;
+        const u = String(c.updated || '');
+        if (u > maxUpdated) maxUpdated = u;
+      }
+      changed = realChange ? delta : [];
+    }
+    if (!needFull && changed.length === 0) {
+      // nothing changed since the last tick — skip transfer-to-DOM work
+      // entirely; the live dot still ticks so the page does not look dead
+      const dot0 = document.getElementById('live-dot');
+      dot0.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      void checkVer();
+      return;
+    }
+    const cards = Object.values(cardMap);
     j = {generated: GENERATED, page_version: PAGE_VER,
          columns: COLUMNS, cards: cards};
   } catch (e) {
@@ -1536,6 +1590,13 @@ async function load() {
     try {
       const r = await fetch('cards.json?t=' + Date.now(), {cache: 'no-store'});
       j = await r.json();
+      cardMap = {};
+      for (const c of (j.cards || [])) {
+        cardMap[c.id] = c;
+        const u = String(c.updated || '');
+        if (u > maxUpdated) maxUpdated = u;
+      }
+      lastFullSync = Date.now();
     } catch (e2) {
       document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500';
       return;
