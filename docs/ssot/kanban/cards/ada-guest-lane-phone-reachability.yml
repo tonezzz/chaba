@@ -1,0 +1,95 @@
+id: ada-guest-lane-phone-reachability
+title: ada-guest lane unreachable from chaba-phone — path mount never applied + no fallback URL
+column: backlog
+updated: 2026-12-24 23:35
+brief: 'Found during chaba-phone-persona verify-r3 (2026-12-24): ada-guest backend live on idc03:8011 but the /apps/ha/ada-guest
+  tailnet path mount is missing (404) and Personas.kt GUEST wsUrls is tailnet-only — Guest persona cannot connect
+  even with ADA_API_KEY_GUEST baked.'
+priority: medium
+tags:
+- chaba-phone
+- ada-guest
+- infra
+- follow-up
+spec: 'CONTEXT: ada-guest.service provisioned 2026-12-24 (card ada-guest-lane-provision-guest-chaba-bac-8ebc3d)
+  — pwa_server CHABA_MODE on 127.0.0.1:8011, healthy (mode=chaba-guest). The operator path-mount step was requested
+  on that card 21:12, got a non-answer, card closed 21:25 — mount NEVER applied. Verified live 2026-12-24 ~23:30
+  from idc03: the serve-config path list has /apps/ha/{ada-ha,ada-kk,ada-tony,ada-michael} only; https://idc03.taila0626a.ts.net/apps/ha/ada-guest/api/health
+  = 404. The exact operator command is recorded in dispatch-outcome-25691224-203528-backend-half-of-card-chaba-pho.md
+  (Needs operator section) — dispatch-guard blocks agents from changing the tailnet network config, so this step
+  needs Tony/operator hands. ssot.routes.yml already declares the mount — check-serve-config flags drift until applied.
+  Personas.kt @77bd33f (installed vc70) GUEST wsUrls = [wss://idc03.../apps/ha/ada-guest/ws] ONLY — no LAN (192.168.2.67
+  caddy) or public-edge fallback unlike CHABA/KAELWTA. ADA_API_KEY_GUEST was minted into omen ~/.gradle/gradle.properties
+  ~20:35 but vc70 predates it -> Guest renders soon anyway.
+
+
+  WORK:
+
+  1. OPERATOR (raise board request; do not retry exec — guard blocks): apply the idc03 path mount for /apps/ha/ada-guest
+  -> 127.0.0.1:8011 per the command in the provision outcome doc; verify curl https://idc03.taila0626a.ts.net/apps/ha/ada-guest/api/health
+  returns mode=chaba-guest.
+
+  2. CODE (dispatchable): in tonezzz/chaba-phone Personas.kt add fallback candidates to GUEST.wsUrls matching the
+  CHABA pattern — LAN ws://192.168.2.67/apps/ha/ada-guest/ws first IF a dell caddy route exists (stacks/web/Caddyfile
+  has an ada-guest block per the provision outcome — verify it converged; if not, add + caddy-converge), then tailnet,
+  then api.surf-thailand.com edge if that edge proxies the lane.
+
+  3. REBUILD: after code lands, rebuild+install so the Guest tile goes live; guest claimants={} means any verified
+  speaker can claim once configured — confirm that is intended before shipping.
+
+
+  DONE-WHEN: HTTPS /apps/ha/ada-guest/api/health 200 via tailnet; a phone build with the guest key reaches WS ready
+  on the guest lane; Guest tile no longer shows soon.'
+ref: OPS-3182
+comms:
+- at: 2026-12-24 23:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares caddy,
+    caddyfile, mount, serve, stack, web)'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares caddy, caddyfile,
+    mount, persona, pwa, web)'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares 404,
+    http, longer, route)'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-merge-fix-app-update-surviva-670a00'' (backlog/queued
+    shares 77bd33f, vc70)'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares com, http, proxy,
+    public, reach, surf)'
+- at: 2026-12-24 23:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares com, http, public,
+    surf)'
+awaiting_action: true
