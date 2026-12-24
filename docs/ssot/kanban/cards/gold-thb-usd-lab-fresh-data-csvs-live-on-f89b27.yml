@@ -1,7 +1,7 @@
 id: gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27
 title: 'gold-thb-usd-lab: fresh data CSVs live only as uncommitted WIP on tony-dell — satellites analyze stale data'
 column: doing
-updated: 2026-12-24 21:30
+updated: 2026-12-24 21:42
 priority: medium
 tags:
 - gold-thb-usd
@@ -667,6 +667,13 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-20261224-191754-experiments-gold-thb-usd-causa on
     idc02 — if the work was never pushed it may be gone'
+- at: 2026-12-24 21:42
+  from: devin
+  text: 'investigating on idc02: root cause found — it is worse than exec-role. tony-dell exec checkout data/ IS
+    refreshed daily (collect.py adds rows each morning), but dirty tracked files get eaten twice over: (1) git-safe-pull
+    autostash-pop conflicts resolve to HEAD + .local-conflict-* sidecars (5 found in data/, 12-10/12-14/12-19 +
+    retained autostash stash@{1}); (2) TODAY 07:54 a stale-checkout sweep (card ansible-stale-checkouts, Tony-approved
+    stash-u-ff) ran git stash push -u on all 6 exec checkout'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
