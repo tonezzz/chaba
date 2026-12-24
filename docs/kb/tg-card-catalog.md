@@ -10,9 +10,15 @@ Created 2026-12-22 (session: trendline TG integration review).
 
 ## Rendering constraints (read first)
 
-- Transport: `devnest-tg-relay` `/send` → `sendMessage`, **plain text
-  only**. No images, no tables, no markdown headers. Unicode block
-  elements (▁▂▃▄▅▆▇█▮▯─│) and simple bullets render fine.
+- Transport: `devnest-tg-relay` `/send` → `sendMessage` text **or**
+  `sendPhoto` when `photo_path` is set (image cards, KNB-3221).
+  `sendMessage` cap 4096 chars; `sendPhoto` caption cap 1024.
+- Image cards: HTML template → `scripts/ops/tg_card_render.py` →
+  headless Chrome PNG → ssh-push to idc03 → `meta.tg_photo_path`.
+  See T1b for the working pipeline. Template vars: `{{name}}` escaped,
+  `{{name_html}}` raw.
+- Text cards: unicode block elements (▁▂▃▄▅▆▇█▮▯─│) and simple
+  bullets render fine; no markdown tables/headers.
 - Practical line budget: ≤ ~12 lines per card; the slim brief card is
   capped at 8 by code (`BRIEF_CARD_MAX_ACTIONABLE`).
 - TG message cap 4096 chars — never approach it; cards are glanceable.
@@ -64,11 +70,28 @@ Weakness (known): passive-but-watched trendlines never appear — Tony
 can't see channel distance without opening the journal. Motivates the
 T1b card below.
 
-## T1b — Trendline status card (PROPOSED — this design)
+## T1b — Trendline status card (IMPLEMENTED 2026-12-24, KNB-3221)
 
-A standing "where are the trendlines" card, posted daily after the
-brief OR on demand. Replaces the need to open the journal for channel
-distances. Text-rendered sparkline + channel markers.
+Image card rendered from live Donchian data. Pipeline:
+`scripts/ops/tg_card_render.py` (HTML template → `google-chrome
+--headless=new --screenshot`, scale=2) → PNG pushed ssh→idc03 →
+`meta.tg_photo_path` on the publish event → TelegramSink posts
+`photo_path` to devnest-tg-relay `/send` → Bot API `sendPhoto`
+(caption = rendered text, 1024 cap). Photo failure falls back to the
+plain text card — image is additive, never blocks delivery.
+
+- Template: `scripts/ops/tg-cards/trendlines.html`
+  (`{{var}}` escaped, `{{var_html}}` raw — caller builds SVG rows)
+- Vars builder: `tg_card_render.trendlines_vars(signal, closes_by_leg)`
+- Formats: `portrait` 1080×1350 default · `landscape` 1200×630 ·
+  `story` 1080×1920 · `square` 1080×1080
+- Emitter: `daily_loop._trendlines_photo()` — rides the 08:45 brief
+  publish; PNGs drop at `~/set-eval/tg-cards/` (dell) and
+  `idc03:~/set-eval/tg-cards/` (relay-visible)
+- Relay: `photo_path` field on `/send` (local file, ≤9MB, same host
+  as relay = idc03)
+
+Text-rendered design (kept for reference / text fallback):
 
 ```
 TRENDLINES — 2026-12-22 close · all books FLAT (stay out)
@@ -118,7 +141,12 @@ Pattern: batched lines, bucketed, ids marked-seen after push.
 ## Adding a card
 
 1. Add a section here FIRST: tier, trigger/cadence, template mock,
-   field spec, emitter file:line.
+   field spec, emitter file:line. For image cards also pick a format
+   (portrait/landscape/story) and template name.
 2. Implement emitter; reference this doc's section id in code comment.
 3. Wording tweaks happen in this doc, then propagate to code — never
    edit card text ad-hoc in the emitter without updating the catalog.
+4. Image card checklist: template in `scripts/ops/tg-cards/`, vars
+   builder in `tg_card_render.py`, render+push in the emitter, attach
+   `meta.tg_photo_path` (idc03-readable path) — text fallback is
+   automatic via TelegramSink.
