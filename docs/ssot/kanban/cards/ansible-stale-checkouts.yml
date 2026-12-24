@@ -1,7 +1,7 @@
 id: ansible-stale-checkouts
 title: 'Ansible audit: stale chaba exec checkouts detected'
 column: done
-updated: 2026-12-24 07:55
+updated: 2026-12-25 06:35
 spec: 'Read-only audit detected stale/dirty/diverged chaba exec checkouts. Hosts: idc02. Report dir: reports/ansible-benchmark/stale-checkouts/.
   No remediation performed; decide stash-u-ff / commit-wip / leave / abandon per host.'
 action:
@@ -9,10 +9,6 @@ action:
   status: done
 ref: OPS-1397
 comms:
-- at: 2026-12-02 06:31
-  from: devin
-  text: 'raised request idc02-chaba-exec-checkout-is-stale-dirty-b24852: idc02 chaba exec checkout is stale/dirty
-    (dirty, ahead; behind=13, ahead=4, dirty=63). How should it be brought current?'
 - at: 2026-12-02 06:31
   from: devin
   text: 'raised request mn01-chaba-exec-checkout-is-stale-dirty-f50119: mn01 chaba exec checkout is stale/dirty
@@ -814,6 +810,10 @@ comms:
     --rebase origin master. All now at ca63ada7c79, git status clean (0 dirty). mn01 request was re-answered abandon->stash-u-ff
     via reopen before execution (wrong click corrected, nothing was destroyed). Remaining stash entries on each
     host: git stash list -> stash@{0}.'
+- at: 2026-12-25 06:35
+  from: devin
+  text: 'raised request idc02-chaba-exec-checkout-is-stale-dirty-408a6c: idc02 chaba exec checkout is stale/dirty
+    (dirty; behind=46, ahead=0, dirty=1). How should it be brought current? No work'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
   ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=29, ahead=0, dirty=18). How should it be brought
@@ -2909,4 +2909,18 @@ requests:
   suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
   answer: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
+- id: idc02-chaba-exec-checkout-is-stale-dirty-408a6c
+  ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=46, ahead=0, dirty=1). How should it be brought current?
+    No work will be destroyed.
+  status: open
+  at: 2026-12-25 06:35
+  from: devin
+  options:
+  - stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner (recommended,
+    reversible)
+  - commit-wip — commit dirty work on a branch, then bring checkout current; preserves work in history
+  - leave — accept stale checkout on this host for now; exclude from stale audit until resolved
+  - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
+  suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
