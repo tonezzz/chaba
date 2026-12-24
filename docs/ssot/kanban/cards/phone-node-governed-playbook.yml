@@ -1,7 +1,7 @@
 id: phone-node-governed-playbook
 title: phone-node.yml governed ansible playbook for Honor phone ops
-column: backlog
-updated: 2026-12-23 16:01
+column: done
+updated: 2026-12-23 16:03
 brief: Wrap phone-watchdog verbs (status/thaw/revive/restart-service) in a governed ansible playbook callable via
   ansible-run.sh, so phone ops get the standard approval+audit trail instead of ad-hoc ssh idc03.
 priority: medium
@@ -64,3 +64,15 @@ comms:
 - at: 2026-12-23 15:57
   from: chaba
   text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares expose)'
+- at: 2026-12-23 16:03
+  from: devin
+  text: 'DONE inline 2026-12-23 (merged master 1959916): ansible/playbooks/phone-node.yml runs on idc03 (only host
+    with phone keys), delegates to phone-watchdog.sh --once / systemctl --user / ssh pkill. Verbs: status (ungated),
+    thaw, watchdog-restart, app-restart — mutating verbs gated on phone_apply+card_id+--limit. Verified live: status
+    run -> watchdog=active ssh=ok phoneapp=ok, log tail healthy (guard mode, ssh=ok heartbeats). ansible-lint +
+    SSOT gates passed in pre-commit.'
+- at: 2026-12-23 16:03
+  from: devin
+  text: closed by devin
+action:
+  status: done

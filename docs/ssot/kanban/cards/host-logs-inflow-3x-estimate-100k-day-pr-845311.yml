@@ -2,7 +2,7 @@ id: host-logs-inflow-3x-estimate-100k-day-pr-845311
 title: host-logs inflow 3x estimate (~100k/day) + prune-old-docs cannot keep up — sweep throughput vs retention
   math
 column: review
-updated: 2026-12-23 10:56
+updated: 2026-12-23 18:35
 priority: high
 spec: 'Found 2026-12-22 during idc03 disk dig (card idc03-disk-full-mddb-growth): mddb-ops host-logs = 927k docs
   / ~37G of the 39.8G bank. Measured inflow ~100k docs/day via ts-filtered X-Total-Count (32k on 12-22 partial,
@@ -198,6 +198,13 @@ comms:
     made every Started/Finished/Consumed line shippable — ~1.5-4k docs/day from rika-wx-alert on idc03 alone. classify()
     now scores stripped signal body. Deployed md5-verified to mn01/idc02/tony-dell/tony-omen/idc03 (con01/idc01
     pending next install). Measured shipper output yesterday (p'
+- at: 2026-12-23 18:35
+  from: devin
+  text: '2026-12-23 update — BOTH halves now addressed. (a) INFLOW FIXED: all four spam classes upstream since Dec-22
+    (outbox quarantine-on-parse-error, reflog interim expire, UNCHANGED timer-alert DROP, lifecycle-description
+    strip). Post-fix inflow ~30k/day measured (3,450 docs / ~2.8h window) — back at the SSOT estimate; the 100k/day
+    was ~70% shippable noise. (b) BACKLOG DRAIN IN FLIGHT: 414,507 expired docs (ts < now-3d) counted server-side;
+    manual uncapped run of the DECLARED sweep_bulk path launched'
 ref: SYS-3028
 claim:
   since: 2026-12-22 15:23

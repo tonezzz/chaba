@@ -1,0 +1,137 @@
+id: lane-routing-consistency-fixes-stale-lan-9fc314
+title: Lane-routing consistency fixes — stale lane_envelope, claim-time executor check, data-locality routing
+column: done
+updated: 2026-12-24 04:23
+tags:
+- dispatch
+- board-api
+- lane-routing
+- bugfix
+spec: 'Found 2026-12-15 dispatching OPS-2601 (SET daily-gainer eval): queue-time classifier pinned free_lane/opencode/idc02
+  ops-readonly, but the task needed the tony-dell PIT stock panel. Manual /card-set executor=devin left a STALE
+  lane_envelope (executor=opencode, target_host=idc02) on the card — two contradictory routing decisions coexisting.
+
+
+  Three fixes, all in board-api.py / dispatch_repos.py / claim path:
+
+
+  1. STALE ENVELOPE: /card-set edits to action.lane or action.executor must drop action.lane_envelope (classifier
+  output, not author intent — same provenance rule as lane_source). Currently the envelope survives routing edits
+  and can silently override the author''s pin.
+
+
+  2. CLAIM-TIME CONSISTENCY: a runner claiming a card must verify lane_envelope.executor == action.executor (or
+  envelope absent). Mismatch -> skip claim + comms note ''routing conflict, needs requeue'' instead of executing
+  the wrong profile. Today the opencode runner could have claimed OPS-2601 off the stale envelope.
+
+
+  3. DATA-LOCALITY ROUTING: classify_lane is keyword-blind to where data lives. Minimum viable: spec convention
+  ''Runs on: <host>'' or ''host: <host>'' pins action.runner/target_host at queue time and skips lanes lacking the
+  checkout (repo->host map exists in ssot.jobs.yml). Better: free_lane must not win when spec references repo paths
+  (experiments/, set_pit_*, backtest, panel) or deliverable requires running code — ops-readonly allowed_paths whitelists
+  can''t compute on repo data.
+
+
+  Acceptance: unit tests for each; OPS-2601-class card (eval needing host-local data) routes to devin on first queue
+  without manual card-set; re-route after card-set leaves no contradictory envelope.'
+ref: OPS-2612
+comms:
+- at: 2026-12-15 20:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 20:18
+  from: devin
+  text: dispatch after OPS-2613/2614 land — touches board-api.py + dispatch_repos.py, conflict risk if parallel
+- at: 2026-12-16 08:59
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-16 08:59
+  from: tony
+  text: queued for processing
+- at: 2026-12-16 08:59
+  from: con01
+  text: claimed
+- at: 2026-12-16 08:59
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-16 08:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-16 08:59
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.08 > 0.75)'
+- at: 2026-12-16 09:00
+  from: chaba
+  text: started devin-task-20261216-085957-found-2026-12-15-dispatching-o on con01 (dispatch executor=claude)
+- at: 2026-12-16 09:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane card)
+    m; lane_envelope stage/lane mismatch (S3 envelope on an S2 free_lane card) makes ev; This card''s lane_envelope
+    was ops-readonly/report-class but the spec is real cod; Worktree lacks gitignored data/*.csv — copy needed files
+    from `~/CascadeProjects; Free_lane-classified cards without action.lane_envelope are HELD at claim (no at; Sparse
+    dispatch worktrees lack `set_pit_stocks/` — sector/sto'
+- at: 2026-12-16 09:11
+  from: devin
+  text: done — all three fixes implemented + tested (21 new tests, commit ae48b537ebf on dispatch branch). 1) /card-set
+    lane|executor edits drop stale lane_envelope + derived fields; 2) claim paths (board-api do_claim, runner-agent
+    claimable/defer, kanban-dispatch) refuse envelope/executor conflicts with a persisted routing-conflict note;
+    3) classify_lane vetoes free_lane on spec Runs-on host pins away from idc02 and host-local repo data (experiments/,
+    set_pit_*, backtest, PIT panel), stamps action.targ
+- at: 2026-12-16 09:12
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261216-085957-found-2026-12-15-dispatching-o/transcript.json
+    | devin-t'
+- at: 2026-12-16 09:12
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-16 09:13
+  from: chaba
+  text: pushed dispatch/20261216-085957-found-2026-12-15-dispatching-o to origin
+- at: 2026-12-16 09:13
+  from: chaba
+  text: 'auto-merge not done: merge: runner-tooling pin contract gate blocked: (failures=1) — 2 commit(s) not in
+    origin/master: work is STRANDED, not merged — merge-sweep picks up pushed dispatch branches; rescue by hand
+    if it stays'
+- at: 2026-12-16 09:13
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-16 09:19
+  from: chaba
+  text: 'merge-sweep: merged 61417c9c (dispatch/20261216-085957-found-2026-12-15-dispatching-o from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261216-085957-found-2026-12-15-dispatching-o.md)
+    — auto-closed'
+- at: 2026-12-16 09:19
+  from: local
+  text: 'pub milestone: card verified: lane-routing-consistency-fixes-stale-lan-9fc314 on idc03 — merged 61417c9c
+    (dispatch/20261216-085957-found-2026-12-15-dispatching-o from con01) -> origin/master — verified — auto- — merged
+    61417c9c (dispatch/20261216-085957-found-2026-12-15-dispatching-o from con01) -> origin/master — verified —
+    auto-closed [evt-96afc4d1a651c0f4]'
+- at: 2026-12-16 09:19
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261216-085957-found-2026-12-15-dispatching-o,
+    branch dispatch/20261216-085957-found-2026-12-15-dispatching-o on con01'
+- at: 2026-12-24 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797386355
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261216-085957-found-2026-12-15-dispatching-o
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261216-085957-found-2026-12-15-dispatching-o/transcript.json
+    | devin-task-20261216-085957-found-2026-12-15-dispatching-o.service: Consumed 53.752s CPU time, 482.6M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-16 08:59
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-16 09:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261216-085957-found-2026-12-15-dispatching-o.md

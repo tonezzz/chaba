@@ -35,7 +35,7 @@
 // (default gdrive:ada-nest), SERVE_TAGS (default the :11448 probe),
 // COLAB_ARBITRATE_PREEMPT=0 disables serve preemption.
 
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -113,6 +113,41 @@ async function serveAlive() {
   } catch (_) { return false; }
 }
 
+// Drive-side serve record (OPS-3181): colab-serve-heartbeat.sh writes
+// queue/runtime-sessions/serve-<host>.json every 60s while the tunnel
+// lives. Fresh + alive = serve owns the session even when the idc03
+// HTTP probe flaps; fresh + !alive = tunnel just died but the kernel
+// may still hold the GPU (still preempt before batch).
+const SERVE_RECORD_FRESH_MS = 10 * 60 * 1000;
+function serveRecord() {
+  const lsl = rclone(['lsl', `${NEST_REMOTE}/queue/runtime-sessions/`]) || '';
+  let best = null;
+  for (const line of lsl.split('\n')) {
+    const m = line.trim().match(/^\d+\s+(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\S*\s+(serve-.+\.json)$/);
+    if (!m) continue;
+    const mt = Date.parse(`${m[1]}T${m[2]}Z`);
+    if (mt && (!best || mt > best.mt)) best = { name: m[3], mt };
+  }
+  if (!best) return null;
+  const raw = rclone(['cat', `${NEST_REMOTE}/queue/runtime-sessions/${best.name}`]);
+  if (!raw) return null;
+  try {
+    const rec = JSON.parse(raw);
+    return { fresh: Date.now() - best.mt < SERVE_RECORD_FRESH_MS,
+             alive: rec.alive !== false };
+  } catch (_) { return null; }
+}
+
+async function serveSignal() {
+  const http = await serveAlive();
+  const rec = serveRecord();
+  return {
+    http,
+    fresh: !!(rec && rec.fresh),
+    alive: rec ? rec.alive : null,
+  };
+}
+
 // Demand = demand/<pack>.json whose pack has no done marker, plus any
 // start_queue request with no ack. Satisfied demand markers are deleted.
 // Stale demand expires: markers >72h and requests >24h are ignored — a
@@ -159,6 +194,54 @@ function batchDemand() {
   return reasons;
 }
 
+// Pack-scan demand (OPS-3181 item 6): demand markers only cover packs
+// submitted via colab_pack_submit — a pack dropped by raw rclone or
+// another tool would sit unnoticed while serve holds the session. Scan
+// packs/ for dirs touched <72h with inputs but no done marker. Dir mtime
+// refreshes on result writes, so a finished pack drops out as soon as
+// its done marker lands; a permanently-gated pack expires with the TTL.
+const PACK_SCAN_TTL_MS = 72 * 3600 * 1000;
+function packDemand() {
+  const reasons = [];
+  const out = rclone(['lsd', `${NEST_REMOTE}/packs/`]);
+  if (!out) return reasons;
+  const now = Date.now();
+  for (const line of out.split('\n')) {
+    const m = line.trim().match(/^-?\d+\s+(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+-?\d+\s+(.+)$/);
+    if (!m) continue;
+    const name = m[3].replace(/\/+$/, '');
+    const mt = Date.parse(`${m[1]}T${m[2]}Z`);
+    if (!mt || now - mt > PACK_SCAN_TTL_MS) continue;
+    const done = rclone(['lsf', `${NEST_REMOTE}/packs/${name}/done`, '--files-only']);
+    if (done && done.includes('done')) continue;
+    const inputs = rclone(['lsf', `${NEST_REMOTE}/packs/${name}/inputs`, '--files-only']);
+    if (!inputs || !inputs.trim()) continue;
+    reasons.push(`packscan:${name}`);
+  }
+  return reasons;
+}
+
+// Auth-expired backoff (OPS-3181 item 3): a lane script that hits a
+// Google sign-in redirect writes lane-health/<lane>.json with
+// result=auth-expired and exits 4. While that record is fresh the whole
+// lane is dark until a human re-signs-in — don't burn CDP cycles retrying.
+const AUTH_BACKOFF_MS = 30 * 60 * 1000;
+function authBackoff() {
+  for (const lane of ['batch', 'serve']) {
+    const raw = rclone(['cat', `${NEST_REMOTE}/queue/lane-health/${lane}.json`]);
+    if (!raw) continue;
+    try {
+      const rec = JSON.parse(raw);
+      if (rec.result === 'auth-expired' &&
+          Date.now() - Date.parse(rec.ts) < AUTH_BACKOFF_MS) {
+        log('backoff', { lane, reason: 'auth-expired', ts: rec.ts });
+        return true;
+      }
+    } catch (_) { /* next lane */ }
+  }
+  return false;
+}
+
 // --- serve preemption -----------------------------------------------------
 // Open the serve notebook in the CDP Chrome and disconnect its runtime so
 // the GPU backend frees for the batch lane. LiteLLM chains fall through
@@ -198,6 +281,10 @@ async function preemptServe() {
       page = await ctx.newPage();
       await page.goto(SERVE_NOTEBOOK_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await sleep(12000);
+    }
+    if (/accounts\.google\.com/.test(page.url())) {
+      log('preempt', { status: 'auth-expired' });
+      return false;
     }
     const k = await page.evaluate(() =>
       String(window.colab?.global?.notebook?.kernel?.state || 'none')).catch(() => 'none');
@@ -255,18 +342,25 @@ function runLane(script, lane) {
 async function main() {
   log('start', { cdp: CDP_URL });
 
+  if (authBackoff()) process.exit(0);
+
   const fresh = freshBootId();
   if (fresh) {
     log('decision', { lane: 'batch', reason: `fresh-runtime:${fresh.slice(0, 8)}` });
     process.exit(runLane(BATCH_SCRIPT, 'batch'));
   }
 
-  const demand = batchDemand();
-  const serving = await serveAlive();
-  log('state', { serving, demand });
+  const demand = [...batchDemand(), ...packDemand()];
+  const sig = await serveSignal();
+  // serving = tunnel verifiably live (HTTP or fresh Drive record).
+  // serveRecent = heartbeat seen recently — covers the dead-tunnel/live-
+  // kernel window where the VM still holds the GPU.
+  const serving = sig.http || (sig.fresh && sig.alive === true);
+  const serveRecent = !!sig.fresh;
+  log('state', { serving, serveRecent, http: sig.http, demand });
 
   if (demand.length) {
-    if (serving && PREEMPT) {
+    if ((serving || serveRecent) && PREEMPT) {
       log('decision', { lane: 'preempt->batch', reason: demand.join(',') });
       const ok = await preemptServe();
       if (!ok) { log('decision', { lane: 'wait', reason: 'preempt-failed' }); process.exit(0); }
@@ -281,6 +375,9 @@ async function main() {
     log('decision', { lane: 'none', reason: 'serve-live-no-demand' });
     process.exit(0);
   }
+  // Not verifiably serving. serve-connect's own fast paths handle the
+  // degraded cases cheaply (fresh+alive record -> exit; fresh+dead ->
+  // disconnect+reprovision repair).
   log('decision', { lane: 'serve', reason: 'idle-fill' });
   process.exit(runLane(SERVE_SCRIPT, 'serve'));
 }

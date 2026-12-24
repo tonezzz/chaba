@@ -1,0 +1,60 @@
+id: disk-orphan-data-audit-20261222
+title: 'Orphan-data audit: flag data dirs with no owning unit/quadlet'
+column: backlog
+updated: 2026-12-23 16:31
+spec: 'Found 2026-12-22: ~/.config/containers/mddb (8.3G bbolt DB) sat on tony-dell for weeks after its container
+  moved to systemd/migrated-off/ — no unit, no container, restic-excluded, invisible to every audit. Add a check
+  (audit-hosts.py or disk-dig/disk-headroom lane) that walks declared data roots (~/.config/containers/*, ~/.local/share/*,
+  ~/.local/state/*) and flags dirs whose owning artifact (quadlet .container, systemd unit, ssot.jobs.yml entry,
+  fstab mount) no longer exists. Report-only first; pairs with host-hygiene declared-or-dead rule.'
+action:
+  type: manual
+  status: idle
+comms:
+- at: 2026-12-23 16:23
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-23 16:23
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares container, invisible, migrated, quadlet)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares container,
+    mount, quadlet)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares container,
+    mount)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-disk-headroom-alert'' (backlog/idle shares headroom)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares moved)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares longer)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-jobs-macbook-fleet-restic-codify'' (backlog/idle shares restic)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares invisible,
+    sat)'
+ref: AUD-3177

@@ -1,0 +1,184 @@
+id: lab-macro-release-events
+title: 'Macro-release event lane: Thai trade data -> export-surprise CAR study + government-report collectors (OPS-2596
+  increment 5)'
+column: done
+updated: 2026-12-24 04:23
+brief: Scheduled government releases (MOC monthly trade, BOT MPC, NESDC GDP) are the most predictable events we
+  have — collect the data, define surprises, measure stock/FX response historically.
+priority: medium
+tags:
+- lab,trading,news
+spec: 'Tony ask: ''Thailand export increase significantly in many areas — evaluate/analyze/benchmark how this event
+  historically affected stocks; how efficiently can we collect government reports, catalog it, add to trade project?''
+
+
+  RECON DONE 2026-12-16 (don''t redo):
+
+  - gdcatalog.go.th CKAN API works (package_search/package_show); MOC trade datasets mostly link OUT to tradereport.moc.go.th
+  (Laravel SPA + DataTables, /js/app.js 7.6MB) — scrapeable but messy.
+
+  - dataapi.moc.go.th/summary-countries?year=&month=&limit= resolves but returns {"error":"Bad Request."} for all
+  tried param combos (CE/BE years, referer, xhr header) — needs one debugging session or an API key request to tradeservices@moc.go.th.
+
+  - dataservices.mof.go.th (MOF) has /export/{csv,pdf}/menu6?id=6&freq={year,month}&yf= endpoints per gdcatalog
+  resource — HOST CURRENTLY 503 (whole domain). Retry later; freq=month likely gives monthly import/export values.
+
+  - UN Comtrade public preview API works keyless but appears annual-only in preview; full API needs free subscription
+  key.
+
+  - BOT apigw.bot.or.th exists (check for trade/econ series); NESDC publishes GDP quarterly.
+
+
+  BUILD:
+
+  1. fetch_moc_trade.py (fdi-sector-impact/live or research/) — try sources in order: dataservices.mof.go.th CSV
+  -> dataapi.moc.go.th -> tradereport scrape -> gdcatalog resource URLs; cache to data/moc_trade_monthly.csv (date,
+  exports_thb, exports_usd, imports, y/y fields as available). Stdlib or .venv pandas.
+
+  2. research/macro_release_events.py — event class ''moc_trade_monthly'': release ~5th-8th of month M+1 for month
+  M (verify actual lag from data); define surprise variants: (a) export y/y > +5%, (b) y/y top-decile, (c) breadth
+  = share of commodity/country categories positive (needs comcode/country breakdown — exportcommoditycountries resource).
+  Emit catalog/news_events_th.jsonl-compatible rows OR a dedicated macro_events.jsonl (prefer dedicated: includes
+  actual/consensus/surprise fields the news schema lacks).
+
+  3. CAR study reusing event_study machinery: baskets = export-exposed map (electronics: DELTA/HANA/KCE/COM7; autos:
+  TOYOTA80/HONDA19; food: operations/suppliers; petrochem: utilities/IRPC/IVL) + SET bench; ALSO USD/THB leg (exports
+  strong -> THB appreciation hypothesis; needs a THB panel — gold-lab data/usd_thb.csv is on tony-dell, add loader
+  or fetch BOT/Yahoo USDTHB=X).
+
+  4. event_classes.yml: add moc_trade_monthly to event_calendar.py timing proof (release lag regularity).
+
+  5. Doc: docs/ssot/jobs/experiments/ trail yml + short report; register hypothesis in idea-register.yml.
+
+
+  Done-when: >=3yr monthly export series collected, >=15 surprise events scored with CARs vs SET + THB, verdict
+  written (does export surprise predict sector/FX moves?).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797387629
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691216-092748-tony-ask-thailand-export-incre
+  sweep:
+    stale_running: 2026-12-16 09:48
+  result: 'exit=0 691216-092748-tony-ask-thailand-export-incre/transcript.json | devin-task-25691216-092748-tony-ask-thailand-export-incre.service:
+    Consumed 11min 38.330s CPU time over 18min 50.559s wall clock time, 1.1G memory peak, 891.7M memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-16 09:20
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-16 09:20
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-16 09:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-16 09:20
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-16 09:20
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:20
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:21
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.50 > 0.7)'
+- at: 2026-12-16 09:21
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:21
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:25
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-16 09:27
+  from: tony-dell
+  text: claimed
+- at: 2026-12-16 09:28
+  from: devin
+  text: 'dispatch started: exploring event_study machinery + data availability, then building fetch_moc_trade.py'
+- at: 2026-12-16 09:28
+  from: chaba
+  text: started devin-task-25691216-092748-tony-ask-thailand-export-incre on tony-dell (dispatch executor=devin)
+- at: 2026-12-16 09:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fdi-project-announcement-sector-impact-s-8a34d9] attempt 3 (retry after rate-li;
+    A card''s "likely also affects X" hypothesis needs a live check: timer-sentinel r; Dispatch worktrees on con01
+    have no `experiments/gold-thb-usd-causality/data/set; [edge-exhaust-mai-dual-mom] DONE — verdict: needs-more-OOS.
+    (1) Canonical reprod; [fdi-project-announcement-sector-impact-s-8a34d9] DONE attempt-1 retry: all 4 ph; [set-factor-paper-liqgate]
+    primer injected 8 lesson(s): A car'
+- at: 2026-12-16 09:39
+  from: devin
+  text: 'progress: MOC data collected via tradereport.moc.go.th public JSON API (MOF host 503, dataapi dead) — 95
+    months 2019-2026 exports/imports USD+THB, 271 partners, 12 HS chapters, 58 official release dates (lag ~25d,
+    not 5-8d as spec guessed). macro_events_th.jsonl + CAR study done: 9933 obs, VERDICT NULL — export surprises
+    do not predict sector/FX CARs (print is stale by release). event_calendar timing proof running.'
+- at: 2026-12-16 09:46
+  from: devin
+  text: 'DONE. Deliverables on dispatch branch: fetch_moc_trade.py (tradereport.moc.go.th keyless JSON API — 95
+    months exports/imports USD+THB, 271 partners, 12 HS chapters, 58 official release dates), catalog/macro_events_th.jsonl
+    (58 events w/ actual/consensus/surprise/flags), research/moc_trade_event_study.py (9933 CAR obs vs SET/SET50/USDTHB),
+    event_classes.yml moc_trade_monthly + dates_csv source in event_calendar.py (timing=scheduled CV=0.16, watch
+    window emitted; pre-release CAR cells anomalously '
+- at: 2026-12-16 09:48
+  from: chaba
+  text: 'merge-sweep: devin-task-25691216-092748-tony-ask-thailand-export-incre no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-16 09:48
+  from: tony-dell
+  text: 'finished (ok): exit=0 691216-092748-tony-ask-thailand-export-incre/transcript.json | devin-task-25691216-092748-tony-ask-thailand-expor'
+- at: 2026-12-16 09:48
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-16 09:48
+  from: chaba
+  text: pushed dispatch/25691216-092748-tony-ask-thailand-export-incre to origin
+- at: 2026-12-16 09:48
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 95.4s)
+- at: 2026-12-16 09:48
+  from: chaba
+  text: auto-merged 64578d17 (dispatch/25691216-092748-tony-ask-thailand-export-incre) → origin/master
+- at: 2026-12-16 09:48
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691216-092748-tony-ask-thailand-export-incre,
+    branch dispatch/25691216-092748-tony-ask-thailand-export-incre'
+- at: 2026-12-16 09:48
+  from: chaba
+  text: 'merge-sweep: dispatch/25691216-092748-tony-ask-thailand-export-incre already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-25691216-092748-tony-ask-thailand-export-incre.md)
+    — auto-closed'
+- at: 2026-12-16 09:48
+  from: local
+  text: 'pub milestone: card verified: lab-macro-release-events on idc03 — dispatch/25691216-092748-tony-ask-thailand-export-incre
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/25691216-092748-tony-ask-thailand-export-incre
+    already in origin/master (ancestor check — landed mid-sweep) — verified — auto-closed [evt-ce2f31463ac1b791]'
+- at: 2026-12-24 04:23
+  from: tony
+  text: archived (7d in done, verified)
+ref: OPS-2642
+claim:
+  since: 2026-12-16 09:27
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-16 09:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691216-092748-tony-ask-thailand-export-incre.md

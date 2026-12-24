@@ -1,0 +1,249 @@
+id: job-runs-legacy-residue-purge
+title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
+column: done
+updated: 2026-12-24 01:49
+priority: high
+spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
+  on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
+  (~Dec-13) carry no ts field, so the 21d prune-old-docs sweep never matches them and they are permanent unsweepable
+  residue (KNOWN RESIDUE note in ssot.mddb-retention.yml). They also can''t be excluded from reads server-side and
+  inflate metaIndexCount to 2.8M — a big share of the 9.1GB mddb.db that drives every backup tier (~10G/week growth).
+
+
+  FIX (documented in the retention policy): one-off purge script scripts/ops/mddb-jobruns-residue-purge.py
+
+  1. STREAM POST /v1/export {collection: job-runs} -> NDJSON spool on local disk (full backup before any delete
+  — reuse stream_export pattern from scripts/ops/mddb-plane-residue-cleanup.py).
+
+  2. Parse each doc: meta.ts present -> KEEP (sweep-managed); absent -> parse ts_end from contentMd JSON envelope
+  ({kind:job-run,...,ts_end}).
+
+  3. ts-less docs with ts_end older than cutoff (default 21d, --days override) -> delete candidates; collect {key,
+  lang}.
+
+  4. --dry-run default: report counts by age bucket + est. reclaim. --apply: /v1/delete-batch in chunks of 500-1000
+  with retry/backoff (pattern from scripts/ada/prune-old-docs.py sweep_bulk), resumable.
+
+  5. After deletes drain: POST /v1/compact (sqlite VACUUM-equivalent — deletes alone do NOT shrink the 9.1GB file),
+  then re-check /v1/stats documentCount + DB file size.
+
+  6. Post before/after stats as card comms; keep the export NDJSON until verified (then it can rotate out — it IS
+  the backup).
+
+
+  SAFETY: export-first mandatory (delete only after spool verified non-empty + doc count matches /v1/stats); per-batch
+  verify deleted counts; stop on error streak; never touch docs with meta.ts. Expected reclaim ~250-300k docs +
+  proportional DB shrink -> directly reduces mddb backup sizes fleet-wide. Also unblocks prune-old-docs (today''s
+  sweep died SIGTERM at ~2h partly due to collection size).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798035845
+  lane: codemod
+  lane_source: kw
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261223-212502-mem-1855-follow-up-card-job-ru/transcript.json
+    | devin-task-20261223-212502-mem-1855-follow-up-card-job-ru.service: Consumed 5min 26.715s CPU time, 421.7M
+    memory peak, 0B memory swap peak.'
+  last_failure: 'stagnation-gate HALT (noul p=0.33105124215772214, choice=halt, streak=2): no exit record — unit
+    not-found reports collected defaults (unproven, not ok) job-ru.service: Sending signal SIGTERM to process 3058243
+    (sleep) on client request. | devin-task-20261223-202213-mem-1855-follo'
+  runner: idc02
+  task_id: 20261223-212502-mem-1855-follow-up-card-job-ru
+  verified: true
+comms:
+- at: 2026-12-23 20:19
+  from: chaba
+  text: classified as codemod (kw:purge conf 1.00)
+- at: 2026-12-23 20:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 20:19
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload'' (review/done shares equivalent, less,
+    shrink)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares alone, chunk,
+    growth, mem, wide)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares dec, old,
+    written)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares count, lang, meta, side)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares 500, kind, present)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares old,
+    side, touch)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    count, safety)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares 21d, directly)'
+- at: 2026-12-23 20:20
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 20:20
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.80 > 0.7)'
+- at: 2026-12-23 20:20
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 20:20
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.68 > 0.7)'
+- at: 2026-12-23 20:21
+  from: mn01
+  text: claimed
+- at: 2026-12-23 20:22
+  from: chaba
+  text: started devin-task-20261223-202213-mem-1855-follow-up-card-job-ru on mn01 (dispatch)
+- at: 2026-12-23 20:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] 2026-12-23 Devin (MEM-1855
+    dig; [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s): C; bbolt files never shrink
+    on delete — retention (truncate/maxRevisions/deleteWher; [idc03-disk-full-mddb-growth] 2026-12-22 dig: mddb-ops
+    39.8G is 99% host-logs — ; "/v1/export on mddb-ops cannot materialize the host-logs collection anymore — 95;
+    "kanban-act''s job_green reads the MDDB job-runs plane (:11027'
+- at: 2026-12-23 20:30
+  from: devin
+  text: 'dispatch started (mn01). Script written: scripts/ops/mddb-jobruns-residue-purge.py — export-spool -> classify
+    -> dry-run report -> --apply delete-batch(500,1s pacing,resumable) -> stats. Spec correction found: POST /v1/compact
+    does NOT exist on this mddb fork (404 verified) — byte reclaim stays on the offline mddbd -compact-db ansible
+    lane (weekly job:mddb-cms-compact Mon 07:00 picks it up via size gate); script prints the manual command. Live
+    stats now: job-runs 707,089 docs (spec est ~315k — g'
+- at: 2026-12-23 20:58
+  from: devin
+  text: 'DRY-RUN DONE (live :11027). Two spec premises corrected by measurement: (1) /v1/export cannot finish job-runs
+    on mddb-cms — MDDB_HTTP_WRITE_TIMEOUT=120s kills it at ~200k/707k docs (IncompleteRead x3); script instead spools
+    via /v1/search filter {ts:{exists:false}} (MetaFilter exists op, mddb>=2.19) — reaches EXACTLY the ts-less set
+    server-side, ~36s/page, 3 workers, ~14min for 114k docs. (2) The residue is much younger than assumed: all ~112-116k
+    ts-less docs have key/ts_end range 2026-12-07..1'
+- at: 2026-12-23 21:04
+  from: devin
+  text: 'dry-run done + spool verified: 103,674 unique ts-less residue docs (spool 112,196 lines / ~8.5k boundary
+    dupes deduped). Spec default --days 21 yields ZERO candidates — residue is only 10-16d old (ts_end 2026-12-07..13;
+    meta.ts stamping cut over ~Dec-13). Proceeding with --apply --days 10 per spec-sanctioned override: all residue
+    is past 10d and stays that way; docs are invisible to every meta-filtered read anyway. Full NDJSON backup on
+    disk at ~/backups/mddb-cms-jobruns-residue-20261223 (restor'
+- at: 2026-12-23 21:08
+  from: chaba
+  text: 'stagnation gate: halt verdict 1/2 (noul p=0.3040041671025871 choice=halt backends={''noul'': ''jevos'',
+    ''choice'': ''jevos''}) — one more interval before killing'
+- at: 2026-12-23 21:23
+  from: chaba
+  text: 'stagnation gate: HALT after 2 consecutive verdicts (noul p=0.33105124215772214 choice=halt backends={''noul'':
+    ''jevos'', ''choice'': ''jevos''}) — SIGTERM to devin-task-20261223-202213-mem-1855-follow-up-card-job-ru; finish
+    pass reports it failed'
+- at: 2026-12-23 21:24
+  from: mn01
+  text: 'finished (failed): stagnation-gate HALT (noul p=0.33105124215772214, choice=halt, streak=2): no exit record
+    — unit not-found reports collec — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-23 21:24
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-23 21:54'
+- at: 2026-12-23 21:24
+  from: idc02
+  text: claimed
+- at: 2026-12-23 21:25
+  from: chaba
+  text: started devin-task-20261223-212502-mem-1855-follow-up-card-job-ru on idc02 (dispatch)
+- at: 2026-12-23 21:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] 2026-12-23 Devin (MEM-1855
+    dig; [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s): C; [job-runs-legacy-residue-purge]
+    primer injected 8 lesson(s): [job-runs-growth-po; bbolt files never shrink on delete — retention (truncate/maxRevisions/deleteWher;
+    [idc03-disk-full-mddb-growth] 2026-12-22 dig: mddb-ops 39.8G is 99% host-logs — ; "/v1/export on mddb-ops cannot
+    materialize the host-logs coll'
+- at: 2026-12-23 21:41
+  from: devin
+  text: 'attempt 2 (idc02) picked up attempt-1 state on mn01: spool verified (112,196 ts-less docs NDJSON backup
+    intact), 103,674 candidates pinned. Found+fixed a resume blocker: re-classify drifted cutoff/age_days -> candidates
+    sha mismatch would refuse apply; patched script pins cutoff + drops run-time fields (scripts/ops/mddb-jobruns-residue-purge.py).
+    Also verified /v1/stats documentCount is TTL-cached ~24h (MDDB_STATS_TTL=86400) — deletes verified via filtered
+    X-Total-Count instead: ts-less now 96,4'
+- at: 2026-12-23 22:02
+  from: devin
+  text: 'attempt 2 outcome (idc02): script landed + committed (936be97e0af + outcome 79ba728e741) — scripts/ops/mddb-jobruns-residue-purge.py
+    with resume fix (pinned classify_cutoff + deterministic candidates.jsonl; attempt-1 re-classify would have tripped
+    the sha guard), 10 pytest cases, trail doc docs/ssot/jobs/mddb/2026-12-23-jobruns-legacy-residue-purge.yml,
+    retention SSOT updated. DRAIN IN FLIGHT on mn01 detached: --apply resumed batch 20/208, ~49 done, filtered ts-less
+    total 96,418->87,483 and fall'
+- at: 2026-12-23 22:10
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261223-212502-mem-1855-follow-up-card-job-ru/transcript.json
+    | devin-task-2'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-20261223-212502-mem-1855-follow-up-card-job-ru'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 1 le'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: pushed dispatch/20261223-212502-mem-1855-follow-up-card-job-ru to origin
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: auto-merged 532d905e (dispatch/20261223-212502-mem-1855-follow-up-card-job-ru) → origin/master
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-12-23 22:15
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-24 01:18
+  from: devin
+  text: 'job-runs residue purge APPLIED: 88999/103674 candidates deleted (notFound 14675, failed 0) on job-runs
+    @100.102.134.91:11027/v1
+
+    ts-less filtered total 96418 -> 8862 (live X-Total-Count — /v1/stats documentCount is TTL-cached ~24h and lags
+    deletes)
+
+    documentCount 707089 -> 707089; metaIndexCount 6741533 -> 6741533; dbSize 7069147136 -> 7698579456 (pre-compact
+    — file shrinks only after the offline compact lane)
+
+    Byte reclaim: bbolt deletes do NOT shrink mddb.db — run the offline compact lane (or let'
+- at: 2026-12-24 01:49
+  from: devin
+  text: 'job-runs residue purge APPLIED: 8862/8862 candidates deleted (notFound 0, failed 0) on job-runs @100.102.134.91:11027/v1
+
+    ts-less filtered total 8862 -> 0 (live X-Total-Count — /v1/stats documentCount is TTL-cached ~24h and lags deletes)
+
+    documentCount 707089 -> 707089; metaIndexCount 6741533 -> 6741533; dbSize 7698579456 -> 7735001088 (pre-compact
+    — file shrinks only after the offline compact lane)
+
+    Byte reclaim: bbolt deletes do NOT shrink mddb.db — run the offline compact lane (or let weekly job'
+ref: OPS-3190
+claim:
+  since: 2026-12-23 21:24
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 22:15
+  note: verified — evidence checks green, closing itself

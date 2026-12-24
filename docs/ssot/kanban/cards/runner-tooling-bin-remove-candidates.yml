@@ -1,0 +1,80 @@
+id: runner-tooling-bin-remove-candidates
+title: Runner tooling ~/.local/bin remove-candidates — verify-then-remove stale binaries (OPS-3174)
+column: backlog
+updated: 2026-12-23 18:23
+brief: 'Operator-assisted cleanup of the remove_candidates set from the OPS-3174 classification: stale pre-rename
+  runner-agent copies, divergent ada-deploy script copies, superseded devin-cleanup scripts, .bak/.old strays, omen
+  npm/json strays. NEVER delete without per-item reference verification.'
+priority: low
+program: chaba-ci
+spec_verified: '2026-12-23'
+ansible: 'na: host-local file deletions via ssh after repo/unit reference checks; no playbook exists for ad-hoc
+  bin cleanup'
+tags:
+- ansible
+- runner-tools
+- cleanup
+- local-bin
+spec: 'Source of truth: the remove_candidates section of docs/reports/2026-12-23-runner-tooling-catalog-gaps-classification.yml
+  — it lists every file name, host and reason (reaudit_delta_2026-12-23-18xx confirms all still present as of ~18:25).
+  Read that section FIRST and work from it verbatim; do not re-derive the list.
+
+
+  Categories: stale pre-rename runner-agent.py copies (5 hosts — live tool is the pin-verified runner-agent); divergent
+  copies of the old ada-deploy shell script (4 hosts — only an archived playbook ever installed it); superseded
+  devin-cleanup.sh (2 hosts — repo devin-cleanup.py job owns it now); stale divergent host-monitor/h3-sync copies
+  on tony-omen; divergent yt-* scripts on tony-dell; .bak/.old backup strays on tony-macbook (incl. a ~194MB old
+  devin ELF); phone-watchdog .bak-v310 files x3 on idc03 (created today by manual deploys — remove only after the
+  v3.12 declared path lands, else keep); stray non-executable data files in tony-omen ~/.local/bin (node_modules/,
+  package.json, package-lock.json, a translation fixmap JSON).
+
+
+  Per item: grep the repo + live systemd units + docs/ssot/jobs for references FIRST; skip and report anything still
+  referenced. This is a destructive op — post the per-host removal list to card comms BEFORE deleting, and record
+  every removal (name, host, size, sha256) in the outcome doc. Host access via ssh <host>.
+
+
+  Done when: every remove_candidates entry is either removed-with-evidence or explicitly kept-with-reason on the
+  card.'
+action:
+  type: dispatch
+  repo: chaba
+  lane: codemod
+ref: OPS-3187
+comms:
+- at: 2026-12-23 18:23
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 18:23
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 18:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares bak, removed)'
+- at: 2026-12-23 18:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-catalog-apply-declare-leaf'' (backlog/idle shares
+    3174, classification, package, tooling)'
+- at: 2026-12-23 18:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares copy, old,
+    rename)'
+- at: 2026-12-23 18:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cache-hygiene-weekly-20261222'' (backlog/idle shares npm, package)'
+- at: 2026-12-23 18:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares else, module)'
+- at: 2026-12-23 18:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-tooling-catalog-v2-unify-runner-to-4bb113'' (review/done
+    shares bin, tooling)'
+- at: 2026-12-23 18:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mail-tidy-ai-triage-junk'' (backlog/idle shares assisted, classification)'
+- at: 2026-12-23 18:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-shared-purged-wf-harness'' (backlog/idle shares explicitly,
+    tooling)'

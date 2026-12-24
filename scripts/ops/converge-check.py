@@ -555,6 +555,18 @@ MANUAL_PATTERNS = [
      "compare rendered vs live manually"),
 ]
 
+# High-blast-radius drift (MEM-3167): these playbooks own the env
+# drop-ins that route ALL traffic for their lane — a stale rendered
+# upstream list takes the whole lane down (embed-pool drift left the
+# capacity plane dead ~9d before a human noticed, 2026-12). They are
+# digest-only by MANUAL_PATTERNS policy, so inside the per-host heap
+# they are easy to miss: each run posts a standalone CRITICAL comment
+# on the fleet card while any of them still drifts.
+CRITICAL_DRIFT = {
+    ("playbooks/embed-pool-converge.yml", "idc03"),
+    ("playbooks/llm-admission-converge.yml", "idc03"),
+}
+
 DRIFT_RE = re.compile(r"DRIFT-AUDIT\s+playbook=(\S+)\s+host=(\S+)\s+"
                       r"drift=(yes|no)\s+detail=(.*)")
 UNREACHABLE_RE = re.compile(r"UNREACHABLE!")
@@ -1669,6 +1681,20 @@ def main() -> int:
                            "posts": consult_posts,
                            "text": head + "\n"
                                    + "\n".join(consult_lines)})
+        crit = [v for v in actionable
+                if (v.get("pb_path"), host) in CRITICAL_DRIFT]
+        if crit:
+            outbox.append({
+                "kind": "critical", "host": host,
+                "text": (f"[converge-check {ts}] CRITICAL drift on "
+                         f"{host} — lane-routing shim out of sync: "
+                         + "; ".join(
+                             f"{v['playbook']} ({v['status']}) — "
+                             + fix_command(v["playbook"], host,
+                                           v["apply_var"])
+                             for v in crit)
+                         + ". Digest-only by policy; apply needs "
+                         "human review before the lane degrades.")})
         if sig != hs.get("signature", ""):
             outbox.append({"kind": "digest", "host": host, "hs": hs,
                            "sig": sig, "ts": ts,

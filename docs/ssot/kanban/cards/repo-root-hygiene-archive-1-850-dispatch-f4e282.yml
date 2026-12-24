@@ -1,7 +1,7 @@
 id: repo-root-hygiene-archive-1-850-dispatch-f4e282
 title: 'Repo root hygiene: archive 1,850 dispatch-outcome-*.md + strays (GitHub 1k-file truncation)'
 column: backlog
-updated: 2026-12-23 15:20
+updated: 2026-12-23 17:51
 spec: 'GitHub repo browser truncates tonezzz/chaba root at 1,000 files (1,878 tracked root entries, 923 omitted).
   Root cause: 1,850 dispatch-outcome-<tid>.md files accumulated at repo root since Oct — devin-dispatch.sh writes
   them as session scratch/completion markers (merge-sweep.py + dispatch_repos.py read them for in-flight dispatches
@@ -69,3 +69,17 @@ comms:
     4 strays removed (EMPTY, Manage, snapshot.json, .tmp-corpus-stats.py — probe markers + .wiki-kb-migrate-state.json
     kept, they are referenced deliverables/state). Systemic: merge-sweep.archive_outcome_docs() added — runs each
     sweep pass, throwaway-worktree + HEAD:base push like merg'
+- at: 2026-12-23 17:28
+  from: devin
+  text: 'Follow-up cleanup 2026-12-23 -> PR #425 (chore/repo-bloat-untrack): untracked .dispatch-scratch/ (749 files
+    ~25MB media/scratch, now gitignored — rm --cached only, local files kept) + 26 stray .pyc/__pycache__ files.
+    BIG-FILE findings NOT yet actioned (need Tony decision — some may be intentional): docs/reports/edge-exhaust/*.json
+    ~70MB backtest dumps, stacks/web/mddb/backups/backup-20260812-101413.db 16MB, backups/ada-memory/infrastructure-ssot.json
+    8.9MB, ncm-code-blocks/ncm-trained/data-v2/su'
+- at: 2026-12-23 17:51
+  from: devin
+  text: 'Dig complete 2026-12-23 — verdicts on the big files: (1) edge-exhaust 83MB/130 files = ACTIVE vi-* research
+    program data, heavily referenced by scripts+cards+tests -> LEAVE, needs a data-tier decision not deletion. (2)
+    backups/ada-memory 14MB = INTENTIONAL shared-bank backup path (backup-mddb-banks.py --git + mirror-mddb-backups.sh
+    rsync) -> LEAVE, working as designed. (3) mediapipe wasm 36MB = offline PWA vendor assets -> LEAVE. (4) sudoku_train.pt
+    17MB = NCM research data referenced by ncm-tra'

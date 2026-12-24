@@ -1,7 +1,7 @@
 id: job-chronic-timer-health-converge-tony-dell
 title: Chronic job failure — timer-health-converge on tony_dell
 column: review
-updated: 2026-12-23 00:24
+updated: 2026-12-24 00:26
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -53,6 +53,17 @@ comms:
   text: '[job-health-sweep] CHRONIC pin — timer-health-converge on tony_dell still failing: consec=1, failing since
     2026-12-07, reasons: zero-successes:1 attempt(s), 0 success(es) in journal window'
   req: jhs-chronic-tony_dell-job-chronic-timer-health-converge-tony-dell-2026-12-23
+- at: 2026-12-23 20:08
+  from: devin
+  text: 'VERIFIED 2026-12-23: rc=2 is the converge REPORTING units that re-failed after restart — working as designed.
+    Today''s re-fails: bge-education-shadow (now retired — orphan of :11028), chaba-pytest-suite@omen, chaba-kanban-brief
+    (fixed by 97e09fb), chaba-system-report (fixed _BADGE), mddb-cms-vector-reindex@con01 (still open). Most legs
+    already converged.'
+- at: 2026-12-24 00:26
+  from: chaba
+  text: '[job-health-sweep] CHRONIC pin — timer-health-converge on tony_dell still failing: consec=2, failing since
+    2026-12-07, reasons: zero-successes:2 attempt(s), 0 success(es) in journal window'
+  req: jhs-chronic-tony_dell-job-chronic-timer-health-converge-tony-dell-2026-12-24
 auto_done_when:
 - job_green:timer-health-converge@tony_dell
 autonomy: t2

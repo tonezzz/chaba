@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-contract-intel-setnews
 title: Timer contract-intel-setnews on tony-dell failing
-column: backlog
-updated: 2026-12-19 20:02
+column: done
+updated: 2026-12-23 18:53
 priority: high
 tags:
 - timer-alert
@@ -26,6 +26,16 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-23 18:53
+  from: devin
+  text: 'Fixed + verified 2026-12-23: root cause was born-broken — exec appended to %h/contract-intel/*.log but
+    the dir was never created, so every run since 2026-12-16 failed in <1s on the redirect (job-runs.jsonl 100%
+    rc=1, pipeline NEVER ran). ssot.jobs.yml exec now mkdir -p first (9f24406a8b9, rendered units installed on tony-dell).
+    Manual run: Result=success — collect: 150 govradar rows + 8 RSS -> contract-intel-2026-12-23.{md,json} committed+pushed;
+    setnews: 39 symbols, 6 new items.'
+- at: 2026-12-23 18:53
+  from: devin
+  text: closed by devin
 spec: 'Goal: Investigate why the systemd user service contract-intel-setnews.service failed with exit-code on tony-dell
   during its last run on 12-16 06:54. Host/repo: host is tony-dell, repo is chaba (keywords match systemd, journal,
   timer, host services, tony-dell). Constraints: inspect the journal using `journalctl --user -u contract-intel-setnews.service`
@@ -33,3 +43,5 @@ spec: 'Goal: Investigate why the systemd user service contract-intel-setnews.ser
   failure found in the journal and CMS timeline back to the card comms, and ensure the service issue is identified
   or addressed.'
 spec_verified: '2026-12-19'
+action:
+  status: done

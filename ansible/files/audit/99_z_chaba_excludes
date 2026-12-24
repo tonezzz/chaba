@@ -31,3 +31,44 @@
 
 # yt-dlp cache (regenerable)
 !/home/tony/web-srv/yt-cache(/.*)?$
+
+# --- 2026-12-23 Option-A expansion (OPS-2267) -------------------------
+# First pass still left ~12h runtime: /home data dirs (~110G) stayed
+# under Full — git churn alone (wt-*, .git) guarantees perpetual diffs.
+# Scope decision (Tony, 2026-12-23): AIDE watches system integrity +
+# user CONFIG, not data. Git-managed trees are covered by git itself
+# (status/fsck/signed commits); caches/venvs/assets are regenerable;
+# backup repos are verified by restore drills. KEPT under Full:
+# /etc /usr /var /opt /boot /root /tmp(meta) and all of /home/tony
+# dotfiles — .config (systemd units, secrets), .ssh, .gnupg, .aws,
+# shell rc, .local/bin — the actual tamper surface.
+
+# ALL git repos + session/dispatch worktrees (~45G; git is the integrity layer)
+!/home/tony/CascadeProjects(/.*)?$
+
+# app data under .local (containers already covered above); keeps .local/bin
+!/home/tony/\\.local/share(/.*)?$
+
+# backup repos (~21G) — restore drills verify, not FIM
+!/home/tony/backups(/.*)?$
+
+# web serving data plane (~17G; yt-cache already covered above)
+!/home/tony/web-srv(/.*)?$
+
+# regenerable/project data trees
+!/home/tony/devjev-nest-assets(/.*)?$
+!/home/tony/\\.cache(/.*)?$
+!/home/tony/dell-moved-[^/]*(/.*)?$
+!/home/tony/wt-salvage(/.*)?$
+!/home/tony/tony-projects(/.*)?$
+!/home/tony/audio-cpp-eval(/.*)?$
+!/home/tony/\\.hermes(/.*)?$
+!/home/tony/micro-bench(/.*)?$
+!/home/tony/mddb-bench(/.*)?$
+!/home/tony/venv-embeddings(/.*)?$
+!/home/tony/\\.venvs(/.*)?$
+!/home/tony/\\.opencode(/.*)?$
+!/home/tony/\\.npm(/.*)?$
+!/home/tony/gods-eye-view(/.*)?$
+!/home/tony/jev-bench(/.*)?$
+!/home/tony/jev-student(/.*)?$

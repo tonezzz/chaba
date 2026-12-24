@@ -1,7 +1,7 @@
 id: chaba-app-v0-2-battery-exemption-honor-a-a9b500
 title: chaba-app v0.2 — battery exemption + Honor auto-launch + watchdog heartbeat + board-api inbox
-column: backlog
-updated: 2026-12-23 15:59
+column: done
+updated: 2026-12-23 18:01
 priority: high
 spec: 'Chaba App v0.2 for chaba-phone (HONOR NAA-LX2). Repo: github.com/tonezzz/chaba-phone (private). Build host:
   tony-omen ~/chaba-phone (JDK17 ~/tools/jdk-17.0.21.1+2, SDK ~/Android/Sdk, gradle.properties has ADA_API_KEY/DEVICE_ID
@@ -303,19 +303,107 @@ comms:
   text: 'unclaimable by the declared runner fleet: spec/brief/action cites live infra but `ansible:` is missing
     or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
     — fix action.labels/host pins or teach a runner the capability (card dispatch-claim-eligibility-visibility)'
+- at: 2026-12-23 16:02
+  from: chaba
+  text: 'idc02 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-23 16:02
+  from: devin
+  text: '2026-12-23 Devin continuation check: GitHub chaba-phone remains invisible to this session, but the repo
+    is confirmed on tony-omen ~/chaba-phone at 4af65f9 via the proven nested path phone->con01->tony-omen. Live
+    GET /phone-status already shows app.available=true (v0.7.8/vc16, heartbeat fresh/non-stale, battery_exempt=true,
+    ws_state=ready) and watchdog_version=v3.12. So the backend heartbeat visibility gap is now closed; the existing
+    queued dispatch should verify/close rather than duplicate imple'
+- at: 2026-12-23 16:08
+  from: devin
+  text: 'card stamped: ansible=na: Android app repo/build/install verification; not repeatable host configurati
+    by devin: app/repo build and on-device verification, not repeatable host configuration'
+- at: 2026-12-23 16:08
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 16:08
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-23 by devin: references verified by successful 2026-12-23 build/install
+    plus live /phone-status heartbeat'
+- at: 2026-12-23 17:07
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 17:30
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 17:32
+  from: chaba
+  text: started devin-task-20261223-173158-chaba-app-v0-2-for-chaba-phone on tony-omen (dispatch)
+- at: 2026-12-23 17:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-v0-2-battery-exemption-honor-a-a9b500] primer injected 8 lesson(s):
+    [; [phone-watchdog-v34-termux-flash-regression] fresh evidence for the answered req; [phone-watchdog-v36-exemption-final-verify]
+    no-op: read-only Honor exemption ver; [phone-remote-screen-icon] spec-gap-of-spec-gap cards can see the state
+    change m; [honor-phone-native-app] dispatch 21:09 progress: parent-eval state check done —; [phone-node-chaba]
+    dispatch 2026-12-19 ~24:00: (1) tailscale '
+- at: 2026-12-23 17:44
+  from: devin
+  text: 'verify pass: heartbeat was stale 16:56-17:39 (sibling install -r vc16@16:59 killed svc, MY_PACKAGE_REPLACED
+    wall — agent-survives-app-update card owns that). Relaunched app via adb -> ChabaService FGS id=42 up, heartbeat
+    POST /phone-heartbeat 200 @17:39:49, /phone-status app{} fresh (vc16/0.7.8, battery_exempt=true, ws=ready),
+    watchdog v3.12 app_hb_age=236 suppression live, InboxAgent polling /board/needs-you every 3min (200s @17:40/17:43).
+    Battery: deviceidle user-whitelist + powergenius mNever'
+- at: 2026-12-23 17:46
+  from: devin
+  text: 'FINAL verify/close-out: ALL spec items done — spec_coverage fully green in dispatch-outcome-20261223-173158-chaba-app-v0-2-for-chaba-phone.md
+    (committed 0440304 on dispatch/20261223-173158). Heartbeat gap CLOSED: sibling install -r vc16@16:59 killed
+    svc (MY_PACKAGE_REPLACED wall — owned by chaba-phone-agent-survives-app-update); relaunched via adb, beats resumed
+    17:39:49+17:44:49 (POST /phone-heartbeat 200, 5min cadence), /phone-status app{} fresh non-stale, watchdog v3.12
+    suppression live (app_'
+- at: 2026-12-23 17:54
+  from: tony-omen
+  text: 'finished (ok): exit=0 /20261223-173158-chaba-app-v0-2-for-chaba-phone/transcript.json | devin-task-20261223-173158-chaba-app-v0-2-for-c'
+- at: 2026-12-23 17:54
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 17:54
+  from: chaba
+  text: pushed dispatch/20261223-173158-chaba-app-v0-2-for-chaba-phone to origin
+- at: 2026-12-23 17:54
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 17:54
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 17:54
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 17:54
+  from: chaba
+  text: auto-merged f0fe2a91 (dispatch/20261223-173158-chaba-app-v0-2-for-chaba-phone) → origin/master
+- at: 2026-12-23 17:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-173158-chaba-app-v0-2-for-chaba-phone,
+    branch dispatch/20261223-173158-chaba-app-v0-2-for-chaba-phone'
+- at: 2026-12-23 17:59
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798013455
   target_host: tony-omen
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-23 14:14
+  runner: tony-omen
+  task_id: 20261223-173158-chaba-app-v0-2-for-chaba-phone
+  result: 'exit=0 /20261223-173158-chaba-app-v0-2-for-chaba-phone/transcript.json | devin-task-20261223-173158-chaba-app-v0-2-for-chaba-phone.service:
+    Consumed 2min 42.282s CPU time over 14min 56.181s wall clock time, 1G memory peak, 567.7M memory swap peak.'
+  verified: true
 claim:
-  since: 2026-12-23 08:57
+  since: 2026-12-23 17:30
 requests:
 - id: test-ops-3032-phone-inbox-verify-which-o-5a9a53
   ask: 'TEST (OPS-3032 phone-inbox verify): which option should the phone notification answer flow pick? Safe to
@@ -355,4 +443,9 @@ requests:
   answer: Keep waiting for self-recovery, close card with soak=partial
   executed: 2026-12-23 hold
 review_kind: verify
-awaiting_action: true
+ansible: 'na: Android app repo/build/install verification; not repeatable host configuration'
+spec_verified: '2026-12-23'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 17:59
+  note: verified — evidence checks green, closing itself

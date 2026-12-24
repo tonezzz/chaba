@@ -1,0 +1,43 @@
+id: devin-backup-retention-20261222
+title: Retention policy for devin cli sessions-*.db backups
+column: backlog
+updated: 2026-12-23 16:31
+spec: ~/.local/share/devin/cli/backups/ accumulated a single 6.0G sessions-25691206-180908.db (2026-12-06) with
+  no retention — found during NVMe cleanup 2026-12-22. devin-cleanup.timer runs weekly but does not cover this dir.
+  Add keep-N newest (suggest 2) or max-age (suggest 14d) pruning to the devin-cleanup job spec in ssot.jobs.yml.
+action:
+  type: manual
+  status: idle
+comms:
+- at: 2026-12-23 16:23
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-23 16:23
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares newest)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares cleanup, retention)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares max, policy)'
+- at: 2026-12-23 16:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-us-edgar-fox-shares-0-421-unit-scale-b178e5'' (backlog/idle
+    shares cover, share)'
+ref: DEV-3178

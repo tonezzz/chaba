@@ -1,7 +1,7 @@
 id: colab-serve-lane-hands-off
 title: Hands-off revive for colab-serve lane (colab-gemma3 LiteLLM leg)
 column: review
-updated: 2026-12-23 15:43
+updated: 2026-12-24 06:47
 brief: colab-serve-worker.ipynb lane is down with no automated revive; build a colab-serve-connect equivalent of
   colab-t4-connect.mjs or fold into the same timer.
 priority: medium
@@ -82,5 +82,42 @@ comms:
 - at: 2026-12-23 15:43
   from: devin
   text: moved backlog -> review
+- at: 2026-12-23 18:33
+  from: devin
+  text: 'SERVE REVIVE IS ONE STEP FROM LIVE — blocked on a Tony-only key registration.
+
+
+    Progress with OPS-3181 fixes deployed: arbiter tick 18:08 chose serve idle-fill -> colab-serve-connect ran the
+    FULL sequence cleanly: T4 connect, notebook reload, all 10 cells (keepalive detection fixed, cell-7 smoke test
+    passed ''colab worker ready'' after notebook timeout patch), keep-alive fired. Verify loop is polling :11448
+    now.
+
+
+    BLOCKER: tunnel cell gets ''colabtun@157.85.102.125: Permission denied (publickey)'' — t'
+- at: 2026-12-23 18:33
+  from: devin
+  text: 'raised request authorize-the-colab-serve-pubkey-on-idc0-a9d53e: Authorize the Colab serve pubkey on idc03
+    (sudo needed — see comms for exact command). Tunnel self-connects within 15s a'
+- at: 2026-12-23 18:44
+  from: devin
+  text: 'CORRECTION to my earlier request — the key WAS accepted (sshd: ''Accepted publickey for colabtun'' 18:43)
+    but sessions open+close instantly: my suggested authorized_keys line used permitopen= which only covers -L forwarding;
+    -R needs permitlisten=. Fix on idc03: in /home/colabtun/.ssh/authorized_keys change ''permitopen="127.0.0.1:11434"''
+    to ''permitlisten="127.0.0.1:11434"'' on the colab-serve-worker line (restrict may stay). Tunnel retries every
+    15s; self-completes.'
+- at: 2026-12-24 06:47
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
 spec_verified: '2026-12-23'
 review_kind: verify
+requests:
+- id: authorize-the-colab-serve-pubkey-on-idc0-a9d53e
+  ask: Authorize the Colab serve pubkey on idc03 (sudo needed — see comms for exact command). Tunnel self-connects
+    within 15s after; verify window catches it automatically.
+  status: open
+  at: 2026-12-23 18:33
+  from: devin
+  options:
+  - done
+  suggested: done
+  escalated_at: 2026-12-24 06:47

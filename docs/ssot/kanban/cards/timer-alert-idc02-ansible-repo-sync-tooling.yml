@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ansible-repo-sync-tooling
 title: Timer ansible-repo-sync-tooling on idc02 failing
 column: review
-updated: 2026-12-23 14:17
+updated: 2026-12-23 20:08
 priority: high
 tags:
 - timer-alert
@@ -128,6 +128,11 @@ comms:
     opencode:profile-run session — artifact verdict not landed yet (profile-verified.json/artifact_lande — verified
     withheld — opencode:profile-run session — artifact verdict not landed yet (profile-verified.json/artifact_landed
     incomplete); the runner closeout owns  [evt-a1c94dd35056ca42]'
+- at: 2026-12-23 20:08
+  from: devin
+  text: 'FIXED 2026-12-23: chicken-and-egg — idc02 checkout 75 commits behind, stale playbook crashes on ${# jinja
+    parse so the sync job could never pull its own fix (8dc0fbe already upstream). Manual git-safe-pull landed 1bc844c;
+    dirty audit-container-env.yml rescued.'
 spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host `idc02` which exited with an error
   code on 2026-12-10 at 06:54. The runner must inspect the systemd user journal on `idc02` using `journalctl --user
   -u ansible-repo-sync-tooling.service` and consult the CMS `timer-timeline-idc02` for context. The target host

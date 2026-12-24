@@ -363,3 +363,159 @@ comms:
   from: devin
   text: 'phone-cmd: exec echo NCTEST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc -vz -w3 100.123.163.11 4096''
     2>&1 | tail -1); true'
+- at: 2026-12-21 17:20
+  from: devin
+  text: 'phone-cmd: exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection: close\r\n\r\n"
+    | timeout 8 ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc 100.123.163.11 4096'' 2>/dev/null | head -1); echo
+    RAW:$out; true'
+- at: 2026-12-21 17:21
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo NCTEST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc -vz -w3 100.123.163.11
+    4096'' 2>&1 | tail -1); true`:
+
+    NCTEST:nc: connect to 100.123.163.11 port 4096 (tcp) timed out: Operation now in progress'
+- at: 2026-12-21 17:21
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection:
+    close\r\n\r\n" | timeout 8 ss`:
+
+    RAW:'
+- at: 2026-12-21 17:22
+  from: devin
+  text: 'phone-cmd: exec echo LHOST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
+    ''nc -vz -w3 127.0.0.1 4096''" 2>&1 | tail -1); true'
+- at: 2026-12-21 17:24
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo LHOST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
+    tony@100.123.163.11 ''nc -vz -w3 127.`:
+
+    LHOST:nc: connect to 127.0.0.1 port 4096 (tcp) failed: Connection refused'
+- at: 2026-12-21 17:24
+  from: devin
+  text: 'phone-cmd: exec echo SS:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
+    ''ss -ltn 2>/dev/null | grep 4096 || echo none; pgrep -af opencode | head -2''" 2>/dev/null | tr "\n" "|" |
+    cut -c1-180); true'
+- at: 2026-12-21 17:26
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo SS:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
+    tony@100.123.163.11 ''ss -ltn 2>/dev/nul`:
+
+    SS:LISTEN 0 512 100.123.163.11:4096 0.0.0.0:* |LISTEN 0 4096 0.0.0.0:19999 0.0.0.0:*'
+- at: 2026-12-21 17:26
+  from: devin
+  text: 'phone-cmd: exec echo SVC:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
+    ''systemctl --user is-active opencode-serve.service 2>&1; systemctl --user is-enabled opencode-serve.service
+    2>&1''" 2>/dev/null | tr "\n" "/" | cut -c1-100); true'
+- at: 2026-12-21 17:27
+  from: devin
+  text: 'phone-cmd: exec echo TN:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
+    ''nc -vz -w2 100.123.163.11 4096''" 2>&1 | tail -1); true'
+- at: 2026-12-21 17:27
+  from: devin
+  text: 'phone-cmd: exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection: close\r\n\r\n"
+    | timeout 8 ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11 ''nc 100.123.163.11
+    4096''" 2>/dev/null | head -1); echo RAW2:$out; true'
+- at: 2026-12-21 17:30
+  from: devin
+  text: 'phone-cmd: exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr EXEC:''ssh
+    -q -oBatchMode=yes tony@100.72.146.39 ssh -q -oBatchMode=yes tony@100.123.163.11 nc 100.123.163.11 4096'' >/dev/null
+    2>&1 & sleep 2; echo PROXY:$(pgrep -x socat | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code} --max-time
+    15 http://127.0.0.1:4096/global/health 2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo SVC:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
+    tony@100.123.163.11 ''systemctl --user `:
+
+    SVC:active/enabled/'
+- at: 2026-12-21 17:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo TN:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
+    tony@100.123.163.11 ''nc -vz -w2 100.123`:
+
+    TN:Connection to 100.123.163.11 4096 port [tcp/*] succeeded!'
+- at: 2026-12-21 17:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection:
+    close\r\n\r\n" | timeout 8 ss`:
+
+    RAW2:'
+- at: 2026-12-21 17:32
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr
+    EXEC:''ssh -q -oBatchMode=yes `:
+
+    PROXY:16431,
+
+    HEALTH:200RC:0'
+- at: 2026-12-21 17:34
+  from: devin
+  text: 'phone-cmd: exec printf "%s\n" "#!/data/data/com.termux/files/usr/bin/sh" "pkill -x socat 2>/dev/null" "nohup
+    socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr EXEC:\"ssh -q -oBatchMode=yes tony@100.72.146.39 ssh -q
+    -oBatchMode=yes tony@100.123.163.11 nc 100.123.163.11 4096\" >/dev/null 2>&1 &" "echo opencode-proxy-started"
+    > $HOME/opencode-proxy.sh; chmod 700 $HOME/opencode-proxy.sh; echo HELPER:$(test -x $HOME/opencode-proxy.sh
+    && echo ok || echo bad); true'
+- at: 2026-12-21 17:34
+  from: devin
+  text: 'phone-cmd: exec mkdir -p $HOME/.config/secrets; f=$HOME/.opw.tmp; ssh -q -oBatchMode=yes tony@100.72.146.39
+    "ssh -q -oBatchMode=yes tony@100.123.163.11 ''cat ~/.config/secrets/opencode-serve.password''" >$f 2>/dev/null;
+    chmod 600 $f; if test -s $f; then mv $f $HOME/.config/secrets/opencode-serve.password; echo PW:stored; else
+    rm -f $f; echo PW:missing; fi; true'
+- at: 2026-12-21 17:35
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec printf "%s\n" "#!/data/data/com.termux/files/usr/bin/sh" "pkill -x socat 2>/dev/null"
+    "nohup socat TCP-LISTEN:4096,`:
+
+    HELPER:ok'
+- at: 2026-12-21 17:35
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec mkdir -p $HOME/.config/secrets; f=$HOME/.opw.tmp; ssh -q -oBatchMode=yes tony@100.72.146.39
+    "ssh -q -oBatchMode=yes`:
+
+    PW:stored'
+- at: 2026-12-21 17:35
+  from: devin
+  text: 'phone-cmd: exec printf %s "$(cat $HOME/.config/secrets/opencode-serve.password 2>/dev/null)" | termux-clipboard-set
+    2>/dev/null; echo CLIPRC:$?; echo PWLEN:$(wc -c <$HOME/.config/secrets/opencode-serve.password 2>/dev/null ||
+    echo 0); true'
+- at: 2026-12-21 17:37
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec printf %s "$(cat $HOME/.config/secrets/opencode-serve.password 2>/dev/null)"
+    | termux-clipboard-set 2>/dev/null; ec`:
+
+    CLIPRC:0
+
+    PWLEN:65'
+- at: 2026-12-21 17:38
+  from: devin
+  text: 'phone-cmd: exec echo SHORTCUT:$(sha256sum $HOME/.shortcuts/tasks/watchdog-thaw 2>/dev/null | cut -c1-12);
+    echo STAMP_LINES:$(grep -c watchdog-thaw.stamp $HOME/.shortcuts/tasks/watchdog-thaw 2>/dev/null); echo STAMP:$(cat
+    /storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp 2>/dev/null | tail -1); true'
+- at: 2026-12-21 17:39
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo SHORTCUT:$(sha256sum $HOME/.shortcuts/tasks/watchdog-thaw 2>/dev/null
+    | cut -c1-12); echo STAMP_LINES:$(grep -`:
+
+    SHORTCUT:44186a5d1f5f
+
+    STAMP_LINES:1
+
+    STAMP:'
+- at: 2026-12-21 17:43
+  from: devin
+  text: 'phone-cmd: exec echo MEDIA_STAMP:$(cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp 2>/dev/null
+    | tail -1); echo MEDIA_RC:$?; echo OLD_STAMP:$(cat /sdcard/Android/data/com.termux/files/watchdog-thaw.stamp
+    2>/dev/null | tail -1); true'
+- at: 2026-12-21 17:43
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo MEDIA_STAMP:$(cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1); echo MEDIA_RC:$`:
+
+    MEDIA_STAMP:1797849470 29425
+
+    MEDIA_RC:0
+
+    OLD_STAMP:'
+- at: 2026-12-21 17:49
+  from: devin
+  text: 'phone-cmd: exec echo MEDIA_STAMP:$(cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp 2>/dev/null
+    | tail -1); true'

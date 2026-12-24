@@ -44,6 +44,9 @@ playbooks/remote-access-xrdp-tailscale.yml # governed Tailscale-only xrdp exposu
 playbooks/openchamber-rdp-launcher.yml # governed RDP-safe OpenChamber desktop launcher;
                                # isolated per-display Chrome profile, probe by default,
                                # apply/rollback need openchamber_rdp_apply+card_id+--limit
+playbooks/phone-watchdog-deploy.yml # governed idc03 phone-watchdog script deploy;
+                               # backup+restart+verify, probe by default,
+                               # apply needs phone_watchdog_deploy_apply+card_id+--limit
 playbooks/env-key-set.yml      # gated surgical set/unset of one KEY= line in a
                                # ~/.config/secrets env file + optional consumer
                                # restart; for fully-declared slots prefer

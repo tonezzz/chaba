@@ -169,6 +169,39 @@ else
   emit WARN quota-status "rclone/gdrive: not configured here"
 fi
 
+# 9. lane-health ledger (OPS-3181) ----------------------------------------------
+# Lane scripts write queue/lane-health/{batch,serve}.json each run:
+# {ts, lane, result, consecutive_failures}. auth-expired = Google session
+# dead (re-login needed); >=3 consecutive fails = lane broken.
+if have rclone && rclone listremotes 2>/dev/null | grep -q '^gdrive:'; then
+  for lane in batch serve; do
+    lh=$(rclone cat "${AUTO_QUEUE%/*}/lane-health/${lane}.json" 2>/dev/null)
+    if [ -z "$lh" ]; then
+      emit WARN "lane-health-${lane}" "no record — lane never reported via arbiter"
+      continue
+    fi
+    read -r lres lfails lage <<<"$(printf '%s' "$lh" | python3 -c 'import json,sys,time,datetime
+try:
+    d=json.load(sys.stdin)
+    ts=datetime.datetime.fromisoformat(d["ts"].replace("Z","+00:00")).timestamp()
+    print(d.get("result","?"), d.get("consecutive_failures",0), int(time.time()-ts))
+except Exception:
+    print("parse-error",0,-1)' 2>/dev/null)"
+    lres=${lres:-parse-error}; lfails=${lfails:-0}; lage=${lage:--1}
+    if [ "$lres" = "auth-expired" ]; then
+      emit FAIL "lane-health-${lane}" "auth-expired ${lage}s ago — Google session dead, re-login needed"
+    elif [ "$lfails" -ge 3 ] 2>/dev/null; then
+      emit FAIL "lane-health-${lane}" "${lfails} consecutive failures, last ${lage}s ago"
+    elif [ "$lres" = "ok" ] && [ "$lage" -ge 0 ] && [ "$lage" -lt 21600 ]; then
+      emit PASS "lane-health-${lane}" "ok, last report ${lage}s ago"
+    else
+      emit WARN "lane-health-${lane}" "result=${lres} fails=${lfails} age=${lage}s"
+    fi
+  done
+else
+  emit WARN lane-health "rclone/gdrive: not configured here"
+fi
+
 # --deep: external reachability ------------------------------------------------
 if [ "$DEEP" = "1" ]; then
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \

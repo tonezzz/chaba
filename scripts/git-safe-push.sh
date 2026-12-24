@@ -36,6 +36,7 @@ ATTEMPTS="${SAFE_PUSH_ATTEMPTS:-4}"
 REMOTE="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null | cut -d/ -f1)"
 REMOTE="${REMOTE:-origin}"
 BRANCH="$(git branch --show-current)"
+DEST=""
 
 if [ -n "$BRANCH" ]; then
   PUSH_SPEC="$BRANCH"

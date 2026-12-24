@@ -1061,6 +1061,90 @@ sessions:
   - 'Gemini Live 1008 policy-violation closes correlate with client-inactivity on chaba-phone/Termux; reconnects
     arrive resumed=False (context loss) — ADA-3057 tracks the server-side half'
 
+- date: '2026-12-23'
+  session: devin-github-devin-integration-closeout
+  focus: Devin GitHub integration finish + repo-root hygiene (OPS-3165)
+  source: continue (multi-session thread — assessment -> template -> blueprint -> ruleset -> autoapprover)
+  plan:
+  - Finish GitHub<->Devin loop verification, then process OPS-3165 in-session
+  done:
+  - 'Autoapprover verified live via API: 1 rule (originated_by=devin, pr_ready, every_push, shadow off) + 11
+    exclusions (scripts/ansible/.github/mcp-servers/stacks/systemd/tests/evals/**, *secret*, *.env*, line_diff>=400)'
+  - 'Ruleset master-pr-ci-gate updated: required_approving_review_count=1; repo allow_auto_merge=true, squash-only,
+    delete_branch_on_merge — Devin approval now gates eligible PRs'
+  - 'OPS-3165 -> PR #422: 1,399 aged dispatch-outcome-*.md git-mv to docs/dispatch-outcomes/<YYYY-MM>/ (7d cutoff,
+    2569-* clock-bug names bucketed by commit date), 4 strays removed; merge-sweep.archive_outcome_docs() added
+    (throwaway-worktree + HEAD:base push, filename-date age w/ commit fallback, MERGE_SWEEP_OUTCOME_ARCHIVE_DAYS=7);
+    112/112 test_merge_sweep pass incl. new e2e archive test'
+  follow_up:
+  - 'PR #422 awaiting Tony review (touches scripts/** -> Autoapprover exclusion, needs human) then merge;
+    merge-sweep auto-archives remaining ~450 root docs on next pass'
+  - 'PR #303 (YOLO retirement docs) refreshed with master merge — awaiting Tony approve+merge (ci-gate re-running)'
+  - 'DEV-2998 open: review-context behavioral verify, Autoapprover scope eval, Dependabot decision'
+  - 'chaba-phone VAD-gate dispatch code-complete on omen (dispatch/20261223-vad-gate @700c6db) — push blocked by
+    dispatch-guard, needs manual push+merge (same handoff pattern as prior phone dispatches)'
+  next_action: Tony reviews/merges #422 + #303; watch first auto-approved merge + merge-sweep archive pass
+  decisions:
+  - id: outcome-doc-archive-home
+    title: Archive dispatch-outcome docs, do not delete or move the write path
+    chosen_option: git mv aged docs to docs/dispatch-outcomes/<YYYY-MM>/ + merge-sweep janitor — preserves audit
+      trail, keeps session-scratch convention intact, consumers already have recursive fallback
+  - id: autoapprover-real-gate
+    title: Make Devin approval a required review, not advisory
+    chosen_option: required_approving_review_count=1 + allow_auto_merge — low-risk Devin PRs can self-close;
+      scripts/CI/secrets paths still need human via exclusions
+  kb_items:
+  - 'GitHub rulesets cannot require path-filtered checks directly — ci-gate.yml is an always-on workflow running
+    ssot-validate-all so it can be the required context'
+  - 'GitHub API has no endpoint for Devin review-context instructions — verify behaviorally on next review, or use
+    repository-file route (docs/REVIEW_CONTEXT.md + glob) if managed instructions unavailable'
+  - 'git log --name-only with ONE glob pathspec (dispatch-outcome-2569*) is ~50x faster than 298 separate pathspecs
+    on this repo — use glob pathspecs for bulk history lookups'
+
+- date: '2026-12-23'
+  session: devin-20261223-ada-hub-music-phone
+  focus: Ada Hub + shared Chaba Music + chaba-phone native integration
+  source: user request (board tab eval, music side-by-side, unlock on phone)
+  plan:
+  - Embed phoneapp kanban in Ada Hub via /apps/phoneapp proxy; ship /apps/music/ shared client into hub+board2+phoneapp
+  - Add Music module to native chaba-phone app; unlock navidrome on device
+  done:
+  - 'Ada Hub Board tab live (/apps/phoneapp/* proxy -> phone :8000, prefix-aware phoneapp.py); commits 3ebcf5b +
+    f1b0a8b on chaba master'
+  - '/apps/music/ navidrome client live; embedded in Ada Hub, board2 overlay, phoneapp panel — one implementation,
+    four surfaces'
+  - 'phoneapp.py restyled to board2 skin + renamed Chaba PWA (on-device, .bak backups kept)'
+  - 'Portrait voice layout deployed to all persona PWAs (ada-voice 227f17a, 2141 tests green)'
+  - 'chaba-phone v0.9.1 on device with Music tile; navidrome token seeded via CDP (webview_devtools_remote + adb
+    forward) — 15 albums verified'
+  - 'WorkManager double-init crash fixed on dispatch/20261223-dcim-immich-sync @7f9e981 (provider + manifest
+    tools:node=remove); merged main into branch, pushed to dell remote'
+  - 'bankq env drift removed at vault source (683067f6f75) — converge-proof; SEC-3055 filed for the drift class'
+  follow_up:
+  - 'Tony to sanity-check portrait voice face size + Music tile; tune #idle-face 78% if needed'
+  - 'Public edges for music/photos still blocked on Google OAuth client (kk-music-public-edge, immich-public-edge-photos)'
+  - 'phoneapp.py on-device patches uncommitted — port to repo if phoneapp moves to git'
+  - 'OPS-3014 stale Caddy bind-mount still recurring (web-srv-caddy-stale-bind-mount carded)'
+  next_action: Tony uses phone surfaces; next session triages focus-inbox handoff 2026-12-23-handoff-ada-hub-music-phone
+  decisions:
+  - id: music-single-implementation
+    title: One /apps/music/ page embedded everywhere vs per-surface clients
+    chosen_option: shared static app iframed by hub/board2/phoneapp/WebView module — features land once
+  - id: native-music-webview
+    title: Native app music = WebView to hosted page vs native Subsonic client
+    chosen_option: WebView (matches board-webview-module pattern; zero duplicate client code)
+  - id: wm-init-correct-pattern
+    title: WorkManager init with Configuration.Provider
+    chosen_option: provider on Application + WorkManagerInitializer removed via manifest tools:node=remove;
+      dependencies()=emptyList — declaring the dep keeps deprecated auto-init alive and double-inits
+  kb_items:
+  - 'chaba-phone repo topology: omen ~/chaba-phone is the build checkout; push to dell non-bare main is rejected —
+    sync via dell git fetch omen + ff-merge, then push origin (github tonezzz/chaba-phone)'
+  - 'Navidrome token seed without UI: WebView.setWebContentsDebuggingEnabled(true) in debug build + adb forward
+    tcp:9222 localabstract:webview_devtools_remote_<pid> + CDP Runtime.evaluate localStorage — no password in repo'
+  - 'Android installed-PWA name/icon is cached — rename requires remove + re-add to home screen'
+  - 'adb install -r preserves app localStorage — credential seeds survive APK updates'
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml

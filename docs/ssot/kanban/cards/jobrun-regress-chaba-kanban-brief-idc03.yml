@@ -1,7 +1,7 @@
 id: jobrun-regress-chaba-kanban-brief-idc03
 title: Job-run regression — chaba-kanban-brief on idc03
-column: review
-updated: 2026-12-23 15:46
+column: done
+updated: 2026-12-23 16:58
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -70,6 +70,11 @@ comms:
   from: chaba
   text: 'answer-sweep: ''purge — one-off script purges the 330k no-ts docs — shrinks '' resolves job-runs-ledger-is-716k-docs-330k-perman-684757
     — no board action (option ''purge'' action=none)'
+- at: 2026-12-23 16:58
+  from: devin
+  text: 'PURGE RUNNING (Tony-approved): deleteWhere chain on {ts:{exists:false}} via /tmp/jr_purge.py on idc03,
+    PID 1641898. First call already drained 1000 (330,423 -> 329,423 matched). ~330 calls at ~2.6-11s each, est
+    <1h. Log: /tmp/jr_purge.log on idc03. Deletes are per-doc commits — safe to re-run/interrupt.'
 requests:
 - id: job-runs-ledger-is-716k-docs-330k-perman-684757
   ask: 'job-runs ledger is 716k docs: ~330k permanent no-ts residue (sweep can''t match) + inflow ~8.6k/day. Purge
@@ -88,3 +93,11 @@ requests:
     action: none
   answer: purge — one-off script purges the 330k no-ts docs — shrinks every unfiltered scan + meta-index cost
   executed: 2026-12-23 none
+verified: 'auto 2026-12-23T10:45+00:00'
+auto_close:
+  by: kanban-act
+  at: '2026-12-23T10:45+00:00'
+  note: >-
+    auto-closed by kanban-act: all auto_done_when checks passed
+  checks:
+    - 'job_green:chaba-kanban-brief@idc03 -> pass'

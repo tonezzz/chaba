@@ -1,0 +1,142 @@
+id: set-index-reconstitution-event-study-do-eb53cc
+title: SET index reconstitution event study — do SET50/SET100 adds/drops drift?
+column: done
+updated: 2026-12-24 04:23
+tags:
+- trading-strategy-eval
+- set
+- event-study
+- index-reconstitution
+spec: 'Unused data asset: experiments/gold-thb-usd-causality/data/set_index_reviews/rosters.jsonl — historical SET50/SET100
+  constituent rosters with review dates. Classic market anomaly: index additions get bought by trackers (price pop
+  pre/post effective date), deletions get sold. On SET the effect may be stronger because passive AUM is smaller
+  and free-float weights differ.
+
+
+  Test:
+
+  - Parse rosters.jsonl -> addition/deletion events with announcement vs effective dates (check which dates the
+  file carries).
+
+  - Event study: abnormal returns vs SET index at [-10,+10] days around announcement and effective dates; volume
+  response.
+
+  - Tradeable variant: buy announced additions / short announced deletions (deletions shortable only if still SET100-eligible
+  — check the April-2025 eligibility rule; pre-2025 sample is cleaner for shorts).
+
+  - Condition on regime (SET mom6) and size; report gross+net of 0.15% and borrow cost where applicable.
+
+  - Survivorship: rosters give true PIT membership — no lookahead.
+
+
+  Deliverable: docs/reports/set-index-reconstitution-<date>.md + .json. If a drift exists, it''s a calendar-known
+  edge (reviews are semi-annual, announced in advance).
+
+
+  NOTE: needs tony-dell data — executor=devin pinned at creation.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797386366
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691216-091236-unused-data-asset-experiments-
+  result: 'exit=0 5691216-091236-unused-data-asset-experiments-/transcript.json | devin-task-25691216-091236-unused-data-asset-experiments-.service:
+    Consumed 1min 34.148s CPU time over 11min 42.314s wall clock time, 1.3G memory peak, 681.2M memory swap peak.'
+  verified: true
+ref: OPS-2624
+comms:
+- at: 2026-12-15 21:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-16 08:59
+  from: tony
+  text: queued for processing
+- at: 2026-12-16 09:00
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.30 > 0.7)'
+- at: 2026-12-16 09:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:00
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.85 > 0.8)'
+- at: 2026-12-16 09:00
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.18 > 0.75)'
+- at: 2026-12-16 09:00
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:03
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-16 09:11
+  from: tony-dell
+  text: claimed
+- at: 2026-12-16 09:12
+  from: chaba
+  text: started devin-task-25691216-091236-unused-data-asset-experiments- on tony-dell (dispatch executor=devin)
+- at: 2026-12-16 09:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs,
+    set_pi; [technology-shock-event-study-catalog-pro-28b3f5] DONE attempt 2 (con01): 96-eve; Dispatch worktrees
+    lack the live `experiments/gold-thb-usd-causality/data/` CSVs; Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Event-study honesty needs a placebo: |CAR|>2% fires ~88% of the time on volatile; Google News Thai retail-price
+    reports follow a template (ราคา'
+- at: 2026-12-16 09:13
+  from: devin
+  text: dispatch started on tony-dell worktree; rosters.jsonl present in worktree, pulling gitignored price CSVs
+    from exec checkout next
+- at: 2026-12-16 09:24
+  from: devin
+  text: 'DONE: event study complete. Raw announcement CARs significant (adds +2.9% t=4.2 / drops -2.4% t=-3.9, 1.6-1.8x
+    volume) BUT per-event placebo cuts incremental effect to ~+0.8-1.0%/name (t~1.2-1.5) — mostly event-name drift.
+    Tradeable variant exit-at-effective: combined +1.65%/review net t=3.2 (n=48), but placebo-corrected alpha ~+0.6%
+    combined; only short-deletion leg survives (+0.9%/pos t=1.9, +2.0%/rev t=2.3), strongest in SET mom6<0. Apr-2025
+    short rule modeled via PIT spells (binds on 13 trad'
+- at: 2026-12-16 09:27
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691216-091236-unused-data-asset-experiments-/transcript.json | devin-task-25691216-091236-unused-data-asset-expe'
+- at: 2026-12-16 09:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-16 09:27
+  from: chaba
+  text: pushed dispatch/25691216-091236-unused-data-asset-experiments- to origin
+- at: 2026-12-16 09:27
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 91.2s)
+- at: 2026-12-16 09:27
+  from: chaba
+  text: auto-merged 9ab3757b (dispatch/25691216-091236-unused-data-asset-experiments-) → origin/master
+- at: 2026-12-16 09:27
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691216-091236-unused-data-asset-experiments-,
+    branch dispatch/25691216-091236-unused-data-asset-experiments-'
+- at: 2026-12-16 09:33
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-24 04:23
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-16 09:11
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-16 09:33
+  note: verified — evidence checks green, closing itself

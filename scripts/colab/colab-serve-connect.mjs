@@ -34,9 +34,10 @@
 // colab-t4-connect.mjs. Run on the host owning the CDP Chrome.
 
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { homedir, hostname } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const candidates = [
   process.env.PLAYWRIGHT_CORE,
@@ -67,7 +68,27 @@ const ALLOC_MAX_S = parseInt(process.env.ALLOC_MAX_S || '1800', 10);
 const CELL_TIMEOUT_S = parseInt(process.env.SERVE_CELL_TIMEOUT_S || '900', 10);
 const VERIFY_S = parseInt(process.env.SERVE_VERIFY_S || '1800', 10);
 const TUNNEL_TAGS = process.env.SERVE_TUNNEL_TAGS || 'http://100.102.134.91:11448/api/tags';
+const NEST_REMOTE = process.env.NEST_REMOTE || 'gdrive:ada-nest';
+const SERVE_FRESH_MS = parseInt(process.env.SERVE_FRESH_MS || '600000', 10);
+const HB_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'colab-serve-heartbeat.sh');
+const RCLONE_CANDIDATES = [process.env.RCLONE, 'rclone',
+  join(homedir(), '.local/bin/rclone')].filter(Boolean);
+let RCLONE = RCLONE_CANDIDATES[0];
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+function rclone(args, { input } = {}) {
+  for (const bin of RCLONE_CANDIDATES) {
+    try {
+      return execFileSync(bin, args, {
+        encoding: 'utf8', timeout: 120000,
+        input, stdio: input !== undefined ? ['pipe', 'pipe', 'pipe'] : ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (e) {
+      if (bin === RCLONE_CANDIDATES[RCLONE_CANDIDATES.length - 1]) return null;
+    }
+  }
+  return null;
+}
 
 function log(event, data = {}) {
   const rec = { ts: new Date().toISOString(), event, ...data };
@@ -88,8 +109,9 @@ async function pageState(page) {
       kernel, btn,
       dialog: dlg ? (dlg.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) : '',
       url: location.href.slice(0, 90),
+      login: location.href.startsWith('https://accounts.google.com/'),
     };
-  }).catch(e => ({ kernel: 'eval-err', btn: '', dialog: '', url: '', err: String(e).slice(0, 80) }));
+  }).catch(e => ({ kernel: 'eval-err', btn: '', dialog: '', url: '', login: false, err: String(e).slice(0, 80) }));
 }
 
 async function findColabPage(ctx) {
@@ -166,9 +188,17 @@ async function runAllCells(page) {
     const out = [];
     const all = window.colab?.global?.notebook?.cells || [];
     for (let i = 0; i < all.length; i++) {
-      if (all[i].executionCountStatus === undefined) continue; // markdown
-      const txt = (all[i].cellContentsDiv?.innerText || '');
-      out.push({ i, keepalive: /while True/.test(txt) });
+      const c = all[i];
+      // model.type is the reliable code/markdown discriminator;
+      // executionCountStatus is the fallback (verified live 202612-23).
+      const isCode = c.model?.type === 'code' || c.executionCountStatus !== undefined;
+      if (!isCode) continue;
+      // Full source via the text model — cellContentsDiv.innerText only
+      // covers RENDERED lines (CodeMirror virtualization), so a 'while
+      // True' deep in a long cell can be invisible there.
+      let src = '';
+      try { src = c.model?.textModel?.getValue?.() || ''; } catch (_) {}
+      out.push({ i, keepalive: /while True/.test(src) });
     }
     return out;
   });
@@ -188,16 +218,16 @@ async function runAllCells(page) {
       const st = await page.evaluate((i) => {
         const c = window.colab.global.notebook.cells[i];
         const running = c.isRunning ? c.isRunning() : false;
+        // lastExecutionFailed/lastExecutionError are the cell's own error
+        // flags — far more reliable than regexing innerText, which mixes
+        // source code and output (a print("...failed...") false-positives).
+        const failed = c.lastExecutionFailed === true || !!c.lastExecutionError;
         const txt = (c.cellContentsDiv?.innerText || '').replace(/\s+/g, ' ');
-        return { running, tail: txt.slice(-400) };
-      }, i).catch(() => ({ running: true, tail: '' }));
+        return { running, failed, tail: txt.slice(-400) };
+      }, i).catch(() => ({ running: true, failed: false, tail: '' }));
       tail = st.tail;
-      if (!st.running) {
-        if (/error|traceback|exception|failed/i.test(tail) && !/error_handler|0 error/i.test(tail)) {
-          return { ok: false, error: `cell ${i} failed`, tail };
-        }
-        done = true;
-      }
+      if (st.failed) return { ok: false, error: `cell ${i} execution failed`, tail };
+      if (!st.running) done = true;
     }
     if (!done) return { ok: false, error: `cell ${i} timeout`, tail };
     log('cell-done', { idx: i, tail: tail.slice(-120) });
@@ -221,16 +251,153 @@ async function tunnelLive() {
   } catch (_) { return null; }
 }
 
+// --- Drive-side serve state (OPS-3181) -------------------------------------
+// The :11448 probe crosses tailnet to idc03 — a route flap would make the
+// arbiter think serve is dead while its VM still holds the GPU. The
+// heartbeat sidecar writes queue/runtime-sessions/serve-<host>.json every
+// 60s; the arbiter and this script prefer that signal.
+
+function serveRecordName() {
+  return `serve-${hostname().split('.')[0]}.json`;
+}
+
+// Returns {fresh, alive, models} from the Drive record, or null if absent.
+function serveRecord() {
+  const name = serveRecordName();
+  const raw = rclone(['cat', `${NEST_REMOTE}/queue/runtime-sessions/${name}`]);
+  if (!raw) return null;
+  try {
+    const rec = JSON.parse(raw);
+    const ts = parseFloat(rec.ts || 0) * 1000;
+    if (!ts) return null;
+    return { fresh: Date.now() - ts < SERVE_FRESH_MS, alive: rec.alive !== false,
+             models: rec.models || [], ts };
+  } catch (_) { return null; }
+}
+
+function writeServeRecord(alive, models = []) {
+  const rec = JSON.stringify({
+    kind: 'serve-worker', host: hostname().split('.')[0],
+    ts: Math.floor(Date.now() / 1000), alive, models,
+    source: 'colab-serve-connect',
+  }) + '\n';
+  rclone(['rcat', `${NEST_REMOTE}/queue/runtime-sessions/${serveRecordName()}`], { input: rec });
+}
+
+// Lane-health ledger — same shape as the batch lane's batch.json.
+function laneHealth(result, extra = {}) {
+  try {
+    const path = `${NEST_REMOTE}/queue/lane-health/serve.json`;
+    let prev = {};
+    try { prev = JSON.parse(rclone(['cat', path]) || '{}'); } catch (_) {}
+    const rec = {
+      ts: new Date().toISOString(), lane: 'serve', result,
+      consecutive_failures: result === 'ok' ? 0 : (prev.consecutive_failures || 0) + 1,
+      ...(extra.error ? { error: String(extra.error).slice(0, 160) } : {}),
+    };
+    rclone(['rcat', path], { input: JSON.stringify(rec) + '\n' });
+  } catch (_) { /* observability must never break the connect loop */ }
+}
+
+// Launch the Drive-heartbeat sidecar once per boot — systemd-run gives it
+// a clean lifecycle; a detached fallback covers non-systemd sessions.
+let _hbLaunched = false;
+function ensureHeartbeat() {
+  if (_hbLaunched) return;
+  _hbLaunched = true;
+  try {
+    spawnSync('systemctl', ['--user', 'stop', 'colab-serve-heartbeat.service'],
+      { stdio: 'ignore', timeout: 10000 });
+    const r = spawnSync('systemd-run', ['--user', '--unit=colab-serve-heartbeat',
+      '--collect', 'bash', HB_SCRIPT], { encoding: 'utf8', timeout: 15000 });
+    if (r.status === 0) { log('heartbeat', { via: 'systemd-run' }); return; }
+  } catch (_) { /* fall through to detached spawn */ }
+  try {
+    const p = spawn('bash', [HB_SCRIPT], { detached: true, stdio: 'ignore' });
+    p.unref();
+    log('heartbeat', { via: 'detached' });
+  } catch (e) { log('heartbeat', { status: 'error', error: String(e).slice(0, 120) }); }
+}
+
+// Disconnect the serve notebook's runtime (same menu path as the batch
+// lane). Used to clear a stale/degraded session before reprovisioning —
+// re-running cells on a live kernel would double-bind the tunnel port.
+async function disconnect(page) {
+  await page.keyboard.press('Escape'); await sleep(400);
+  await page.locator('div.goog-menu-button[role="button"]', { hasText: 'รันไทม์' })
+    .first().click({ timeout: 8000 }).catch(() => {});
+  await sleep(1200);
+  const item = page.locator('.goog-menuitem:visible',
+    { hasText: 'ยกเลิกการเชื่อมต่อและลบรันไทม์' }).first();
+  if (await item.count()) {
+    await item.click({ timeout: 5000 }).catch(() => {});
+    await sleep(2000);
+    const dlg = page.locator('md-dialog[open]').first();
+    if (await dlg.count()) {
+      await dlg.getByText('ใช่', { exact: true }).first().click().catch(() => {});
+      await sleep(3000);
+    }
+  }
+}
+
 async function main() {
   writeFileSync(STATE_FILE, '');
   log('start', { cdp: CDP_URL, notebook: NOTEBOOK_URL.slice(0, 70) });
+
+  // Fast path 1: the :11448 probe sees models — already serving. Keep the
+  // Drive record fresh and make sure the heartbeat sidecar is alive.
+  const live = await tunnelLive();
+  if (live) {
+    log('already-serving', { models: live });
+    writeServeRecord(true, live);
+    laneHealth('ok', { reason: 'already-serving' });
+    ensureHeartbeat();
+    process.exit(0);
+  }
+
+  // Fast path 2: HTTP probe failed but the Drive heartbeat says the tunnel
+  // was alive <SERVE_FRESH_MS ago — probe flake (tailnet route to idc03),
+  // not a dead lane. The sidecar keeps the record honest.
+  const rec0 = serveRecord();
+  if (rec0 && rec0.fresh && rec0.alive) {
+    log('serve-recent-alive', { models: rec0.models });
+    ensureHeartbeat();
+    process.exit(0);
+  }
+
   const browser = await chromium.connectOverCDP(CDP_URL);
   const ctx = browser.contexts()[0];
   const page = await findColabPage(ctx);
 
+  // Pre-clear: an already-connected kernel here is a LEFTOVER session —
+  // the Drive record is stale or alive:false, so provisioning is broken
+  // (dead tunnel, half-run cells). Disconnect once so the attempt loop
+  // provisions a clean runtime; re-running cells on a live kernel would
+  // double-bind the ssh tunnel port.
+  const st0 = await pageState(page);
+  if (st0.login) {
+    log('auth-expired', { url: st0.url });
+    laneHealth('auth-expired', { error: 'google sign-in redirect' });
+    await browser.close();
+    process.exit(4);
+  }
+  if (/connected|idle|busy/.test(st0.kernel)) {
+    log('pre-clear-stale-session', { kernel: st0.kernel });
+    await disconnect(page);
+    await sleep(8000);
+  }
+
+  let reloaded = false;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let st = await pageState(page);
     log('state', { attempt, ...st });
+
+    if (st.login) {
+      log('auth-expired', { attempt, url: st.url });
+      laneHealth('auth-expired', { error: 'google sign-in redirect' });
+      await browser.close();
+      process.exit(4);
+    }
 
     if (st.dialog) {
       const d = await dismissDialog(page, st.dialog);
@@ -269,7 +436,16 @@ async function main() {
       continue;
     }
 
-    // connected — GPU guard then run all cells once per attempt
+    // connected — GPU guard then run all cells once per attempt.
+    // Reload once before the first cell run: the notebook lives on Drive
+    // and may have been edited since the tab loaded (e.g. the smoke-test
+    // timeout fix); the kernel survives a reload.
+    if (!reloaded) {
+      reloaded = true;
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+      await sleep(12000);
+      log('reloaded', { attempt });
+    }
     if (!(await gpuPresent(page))) {
       log('cpu-fallback', { attempt });
       await page.keyboard.press('Escape');
@@ -278,7 +454,14 @@ async function main() {
     }
     const cells = await runAllCells(page);
     log('cells', { attempt, ...cells });
-    if (!cells.ok) { await sleep(RETRY_S * 1000); continue; }
+    if (!cells.ok) {
+      // Cells partially ran on this kernel — tear the runtime down so the
+      // next attempt provisions clean (re-running would double-bind the
+      // ssh tunnel / duplicate ollama).
+      await disconnect(page);
+      await sleep(RETRY_S * 1000);
+      continue;
+    }
 
     // verify window: ollama pull + tunnel bring-up can take a while
     const vdeadline = Date.now() + VERIFY_S * 1000;
@@ -286,17 +469,26 @@ async function main() {
       const models = await tunnelLive();
       if (models) {
         log('SUCCESS', { attempt, models });
+        writeServeRecord(true, models);
+        laneHealth('ok');
+        ensureHeartbeat();
         await browser.close();
         process.exit(0);
       }
       await sleep(30000);
     }
     log('verify-timeout', { attempt });
+    await disconnect(page);
     await sleep(RETRY_S * 1000);
   }
   log('GAVE-UP', { attempts: MAX_ATTEMPTS });
+  laneHealth('fail', { error: `gave up after ${MAX_ATTEMPTS} attempts` });
   await browser.close();
   process.exit(2);
 }
 
-main().catch(e => { log('FATAL', { error: String(e).slice(0, 300) }); process.exit(3); });
+main().catch(e => {
+  log('FATAL', { error: String(e).slice(0, 300) });
+  laneHealth('fail', { error: String(e).slice(0, 160) });
+  process.exit(3);
+});
