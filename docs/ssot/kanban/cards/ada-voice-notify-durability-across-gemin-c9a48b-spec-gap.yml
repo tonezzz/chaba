@@ -1,7 +1,7 @@
 id: ada-voice-notify-durability-across-gemin-c9a48b-spec-gap
 title: 'ada-voice-notify-durability-across-gemin-c9a48b: spec-gap remainder (1 item(s))'
-column: doing
-updated: 2026-12-25 02:01
+column: review
+updated: 2026-12-25 02:06
 brief: 'Auto-carded by merge-sweep: dispatch 20261224-155353-four-items-all-in-ada-voice-pw covered only part of
   ada-voice-notify-durability-across-gemin-c9a48b''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -62,13 +62,17 @@ spec: 'REMAINDER of ada-voice-notify-durability-across-gemin-c9a48b — spec_cov
 action:
   type: dispatch
   repo: ada-voice
-  status: running
+  status: done
   queued_at: 1798103716
   lane: devin
   lane_source: fallback
   runner: idc02
   attempts: 1
   task_id: 20261225-015022-remainder-of-ada-voice-notify-
+  result: 'exit=0 d: ~/.local/share/devin-dispatch/tasks/20261225-015022-remainder-of-ada-voice-notify-/transcript.json
+    | devin-task-20261225-015022-remainder-of-ada-voice-notify-.service: Consumed 3min 9.820s CPU time, 1.5G memory
+    peak, 0B memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-24 16:15
   from: chaba
@@ -354,12 +358,32 @@ comms:
     branch (not pushed; merge-sweep lands). Findings: fix acfcf6a merged on origin/main and already in idc03 checkout
     (ff 01:20 today, checkout-only approval — services NOT restarted, still pre-fix code since 12-24 15:52). Gates
     green both sides: tool-lint clean; pytest 2240p on origin/m'
+- at: 2026-12-25 02:06
+  from: idc02
+  text: 'finished (ok): exit=0 d: ~/.local/share/devin-dispatch/tasks/20261225-015022-remainder-of-ada-voice-notify-/transcript.json
+    | devin-tas'
+- at: 2026-12-25 02:06
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-25 02:06
+  from: chaba
+  text: pushed dispatch/20261225-015022-remainder-of-ada-voice-notify- to origin
+- at: 2026-12-25 02:06
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 240.2s)
+- at: 2026-12-25 02:06
+  from: chaba
+  text: auto-merged 57aa3a46 (dispatch/20261225-015022-remainder-of-ada-voice-notify-) → origin/main
+- at: 2026-12-25 02:06
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-015022-remainder-of-ada-voice-notify-,
+    branch dispatch/20261225-015022-remainder-of-ada-voice-notify-'
 ref: OPS-3226
 spec_verified: '2026-12-24'
 ansible: 'na: ada-voice repo deploy script; no fleet Ansible playbook exists'
 claim:
   since: 2026-12-25 01:49
-  session: 20261225-015022-remainder-of-ada-voice-notify-
 requests:
 - id: deploy-remainder-is-dispatch-guard-block-3c87f5
   ask: 'Deploy remainder is dispatch-guard-blocked by design (promotion needs the operator). Verified state: notify-durability
@@ -376,3 +400,4 @@ requests:
     gate
   - Hold deploy — leave ada services on current code
   suggested: Operator runs the deploy script on idc03 now (one command, gates+drain+restart built in)
+review_kind: verify
