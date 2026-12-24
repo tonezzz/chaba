@@ -1,0 +1,52 @@
+id: 2026-12-24-chaba-phone-aud-3176-launcher-icon-verify
+title: "chaba-phone AUD-3176 item 6 — launcher icon already carries Chaba mark (verified, no change)"
+card: chaba-app-ux-ui-icon-audit-persona-glyph-a02da5-spec-gap
+ref: AUD-3176
+parent_card: chaba-app-ux-ui-icon-audit-persona-glyph-a02da5
+date: 2026-12-24
+repo: tonezzz/chaba-phone
+verified_branch: dispatch/20261223-persona-icon-menu
+verified_tip: 7f65a5f
+status: verified-no-change; nothing to patch
+
+finding: |
+  Parent audit item 6 claimed "Launcher icon is generic adaptive icon —
+  no Chaba mark yet (low priority)". Verified FALSE against the audited
+  branch: the app has shipped a generated hibiscus (ดอกชบา) launcher icon
+  since commit 3da3187 "feat: rename to Chaba App + generated hibiscus
+  launcher icon" (2026-12-22), which is an ancestor of branch tip
+  7f65a5f. The audit scoped to app/src/main/java/dev/chaba/phone/ui +
+  modules/Modules.kt and never inspected app/src/main/res/.
+
+evidence: |
+  - app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml and
+    ic_launcher_round.xml: adaptive-icon with @color/ic_launcher_background
+    (#260A20 deep plum), @mipmap/ic_launcher_foreground, and monochrome
+    layer.
+  - Foreground PNGs at all five densities (mdpi 108px .. xxxhdpi 432px
+    canvas, transparent, flower centered inside the adaptive safe zone —
+    verified via alpha-bounds check on the xxxhdpi asset).
+  - Legacy full-bleed icons ic_launcher.png / ic_launcher_round.png at all
+    five densities (plum background + hibiscus), for pre-26 fallback even
+    though minSdk=28.
+  - tools/make-icon.py (present on branch) is the generator: 5-petal
+    hibiscus + stamen column in PETAL_DARK/MID/LIGHT #880E4F/#D81B60/
+    #F45191 with #FFD54F stamen on #260A20 plum.
+  - AndroidManifest android:icon="@mipmap/ic_launcher"; label "Chaba App".
+  - No android:roundIcon attribute — harmless: minSdk 28 means every
+    device renders the adaptive icon and the launcher applies its own
+    mask; roundIcon is a pre-26 legacy hint.
+
+resolution: |
+  Spec item satisfied by existing assets; no patch produced. Per dispatch
+  rules this is a no-op-with-evidence: card comms carry 'no-op' marker
+  and this trail records the verification so merge-sweep can close the
+  spec-gap card without re-dispatching.
+
+followups: |
+  - If Tony wants a *different* Chaba mark (e.g. chalice glyph for ชบา
+    rather than hibiscus), that is a brand decision — regenerate via
+    tools/make-icon.py on an Android-capable host and rebuild the APK.
+  - Optional nit (not spec): manifest lacks android:roundIcon; adding
+    android:roundIcon="@mipmap/ic_launcher_round" is a one-line change if
+    any legacy launcher surface ever matters — currently none (minSdk 28).
