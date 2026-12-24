@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-24 19:52
+updated: 2026-12-24 19:54
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,14 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-22 11:55
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec echo P:$(pgrep -af "sshd|nest-agent|phoneapp|crond" | head -8 | tr "\n" ";");
-    true`:
-
-    P:7777 /data/data/com.termux/files/usr/bin/sh /data/data/com.termux/files/home/svc.sh nest-agent python3 /data/data/com.termux/files/home/nest-agent.py;7783
-    /data/data/com.termux/files/usr/bin/sh /data/data/com.termux/files/home/svc.sh phoneapp python3 /data/data/com.termux/files/home/phoneapp.py;7788
-    python3 /data/data/com.termux/files/home/nest-agent.py;7797 python3 /data/data/com.t'
 - at: 2026-12-22 11:56
   from: devin
   text: 'phone-cmd: status'
@@ -1348,6 +1340,14 @@ comms:
     "wifi_rssi": -44, "uptime": "up 1 day, 10 hours, 41 minutes", "last_gps": null, "last_telemetry": null, "outbox":
     {"depth": 0, "by_kind": {}, "backoff_s": 30, "last_error": null, "last_flush_at": 1798116771}}'
   req: e0f242d964de4b1980ef63ebe5950ed2
+- at: 2026-12-24 19:54
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 36.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -44, "uptime": "up 1 day, 10 hours, 42 minutes", "last_gps": null, "last_telemetry": null, "outbox":
+    {"depth": 0, "by_kind": {}, "backoff_s": 30, "last_error": null, "last_flush_at": 1798116846}}'
+  req: 0f6cd3f78b65454695e1f3ef9da05fa5
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
