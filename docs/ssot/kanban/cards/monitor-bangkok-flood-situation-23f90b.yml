@@ -1,7 +1,7 @@
 id: monitor-bangkok-flood-situation-23f90b
 title: Monitor Bangkok flood situation
 column: backlog
-updated: 2026-12-22 13:55
+updated: 2026-12-24 22:16
 verify: Check for new BMA flood alerts or traffic advisories and update flood-report if needed.
 ref: OPS-2557
 comms:
@@ -33,6 +33,14 @@ comms:
 
     card monitor-bangkok-flood-situation-23f90b (backlog, OPS-2557) — judge, then stamp spec_verified via /card-set
     {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-24 22:16
+  from: devin
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
+    backfill (strict-flip)'
+- at: 2026-12-24 22:16
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 requests:
 - id: the-card-monitor-bangkok-flood-83dc4e
   ask: The card 'Monitor Bangkok flood situation' lacks any specified implementation details, data sources, notification
@@ -51,3 +59,4 @@ spec: Implement a scheduled script on host tony-dell using the chaba repo that s
   output to systemd/journal. Constraints include targeting tony-dell and utilizing systemd/journal for logging.
   The done-condition is verified when a systemd service and timer are active on tony-dell, executing the scraping
   script successfully, and writing structured logs to the journal.
+ansible: 'na: predates OPS-3150 gate — triaged on next touch'
