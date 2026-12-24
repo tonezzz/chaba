@@ -1,0 +1,86 @@
+title: Gemini Live spec-gap item (c) — notify_or_defer queue-across-reconnects resolved as delegation to merged ada-voice fix
+subtitle: spec-gap card gemini-live-1008-flaps-on-chaba-phone-te-53041b-spec-gap;
+  uncovered item "(c) notify_or_defer should queue delivery across reconnects
+  instead of dropping after caller timeout" is implemented and merged in
+  ada-voice (acfcf6a); prod restart is tracked by the impl card's own
+  spec-gap + open operator request
+icon: git-branch
+id: 2026-12-25-gemini-live-specgap-c-notify-durability-delegation
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-25"
+completed: "2026-12-25"
+card: gemini-live-1008-flaps-on-chaba-phone-te-53041b-spec-gap
+parent_card: gemini-live-1008-flaps-on-chaba-phone-te-53041b
+impl_card: ada-voice-notify-durability-across-gemin-c9a48b
+deploy_card: ada-voice-notify-durability-across-gemin-c9a48b-spec-gap
+
+context: >
+  merge-sweep auto-carded this spec-gap card when the parent design
+  dispatch (20261223-112230-recurring-gemini-live-websocke) declared
+  spec item (c) "partial" — root cause confirmed and fix specced, but the
+  implementation lives in ada-voice (pwa_server.py / realtime_provider.py),
+  outside that dispatch's chaba rails. The parent dispatch filed the impl
+  as ada-voice-notify-durability-across-gemin-c9a48b (ADA-3138) with four
+  self-contained items; L1 (carry _pending_notifications old->new provider
+  at swap) + L3 (session-level sess['notify_parked'] queue drained through
+  notify_or_defer after each successful provider (re)connect, urgent-first)
+  are exactly item (c).
+
+verified_state_2026_12_25:
+  impl_merged: >
+    ada-voice-notify-durability-across-gemin-c9a48b dispatch
+    20261224-155353-four-items-all-in-ada-voice-pw auto-merged 54555f90 to
+    ada-voice origin/main 2026-12-24 16:07 (+07); card comms record
+    cherry-picked head acfcf6a with gates green (tool-lint clean,
+    pytest 2239p/8s; re-verified 2240p by the deploy-state dispatch).
+  deploy_state: >
+    Sibling dispatch 2026-12-25-015022 (ada-voice-notify-durability spec-gap)
+    verified acfcf6a is merged on origin/main AND already ff-merged into
+    the idc03 ada-voice checkout (01:20 +07 today), but ada services last
+    restarted 2026-12-24 15:52 — BEFORE the fix was committed — so prod
+    still runs pre-fix code. Deploy is dispatch-guard-blocked (promotion
+    needs the operator); open board request
+    deploy-remainder-is-dispatch-guard-block-3c87f5 on
+    ada-voice-notify-durability-across-gemin-c9a48b-spec-gap offers:
+    operator runs deploy script now (suggested) / deploy: gate on parent
+    card / hold.
+  prior_attempt: >
+    This card's attempt 1 (devin-task-20261224-170840) exited 1 after
+    ~14s CPU with no commits and no remote branch — infra-level failure,
+    nothing to salvage; attempt 2 (this session) re-verified state from
+    card comms + sibling outcome docs.
+
+resolution: >
+  Item (c) is done-with-delegation, per the
+  speaker-auto-learn-quarantine-spec-gap precedent
+  (docs/ssot/jobs/ada/2026-12-23-speaker-quarantine-impl-delegation.yml):
+  the uncovered item is already implemented and merged under a different
+  repo's card, and its only remainder (prod restart) is explicitly a
+  separate spec bullet on the impl card — "Deploy per repo AGENTS.md:
+  tool-lint + pytest green, then deploy-ada.sh on idc03" — tracked by
+  ada-voice-notify-durability-across-gemin-c9a48b-spec-gap with an open
+  operator request. Marking (c) not-done here would auto-card a duplicate
+  of the live impl chain on every merge-sweep.
+
+work_done:
+  - "Read parent card spec/comms + parent outcome doc dispatch-outcome-20261223-112230-recurring-gemini-live-websocke.md (spec_coverage: (c) was the only partial)."
+  - "Read impl card ada-voice-notify-durability-across-gemin-c9a48b comms: L1-L4 spec, merge 54555f90 -> origin/main 2026-12-24 16:07, verified=true, held in review only on the deploy spec item."
+  - "Read deploy-state sibling dispatch comms (20261225-015022): fix in idc03 checkout, services pre-fix, deploy-guard blocked, operator request open."
+  - "Posted delegation decision comment on the impl card (board-api /comment)."
+
+why_no_chaba_code_change: >
+  notify_or_defer, _pending_notifications, _flush_soon and provider_to_browser
+  all live in ada-voice; this card's repo is chaba. The chaba-side deliverable
+  for a spec-gap remainder whose item is owned elsewhere is the delegation
+  trail — this doc + the outcome doc's spec_coverage note + the impl-card
+  comment. A chaba-side patch would be unverifiable rot.
+
+followup:
+  - "Operator answers deploy-remainder-is-dispatch-guard-block-3c87f5 on ada-voice-notify-durability-across-gemin-c9a48b-spec-gap (suggested: run deploy-ada.sh on idc03) — until then prod runs pre-fix notify code; the queue-across-reconnects behavior is merged but not live."
+  - "After deploy: spot-check journal for 'notify parked'/'parked notify' drains and absence of new 'deferred notify send failed' corpse warnings during a provider rotate."
+
+lessons_learned:
+  - "Spec-gap remainder whose item merged under another repo's card resolves as done-with-delegation-note; the deploy remainder belongs to the impl card's own spec item, not the parent spec item."
+  - "A dispatch that exits 1 in <15s CPU with no branch is an infra failure, not a work failure — check for a remote dispatch/* branch before assuming partial work exists."
