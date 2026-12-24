@@ -696,6 +696,22 @@ class TelegramSink(Sink):
                 value = ev.get(key)
                 if value:
                     payload[field] = value
+        photo = (ev.get("meta") or {}).get("tg_photo_path")
+        if photo:
+            # Image card: relay sendPhoto with the rendered text as
+            # caption (1024 cap inside relay). Any photo-path failure
+            # falls back to the plain text send — image is additive,
+            # never a delivery blocker.
+            try:
+                r = self._poster({**payload, "photo_path": str(photo)})
+                if isinstance(r, dict) and r.get("ok") is False:
+                    raise DeliveryError(
+                        f"telegram relay -> {r.get('error')}")
+                return {"ref": f"tg:{(r or {}).get('message_thread_id', '')}"
+                               f"/photo"
+                       if isinstance(r, dict) else "tg/photo"}
+            except DeliveryError:
+                pass
         r = self._poster(payload)
         if isinstance(r, dict) and r.get("ok") is False:
             raise DeliveryError(f"telegram relay -> {r.get('error')}")

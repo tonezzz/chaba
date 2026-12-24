@@ -590,6 +590,57 @@ def _send_text(chat_id: int, text: str,
     return int(mid) if mid is not None else None
 
 
+MAX_PHOTO_BYTES = 9 * 1024 * 1024
+
+
+def _api_upload(method: str, fields: dict, file_field: str,
+                file_path: Path) -> dict:
+    """Multipart/form-data POST for Bot API file uploads (sendPhoto).
+    Stdlib only — same auth/error contract as _api()."""
+    if not BOT_TOKEN:
+        raise RuntimeError("TELEGRAM_BOT_TOKEN is not set")
+    boundary = "----devnest" + hashlib.sha256(
+        os.urandom(16)).hexdigest()[:16]
+    parts = []
+    for key, val in fields.items():
+        parts.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; "
+            f'name="{key}"\r\n\r\n{val}\r\n'.encode())
+    fname = file_path.name or "card.png"
+    head = (f"--{boundary}\r\nContent-Disposition: form-data; "
+            f'name="{file_field}"; filename="{fname}"\r\n'
+            f"Content-Type: image/png\r\n\r\n").encode()
+    tail = f"\r\n--{boundary}--\r\n".encode()
+    blob = file_path.read_bytes()
+    body = b"".join(parts) + head + blob + tail
+    req = Request(
+        f"{API_BASE}/bot{BOT_TOKEN}/{method}", data=body,
+        headers={"content-type":
+                 f"multipart/form-data; boundary={boundary}"})
+    with urlopen(req, timeout=POLL_TIMEOUT + 60) as response:
+        result = json.load(response)
+    if not result.get("ok"):
+        raise RuntimeError(
+            result.get("description", f"Telegram {method} failed"))
+    return result
+
+
+def _send_photo(chat_id: int, photo_path: str, caption: str,
+                thread_id: int | None = None) -> dict:
+    """sendPhoto for /send callers — photo_path must be a local file
+    the relay can read (same host). Caption cap is 1024 chars."""
+    path = Path(photo_path).expanduser().resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"photo not found: {photo_path}")
+    size = path.stat().st_size
+    if size > MAX_PHOTO_BYTES or size < 500:
+        raise ValueError(f"photo size {size} out of bounds")
+    fields = {"chat_id": str(chat_id), "caption": caption[:1024]}
+    if thread_id is not None:
+        fields["message_thread_id"] = str(thread_id)
+    return _api_upload("sendPhoto", fields, "photo", path)
+
+
 def _safe_filename(name: str) -> str:
     """Keep uploaded names useful without allowing path traversal."""
     base = Path(name or "telegram-document").name
@@ -1916,6 +1967,18 @@ def route_send(body: dict) -> dict:
             "edited": True,
             "message_id": int(mid) if mid is not None else int(edit_id),
             "message_thread_id": thread_id,
+        }
+    photo_path = str(body.get("photo_path") or "").strip()
+    if photo_path:
+        result = _send_photo(chat_id, photo_path, text, thread_id)
+        photo = result.get("result") or {}
+        return {
+            "ok": True,
+            "chat_id": chat_id,
+            "message_id": photo.get("message_id"),
+            "message_thread_id": thread_id,
+            "project_id": (entry or {}).get("project_id"),
+            "photo": True,
         }
     mid = _send_text(chat_id, text, thread_id)
     mirrored = False
