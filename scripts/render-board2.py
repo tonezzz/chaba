@@ -27,7 +27,7 @@ STATE = REPO / "docs/ssot/kanban/.render-state-board2"
 # /srv/public mount, so each render mirrors them into the app dir where
 # Caddy's file_server exposes them as attachments/<card-id>/<file>
 ATTACH_SRC = REPO / "docs/ssot/kanban/attachments"
-POLL_SECONDS = 10
+POLL_SECONDS = 4
 
 # reuse the data pipeline from render-board.py (same dir, dash filename)
 _spec = importlib.util.spec_from_file_location(
@@ -224,7 +224,7 @@ PAGE = r"""<!doctype html>
     <button id="music-btn" class="zoom-btn" style="width:auto;padding:0 8px;font-size:12px" title="music library (Navidrome)">🎵 Music</button>
     <div class="ml-auto flex items-center gap-2">
       <span id="ny-pill" class="badge bg-amber-800/70 text-amber-100 px-2 py-0.5 rounded cursor-pointer hidden"></span>
-      <span id="gen" class="text-[10px] text-slate-500"></span>
+      <span id="gen" class="text-[10px] text-slate-500"></span> <span id="fresh" class="text-[10px] text-slate-600" title="data freshness — age of the newest card change this page has merged; tick = cards changed in the last poll"></span>
     </div>
   </nav>
 
@@ -290,6 +290,15 @@ let DATA = null, sel = null;
 // Periodic full resync covers card deletions/archive moves the delta
 // cannot see.
 let cardMap = null, maxUpdated = '', lastFullSync = 0;
+let lastChangeTs = 0;   // epoch ms of the newest real change merged
+function paintFresh(nChanged) {
+  const el = document.getElementById('fresh');
+  if (!el) return;
+  if (!lastChangeTs) { el.textContent = ''; return; }
+  const sec = Math.max(0, Math.round((Date.now() - lastChangeTs) / 1000));
+  const age = sec < 90 ? sec + 's' : Math.round(sec / 60) + 'm';
+  el.textContent = '· Δ ' + age + (nChanged ? ' · +' + nChanged : '');
+}
 const FULL_RESYNC_MS = 10 * 60 * 1000;
 let q = localStorage.getItem('b2-q') || '';
 let autoOpen = JSON.parse(localStorage.getItem('b2-auto') || '{}');
@@ -1019,6 +1028,15 @@ function renderLanes() {
       (stats && typeof stats === 'object' && stats.rate_limits ? ` · <span class="text-amber-300">${stats.rate_limits} rate-limits today</span>` : '') +
       `</div>`;
   }
+  // inflight lease rows — what is actually running right now
+  const leases = (dl && Array.isArray(dl.leases)) ? dl.leases : [];
+  if (leases.length) {
+    html += '<div class="mt-1">' + leases.map(l => {
+      const cid = l.card || l.key || '';
+      const short = cid.length > 42 ? cid.slice(0, 41) + '…' : cid;
+      return `<div class="text-xs text-sky-200" title="${esc(cid)}">▶ ${esc(short)} <span class="text-slate-500">on ${esc(l.host || '?')}</span></div>`;
+    }).join('') + '</div>';
+  }
   // per-lane depth rows
   const names = Object.keys(lanes).sort();
   if (names.length) {
@@ -1028,6 +1046,18 @@ function renderLanes() {
     html += '<div class="text-[11px] text-slate-600 italic">queue empty</div>';
   }
   if (leaks) html += `<div class="text-xs text-amber-300 mt-1">⚠ ${leaks} free_lane card${leaks > 1 ? 's' : ''} pinned executor=devin (KNB-2301 leak)</div>`;
+  // per-host runner readiness strip — hosts{} ships in /queue already:
+  // heartbeat staleness + active dispatch count at a glance
+  if (q && q.hosts && typeof q.hosts === 'object') {
+    const hs = Object.entries(q.hosts).map(([name, h]) => {
+      const act = (h.active || []).length;
+      const stale = h.stale;
+      const cls = stale ? 'text-red-400' : (act ? 'text-emerald-300' : 'text-slate-400');
+      const dotc = stale ? '●' : (act ? '●' : '○');
+      return `<span class="${cls}" title="${esc(name)}: ${stale ? 'heartbeat STALE' : 'heartbeat ok'}, ${act} active dispatch${act === 1 ? '' : 'es'}">${dotc} ${esc(name.replace('tony-', ''))}${act ? ' ' + act : ''}</span>`;
+    }).join(' ');
+    html += `<div class="text-[11px] mt-1 flex flex-wrap gap-x-2 gap-y-0.5">${hs}</div>`;
+  }
   const hw = q && Array.isArray(q.human_waiting) ? q.human_waiting.length : 0;
   if (hw) html += `<div class="text-[11px] text-slate-500 mt-1">${hw} human-waiting (see Needs Tony)</div>`;
   if (lanesData.err) html += `<div class="text-[10px] text-slate-600 mt-1">lane read failing — showing last good</div>`;
@@ -1641,6 +1671,7 @@ async function load() {
         if (u > maxUpdated) maxUpdated = u;
       }
       lastFullSync = Date.now();
+      lastChangeTs = Date.now();
       changed = cards.length ? cards : null;   // first load always renders
     } else {
       const delta = await fetchDeltaCards();
@@ -1650,7 +1681,7 @@ async function load() {
       let realChange = false;
       for (const c of delta) {
         const old = cardMap[c.id];
-        if (!old || JSON.stringify(old) !== JSON.stringify(c)) realChange = true;
+        if (!old || JSON.stringify(old) !== JSON.stringify(c)) { realChange = true; lastChangeTs = Date.now(); }
         cardMap[c.id] = c;
         const u = String(c.updated || '');
         if (u > maxUpdated) maxUpdated = u;
@@ -1662,6 +1693,7 @@ async function load() {
       // entirely; the live dot still ticks so the page does not look dead
       const dot0 = document.getElementById('live-dot');
       dot0.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      paintFresh(0);
       void checkVer();
       return;
     }
@@ -1703,6 +1735,7 @@ async function load() {
     if (sel) void ensureDetail();
     if (slim) void checkVer();
     document.getElementById('gen').textContent = 'v' + (DATA.page_version||'') + ' · ' + (DATA.generated||'');
+    paintFresh(Array.isArray(changed) ? changed.length : 0);
     // deep-links: #card=<id> always; bare #<id> when it names a live card
     // (archive.html links that way). Only adopt on CHANGE so a manual
     // dock collapse isn't undone by the next poll.
