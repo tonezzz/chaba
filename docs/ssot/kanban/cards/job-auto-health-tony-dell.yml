@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
-column: done
-updated: 2026-12-24 09:03
+column: review
+updated: 2026-12-24 09:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,21 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-19 19:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: host-absence-watch — was failing (units-missing:host-absence-watch.service,host-absence-watch.timer),
-    now green.'
-  req: jhs-tony_dell-host-absence-watch-rec-e1
-- at: 2026-12-19 19:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-sync — was failing (consecutive-failures:23),
-    now green.'
-  req: jhs-tony_dell-opencode-models-sync-rec-e1
-- at: 2026-12-19 19:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: set-market-expansion — was failing (units-missing:set-market-expansion.service,set-market-expansion.timer),
-    now green.'
-  req: jhs-tony_dell-set-market-expansion-rec-e1
 - at: 2026-12-19 20:23
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: db-freshness-watchdog (DB table freshness watchdog — reader-green/writer-dead
@@ -1077,5 +1062,25 @@ comms:
 - at: 2026-12-24 09:03
   from: tony
   text: closed by tony
+- at: 2026-12-24 09:25
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-24 09:25
+  from: chaba
+  text: '[job-health-sweep] 6 job(s) failing again on tony_dell — card reopened.'
+- at: 2026-12-24 09:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on tony_dell (6 job(s)):
+
+    - devin-vacuum-idle: timer-no-next-elapse (consec=0, failing since 2026-12-23)
+
+    - devnest-capacity-broker: consecutive-failures:187 (consec=187, failing since 2026-12-23)
+
+    - global-index-bars: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since 2026-12-24)
+
+    - runner-tools-converge: consecutive-failures:9 (consec=9, failing since 2026-12-23)
+
+    - set50-factsheet-collect: zero-successes:2 attempt(s), 0 su'
+  req: jhs-tony_dell-summary-2026-12-24
 action:
   status: done
