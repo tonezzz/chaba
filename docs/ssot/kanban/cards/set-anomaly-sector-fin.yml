@@ -2,7 +2,7 @@ id: set-anomaly-sector-fin
 title: 'SET anomaly 2026-12-24: sector-momfit-cluster — 3 momentum-fit (mom6>0) gainers in sector FIN across 2 runs
   since 2026-12-17'
 column: doing
-updated: 2026-12-25 01:08
+updated: 2026-12-25 01:16
 brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
   noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
 priority: low
@@ -61,6 +61,8 @@ action:
   runner: con01
   attempts: 1
   task_id: 20261225-010704-recurring-set-anomaly-detected
+  sweep:
+    stale_running: 2026-12-25 01:16
 ref: OPS-3237
 comms:
 - at: 2026-12-24 20:32
@@ -160,6 +162,10 @@ comms:
     (fin_clusters): repeat-up sec fwd21 +0.48% vs +2.26% all-sector mean — weakest sector cut yet; dn-regime cluster
     days -6.24%. Today''s BYDH/FNS pops are dead_cat mom6<0, not the momfit cluster members; dead-cat reversion
     stays REJECTED (OPS-2638). Regime FLAT gates all sims to zero. No registry change. Outcome doc: dispatch-outcome-20261225-010704-recurring-set-anomaly-detected.md'
+- at: 2026-12-25 01:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261225-010704-recurring-set-anomaly-detected no longer active on con01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-25 01:05
   session: 20261225-010704-recurring-set-anomaly-detected
