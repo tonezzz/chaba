@@ -1,0 +1,74 @@
+title: 'VI mid-cap tier recalibration eval — spec steps (2)+(3) executed; bar NOT met, expansion stays wontfix'
+subtitle: tier-normalized absolute score variants + tier-split replay/quintile gate on committed --thai 150 obs
+icon: flask
+
+card: vi-score-recalibrate-phase-0-absolute-sc-e87e5a
+date: 2026-12-25
+
+decision:
+  summary: >
+    Spec-gap remainder dispatch executed the two uncovered spec items
+    for real (the 2026-12-25 02:52 dispatch had closed wontfix with only
+    step (1) done). Step (2): implemented two parameter-free
+    tier-normalizations of the absolute Phase-0 score —
+    tierpct-comp (per-component within-(date x tier) percentile,
+    spec weights preserved) and tierpct-total (within-tier percentile
+    of the v1 total) — in scripts/vi-midcap-tier-recal.py over the
+    committed vi-backtest-midcap150-2026-12-14 obs (2548 obs,
+    1378 core80 / 1170 mid70, same audit liq_rank split).
+    Step (3): re-ran the rule-faithful tier-split replay (real
+    vi-paper-replay.simulate, score_obs shimmed to each variant) and
+    recomputed quintile spreads through vi-backtest.compute_stats.
+    VERDICT: spec bar NOT MET under every variant — mid70 quintile
+    spread stays negative at 3/6/12m (worst under tierpct-comp:
+    -3.9/-4.8/-7.0%) and mid70-only gate-pick fwd_3 stays below the
+    mid70 universe mean on both the all-periods and gate-dates-only
+    views. Mid-cap expansion remains closed; keep universe
+    ~top-80-100. The parent card's wontfix is now evidence-complete:
+    steps (1)+(2)+(3) all executed.
+  what_recalibration_fixed: >
+    Tier-normalization DOES repair the gate-rate inversion that
+    motivated the card: mid70 gate pass drops from 7.09% (v1, above
+    core80's 6.6%) to 5.98% vs core80 5.57% under tierpct-comp —
+    mid-caps no longer pass the absolute gate more often than
+    large-caps. In the all150 book, mid70 gate-passers go from
+    net-negative to ~breakeven (+0.0008/qtr, n=70 picks under
+    tierpct-comp). So "recalibrate or tier-normalize" works as a
+    gate-fairness fix.
+  why_it_still_fails: >
+    Fairness is not edge. Within mid70 every component's rank IC vs
+    fwd_3 is ~0 (2026-12-25 saturation diagnosis), so no monotone
+    recalibration can produce positive quintile spread — the
+    normalized scores just re-rank noise (spread gets MORE negative,
+    not less). Mid70-only replay confirms: gate-dates-only sel_fwd_3
+    is -0.033/-0.024/-0.005 vs bench +0.001/+0.016 under the three
+    variants. The all150/tierpct-comp book shows +0.346 excess, but
+    tier attribution shows it is a core80-picks story (core80 slots
+    +0.033/qtr; mid70 slots +0.0008) plus single-window noise —
+    mid70 adds nothing either way.
+  files:
+    - scripts/vi-midcap-tier-recal.py  (new; reproducible eval)
+    - docs/reports/vi-midcap-tier-recal-2026-12-25.{md,json}  (new)
+    - docs/ssot/jobs/analysis/2026-12-25-vi-midcap-tier-recal.yml
+  verify: >
+    python3 scripts/vi-midcap-tier-recal.py \
+      --backtest docs/reports/vi-backtest-midcap150-2026-12-14.json \
+      --audit docs/reports/vi-midcap-universe-2026-12-14.json \
+      --out-prefix /tmp/check
+    # prints n_obs=2548; mid70 quintile spreads all negative;
+    # mid70/*/gate_dates_only sel_fwd_3_mean < bench_3_mean.
+  caveats:
+    - owners={} -> ins_s=0.3 neutral (insider snapshot is
+      host-local/gitignored, absent in dispatch worktrees); all
+      variants share the same inputs so comparisons hold, absolute
+      gate rates read ~2pp below the committed real-owner replay.
+    - Obs are PIT-frozen through 2026-09-30; a fresh vi-backtest fetch
+      today reproduces these obs (annual-fundamentals lag already
+      satisfied; last date's fwd_3 unmatured). The committed --thai
+      150 run IS the spec's "re-run vi-backtest --thai 150" input.
+    - tierpct gate>=60 re-bases the threshold to 'top ~40% within
+      tier' — intentional, disclosed in the report.
+    - tierpct-total quintile spreads are identical to v1 by
+      construction (percentile is monotonic) — sanity check passed,
+      kept as a pipeline validation.
+    - Single 2022-06..2026-09 window; survivorship bias unchanged.
