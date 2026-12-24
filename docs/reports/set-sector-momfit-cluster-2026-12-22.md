@@ -246,3 +246,36 @@ positions regardless.
 tradeable edge" verdict applies; PROP adds no independent signal. The
 repeat-cluster strength is real but regime-gated and in-sample — same
 caveats as BANK/TRANS. No registry change.
+
+## COMM addendum — card `set-anomaly-sector-comm` (2026-12-24)
+
+The same R1 rule fired for COMM (3 mom6>0 gainers across 3 runs since
+2026-12-17: SINGER 12-21, MIDA 12-23, CRC 12-24 — each ~+2% daily pops,
+all `sector_laggard` phenotype at COMM sec_rank 13/17, sec_mom12
++17.4%). Per-sector cut of `cluster_days` (sector EW fwd21,
+n=258 COMM cluster-days all-time, 105 repeat):
+
+| event | regime | n | sec fwd21 mean | median | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 111 | +1.32% | +0.52% | 0.52 |
+| cluster | dn | 41 | +1.78% | +0.46% | 0.59 |
+| repeat | up | 92 | **+0.19%** | +1.00% | 0.58 |
+| repeat | dn | 13 | +3.56% | +5.09% | 0.77 |
+
+COMM is **below the all-sector baseline in both cells**: repeat-up
++0.19% vs the +2.26% cross-sector repeat-up mean, and first-time
+cluster-up +1.32% vs +1.87%. The 7-day recurrence conditioning that
+helps BANK/PROP/CONS actively *fails* for COMM — the anomaly's own
+sector shows no continuation drift even before the regime gate. The
+only bright cell (repeat/dn, n=13) is tiny and counter-regime. Today's
+members are `sector_laggard` — they fail the OPS-2601
+top-tercile-sector continuation cell — and the scan's ~+2% pops sit
+under the eval's +3% cluster-day floor, so this trigger likely never
+even maps to an eval event. Regime is FLAT (SET mom6 −7.6%), so every
+gated sim variant holds zero positions regardless.
+
+**Verdict: close — already adjudicated, and weaker than the parent
+average.** No registry change; the dead-cat/reversion leg remains
+REJECTED (`set-daily-gainer-ls`, OPS-2638). If R1 keeps filing COMM
+cards, the scan's recurrence rule is measuring run-to-run gainer
+overlap in a mid-pack sector, not a tradeable cluster.
