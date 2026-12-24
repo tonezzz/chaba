@@ -76,6 +76,49 @@ def send_gold_bot(text, edit_message_id=None):
         return None
 
 
+def send_gold_bot_photo(path, caption=""):
+    """Direct @ChabaGoldBot sendPhoto (multipart/form-data). Returns the
+    normalized {ok, message_id} dict, or None when creds are absent or
+    the transport fails. No relay fallback — :8919 is text-only."""
+    creds = gold_bot_creds()
+    if creds is None:
+        return None
+    token, chat, thread = creds
+    p = Path(path)
+    if not p.exists():
+        return {"ok": False, "message_id": None}
+    boundary = "----chaba" + os.urandom(8).hex()
+    fields = {"chat_id": str(chat), "caption": caption[:1000]}
+    if thread is not None:
+        fields["message_thread_id"] = str(thread)
+    parts = []
+    for k, v in fields.items():
+        parts.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; "
+            f'name="{k}"\r\n\r\n{v}\r\n'.encode())
+    parts.append(
+        f"--{boundary}\r\nContent-Disposition: form-data; "
+        f'name="photo"; filename="{p.name}"\r\n'
+        f"Content-Type: image/png\r\n\r\n".encode() + p.read_bytes()
+        + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    body = b"".join(parts)
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendPhoto", data=body,
+        headers={"Content-Type":
+                 f"multipart/form-data; boundary={boundary}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            res = json.loads(r.read())
+        if not res.get("ok"):
+            return {"ok": False, "message_id": None}
+        mid = (res.get("result") or {}).get("message_id")
+        return {"ok": True,
+                "message_id": int(mid) if mid is not None else None}
+    except Exception:
+        return None
+
+
 def send_relay(port, text, thread_id=None, project_id=None,
                edit_message_id=None):
     """Legacy path: ssh idc03 -> curl 127.0.0.1:<port>/send.
