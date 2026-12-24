@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-24 13:27
+updated: 2026-12-24 14:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,18 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-19 21:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: set-anomaly-scan (SET daily anomaly scan — top/bottom movers
-    + recurring-pattern hypothesis cards) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal:
-    1 attempt(s), 0 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "set-anomaly-scan", "service_result":
-    "exit-code", "rc": 128, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_er'''
-  req: jhs-tony_dell-set-anomaly-scan-new-e1
-- at: 2026-12-19 22:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: devin-watchdog (Devin desktop watchdog) — timer-no-next-elapse
-    — journal: 526 attempt(s), 526 success(es), consec-fail=0'
-  req: jhs-tony_dell-devin-watchdog-new-e8
 - at: 2026-12-19 22:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: cms-h3-publish — was failing (timer-no-next-elapse), now green.'
@@ -1080,5 +1068,19 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-tony_dell-opencode-models-verify-rec-e48
+- at: 2026-12-24 14:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: devnest-capacity-broker (DevNest shared capacity broker) —
+    consecutive-failures:5 — journal: 568 attempt(s), 224 success(es), consec-fail=5 — last error: ''{"ok": true,
+    "job": "devnest-capacity-broker", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": "mddb 20'''
+  req: jhs-tony_dell-devnest-capacity-broker-new-e19
+- at: 2026-12-24 14:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: settrade-aihub-portfolio (SETtrade WMA streaming portfolio
+    — AI Hub extract -> live book + MDDB catalog) — consecutive-failures:3 — journal: 56 attempt(s), 53 success(es),
+    consec-fail=3 — last error: ''2026-12-24 14:17 FAILED: extract failed after 3 attempts: eval_js failed: Evaluating
+    a string as JavaScript violates the following Content Security Policy direc'''
+  req: jhs-tony_dell-settrade-aihub-portfolio-new-e0
 action:
   status: done
