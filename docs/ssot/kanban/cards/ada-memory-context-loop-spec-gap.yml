@@ -1,0 +1,158 @@
+id: ada-memory-context-loop-spec-gap
+title: 'ada-memory-context-loop: spec-gap remainder (3 item(s))'
+column: backlog
+updated: 2026-12-24 14:59
+brief: 'Auto-carded by merge-sweep: dispatch 20261224-141555-design-2026-12-22-tony-gemini- covered only part of
+  ada-memory-context-loop''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-memory-context-loop — spec_coverage gap declared by dispatch 20261224-141555-design-2026-12-22-tony-gemini-
+  (outcome doc dispatch-outcome-20261224-141555-design-2026-12-22-tony-gemini-.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-memory-context-loop.yml — read its spec and comms for full context; deliver
+  ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=ada-memory-context-loop sig=aa2205739bcd9a55 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - R1 digest generator — per-instance digest doc (counts, top use_count, recent changes, key index) on ops plane,
+  daily timer
+
+  - R4 rollup timer — ssot.jobs.yml entry running memory_search_ledger_report.py -> CMS page
+
+  - DONE WHEN: digest primed behind flag then enabled; rollup on timer; >=1 zero-hit -> bench/memory; arm7 joined
+  or descoped
+
+
+  --- parent spec (context) ---
+
+  Design 2026-12-22 (Tony: ''gemini live has big context — improve prompt/tools/memory pre-injections for search/respond
+  time; collect metadata to analyze and close the loop''). CORRECTION: Live API has NO prompt caching — every injected
+  token re-bills per turn (ADA_PRIME_AS_CONTEXT note, pwa_server.py ~L1103). Goal is signal-per-token, not bulk.
+  ARMS: (1) memory key index in session prime — compact per-bank key directory like fetch_cms_catalog for CMS pages;
+  (2) precomputed per-instance digest doc (one MDDB doc refreshed by timer, sibling of memory-staleness-sweep):
+  per-bank counts, top use_count facts, recent changes, key index — prime fetches ONE doc instead of 4 listings
+  + 3 prime-flag queries; NOTE today''s ''Known facts'' are insertion-ordered = oldest docs (memory_ops.session_prime_text
+  ~L1774); (3) auto-promote high use_count/prime:true/recently last_verified docs into prime set via job; (4) per-bank
+  one-liner in ada_memory_search tool description (extends _memory_bank_names) -> better routing, feeds nest-bank-router;
+  (5) durable search ledger — per ada_memory_search call: session_id, query, scope/bank, mode arm, per-bank ms,
+  degraded, top hit keys+scores, router verdict vs actual, refined-cache hit; sink ops-plane collection ada-ha-memory-search-log
+  (durable, FTS-queryable, dogfoods FTS leg); join key = extend tool_call session_event for ada_memory_search with
+  top-3 hit keys; (6) weekly rollup job -> CMS report: per-bank hit rate, ZERO-HIT queries (gold: missing-memory
+  candidates -> ada_remember or new bench cases), rank distribution, arm A/B live, p50/p95; real misses grow tests/bench/memory_recall_cases.yml;
+  (7) outcome attribution — use_count today means ''surfaced'' not ''used in answer''; ledger+transcript audit distinguishes;
+  record_outcome exists but model-dependent. DEPENDENCIES: land with/after ada-memory-search-fts-leg (MEM-3016)
+  — ledger arm field presumes mode exists; fts-first also makes steady-state search ~60ms p50. CAVEAT for fts-leg:
+  bm25f/RRF scores are NOT cosine-scale — _recall_gate_score=0.6 (realtime_provider ~L4114) and ADA_DRAFT_MIN_SCORE=0.55
+  assume 0-1; normalize or gates break silently. DONE WHEN: digest doc live + primed; ledger writing to ops collection;
+  weekly rollup page exists; one prod zero-hit query flowed into a bench case or memory write.
+
+
+  === STATUS 2026-12-24 (overnight session, ada-voice e8f75a11) ===
+
+  LANDED: arm4 bank hints (_memory_bank_names emits ''name (hint)'' in tool descs);
+
+  arm5 search ledger LIVE — memory_ops.log_search_ledger_bg buffers per-call
+
+  records -> ops-plane ada-ha-memory-search-<instance>, 60s/20-rec flush,
+
+  ADA_SEARCH_LEDGER=0 kills; arm6 slice — scripts/ada/memory_search_ledger_report.py
+
+  publishes report/memory-search-ledger on CMS (ad-hoc; needs timer).
+
+  NOTE: fts-leg caveat RESOLVED — _fts_norm maps bm25f->~cosine, gates intact.
+
+
+  === REMAINING WORK (dispatch-ready) ===
+
+  R1 DIGEST GENERATOR (arm2 producer): new script scripts/ada/memory_digest.py —
+
+  for each bank visible to ADA_INSTANCE_ID: doc count (mddb /v1/stats),nactive count (search_documents filter status=active,
+  bounded), top-10 by meta.use_count, top-5 by last_verified recency, key index for banks <=2000 docs (cap 300 keys/bank,
+  skip whale banks'' full index — note ''(truncated)''). Upsert ONE doc per instance: collection ada-ha-recall-summary-<instance>
+  (ops plane, already per-instance), key ''memory-digest'', kind=memory-digest. Run daily via ssot.jobs.yml timer
+  (sibling of memory-staleness-sweep). VERIFY: doc lands, content sane for tony.
+
+
+  R2 PRIME WIRING (arm2 consumer + arm1): in memory_ops.session_prime_text, fetch the digest doc (ONE get_document,
+  ~8s timeout like fetch_cms_catalog) and inject a compact ''Memory index'' section: per-bank one-line (name — count
+  — top keys hint) capped ~800 chars total. REPLACES the current 4-listing ''Known facts'' block (personal+general
+  insertion-ordered = oldest docs bug) — keep prime:true rules path OR fold prime:true docs into digest''s top-use
+  section; decide in implementation, env-gate whole thing ADA_MEMORY_DIGEST_PRIME default OFF until verified. VERIFY:
+  unit test + one live session prime shows index; token delta measured.
+
+
+  R3 AUTO-PROMOTE (arm3): job (same digest timer or separate) that flips meta.prime=true on docs with use_count>=N
+  (suggest N=10, env ADA_PRIME_PROMOTE_UC) OR last_verified within 7d AND use_count>=3 — bounded: max 20 promotions/run/bank,
+  log to journal ''prime promote bank= key= reason=''. Reversible (prime flag removable). VERIFY: dry-run report
+  first, then live on dev-scratch.
+
+
+  R4 ROLLUP TIMER (arm6 finish): ssot.jobs.yml entry running scripts/ada/memory_search_ledger_report.py daily ->
+  CMS page already works ad-hoc.
+
+
+  R5 ZERO-HIT -> BENCH FEEDBACK: weekly (or on-demand) take top zero-hit queries from rollup, dedupe vs memory_recall_cases.yml,
+  append genuinely-missing-memory ones as new cases (expect_none or new expect.key after ada_remember write). First
+  manual pass once ledger has >=1 week data.
+
+
+  R6 OUTCOME ATTRIBUTION (arm7, optional/later): extend tool_call session_event for ada_memory_search with top-3
+  hit keys (realtime_provider ~L6245) so ledger<->transcript join is trivial; distinguishes ''surfaced'' vs ''used''.
+
+
+  DONE WHEN (updated): digest doc generated daily + primed behind flag then enabled; rollup on timer; >=1 prod zero-hit
+  query became a bench case or memory write; arm7 joined or explicitly descoped.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  queued_at: 1798099182
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-24 14:59
+  from: chaba
+  text: classified as devin (fallback conf 0.17)
+- at: 2026-12-24 14:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 14:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 14:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-24 14:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-context-loop'' (review/done shares caching, context,
+    design, durable, precomputed, prime)'
+- at: 2026-12-24 14:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares case, expect, goal,
+    improve, recall, routing)'
+- at: 2026-12-24 14:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares break,
+    degraded, mode, publish, respond)'
+- at: 2026-12-24 14:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares arm, bounded,
+    respond)'
+- at: 2026-12-24 14:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares later, surfaced)'
+- at: 2026-12-24 14:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares distinguish, optional)'
+- at: 2026-12-24 14:59
+  from: chaba
+  text: auto-carded from ada-memory-context-loop's spec_coverage gap — dispatch 20261224-141555-design-2026-12-22-tony-gemini-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261224-141555-design-2026-12-22-tony-gemini-.md)
+    carry the context
+ref: OPS-3212
