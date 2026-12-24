@@ -1,7 +1,7 @@
 id: chaba-phone-agent-survives-app-update-spec-gap
 title: 'chaba-phone-agent-survives-app-update: spec-gap remainder (2 item(s))'
 column: doing
-updated: 2026-12-24 16:12
+updated: 2026-12-24 16:50
 brief: 'Auto-carded by merge-sweep: dispatch 20261223-103210-found-2026-12-23-during-ops-31 covered only part of
   chaba-phone-agent-survives-app-update''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -618,6 +618,13 @@ comms:
   text: 'dispatched on con01 — phone back online (adb 100.92.65.6:41165), mask0 APK still staged on idc03. Plan:
     build fresh APK w/ mask=0 fix on latest branch, install -r on locked phone, verify phone-cmd takeover; then
     evaluate JobScheduler keepalive complement.'
+- at: 2026-12-24 16:50
+  from: devin
+  text: 'DONE — both uncovered items verified live on the locked Honor phone (secure keyguard, all-remote). DONE-WHEN
+    passed twice: install -r over running FGS types=0x40000000 -> MY_PACKAGE_REPLACED broadcast +1.4s -> specialUse
+    fallback -> agent loop start +1.2s -> phone-cmd: status answered via ws-control push <60s (16:39 + 16:42 +07).
+    mask=0 hypothesis DISPROVEN on-device (type-none prohibited API34+) — replaced by FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+    which needs no while-in-use eligible state. WorkMa'
 ref: OPS-3135
 claim:
   since: 2026-12-24 16:03
