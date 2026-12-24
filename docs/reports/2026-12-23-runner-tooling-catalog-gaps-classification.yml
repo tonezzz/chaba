@@ -1177,3 +1177,97 @@ reaudit_delta_2026-12-24-08xx:
     Classification queue remains COMPLETE — no new names to judge,
     one resolved cluster (-3 idc03 .bak strays). Report-only: no
     manifest or host mutations.
+
+reaudit_delta_2026-12-24-10xx:
+  context: >-
+    Card re-spawned 10:06 (tenth dispatch, idc02) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~10:0x converge
+    wave ran on schedule; audit JSONs fetched live 10:06-10:11 before
+    the next tick: tony-dell local pass 10:06:25 (64 findings,
+    fp=723d67caf6959a57 deduped), tony-macbook 10:06:38 (17), con01
+    10:10:15 (10 — self-converge rc=0, reproduced spec fp
+    9f6b961eaaa2eec7 exactly on both audit legs). idc02's own local
+    pass SKIPPED at 10:07:42 ("all targets busy — active dispatch on
+    idc02"), so its 08:06 JSON stood in for the wave header while a
+    verbatim re-run supplied the 10xx reading.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 10:06:25, tony-macbook
+    10:06:38, con01 10:10:15 (local converge ticks, fetched via ssh
+    before overwrite; con01 direct from idc02 — its sshd accepts the
+    idc02 key, the dell-relay note applies only to mn01/omen
+    sources). idc02/mn01/idc03/tony-omen covered by the audit python
+    block re-run verbatim ~10:08-10:10 with a freshly generated
+    --audit-context (10 tools / 66 deploys / 5 external — catalog.json
+    BYTE-IDENTICAL to the 08xx artifact, manifest unchanged since
+    74f9eb02b30). mn01/idc03/tony-omen still skip local converge
+    (encrypted host_vars, no vault password — converged by the
+    controller fleet pass only; tony-omen's timer rc=0 SKIP at
+    10:07:45). Audit script staged at /tmp/rt-gaps-1007/ on each host.
+    chaba-phone via the dell->honor-phone key (:8022, 100.92.65.6):
+    ~/.local/bin EMPTY (0 entries). CRD pair sha256 re-verified on
+    all 4 CRD hosts.
+  totals: >-
+    153 unique names / 233 host-findings across 8 hosts — IDENTICAL
+    to the 08xx pass (first stable wave at the post-cleanup baseline;
+    00xx-06xx held 156/236 until the idc03 .bak-stray removal).
+    +0 new names, +0 host-findings, +0 resolved, 0 unclassified,
+    0 UNJUDGED, 0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO
+    anywhere; only MISSING-INFOs are the by-design
+    emergency-watchdog.py x7 + staleness-sentinel.sh on omen).
+    Name-set diffs vs the saved 08xx artifacts are EMPTY on every
+    host — verified by extraction/diff, not just counts: verbatim
+    hosts diffed against mn01:/tmp/rt-gaps-0817/out-*.txt; JSON hosts
+    against the 08xx saved audit JSONs. Per-host fingerprint dedupe
+    confirms byte-identical findings on self-converging hosts:
+    tony-dell fp=723d67caf6959a57, con01 fp=9f6b961eaaa2eec7 — both
+    comment_deduped:true.
+  delta:
+    - 'CRD pair sha MOVED fleet-wide, verdicts unchanged:
+      crd-apply-wallpaper.sh installed+repo now c855db6c736b on all 4
+      CRD hosts (mn01/tony-dell/macbook/tony-omen) — was
+      77953af3edf2 at 08xx. Repo side advanced via commits
+      1f19b0e9698 (session-file shape + disable GL compositing) and
+      3aa490b100b (USER-unbound abort fix under set -u); installed
+      bytes track repo exactly, so declare_leaf holds and the
+      pending deploys-registry entry will pin the new rev when
+      OPS-3185 applies. crd-host-overlay.py unchanged
+      (0ce4e4220333 everywhere).'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO present on all 7 POSIX
+      hosts — by-design digest-only absence, no_action verdict
+      holds.'
+    - 'chaba-phone ~/.local/bin still EMPTY (0 entries) — zero
+      findings possible, unchanged.'
+  infra_note: >-
+    tony-dell runner-tools-converge 10xx fleet pass FAILED AGAIN —
+    NINTH consecutive failure, NEW MODE: the apply leg (started
+    10:13:27, deploy-runner-tools.yml --limit all-7-remote) was still
+    running when systemd killed the unit at the 15-min TimeoutStartSec
+    (10:20:45, SIGTERM, service_result=timeout, job-run rc=null) —
+    previous eight cycles died rc=1 exit-code in ~9-10 min during
+    apply. Last observed activity: ansible ssh-mux connecting to
+    con01 (100.72.146.39) with a second playbook process retrying —
+    the apply appears to hang on con01 specifically (newly
+    self-converging host; its runner-agent restart or a slow task may
+    be the stall). Local self-pass on tony-dell still succeeds (audit
+    JSON 10:06:25, fp=723d67caf6959a57 deduped). Tracked by
+    timer-alert-tony-dell-runner-tools-converge (OPS-3180,
+    backlog/high) — timeout-mode evidence comms posted there.
+    mn01/idc03/tony-omen have no local ansible so verbatim re-runs
+    remain their only audit coverage; idc02's local pass skipped on
+    the active-dispatch guard (this session) — verbatim re-run
+    covered it.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable at the
+    post-cleanup baseline (153 names / 233 host-findings); apply
+    phase (OPS-3185) remains unblocked with the CRD deploys entries
+    ready (now pinning the c855db6c736b apply-script rev).
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    no verdict changes; one fleet-wide sha rotation on
+    crd-apply-wallpaper.sh tracked (installed==repo, declare_leaf
+    holds). Report-only: no manifest or host mutations.
