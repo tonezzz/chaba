@@ -2,7 +2,7 @@ title: Security Posture — tony-dell
 subtitle: Declared security state for the secondary workstation / web edge; diffed live by scripts/audit-security.py
 icon: shield
 version: 1
-last_updated: "2026-10-06"
+last_updated: "2026-12-21"
 maintainer: tony
 
 host: tony-dell
@@ -32,7 +32,7 @@ expected_exposure:
   - { listener: "0.0.0.0:3003",  class: lan, service: podman-pasta, note: "rootless podman port forward (pasta.avx2)" }
   - { listener: "0.0.0.0:3008",  class: lan, service: node-app, note: "node service — refine name on next audit" }
   - { listener: "0.0.0.0:3009",  class: lan, service: node-app, note: "node service — refine name on next audit" }
-  - { listener: "0.0.0.0:3389",  class: lan, service: xrdp, note: "xrdp + xrdp-sesman active" }
+  - { listener: "0.0.0.0:3389",  class: tailnet-only, service: xrdp, note: "xrdp + xrdp-sesman active; UFW allows tcp/3389 only on tailscale0 since OPS-2947 2026-12-21" }
   - { listener: "0.0.0.0:6379",  class: lan, service: redis }
   - { listener: "0.0.0.0:8000",  class: lan, service: status-api }
   - { listener: "0.0.0.0:8006",  class: lan, service: node-app, note: "node service — refine name on next audit" }
@@ -66,7 +66,7 @@ expected_exposure:
 
 remote_access:
   sshd: { port: 22, bind: "0.0.0.0", password_auth: "off — key-only (60-chaba-hardening.conf via ansible/playbooks/sshd-hardening.yml, 2026-12-04; legacy 00-no-password.conf + tailnet-m2m.conf inert — glob Include commented)", note: "LAN+tailnet; see ssot.sshd-hardening.yml" }
-  xrdp: { port: 3389, class: lan }
+  xrdp: { port: 3389, class: tailnet-only, note: "bind remains 0.0.0.0, but UFW deny(incoming) plus the tailscale0-scoped allow makes effective RDP exposure tailnet-only; hardened by remote-access-xrdp-tailscale.yml/OPS-2947" }
   chrome_remote_desktop: { display: ":20", note: "separate Xvfb session; unit chrome-remote-desktop@tony" }
   openvpn: { service: "openvpn.service active — verify config/peer on first audit" }
   recovery: { chrome_remote_desktop: "primary OOB path", physical: "seat on tty2/:0 (GDM LXQt; legacy :1/vt7 xfce-seat pending retirement)" }
@@ -79,7 +79,7 @@ firewall:
     - "deny 6379 (redis — local+tailnet consumers only; LAN blocked 2026-10-06)"
     - "deny 9001 (php-fpm — only local nginx consumes; LAN blocked)"
     - "allow 22/tcp + 8222/tcp (ssh — key-only)"
-    - "allow 3389/tcp (xrdp — pre-existing rule kept)"
+    - "allow in on tailscale0 to any port 3389 proto tcp (xrdp — tailnet-only; broad LAN allow removed by OPS-2947 2026-12-21)"
     - "allow 8083 (nginx) 8090 (frigate)"
     - "allow 8125/tcp 8126/tcp (caddy/socat LAN edge)"
     - "allow 1880/tcp (node-red) 8300 8301 (weaviate)"
