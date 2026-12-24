@@ -1,0 +1,103 @@
+title: Elapsed-timer blind spot — unarmed (OnUnitActiveSec wedge) detection + re-arm
+subtitle: card elapsed-timer-blind-spot-onunitactivesec-a847f9 (2026-12-24) — ada-flood-news.timer sat active(elapsed)/Trigger:n/a for 2d
+icon: timer
+
+decision:
+  summary: >
+    ada-flood-news.timer on con01 went active(elapsed) with Trigger:n/a
+    at 2026-12-22 09:26 after a unit re-render — systemd does not persist
+    monotonic (OnUnitActiveSec) elapses across daemon-reload the way
+    OnCalendar+Persistent does. Every health surface read it
+    enabled+active; cms-auto-health caught the symptom (stale flood
+    pages) 2 days late. Two-layer fix landed in the worktree:
+
+    DETECTION — the fleet timer census (timer-timeline-update.py, the
+    collector behind timer-sentinel) only ever read
+    NextElapseUSecRealtime. every:-cadence jobs elapse on the MONOTONIC
+    clock, so a wedged every: timer was invisible to both the CMS
+    pages and the sentinel. The collector now also fetches
+    NextElapseUSecMonotonic + LastTriggerUSec + a per-timer `recur`
+    flag (unit fragments carry a recurring trigger — boot-only timers
+    legitimately have no next elapse) + CLOCK_MONOTONIC "now" per host,
+    and classifies enabled+active recurring timers with no future
+    elapse on either clock as `unarmed` (🟠). timer-sentinel fires
+    `timer-alert-<host>-<timer>` "unarmed — no next elapse" on the same
+    condition, with a 600s last-trigger floor and a service-running
+    guard against the transient elapse-recompute window. Alert latency:
+    collector 15min + sentinel 10min ≈ one sweep.
+
+    PREVENTION — jobs-units-converge.yml already detected "active but
+    no next elapse" in its verify probe but never repaired it:
+    `enable --now`/`start` is a no-op on an already-active timer.
+    A new apply-gated step now probes rendered timers for
+    enabled+active + no future elapse on either clock (paired .service
+    not running) and `systemctl --user restart`s exactly those —
+    restart recomputes the monotonic elapse and fires once immediately
+    (correct catch-up). render-jobs.py --install got the same
+    re-arm loop for the manual path.
+
+    Latent bug fixed en route: `systemctl show` does NOT print raw
+    usec for every *USec property — realtime stamps render
+    "Fri 2026-12-25 01:52:04 +07", monotonic elapses render spans
+    "2d 13h 31min 51.9s". The old int()-only _usec() parse silently
+    zeroed next_us/last_us fleet-wide, so the CMS `next` column, the
+    `late` classification, and the sentinel's _recent(last_us) failing
+    window were all dead code. _ts_us/_mono_us/_span_sec now parse both
+    forms; first post-deploy sweep will populate real values (expect a
+    one-time wave of legit `late`/`failing` findings that were
+    previously invisible).
+  changes:
+    - id: timer-timeline-collector
+      detail: >
+        scripts/ada/timer-timeline-update.py — COLLECT_SH emits MONO|
+        (CLOCK_MONOTONIC usec, /proc/uptime fallback), NextElapseUSec-
+        Monotonic, and Recur=yes/no (`systemctl cat` grep for
+        OnCalendar|OnActiveSec|OnUnitActiveSec|OnUnitInactiveSec).
+        New _ts_us/_mono_us/_span_sec parsers; _unarmed(); classify()
+        gains 'unarmed'; state.json persists timer_active/svc_active/
+        recur/next_mono_us/mono_now_us.
+    - id: timer-sentinel-unarmed-rule
+      detail: >
+        scripts/ada/timer-sentinel.py — _timer_unarmed() mirrors the
+        collector predicate; findings loop fires timer-alert-* cards;
+        _live_verify confirms the wedge from the fresh sweep entry so
+        closed cards can reopen while still wedged.
+    - id: jobs-units-converge-rearm
+      detail: >
+        ansible/playbooks/jobs-units-converge.yml — after enable/start,
+        a read-only wedge probe + apply-gated `state: restarted` loop
+        for rendered timers with no future elapse (service-running
+        guard). Header documents the re-arm contract.
+    - id: render-jobs-install-rearm
+      detail: >
+        scripts/render-jobs.py --install — same wedge probe + restart
+        after enable --now; show_span_sec/show_mono_us helpers.
+    - id: tests
+      detail: >
+        tests/ops/test_timer_unarmed.py — 20 tests: wedge predicate on
+        both sides, boot-only/transient suppression, past-due monotonic
+        variant, systemd value-format parsers, state.json field
+        persistence.
+
+verification:
+  - "pytest tests/ops/test_timer_unarmed.py — 20 passed; neighboring suites (sentinel heal/alert-exit/auto-done-when, render-jobs, timer-health-converge, job-health-sweep) 130+67 passed"
+  - "live collect_host(local=True) smoke on idc02: 63 timers -> 53 ok / 5 failing / 3 off / 2 missing / 0 unarmed — correct (no wedged timers here); monotonic timers verified armed via next_mono_us > mono_now_us"
+  - "ansible-playbook --syntax-check --check playbooks/jobs-units-converge.yml — clean"
+  - "scratch-host redeploy test NOT run — dispatch is worktree-only, no deploy; the converge re-arm step is the structural fix and runs on the next daily converge-check apply"
+
+notes:
+  - >
+    Detection covers ALL observed timers fleet-wide (not just declared
+    ssot.jobs.yml jobs) because it rides the timer-timeline collector;
+    job-health-sweep already had a declared-job timer-no-next-elapse
+    check (landed 2026-12-19) — its miss on con01 is unexplained but the
+    fleet layer now backstops it.
+  - >
+    timer-health-converge.yml was NOT extended: its contract is
+    restart-of-failed-units; the wedge is an armed-but-due-less timer,
+    not a failed unit. jobs-units-converge owns rendered-timer repair.
+  - >
+    Option (a) from the card spec — render every: as OnCalendar — was
+    rejected: arbitrary cadences (1m, 5s, 20s, 7m30s) are not
+    expressible as OnCalendar, and monotonic cadence is the right
+    semantic for sub-hourly jobs anyway.
