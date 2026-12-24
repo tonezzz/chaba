@@ -1,7 +1,7 @@
 id: tg-image-cards
 title: 'TG image cards: HTML->PNG renderer + sendPhoto path (trendline card first)'
 column: backlog
-updated: 2026-12-24 15:49
+updated: 2026-12-24 16:04
 brief: 'Tony wants real image cards for phone screen (ver/hor). Catalog: docs/kb/tg-card-catalog.md (T1b trendline
   status card designed). Pipeline: card spec -> HTML/CSS template -> google-chrome headless screenshot -> PNG ->
   TG sendPhoto. tony-dell already has chrome + playwright chromium + matplotlib/PIL.'
@@ -73,4 +73,10 @@ comms:
 - at: 2026-12-24 15:49
   from: chaba
   text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares break)'
-awaiting_action: true
+- at: 2026-12-24 16:04
+  from: devin
+  text: 'DONE + deployed end-to-end. Pipeline: tg_card_render.py (chrome headless, portrait 1080x1350 @2x) -> PNG
+    -> ssh push to idc03 -> publish meta.tg_photo_path -> TelegramSink -> relay /send photo_path -> Bot API sendPhoto
+    (caption=card text). Verified: (1) test image landed in TG — relay returned photo:true msg 781; (2) _trendlines_photo
+    ran live on tony-dell: rendered trendlines-2026-12-23.png from real Donchian signal + pushed to idc03; (3) relay
+    restarted healthy on idc03, publication.py synced '
