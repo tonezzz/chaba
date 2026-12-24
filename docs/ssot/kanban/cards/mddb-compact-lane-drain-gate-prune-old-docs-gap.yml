@@ -1,7 +1,7 @@
 id: mddb-compact-lane-drain-gate-prune-old-docs-gap
 title: mddb compact lane drain-gate misses prune-old-docs.py host-logs drains
-column: doing
-updated: 2026-12-25 00:20
+column: review
+updated: 2026-12-25 00:27
 priority: low
 tags:
 - mddb
@@ -15,7 +15,7 @@ spec: 'Found during ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (2026
   playbook header that manual drains must be stopped first — gate widening preferred). Evidence: docs/ssot/jobs/mddb/2026-12-24-ops-hostlogs-backlog-compact-drain.yml'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798114385
   lane: free_lane
   lane_source: kw
@@ -24,6 +24,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261225-001803-found-during-ops-mddb-ops-host
+  result: 'exit=0 /share/devin-dispatch/tasks/20261225-001803-found-during-ops-mddb-ops-host/transcript.json | devin-task-20261225-001803-found-during-ops-mddb-ops-host.service:
+    Consumed 34.914s CPU time over 3min 25.356s wall clock time, 381.5M memory peak.'
+  verified: true
 comms:
 - at: 2026-12-24 19:13
   from: chaba
@@ -129,7 +132,34 @@ comms:
     since it sweeps all banks via env-routed bases; superset of spec''s --only host-logs ask). Interpreter match
     loosened to /python/ for absolute-path argv0. Commit 1964d40f59e on dispatch branch + job trail docs/ssot/jobs/mddb/2026-12-25-compact-drain-gate-prune-old-docs.yml.
     Verified via awk match matrix + yaml parse; no ansible on mn01 so first live exercise is next compact run (false-positiv'
+- at: 2026-12-25 00:27
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261225-001803-found-during-ops-mddb-ops-host/transcript.json
+    | devin-task-20261225-'
+- at: 2026-12-25 00:27
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-25 00:27
+  from: chaba
+  text: pushed dispatch/20261225-001803-found-during-ops-mddb-ops-host to origin
+- at: 2026-12-25 00:27
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-25 00:27
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-25 00:27
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-25 00:27
+  from: chaba
+  text: auto-merged 3f2cef55 (dispatch/20261225-001803-found-during-ops-mddb-ops-host) → origin/master
+- at: 2026-12-25 00:27
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-001803-found-during-ops-mddb-ops-host,
+    branch dispatch/20261225-001803-found-during-ops-mddb-ops-host'
 ref: MEM-3230
 claim:
   since: 2026-12-25 00:17
-  session: 20261225-001803-found-during-ops-mddb-ops-host
+review_kind: verify
