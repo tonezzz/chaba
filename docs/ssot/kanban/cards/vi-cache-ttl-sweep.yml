@@ -1,6 +1,6 @@
 id: vi-cache-ttl-sweep
 title: Sweep vi-* scripts for forever-cache / silent-staleness patterns
-column: backlog
+column: review
 updated: 2026-12-24 11:56
 brief: 'OPS-3154 found vi-score.py fetch_fundamentals cached external data with no TTL for ~10+ days silently. Audit
   sibling vi-* scripts (vi-flags, vi-paper, vi-us-*, vi-backtest, vi-eval, market-calls, vi-observer) for the same
@@ -46,3 +46,14 @@ comms:
 - at: 2026-12-24 11:56
   from: chaba
   text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares related)'
+- at: 2026-12-24 11:56
+  from: devin
+  text: 'DONE in-session (2026-12-23). Full audit: docs/reports/vi-cache-ttl-audit-2026-12-23.md. Verdict: TH live
+    path is now clean (vi-score post-3154, vi-flags, vi-paper all TTL''d); US leg already healthy (vi-us-edgar 21d
+    TTL, vi-us-paper range-validated). ONE real residual: vi-backtest.py fetch_timeseries+fetch_bars = forever caches
+    with no fetched_at — same silent-staleness class, shared by 5 research scripts. Carded as OPS-3203 (needs max-age
+    defaults decision). Two minors noted: vi-evaluate panel '
+- at: 2026-12-24 11:56
+  from: devin
+  text: moved backlog -> review
+review_kind: verify
