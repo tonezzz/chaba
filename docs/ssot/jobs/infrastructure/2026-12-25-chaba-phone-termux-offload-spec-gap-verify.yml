@@ -1,0 +1,86 @@
+id: 2026-12-25-chaba-phone-termux-offload-spec-gap-verify
+title: chaba-phone termux-offload spec-gap — coverage verification of items 2/3/4 (OPS-3127 remainder)
+card: chaba-phone-termux-offload-spec-gap
+parent_card: chaba-phone-termux-offload
+ref: OPS-3127
+dispatch: 20261225-044857-remainder-of-chaba-phone-termu
+host: con01 (verify-only; no phone/host mutation)
+date: 2026-12-25
+status: verified — items 2+3 done via dedicated cards, item 4 partial (code done, not on device build)
+
+summary: |
+  Spec-gap remainder of chaba-phone-termux-offload (auto-carded by
+  merge-sweep after dispatch 20261223-132529 declared items 2/3/4
+  not-done/partial). All three items were in fact already delivered by
+  the dedicated follow-up cards that dispatch filed (OPS-3147 dcim,
+  OPS-3148/KNB-3148 board-webview, OPS-3149/KNB-3149 telemetry). This
+  session verified each item's real state from live board-api card state
+  + outcome docs + job trails rather than re-doing the work.
+
+per_item: |
+  2. telemetry.py -> native: DONE. OPS-3149
+     (chaba-phone-telemetry-residual-port-or-descope) verified +
+     auto-closed 2026-12-23 14:44. telemetry.py retired on honor-phone
+     (svc wrapper+child killed, start-all.sh line removed, backup
+     ~/start-all.sh.pre-telemetry-retire-20261223). Residual fields
+     descoped — no consumer of ~/telemetry.jsonl; status.json only feeds
+     the watchdog liveness probe. Native coverage: HeartbeatAgent
+     /phone-heartbeat 5min (batt%/status/exempt/net/ws_state/uptime),
+     LocationTracker GPS -> /job honor-x5d, DeviceOps.status on-demand.
+  3. dcim-sync-loop.sh -> native: DONE. OPS-3147
+     (chaba-phone-dcim-native-immich-sync) verified + auto-closed
+     2026-12-24 14:00. DcimSyncAgent (WorkManager 30min ->
+     MediaStore.Files -> Immich /api/assets, dedicated
+     chaba-phone-dcim key) E2E-verified on-device: 5/5 DCIM files
+     uploaded 2026-12-23, test asset in library; Termux dcim-sync
+     retired (backup ~/start-all.sh.pre-dcim-retire-20261223). rsync +
+     phone->con01 key eliminated. Module lives on the pimv2 line the
+     phone runs (vc70) — see updfix-merge-main job doc.
+  4. phoneapp.py kanban UI :8000 -> native/WebView: PARTIAL.
+     WebView module delivered + proven: BoardScreen.kt ->
+     tony-dell /apps/board2/, Termux-force-stopped verify passed
+     (361 cards/5 cols, board-api POST 200) on vc13 install;
+     dispatch/25691223-134914-board-webview rebased onto
+     chaba-phone origin/main@9c5f7c6, vc19/0.9.3, assembleDebug rc=0
+     @3e254d0 (omen). NOT landed: push to origin pending operator
+     (open request chaba-phone-branch-dispatch-25691223-134-8ba45f on
+     chaba-phone-board-webview-module-spec-gap, held in review);
+     merge to main is Tony's call; phone's installed pimv2 vc70 build
+     lacks the module — if Termux dies today kanban UI is lost again.
+     phoneapp.py correctly stays for /compose /viz /files
+     /status.json residual.
+
+chaba_phone_line_state: |
+  Two divergent lines in github.com/tonezzz/chaba-phone (per
+  2026-12-25-chaba-phone-updfix-merge-main.yml): origin/main @9c5f7c6
+  (vc18/0.9.2 line — carries board-webview branch, updfix
+  fix/app-update-survival-main @e64f163) vs the pimv2 /
+  persona-icon-menu-v2 line the phone actually runs (vc70 — carries
+  self-update, persona v2, dcim sync, git-derived versioning). The
+  board module exists ONLY on the unpushed main-line dispatch branch.
+  Landing it needs: operator push -> Tony merge decision -> port or
+  pimv2->main merge -> build on omen (JDK17) -> install via idc03 adb
+  (phone was unreachable ~01:00 2026-12-25) -> Termux-dead verify.
+
+recommended_remainder: |
+  See outcome doc dispatch-outcome-20261225-044857-remainder-of-
+  chaba-phone-termu.md "Recommended remainder spec" — land board module
+  on the phone's active build line + install + Termux-dead verify.
+  Merge-sweep will auto-card the gen-2 spec-gap from the partial
+  declaration; that card (or a human) should use the recommended spec.
+
+verified: |
+  - Live board-api GET /cards: OPS-3149/OPS-3147/KNB-3148 all column=done,
+    action.verified=true, auto_close notes present; webview spec-gap in
+    review held by open request chaba-phone-branch-dispatch-25691223-134-8ba45f.
+  - Outcome docs + job trails for all three items read in-repo.
+  - No mutations: no phone contact, no MDDB writes, no card edits.
+
+not_verified: |
+  - Fresh on-device package state (phone reachability doubtful; out of
+    worktree scope) — "module not installed" rests on vc70/pimv2 line
+    state from the updfix job doc + branch topology.
+  - MDDB chaba-phone/device-state read (:11023) returned empty from
+    con01 — manifest freshness assumed from child dispatches' update
+    claims (telemetry retire, dcim retire, board row PARTIAL->pending
+    merge).
