@@ -1,7 +1,7 @@
 id: ansible-gate-strict-flip
 title: Flip KANBAN_ANSIBLE_GATE=strict — runbook
 column: doing
-updated: 2026-12-24 22:37
+updated: 2026-12-24 22:45
 brief: 'OPS-3150 warn-burn-in ends here: flip the ansible-first gate to strict once dispositions are backfilled.
   Prerequisites and order matter — card_schema.py must reach runner hosts BEFORE strict or the gate fails open silently.'
 priority: medium
@@ -133,6 +133,10 @@ comms:
     predates-gate) — live scan now 0 (A1=A2=0). Flip: kanban-dispatch env via ssot.jobs.yml+rendered unit installed
     on idc03; runner-agent ansible-gate.conf drop-in on all 7 hosts via runner-lane.yml (con01 local — self-ssh
     denied). Verified: test card OPS-3245 held with per-host ansible-fir'
+- at: 2026-12-24 22:45
+  from: chaba
+  text: 'merge-sweep: devin-task-20261224-220655-context-ops-3150-ansible-first no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -143,6 +147,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261224-220655-context-ops-3150-ansible-first
+  sweep:
+    stale_running: 2026-12-24 22:45
 claim:
   since: 2026-12-24 22:05
   session: 20261224-220655-context-ops-3150-ansible-first
