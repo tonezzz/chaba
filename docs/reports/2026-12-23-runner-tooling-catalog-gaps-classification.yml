@@ -1461,3 +1461,139 @@ reaudit_delta_2026-12-24-14xx:
     judge, no verdict changes, zero deltas vs 12xx beyond the
     cleanly-absorbed dispatch_repos pin rotation. Report-only:
     no manifest or host mutations.
+
+reaudit_delta_2026-12-25-02xx:
+  context: >-
+    Card re-spawned 16:05 on 12-24 (fourteenth dispatch, mn01 at
+    02:54) — a MANUAL re-spawn from the report page. NO dispatch ran
+    during the 16xx/18xx/20xx/22xx/00xx waves: the evening fp=
+    comments on this card (16:09 cfa780f67c1fed92, 18:07
+    7e8a4d6424e44c84, 20:15 1bab91edd4a50ab7, 22:12 090de086405e92ff,
+    00:09 6327d25cab56bb08, 02:17 17dcfc20ae3fa145) are all
+    runner-drift-rearm posts, not dispatch waves — this pass covers
+    the whole 14xx->02xx gap. The ~02:0x converge wave ran on
+    schedule; audit JSONs fetched live 02:56-02:58 before the next
+    tick: tony-dell fleet report 02:17:53 (multi-host), idc02 local
+    02:08:30 (35), tony-macbook local 02:07:30 (17), con01 local
+    02:10:00 (10 — still self-converging, spec fp 9f6b961eaaa2eec7
+    reproduced exactly). tony-dell's LOCAL pass skipped 02:08:18
+    ("active dispatch on tony-dell — all targets busy"), so its
+    fleet JSON carries no tony-dell key — covered by verbatim
+    re-run. Spec's fp=9f6b961eaaa2eec7 remains literally current.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 02:17:53 (FLEET report —
+    keys con01/idc03/mn01/tony-macbook/tony-omen; idc02 was excluded
+    from the fleet leg by the active-dispatch guard), idc02 02:08:30,
+    tony-macbook 02:07:30, con01 02:10:00 (all fetched via ssh/cat
+    before overwrite; con01 via the tony-dell relay). Verbatim
+    re-runs ~02:56-03:00 with a freshly generated --audit-context
+    (10 tools / 66 deploys / 5 external — manifest unchanged since
+    152b4ea3c2a) staged at /tmp/rt-gaps-0254/: mn01 local, idc03 +
+    tony-omen via ssh, tony-dell via ssh (its local pass skipped).
+    CROSS-CHECK: verbatim outputs on idc03/mn01/tony-omen are
+    name-set IDENTICAL to the same hosts' sections in tony-dell's
+    fleet audit JSON — two independent audit paths agree.
+    Name-set diffs vs the saved 14xx artifacts (idc02
+    /tmp/rt-gaps-1408/ JSONs + out-*.txt) are EMPTY everywhere except
+    the two additions below. chaba-phone: ssh :8022 timed out and it
+    dropped out of the fleet converge host list after 18:11 on
+    12-24 — unreachable this wave (last verified ~/.local/bin EMPTY).
+    CRD pair sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    155 unique names / 235 host-findings across 8 hosts — +2 vs the
+    14xx/12xx/10xx/08xx baseline (153/233), both additions below.
+    +0 resolved, 0 unclassified-after-this-delta, 0 UNJUDGED, 0
+    actionable — token histogram is exactly 227 UNCATALOGED + 8
+    MISSING-INFO (emergency-watchdog.py x7 + staleness-sentinel.sh
+    on omen); zero DRIFT / MISSING-DEST / DRIFT-INFO anywhere.
+    Per-host sets: tony-dell 65, tony-omen 85, idc02 35,
+    tony-macbook 17, idc03 15, con01 10, mn01 8, chaba-phone 0
+    (unreachable).
+  delta:
+    - 'NEW NAME idc03: UNCATALOGED ollama-l7-proxy.py — VERDICT:
+      declare_leaf -> deploys registry entry. Installed 2026-12-24
+      16:11 (2337B, sha256 5cd1f518fe69) == repo source
+      ansible/files/idc03/local-bin/ollama-l7-proxy.py byte-for-byte.
+      Canonical home landed in commit 9c440a7d86e (OPS-3166, "colab
+      serve lane: codify ollama-l7-proxy on idc03"): idc03-base.yml
+      idc03_userbin_scripts + local-bin copy task + user-unit
+      ansible/files/idc03/user-units/ollama-l7-proxy.service.
+      LIVE: ollama-l7-proxy.service active running since Dec24,
+      :11449 -> 127.0.0.1:11434 Host-rewrite proxy for the ollama
+      403 DNS-rebinding guard; chain upstream-fwd-11448 -> this
+      proxy -> colabtun -R :11434 (declared in ssot.llm-gateway.yml
+      colab leg, re-verified live 2026-12-24). Proposed deploys
+      entry: dest ollama-l7-proxy.py, source
+      ansible/files/idc03/local-bin/ollama-l7-proxy.py, hosts
+      [idc03], required false, deploy ansible:idc03-base.yml,
+      class leaf, delivery [ansible]. Expect OK on declaration —
+      installed==repo already.'
+    - 'NEW NAME tony-dell: UNCATALOGED disk-offload-wd750g.sh —
+      VERDICT: transient ops script, NO manifest entry; self-
+      resolving remove_candidate. Installed 2026-12-24 14:14 (1056B,
+      sha256 18a4c5a5ef47), carded work OPS-3210 (card
+      repurpose-sda-wd-750g-usb-as-storage-red-a046e7, column
+      doing): one-shot rclone copy of WD750G USB sda NTFS partitions
+      -> gdrive:Disk-Archive/wd-750gb/, phase 1 of the sda
+      repurpose. LIVE: disk-offload-wd750g.service (user unit)
+      running since Dec24, rclone actively copying EXT_DATA2
+      (~365-560G at ~3.6MiB/s, ETA ~1-1.5d per the card note).
+      Host-local by design — no repo source, no ansible delivery,
+      and it is deleted with the unit when OPS-3210 phase-3
+      repartitions the disk. NEVER auto-delete applies doubly:
+      removing the script mid-run would break a Restart=always
+      unit. The UNCATALOGED finding will persist until the card
+      completes, then self-resolve; no catalog action needed.'
+    - 'CRD pair sha UNCHANGED fleet-wide: crd-apply-wallpaper.sh
+      c855db6c736b + crd-host-overlay.py 0ce4e4220333 installed==repo
+      on all 4 CRD hosts (mn01/tony-dell/macbook/tony-omen) —
+      declare_leaf verdicts hold; deploys entries still pending the
+      OPS-3185 apply pass (manifest still at 66 deploys, no CRD or
+      ollama-l7 entries yet).'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO present on all 7 POSIX
+      hosts — by-design digest-only absence, no_action verdict
+      holds.'
+    - 'idc02/macbook/con01/mn01/tony-omen finding sets name-identical
+      to 14xx — verified by per-name extraction/diff against saved
+      14xx artifacts, not just counts. The evening fp churn on the
+      card (5 distinct fps 16:09->02:17) is fully explained: the
+      fleet pass resumed auditing at 20:07 after 13 consecutive
+      apply failures, each wave''s active-dispatch host exclusions
+      change the audited host set (and therefore the fleet
+      fingerprint), and ollama-l7-proxy.py''s 16:11 install is the
+      only real finding delta in that window.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass RECOVERED: after 13
+    consecutive rc=1 failures (last 14:18 on 12-24), the 20:07 wave
+    completed apply+audit+re-audit rc=0 (20:15:33) and has now gone
+    FOUR consecutive clean cycles (20:15, 22:12, 00:10, 02:18).
+    Root cause of the earlier failures is whatever OPS-3180
+    (timer-alert-tony-dell-runner-tools-converge) tracks — the
+    recovery itself is worth a comms note there. Consequence for
+    THIS card: ansible-less hosts (idc03/mn01/tony-omen) have
+    automated fleet audit coverage again — the 02:17 fleet JSON
+    covers 5 of them (idc02 excluded by active-dispatch guard;
+    tony-dell covered by its own verbatim re-run; chaba-phone
+    dropped from the fleet list after 18:11 and is unreachable).
+    Local-pass skip noted: tony-dell local skipped 02:08:18 on an
+    active-dispatch guard while this session runs on mn01 —
+    possible guard false-positive or a concurrent dell dispatch;
+    harmless here because the verbatim re-run covered it.
+  coverage: >-
+    After the two verdicts above, 0 unclassified findings remain
+    across all reachable hosts — every current UNCATALOGED /
+    MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict in this
+    document. The classification queue absorbed the full
+    un-dispatched 14xx->02xx gap in one pass; apply phase
+    (OPS-3185) remains unblocked and now has THREE byte-verified
+    declare_leaf entries ready (crd-apply-wallpaper.sh,
+    crd-host-overlay.py, ollama-l7-proxy.py).
+  verdict: >-
+    Classification queue remains COMPLETE — 2 new names judged
+    (1 declare_leaf, 1 transient/no-action), 0 unresolved. The
+    big story this wave is infra, not catalog: fleet converge
+    recovered after 13 failures and resumed automated audit
+    coverage for the ansible-less hosts. Report-only: no manifest
+    or host mutations.
