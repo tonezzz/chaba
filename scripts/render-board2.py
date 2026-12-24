@@ -895,7 +895,7 @@ function nyItemKey(it) {
 
 function nyItemHtml(it) {
   const c = it.c;
-  const head = `<button class="ny-card text-xs font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2" data-id="${esc(c.id)}">${esc(c.title || c.id)}</button>` +
+  const head = `<button class="ny-card text-sm font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2" data-id="${esc(c.id)}">${esc(c.title || c.id)}</button>` +
     `<span class="text-[10px] text-slate-500">${esc(c.id)} · ${esc(c.column || 'backlog')}</span>`;
   const btns = actBtnsHtml(c);
   if (it.wait) {
@@ -907,30 +907,30 @@ function nyItemHtml(it) {
       && !['queued', 'running'].includes(a.status || '');
     const act = dispatchable
       ? `<button class="abtn text-xs bg-sky-700 hover:bg-sky-600 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" data-do="queue">▶ queue it</button>`
-      : `<span class="text-[10px] text-slate-500">${w.kind === 'triage' ? 'no action armed — spec one or triage manually' : 'not runner-dispatchable'}</span>`;
+      : `<span class="text-xs text-slate-500">${w.kind === 'triage' ? 'no action armed — spec one or triage manually' : 'not runner-dispatchable'}</span>`;
     return `<div class="border border-sky-700/40 rounded p-2 bg-sky-950/20">` +
       `<div class="flex items-baseline gap-2 flex-wrap">${head}` +
-      `<span class="text-[10px] text-slate-400">owner: ${esc(w.owner)}</span>${act}</div>` +
-      `<div class="text-xs text-sky-200 mt-1">⏸ ${esc(w.reason)}</div>` +
-      `<div class="text-[11px] text-slate-400 mt-0.5">next: ${esc(w.next)}</div></div>`;
+      `<span class="text-xs text-slate-400">owner: ${esc(w.owner)}</span>${act}</div>` +
+      `<div class="text-sm text-sky-200 mt-1">⏸ ${esc(w.reason)}</div>` +
+      `<div class="text-xs text-slate-400 mt-0.5">next: ${esc(w.next)}</div></div>`;
   }
   if (it.staleReview != null)
     return `<div class="border border-violet-700/40 rounded p-2 bg-violet-950/20">` +
       `<div class="flex items-center gap-2 flex-wrap">${head}` +
-      `<span class="text-xs text-violet-200">in review ${it.staleReview}h — no verification entry</span>` +
+      `<span class="text-sm text-violet-200">in review ${it.staleReview}h — no verification entry</span>` +
       `<button class="ny-verify text-xs bg-emerald-800 hover:bg-emerald-700 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" title="post a 'verified' comment — the merge-guard/heuristic then clears this row">✔ verify</button>` +
       `${btns}</div></div>`;
   if (it.staleClaim != null)
     return `<div class="border border-slate-600/60 rounded p-2 bg-slate-800/40">` +
       `<div class="flex items-center gap-2 flex-wrap">${head}` +
-      `<span class="text-xs text-slate-300">claim ${it.staleClaim}h old — reclaimable per doing SLA</span>` +
+      `<span class="text-sm text-slate-300">claim ${it.staleClaim}h old — reclaimable per doing SLA</span>` +
       `${btns}</div></div>`;
   if (it.failed) {
     const res = (c.action || {}).result;
     const st = (c.action || {}).status || 'failed';
     return `<div class="border border-red-700/40 rounded p-2 bg-red-950/20">` +
       `<div class="flex items-center gap-2 flex-wrap">${head}` +
-      `<span class="text-xs text-red-300">dispatch ${esc(st)}</span>` +
+      `<span class="text-sm text-red-300">dispatch ${esc(st)}</span>` +
       `${btns}</div>` +
       (res ? `<div class="text-xs text-slate-400 mt-1">${esc(String(res).slice(0, 160))}</div>` : '') +
       `</div>`;
@@ -939,8 +939,8 @@ function nyItemHtml(it) {
   if (nyFlash[key])
     return `<div class="border border-emerald-700/50 rounded p-2 bg-emerald-950/30">` +
       `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>` +
-      `<div class="text-xs text-emerald-300 mt-1">✓ ${esc(it.ask ? askOf(c).question : it.r.ask)} → ${esc((pendingAns[key] || {}).answer || '')}</div></div>`;
-  const askLine = `<div class="text-xs text-amber-200 mt-1">❓ ${esc(it.ask ? askOf(c).question : it.r.ask)}</div>`;
+      `<div class="text-sm text-emerald-300 mt-1">✓ ${esc(it.ask ? askOf(c).question : it.r.ask)} → ${esc((pendingAns[key] || {}).answer || '')}</div></div>`;
+  const askLine = `<div class="text-sm text-amber-200 mt-1">❓ ${esc(it.ask ? askOf(c).question : it.r.ask)}</div>`;
   const ctrl = it.ask ? askAnswerHtml(c) : reqAnswerHtml(c, it.r);
   return `<div class="border border-amber-700/40 rounded p-2 bg-amber-950/30">` +
     `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>${askLine}${ctrl}` +
