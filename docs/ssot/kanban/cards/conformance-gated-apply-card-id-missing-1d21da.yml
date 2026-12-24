@@ -1,0 +1,96 @@
+id: conformance-gated-apply-card-id-missing-1d21da
+title: 'conformance: gated-apply/card_id missing on crd-host-wallpaper + litellm-idc02-migration playbooks'
+column: backlog
+updated: 2026-12-24 19:24
+tags:
+- conformance
+- ansible
+spec: 'Conformance sweep 2026-12-24 (card conformance-sweep-20261223) found two mutating playbooks that diverge
+  from docs/ssot/infrastructure/ssot.ansible-change-procedure.yml var_contract.gated_apply / prep_plan_apply_verify
+  apply stage (requires *_approved var + card_id/card_ref assert for gated applies):
+
+
+  1. ansible/playbooks/crd-host-wallpaper.yml — mutates unconditionally: copies wallpaper/script/overlay, rewrites
+  ~/.chrome-remote-desktop-session, live-applies xfdesktop restart on tony-dell/mn01/tony-omen/tony-macbook. No
+  apply gate, no card_id.
+
+  2. ansible/playbooks/litellm-idc02-migration.yml — converges litellm stack (idc02), edge forwarders (idc03), ollama-tailnet-fwd
+  (tony-dell); copies units + conditionally restarts ollama-l7-proxy.service and upstream-fwd-11448.service. Has
+  drift_ack content guard but no authorization gate or card_id traceability.
+
+
+  Fix (pick per playbook): add `<name>_approved` bool + `card_id`/`card_ref` assert tasks gating all mutating tasks
+  (report/--check mode stays default), OR document an explicit exemption in ssot.ansible-change-procedure.yml for
+  converge-class playbooks whose drift guard already prevents unauthorized overwrite. Also register both playbooks
+  in playbook_registry (currently absent; registry is curated/non-exhaustive).
+
+
+  Done when: both playbooks either carry the gated-apply asserts or the exemption is recorded in the SSOT; syntax-check
+  clean; registry entries added.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798115065
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-24 19:24
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-24 19:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-24 19:24
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'spec-refs: 8 refs — 8 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''crd-session-restart-wrapper'' (backlog/idle shares crd, procedure)'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, either)'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares fwd, register)'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    recorded)'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares require)'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''repo-data-tier-decision-edge-exhaust-83m-f9b9b2'' (backlog/idle
+    shares rewrite)'
+- at: 2026-12-24 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares either)'
+note: Filed from conformance-frontier verdicts ansible-playbooks-crd-host-wallpaper-yml.json + ansible-playbooks-litellm-idc02-migration-yml.json
+  (verdict=drift).
+ref: KNB-3231
+awaiting_action: true
