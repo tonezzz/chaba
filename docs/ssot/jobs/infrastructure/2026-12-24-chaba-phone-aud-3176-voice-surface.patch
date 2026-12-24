@@ -1,0 +1,204 @@
+From c06a904a5d2bb43fa91ff87f61a7480ad38dd325 Mon Sep 17 00:00:00 2001
+From: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 13:02:58 +0700
+Subject: [PATCH] fix(ui): finish AUD-3176 voice surface cleanup
+
+- Remove the VoiceScreen persona chips so PersonaRow is the only lane selector
+- Show the active lane as read-only status text on VoiceScreen
+- Add Material icons to start/stop and turn PTT into a mic FAB
+- Add a colored link-status dot beside the voice link state
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ app/src/main/java/dev/chaba/phone/Personas.kt |  4 +-
+ .../main/java/dev/chaba/phone/ui/ChabaHome.kt |  1 -
+ .../java/dev/chaba/phone/ui/VoiceScreen.kt    | 81 +++++++++++++------
+ 3 files changed, 57 insertions(+), 29 deletions(-)
+
+diff --git a/app/src/main/java/dev/chaba/phone/Personas.kt b/app/src/main/java/dev/chaba/phone/Personas.kt
+index 5ed1b8c..133c01e 100644
+--- a/app/src/main/java/dev/chaba/phone/Personas.kt
++++ b/app/src/main/java/dev/chaba/phone/Personas.kt
+@@ -93,8 +93,8 @@ enum class Persona(
+ 
+ /** Single write path for persona selection — persists the pref and
+  *  pushes it into the live service (ChabaService.setPersona reconnects
+- *  the WS session on switch). Used by the home icon row AND the voice
+- *  screen chips so both go through the same IdentityGate claim check. */
++ *  the WS session on switch). The home PersonaRow is the single selector
++ *  surface; VoiceScreen only displays the active lane. */
+ object PersonaBus {
+     fun apply(context: Context, p: Persona) {
+         context.getSharedPreferences("chaba", Context.MODE_PRIVATE)
+diff --git a/app/src/main/java/dev/chaba/phone/ui/ChabaHome.kt b/app/src/main/java/dev/chaba/phone/ui/ChabaHome.kt
+index 0f43f24..067684b 100644
+--- a/app/src/main/java/dev/chaba/phone/ui/ChabaHome.kt
++++ b/app/src/main/java/dev/chaba/phone/ui/ChabaHome.kt
+@@ -212,7 +212,6 @@ fun ChabaHome(
+                             .edit().putString("input_mode", mode).apply()
+                         inputMode = mode
+                     },
+-                    onPersona = { p -> onPersonaRequest(p) },
+                     onPttHeld = { held -> ChabaService.pttHeld = held },
+                     onIdentityGate = onIdentityGate,
+                     modifier = Modifier.padding(pad),
+diff --git a/app/src/main/java/dev/chaba/phone/ui/VoiceScreen.kt b/app/src/main/java/dev/chaba/phone/ui/VoiceScreen.kt
+index 9faa205..a551ac9 100644
+--- a/app/src/main/java/dev/chaba/phone/ui/VoiceScreen.kt
++++ b/app/src/main/java/dev/chaba/phone/ui/VoiceScreen.kt
+@@ -9,9 +9,16 @@ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.Mic
++import androidx.compose.material.icons.filled.PlayArrow
++import androidx.compose.material.icons.filled.Stop
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.FilterChip
++import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedButton
+ import androidx.compose.material3.Surface
+@@ -24,6 +31,7 @@ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.input.pointer.pointerInput
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.style.TextAlign
+@@ -43,7 +51,6 @@ fun VoiceScreen(
+     onToggleService: () -> Unit,
+     onEarpiece: (Boolean) -> Unit,
+     onInputMode: (String) -> Unit,
+-    onPersona: (Persona) -> Unit,
+     onPttHeld: (Boolean) -> Unit,
+     onIdentityGate: () -> Unit,
+     modifier: Modifier = Modifier,
+@@ -62,11 +69,15 @@ fun VoiceScreen(
+                 fontWeight = FontWeight.SemiBold,
+             )
+             Spacer(Modifier.height(8.dp))
+-            Text(
+-                linkStatus,
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+-            )
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                LinkStatusDot(linkStatus)
++                Spacer(Modifier.width(8.dp))
++                Text(
++                    linkStatus,
++                    style = MaterialTheme.typography.bodySmall,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                )
++            }
+             Spacer(Modifier.height(8.dp))
+             Text(
+                 if (running) when (inputMode) {
+@@ -78,7 +89,15 @@ fun VoiceScreen(
+             )
+             Spacer(Modifier.height(32.dp))
+             Button(onClick = onToggleService) {
+-                Text(if (running) "Stop voice service" else "Start voice service")
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    Icon(
++                        if (running) Icons.Filled.Stop else Icons.Filled.PlayArrow,
++                        contentDescription = null,
++                        modifier = Modifier.size(18.dp),
++                    )
++                    Spacer(Modifier.width(8.dp))
++                    Text(if (running) "Stop voice service" else "Start voice service")
++                }
+             }
+ 
+             if (running && inputMode != "open") {
+@@ -105,18 +124,13 @@ fun VoiceScreen(
+                 "Assistant",
+                 fontWeight = FontWeight.SemiBold,
+             )
+-            Spacer(Modifier.height(8.dp))
+-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                Persona.entries.forEach { p ->
+-                    FilterChip(
+-                        selected = persona == p,
+-                        onClick = { onPersona(p) },
+-                        label = { Text(p.label) },
+-                    )
+-                }
+-            }
++            Spacer(Modifier.height(4.dp))
+             Text(
+-                "${persona.hint} lane",
++                "${persona.label} · ${persona.person.ifEmpty { persona.hint }}",
++                style = MaterialTheme.typography.bodyMedium,
++            )
++            Text(
++                "${persona.hint} lane — switch lanes from the home row.",
+                 style = MaterialTheme.typography.bodySmall,
+                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+             )
+@@ -146,6 +160,21 @@ fun VoiceScreen(
+     }
+ }
+ 
++@Composable
++private fun LinkStatusDot(status: String) {
++    val color = when {
++        status.contains("live") -> Color(0xFF43A047)
++        status.contains("reconnecting") || status.contains("connecting") ->
++            Color(0xFFFFA726)
++        else -> MaterialTheme.colorScheme.onSurfaceVariant
++    }
++    Surface(
++        shape = CircleShape,
++        color = color,
++        modifier = Modifier.size(10.dp),
++    ) {}
++}
++
+ /** Mic-mode selector chip — open (server VAD) / ptt / wake (Porcupine). */
+ @Composable
+ private fun ModeChip(
+@@ -177,12 +206,11 @@ private fun modeHint(mode: String): String = when (mode) {
+ private fun PttButton(onHeld: (Boolean) -> Unit) {
+     var held by remember { mutableStateOf(false) }
+     Surface(
+-        shape = RoundedCornerShape(28.dp),
++        shape = CircleShape,
+         color = if (held) MaterialTheme.colorScheme.primary
+         else MaterialTheme.colorScheme.primaryContainer,
+         modifier = Modifier
+-            .fillMaxWidth()
+-            .height(96.dp)
++            .size(112.dp)
+             .pointerInput(Unit) {
+                 detectTapGestures(
+                     onPress = {
+@@ -203,11 +231,12 @@ private fun PttButton(onHeld: (Boolean) -> Unit) {
+             verticalArrangement = Arrangement.Center,
+             horizontalAlignment = Alignment.CenterHorizontally,
+         ) {
+-            Text(
+-                if (held) "RELEASE TO SEND" else "HOLD TO TALK",
+-                fontWeight = FontWeight.Bold,
+-                color = if (held) MaterialTheme.colorScheme.onPrimary
++            Icon(
++                Icons.Filled.Mic,
++                contentDescription = if (held) "release to send" else "hold to talk",
++                tint = if (held) MaterialTheme.colorScheme.onPrimary
+                 else MaterialTheme.colorScheme.onPrimaryContainer,
++                modifier = Modifier.size(44.dp),
+             )
+         }
+     }
+-- 
+2.43.0
+
