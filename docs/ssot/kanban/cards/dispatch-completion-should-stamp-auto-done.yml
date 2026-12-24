@@ -1,0 +1,74 @@
+id: dispatch-completion-should-stamp-auto-done
+title: dispatch completion writes verified:true but no auto_done_when/autonomy — 55 cards stranded in review
+column: backlog
+updated: 2026-12-24 09:10
+tags:
+- process
+- kanban
+- dispatch
+- auto-close
+spec: 'Found 2026-12-24 inline sweep: 55 cards sit in column:review with action.status=done AND action.verified=true
+  but carry NO autonomy and NO auto_done_when — so kanban-act.py can never auto-close them and each needs a manual
+  verification pass. kanban-review-heap-auto-triage (done 2026-12-21) covered job-health/digest/disk-alert producers
+  but NOT the dispatch-completion path. WORK: (1) find where dispatch close-out writes action.verified (dispatch
+  runner / board-api /action or merge sweep); (2) when a dispatch completes verified, either stamp a default auto_done_when
+  expr matching the card spec evidence (git_merged / file_exists / service_active as appropriate) or stamp autonomy:t2
+  with the verification evidence so kanban-act closes it next tick; (3) backfill: one-time pass over the current
+  55-card heap — verify cheap ones inline (report-artifact-exists, log-evidence), comment evidence-needed on the
+  rest. Verification passes already done inline 2026-12-24: chrome-remote-desktop-dell-host-exits-clean, board-api-outbox-sweep-json-error-spam,
+  log-shipper-unit-description-keyword-selfmatch closed; ada-ws-apikey-query-log-hygiene blocked (ada-voice inactive
+  on dell+omen, needs live-service location), runner-tooling-catalog-gaps blocked (dispatch exit=0 but no manifest
+  commit), gemini-live-1008 + speaker-profiles + chaba-phone-* need deeper verification.'
+ref: KNB-3198
+comms:
+- at: 2026-12-24 09:10
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares act,
+    autonomy, stamp)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    keyword, selfmatch)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    clean, complete, git)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/idle shares inline,
+    manifest, tooling)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (review/done shares apikey, query)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene-spec-gap'' (review/done shares
+    apikey, query)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap'' (review/done
+    shares apikey, query)'
+awaiting_action: true
