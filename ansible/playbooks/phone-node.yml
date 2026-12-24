@@ -201,7 +201,7 @@
       ansible.builtin.command: >-
         timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
         {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-        "pkill -f 'python3 .*phoneapp.py' || true"
+        "pkill -f '^python3 .*phoneapp.py' || true"
       register: phone_app_kill
       changed_when: true
       when: phone_action in ['app-restart', 'deploy-app']
