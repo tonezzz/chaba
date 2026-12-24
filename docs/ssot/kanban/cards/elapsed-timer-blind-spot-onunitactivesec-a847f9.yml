@@ -2,7 +2,7 @@ id: elapsed-timer-blind-spot-onunitactivesec-a847f9
 title: 'Elapsed-timer blind spot: OnUnitActiveSec timers can lose trigger silently (ada-flood-news@con01 dead 2
   days)'
 column: doing
-updated: 2026-12-24 22:47
+updated: 2026-12-24 23:09
 priority: high
 program: chaba-ci
 tags:
@@ -248,6 +248,13 @@ comms:
     existed but had never fired — declared jobs can be dea; [kanban-spec-freshness-scheduled-sweep-spec-gap] DONE
     — spec item 4 delivered. s; "ssot.jobs.yml `enabled:false` renders no units, but render-jobs.py never delete;
     `render-jobs.py --install` is scoped by `--ids` and safe for '
+- at: 2026-12-24 23:09
+  from: devin
+  text: 'DONE in worktree (commit c5cdc7c3803 on dispatch/20261224-224720-verified-2026-12-24-ada-flood-). Detection:
+    timer-timeline collector now captures monotonic elapse + recur flag + CLOCK_MONOTONIC now and classifies unarmed
+    timers; timer-sentinel fires timer-alert-* within ~one sweep. Prevention: jobs-units-converge re-arms wedged
+    rendered timers (restart) on apply; render-jobs --install same. Bonus fix: systemctl show prints formatted values
+    not raw usec — next_us/last_us were dead fields fleet-w'
 ref: OPS-3239
 ansible: 'na: repo fix in render-jobs/timer-health code; rollout rides jobs-units-converge'
 claim:
