@@ -1,8 +1,8 @@
 id: set-anomaly-sector-insur
 title: 'SET anomaly 2026-12-23: sector-momfit-cluster — 3 momentum-fit (mom6>0) gainers in sector INSUR across 3
   runs since 2026-12-16'
-column: doing
-updated: 2026-12-24 08:43
+column: done
+updated: 2026-12-24 08:48
 brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
   noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
 priority: low
@@ -56,7 +56,7 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798076383
   attempts: 2
   sweep:
@@ -67,6 +67,7 @@ action:
     wall clock time, 960M memory peak.'
   runner: idc02
   task_id: 20261224-084115-recurring-set-anomaly-detected
+  verified: true
 ref: OPS-3192
 comms:
 - at: 2026-12-23 20:34
@@ -209,7 +210,6 @@ comms:
     doc: dispatch-outcome-20261224-084115-recurring-set-anomal'
 claim:
   since: 2026-12-24 08:40
-  session: 20261224-084115-recurring-set-anomaly-detected
 requests:
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/25691223-203711-recurring-set-anomaly-detected: 1 commit(s) conflict with
@@ -230,4 +230,9 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-24 queue (already running)
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-24 08:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261224-084115-recurring-set-anomaly-detected.md
