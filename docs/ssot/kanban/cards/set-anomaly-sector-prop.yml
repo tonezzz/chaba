@@ -1,8 +1,8 @@
 id: set-anomaly-sector-prop
 title: 'SET anomaly 2026-12-23: sector-momfit-cluster — 3 momentum-fit (mom6>0) gainers in sector PROP across 2
   runs since 2026-12-16'
-column: backlog
-updated: 2026-12-24 08:48
+column: doing
+updated: 2026-12-24 08:52
 brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
   noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
 priority: low
@@ -56,13 +56,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1798076830
-  attempts: 1
+  attempts: 2
   result: 'exit=0  posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261223-204610-recurring-set-anomaly-detected/transcript.json
     | devin-task-20261223-204610-recurring-set-anomaly-detected.service: Consumed 19.050s CPU time.'
   sweep:
     conflict_sig: b8d694b50a06|docs/reports/set-sector-momfit-cluster-2026-12-22.md
+  runner: idc02
 ref: OPS-3193
 comms:
 - at: 2026-12-23 20:34
@@ -200,8 +201,11 @@ comms:
 - at: 2026-12-24 08:48
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:52
+  from: idc02
+  text: claimed
 claim:
-  since: 2026-12-23 20:45
+  since: 2026-12-24 08:52
 review_kind: verify
 requests:
 - id: merge-conflict
