@@ -181,3 +181,37 @@ variant holds zero positions regardless.
 tradeable edge" verdict applies; ENERG adds no independent signal and
 is weaker than the cross-sector repeat-cluster average. No registry
 change.
+
+## INSUR addendum — card `set-anomaly-sector-insur` (2026-12-24)
+
+The same R1 rule fired for INSUR (3 momentum-fit gainers across 3 runs
+since 2026-12-16; today's cluster member THRE +28.6%/mom6 +25.0,
+INSUR sec_rank 15/17 bottom tercile; the only other INSUR name on the
+tape, BLA +1.5%, is mom6 −13.1 `dead_cat` — not momfit). Per-sector
+cut of `cluster_days` (sector EW fwd21):
+
+| event | regime | n | sec fwd21 mean | med | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 8 | +1.99% | **+0.00%** | 0.38 |
+| cluster | dn | 1 | +0.00% | +0.00% | 0.00 |
+| repeat | — | **0** | — | — | — |
+
+INSUR is the **thinnest cluster sector in the panel**: 9 cluster-days
+all-time (next-rarest PETRO 11, vs PROP 606 / ENERG 573), and the only
+sector with **zero repeat-cluster-days ever**. Five of the nine events
+print exactly 0.00% sector fwd21 — the mean (+1.99%) is carried by two
+events (2024-09-06 +12.42%, 2024-09-25 +3.40%); the rest are flat-to-
+negative. There is no historical instance of the eval-level pattern
+the anomaly claims to detect recurring — the scan's "across 3 runs"
+counts top-25-list appearances (no magnitude floor, small sector), not
+≥3-name ≥+3% cluster days, so R1 firing here is list-membership noise.
+
+Today's tape fails the tradeable cells twice over: THRE's sector is
+bottom-tercile by sector momentum (15/17 — same failure mode as
+TRANS 16/17), and regime is FLAT (SET mom6 −8.4%), so every gated
+variant holds zero positions regardless.
+
+**Verdict: close — already adjudicated, and weaker than siblings.**
+The parent eval's "no new tradeable edge" verdict applies; INSUR adds
+no independent signal and has effectively no eval-level history to
+support one (n=9, n_repeat=0, median fwd21 = 0). No registry change.
