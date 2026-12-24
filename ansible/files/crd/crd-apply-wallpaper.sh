@@ -58,6 +58,14 @@ for mon in "$out" 0; do
   xfconf-query -c xfdesktop -p "$base/image-style" --create -t int -s 3 2>/dev/null
 done
 
+# phase 2.5: disable xfwm4 GL compositing — the CRD virtual display
+# renders via llvmpipe, which xfwm4 flags as an unsupported GL
+# renderer: compositing produces visual artifacts (Tony's report,
+# 2026-12-24) and can crash the session. Xvfb sessions do not need a
+# compositor. xfconf key is use_compositing (NOT compositing).
+xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s false 2>/dev/null
+xfconf-query -c xfwm4 -p /general/use_compositing -s false 2>/dev/null
+
 # phase 3: restart xfdesktop once (the CRD-spawned one is degenerate);
 # a fresh instance renders the backdrop. Harmless on healthy sessions —
 # it just redraws.

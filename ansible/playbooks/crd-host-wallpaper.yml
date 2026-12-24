@@ -73,10 +73,18 @@
         mode: "0644"
         backup: true
         content: |
-          # chaba fleet: per-host CRD wallpaper
-          # (ansible/playbooks/crd-host-wallpaper.yml, 2026-12-23)
+          #!/bin/bash
+          # chaba fleet: per-host CRD wallpaper/overlay hook
+          # (ansible/playbooks/crd-host-wallpaper.yml)
+          # NOTE: must be xfce4-session via dbus-run-session, NOT
+          # startxfce4 — startxfce4 invokes xinit, which collides with
+          # the X server CRD already runs ("X server already running on
+          # display :20") and crash-loops the session. Proven on
+          # tony-omen 2026-12-24; this was omen's original working
+          # session file shape.
           "$HOME/.local/bin/crd-apply-wallpaper.sh" >/dev/null 2>&1 &
-          exec /usr/bin/startxfce4
+          unset SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS XAUTHORITY GNOME_KEYRING_CONTROL SSH_AUTH_SOCK
+          exec /usr/bin/dbus-run-session -- /usr/bin/xfce4-session
 
     - name: Live-apply to the running CRD session
       ansible.builtin.command: /home/tony/.local/bin/crd-apply-wallpaper.sh --once
