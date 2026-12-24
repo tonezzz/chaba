@@ -1,7 +1,7 @@
 id: job-runs-legacy-residue-purge
 title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
 column: done
-updated: 2026-12-24 10:12
+updated: 2026-12-24 11:56
 priority: high
 spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
   on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
@@ -246,6 +246,12 @@ comms:
     ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
     manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261223-212502-mem-1855-follow-up-card-job-ru
     transcript if the work matters.'
+- at: 2026-12-24 11:56
+  from: devin
+  text: 'Post-close independent verification 2026-12-24 ~11:05 +07: live filtered X-Total-Count on job-runs ts:{exists:false}
+    = 0 — residue class fully drained. /v1/stats documentCount still shows 707089 (TTL-cached ~24h, expected lag).
+    databaseSize now 11.78GB; byte reclaim lands on next weekly job:mddb-cms-compact once size gate trips. Verified
+    done.'
 ref: OPS-3190
 claim:
   since: 2026-12-23 21:24
