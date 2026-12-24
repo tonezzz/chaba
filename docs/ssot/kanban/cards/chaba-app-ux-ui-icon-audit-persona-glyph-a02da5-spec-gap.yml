@@ -1,0 +1,111 @@
+id: chaba-app-ux-ui-icon-audit-persona-glyph-a02da5-spec-gap
+title: 'chaba-app-ux-ui-icon-audit-persona-glyph-a02da5: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-24 13:29
+brief: 'Auto-carded by merge-sweep: dispatch 20261224-125839-audit-of-app-src-main-java-dev covered only part of
+  chaba-app-ux-ui-icon-audit-persona-glyph-a02da5''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-app-ux-ui-icon-audit-persona-glyph-a02da5 — spec_coverage gap declared by dispatch 20261224-125839-audit-of-app-src-main-java-dev
+  (outcome doc dispatch-outcome-20261224-125839-audit-of-app-src-main-java-dev.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-app-ux-ui-icon-audit-persona-glyph-a02da5.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=chaba-app-ux-ui-icon-audit-persona-glyph-a02da5 sig=552675e0ac2e8d3b run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 6. Launcher icon
+
+
+  --- parent spec (context) ---
+
+  Audit of app/src/main/java/dev/chaba/phone/ui + modules/Modules.kt on branch dispatch/20261223-persona-icon-menu
+  (8c27c58).
+
+
+  Findings:
+
+  1. DUPLICATE persona selection: PersonaRow icons (ChabaHome) AND three voice-* module tiles (voice-chaba/kaewta/ada-dev
+  in Modules.kt) both switch lane + open VoiceScreen. 4 tiles -> 1 screen. Recommend removing persona module tiles;
+  PersonaRow is the single selector.
+
+  2. Persona glyph collisions: CHABA and ADA_DEV both use Icons.Filled.Person; KAELWTA=Face, GUEST=Group, ADA_LAB=Science
+  — reads as user-type not identity, and Triage/Science reads ''experiment'' not ''card triage''. Recommend per-persona
+  monogram avatars (colored initial in circle) or distinct extended-set glyphs (Chaba=Apartment/Hub, Kaewta=Face,
+  Guest=Group, AdaDev=Terminal, AdaLab=FactCheck or ViewList for triage).
+
+  3. Half the module grid is dead: 11 tiles, only ~5 live — location/camera/screen/files/settings all render ModulePlaceholder
+  (''lands in vX''); settings has no screen at all. Recommend pruning to live modules or a collapsed ''Coming soon''
+  row.
+
+  4. NeedsYouScreen mixes Material icons with emoji/text glyphs: ''✔ verify'', ''❓ ask'', ''▶ queue it'' — inconsistent
+  icon language, emoji render varies by device. Replace with Icons.Filled.CheckCircle/HelpOutline/PlayArrow.
+
+  5. VoiceScreen primary controls are text-only buttons; a large mic FAB for PTT/start + colored link-status dot
+  would match platform conventions.
+
+  6. Launcher icon is generic adaptive icon — no Chaba mark yet (low priority).
+
+
+  Done-when: persona selection has one surface; persona icons are distinguishable at a glance; placeholder tiles
+  pruned or grouped; NeedsYouScreen uses Material icons consistently.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798093787
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-24 13:29
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-24 13:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-app-ux-ui-icon-audit-persona-glyph-a02da5'' (review/done
+    shares a02da5, emoji, glyph, grid, icon, module)'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-vad-gate'' (backlog/idle shares device, mic, ptt)'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    parent, pruned)'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap-spec-gap'' (backlog/queued
+    shares 20261223, icon, menu, persona)'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-provision-guest-chaba-bac-8ebc3d'' (backlog/queued
+    shares guest, persona)'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares context, convention)'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares branch,
+    pruning)'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares switch)'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: auto-carded from chaba-app-ux-ui-icon-audit-persona-glyph-a02da5's spec_coverage gap — dispatch 20261224-125839-audit-of-app-src-main-java-dev
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261224-125839-audit-of-app-src-main-java-dev.md)
+    carry the context
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.28 > 0.7)'
+ref: OPS-3205
