@@ -1,7 +1,7 @@
 id: idc03-memory-dropin-coverage-gaps-62svc-18cap
 title: 'idc03 memory drop-in coverage: 18/62 units capped, infra gaps + ops-compact lane broken'
 column: backlog
-updated: 2026-12-23 10:57
+updated: 2026-12-24 08:09
 priority: medium
 spec: 'Audit 2026-12-23 (idc03, 15G RAM, user@1000 OOM-restart 12-22 09:40 SIGKILLed prune-old-docs/yomi-api/input-bridge/chaba-postgres):
 
@@ -72,3 +72,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
     shares drop, jevo)'
+- at: 2026-12-24 08:09
+  from: devin
+  text: 'VERIFIED 2026-12-24 ~08:15 +07 — ops-compact lane is HEALTHY, the 08:52 failure was NOT the scheduled lane:
+    transient mddb-ops-compact.service ran a hand-rolled Procedure C variant with wrong podman mount (-v /home/tony:/work
+    instead of the data dir) -> /work/mddb.db file-not-found, 3 retries 08:50-08:52, likely a dispatch improvisation.
+    Scheduled lane (ansible mddb-ops-maintenance.yml --tags compact -> mddbd -compact-db) last succeeded 2026-12-22
+    20:05 +07: 39.8G->8.6G, reclaim 31.2G, 971,873 d'
