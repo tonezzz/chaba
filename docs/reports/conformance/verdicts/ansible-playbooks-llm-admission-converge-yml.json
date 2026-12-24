@@ -1,0 +1,22 @@
+{
+  "unit": "ansible/playbooks/llm-admission-converge.yml",
+  "purpose": "Converge llm-admission-shim.service on idc03 to ssot.llm-admission.yml via scripts/llm-admission-render.py — report-by-default, gated apply.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Textbook prep-plan-apply-verify shape: default run is read-only report mode; ALL mutations gated behind -e llm_admission_apply=true; converge-check runs --check --diff with the var set so drift shows without writing",
+    "SSOT-driven: unit path, env content, drop-in content, expected listeners all come from scripts/llm-admission-render.py (exists) rendering docs/ssot/infrastructure/ssot.llm-admission.yml (exists) — single source of truth, no duplicated literals",
+    "Targets the declared `llm_admission_shim` inventory group (idc03) and end_host's non-shim members — respects group targeting",
+    "Producer+consumer verify: probes /health on EVERY declared listener and asserts the live upstream set equals ssot.llm-admission.yml membership; handlers flushed before verify",
+    "Explicitly converge-check-aware: header documents MANUAL_PATTERNS (.d/ + env paths) keeping auto-apply blocked for human review — matches the digest-only/no-auto-apply policy",
+    "Rollback path documented in header; env file written mode 0600"
+  ],
+  "drift_or_risk": [],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "ansible-playbook --syntax-check --check clean; verified scripts/llm-admission-render.py + ssot.llm-admission.yml exist; inventory group llm_admission_shim=idc03 confirmed; read renderer invocation contract (adm_plan keys used consistently)"
+}

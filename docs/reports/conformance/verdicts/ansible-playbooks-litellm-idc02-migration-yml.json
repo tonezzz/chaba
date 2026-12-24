@@ -1,0 +1,32 @@
+{
+  "unit": "ansible/playbooks/litellm-idc02-migration.yml",
+  "purpose": "Codified converge of the MEM-1879 LiteLLM relocation (idc03->idc02) and OPS-1930 upstream rewire: gateway stack on idc02, edge forwarders on idc03, ollama tailnet fwd on tony-dell.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Declared-or-dead contract: every managed artifact enumerated in litellm_managed_files / fwd_units / dell_fwd_units with repo sources verified present (stacks/idc02/litellm/*, ansible/files/{idc02,idc03,tony-dell}/user-units/*)",
+    "Real drift guard: slurp repo-vs-live on every managed file, refuses overwrite of unreconciled live-only edits unless -e litellm_migration_drift_ack=true",
+    "Producer AND consumer proof: health probes hit idc02 :4000 directly AND the idc03 consumer forwarder 100.102.134.91:4000 plus dell ollama :11446 — matches verification_standard consumer-proof requirement",
+    "backup:true on all copies; enable/disable via systemctl --user shell with documented reason (user bus unreachable over SSH — same precedent as deploy-litellm-gateway.yml)",
+    "Usage comment routes through scripts/ansible-run.sh per run_ledger mandate; disabled_idc03_units list prevents resurrection of the retired stack",
+    "Check-mode safe evidence: health probes use check_mode:false so --check still reports real state"
+  ],
+  "drift_or_risk": [
+    "No approval gate / card_id traceability: mutating runs (unit copies + conditional restarts of ollama-l7-proxy.service and upstream-fwd-11448.service) lack the *_approved var + card_id/card_ref asserts required by ssot.ansible-change-procedure.yml var_contract.gated_apply for gated applies. drift_ack guards content, not authorization.",
+    "Not registered in playbook_registry (non-exhaustive, discoverability gap only)",
+    "Host targets hardcoded per-play (idc02/idc03/tony-dell) rather than inventory groups — acceptable for a migration codification but inflexible"
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "conformance-gated-apply-card-id-missing-1d21da (KNB-3231)",
+      "note": "Add litellm_migration_approved + card_id asserts (or documented exemption for converge-class playbooks) and register in playbook_registry"
+    }
+  ],
+  "children": [],
+  "evidence": "ansible-playbook --syntax-check --check clean; enumerated all src paths in litellm_managed_files/fwd_units/dell_fwd_units and confirmed every file exists; compared against var_contract.gated_apply — approval/card_id vars absent"
+}

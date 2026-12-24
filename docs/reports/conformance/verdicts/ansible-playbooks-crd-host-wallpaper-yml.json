@@ -1,0 +1,31 @@
+{
+  "unit": "ansible/playbooks/crd-host-wallpaper.yml",
+  "purpose": "Install per-host wallpaper + xfdesktop apply hook into ~/.chrome-remote-desktop-session on the 4 CRD fleet hosts so remote desktop sessions are host-distinguishable.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "All referenced artifacts exist: ansible/files/crd/{crd-apply-wallpaper.sh,crd-host-overlay.py,wallpapers/{tony-dell,mn01,tony-omen,tony-macbook}.png} and scripts/crd/make-host-wallpaper.py generator",
+    "backup:true on the two overwrite-risk copies (wallpaper PNG, session file)",
+    "Live-apply is non-fatal (failed_when:false) and the session-file hook covers future sessions — correct degraded-mode design",
+    "Extensive header comment documents the verified-manual-first evidence and the known randr cosmetic limitation",
+    "ansible_user=tony confirmed for all four targets in inventory, so hardcoded owner/group tony is correct today"
+  ],
+  "drift_or_risk": [
+    "Mutating playbook with NO apply gate: every task runs unconditionally — no *_apply/*_approved var, no card_id/card_ref assert per ssot.ansible-change-procedure.yml var_contract.gated_apply / prep_plan_apply_verify apply stage. It rewrites ~/.chrome-remote-desktop-session and restarts xfdesktop on a live user session.",
+    "Not registered in ssot.ansible-change-procedure.yml playbook_registry (curated list is non-exhaustive, so this is a discoverability gap, not a hard violation)",
+    "Hosts are a hardcoded 4-name list rather than an inventory group; new CRD host requires a playbook edit (minor)"
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "conformance-gated-apply-card-id-missing-1d21da (KNB-3231)",
+      "note": "Add gated-apply var + card_id assert (or documented exemption) and register in playbook_registry"
+    }
+  ],
+  "children": [],
+  "evidence": "ansible-playbook --syntax-check --check clean; verified all src files + per-host wallpaper PNGs exist; inventory ansible_user=tony for all 4 targets; compared task set against change-procedure var_contract.gated_apply (card_id, *_approved) — absent"
+}

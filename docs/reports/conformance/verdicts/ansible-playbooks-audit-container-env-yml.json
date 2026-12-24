@@ -1,0 +1,21 @@
+{
+  "unit": "ansible/playbooks/audit-container-env.yml",
+  "purpose": "Read-only audit of credential-ish env var NAMES passed to podman containers/quadlets, cross-checked against declared secrets manifest vars.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only by design: names only, values never leave the host (podman inspect parsed on-host, no_log on every secret-adjacent task)",
+    "Targets the declared `baseline` inventory group with `groups['all']` fallback — respects inventory groups per change-procedure step 2",
+    "Fail-on-drift is opt-in (`container_audit_fail_on_drift`, default false) matching the read-only-audit convention used by sibling audit-*.yml playbooks",
+    "Declared-var lookup reads BOTH ssot.secrets.yml and generated ssot.secrets.catalog.yml using the real `credentials[].slots[].var` schema (verified present in both files)",
+    "Unreachable hosts tolerated (ignore_unreachable + failed_when:false) consistent with scheduled read-only audit policy (rc=4 tolerated)"
+  ],
+  "drift_or_risk": [],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "ansible-playbook --syntax-check --check clean; read playbook + ssot.secrets.yml/ssot.secrets.catalog.yml schema (credentials[].slots[].var confirmed); hosts.yml `baseline` group confirmed"
+}

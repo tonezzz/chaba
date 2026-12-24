@@ -1,0 +1,23 @@
+{
+  "unit": "ansible/playbooks/audit-vault-slots.yml",
+  "purpose": "Read-only reconciliation of Ansible secret transport: host_vars vault.yml secrets_vault names vs secrets_slots vs secrets_config declarations.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only, names-only audit: vault decrypted locally with `ansible-vault view` but only key NAMES are emitted; no_log on the collect and findings tasks",
+    "Vault password file resolved from ~/.config/secrets/ansible-vault-password — matches the secrets-location rule (never inline, never committed)",
+    "Three finding classes with sensible severities (warn for undeclared vault slots / source-less slots, info for undeclared config entries)",
+    "Opt-in fail gate (`vault_slots_fail_on_drift`, default false) matches sibling audit playbooks",
+    "Skips host_vars dirs without vars.yml; handles missing vault.yml/secrets-config.yml with '-' sentinels"
+  ],
+  "drift_or_risk": [
+    "Minor: the vault-view pipeline parses YAML with a SafeLoader + !unsafe constructor inside a shell one-liner — works, but brittle if vault.yml gains nested non-scalar tags; acceptable for an audit"
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "ansible-playbook --syntax-check --check clean; read playbook; confirmed ~/.config/secrets/ansible-vault-password exists on controller and host_vars/<host>/{vars,vault,secrets-config}.yml layout matches ansible/inventory/host_vars/"
+}
