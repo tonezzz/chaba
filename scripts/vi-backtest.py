@@ -73,6 +73,13 @@ USER_AGENT = "Mozilla/5.0"
 REQUEST_SLEEP = 0.3
 CHUNK_DAYS = 1826
 WORKERS = 6
+# Cache freshness window for fetch_timeseries/fetch_bars (OPS-3203):
+# caches older than this are refetched on read. 400d covers an annual
+# fundamentals cycle plus margin; PIT panel builders are unaffected —
+# metrics_at gates on asOfDate+publication-lag, so newer rows are simply
+# ineligible at old score_dates. Pass max_age_days=None for the legacy
+# forever-cache behavior.
+CACHE_MAX_AGE_DAYS = 400
 
 PUBLISH_LAG_DAYS = 150
 LAG_DAYS = PUBLISH_LAG_DAYS
@@ -196,12 +203,39 @@ def _ts_cache(sym: str) -> Path:
     return TS_DIR / f"{safe}.json"
 
 
-def fetch_timeseries(sym: str, refresh: bool) -> dict[str, dict[str, float]]:
+def _cache_age_days(path: Path) -> float | None:
+    try:
+        return (time.time() - path.stat().st_mtime) / 86400.0
+    except OSError:
+        return None
+
+
+def _cache_hit(path: Path, max_age_days: int | None,
+               sym: str, kind: str):
+    """Return parsed cache if fresh enough, else None. Age is file
+    mtime (write time = fetch time); None max_age = legacy forever-
+    cache. Stale hits are logged so silent staleness is visible
+    (OPS-3203 — same failure class as OPS-3154's vi-score freeze)."""
+    if max_age_days is None:
+        return True
+    age = _cache_age_days(path)
+    if age is not None and age <= max_age_days:
+        return True
+    print(f"cache stale: {sym} {kind} age="
+          f"{age if age is not None else 'unreadable'}d "
+          f"> {max_age_days}d — refetching", file=sys.stderr)
+    return False
+
+
+def fetch_timeseries(sym: str, refresh: bool,
+                     max_age_days: int | None = CACHE_MAX_AGE_DAYS
+                     ) -> dict[str, dict[str, float]]:
     """{type: {asOfDate: value}} for annual types, merged across a recent
     window and a legacy window (the endpoint caps ~4-5 latest points per
     response, so older FYs need an earlier period2)."""
     path = _ts_cache(sym)
-    if path.exists() and not refresh:
+    if path.exists() and not refresh \
+            and _cache_hit(path, max_age_days, sym, "timeseries"):
         try:
             return json.loads(path.read_text())
         except (OSError, json.JSONDecodeError):
@@ -239,10 +273,12 @@ def _bar_cache(sym: str) -> Path:
     return BAR_DIR / f"{safe}.json"
 
 
-def fetch_bars(sym: str, refresh: bool) -> dict:
+def fetch_bars(sym: str, refresh: bool,
+               max_age_days: int | None = CACHE_MAX_AGE_DAYS) -> dict:
     """Daily bars {t,o,h,l,c,v,adj} + dividend events, cached."""
     path = _bar_cache(sym)
-    if path.exists() and not refresh:
+    if path.exists() and not refresh \
+            and _cache_hit(path, max_age_days, sym, "bars"):
         try:
             return json.loads(path.read_text())
         except (OSError, json.JSONDecodeError):
