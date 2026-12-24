@@ -51,6 +51,93 @@ except Exception:
     pass
 COMPOSE_DIR = os.path.expanduser("~/compose")
 COMPOSE_PROV = os.path.join(COMPOSE_DIR, "provenance.jsonl")
+COMPOSE_PROJ = os.path.join(COMPOSE_DIR, "projects.json")
+COMPOSE_PENDING = os.path.join(COMPOSE_DIR, "pending")
+COMPOSE_VO = os.path.join(COMPOSE_DIR, "voiceovers")
+FFMPEG = shutil.which("ffmpeg") or "/data/data/com.termux/files/usr/bin/ffmpeg"
+FFPROBE = shutil.which("ffprobe") or "/data/data/com.termux/files/usr/bin/ffprobe"
+
+TAKE_NAME_RE = re.compile(r"(?:[0-9a-fA-F]{8}-\d+|final-[a-z0-9][a-z0-9-]{0,40}-v\d+)\.(wav|mp3|bin)")
+VO_NAME_RE = re.compile(r"vo-\d+-[a-z0-9]{6}\.(wav|mp3|m4a|ogg|webm)")
+SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+
+def _audio_name_ok(n):
+    return bool(TAKE_NAME_RE.fullmatch(str(n or "")))
+
+def _vo_name_ok(n):
+    return bool(VO_NAME_RE.fullmatch(str(n or "")))
+
+def _slug_ok(s):
+    return bool(SLUG_RE.fullmatch(str(s or "")))
+
+def _load_projects():
+    try:
+        with open(COMPOSE_PROJ) as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+def _save_projects(d):
+    os.makedirs(COMPOSE_DIR, exist_ok=True)
+    tmp = COMPOSE_PROJ + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(d, f, indent=1)
+    os.replace(tmp, COMPOSE_PROJ)
+
+def _proj_ensure(projects, slug, name=None, brief=None):
+    slug = str(slug or "").strip().lower()
+    if not _slug_ok(slug):
+        return None, "bad project slug"
+    p = projects.get(slug)
+    if p is None:
+        p = {"name": name or slug, "created": int(time.time()), "brief": {},
+             "takes": [], "layers": [], "marks": {}, "produced": []}
+        projects[slug] = p
+    if name:
+        p["name"] = name
+    if isinstance(brief, dict) and brief:
+        cur = p.setdefault("brief", {})
+        for k, v in brief.items():
+            if v not in (None, ""):
+                cur[k] = v
+    return slug, None
+
+def _pend_write(task_id, info):
+    try:
+        os.makedirs(COMPOSE_PENDING, exist_ok=True)
+        with open(os.path.join(COMPOSE_PENDING, str(task_id) + ".json"), "w") as f:
+            json.dump(info, f)
+    except Exception:
+        pass
+
+def _pend_read(task_id):
+    try:
+        fp = os.path.join(COMPOSE_PENDING, str(task_id) + ".json")
+        if os.path.exists(fp):
+            with open(fp) as f:
+                d = json.load(f)
+            os.remove(fp)
+            return d if isinstance(d, dict) else None
+    except Exception:
+        pass
+    return None
+
+def _prov_find(file_name):
+    try:
+        if not os.path.exists(COMPOSE_PROV):
+            return None
+        last = None
+        for line in open(COMPOSE_PROV):
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            if r.get("file") == file_name:
+                last = r
+        return last
+    except Exception:
+        return None
 
 def transcribe(audio_b64, filename="voice.webm"):
     blob = base64.b64decode(audio_b64)
@@ -209,7 +296,7 @@ def compose_screens():
 
 def compose_cast(body):
     name = str(body.get("name") or "")
-    if not re.fullmatch(r"[0-9a-fA-F-]{8}-\d+\.(wav|mp3|bin)", name):
+    if not _audio_name_ok(name):
         return 400, {"error": "bad name"}
     if not os.path.exists(os.path.join(COMPOSE_DIR, name)):
         return 404, {"error": "not found"}
@@ -240,10 +327,55 @@ def kkapi(method, path, body=None, raw=False):
     except Exception as e:
         return 0, {"error": f"kk-mac api unreachable: {e}"}
 
+def _kkapi_multipart(path, fields, file_field, file_name, file_bytes, file_ct):
+    bnd = "----chaba" + str(int(time.time() * 1000))
+    parts = []
+    for k, v in fields.items():
+        parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"
+                      % (bnd, k, v)).encode())
+    parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"; filename=\"%s\"\r\nContent-Type: %s\r\n\r\n"
+                  % (bnd, file_field, file_name, file_ct)).encode())
+    parts.append(file_bytes)
+    parts.append(("\r\n--%s--\r\n" % bnd).encode())
+    data = b"".join(parts)
+    hdr = {"Content-Type": "multipart/form-data; boundary=" + bnd}
+    if KK_API_KEY:
+        hdr["Authorization"] = "Bearer " + KK_API_KEY
+    r = urllib.request.Request(KK_API + path, data=data, method="POST", headers=hdr)
+    try:
+        with urllib.request.urlopen(r, timeout=600) as resp:
+            return resp.status, json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, {"error": e.read()[:300].decode(errors="replace")}
+    except Exception as e:
+        return 0, {"error": f"kk-mac api unreachable: {e}"}
+
+def _wav_duration(path):
+    try:
+        import wave
+        with wave.open(path, "rb") as w:
+            return w.getnframes() / float(w.getframerate())
+    except Exception:
+        return None
+
+def _media_duration(path):
+    d = _wav_duration(path)
+    if d:
+        return d
+    try:
+        out = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration",
+                              "-of", "csv=p=0", path], capture_output=True, text=True, timeout=20)
+        return float((out.stdout or "").strip())
+    except Exception:
+        return None
+
 def compose_release(body):
     if not KK_API_KEY:
         return 500, {"error": "no ACESTEP_API_KEY in ~/acestep.env"}
     prompt = str(body.get("prompt") or body.get("caption") or "").strip()
+    repaint = body.get("repaint") if isinstance(body.get("repaint"), dict) else None
+    if repaint:
+        return compose_repaint(body, repaint, prompt)
     if not prompt:
         return 400, {"error": "prompt required"}
     lyrics = str(body.get("lyrics") or "")
@@ -271,20 +403,133 @@ def compose_release(body):
         if v not in (None, ""):
             payload[k_kk] = v
     payload["ai_token"] = KK_API_KEY
+    pend = _compose_pending_info(body)
+    if pend and pend.get("error"):
+        return 400, {"error": pend["error"]}
     code, d = kkapi("POST", "/release_task", payload)
     if code != 200:
         return code or 502, d
     data = d.get("data") or {}
-    return 200, {"task_id": data.get("task_id"), "status": data.get("status"),
+    tid = data.get("task_id")
+    if tid and pend:
+        _pend_write(tid, pend)
+    return 200, {"task_id": tid, "status": data.get("status"),
+                 "project": (pend or {}).get("project"),
                  "request": {k: payload[k] for k in ("prompt","lyrics","audio_duration","bpm","key_scale","time_signature","vocal_language","thinking","use_format") if k in payload}}
+
+def _compose_pending_info(body):
+    """Build the pending-task record (project/brief/layer bookkeeping) for compose_release."""
+    projects = _load_projects()
+    slug = str(body.get("project") or "").strip().lower() or None
+    brief = body.get("brief") if isinstance(body.get("brief"), dict) else None
+    pname = str(body.get("project_name") or "")[:60] or None
+    info = {}
+    if slug or brief or pname:
+        if not slug:
+            base = re.sub(r"[^a-z0-9]+", "-", (pname or str(body.get("prompt") or "project"))[:30].lower()).strip("-") or "project"
+            slug = base
+            n = 2
+            while slug in projects:
+                slug = "%s-%d" % (base, n); n += 1
+        slug, err = _proj_ensure(projects, slug, name=pname, brief=brief)
+        if err:
+            return {"error": err}
+        _save_projects(projects)
+        info["project"] = slug
+    if body.get("layer"):
+        info["layer"] = True
+    if body.get("style_note"):
+        info["style_note"] = str(body.get("style_note"))[:2000]
+    return info or None
+
+def compose_repaint(body, repaint, prompt):
+    """Pipeline-4 section regenerate: ACE-Step task_type=repaint with src_audio upload."""
+    name = str(repaint.get("name") or "")
+    if not _audio_name_ok(name):
+        return 400, {"error": "bad source take name"}
+    src = os.path.join(COMPOSE_DIR, name)
+    if not os.path.exists(src):
+        return 404, {"error": "source take not found"}
+    try:
+        start = float(repaint.get("start"))
+        end = repaint.get("end")
+        end = float(end) if end not in (None, "") else -1.0
+    except (TypeError, ValueError):
+        return 400, {"error": "bad repaint range"}
+    note = str(repaint.get("note") or prompt or "").strip()
+    if not note:
+        return 400, {"error": "repaint note/instruction required"}
+    prov = _prov_find(name) or {}
+    metas = prov.get("metas") or {}
+    fields = {
+        "prompt": note,
+        "instruction": note,
+        "lyrics": str(prov.get("lyrics") or "[Instrumental]"),
+        "task_type": "repaint",
+        "repainting_start": str(start),
+        "repainting_end": str(end),
+        "audio_format": "wav",
+        "inference_steps": str(body.get("inference_steps") or 8),
+        "batch_size": "1",
+        "use_random_seed": "true",
+        "ai_token": KK_API_KEY,
+    }
+    dur = metas.get("duration") or _media_duration(src)
+    if dur:
+        fields["audio_duration"] = str(dur)
+    for kk_k, meta_k in (("bpm", "bpm"), ("key_scale", "keyscale"), ("time_signature", "timesignature")):
+        v = metas.get(meta_k) or metas.get(kk_k)
+        if v not in (None, ""):
+            fields[kk_k] = str(v)
+    for k_kk, k_body in (("bpm","bpm"),("key_scale","key_scale"),("time_signature","time_signature"),("vocal_language","vocal_language")):
+        v = body.get(k_body)
+        if v not in (None, ""):
+            fields[k_kk] = str(v)
+    pend = _compose_pending_info(body)
+    if pend is None:
+        pend = {}
+    if pend.get("error"):
+        return 400, {"error": pend["error"]}
+    with open(src, "rb") as fh:
+        blob = fh.read()
+    ct = "audio/wav" if name.endswith(".wav") else ("audio/mpeg" if name.endswith(".mp3") else "application/octet-stream")
+    code, d = _kkapi_multipart("/release_task", fields, "src_audio", name, blob, ct)
+    if code != 200:
+        return code or 502, d
+    data = d.get("data") or {}
+    tid = data.get("task_id")
+    pend["repaint_of"] = name
+    pend["repaint"] = {"start": start, "end": end, "note": note}
+    if tid:
+        _pend_write(tid, pend)
+    return 200, {"task_id": tid, "status": data.get("status"),
+                 "project": pend.get("project"), "repaint_of": name,
+                 "request": {"task_type": "repaint", "repainting_start": start, "repainting_end": end, "note": note[:200]}}
 
 def _prov_append(rec):
     try:
         os.makedirs(COMPOSE_DIR, exist_ok=True)
+        if rec.get("task_id") and rec.get("file") and _prov_has(rec["task_id"], rec["file"]):
+            return
         with open(COMPOSE_PROV, "a") as f:
             f.write(json.dumps(rec) + "\n")
     except Exception:
         pass
+
+def _prov_has(task_id, file_name):
+    try:
+        if not os.path.exists(COMPOSE_PROV):
+            return False
+        for line in open(COMPOSE_PROV):
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            if r.get("task_id") == task_id and r.get("file") == file_name:
+                return True
+    except Exception:
+        pass
+    return False
 
 def compose_status(task_id):
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(task_id or "")):
@@ -306,8 +551,10 @@ def compose_status(task_id):
         return 200, {"done": False, "progress": r0.get("progress"), "stage": r0.get("stage")}
     if st == 2:
         r0 = results[0] if results else {}
+        _pend_read(task_id)
         return 200, {"done": True, "failed": True, "error": r0.get("error") or "generation failed"}
     os.makedirs(COMPOSE_DIR, exist_ok=True)
+    pend = _pend_read(task_id)
     files = []
     for i, r in enumerate(results):
         fpath = str(r.get("file") or "")
@@ -323,17 +570,41 @@ def compose_status(task_id):
             with open(local, "wb") as fh:
                 fh.write(blob)
         files.append({"name": name, "bytes": os.path.getsize(local)})
-        _prov_append({
+        prec = {
             "ts": int(time.time()), "task_id": task_id, "file": name,
             "prompt": r.get("prompt"), "lyrics": r.get("lyrics"),
             "metas": r.get("metas"), "seed_value": r.get("seed_value"),
             "dit_model": r.get("dit_model"), "lm_model": r.get("lm_model"),
             "create_time": r.get("create_time"),
-        })
+        }
+        if pend:
+            if pend.get("project"):
+                prec["project"] = pend["project"]
+            if pend.get("layer"):
+                prec["layer"] = True
+            if pend.get("repaint_of"):
+                prec["repaint_of"] = pend["repaint_of"]
+                prec["repaint"] = pend.get("repaint")
+            if pend.get("style_note"):
+                prec["style_note"] = pend["style_note"]
+        _prov_append(prec)
+    if pend and pend.get("project"):
+        projects = _load_projects()
+        p = projects.get(pend["project"])
+        if p is not None:
+            bucket = p.setdefault("layers" if pend.get("layer") else "takes", [])
+            for f in files:
+                nm = f["name"]
+                if nm not in bucket:
+                    bucket.append(nm)
+            if pend.get("style_note") and not p.get("style_note_text"):
+                p["style_note_text"] = pend["style_note"]
+            _save_projects(projects)
     r0 = results[0] if results else {}
     return 200, {"done": True, "files": files, "metas": r0.get("metas"),
                  "seed": r0.get("seed_value"), "dit_model": r0.get("dit_model"),
-                 "lm_model": r0.get("lm_model"), "prompt": r0.get("prompt")}
+                 "lm_model": r0.get("lm_model"), "prompt": r0.get("prompt"),
+                 "project": (pend or {}).get("project")}
 
 def compose_list():
     os.makedirs(COMPOSE_DIR, exist_ok=True)
@@ -345,22 +616,40 @@ def compose_list():
             except Exception:
                 pass
     takes = []
+    finals = []
     for name in sorted(os.listdir(COMPOSE_DIR), reverse=True):
-        if not re.fullmatch(r"[0-9a-f]{8}-\d+\.(wav|mp3|bin)", name):
-            continue
         p = os.path.join(COMPOSE_DIR, name)
-        if os.path.isfile(p):
+        if not os.path.isfile(p):
+            continue
+        if re.fullmatch(r"[0-9a-fA-F]{8}-\d+\.(wav|mp3|bin)", name):
             takes.append({"name": name, "bytes": os.path.getsize(p)})
-        if len(takes) >= 40:
-            break
-    return 200, {"takes": takes[:40], "provenance_tail": prov[-40:]}
+            if len(takes) >= 40:
+                break
+        elif re.fullmatch(r"final-[a-z0-9][a-z0-9-]{0,40}-v\d+\.wav", name):
+            finals.append({"name": name, "bytes": os.path.getsize(p)})
+    projects = _load_projects()
+    psum = {}
+    for slug, p in projects.items():
+        marks = p.get("marks") or {}
+        psum[slug] = {
+            "name": p.get("name") or slug,
+            "brief": p.get("brief") or {},
+            "style_note": bool(p.get("style_note") or p.get("style_note_text")),
+            "takes": len(p.get("takes") or []),
+            "layers": len(p.get("layers") or []),
+            "marks": sum(len(v) for v in marks.values() if isinstance(v, list)),
+            "produced": len(p.get("produced") or []),
+        }
+    return 200, {"takes": takes[:40], "finals": finals[:20],
+                 "projects": psum, "project_detail": projects,
+                 "provenance_tail": prov[-40:]}
 
 def compose_play(body):
     if body.get("stop"):
         subprocess.run(["pkill", "-f", "usr/bin/mpv"], capture_output=True)
         return 200, {"ok": True, "stopped": True}
     name = str(body.get("name") or "")
-    if not re.fullmatch(r"[0-9a-fA-F-]{8}-\d+\.(wav|mp3|bin)", name):
+    if not _audio_name_ok(name):
         return 400, {"error": "bad name"}
     local = os.path.join(COMPOSE_DIR, name)
     if not os.path.exists(local):
@@ -370,6 +659,296 @@ def compose_play(body):
     subprocess.Popen([MPV, "--no-video", "--really-quiet", "--cache=yes", "--volume=100", local],
                      stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     return 200, {"ok": True, "playing": name}
+
+def compose_voice_brief(body):
+    """Pipeline-1 voice brief: transcribe KK's spoken brief, return text for the vibe field."""
+    audio = str(body.get("audio_b64") or body.get("audio") or "")
+    if not audio:
+        return 400, {"error": "audio_b64 required"}
+    try:
+        res = transcribe(audio, str(body.get("filename") or "brief.webm"))
+    except Exception as e:
+        return 502, {"error": f"asr failed: {e}"}
+    text = str(res.get("text") or res.get("transcript") or "").strip()
+    if not text:
+        return 502, {"error": "empty transcript", "raw": res}
+    return 200, {"text": text}
+
+def _gemini_text(prompt_text):
+    if not GEMINI_KEY:
+        return None, "no gemini key"
+    payload = {"contents": [{"parts": [{"text": prompt_text}]}]}
+    r = urllib.request.Request(GEMINI_URL + "?key=" + GEMINI_KEY,
+        data=json.dumps(payload).encode(), method="POST",
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(r, timeout=60) as resp:
+            res = json.loads(resp.read() or b"{}")
+        return res["candidates"][0]["content"]["parts"][0]["text"].strip(), None
+    except Exception as e:
+        return None, str(e)
+
+def _style_note_fallback(brief, references):
+    b = brief or {}
+    parts = []
+    for k, label in (("genre","genre"),("mood","mood"),("instrumentation","instrumentation"),
+                     ("reference_vibe","reference vibe"),("vibe","vibe")):
+        v = str(b.get(k) or "").strip()
+        if v:
+            parts.append("%s: %s" % (label, v))
+    if references:
+        parts.append("references (style notes only, never copy): " + "; ".join(references[:6]))
+    note = {
+        "tempo_feel": str(b.get("bpm") or "match reference vibe"),
+        "key_feel": str(b.get("key_scale") or "choose to suit mood"),
+        "instrumentation": str(b.get("instrumentation") or b.get("genre") or "as described"),
+        "harmonic_feel": "diatonic, serve the mood",
+        "mood_arc": str(b.get("mood") or "steady"),
+        "mix_notes": "keep music under voiceover; leave headroom",
+        "reference_descriptors": references[:6],
+        "prompt_suffix": "; ".join(parts)[:400],
+        "generated_by": "fallback-template",
+    }
+    return note
+
+def compose_style_note(body):
+    """Pipeline-2 inspiration search: turn brief + reference descriptions into a
+    structured style NOTE (descriptive only — never audio to copy)."""
+    brief = body.get("brief") if isinstance(body.get("brief"), dict) else {}
+    text = str(body.get("text") or "").strip()
+    refs = body.get("references")
+    if isinstance(refs, str):
+        refs = [r.strip() for r in refs.splitlines() if r.strip()]
+    references = [str(r)[:200] for r in (refs or [])][:8]
+    prompt_text = (
+        "You are a music-supervisor assistant. From the brief and reference descriptions below, "
+        "output ONLY a JSON object (no prose, no markdown fences) with keys: "
+        "tempo_feel, key_feel, instrumentation, harmonic_feel, mood_arc, mix_notes, "
+        "reference_descriptors (array of short strings), prompt_suffix (one-sentence style caption "
+        "usable as a music-generation prompt). Rules: translate references into production terms "
+        "(tempo, instrumentation, harmonic feel, mix energy). Descriptive style notes ONLY — never "
+        "suggest copying melodies, lyrics, or audio from any artist.\n\n"
+        "Brief: %s\nFree text: %s\nReferences: %s" % (
+            json.dumps(brief)[:1500], text[:800], "; ".join(references)[:800] or "none"))
+    raw, err = _gemini_text(prompt_text)
+    note = None
+    if raw:
+        m = re.search(r"\{.*\}", raw, re.S)
+        try:
+            cand = json.loads(m.group(0)) if m else None
+            if isinstance(cand, dict) and cand.get("prompt_suffix"):
+                note = cand
+        except Exception:
+            note = None
+    if note is None:
+        note = _style_note_fallback(brief, references)
+        note["llm_error"] = err
+    note["generated_by"] = "gemini" if raw and not note.get("llm_error") else "fallback-template"
+    note["ts"] = int(time.time())
+    slug = str(body.get("project") or "").strip().lower()
+    if slug:
+        projects = _load_projects()
+        p = projects.get(slug)
+        if p is not None:
+            p["style_note"] = note
+            if note.get("prompt_suffix"):
+                p["style_note_text"] = note["prompt_suffix"]
+            _save_projects(projects)
+    return 200, {"note": note, "project": slug or None}
+
+def compose_project(body):
+    """Create/update a composer project (brief + style note store for take versioning)."""
+    projects = _load_projects()
+    slug = str(body.get("slug") or body.get("project") or "").strip().lower()
+    name = str(body.get("name") or "")[:60] or None
+    brief = body.get("brief") if isinstance(body.get("brief"), dict) else None
+    if not slug:
+        base = re.sub(r"[^a-z0-9]+", "-", (name or "project").lower()).strip("-") or "project"
+        slug = base
+        n = 2
+        while slug in projects:
+            slug = "%s-%d" % (base, n); n += 1
+    slug, err = _proj_ensure(projects, slug, name=name, brief=brief)
+    if err:
+        return 400, {"error": err}
+    p = projects[slug]
+    if isinstance(body.get("style_note"), dict):
+        p["style_note"] = body["style_note"]
+        if body["style_note"].get("prompt_suffix"):
+            p["style_note_text"] = body["style_note"]["prompt_suffix"]
+    if isinstance(body.get("style_note_text"), str):
+        p["style_note_text"] = body["style_note_text"][:2000]
+    _save_projects(projects)
+    return 200, {"ok": True, "project": slug, "name": p.get("name")}
+
+def compose_mark(body):
+    """Pipeline-4 section mark: timestamped verdict on a take (keep/too-busy/wrong-mood/idea)."""
+    slug = str(body.get("project") or "").strip().lower()
+    take = str(body.get("take") or "")
+    if not _slug_ok(slug) or not _audio_name_ok(take):
+        return 400, {"error": "bad project/take"}
+    label = str(body.get("label") or "idea").strip().lower()
+    if label not in ("keep", "too-busy", "wrong-mood", "idea", "fix"):
+        return 400, {"error": "bad label"}
+    try:
+        start = float(body.get("start"))
+        end = body.get("end")
+        end = float(end) if end not in (None, "") else None
+    except (TypeError, ValueError):
+        return 400, {"error": "bad range"}
+    projects = _load_projects()
+    p = projects.get(slug)
+    if p is None:
+        return 404, {"error": "project not found"}
+    marks = p.setdefault("marks", {})
+    lst = marks.setdefault(take, [])
+    rec = {"start": start, "end": end, "label": label,
+           "note": str(body.get("note") or "")[:300], "ts": int(time.time())}
+    lst.append(rec)
+    _save_projects(projects)
+    return 200, {"ok": True, "project": slug, "take": take, "mark": rec, "count": len(lst)}
+
+def _compose_mix_filter(n_music, has_vo, music_vol, pad_to=None):
+    """Build the ffmpeg filter graph: amix music layers; sidechain-duck music
+    under the voiceover (yt-voice-dub precedent: VO level-normalized +
+    sidechaincompress keyed on it via asplit, music bed at music_vol).
+    NOTE: loudnorm is NOT used — its 192kHz lookahead truncates short inputs
+    and is far too slow on the phone; speechnorm/dynaudnorm are the fast
+    speech/music equivalents. sidechaincompress also stops when its KEY
+    input ends, so both branches are apad-padded to pad_to (max input
+    duration) to keep the music bed alive under/after the VO."""
+    parts = []
+    for i in range(n_music):
+        parts.append("[%d:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[m%d]" % (i, i))
+    if n_music == 1:
+        parts.append("[m0]anull[mus0]")
+    else:
+        parts.append("".join("[m%d]" % i for i in range(n_music))
+                     + "amix=inputs=%d:duration=longest:normalize=0[mus0]" % n_music)
+    mus_chain = "[mus0]volume=%.3f" % music_vol
+    if pad_to:
+        mus_chain += ",apad=whole_dur=%.3f" % pad_to
+    parts.append(mus_chain + "[mus]")
+    if has_vo:
+        vi = n_music
+        vo_chain = ("[%d:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,"
+                    "speechnorm" % vi)
+        if pad_to:
+            vo_chain += ",apad=whole_dur=%.3f" % pad_to
+        parts.append(vo_chain + ",asplit=2[vo][sc]")
+        parts.append("[mus][sc]sidechaincompress=threshold=0.015:ratio=12:"
+                     "attack=15:release=500:makeup=1[musd]")
+        parts.append("[vo][musd]amix=inputs=2:duration=longest:normalize=0[a]")
+    else:
+        parts.append("[mus]dynaudnorm=f=150:g=15[a]")
+    return ";".join(parts)
+
+def compose_mix(body):
+    """Pipeline-5 produce: mix takes/layers (+ optional voiceover duck) -> final-*.wav."""
+    if not os.path.exists(FFMPEG):
+        return 500, {"error": "ffmpeg not installed on phone"}
+    takes = body.get("takes")
+    if not isinstance(takes, list):
+        takes = []
+    names = []
+    for t in takes:
+        t = str(t or "")
+        if _audio_name_ok(t) and re.match(r"[0-9a-fA-F]{8}-\d+\.(wav|mp3|bin)$", t):
+            if os.path.exists(os.path.join(COMPOSE_DIR, t)):
+                names.append(t)
+    if not names:
+        slug = str(body.get("project") or "").strip().lower()
+        projects = _load_projects()
+        p = projects.get(slug) if _slug_ok(slug) else None
+        if p is None:
+            return 400, {"error": "no takes selected and no project fallback"}
+        for t in (p.get("takes") or []) + (p.get("layers") or []):
+            if _audio_name_ok(t) and os.path.exists(os.path.join(COMPOSE_DIR, t)):
+                names.append(t)
+        if not names:
+            return 400, {"error": "project has no audio files"}
+    vo_name = str(body.get("voiceover") or "")
+    vo_path = None
+    if vo_name:
+        if not _vo_name_ok(vo_name):
+            return 400, {"error": "bad voiceover name"}
+        cand = os.path.join(COMPOSE_VO, vo_name)
+        if not os.path.exists(cand):
+            return 404, {"error": "voiceover not found"}
+        vo_path = cand
+    inputs = [os.path.join(COMPOSE_DIR, n) for n in names]
+    if vo_path:
+        inputs.append(vo_path)
+    try:
+        duck = float(body.get("duck") or 0.55)
+        duck = max(0.1, min(1.0, duck))
+    except (TypeError, ValueError):
+        duck = 0.55
+    slug = str(body.get("project") or "").strip().lower()
+    if not _slug_ok(slug):
+        slug = "mix"
+    v = 1
+    while os.path.exists(os.path.join(COMPOSE_DIR, "final-%s-v%d.wav" % (slug, v))):
+        v += 1
+    out_name = "final-%s-v%d.wav" % (slug, v)
+    out_path = os.path.join(COMPOSE_DIR, out_name)
+    durs = [d for d in (_media_duration(p) for p in inputs) if d]
+    pad_to = max(durs) if (vo_path and durs) else None
+    fc = _compose_mix_filter(len(names), bool(vo_path), duck, pad_to=pad_to)
+    cmd = [FFMPEG, "-y", "-v", "error"]
+    for p in inputs:
+        cmd += ["-i", p]
+    cmd += ["-filter_complex", fc, "-map", "[a]"]
+    if pad_to:
+        cmd += ["-t", "%.3f" % (pad_to + 0.5)]
+    cmd += ["-c:a", "pcm_s16le", out_path]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    except Exception as e:
+        return 500, {"error": "ffmpeg failed: %s" % e}
+    if r.returncode != 0 or not os.path.exists(out_path):
+        return 500, {"error": "ffmpeg rc=%s: %s" % (r.returncode, (r.stderr or "")[-300:])}
+    _prov_append({
+        "ts": int(time.time()), "type": "final_mix", "file": out_name,
+        "project": slug if _slug_ok(slug) else None,
+        "inputs": names, "voiceover": vo_name or None, "duck": duck,
+        "bytes": os.path.getsize(out_path),
+    })
+    projects = _load_projects()
+    p = projects.get(slug)
+    if p is not None:
+        p.setdefault("produced", []).append(out_name)
+        _save_projects(projects)
+    return 200, {"ok": True, "name": out_name, "bytes": os.path.getsize(out_path),
+                 "inputs": names, "voiceover": vo_name or None, "duck": duck}
+
+def compose_voiceover(body):
+    """Store a voiceover take for duck-under mixing (base64 upload)."""
+    audio = str(body.get("audio_b64") or body.get("audio") or "")
+    if not audio:
+        return 400, {"error": "audio_b64 required"}
+    try:
+        blob = base64.b64decode(audio)
+    except Exception:
+        return 400, {"error": "bad base64"}
+    if len(blob) < 1000 or len(blob) > 60 * 1024 * 1024:
+        return 400, {"error": "bad size"}
+    ext = ".webm"
+    mime = str(body.get("mime") or "")
+    fn = str(body.get("filename") or "")
+    if ".wav" in fn or "wav" in mime:
+        ext = ".wav"
+    elif ".mp3" in fn or "mpeg" in mime or ".mp3" in mime:
+        ext = ".mp3"
+    elif ".m4a" in fn or "mp4" in mime or "aac" in mime:
+        ext = ".m4a"
+    elif ".ogg" in fn or "ogg" in mime:
+        ext = ".ogg"
+    os.makedirs(COMPOSE_VO, exist_ok=True)
+    name = "vo-%d-%s%s" % (int(time.time()), os.urandom(3).hex(), ext)
+    with open(os.path.join(COMPOSE_VO, name), "wb") as f:
+        f.write(blob)
+    return 200, {"ok": True, "name": name, "bytes": len(blob)}
 
 COMPOSE_HTML = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">
 <title>KK Composer</title><style>
@@ -385,6 +964,7 @@ body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#1a1a2e;
 .card .vt{font-size:11px;color:#93c5fd;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 textarea,input,select{width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:9px;margin:4px 0;font-size:14px}
 textarea{min-height:64px;resize:vertical}
+input.sm,select.sm{width:auto;min-width:56px;padding:5px 7px;font-size:12px;margin:2px 3px 2px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row>div{flex:1;min-width:90px}
 label.fl{font-size:12px;color:#94a3b8;display:block;margin-top:6px}
@@ -397,6 +977,13 @@ button.danger{border-color:#7f1d1d;color:#f87171}
 .take{border:1px solid #2a3a63;border-radius:8px;padding:8px;margin:6px 0;background:#1b2745}
 .take .nm{font-family:ui-monospace,monospace;font-size:11px;color:#64748b}
 .take .mt{font-size:12px;color:#94a3b8;margin-top:3px}
+.proj{border:1px solid #3b4a7a;border-radius:10px;padding:8px;margin:8px 0;background:#141d38}
+.proj .ph{font-size:13px;font-weight:700;color:#c7d2fe;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.proj .ph .sub{font-weight:400;font-size:11px;color:#64748b}
+.ver{font-size:10px;color:#34d399;border:1px solid #065f46;border-radius:8px;padding:1px 6px;margin-right:4px}
+.mark{font-size:11px;color:#fbbf24;background:#2a1f14;border:1px solid #92400e;border-radius:6px;padding:2px 7px;margin:2px 4px 2px 0;display:inline-block}
+.mkrow{margin-top:5px;border-top:1px dashed #2a3a63;padding-top:5px}
+.snote{font-size:12px;color:#a5b4fc;background:#141d38;border:1px solid #3b4a7a;border-radius:8px;padding:8px;margin-top:6px;white-space:pre-wrap}
 #status{font-size:13px;color:#fbbf24;min-height:20px;margin:6px 0}
 #err{font-size:13px;color:#f87171;min-height:18px}
 .audio{width:100%;margin-top:6px}
@@ -405,9 +992,18 @@ a.abtn{border:1px solid #2a3a63;color:#cbd5e1;border-radius:7px;padding:7px 11px
 </style>
 <div id=topbar><span class=dot id=dot></span><span class=brand>KK Composer</span><span class=dim>ACE-Step · kk-mac</span><a class=abtn href="/kanban" style="margin-left:auto">← board</a></div>
 <div class=wrap>
-<div class=card><div class=vt>New track</div>
-<label class=fl>Describe the vibe (genre / mood / instruments / reference feel — inspiration only, never a copy)</label>
+<div class=card><div class=vt>① Brief — describe the video</div>
+<label class=fl>Project name <span style="color:#64748b">(optional — groups takes into versioned project)</span></label>
+<input id=pname placeholder="e.g. kk-travel-vlog-01">
+<label class=fl>Vibe prompt — or tap 🎤 and describe it</label>
 <textarea id=cp rows=3 placeholder="e.g. dark nocturnal techno, hypnotic rolling bass, 1990s UK progressive, instrumental"></textarea>
+<button id=vbrief style="padding:6px 10px;font-size:13px" onclick="voiceBrief()">🎤 voice brief</button>
+<div class=row>
+<div><label class=fl>Genre</label><input id=bg placeholder="techno / lo-fi / pop…"></div>
+<div><label class=fl>Mood</label><input id=bm placeholder="dark / dreamy / hype…"></div>
+<div><label class=fl>Instrumentation</label><input id=bi placeholder="piano, 808s, strings…"></div>
+<div><label class=fl>Reference vibe</label><input id=br placeholder="song/artist feel — style only"></div>
+</div>
 <label class=fl>Lyrics <span style="color:#64748b">(leave empty for instrumental)</span></label>
 <textarea id=cl rows=3 placeholder="[Verse] … or empty"></textarea>
 <div class=row>
@@ -422,19 +1018,39 @@ a.abtn{border:1px solid #2a3a63;color:#cbd5e1;border-radius:7px;padding:7px 11px
 <div id=status></div><div id=err></div>
 <div id=result></div>
 </div>
-<div class=card><div class=vt>Recent takes <button onclick="loadTakes()" style="float:right;font-size:12px;padding:4px 8px">refresh</button></div>
+<div class=card><div class=vt>② Inspiration — style note <span style="color:#64748b;text-transform:none">(references → descriptive note, never a copy)</span></div>
+<label class=fl>Reference artists / tracks / vibes — one per line</label>
+<textarea id=refs rows=3 placeholder="e.g. Underworld - Born Slippy (slowed)&#10;Nina Simone - feeling of&#10;lo-fi study beats"></textarea>
+<div style="margin-top:6px"><button onclick="styleNote()">✨ make style note</button> <button id=useNoteBtn style="display:none" onclick="useNote()">＋ add note to prompt</button></div>
+<div id=snote></div>
+</div>
+<div class=card><div class=vt>③ Takes & refine <button onclick="loadTakes()" style="float:right;font-size:12px;padding:4px 8px">refresh</button></div>
 <div class=row style="margin-bottom:4px"><div><label class=fl>send take to vcast screen</label><select id=cscreen><option>loading…</option></select></div></div>
 <div id=takes>loading…</div></div>
-<div class=card style="font-size:12px;color:#64748b">Backend: ACE-Step 1.5 (Apache-2.0) on kk-mac · provenance logged per take in ~/compose/provenance.jsonl · generated audio stays on this phone for now — publish-to-Navidrome/screens is the next phase.</div>
+<div class=card><div class=vt>④ Produce — final mix</div>
+<div class=row><div><label class=fl>project</label><select id=pmixproj onchange="mixProject()"><option value="">— pick project —</option></select></div></div>
+<div id=mixtakes style="margin:6px 0"></div>
+<label class=fl>Voiceover track <span style="color:#64748b">(music ducks under it — yt-voice-dub sidechain)</span></label>
+<div class=row><div><select id=pvo onchange="voPicked()"><option value="">— pick saved voiceover —</option></select></div><div style="flex:0 0 auto"><input type=file id=pvofile accept="audio/*" style="display:none"><button onclick="document.getElementById('pvofile').click()" style="margin:0">⬆ upload vo</button></div></div>
+<div id=vostate style="font-size:12px;color:#94a3b8"></div>
+<label class=fl>Music level under voiceover: <b id=ducklbl>0.55</b></label>
+<input id=pduck type=range min=0.1 max=1.0 step=0.05 value=0.55 oninput="ducklbl.textContent=this.value" style="padding:0">
+<div style="margin-top:8px"><button class=go onclick="makeMix()">🎚 make final mix</button></div>
+<div id=mixresult></div>
+</div>
+<div class=card><div class=vt>Final mixes</div><div id=finals>loading…</div></div>
+<div class=card style="font-size:12px;color:#64748b">Backend: ACE-Step 1.5 (Apache-2.0) on kk-mac · provenance logged per take in ~/compose/provenance.jsonl + projects.json · generated audio stays on this phone — publish-to-Navidrome is the remaining produce step.</div>
 </div>
 <div id=mp class=vizp style="display:none">
 <iframe id=mpf title="music" style="width:100%;height:72vh;border:0;border-radius:8px;background:#1a1a2e"></iframe>
 </div>
 <script>
 const API=(location.pathname.indexOf("/apps/phoneapp")===0)?"/apps/phoneapp/api":"/api";
-let TASK=null,POLL=null;
+let TASK=null,POLL=null,REC=null,CHUNKS=[],LAST_NOTE=null,PROJ_DETAIL={},PROJ_SUM={};
 async function j(u,m,b){const r=await fetch(API+u,{method:m||"GET",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):null});return r.json()}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
+function briefObj(){return{genre:document.getElementById("bg").value.trim(),mood:document.getElementById("bm").value.trim(),instrumentation:document.getElementById("bi").value.trim(),reference_vibe:document.getElementById("br").value.trim(),vibe:document.getElementById("cp").value.trim().slice(0,300),bpm:+document.getElementById("cb").value||null,key_scale:document.getElementById("ck").value.trim()||null,length_s:+document.getElementById("cd").value||60}}
+function projPayload(){const n=document.getElementById("pname").value.trim();if(!n)return{};const slug=n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);return{project_name:n,project:slug,brief:briefObj()}}
 async function generate(){
  const b={prompt:document.getElementById("cp").value.trim(),lyrics:document.getElementById("cl").value,
   duration:+document.getElementById("cd").value||60,
@@ -443,6 +1059,8 @@ async function generate(){
   vocal_language:document.getElementById("cv").value||null,
   use_format:document.getElementById("cf").checked,
   thinking:document.getElementById("ct").checked};
+ Object.assign(b,projPayload());
+ if(LAST_NOTE&&LAST_NOTE.prompt_suffix)b.style_note=LAST_NOTE.prompt_suffix;
  if(!b.prompt)return alert("describe the vibe first");
  document.getElementById("genbtn").disabled=true;
  document.getElementById("err").textContent="";
@@ -458,7 +1076,7 @@ async function poll(){
   const r=await j("/compose_status?task_id="+TASK,"GET");
   if(r.failed){document.getElementById("status").textContent="";document.getElementById("err").textContent="failed: "+(r.error||"?");document.getElementById("genbtn").disabled=false;TASK=null;return}
   if(!r.done){document.getElementById("status").textContent="rendering… "+(r.stage||"")+" "+(r.progress!=null?Math.round(r.progress*100)+"%":"");POLL=setTimeout(poll,3000);return}
-  document.getElementById("status").textContent="done — saved to phone";
+  document.getElementById("status").textContent="done — saved to phone"+(r.project?(" · project "+r.project):"");
   document.getElementById("genbtn").disabled=false;
   let h="";
   for(const f of (r.files||[])){
@@ -488,22 +1106,166 @@ async function castTake(n){
  if(r.error)alert("cast failed: "+JSON.stringify(r).slice(0,200));
  else alert("sent to screen "+r.screen+(r.delivered?" ("+r.delivered+" delivered)":""));
 }
+async function voiceBrief(){
+ const vb=document.getElementById("vbrief");
+ if(REC&&REC.state==="recording"){REC.stop();return}
+ try{
+  const st=await navigator.mediaDevices.getUserMedia({audio:true});
+  CHUNKS=[];REC=new MediaRecorder(st);
+  REC.ondataavailable=e=>{if(e.data.size)CHUNKS.push(e.data)};
+  REC.onstop=async()=>{
+   st.getTracks().forEach(t=>t.stop());vb.textContent="🎤 voice brief";
+   const blob=new Blob(CHUNKS,{type:"audio/webm"});
+   vb.textContent="…transcribing";
+   const buf=await blob.arrayBuffer();const u8=new Uint8Array(buf);let bin="";
+   for(let i=0;i<u8.length;i+=8192)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));
+   const r=await j("/compose_voice_brief","POST",{audio_b64:btoa(bin),filename:"brief.webm"});
+   vb.textContent="🎤 voice brief";
+   if(r.text)document.getElementById("cp").value=(document.getElementById("cp").value+" "+r.text).trim();
+   else alert("transcribe failed: "+JSON.stringify(r).slice(0,200));
+  };
+  REC.start();vb.textContent="■ stop";vb.style.background="#7f3a3a";
+ }catch(e){alert("mic error: "+e)}
+}
+async function styleNote(){
+ const refs=document.getElementById("refs").value;
+ document.getElementById("snote").innerHTML='<span style="color:#64748b">thinking…</span>';
+ const r=await j("/compose_style_note","POST",{text:document.getElementById("cp").value,brief:briefObj(),references:refs,project:document.getElementById("pname").value.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40)||null});
+ const n=r&&r.note;
+ if(!n){document.getElementById("snote").innerHTML='<span style="color:#f87171">failed</span>';return}
+ LAST_NOTE=n;
+ let h='<b>style note</b> <span style="color:#64748b">('+esc(n.generated_by||"")+(n.llm_error?" · llm: "+esc(n.llm_error):"")+')</span><br>';
+ for(const k of ["tempo_feel","key_feel","instrumentation","harmonic_feel","mood_arc","mix_notes"])
+  if(n[k])h+='<b>'+esc(k.replace(/_/g," "))+':</b> '+esc(n[k])+'<br>';
+ if(n.reference_descriptors&&n.reference_descriptors.length)h+='<b>refs:</b> '+esc(n.reference_descriptors.join(" · "))+'<br>';
+ if(n.prompt_suffix)h+='<b>prompt:</b> '+esc(n.prompt_suffix);
+ document.getElementById("snote").innerHTML=h;
+ document.getElementById("useNoteBtn").style.display="inline-block";
+}
+function useNote(){if(LAST_NOTE&&LAST_NOTE.prompt_suffix){const c=document.getElementById("cp");c.value=(c.value?c.value+"; ":"")+LAST_NOTE.prompt_suffix;}}
+function takeHtml(t,m,proj,verNo){
+ const mt=m.metas||{};
+ const marks=((PROJ_DETAIL[proj]||{}).marks||{})[t.name]||[];
+ let h='<div class=take><span class=nm>'+(verNo?'v'+verNo+' · ':'')+esc(t.name)+'</span>'+
+  '<div class=mt>'+(mt.bpm?'bpm '+esc(mt.bpm)+' · ':'')+(mt.keyscale||mt.key_scale?'key '+esc(mt.keyscale||mt.key_scale)+' · ':'')+(mt.duration?'dur '+esc(mt.duration)+'s':'')+'<br>'+esc((m.prompt||"").slice(0,90))+'</div>';
+ for(const mk of marks)h+='<span class=mark>'+esc(mk.label)+' '+esc(mk.start)+'-'+esc(mk.end==null?"end":mk.end)+'s'+(mk.note?' — '+esc(mk.note):'')+'</span>';
+ if(proj)h+='<div class=mkrow><input class=sm type=number placeholder="from s" id="ms-'+esc(t.name)+'" style="width:64px"><input class=sm type=number placeholder="to s" id="me-'+esc(t.name)+'" style="width:64px">'+
+  '<select class=sm id="ml-'+esc(t.name)+'"><option value=idea>idea</option><option value=keep>keep</option><option value=too-busy>too busy</option><option value=wrong-mood>wrong mood</option><option value=fix>fix</option></select>'+
+  '<input class=sm placeholder="note" id="mn-'+esc(t.name)+'" style="width:90px">'+
+  '<button style="padding:4px 8px;font-size:12px" onclick="addMark(\\''+esc(proj)+'\\',\\''+esc(t.name)+'\\')">✎ mark</button>'+
+  '<button style="padding:4px 8px;font-size:12px" onclick="repaintTake(\\''+esc(proj)+'\\',\\''+esc(t.name)+'\\')">🔁 repaint section</button></div>';
+ h+='<audio class=audio controls preload=none src="'+API+'/compose_audio?name='+encodeURIComponent(t.name)+'"></audio>'+
+  '<button class=play onclick="playTake(\\''+t.name+'\\')">▶ phone</button>'+
+  '<button class=play onclick="castTake(\\''+t.name+'\\')">📺 screen</button></div>';
+ return h;
+}
+async function addMark(proj,take){
+ const g=id=>document.getElementById(id);
+ const r=await j("/compose_mark","POST",{project:proj,take:take,start:+(g("ms-"+take).value||0),end:g("me-"+take).value===""?null:+g("me-"+take).value,label:g("ml-"+take).value,note:g("mn-"+take).value});
+ if(r.error)alert(JSON.stringify(r).slice(0,200));else loadTakes();
+}
+async function repaintTake(proj,take){
+ const marks=(((PROJ_DETAIL[proj]||{}).marks)||{})[take]||[];
+ let st,en,note;
+ if(marks.length){const m=marks[marks.length-1];st=m.start;en=m.end;note=m.note||(m.label||"fix this section")}
+ else{const s=prompt("repaint section — start,end seconds and what to change (e.g. 10,20 make it sparser):");if(!s)return;const p=s.split(",");st=+p[0];en=p[1]?+p[1]:null;note=p.slice(2).join(",").trim()||"regenerate this section"}
+ const r=await j("/compose","POST",{prompt:note,repaint:{name:take,start:st,end:en,note:note},project:proj});
+ if(!r.task_id){alert("repaint failed: "+JSON.stringify(r).slice(0,300));return}
+ TASK=r.task_id;document.getElementById("status").textContent="repaint task "+TASK.slice(0,8)+" queued…";poll();
+}
+async function addLayer(proj){
+ const d=prompt("layer description — a new stem/layer to generate and mix later (e.g. soft felt piano motif, sparse)");
+ if(!d)return;
+ const r=await j("/compose","POST",{prompt:d,lyrics:"[Instrumental]",layer:true,project:proj,duration:+document.getElementById("cd").value||60});
+ if(!r.task_id){alert("layer failed: "+JSON.stringify(r).slice(0,300));return}
+ TASK=r.task_id;document.getElementById("status").textContent="layer task "+TASK.slice(0,8)+" queued…";poll();
+}
 async function loadTakes(){
  const r=await j("/compose_list","GET");
- const takes=(r&&r.takes)||[];const prov=(r&&r.provenance_tail)||[];
+ PROJ_DETAIL=(r&&r.project_detail)||{};PROJ_SUM=(r&&r.projects)||{};
+ const takes=(r&&r.takes)||[];const prov=(r&&r.provenance_tail)||[];const finals=(r&&r.finals)||[];
  let h="";
  const metaByName={};for(const p of prov)metaByName[p.file]=p;
- for(const t of takes){
-  const m=metaByName[t.name]||{};const mt=m.metas||{};
-  h+='<div class=take><span class=nm>'+esc(t.name)+'</span>'+
-   '<div class=mt>'+(mt.bpm?'bpm '+esc(mt.bpm)+' · ':'')+(mt.keyscale||mt.key_scale?'key '+esc(mt.keyscale||mt.key_scale)+' · ':'')+(mt.duration?'dur '+esc(mt.duration)+'s':'')+'<br>'+esc((m.prompt||"").slice(0,90))+'</div>'+
-   '<audio class=audio controls preload=none src="'+API+'/compose_audio?name='+encodeURIComponent(t.name)+'"></audio>'+
-   '<button class=play onclick="playTake(\\''+t.name+'\\')">▶ phone</button>'+
-   '<button class=play onclick="castTake(\\''+t.name+'\\')">📺 screen</button></div>';
+ const assigned={};
+ for(const slug of Object.keys(PROJ_DETAIL).sort((a,b)=>(PROJ_DETAIL[b].created||0)-(PROJ_DETAIL[a].created||0))){
+  const p=PROJ_DETAIL[slug];
+  const ptakes=(p.takes||[]).map(n=>({name:n})).concat((p.layers||[]).map(n=>({name:n,layer:true})));
+  if(!ptakes.length)continue;
+  const b=p.brief||{};
+  h+='<div class=proj><div class=ph>🎼 '+esc(p.name||slug)+' <span class=sub>'+esc(slug)+' · '+ptakes.length+' take'+(ptakes.length>1?'s':'')+(p.style_note||p.style_note_text?' · ✨style-note':'')+'</span>'+
+   '<button style="float:right;padding:3px 8px;font-size:11px" onclick="addLayer(\\''+esc(slug)+'\\')">+ layer</button></div>';
+  if(b.genre||b.mood||b.instrumentation)h+='<div class=mt style="font-size:11px;color:#64748b">'+[b.genre,b.mood,b.instrumentation,b.reference_vibe].filter(Boolean).map(esc).join(' · ')+'</div>';
+  if(p.style_note_text)h+='<div class=snote>'+esc(String(p.style_note_text).slice(0,300))+'</div>';
+  ptakes.forEach((t,i)=>{const m=metaByName[t.name]||{};h+=takeHtml({name:t.name,layer:t.layer},m,slug,i+1)});
+  for(const t of ptakes)assigned[t.name]=1;
+  h+='</div>';
  }
+ for(const t of takes){if(assigned[t.name])continue;const m=metaByName[t.name]||{};h+=takeHtml(t,m,null,0)}
  document.getElementById("takes").innerHTML=h||'<div style="color:#64748b;font-style:italic">no takes yet</div>';
+ let fh="";
+ for(const f of finals){
+  fh+='<div class=take><span class=nm>'+esc(f.name)+'</span> ('+(f.bytes/1048576).toFixed(1)+' MB)'+
+   '<audio class=audio controls preload=none src="'+API+'/compose_audio?name='+encodeURIComponent(f.name)+'"></audio>'+
+   '<button class=play onclick="playTake(\\''+f.name+'\\')">▶ phone</button>'+
+   '<button class=play onclick="castTake(\\''+f.name+'\\')">📺 screen</button></div>';
+ }
+ document.getElementById("finals").innerHTML=fh||'<div style="color:#64748b;font-style:italic">no final mixes yet</div>';
+ const sel=document.getElementById("pmixproj");
+ const cur=sel.value;
+ sel.innerHTML='<option value="">— pick project —</option>'+Object.keys(PROJ_SUM).map(s=>'<option value="'+esc(s)+'"'+(s===cur?' selected':'')+'>'+esc((PROJ_DETAIL[s]||{}).name||s)+'</option>').join("");
+ if(cur)mixProject();
 }
-loadTakes();loadScreens();
+async function mixProject(){
+ const slug=document.getElementById("pmixproj").value;const el=document.getElementById("mixtakes");
+ if(!slug){el.innerHTML="";return}
+ const p=PROJ_DETAIL[slug]||{};
+ const all=(p.takes||[]).concat(p.layers||[]);
+ el.innerHTML=all.length?all.map(n=>'<label class=chk><input type=checkbox class=mixin checked value="'+esc(n)+'"> '+esc(n)+'</label>').join(""):'<span style="color:#64748b;font-size:12px">no takes yet</span>';
+}
+async function voPicked(){
+ const n=document.getElementById("pvo").value;
+ document.getElementById("vostate").textContent=n?("voiceover: "+n):"";
+}
+async function loadVOs(){
+ const r=await j("/compose_voiceovers","GET");
+ const sel=document.getElementById("pvo");
+ const vs=(r&&r.voiceovers)||[];
+ sel.innerHTML='<option value="">— pick saved voiceover —</option>'+vs.map(v=>'<option value="'+esc(v.name)+'">'+esc(v.name)+' ('+(v.bytes/1048576).toFixed(1)+' MB)</option>').join("");
+}
+document.getElementById("pvofile").addEventListener("change",async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f)return;
+ document.getElementById("vostate").textContent="uploading "+f.name+"…";
+ const rd=new FileReader();
+ rd.onload=async()=>{
+  const b64=String(rd.result).split(",")[1];
+  const r=await j("/compose_voiceover","POST",{audio_b64:b64,filename:f.name,mime:f.type||""});
+  if(r.error){document.getElementById("vostate").textContent="upload failed: "+JSON.stringify(r).slice(0,200);return}
+  document.getElementById("vostate").textContent="voiceover saved: "+r.name;
+  await loadVOs();
+  const sel=document.getElementById("pvo");
+  for(const o of sel.options)if(o.value===r.name){sel.value=r.name;break}
+  voPicked();
+ };
+ rd.readAsDataURL(f);
+});
+async function makeMix(){
+ const slug=document.getElementById("pmixproj").value;
+ if(!slug)return alert("pick a project first");
+ const takes=[...document.querySelectorAll(".mixin:checked")].map(c=>c.value);
+ if(!takes.length)return alert("select at least one take/layer");
+ const vo=document.getElementById("pvo").value||null;
+ const b={project:slug,takes:takes,voiceover:vo,duck:+document.getElementById("pduck").value||0.55};
+ document.getElementById("mixresult").innerHTML='<span style="color:#fbbf24">mixing on phone…</span>';
+ const r=await j("/compose_mix","POST",b);
+ if(r.error){document.getElementById("mixresult").innerHTML='<span style="color:#f87171">mix failed: '+esc(JSON.stringify(r).slice(0,300))+'</span>';return}
+ document.getElementById("mixresult").innerHTML='<div class=take><span class=nm>'+esc(r.name)+'</span> ('+(r.bytes/1048576).toFixed(1)+' MB)'+
+  '<div class=mt>'+(r.voiceover?'ducked under '+esc(r.voiceover)+' · ':'')+'music level '+esc(r.duck)+' · inputs '+r.inputs.length+'</div>'+
+  '<audio class=audio controls preload=none src="'+API+'/compose_audio?name='+encodeURIComponent(r.name)+'"></audio>'+
+  '<button class=play onclick="playTake(\\''+r.name+'\\')">▶ phone</button>'+
+  '<button class=play onclick="castTake(\\''+r.name+'\\')">📺 screen</button></div>';
+ loadTakes();
+}
+loadTakes();loadScreens();loadVOs();
 document.getElementById("dot").style.background="#34d399";
 </script>"""
 
@@ -864,9 +1626,15 @@ class H(BaseHTTPRequestHandler):
                 code, d = compose_list()
             elif base == "compose_screens":
                 code, d = compose_screens()
+            elif base == "compose_voiceovers":
+                os.makedirs(COMPOSE_VO, exist_ok=True)
+                vos = [{"name": n, "bytes": os.path.getsize(os.path.join(COMPOSE_VO, n))}
+                       for n in sorted(os.listdir(COMPOSE_VO), reverse=True)
+                       if _vo_name_ok(n) and os.path.isfile(os.path.join(COMPOSE_VO, n))][:30]
+                code, d = 200, {"voiceovers": vos}
             elif base == "compose_audio":
                 nm = (parse_qs(urlparse(self.path).query).get("name") or [""])[0]
-                if not re.fullmatch(r"[0-9a-f]{8}-\d+\.(wav|mp3|bin)", nm):
+                if not _audio_name_ok(nm):
                     code, d = 400, {"error": "bad name"}
                 else:
                     fp = os.path.join(COMPOSE_DIR, nm)
@@ -924,6 +1692,12 @@ class H(BaseHTTPRequestHandler):
             elif sub == "compose": code, d = compose_release(body)
             elif sub == "compose_play": code, d = compose_play(body)
             elif sub == "compose_cast": code, d = compose_cast(body)
+            elif sub == "compose_voice_brief": code, d = compose_voice_brief(body)
+            elif sub == "compose_style_note": code, d = compose_style_note(body)
+            elif sub == "compose_project": code, d = compose_project(body)
+            elif sub == "compose_mark": code, d = compose_mark(body)
+            elif sub == "compose_mix": code, d = compose_mix(body)
+            elif sub == "compose_voiceover": code, d = compose_voiceover(body)
             else: code, d = 404, {"error": "unknown api " + sub}
             self._send(code or 502, json.dumps(d))
         else:

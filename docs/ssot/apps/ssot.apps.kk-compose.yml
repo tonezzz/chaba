@@ -1,7 +1,7 @@
 title: KK Composer — AI music generation for KK's video projects
-subtitle: phoneapp /compose panel -> ACE-Step 1.5 REST API on kk-mac (MLX) -> takes saved on phone with provenance; copyright-safe pipeline per card OPS-2651
+subtitle: phoneapp /compose panel -> ACE-Step 1.5 REST API on kk-mac (MLX) -> project/take/versioned pipeline with provenance; copyright-safe per card OPS-2651
 icon: "🎼"
-status: live (v1 compose slice, 2026-12-23)
+status: live (v1 compose slice 2026-12-23; pipelines 1/2/4/5 code-complete 2026-12-25, pending phone deploy)
 card: kk-music-composer-ai-icon-on-chaba-phone-c7588b (OPS-2651)
 
 sections:
@@ -11,8 +11,8 @@ sections:
     items:
       - label: Surface
         text: "chaba-phone phoneapp PWA — /compose page (linked as 🎼 Compose on the /kanban button row) plus /api/compose* JSON endpoints. Source of truth now committed at scripts/host/chaba-phone/phoneapp.py (previously on-device only); deployed copy lives at ~/phoneapp.py on the phone under svc.sh supervision."
-      - label: Flow (v1)
-        text: "KK describes vibe/genre/mood (+ optional lyrics, BPM, key, duration, language) -> POST /api/compose -> phoneapp proxies POST /release_task to the ACE-Step API on kk-mac -> UI polls /api/compose_status -> on success phoneapp downloads /v1/audio into ~/compose/<task>-<i>.<ext>, appends ~/compose/provenance.jsonl (prompt, params, seed, dit/lm model, timestamp — the copyright guardrail record), streams the file back for in-browser playback, and /api/compose_play hands it to local mpv (routes to the paired BT speaker — the milestone-1 audio path). Per-take 📺 button -> /api/compose_cast -> input-bridge /pub {type:audio} to a chosen vcast screen (added 2026-12-23)."
+      - label: Flow (v1 + pipelines, 2026-12-25)
+        text: "① BRIEF: KK fills structured fields (genre/mood/instrumentation/reference vibe/BPM/key/lang/duration) or taps 🎤 voice brief (Whisper ASR -> vibe prompt); optional project name groups work into ~/compose/projects.json. ② INSPIRATION: reference artists/tracks -> POST /api/compose_style_note -> Gemini returns a descriptive style NOTE (tempo/key/instrumentation/harmony/mix + prompt_suffix) — never audio to copy; stored on the project and threaded into release provenance. ③ GENERATE: POST /api/compose -> /release_task on kk-mac -> poll compose_status -> take saved to ~/compose/ with provenance. ④ REFINE: per-take section marks (keep/too-busy/wrong-mood/idea/fix + timestamp range) via /api/compose_mark; 🔁 repaint section -> ACE-Step task_type=repaint (src_audio upload, repainting_start/end); + layer -> extra stem generation bucketed into project.layers; takes versioned per project. ⑤ PRODUCE: pick project takes/layers + optional uploaded voiceover -> POST /api/compose_mix -> on-phone ffmpeg amix + speechnorm VO + sidechaincompress duck (yt-voice-dub params) -> final-<slug>-vN.wav with provenance type=final_mix; playable on phone, castable to vcast screen via existing compose_cast."
       - label: Backend
         text: "ACE-Step 1.5 (Apache-2.0 — commercial-safe; MusicGen CC-BY-NC was excluded for exactly this reason) serving its built-in FastAPI: POST /release_task, POST /query_result, GET /v1/audio, GET /health, GET /v1/models, POST /format_input, POST /create_random_sample. MLX backend on KKs-Mac-Studio M4 Max (tier=unlimited) — 30s instrumental renders in seconds once warm; first request after boot pays ~2min model load."
       - label: Service
@@ -24,13 +24,27 @@ sections:
     layout: list
     items:
       - label: GET /compose
-        text: "Composer page — brief form (vibe prompt, lyrics, duration 30-300s, BPM, key, language), AI-enhance (use_format+cot) and deep-mode (thinking=LM audio codes) checkboxes, live progress poll, per-take audio player + phone-speaker play, recent-takes list with provenance metadata."
-      - label: "POST /api/compose {prompt,lyrics?,duration?,bpm?,key_scale?,time_signature?,vocal_language?,use_format?,thinking?,inference_steps?,batch_size?,audio_format?}"
-        text: "Submits a generation task; returns {task_id}. Server-side maps to ACE-Step params (audio_duration, ai_token)."
+        text: "Composer page (2026-12-25 UI): ① Brief card — project name, vibe prompt + 🎤 voice brief, genre/mood/instrumentation/reference-vibe fields, lyrics, duration/BPM/key/lang, AI-enhance + deep-mode checkboxes, Generate. ② Inspiration card — reference list -> style note + 'add note to prompt'. ③ Takes & refine — project-grouped takes with provenance metadata, section marks, repaint-section, +layer, play/cast per take. ④ Produce — project take picker, voiceover upload/select, duck slider, make-final-mix. Final mixes list + live progress poll."
+      - label: "POST /api/compose {prompt,lyrics?,duration?,bpm?,key_scale?,time_signature?,vocal_language?,use_format?,thinking?,inference_steps?,batch_size?,audio_format?, project?,project_name?,brief{},layer?,style_note?,repaint?}"
+        text: "Submits a generation task; returns {task_id}. Server-side maps to ACE-Step params (audio_duration, ai_token). project/brief create-or-merge a project in ~/compose/projects.json; layer=true buckets the result into project.layers; style_note is carried into provenance; repaint={name,start,end,note} switches to task_type=repaint with the take uploaded as src_audio (multipart)."
       - label: "GET /api/compose_status?task_id=<uuid>"
-        text: "Polls kk-mac /query_result; while running returns {done:false,progress,stage}; on success downloads audio to ~/compose/, writes provenance, returns {done:true,files,metas,seed,dit_model,lm_model}; status 2 -> {done:true,failed:true,error}."
+        text: "Polls kk-mac /query_result; while running returns {done:false,progress,stage}; on success downloads audio to ~/compose/, writes provenance (deduped by task_id+file), consumes the pending record to bucket the take into its project, returns {done:true,files,metas,seed,dit_model,lm_model,project}; status 2 -> {done:true,failed:true,error}."
       - label: "GET /api/compose_list"
-        text: "Recent takes (filename+bytes) + last 40 provenance records for the takes list UI."
+        text: "{takes, finals, projects(summary per slug), project_detail(full project dicts incl. brief/style_note/takes/layers/marks/produced), provenance_tail} — the UI's single data source for cards ③④."
+      - label: "POST /api/compose_voice_brief {audio_b64,filename}"
+        text: "Pipeline-1 voice brief: Whisper ASR -> {text} appended into the vibe prompt field (no board post, unlike /api/voice)."
+      - label: "POST /api/compose_style_note {brief,text,references[],project}"
+        text: "Pipeline-2 inspiration: Gemini -> structured style note {tempo_feel,key_feel,instrumentation,harmonic_feel,mood_arc,mix_notes,reference_descriptors,prompt_suffix}; deterministic fallback template if no key/LLM error; stored on project when slug given."
+      - label: "POST /api/compose_project {slug?,name,brief,style_note?,style_note_text?}"
+        text: "Create/update a project record (brief merge, style-note attach)."
+      - label: "POST /api/compose_mark {project,take,start,end?,label,note?}"
+        text: "Pipeline-4 section mark: label in keep|too-busy|wrong-mood|idea|fix, optional end, free-text note — appended to projects.json marks[take]."
+      - label: "POST /api/compose_voiceover {audio_b64,filename,mime}"
+        text: "Stores a voiceover take as ~/compose/voiceovers/vo-<ts>-<hex>.<ext> (<=60MB)."
+      - label: "GET /api/compose_voiceovers"
+        text: "Lists saved voiceover takes for the produce picker."
+      - label: "POST /api/compose_mix {project,takes?,voiceover?,duck?}"
+        text: "Pipeline-5 produce: on-phone ffmpeg — amix selected takes/layers (or all project audio), volume=duck, speechnorm VO + asplit -> sidechaincompress keyed on VO -> amix -> ~/compose/final-<slug>-vN.wav + provenance type=final_mix. pad_to=longest input via apad=whole_dur (sidechaincompress stops at key EOF). duck clamped 0.1-1.0, default 0.55."
       - label: "GET /api/compose_screens"
         text: "Lists online vcast screens for the picker — proxies input-bridge GET /displays via the tony-dell edge, filters to connected + non-stale + non-silent-socket screens (added 2026-12-23)."
       - label: "POST /api/compose_cast {name, screen}"
@@ -46,15 +60,15 @@ sections:
       - label: Generator license
         text: "ACE-Step 1.5 weights are Apache-2.0 — cleared for KK's commercial video background use. MusicGen (CC-BY-NC) is excluded; Lyria API terms were never cleared; Stable Audio unchecked. Do not add generators without a per-model license check."
       - label: Inspiration rule
-        text: "YouTube/artist references inform STYLE NOTES only (tempo, instrumentation, harmonic feel) — never audio copying, never training/transcribing copyrighted tracks. The prompt field says 'inspiration only, never a copy'."
+        text: "YouTube/artist references inform STYLE NOTES only (tempo, instrumentation, harmonic feel) — never audio copying, never training/transcribing copyrighted tracks. The style-note agent's prompt enforces 'descriptive style notes ONLY — never suggest copying melodies, lyrics, or audio'; reference_descriptors are stored as provenance on the project."
       - label: Provenance
-        text: "Every completed take appends ~/compose/provenance.jsonl on the phone AND the ACE-Step result carries prompt/lyrics/metas/seed/dit_model/lm_model/create_time. Keep this record per project for dispute defense."
+        text: "Every completed take appends ~/compose/provenance.jsonl on the phone AND the ACE-Step result carries prompt/lyrics/metas/seed/dit_model/lm_model/create_time; projects.json adds per-project brief/style_note/marks/produced; final mixes log type=final_mix with inputs+voiceover+duck. Keep this record per project for dispute defense."
   - title: Known limits / next phases
     icon: "🗺️"
     layout: list
     items:
       - label: v1 scope
-        text: "Compose + preview on phone + send-to-vcast-screen (added 2026-12-23: screen picker + per-take 📺 button -> input-bridge /pub audio msg; verified delivered to screen-6 with consumer-side state=audio). NOT yet: publish finished take to Navidrome/gdrive (produce phase), refine-loop section marks, voice brief capture (ASR exists — /api/voice — could feed the prompt later), multi-take batch UI, Living-room-TV-as-vcast-screen pairing (screens 6/7 are headless vcast-real on idc02 today — pair the TV's browser via /apps/vcast/pair when KK wants theater preview)."
+        text: "Compose + preview on phone + send-to-vcast-screen (added 2026-12-23: screen picker + per-take 📺 button -> input-bridge /pub audio msg; verified delivered to screen-6 with consumer-side state=audio). Pipelines 1/2/4/5 code-complete 2026-12-25 in scripts/host/chaba-phone/phoneapp.py (see docs/ssot/jobs/ops/2026-12-25-kk-compose-pipelines-spec-gap.yml) — PENDING phone deploy + live E2E verify. Still NOT: publish final mix to Navidrome/gdrive (produce export), music-bed looping under longer VO, multi-take batch UI, Living-room-TV-as-vcast-screen pairing (screens 6/7 are headless vcast-real on idc02 today — pair the TV's browser via /apps/vcast/pair when KK wants theater preview)."
       - label: Ops notes
         text: "kk-mac is KK's personal Mac and a bounded devnest LLM lane — the API holds ~9GB of models resident; keep an eye on memory pressure vs the lane's 60%/50% guards. Job store is in-memory: tasks die on service restart (fine for interactive use). mp3 export needs ffmpeg on kk-mac (absent) — wav is the default and works everywhere; convert later on tony-dell if needed."
       - label: Failure modes seen

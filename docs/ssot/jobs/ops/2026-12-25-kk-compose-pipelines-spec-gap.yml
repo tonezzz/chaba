@@ -1,0 +1,75 @@
+title: KK Composer pipelines 1/2/4/5 — brief, style-note, refine loop, produce mix (spec-gap remainder)
+date: 2026-12-25
+domain: ops
+card: kk-music-composer-ai-icon-on-chaba-phone-c7588b-spec-gap
+parent_card: kk-music-composer-ai-icon-on-chaba-phone-c7588b (OPS-2651)
+status: code-complete-pending-deploy
+
+summary: >-
+  Delivered the four uncovered spec items on the chaba-phone /compose
+  surface, all inside scripts/host/chaba-phone/phoneapp.py (backend) +
+  COMPOSE_HTML (UI). Prior merged work (compose slice, vcast send-to-
+  screen) untouched. NOT deployed to the phone in this dispatch —
+  worktree-only per dispatch rails; deploy path documented below.
+
+spec_coverage:
+  - item: "Pipeline 1 BRIEF — structured brief collection (genre/BPM/key/instrumentation/mood/length/reference)"
+    status: done
+    note: "compose_project store (~/compose/projects.json) holds brief dict per project slug; brief fields collected in UI card 1 (genre/mood/instrumentation/reference vibe/BPM/key/lang/duration) and auto-attached to every release via _compose_pending_info; voice brief via POST /api/compose_voice_brief -> existing Whisper ASR fills the vibe prompt."
+  - item: "Pipeline 2 INSPIRATION SEARCH — style-note agent, provenance, never copy"
+    status: done
+    note: "POST /api/compose_style_note sends brief+reference descriptions to Gemini (gemini-3.1-flash-lite) with a strict JSON contract + 'descriptive style notes ONLY, never copy' rule; deterministic fallback template when no key/LLM fails. Note stored on project (style_note/style_note_text) and threaded into release provenance via pending record."
+  - item: "Pipeline 4 REFINE LOOP — section marks, regenerate/layer, take versioning"
+    status: done
+    note: "POST /api/compose_mark stores timestamped verdicts (keep/too-busy/wrong-mood/idea/fix + note) per take in projects.json; repaint = compose_release repaint dict -> ACE-Step task_type=repaint via _kkapi_multipart src_audio upload with repainting_start/end inherited from take provenance metas; layer=true flag routes completed takes into project.layers; takes/layers bucketed per project in compose_status; UI card 3 renders projects with per-take mark/repaint/layer controls."
+  - item: "Pipeline 5 PRODUCE — final mix, duck under voiceover, export, push preview to speaker"
+    status: done
+    note: "POST /api/compose_voiceover stores VO takes (~/compose/voiceovers/vo-*); POST /api/compose_mix runs on-phone ffmpeg: amix music layers -> volume=duck -> speechnorm VO -> asplit -> sidechaincompress (yt-voice-dub threshold/ratio/attack/release) -> amix -> final-<slug>-vN.wav in ~/compose with provenance type=final_mix; finals playable/castable via existing compose_audio/compose_play/compose_cast (final-* matches the take name regex); GET /api/compose_list now returns takes+finals+project summaries. NOTE: loudnorm deliberately NOT used (192kHz lookahead truncates short inputs, far too slow on phone) — speechnorm/dynaudnorm instead; apad=whole_dur pads both branches because sidechaincompress stops when its key input ends."
+
+backend:
+  new_endpoints:
+    - "POST /api/compose_voice_brief {audio_b64,filename} -> {text} (Whisper ASR, no card/inbox post)"
+    - "POST /api/compose_style_note {brief,text,references[],project} -> {note}"
+    - "POST /api/compose_project {slug?,name,brief,style_note?,style_note_text?} -> {ok,project,name}"
+    - "POST /api/compose_mark {project,take,start,end?,label,note?} -> {ok,mark,count}"
+    - "POST /api/compose_mix {project,takes?,voiceover?,duck?} -> {ok,name,bytes,inputs,voiceover,duck}"
+    - "POST /api/compose_voiceover {audio_b64,filename,mime} -> {ok,name,bytes}"
+    - "GET /api/compose_voiceovers -> {voiceovers[]}"
+  extended:
+    - "POST /api/compose — new optional fields: project, project_name, brief{}, layer, style_note, repaint{name,start,end,note} (repaint switches to multipart /release_task task_type=repaint with src_audio=take file)"
+    - "GET /api/compose_status — consumes ~/compose/pending/<task>.json written at release time; on success buckets file into project.takes|layers, merges style_note, appends provenance (deduped by task_id+file); on failure clears pending"
+    - "GET /api/compose_list — now returns {takes, finals, projects(summary), project_detail, provenance_tail}"
+    - "GET /api/compose_audio — finals (final-*-vN.wav) pass the same name regex as takes"
+  new_state:
+    - "~/compose/projects.json — {slug: {name,created,brief{},style_note,style_note_text,takes[],layers[],marks{take:[{start,end,label,note,ts}]},produced[]}}"
+    - "~/compose/pending/<task_id>.json — release-time bookkeeping consumed once by compose_status"
+    - "~/compose/voiceovers/vo-<ts>-<hex>.<ext> — uploaded VO takes"
+    - "~/compose/final-<slug>-vN.wav — produced mixes"
+
+decisions:
+  - "Project store = single JSON file (projects.json) with atomic tmp+replace writes — phoneapp is single-threaded http.server, no locking needed; keeps provenance.jsonl append-only as the audit trail."
+  - "Repaint reuses ACE-Step task_type=repaint with the take file uploaded as src_audio multipart — no new backend; repainting_start/end + bpm/keyscale/timesignature inherited from the take's provenance metas when present."
+  - "Mix runs ffmpeg ON the phone (Termux ffmpeg already installed for other phoneapp features) — no server round-trip; 600s timeout, pcm_s16le wav output."
+  - "VO level = speechnorm (speech-tuned, fast); music-only path = dynaudnorm; sidechain key params copied from scripts/ops/yt-vtt-dub.py (threshold=0.015:ratio=12:attack=15:release=500:makeup=1)."
+
+verification:
+  - "python3 -m py_compile phoneapp.py OK; COMPOSE_HTML script block passes node --check"
+  - "Unit tests (HTTPServer stubbed, temp COMPOSE_DIR): project create/brief merge, style-note fallback note, mark add + bad-label 400, name validators (take/final/vo/slug), compose_mix no-VO=3.0s, VO-shorter-than-music=3.0s (bed survives — apad fix), VO-longer=5.0s, project.produced + finals listing + provenance final_mix records"
+  - "ffmpeg filter graph exercised end-to-end on real wavs (not just string-checked): sidechaincompress key-EOF truncation reproduced and fixed via apad=whole_dur"
+  - "NOT verified: live ACE-Step repaint multipart round-trip, live Gemini style note, on-phone ffmpeg run, UI in a real browser — all pending deploy"
+
+deploy_runbook:
+  - "scp phoneapp.py via idc03 jump (ssh -i id_ed25519_phone -p 8022) -> ~/phoneapp.py.new -> sh ~/phoneapp-compose-update.sh (existing update script from 2026-12-23 job)"
+  - "restart: pkill -f '^python3 .*phoneapp.py' (svc.sh respawns ~5s)"
+  - "then verify: GET :8000/compose 200, POST /api/compose_project round-trip, POST /api/compose_mix on a real take, style-note with Gemini key present"
+
+caveats:
+  - "Take name regex accepts task_id[:8] hex (upper or lower) + final-<slug>-vN — names are server-generated; user input is slug-validated separately."
+  - "Repaint requires turbo-supported task_type — ACE-Step turbo supports text2music/repaint/cover; lego/extract/complete need the base model and are not exposed."
+  - "If VO is longer than the music bed the tail is VO-only (music does not loop) — acceptable v1; aloop looping is a possible follow-up."
+  - "Publish-to-Navidrome/gdrive export is still NOT implemented — final-*.wav lives on the phone and is playable/castable; that is the remaining produce gap if the card demands it."
+
+lessons:
+  - "ffmpeg loudnorm single-pass is unusable on the phone: 192kHz lookahead made a 30s file take minutes — speechnorm/dynaudnorm are the fast equivalents for VO/music beds."
+  - "sidechaincompress terminates output when its KEY (sidechain) input hits EOF — pad both branches with apad=whole_dur=<max input dur> or the music bed gets cut at VO end."
+  - "phoneapp.py runs serve_forever() at import — unit tests must stub http.server.HTTPServer before importlib exec_module, and COMPOSE_* paths must be monkeypatched to a tempdir."
