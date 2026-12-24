@@ -1,7 +1,7 @@
 id: restart-cadence-evidence-2026-12
 title: Restart cadence from evidence — mddb memory ceilings + job timeout caps (2026-12-22)
 column: backlog
-updated: 2026-12-23 08:58
+updated: 2026-12-24 22:16
 brief: 'Measured restart cadences instead of guessing. mddb-ops sits ABOVE MemoryHigh ~12h after its daily restart
   and wedged at ~16:10 on 2026-12-22 (guarded restart fixed it in <60s); leader and cms have both hit their MemoryHigh
   peaks since boot. Job kills are start-timeouts (TimeoutStartSec), not RuntimeMaxSec: many jobs run right at their
@@ -188,4 +188,9 @@ comms:
     starts now, review 2026-12-30 against the mddb-memory-sampler series. Success: 0 /health failures, <=4 restarts/day,
     max memory.current < MemoryHigh; fail -> revert to 24h and optimize the ops write path. Verified on-host: OnCalendar
     04,10,16,22:30, ops-health-report 5min, cam-frame-refr'
+- at: 2026-12-24 22:16
+  from: devin
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
+    backfill (strict-flip)'
 spec_verified: '2026-12-22'
+ansible: 'na: predates OPS-3150 gate — triaged on next touch'
