@@ -1,7 +1,7 @@
 id: ada-voice-notify-durability-across-gemin-c9a48b-spec-gap
 title: 'ada-voice-notify-durability-across-gemin-c9a48b: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-25 01:54
+updated: 2026-12-25 01:55
 brief: 'Auto-carded by merge-sweep: dispatch 20261224-155353-four-items-all-in-ada-voice-pw covered only part of
   ada-voice-notify-durability-across-gemin-c9a48b''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -343,9 +343,29 @@ comms:
     at 01:20 today), but ada services last restarted 2026-12-24 15:52 — BEFORE the fix was committed (16:01). So
     the fix is on disk but NOT live. tool-lint clean here; pytest running. The deploy script run itself is dispatch-guard
     blocked in-session (promotion needs operator) — will raise a board request for the restart step.'
+- at: 2026-12-25 01:55
+  from: devin
+  text: 'raised request deploy-remainder-is-dispatch-guard-block-3c87f5: Deploy remainder is dispatch-guard-blocked
+    by design (promotion needs the operator). Verified state: notify-durability f'
 ref: OPS-3226
 spec_verified: '2026-12-24'
 ansible: 'na: ada-voice repo deploy script; no fleet Ansible playbook exists'
 claim:
   since: 2026-12-25 01:49
   session: 20261225-015022-remainder-of-ada-voice-notify-
+requests:
+- id: deploy-remainder-is-dispatch-guard-block-3c87f5
+  ask: 'Deploy remainder is dispatch-guard-blocked by design (promotion needs the operator). Verified state: notify-durability
+    fix acfcf6a is merged on origin/main and already ff-merged into the idc03 ada-voice checkout (01:20 today),
+    but ada services last restarted 2026-12-24 15:52 — before the fix was committed (16:01) — so prod still runs
+    pre-fix code. Gates verified green in the dispatch worktree on origin/main (tool-lint clean, pytest running).
+    How should the prod deploy run?'
+  status: open
+  at: 2026-12-25 01:55
+  from: devin
+  options:
+  - Operator runs the deploy script on idc03 now (one command, gates+drain+restart built in)
+  - Add deploy:{target:ada-voice-prod} to the parent card YAML on idc03 so deploy-preflight raises its approval
+    gate
+  - Hold deploy — leave ada services on current code
+  suggested: Operator runs the deploy script on idc03 now (one command, gates+drain+restart built in)
