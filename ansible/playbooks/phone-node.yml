@@ -26,6 +26,11 @@
 #   app-restart       gated: pkill the phoneapp.py python process over
 #                      ssh — svc.sh respawns it (~30s), then poll :8000.
 #                      Use after deploying a new phoneapp.py.
+#   deploy-app        gated: copy the canonical
+#                      scripts/host/chaba-phone/phoneapp.py from the
+#                      idc03 chaba checkout to the phone (timestamped
+#                      .bak kept on-device), sha256-verify, then run the
+#                      app-restart sequence and poll :8000.
 #
 # Apply gate (thaw/watchdog-restart/app-restart):
 #   -e phone_apply=true -e card_id=<CARD> --limit idc03
@@ -51,6 +56,12 @@
     phone_watchdog_bin: "{{ lookup('env', 'HOME') }}/.local/bin/phone-watchdog.sh"
     phone_watchdog_log: "{{ lookup('env', 'HOME') }}/.local/state/phone-watchdog.log"
     phone_ssh_opts: "-o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new"
+    # Canonical phoneapp.py — prefer the served (writer) checkout on
+    # idc03, fall back to the exec checkout. Both are kept current by
+    # repo-sync timers.
+    phoneapp_src_candidates:
+      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba-tony-dell/scripts/host/chaba-phone/phoneapp.py"
+      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba/scripts/host/chaba-phone/phoneapp.py"
 
   tasks:
     # ---------- shared probes (read-only, run for every verb) ----------
@@ -123,9 +134,16 @@
       changed_when: true
       when: phone_action == 'thaw'
 
-    - name: Show thaw result
+    - name: Show thaw result (watchdog logs to file, not stdout)
+      ansible.builtin.command: tail -n 10 {{ phone_watchdog_log }}
+      register: phone_thaw_log
+      changed_when: false
+      failed_when: false
+      when: phone_action == 'thaw'
+
+    - name: Show thaw log tail
       ansible.builtin.debug:
-        var: phone_thaw.stdout_lines
+        var: phone_thaw_log.stdout_lines
       when: phone_action == 'thaw'
 
     - name: Restart phone-watchdog daemon
@@ -143,6 +161,42 @@
       until: phone_wd_post.stdout == 'active'
       when: phone_action == 'watchdog-restart'
 
+    - name: Resolve canonical phoneapp.py source on idc03
+      ansible.builtin.shell: >-
+        for f in {{ phoneapp_src_candidates | join(' ') }}; do
+        [ -f "$f" ] && { echo "$f"; exit 0; }; done; exit 1
+      register: phoneapp_src
+      changed_when: false
+      when: phone_action == 'deploy-app'
+
+    - name: Backup on-device phoneapp.py (timestamped)
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        "cp ~/phoneapp.py ~/phoneapp.py.bak-$(date +%Y%m%d-%H%M%S) 2>/dev/null || true"
+      changed_when: false
+      when: phone_action == 'deploy-app'
+
+    - name: Deploy phoneapp.py to the phone
+      ansible.builtin.command: >-
+        timeout 30 scp -i {{ phone_ssh_key }} -P {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} {{ phoneapp_src.stdout }}
+        tony@{{ phone_tailnet_ip }}:phoneapp.py
+      changed_when: true
+      when: phone_action == 'deploy-app'
+
+    - name: Verify deployed phoneapp.py sha256 matches source
+      ansible.builtin.shell: >-
+        src=$(sha256sum {{ phoneapp_src.stdout }} | cut -d' ' -f1);
+        dst=$(timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'sha256sum ~/phoneapp.py' | cut -d' ' -f1);
+        [ "$src" = "$dst" ] && { echo "sha256 match: $src"; exit 0; };
+        echo "MISMATCH src=$src dst=$dst" >&2; exit 1
+      register: phoneapp_sha
+      changed_when: false
+      when: phone_action == 'deploy-app'
+
     - name: Restart phoneapp.py on the phone (svc.sh respawns)
       ansible.builtin.command: >-
         timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
@@ -150,7 +204,7 @@
         "pkill -f 'python3 .*phoneapp.py' || true"
       register: phone_app_kill
       changed_when: true
-      when: phone_action == 'app-restart'
+      when: phone_action in ['app-restart', 'deploy-app']
 
     - name: Wait for phoneapp to respawn and answer
       ansible.builtin.command: >-
@@ -160,9 +214,9 @@
       retries: 12
       delay: 5
       until: phone_app_post.rc == 0
-      when: phone_action == 'app-restart'
+      when: phone_action in ['app-restart', 'deploy-app']
 
     - name: Reject unknown phone_action
       ansible.builtin.fail:
-        msg: "unknown phone_action={{ phone_action }} (status|thaw|watchdog-restart|app-restart)"
-      when: phone_action not in ['status', 'thaw', 'watchdog-restart', 'app-restart']
+        msg: "unknown phone_action={{ phone_action }} (status|thaw|watchdog-restart|app-restart|deploy-app)"
+      when: phone_action not in ['status', 'thaw', 'watchdog-restart', 'app-restart', 'deploy-app']
