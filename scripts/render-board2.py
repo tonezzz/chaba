@@ -1658,9 +1658,12 @@ async function fetchDeltaCards() {
 
 async function load() {
   let j = null, slim = true;
+  // function-scoped: the render path below references it for paintFresh()
+  // (block-scoping it inside the first try threw ReferenceError at the
+  // gen line and took the whole board down — 2026-12-24 regression)
+  let changed = null;
   try {
     const needFull = !cardMap || (Date.now() - lastFullSync) > FULL_RESYNC_MS;
-    let changed = null;
     if (needFull) {
       const cards = await fetchSlimCards();
       cardMap = {};
