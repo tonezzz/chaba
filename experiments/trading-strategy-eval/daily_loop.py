@@ -122,6 +122,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -1916,7 +1917,20 @@ def _trendlines_photo(regime: dict, data_dir: Path, day: str,
         png = tcr.render_card(
             "trendlines", variables, fmt="portrait",
             out=out_dir / f"trendlines-{day}.png")
-        return str(png)
+        # The telegram sink + devnest relay both run on idc03 — the
+        # photo_path must be readable THERE, so push the PNG over ssh
+        # and hand the sink the remote path. ssh failure -> no photo
+        # (text card still delivers).
+        remote = f"set-eval/tg-cards/trendlines-{day}.png"
+        r = subprocess.run(
+            ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes",
+             "idc03", f"mkdir -p set-eval/tg-cards && cat > {remote}"],
+            input=Path(png).read_bytes(), capture_output=True, timeout=30)
+        if r.returncode != 0:
+            print(f"[daily-loop] photo push to idc03 failed: "
+                  f"{r.stderr.decode()[:200]}", file=sys.stderr)
+            return None
+        return f"/home/tony/{remote}"
     except Exception as e:  # noqa: BLE001
         print(f"[daily-loop] trendlines photo failed: {e}",
               file=sys.stderr)
