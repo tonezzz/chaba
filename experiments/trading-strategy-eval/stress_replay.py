@@ -46,6 +46,16 @@ Usage:
 
     # score_wave1.py imports stress_section() to fill the required
     # scorecard ``stress_episodes`` block per strategy.
+
+    # OPS-2712 phase-3 oracle bound: emit the per-episode breakdown
+    # artifact for a meta-policy NAV tape and self-check the contract
+    python3 stress_replay.py oracle-bound --data <lab-data> \
+        --tape oracle=path/to/meta-policy-nav.csv \
+        --out meta-policy-oracle-stress-2026-12-25.json
+
+    # validate any artifact's per-episode breakdown against the contract
+    python3 stress_replay.py check-oracle-bound \
+        --artifact meta-policy-oracle-stress-2026-12-25.json
 """
 import argparse
 import json
@@ -65,6 +75,9 @@ PANEL_SUBDIR = "set_pit_stocks"
 
 SCHEMA_VERSION = "stress-episode-catalog/v1"
 REPORT_SCHEMA = "stress-episode-replay/v1"
+ORACLE_BOUND_SCHEMA = "meta-policy-oracle-stress/v1"
+ORACLE_BOUND_REF = ("OPS-2712 phase 3 oracle bound "
+                    "(trading-meta-policy-chess-layer)")
 
 # Benchmark id -> (csv filename, price column). spx prefers the longer
 # us_spx history (2010->) over spx.csv (2014->); both are S&P 500.
@@ -299,6 +312,15 @@ def build_catalog(data_dir: Path) -> dict:
                     "stress_replay.py and report episodes{} for every "
                     "catalog id — net_ret_pct, maxdd_pct, turnover, "
                     "regime_flips (whipsaw), bench_corr per episode",
+            "artifact": "meta-policy-oracle-stress/v1 — emit with "
+                        "`stress_replay.py oracle-bound --tape "
+                        "<policy>=<nav.csv>`; the breakdown lives at "
+                        "policies.<name>.episodes{<catalog-id>: metrics}",
+            "enforcement": "`stress_replay.py check-oracle-bound "
+                           "--artifact <path>` verifies every catalog id "
+                           "is present and that ok episodes carry "
+                           "non-null regime_flips — the meta-policy tape "
+                           "MUST have a regime-label column",
         },
         "benchmark_files": {k: v[0] for k, v in BENCH_FILES.items()},
         "episodes": [],
@@ -616,6 +638,229 @@ def stress_section(tape_path, catalog_path=DEFAULT_CATALOG,
 
 
 # ---------------------------------------------------------------------------
+# OPS-2712 phase-3 oracle-bound contract — per-episode breakdown is
+# REQUIRED, not optional. ``oracle-bound`` emits the canonical artifact
+# (meta-policy-oracle-stress/v1); ``check-oracle-bound`` validates any
+# artifact's breakdown against the catalog so the phase-3 implementer
+# cannot ship an oracle bound that silently drops episodes or a tape
+# without a regime-label column (whipsaw would be uncountable).
+# ---------------------------------------------------------------------------
+
+def _is_num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) \
+        and np.isfinite(v)
+
+
+def _norm_episode_map(obj):
+    """{ep_id: metrics} or [{episode_id|id: ..., ...}] -> {ep_id: entry}."""
+    if isinstance(obj, dict):
+        return obj
+    if isinstance(obj, list):
+        out = {}
+        for e in obj:
+            if isinstance(e, dict):
+                k = e.get("episode_id") or e.get("id")
+                if k is not None:
+                    out[str(k)] = e
+        return out or None
+    return None
+
+
+def find_episode_maps(obj, catalog_ids, path="$"):
+    """Recursively locate dicts keyed by catalog episode ids whose
+    values look like replay metrics (carry status/net_ret_pct/maxdd_pct).
+    Returns [(json_path, episode_map)]."""
+    found = []
+    if isinstance(obj, dict):
+        vals = list(obj.values())
+        if (set(obj.keys()) & catalog_ids
+                and vals and all(isinstance(v, dict) for v in vals)
+                and any("status" in v or "net_ret_pct" in v
+                        or "maxdd_pct" in v for v in vals)):
+            m = _norm_episode_map(obj)
+            if m:
+                found.append((path, m))
+        for k, v in obj.items():
+            found.extend(find_episode_maps(v, catalog_ids,
+                                           f"{path}.{k}"))
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            found.extend(find_episode_maps(v, catalog_ids,
+                                           f"{path}[{i}]"))
+    return found
+
+
+def check_episode_map(ep_map: dict, catalog: dict):
+    """Contract check for ONE per-episode breakdown.
+
+    Violations (fail): a catalog episode id missing entirely; an ok
+    episode lacking numeric net_ret_pct/maxdd_pct; regime_flips null on
+    an ok episode (the meta-policy tape MUST carry a regime-label
+    column so classifier whipsaw is countable); unexpected status.
+    Warnings (pass): no-coverage/partial episodes, null turnover or
+    bench_corr pearson (honest nulls, not missing keys).
+    """
+    violations, warnings = [], []
+    for ep in catalog["episodes"]:
+        cid = ep["id"]
+        entry = ep_map.get(cid)
+        if entry is None:
+            violations.append(
+                f"missing per-episode breakdown for '{cid}'")
+            continue
+        if not isinstance(entry, dict):
+            violations.append(f"'{cid}': episode entry is not an object")
+            continue
+        status = entry.get("status")
+        if status == "ok":
+            for k in ("net_ret_pct", "maxdd_pct"):
+                if not _is_num(entry.get(k)):
+                    violations.append(
+                        f"'{cid}': missing/non-numeric {k}")
+            if entry.get("regime_flips") is None:
+                violations.append(
+                    f"'{cid}': regime_flips is null — the meta-policy "
+                    "tape must carry a regime-label column so "
+                    "classifier whipsaw is countable")
+            if "turnover_pct" not in entry:
+                violations.append(f"'{cid}': missing turnover_pct key")
+            elif entry.get("turnover_pct") is None:
+                warnings.append(
+                    f"'{cid}': turnover unavailable (tape has no "
+                    "turnover column)")
+            bc = entry.get("bench_corr")
+            if not isinstance(bc, dict):
+                violations.append(f"'{cid}': missing bench_corr object")
+            elif bc.get("pearson") is None:
+                warnings.append(
+                    f"'{cid}': bench_corr pearson null "
+                    f"({bc.get('note', 'no note')})")
+        elif status == "no-coverage":
+            warnings.append(
+                f"'{cid}': no-coverage — tape does not span the "
+                "episode window")
+        elif status == "partial":
+            warnings.append(f"'{cid}': partial coverage")
+        else:
+            violations.append(
+                f"'{cid}': unexpected status {status!r}")
+    return violations, warnings
+
+
+def check_oracle_bound_artifact(artifact: dict, catalog: dict) -> dict:
+    """Validate an artifact's per-episode breakdown(ies) against the
+    OPS-2712 phase-3 contract. Locates every episode-id-keyed map in
+    the artifact (policies.<name>.episodes, top-level episodes,
+    stress_episodes.episodes, tapes.<name>.episodes, ...) and checks
+    each. ok = at least one map found AND zero violations."""
+    cat_ids = {e["id"] for e in catalog["episodes"]}
+    maps = find_episode_maps(artifact, cat_ids)
+    results, violations, warnings = [], [], []
+    for path, ep_map in maps:
+        v, w = check_episode_map(ep_map, catalog)
+        results.append({"path": path, "episodes": len(ep_map),
+                        "violations": v, "warnings": w})
+        violations += [f"{path}: {x}" for x in v]
+        warnings += [f"{path}: {x}" for x in w]
+    if not maps:
+        violations.append(
+            "no per-episode breakdown found — expected a dict keyed "
+            "by catalog episode ids (e.g. policies.<name>.episodes)")
+    return {"ok": not violations,
+            "contract_ref": ORACLE_BOUND_REF,
+            "catalog_episodes": sorted(cat_ids),
+            "maps_checked": len(maps),
+            "maps": results,
+            "violations": violations,
+            "warnings": warnings}
+
+
+def oracle_bound_report(tapes: dict, catalog: dict,
+                        data_dir) -> dict:
+    """Emit the canonical OPS-2712 phase-3 artifact: per-policy
+    per-episode breakdown + embedded contract_check."""
+    catalog = dict(catalog)
+    catalog["_data_dir"] = str(data_dir)
+    bench_cache = {}
+    policies = {}
+    for name, path in tapes.items():
+        try:
+            tape = load_tape(Path(path))
+        except Exception as e:
+            policies[name] = {"tape": str(path), "status": "tape-error",
+                              "note": str(e), "episodes": {}}
+            continue
+        policies[name] = {
+            "tape": str(path),
+            "n_rows": int(len(tape)),
+            "span": [str(tape["date"].iloc[0].date()),
+                     str(tape["date"].iloc[-1].date())],
+            "episodes": replay_tape(tape, catalog, bench_cache),
+        }
+    artifact = {
+        "schema_version": ORACLE_BOUND_SCHEMA,
+        "contract_ref": ORACLE_BOUND_REF,
+        "catalog": f"{catalog['schema_version']} "
+                   f"({catalog['catalog_id']})",
+        "catalog_frozen_at": catalog.get("frozen_at"),
+        "generated_at": datetime.now(timezone.utc).isoformat(
+            timespec="seconds"),
+        "method": {
+            "breakdown": "per-episode metrics identical to the "
+                         "stress-episode-replay/v1 harness: net_ret_pct, "
+                         "maxdd_pct, turnover_pct, regime_flips "
+                         "(whipsaw — requires a regime-label column on "
+                         "the tape), bench_corr vs primary benchmark",
+            "contract": "every catalog episode id must appear under "
+                        "policies.<name>.episodes; check-oracle-bound "
+                        "enforces it",
+        },
+        "policies": policies,
+    }
+    artifact["contract_check"] = check_oracle_bound_artifact(
+        {"policies": {n: {"episodes": p.get("episodes", {})}
+                      for n, p in policies.items()}}, catalog)
+    return artifact
+
+
+def _oracle_bound_md(artifact: dict, md_path: Path):
+    lines = [
+        f"# Meta-policy oracle-bound stress breakdown — "
+        f"{artifact['generated_at'][:10]}",
+        "",
+        f"Schema `{artifact['schema_version']}`, contract "
+        f"`{artifact['contract_ref']}`. Catalog "
+        f"`{artifact['catalog']}` (frozen "
+        f"{artifact.get('catalog_frozen_at')}).",
+        "",
+        f"Contract check: **{'PASS' if artifact['contract_check']['ok'] else 'FAIL'}**"
+        f" — {len(artifact['contract_check']['violations'])} "
+        f"violation(s), {len(artifact['contract_check']['warnings'])} "
+        "warning(s).",
+        "",
+    ]
+    for v in artifact["contract_check"]["violations"]:
+        lines.append(f"- VIOLATION: {v}")
+    for w in artifact["contract_check"]["warnings"][:20]:
+        lines.append(f"- warning: {w}")
+    lines.append("")
+    for name, p in artifact["policies"].items():
+        lines += [f"## {name}", "",
+                  "| episode | status | net% | maxDD% | turnover% | "
+                  "regime flips | bench corr |",
+                  "|---|---|---|---|---|---|---|"]
+        for eid, m in (p.get("episodes") or {}).items():
+            bc = m.get("bench_corr") or {}
+            lines.append(
+                f"| {eid} | {m.get('status')} | {m.get('net_ret_pct')} "
+                f"| {m.get('maxdd_pct')} | {m.get('turnover_pct')} | "
+                f"{m.get('regime_flips')} | {bc.get('pearson')} "
+                f"(n={bc.get('n')}) |")
+        lines.append("")
+    md_path.write_text("\n".join(lines))
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
@@ -669,6 +914,29 @@ def main() -> int:
     rp.add_argument("--out", required=True)
     rp.add_argument("--md", action="store_true",
                     help="also write stress-replay.md next to --out")
+    ob = sub.add_parser(
+        "oracle-bound",
+        help="emit the OPS-2712 phase-3 per-episode breakdown artifact "
+             "(meta-policy-oracle-stress/v1) for meta-policy tape(s) "
+             "and self-check the contract")
+    ob.add_argument("--data", default=str(DEFAULT_DATA))
+    ob.add_argument("--catalog", default=str(DEFAULT_CATALOG))
+    ob.add_argument("--tape", action="append", default=[],
+                    metavar="NAME=PATH",
+                    help="meta-policy NAV tape CSV (repeatable; "
+                         "NAME is the policy/sleeve label)")
+    ob.add_argument("--tape-map", default=None,
+                    help="JSON file {name: path} of tapes")
+    ob.add_argument("--out", required=True)
+    ob.add_argument("--md", action="store_true",
+                    help="also write a markdown summary next to --out")
+    ck = sub.add_parser(
+        "check-oracle-bound",
+        help="validate an artifact's per-episode breakdown against the "
+             "OPS-2712 phase-3 contract (exit 1 on violations)")
+    ck.add_argument("--catalog", default=str(DEFAULT_CATALOG))
+    ck.add_argument("--artifact", required=True,
+                    help="JSON artifact to check")
     a = ap.parse_args()
 
     if a.cmd == "build-catalog":
@@ -680,7 +948,15 @@ def main() -> int:
                          indent=2))
         return 0
 
-    if a.cmd != "replay":
+    if a.cmd == "check-oracle-bound":
+        catalog = json.loads(Path(a.catalog).read_text())
+        artifact = json.loads(Path(a.artifact).read_text())
+        verdict = check_oracle_bound_artifact(artifact, catalog)
+        verdict["artifact"] = str(a.artifact)
+        print(json.dumps(verdict, indent=2))
+        return 0 if verdict["ok"] else 1
+
+    if a.cmd not in ("replay", "oracle-bound"):
         ap.print_help()
         return 2
 
@@ -696,6 +972,21 @@ def main() -> int:
     if not tapes:
         print("no --tape given", file=sys.stderr)
         return 2
+
+    if a.cmd == "oracle-bound":
+        artifact = oracle_bound_report(tapes, catalog, data_dir)
+        out = Path(a.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(artifact, indent=2) + "\n")
+        if a.md:
+            _oracle_bound_md(artifact, out.with_suffix(".md"))
+        chk = artifact["contract_check"]
+        print(json.dumps({"ok": chk["ok"], "out": str(out),
+                          "policies": list(artifact["policies"]),
+                          "violations": chk["violations"],
+                          "warnings": len(chk["warnings"])},
+                         indent=2))
+        return 0 if chk["ok"] else 1
 
     report = {
         "schema_version": REPORT_SCHEMA,

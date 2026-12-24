@@ -1,0 +1,51 @@
+title: Stress oracle-bound contract made executable — oracle-bound producer + check-oracle-bound enforcer
+subtitle: Spec-gap remainder of trading-stress-puzzle-replay-suite — OPS-2712 phase-3 per-episode breakdown is now machine-checkable
+icon: flask
+
+card: trading-stress-puzzle-replay-suite-spec-gap
+date: 2026-12-25
+report:
+  status: completed
+  completed_at: "2026-12-25"
+  card: trading-stress-puzzle-replay-suite-spec-gap
+  parent_card: trading-stress-puzzle-replay-suite
+  summary: |
+    The prior dispatch (20261224-235519) delivered the OPS-2712 phase-3
+    per-episode-breakdown requirement as prose: a meta_policy_contract
+    block in stress-episodes.json, regime-column tape support, a KB
+    note, and a comment on trading-meta-policy-chess-layer. This
+    remainder made the contract executable so phase 3 cannot ship an
+    oracle bound that silently drops episodes or a regime-less tape:
+
+    1. PRODUCER — `stress_replay.py oracle-bound --tape
+       <policy>=<nav.csv>` emits the canonical
+       meta-policy-oracle-stress/v1 artifact: policies.<name>.episodes{}
+       for every catalog id (net_ret_pct, maxdd_pct, turnover_pct,
+       regime_flips whipsaw, bench_corr) plus an embedded
+       contract_check. Exits 1 on violations.
+
+    2. ENFORCER — `stress_replay.py check-oracle-bound --artifact
+       <path>` recursively locates episode-id-keyed breakdown maps in
+       ANY artifact shape (policies.*.episodes, top-level episodes,
+       stress_episodes.episodes, tapes.*.episodes, lists of
+       {episode_id} records) and validates: every catalog id present;
+       ok episodes carry numeric net_ret_pct/maxdd_pct; regime_flips
+       non-null (tape MUST have a regime-label column); no-coverage/
+       partial and honest nulls are warnings only.
+
+    3. CATALOG — stress-episodes.json meta_policy_contract gained
+      `artifact` + `enforcement` keys pointing at the two subcommands
+      (regenerated via build-catalog; diff verified contract-only).
+
+    4. DOCS — docs/kb/stress-episode-replay.md meta-policy section now
+       documents both commands, the violation/warning rules, and the
+       2026-12-25 verification.
+
+    Verified: sector-mom12 ledger (regime_up column) passes all 6
+    episodes (flips counted: 11 in bear-2022, 7 in set-2014-coup);
+    MAI ledger (no regime column) FAILS with per-episode regime_flips
+    violations; doctored artifact missing bear-2022 flagged at
+    $.policies.<name>.episodes; replay + stress_section() regression-
+    clean. The oracle bound itself remains OPS-2712 phase-3 work on
+    trading-meta-policy-chess-layer (backlog) — the suite-side
+    contract is now complete and enforceable.
