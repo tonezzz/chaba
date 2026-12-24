@@ -1,7 +1,7 @@
 id: lesson-polish-run
 title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
-column: review
-updated: 2026-12-23 07:59
+column: backlog
+updated: 2026-12-24 07:44
 brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
   each audit run (AUD-0831 loop).
 priority: medium
@@ -36,7 +36,7 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: done
+  status: queued
   attempts: 0
   sweep:
     stale_running: 2026-11-27 07:59
@@ -49,23 +49,9 @@ action:
     fetch_failed: 2026-12-23 07:59
   result: 'exit=0 /share/devin-dispatch/tasks/20261222-074400-recurring-lesson-polish-pass-q/transcript.json | devin-task-20261222-074400-recurring-lesson-polish-pass-q.service:
     Consumed 47.003s CPU time over 10min 2.415s wall clock time, 558.7M memory peak.'
-  queued_at: 1797986646
-  verified: true
+  queued_at: 1798073054
 ref: OPS-1477
 comms:
-- at: 2026-12-08 07:54
-  from: chaba
-  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
-- at: 2026-12-08 08:01
-  from: chaba
-  text: 'merge-sweep: merged ca313d62 (dispatch/20261208-074102-recurring-lesson-polish-pass-q from mn01) -> origin/master
-    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-074102-recurring-lesson-polish-pass-q.md)
-    — auto-closed'
-- at: 2026-12-08 08:01
-  from: local
-  text: 'pub milestone: card verified: lesson-polish-run on idc03 — merged ca313d62 (dispatch/20261208-074102-recurring-lesson-polish-pass-q
-    from mn01) -> origin/master — verified — auto-c — merged ca313d62 (dispatch/20261208-074102-recurring-lesson-polish-pass-q
-    from mn01) -> origin/master — verified — auto-closed [evt-fe9994308beea909]'
 - at: 2026-12-08 08:01
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-074102-recurring-lesson-polish-pass-q,
@@ -1075,6 +1061,31 @@ comms:
 - at: 2026-12-23 07:59
   from: chaba
   text: 'merge-sweep: fetch mn01:None None failed — runner down or worktree gone?'
+- at: 2026-12-24 07:44
+  from: chaba
+  text: re-spawned from report page
+- at: 2026-12-24 07:44
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 07:44
+  from: chaba
+  text: 'lesson-audit 2026-12-24: 60 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-0123c7195a0e` PolityAI — favorite civic-intelligence app — `R1:overdue`
+
+    - `lesson-01ce25840fd0` education-wiki-cutover-runbook — `R1:overdue`
+
+    - `lesson-021c1115f64a` kk-mac-video-readiness-package-inventory — `R1:overdue`
+
+    - `lesson-0dbbc42cf1d1` kk-mac-ollama-lane — `R1:overdue`
+
+    - `lesson-1158df12d17e` Mental models — the unit of genius — `R1:overdue`
+
+    - `lesson-15b65c7e302b` openchamber-'
 claim:
   since: 2026-12-22 07:43
 review_kind: verify
@@ -1117,3 +1128,4 @@ auto_close:
   by: merge-sweep
   at: 2026-12-21 08:35
   note: verified — exit_code=0; outcome doc dispatch-outcome-25691221-074213-recurring-lesson-polish-pass-q.md
+awaiting_action: true
