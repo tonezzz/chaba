@@ -1,7 +1,7 @@
 id: prune-old-docs-timer-cap-vs-backlog
 title: prune-old-docs 3h unit cap vs backlog drain — cap ok at steady state, was strangling catch-up
 column: backlog
-updated: 2026-12-23 19:01
+updated: 2026-12-24 13:07
 priority: medium
 tags:
 - infra
@@ -67,3 +67,10 @@ comms:
 - at: 2026-12-23 18:44
   from: chaba
   text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares pure, retention)'
+- at: 2026-12-24 13:07
+  from: devin
+  text: 'DECISION 2026-12-24: keep timeout: 3h. Evidence in hand — (a) steady-state after drain ≈ 90-100k docs @3d
+    retention ≈ ~30-60min/day of bulk delete time, fits the cap with ~5x margin; (b) the inflow fix (~100k->~30k/day)
+    removed the treadmill that made the backlog unbounded, so >3h drains should not recur; (c) if a big backlog
+    ever rebuilds anyway, daily-resume IS the designed backstop (per-doc commits, picks up where it left off — exactly
+    what the manual drain did). No jobs.yml change; option (a'
