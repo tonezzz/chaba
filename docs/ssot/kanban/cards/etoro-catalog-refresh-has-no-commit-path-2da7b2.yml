@@ -1,8 +1,8 @@
 id: etoro-catalog-refresh-has-no-commit-path-2da7b2
 title: etoro catalog refresh has no commit path — data/etoro tracked files go stale on tony-dell exec checkout (OPS-2707
   twin)
-column: doing
-updated: 2026-12-25 01:30
+column: done
+updated: 2026-12-25 01:31
 tags:
 - ops
 - data-freshness
@@ -18,7 +18,7 @@ spec: 'data/etoro/{instruments.csv,catalog-summary.json} are git-tracked and ref
   (card gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27); runbook docs/ssot/jobs/lab/2026-12-24-gold-lab-data-commit.yml.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798123617
   lane: devin
   lane_source: kw
@@ -28,6 +28,7 @@ action:
   task_id: 20261225-011859-data-etoro-instruments-csv-cat
   sweep:
     stale_running: 2026-12-25 01:30
+  verified: true
 comms:
 - at: 2026-12-24 21:46
   from: chaba
@@ -225,4 +226,7 @@ spec_verified: '2026-12-24'
 ansible: 'na: repo script + ssot.jobs.yml change; install rides existing converge jobs'
 claim:
   since: 2026-12-25 01:18
-  session: 20261225-011859-data-etoro-instruments-csv-cat
+auto_close:
+  by: merge-sweep
+  at: 2026-12-25 01:31
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261225-011859-data-etoro-instruments-csv-cat.md
