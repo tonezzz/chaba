@@ -1,7 +1,7 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
 column: backlog
-updated: 2026-12-25 00:30
+updated: 2026-12-25 00:31
 priority: medium
 tags:
 - ops
@@ -29,23 +29,23 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: queued
+  status: failed
   queued_at: 1798133434
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 1
-  last_failure: 'exit=1  devin-task-20261225-002718-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
-    | devin-task-20261225-002718-evidence-2026-12-23-card-gemin.service: Consumed 4.492s CPU time over 5.517s wall
-    clock time, 279M memory peak.'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-24 17:30
-    zero_commit: 2026-12-24 17:30
-    zero_commit_streak: 2
+    zero_commit: 2026-12-25 00:31
+    zero_commit_streak: 3
   result: 'exit=1  devin-task-20261225-002718-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261225-002718-evidence-2026-12-23-card-gemin.service: Consumed 4.492s CPU time over 5.517s wall
     clock time, 279M memory peak.'
+  verified: false
 comms:
 - at: 2026-12-23 11:19
   from: chaba
@@ -697,6 +697,12 @@ comms:
 - at: 2026-12-25 00:30
   from: chaba
   text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-25 00:31
+  from: chaba
+  text: 'merge-sweep: zero-commit x3 consecutive — no delivered work — branch head == base tip — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-24T07:35: 8 host(s) reported, stressed:
+    tony-macbook'
 ref: OPS-3134
 claim:
   since: 2026-12-25 00:25
