@@ -527,3 +527,10 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: moved doing -> review — run reported done with no live claim — the verified gate
     owns the close decision'
+- at: 2026-11-26 18:00
+  from: devin
+  text: '[ops timer batch 18:05 +07] Root cause: transient board-api read latency (each /cards read reloads 18MB
+    cards.json + stats 858 card files); observed 4.7-8.4s per read and 15s client timeouts during the 17:55 run,
+    while a 17:50 dry-run passed 6/6. Fix: scripts/ocb-smoke.py _check decorator now retries a failed check once
+    after 1s; existing 8s/15s latency budgets unchanged and recovered attempts are labelled. Committed locally on
+    idc02 ada-voice worktree as 0040254 (backup scripts/ocb-smoke.py.bak'
