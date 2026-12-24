@@ -8,18 +8,16 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: high
-note: 'Failing: git fetch origin failed AND 449 commits behind last-fetched ref — clone can''t refresh (ssh: connect
-  to host github.com port 22: No route to host
-
-  fatal: Could not read ). Info: chaba origin is push-capable; ada-voice: push probe fails (Command ''[''git'',
-  ''-C'', ''/home/tony/CascadeProjects/ada-voice) — ada-voice dispatches defer to a pushable host; stranded work
-  relays via board-api; no sunsynk-card checkout — host can''t take action.repo=sunsynk-card cards; no mddb-fork
-  checkout — host can''t take action.repo=mddb-fork cards; no gods-eye-view checkout — host can''t take action.repo=gods-eye-view
-  cards; repos.conf missing — devin-dispatch builtin repo table in use; devin: /home/tony/.local/bin/devin (devin
-  3000.18.2 (b22fc24837bd)).'
+note: 'Failing: chaba clone 544 commits behind origin/master (limit 200). Info: chaba origin is push-capable; ada-voice:
+  push probe fails (fatal: could not read Username for ''https://github.com'': No ) — ada-voice dispatches defer
+  to a pushable host; stranded work relays via board-api; no sunsynk-card checkout — host can''t take action.repo=sunsynk-card
+  cards; no mddb-fork checkout — host can''t take action.repo=mddb-fork cards; no gods-eye-view checkout — host
+  can''t take action.repo=gods-eye-view cards; repos.conf missing — devin-dispatch builtin repo table in use; devin:
+  /home/tony/.local/bin/devin (devin 3000.18.2 (b22fc24837bd)).'
 help: 'Per-check fixes:
 
-  - clone-fetch: git fetch origin fails on the host — check egress/DNS to github.com from <host>.'
+  - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
+  on missing dispatch_repos helpers (idc01, 860 behind).'
 updated: '2026-12-24'
 comms:
 - at: 2026-11-26 20:59
