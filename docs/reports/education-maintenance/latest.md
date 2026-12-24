@@ -1,4 +1,4 @@
-# Education maintenance — 2026-12-23
+# Education maintenance — 2026-12-24
 
 **137 lessons** · 137 flagged · 0 clean · compliance **0.8029** · verify **pass**
 
@@ -30,7 +30,7 @@ Reused components: `lessons-audit.py` (R1–R5), `lessons-drift.py` (source refs
 
 ## Compliance trend
 
-0.8029 now vs 0.8029 on 2026-12-22 (Δ+0.0000, flagged Δ+0) · polish anchor 0.9307→0.9916 (2026-10-24)
+0.8029 now vs 0.8029 on 2026-12-23 (Δ+0.0000, flagged Δ+0) · polish anchor 0.9307→0.9916 (2026-10-24)
 
 ## Source drift (lessons-drift)
 
@@ -41,7 +41,7 @@ drifted **20** · source-gone **42** · no-repo-source 81
 | `lesson-227dddf98997` | phonon2-audiocpp-stt-deploy | `drift:scripts/ops/deploy-diff.sh(2026-12-19>2026-11-07)` |
 | `lesson-b9ece3f3e140` | devnest-jules-lane | `source-gone:scripts/jules/jules.py` |
 | `lesson-36d0ad2a2900` | Collection-scoped vector search — the 35x BGE shad | `drift:docs/ssot/jobs/ada/2026-11-05-bge-m3-space-eval.md(2026-11-08>2026-11-07)` |
-| `lesson-b6a057d429d5` | KK-Mac video rendering: one-cut proof to reviewed  | `drift:docs/kb/colab-mcp-jobs.md(2026-12-09>2026-11-04)` |
+| `lesson-b6a057d429d5` | KK-Mac video rendering: one-cut proof to reviewed  | `drift:docs/kb/colab-mcp-jobs.md(2026-12-23>2026-11-04)` |
 | `lesson-37b6ef0a2561` | Kornia for Gaussian splat capture evaluation | `drift:scripts/gs/image_set_eval.py(2026-11-07>2026-11-03)`<br>`drift:mcp-servers/mcp-kornia/server.py(2026-11-08>2026-11-03)` |
 | `lesson-e3ca7f942dc9` | jevnest-kk-mac-capacity-procedure | `drift:scripts/devnest/kk_mac_admission.py(2026-12-22>2026-10-31)` |
 | `lesson-ad209dd0ef19` | jevteam-jevnest-kk-mac-capacity-procedure | `drift:scripts/devnest/kk_mac_admission.py(2026-12-22>2026-10-30)` |
@@ -410,4 +410,4 @@ status **pass** · digest `2ec93de82e404fd2`
 - card: `education-maintenance-consolidated-report` · education-due page: private WP page slug education-due (post 354)
 - member index: https://boards.surf-thailand.com/wp/lesson/
 - runbook: `docs/ssot/jobs/education/2026-10-27-education-maintenance-report.yml` · exceptions: `scripts/lesson-thai-exceptions.yml`
-- artifacts: `latest.json`/`latest.md` + `history.jsonl` in this dir · generated 2026-12-23T00:52:11+00:00
+- artifacts: `latest.json`/`latest.md` + `history.jsonl` in this dir · generated 2026-12-24T00:52:34+00:00
