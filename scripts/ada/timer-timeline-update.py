@@ -88,10 +88,25 @@ COLLECT_SH = r"""
 names=$( { systemctl --user list-unit-files '*.timer' --no-legend --plain 2>/dev/null | awk '{print $1}';
            systemctl --user list-timers --all --no-legend --plain 2>/dev/null | awk '{print $(NF-1)}'; } \
          | grep -E '^[a-zA-Z0-9@_.-]+\.timer$' | sed 's/\.timer$//' | sort -u )
+# monotonic "now" for this host — NextElapseUSecMonotonic is boot-relative
+# on CLOCK_MONOTONIC (suspend-excluded; /proc/uptime would overstate it on
+# laptops and false-flag past-due). A value <= this means past-due = wedged.
+echo "MONO|$(python3 -c 'import time;print(int(time.clock_gettime(time.CLOCK_MONOTONIC)*1000000))' 2>/dev/null \
+  || awk '{printf "%.0f", $1*1000000}' /proc/uptime 2>/dev/null)"
 for n in $names; do
   echo "T|$n"
-  systemctl --user show "$n.timer" -p UnitFileState,NextElapseUSecRealtime,LastTriggerUSec,ActiveState 2>/dev/null
+  systemctl --user show "$n.timer" -p UnitFileState,NextElapseUSecRealtime,NextElapseUSecMonotonic,LastTriggerUSec,ActiveState 2>/dev/null
   systemctl --user show "$n.service" -p Result,ExecMainStatus,ActiveState,ExecMainExitTimestamp,ExecMainExitTimestampMonotonic 2>/dev/null | sed 's/^/SVC_/'
+  # recur=yes when the loaded fragments carry a recurring trigger —
+  # boot-only timers (OnBootSec/OnStartupSec alone) legitimately have
+  # no next elapse after their first fire, so the unarmed check must
+  # not flag them. `systemctl cat` covers drop-ins too.
+  if systemctl --user cat "$n.timer" 2>/dev/null \
+      | grep -qE '^[[:space:]]*(OnCalendar|OnActiveSec|OnUnitActiveSec|OnUnitInactiveSec)[[:space:]]*='; then
+    echo "Recur=yes"
+  else
+    echo "Recur=no"
+  fi
 done
 echo "@@FAILED@@"
 systemctl --user list-units --type=service --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}'
@@ -233,8 +248,15 @@ def collect_host(host, local=False, alert_units=()):
              for i in range(1, len(secs) - 1, 2)}
     timers = {}
     cur = None
+    mono_now_us = 0
     for ln in secs[0].splitlines():
         ln = ln.strip()
+        if ln.startswith("MONO|"):
+            try:
+                mono_now_us = int(ln.split("|", 1)[1])
+            except (ValueError, IndexError):
+                mono_now_us = 0
+            continue
         if ln.startswith("T|"):
             cur = ln.split("|", 1)[1]
             if not NOISE.match(cur):
@@ -247,9 +269,16 @@ def collect_host(host, local=False, alert_units=()):
     for name, d in timers.items():
         d["enabled"] = d.pop("UnitFileState", "-") or "-"
         d["timer_active"] = d.pop("ActiveState", "")
-        d["next_us"] = _usec(d.pop("NextElapseUSecRealtime", 0))
+        d["next_us"] = _ts_us(d.pop("NextElapseUSecRealtime", 0))
         d["next"] = _usec_fmt(d["next_us"])
-        d["last_us"] = _usec(d.pop("LastTriggerUSec", 0))
+        # every:-cadence (OnUnitActiveSec) timers elapse on the MONOTONIC
+        # clock — realtime alone reads them as unarmed forever
+        # (ada-flood-news wedge 2026-12-24).
+        d["next_mono_us"] = _mono_us(d.pop("NextElapseUSecMonotonic", 0))
+        # NB: next_mono_us is boot-relative — no wall-clock display.
+        d["mono_now_us"] = mono_now_us
+        d["last_us"] = _ts_us(d.pop("LastTriggerUSec", 0))
+        d["recur"] = str(d.pop("Recur", "no")).strip().lower() == "yes"
         d["last"] = _usec_fmt(d["last_us"])
         d["result"] = d.pop("SVC_Result", "-") or "-"
         d["exit"] = d.pop("SVC_ExecMainStatus", "-") or "-"
@@ -294,6 +323,82 @@ def _usec(v):
         return 0
 
 
+# `systemctl show` does NOT print raw usec for every *USec property:
+# realtime stamps render "Fri 2026-12-25 01:52:04 +07", monotonic elapses
+# render boot-relative spans "2d 13h 31min 51.981382s", and unset values
+# render "" / "infinity" / "n/a". int()-parsing all of them silently
+# yielded 0 — next_us/last_us were dead fields until 2026-12-24
+# (card elapsed-timer-blind-spot-onunitactivesec). ExecMain*TimestampMonotonic
+# IS a raw usec int — keep _usec for it.
+_SPAN_UNITS = {"us": 1e-6, "ms": 1e-3, "s": 1.0, "sec": 1.0,
+               "second": 1.0, "seconds": 1.0, "m": 60.0, "min": 60.0,
+               "mins": 60.0, "minute": 60.0, "minutes": 60.0,
+               "h": 3600.0, "hr": 3600.0, "hour": 3600.0,
+               "hours": 3600.0, "d": 86400.0, "day": 86400.0,
+               "days": 86400.0, "w": 604800.0, "week": 604800.0,
+               "weeks": 604800.0}
+
+
+def _span_sec(s):
+    """'2d 13h 31min 51.9s' -> seconds; bare number = seconds."""
+    s = (s or "").strip()
+    if not s:
+        return None
+    total, i, n = 0.0, 0, len(s)
+    matched = False
+    while i < n:
+        while i < n and s[i].isspace():
+            i += 1
+        m = re.match(r"(\d+(?:\.\d+)?)\s*([A-Za-z]*)", s[i:])
+        if not m:
+            return None
+        val, unit = float(m.group(1)), m.group(2).lower()
+        if unit:
+            if unit not in _SPAN_UNITS:
+                return None
+            total += val * _SPAN_UNITS[unit]
+        else:
+            total += val
+        matched = True
+        i += m.end()
+    return total if matched else None
+
+
+def _ts_us(v):
+    """Realtime-clock systemd timestamp -> epoch usec (0 when unset)."""
+    s = str(v or "").strip()
+    if not s or s in ("0", "infinity", "n/a"):
+        return 0
+    try:
+        return int(float(s))
+    except ValueError:
+        pass
+    # 'Fri 2026-12-25 01:52:04 +07' — systemd prints hour-only offsets
+    # ('+07') which %z rejects; pad to '+0700' (same fix as
+    # job-health-sweep._systemd_ts).
+    s2 = re.sub(r"([+-]\d{2})$", r"\g<1>00", s)
+    for fmt in ("%a %Y-%m-%d %H:%M:%S %z", "%Y-%m-%d %H:%M:%S %z"):
+        try:
+            return int(datetime.strptime(s2, fmt).timestamp() * 1e6)
+        except Exception:
+            continue
+    return 0
+
+
+def _mono_us(v):
+    """Monotonic systemd timestamp -> usec-since-boot (0 when unset).
+    Accepts both the span form ('2d 13h ...s') and a raw usec int."""
+    s = str(v or "").strip()
+    if not s or s in ("0", "infinity", "n/a"):
+        return 0
+    try:
+        return int(float(s))
+    except ValueError:
+        pass
+    sec = _span_sec(s)
+    return int(sec * 1e6) if sec else 0
+
+
 def _usec_fmt(v):
     us = _usec(v)
     if not us:
@@ -311,6 +416,10 @@ def classify(t, now_us=0):
         return "failing"
     if (t.get("timer_active") or "") != "active":
         return "off"          # unit file enabled but timer not armed
+    if _unarmed(t, now_us):
+        return "unarmed"      # active(elapsed) — Trigger: n/a wedge
+    # NB: next_mono_us is boot-relative — it can prove "armed" but can
+    # never be compared to wall-clock now, so `late` stays realtime-only.
     nxt = t.get("next_us") or 0
     if now_us and nxt and nxt < now_us:
         return "late"         # armed but past its own next-fire time
@@ -318,7 +427,44 @@ def classify(t, now_us=0):
 
 
 ICON = {"ok": "ok", "off": "off", "missing": "missing",
-        "failing": "FAILING", "late": "LATE"}
+        "failing": "FAILING", "late": "LATE", "unarmed": "UNARM"}
+
+# A recurring timer with no next elapse on EITHER clock is wedged — but
+# only once its last trigger is this old (or it never fired): while the
+# triggered oneshot runs, the monotonic elapse is recomputed at
+# deactivation and transiently reads empty (the 2026-12-19 idc02 flap).
+UNARM_MIN_AGE_S = 600.0
+
+
+def _unarmed(t, now_us=0):
+    """enabled+active recurring timer, no next elapse on either clock,
+    paired service not running, last trigger stale — the
+    OnUnitActiveSec monotonic wedge (systemd drops the elapse across
+    unit reload/restart; ada-flood-news@con01 sat Trigger:n/a for 2d,
+    card elapsed-timer-blind-spot-onunitactivesec)."""
+    if str(t.get("enabled") or "") != "enabled":
+        return False
+    if str(t.get("timer_active") or "") != "active":
+        return False
+    if t.get("recur") is not True:
+        return False
+    # Armed = a realtime elapse, OR a monotonic elapse still in the
+    # future. A monotonic value <= mono_now (host CLOCK_MONOTONIC) is
+    # past-due — it should have fired already, so the timer is wedged
+    # even though systemd reports a nonzero NextElapseUSecMonotonic.
+    if _usec(t.get("next_us")):
+        return False
+    nxt_mono = _usec(t.get("next_mono_us"))
+    mono_now = _usec(t.get("mono_now_us"))
+    if nxt_mono and (not mono_now or nxt_mono > mono_now):
+        return False
+    if str(t.get("svc_active") or "") in ("active", "activating",
+                                          "reloading"):
+        return False
+    last = _usec(t.get("last_us"))
+    if last and now_us and (now_us - last) / 1e6 < UNARM_MIN_AGE_S:
+        return False
+    return True
 
 
 # ---------- render ----------
@@ -327,7 +473,8 @@ def render_rollup(sweep, now):
     L = [f"# Timer Timeline — fleet\n",
          f"_Updated {now.strftime('%Y-%m-%d %H:%M ICT')} · refreshed every "
          f"15min · leaf pages per host below_\n"]
-    tot, cnt = 0, {"ok": 0, "off": 0, "missing": 0, "failing": 0, "late": 0}
+    tot, cnt = 0, {"ok": 0, "off": 0, "missing": 0, "failing": 0,
+                   "late": 0, "unarmed": 0}
     rows = []
     now_us = int(datetime.now().timestamp() * 1e6)
     for host, data in sweep["hosts"].items():
@@ -340,17 +487,20 @@ def render_rollup(sweep, now):
             cnt[st] += 1
             tot += 1
             mark = {"ok": "🟢", "off": "⬛", "missing": "⬛",
-                    "failing": "🔴", "late": "🟡"}[st]
+                    "failing": "🔴", "late": "🟡",
+                    "unarmed": "🟠"}[st]
             rows.append(
                 f"| `{name}` | {host} | {t.get('last','-')} | "
                 f"{t.get('result','-')} (exit {t.get('exit','-')}) | "
                 f"{mark} {ICON[st]} |")
     L.append(f"\n**{tot} timers** · 🟢 {cnt['ok']} · 🟡 {cnt['late']} · "
-             f"🔴 {cnt['failing']} · ⬛ {cnt['off']+cnt['missing']}\n")
+             f"🔴 {cnt['failing']} · 🟠 {cnt['unarmed']} · "
+             f"⬛ {cnt['off']+cnt['missing']}\n")
     L.append("\n| timer | host | last run | result | state |\n"
              "|---|---|---|---|---|\n")
     L += rows
-    bad = [r for r in rows if "🔴" in r or "🟡" in r or "unreachable" in r]
+    bad = [r for r in rows
+           if any(m in r for m in ("🔴", "🟡", "🟠", "unreachable"))]
     if bad:
         L.append("\n## ⚠️ Attention\n")
         L += bad
@@ -412,12 +562,17 @@ def render_qc(sweep, now, collect_ms, declared):
     L.append("- 🔴 **failing** — service currently in `failed` state or last Result=failed")
     L.append("- ⬛ **off/missing** — timer disabled or unit absent (drift-reconcile territory)")
     L.append("- 🟡 **late** — next fire is past-due (armed but starved)")
+    L.append("- 🟠 **unarmed** — recurring timer enabled+active but no next "
+             "elapse on either clock (OnUnitActiveSec monotonic wedge; "
+             "fix: `systemctl --user restart <unit>.timer`)")
     L.append("- host unreachable ≠ timer failure — attributed separately so a down host does not cry wolf")
     L.append("\n## Sentinel\n")
     L.append("Independent `timer-sentinel.timer` (dell, 10min, NOT via "
              "dispatcher) reads state.json and fires `timer-alert-*` "
              "kanban cards for: disabled/missing expected timer, "
-             "missed tick >2×cadence, ≥2 consecutive failures, stale "
+             "missed tick >2×cadence, ≥2 consecutive failures, unarmed "
+             "recurring timer (no next elapse — the OnUnitActiveSec "
+             "monotonic wedge), stale "
              "collector sweep. Dedup: no re-fire while its card is open.")
     L.append("\n## Audit trail\n")
     L.append("- 2026-10-13 v1.0.0 — born from OPS-0531 (chaba-jobs.timer "
@@ -432,11 +587,16 @@ def _state_timer(t):
     """state.json per-timer subset — alert_exit only when the collector
     actually computed a verdict (declared expected_alert_exit job)."""
     d = {"enabled": t.get("enabled"),
+         "timer_active": t.get("timer_active"),
+         "svc_active": t.get("svc_active"),
+         "recur": t.get("recur"),
          "result": t.get("result"),
          "failed_now": t.get("failed_now"),
          "last": t.get("last"), "next": t.get("next"),
          "last_us": t.get("last_us"),
          "next_us": t.get("next_us"),
+         "next_mono_us": t.get("next_mono_us"),
+         "mono_now_us": t.get("mono_now_us"),
          "exit": t.get("exit"),
          "exit_mono": t.get("exit_mono")}
     if t.get("alert_exit") is not None:

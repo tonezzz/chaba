@@ -69,6 +69,18 @@
 # timers the probe reports as not-enabled/not-active — zero module
 # calls on a converged host.
 #
+# Re-arm contract (card elapsed-timer-blind-spot-onunitactivesec,
+# 2026-12-24): rendered every: timers are monotonic (OnUnitActiveSec)
+# and systemd does not persist their elapse across unit re-render +
+# daemon-reload — a redeployed timer can sit active(elapsed) with
+# Trigger:n/a forever while reading enabled+active to every health
+# check (ada-flood-news@con01, 2d dark). After enable/start, a
+# read-only probe finds rendered timers that are enabled+active with
+# no next elapse on either clock (paired .service not running) and
+# `restart`s exactly those — restart recomputes the monotonic elapse
+# and fires once immediately (correct catch-up for a starved cadence).
+# Same jobs_units_apply gate as enable/start.
+#
 # Orphan prune is OPT-IN at the playbook level (-e jobs_units_prune=true)
 # but converge-check passes it on every invocation since 2026-12-18 (card
 # enable-jobs-units-prune-in-converge-chec-8fa596): removes installed
@@ -365,6 +377,130 @@
       loop_control:
         label: '{{ item }}'
       when: jobs_units_apply | bool
+
+    # Re-arm monotonic-wedged timers (card
+    # elapsed-timer-blind-spot-onunitactivesec, 2026-12-24): rendered
+    # every: jobs use OnUnitActiveSec, whose elapse is monotonic and is
+    # NOT persisted across unit re-render/daemon-reload — ada-flood-news
+    # sat active(elapsed)/Trigger:n/a for 2d while reading enabled+active
+    # to every health check. `enable --now`/`start` above is a no-op on
+    # an already-active timer, so wedge survivors need an explicit
+    # `restart`, which recomputes the elapse (and fires once
+    # immediately — the correct catch-up for a starved cadence).
+    # Probe is read-only; the restart is apply-gated like enable/start.
+    # A paired .service that is active/activating is skipped: its
+    # elapse is legitimately unset while the oneshot runs.
+    - name: Probe rendered timers wedged without a next elapse
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os, re, subprocess
+        d = os.path.expanduser("~/.config/systemd/user")
+        timers = {{ (jobs_units_names
+                     | select('match', '.*\.timer$')) | to_json }}
+        # CLOCK_MONOTONIC (suspend-excluded) — the clock systemd monotonic
+        # timers use; /proc/uptime would overstate it on laptops.
+        try:
+            import time as _t
+            mono_now_us = int(_t.clock_gettime(_t.CLOCK_MONOTONIC) * 1e6)
+        except Exception:
+            mono_now_us = 0
+
+        # NextElapseUSecMonotonic prints a boot-relative SPAN
+        # ('2d 13h 31min 51.9s'), not raw usec — int() alone reads every
+        # healthy every: timer as unarmed.
+        _SPAN_UNITS = {"us": 1e-6, "ms": 1e-3, "s": 1.0, "sec": 1.0,
+                       "second": 1.0, "seconds": 1.0, "m": 60.0,
+                       "min": 60.0, "mins": 60.0, "minute": 60.0,
+                       "minutes": 60.0, "h": 3600.0, "hr": 3600.0,
+                       "hour": 3600.0, "hours": 3600.0, "d": 86400.0,
+                       "day": 86400.0, "days": 86400.0}
+
+        def span_sec(s):
+            s = (s or "").strip()
+            if not s:
+                return None
+            total, i, n = 0.0, 0, len(s)
+            while i < n:
+                while i < n and s[i].isspace():
+                    i += 1
+                m = re.match(r"(\d+(?:\.\d+)?)\s*([A-Za-z]*)", s[i:])
+                if not m:
+                    return None
+                val, unit = float(m.group(1)), m.group(2).lower()
+                if unit:
+                    if unit not in _SPAN_UNITS:
+                        return None
+                    total += val * _SPAN_UNITS[unit]
+                else:
+                    total += val
+                i += m.end()
+            return total
+
+        def mono_us(v):
+            s = str(v or "").strip()
+            if not s or s in ("0", "infinity", "n/a"):
+                return 0
+            try:
+                return int(float(s))
+            except ValueError:
+                sec = span_sec(s)
+                return int(sec * 1e6) if sec else 0
+
+        def show(unit, props):
+            args = ["systemctl", "--user", "show", unit]
+            for p in props:
+                args += ["-p", p]
+            r = subprocess.run(args, capture_output=True, text=True)
+            return dict(l.split("=", 1) for l in r.stdout.splitlines()
+                        if "=" in l)
+
+        wedged = []
+        for t in timers:
+            if not os.path.isfile(os.path.join(d, t)):
+                continue
+            tp = show(t, ["ActiveState", "UnitFileState",
+                          "NextElapseUSecRealtime",
+                          "NextElapseUSecMonotonic"])
+            if tp.get("ActiveState") != "active" \
+                    or tp.get("UnitFileState") != "enabled":
+                continue
+            # realtime elapse always means armed; a monotonic elapse only
+            # counts when still in the future — <= uptime is past-due
+            # (wedged) even though systemd reports a nonzero value.
+            rt = tp.get("NextElapseUSecRealtime")
+            if rt and rt not in ("0", "infinity", "n/a"):
+                continue
+            mn = mono_us(tp.get("NextElapseUSecMonotonic"))
+            if mn and (not mono_now_us or mn > mono_now_us):
+                continue
+            svc = t[:-len(".timer")] + ".service"
+            if os.path.isfile(os.path.join(d, svc)):
+                sp = show(svc, ["ActiveState"])
+                if sp.get("ActiveState") in ("active", "activating",
+                                             "reloading"):
+                    continue
+            wedged.append(t)
+        print(json.dumps(wedged))
+        PYEOF
+      register: jobs_units_wedge_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Re-arm wedged rendered timers
+      ansible.builtin.systemd:
+        name: '{{ item }}'
+        scope: user
+        state: restarted
+      loop: >-
+        {{ (jobs_units_wedge_probe.stdout | default('[]', true)
+            | from_json) }}
+      loop_control:
+        label: '{{ item }}'
+      when: >-
+        jobs_units_apply | bool
+        and ((jobs_units_wedge_probe.stdout | default('[]', true)
+              | from_json) | length) > 0
 
     # Verify: every rendered timer should be active with a next elapse.
     # Read-only probe (check_mode: false so --check runs still see real

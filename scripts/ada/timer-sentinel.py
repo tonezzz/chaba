@@ -56,6 +56,11 @@ STATE_DIR = Path(os.environ.get(
 STATE = STATE_DIR / "state.json"
 HEARTBEAT = STATE_DIR / "sentinel-heartbeat.json"
 SWEEP_STALE_MIN = 30
+# Unarmed-timer floor: a recurring timer with no next elapse on either
+# clock only counts once its last trigger is this old (or it never
+# fired) — while the triggered oneshot runs, the monotonic elapse is
+# recomputed at deactivation and transiently reads empty.
+UNARM_STALE_S = 600.0
 ACTOR = "devin"  # board-api allowlist: ada|chaba|devin|tony
 
 # Wall-clock budget for board-api work. The unit's TimeoutStartSec is
@@ -167,6 +172,12 @@ def _live_verify(cid, sweep):
         result = lines[0] if lines else ""
         enabled = lines[1] if len(lines) > 1 else ""
         if enabled in ("disabled", "masked"):
+            return True
+        # unarmed wedge: enabled+active reads healthy to is-enabled —
+        # confirm against the fresh sweep entry instead of the ssh probe
+        tt = (((sweep or {}).get("timers") or {}).get(host) or {})
+        if _timer_unarmed(tt.get(name) or {},
+                          datetime.now(timezone.utc)):
             return True
         if result in ("failed", "exit-code", "timeout"):
             # OPS-2335: a live exit-code is still contractual when the
@@ -443,6 +454,43 @@ def _recent(last_us, now, hours=48):
     return age < hours * 3600
 
 
+def _timer_unarmed(t, now):
+    """state.json timer entry showing the OnUnitActiveSec monotonic
+    wedge: enabled+active, recurring trigger, no next elapse on either
+    clock, service not running, last trigger stale. Mirrors
+    timer-timeline-update._unarmed — keep the two in sync."""
+    if str(t.get("enabled") or "") != "enabled":
+        return False
+    if str(t.get("timer_active") or "") != "active":
+        return False
+    if t.get("recur") is not True:
+        return False
+    # Armed = realtime elapse, or monotonic elapse still in the future.
+    # next_mono_us <= mono_now_us (host CLOCK_MONOTONIC) is past-due —
+    # should have fired already, so the timer is wedged even with a
+    # nonzero NextElapseUSecMonotonic. mono_now_us=0 (old collector)
+    # degrades to "any nonzero monotonic elapse = armed".
+    try:
+        if float(t.get("next_us") or 0):
+            return False
+        nxt_mono = float(t.get("next_mono_us") or 0)
+        mono_now = float(t.get("mono_now_us") or 0)
+    except (TypeError, ValueError):
+        return False
+    if nxt_mono and (not mono_now or nxt_mono > mono_now):
+        return False
+    if str(t.get("svc_active") or "") in ("active", "activating",
+                                          "reloading"):
+        return False
+    try:
+        last = float(t.get("last_us") or 0)
+    except (TypeError, ValueError):
+        last = 0.0
+    if last and (now.timestamp() - last / 1e6) < UNARM_STALE_S:
+        return False
+    return True
+
+
 def _timer_failing(t, now):
     """Sweep-visible failure condition for one timer entry.
 
@@ -579,6 +627,22 @@ def main():
                         f"investigate journal: `journalctl --user -u "
                         f"{name}.service` on the host. See CMS "
                         f"`timer-timeline-{host}`."))
+                if _timer_unarmed(t, now):
+                    # ada-flood-news@con01 2026-12-22: rendered every:
+                    # job's monotonic elapse dropped on unit re-render —
+                    # enabled+active to every health check, Trigger:n/a,
+                    # zero runs for 2d. systemd does not persist
+                    # OnUnitActiveSec elapses across daemon-reload.
+                    findings.append((
+                        cid,
+                        f"Timer {name} on {host} unarmed — no next elapse",
+                        f"`{name}.timer` on `{host}` is enabled+active "
+                        f"but has NO next elapse on either clock "
+                        f"(active-elapsed / Trigger:n/a) — last trigger "
+                        f"{t.get('last') or 'never'}. Fix: "
+                        f"`systemctl --user restart {name}.timer` on the "
+                        f"host (jobs-units-converge re-arms these on its "
+                        f"next apply). See CMS `timer-timeline-{host}`."))
 
     # synthetic fault for verification runs
     if args.inject:

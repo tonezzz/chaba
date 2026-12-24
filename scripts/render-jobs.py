@@ -73,6 +73,50 @@ def systemd_dur(v) -> str:
     return f"{s}s" if s < 60 else f"{s // 60}min" if s % 60 == 0 else f"{s}s"
 
 
+_SHOW_SPAN_UNITS = {"us": 1e-6, "ms": 1e-3, "s": 1.0, "sec": 1.0,
+                    "second": 1.0, "seconds": 1.0, "m": 60.0,
+                    "min": 60.0, "mins": 60.0, "minute": 60.0,
+                    "minutes": 60.0, "h": 3600.0, "hr": 3600.0,
+                    "hour": 3600.0, "hours": 3600.0, "d": 86400.0,
+                    "day": 86400.0, "days": 86400.0}
+
+
+def show_span_sec(s):
+    """`systemctl show` monotonic timestamps print as boot-relative spans
+    ('2d 13h 31min 51.9s'), not raw usec — parse to seconds."""
+    s = (s or "").strip()
+    if not s:
+        return None
+    total, i, n = 0.0, 0, len(s)
+    while i < n:
+        while i < n and s[i].isspace():
+            i += 1
+        m = re.match(r"(\d+(?:\.\d+)?)\s*([A-Za-z]*)", s[i:])
+        if not m:
+            return None
+        val, unit = float(m.group(1)), m.group(2).lower()
+        if unit:
+            if unit not in _SHOW_SPAN_UNITS:
+                return None
+            total += val * _SHOW_SPAN_UNITS[unit]
+        else:
+            total += val
+        i += m.end()
+    return total
+
+
+def show_mono_us(v):
+    """NextElapseUSecMonotonic -> usec-since-boot (0 when unset)."""
+    s = str(v or "").strip()
+    if not s or s in ("0", "infinity", "n/a"):
+        return 0
+    try:
+        return int(float(s))
+    except ValueError:
+        sec = show_span_sec(s)
+        return int(sec * 1e6) if sec else 0
+
+
 def load_manifest(path=MANIFEST):
     return yaml.safe_load(Path(path).read_text())
 
@@ -525,6 +569,46 @@ def main():
                     ["systemctl", "--user", "enable", "--now", *timers]
                 )
                 rc = rc or r.returncode
+            # Re-arm monotonic-wedged timers (card
+            # elapsed-timer-blind-spot-onunitactivesec, 2026-12-24):
+            # enable --now is a no-op on an already-active timer, so an
+            # active(elapsed) OnUnitActiveSec timer stays Trigger:n/a
+            # forever after a re-render + daemon-reload. `restart`
+            # recomputes the elapse and fires once immediately — the
+            # correct catch-up. Restarting a .timer never disturbs its
+            # .service, so no running-job guard is needed here.
+            # A monotonic elapse only counts when still in the future —
+            # <= CLOCK_MONOTONIC now is past-due (wedged) even when
+            # nonzero. (suspend-excluded clock — /proc/uptime overstates
+            # it on laptops.)
+            try:
+                import time as _time
+                mono_now_us = int(
+                    _time.clock_gettime(_time.CLOCK_MONOTONIC) * 1e6)
+            except Exception:
+                mono_now_us = 0
+            for t in timers:
+                r = subprocess.run(
+                    ["systemctl", "--user", "show", t,
+                     "-p", "ActiveState", "-p", "UnitFileState",
+                     "-p", "NextElapseUSecRealtime",
+                     "-p", "NextElapseUSecMonotonic"],
+                    capture_output=True, text=True)
+                kv = dict(l.split("=", 1) for l in r.stdout.splitlines()
+                          if "=" in l)
+                if kv.get("ActiveState") != "active" \
+                        or kv.get("UnitFileState") != "enabled":
+                    continue
+                rt = kv.get("NextElapseUSecRealtime") or ""
+                if rt not in ("", "0", "infinity", "n/a"):
+                    continue
+                mn = show_mono_us(kv.get("NextElapseUSecMonotonic"))
+                if mn and (not mono_now_us or mn > mono_now_us):
+                    continue
+                print(f"re-arm wedged timer {t}")
+                rr = subprocess.run(
+                    ["systemctl", "--user", "restart", t])
+                rc = rc or rr.returncode
             if args.fail_on_noop and not wrote:
                 print(f"no-op install on {host}: all {len(units)} units "
                       "already current — exiting non-zero")
