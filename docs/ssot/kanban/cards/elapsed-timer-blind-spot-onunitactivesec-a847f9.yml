@@ -2,7 +2,7 @@ id: elapsed-timer-blind-spot-onunitactivesec-a847f9
 title: 'Elapsed-timer blind spot: OnUnitActiveSec timers can lose trigger silently (ada-flood-news@con01 dead 2
   days)'
 column: doing
-updated: 2026-12-24 23:09
+updated: 2026-12-24 23:15
 priority: high
 program: chaba-ci
 tags:
@@ -48,6 +48,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261224-224720-verified-2026-12-24-ada-flood-
+  sweep:
+    stale_running: 2026-12-24 23:15
 comms:
 - at: 2026-12-24 21:15
   from: chaba
@@ -255,6 +257,10 @@ comms:
     timers; timer-sentinel fires timer-alert-* within ~one sweep. Prevention: jobs-units-converge re-arms wedged
     rendered timers (restart) on apply; render-jobs --install same. Bonus fix: systemctl show prints formatted values
     not raw usec — next_us/last_us were dead fields fleet-w'
+- at: 2026-12-24 23:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261224-224720-verified-2026-12-24-ada-flood- no longer active on idc02 but card
+    still says running — sweeping its branch'
 ref: OPS-3239
 ansible: 'na: repo fix in render-jobs/timer-health code; rollout rides jobs-units-converge'
 claim:
