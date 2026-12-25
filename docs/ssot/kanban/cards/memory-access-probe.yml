@@ -1,7 +1,7 @@
 id: memory-access-probe
 title: Memory access probe — unified daily quick-tier test over all memory planes
 column: review
-updated: 2026-12-25 16:01
+updated: 2026-12-25 16:31
 priority: high
 tags:
 - memory
@@ -55,4 +55,11 @@ comms:
 - at: 2026-12-25 16:01
   from: devin
   text: moved doing -> review
+- at: 2026-12-25 16:31
+  from: devin
+  text: 'Weakpoint found+fixed same session: fleet citation_rate was ~0 (2/1478) because only session-end handoffs
+    emitted cite events — every mid-session memory pull was invisible. Shipped e1cb1887d7a: mcp_debug/ssot.py now
+    mirrors successful pulls into recall-events.jsonl (reads->cite arm=L2, searches->query arm=mddb, CHABA_RECALL_CITE=0
+    kill-switch, advisory never-raises). Verified live: cite event landed with correct arm/section/source. citation_rate
+    becomes real at next weekly recall-ledger-aggregat'
 review_kind: verify
