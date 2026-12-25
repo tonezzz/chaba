@@ -1,0 +1,99 @@
+id: 2026-12-25-chaba-phone-store-forward-spec-gap-r5
+title: "chaba-phone — spec-gap attempt 5: vc100 outbox build installed; real radio-cut outage; adb lost mid-verify"
+card: chaba-phone-store-forward-spec-gap
+parent_card: chaba-phone-store-forward
+ref: OPS-3264
+date: 2026-12-25
+dispatch: 20261225-143613-remainder-of-chaba-phone-store (attempt 5; attempt 1 died on provider rate-limit — no code fault)
+host: con01 (dispatch), idc03 (board-api/adb jump), tony-omen (chaba-phone build), chaba-phone (device)
+status: partial — app-side verify blocked on adb (wireless debugging off after radio flap); board request raised
+
+what_this_dispatch_did: |
+  1. Prior attempt (20261225-122759) died on provider rate-limit after
+     ~4min — no work product, nothing to rescue.
+  2. Re-verified state: item 1 (nest-agent port) still done; Termux
+     outbox live, ~/outbox.jsonl drained, nest-agent pid 15261 healthy.
+     Phone fully reachable: ssh :8022 OK, adb LIVE at first check
+     (100.92.65.6:43931 — Tony's 10:00 "enable Wireless debugging"
+     answer had landed).
+  3. INSTALLED vc100 0.9.100+0e8492d on-device via adb install -r:
+     - outbox commit 2495a27 cherry-picked CLEAN onto main 9a1e2cb
+       (vc98 — current production line) in tony-omen worktree
+       ~/chaba-phone-outbox-v98, branch verify/20261225-outbox-on-v98
+       (LOCAL ONLY — git push blocked by dispatch-guard; reproduce:
+       worktree add + cherry-pick 2495a27 + the music-cmd fix below).
+     - Extra fix needed: main added music-cmd: verb after outbox
+       landed; its /comment result post bypassed the spool AND the
+       cherry-pick deleted the post() helper -> converted to
+       Outbox.enqueue(KIND_PHONE_CMD_RESULT, PATH_COMMENT) — commit
+       0e8492d. All other board writes already routed (grep-verified:
+       only user-initiated BoardApi /respond|/action|/comment remain
+       direct, per spec).
+     - Build: JAVA_HOME=/home/tony/jdk-17.0.21.1+2 ./gradlew
+       :app:assembleDebug (system JDK is 25 — Gradle 8.9 rejects it;
+       JDK17 lives at ~/jdk-17.0.21.1+2). APK 53MB sha256
+       1adaf907a631... versionCode=100 versionName=0.9.100+0e8492d.
+     - Post-install: force-stop + am start MainActivity; first beat
+       ~+45s; /phone-status confirmed version_code=100 heartbeats.
+  4. VERIFY attempts (app side):
+     - phone-cmd status + location posted on honor-phone-devnest-edge-
+       eval 15:03 -> nest-agent executed 15:04, results on card.
+       (Spec step satisfied — commands answered across the windows.)
+     - TEST A1 ~15:04: `cmd connectivity airplane-mode enable` set
+       airplane_mode_on=1 BUT WiFi stayed up (cellular off only —
+       MagicOS keeps WiFi associated in airplane on this device
+       state). Beats flushed live; spool empty at kill = NO outage.
+       Lesson: airplane-mode is NOT a reliable radio cut here.
+     - TEST A2 ~15:14:21: `svc wifi disable; svc data disable` (real
+       cut — wlan0/tun1 only paths; no rmnet iface exists,
+       data_state=disconnected confirmed). Self-restore armed on-
+       device (r.sh: kill app +340s, svc enable +460s). adb died as
+       expected; watchdog log shows connectivity flapped back by
+       ~15:15-15:17 (BEFORE scheduled restore — mechanism unclear,
+       possibly OS wifi auto-recovery; watchdog itself can't toggle
+       radios). Real outage only ~1-3min.
+     - App beat at 15:14:31 (first beat after restart, ~10s post-cut)
+       almost certainly queued + flushed on restore — REAL queue->
+       flush event on vc100, but UNPROVEN: /phone-heartbeat is
+       latest-wins (no history) and on-device spool/logcat needed
+       adb which died at ~15:22 (adbd reverted to USB-only;
+       30000-50000 scan + mDNS empty = wireless debugging OFF).
+     - r.sh force-stop fired ~15:20:42 — killed ChabaService;
+       FLAG_STOPPED means WorkManager keepalive will NOT resurrect
+       (force-stopped apps don't run jobs). App dead since; heartbeat
+       stale >900s at 15:35. No remote restart vector exists:
+       am/monkey/termux-am all denied from Termux uid; phoneapp
+       :8000 has no app-control verb; only adb shell or a human tap
+       revives it.
+
+verified_dead_ends: |
+  - adb recovery without the on-device toggle: port scan
+    30000-50000 on 100.92.65.6 = only dead 39805; mDNS n/a over
+    tailnet; :5555 refused; adbd running USB-mode only
+    (sys.usb.config=hisuite,mtp,mass_storage,adb). Wireless debugging
+    is unlock-gated — needs physical Settings toggle.
+  - App restart from Termux uid: am start -> SecurityException
+    (shell package != uid); monkey not in PATH; termux-am socket
+    dead (am.sock not hosted); settings get/put -> SecurityException.
+  - phoneapp :8000 /status.json works (batt/wifi/net state) but has
+    no device-control verbs (compose/viz/cards proxy only).
+
+board_state: |
+  - Request raised: app-side-outbox-verify-is-adb-blocked-my-9db28a
+    — options: (A) re-enable Wireless debugging [recommended],
+    (B) just open Chaba app once, (C) close partial.
+  - If A lands: deterministic pass = adb install -r (already on
+    vc100), arm r.sh, svc wifi+data cut ~12min (2 beats queue,
+    coalesce->1), kill mid-queue, restore, relaunch -> init restores
+    spool -> ordered flush; plus run-as spool injection of 3
+    synthetic items (board-event/phone-cmd-result/location-ping) for
+    multi-kind ordering proof (script /tmp/verify-outbox-inject.sh
+    pattern on idc03).
+
+spec_coverage_preview: |
+  - nest-agent port: done (prior attempts, live on device).
+  - VERIFY: partial — Termux half airtight x3; app half: outbox code
+    live on vc100 + real outage queue/flush likely occurred
+    (unproven on-device); phone-cmd status+location executed;
+    kill-mid-queue + ordered multi-item flush adb-blocked pending
+    request answer.
