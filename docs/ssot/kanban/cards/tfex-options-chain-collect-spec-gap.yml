@@ -1,0 +1,85 @@
+id: tfex-options-chain-collect-spec-gap
+title: 'tfex-options-chain-collect: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-25 21:53
+brief: 'Auto-carded by merge-sweep: dispatch 25691225-212258-extend-experiments-chirp-marke covered only part of
+  tfex-options-chain-collect''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: "REMAINDER of tfex-options-chain-collect — spec_coverage gap declared by dispatch 25691225-212258-extend-experiments-chirp-marke
+  (outcome doc dispatch-outcome-25691225-212258-extend-experiments-chirp-marke.md).\nParent card: docs/ssot/kanban/cards/tfex-options-chain-collect.yml
+  — read its spec and comms for full context; deliver ONLY the uncovered items below (earlier phases already merged
+  — do not redo them).\nspec-gap-chain: gen=1 root=tfex-options-chain-collect sig=6706b69c7ecb8406 run=1\n\nUNCOVERED
+  SPEC ITEMS:\n- job declared + merged\n\n--- parent spec (context) ---\nExtend experiments/chirp-market-pilot/fetch_tfex_s50.py
+  pattern (session cookies + x-client-uuid already proven) into a daily job under experiments/trading-strategy-eval/
+  (or a tfex/ subdir — match repo layout).\n\nDAILY JOB (after ~18:30 ICT close, persistent=true):\n1. GET /api/set/tfex/marketlist/TXI_O/options-trading
+  -> save raw JSON snapshot (full chain: all months/strikes/C/P, vol, OI, ATM, Greeks/IV if present in payload).\n2.
+  GET /api/set/tfex/series-search/active-series (instrument-type=options, underlying SET50) -> enumerate active
+  S50 series symbols.\n3. For each active series: GET /api/set/tfex/series/{SYM}/historical-trading?fromDate=<last-collect>&toDate=today
+  -> append new rows.\n   - On first run, backfill each series to its listing (API floor ~2024-12-25 anyway).\n
+  \  - ALSO collect SET50 futures front-month continuous (existing s50_front_month.csv pattern) for the underlying
+  leg.\n4. Write dated JSONL/CSV under data/tfex/options/YYYY-MM-DD/ + update a manifest; skip-if-exists for idempotency
+  (same pattern as settrade_flow collector, KNB-3124).\n5. Register job in ssot.jobs.yml (host tony_dell like other
+  collectors, 17:45-18:45 ICT window, timeout ~10m, emit_run).\n\nGUARDRAILS: polite rate (the API 429s — reuse
+  fetch_tfex_s50.py retry/backoff); no auth needed beyond cookie+uuid; research-data only, no alerts/trading. Volume
+  check: chain snapshot is ONE call; per-series calls ~50-200/day — fine.\n\nDONE-WHEN: job declared in ssot.jobs.yml
+  + merged; first live run verified (files land, row counts sane vs chain OI); README note on retention floor (data
+  older than ~2y expires — collector IS the archive)."
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798210401
+  target_host: tony-dell
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-25 21:53
+  from: chaba
+  text: spec host pin — target_host=tony-dell
+- at: 2026-12-25 21:53
+  from: chaba
+  text: classified as devin (kw:experiment* conf 1.00)
+- at: 2026-12-25 21:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 21:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tfex-options-chain-collect'' (review/done shares chain, collect,
+    collector, extend, fetch, full)'
+- at: 2026-12-25 21:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares backfill, collector,
+    exist, register, sery, symbol)'
+- at: 2026-12-25 21:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares backfill,
+    experiment, jsonl, merged)'
+- at: 2026-12-25 21:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares count, fetch, jsonl, merged, window, write)'
+- at: 2026-12-25 21:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    count, ict, parent, window)'
+- at: 2026-12-25 21:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares chirp, pilot, sery)'
+- at: 2026-12-25 21:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares backoff, rate, retry)'
+- at: 2026-12-25 21:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares chain,
+    row, sery)'
+- at: 2026-12-25 21:53
+  from: chaba
+  text: auto-carded from tfex-options-chain-collect's spec_coverage gap — dispatch 25691225-212258-extend-experiments-chirp-marke
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691225-212258-extend-experiments-chirp-marke.md)
+    carry the context
+ref: OPS-3389
