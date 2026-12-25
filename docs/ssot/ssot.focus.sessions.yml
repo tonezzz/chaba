@@ -1335,6 +1335,26 @@ sessions:
   - 'devin usage report: all fleet sessions were swe-2-flash free-tier ($0 invoiced) but ~100M tokens/day allowance burn is what trips rate limits; cache reads count'
   handoff: focus-inbox 2026-12-25-193000-handoff-ratelimit-gov-leftovers.yml + this entry
 
+- date: '2026-12-25'
+  session: devin-tg-chaba-health-batch-flip-restore
+  focus: tg/chaba lane health check -> root-caused reverted watcher batching -> re-applied flip, installed units, added drift-gate pins, closed card
+  source: Tony chat-driven ("check tg/chaba chat, report health probe STALE" -> digest run -> "all 3" -> "finish and close")
+  done:
+  - 'tg/chaba verified healthy end-to-end: ada-tg-relay webhook ok, 4 TG relays active, /send flowing, mcp-health 142/142, no inbound TG in 24h; no probe literally named tg/chaba exists'
+  - 'root cause: merge d679f5f8147 resolved ssot.jobs.yml to pre-flip side 11min after 41efd42b8da landed tg->file batching — kanban-notify/nest-queue-watch/devin-dispatch-tg-watch live-posted the ada-ha group every 5min for 6 days; jsonl sinks never created, digest Ops event watch starved'
+  - 'fix landed: re-applied env flip on idc03 served checkout (23564b95fec), re-rendered + installed 3 unit pairs (identity verified), ~/.local/state/kanban-notify.jsonl confirmed writing 19:50'
+  - 'recurrence guard: jobs-render-drift.py PINNED_UNIT_ENV asserts decided Environment= lines in rendered units — manifest-level reverts now FAIL daily ansible-audit-board phase-1 (0ab8541f063); verified fail-on-revert / pass-on-fixed'
+  - 'card tg-watcher-batch-flip-reverted -> done with evidence comms; evening daily-brief run verified clean (status=delta, narration delivered)'
+  follow_up:
+  - 'PINNED_UNIT_ENV covers only the 3 watcher jobs — other decided env flips in ssot.jobs.yml remain unguarded; extend pins if more decided-env incidents appear'
+  - 'digest Ops event watch should show watcher events from next edition — confirm tomorrow morning brief picks up the jsonl sinks'
+  next_action: none awaiting Tony
+  kb_items:
+  - 'ssot.jobs.yml env decisions can be silently reverted by stale-branch merges — card-union driver covers cards/*.yml only; decided env needs explicit pins (PINNED_UNIT_ENV pattern in jobs-render-drift.py)'
+  - 'render-jobs.py --install writes ~/.config/systemd/user only — committed artifacts need a separate bare --host render pass; --ids scopes both'
+  - 'jobs-render-drift proves manifest->render->install CONSISTENCY, not correctness — a uniformly-wrong value passes every check; invariant assertions must live outside the rendered artifact'
+  handoff: this entry + card tg-watcher-batch-flip-reverted comms
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
