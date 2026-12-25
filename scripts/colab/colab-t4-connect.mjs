@@ -122,12 +122,15 @@ async function pageState(page) {
 }
 
 async function findColabPage(ctx) {
-  let page = ctx.pages().find(p => p.url().startsWith('https://colab.research.google.com'));
-  if (!page) {
-    page = await ctx.newPage();
-    await page.goto(NOTEBOOK_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await sleep(12000);
-  }
+  // Reuse only a tab already on THIS notebook — any other colab page may
+  // belong to the serve lane (or a human), and navigating it away would
+  // hijack that lane's runtime. Open a fresh tab instead.
+  const want = NOTEBOOK_URL.slice(0, 60);
+  let page = ctx.pages().find(p => p.url().startsWith(want));
+  if (page) return page;
+  page = await ctx.newPage();
+  await page.goto(NOTEBOOK_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await sleep(12000);
   return page;
 }
 
