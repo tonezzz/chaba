@@ -1,8 +1,8 @@
 diff --git a/backend/tool_runner/web.py b/backend/tool_runner/web.py
-index aaa0cd3..cabdad6 100644
+index aaa0cd3..1b4d16a 100644
 --- a/backend/tool_runner/web.py
 +++ b/backend/tool_runner/web.py
-@@ -25,6 +25,23 @@ def _cache_key(query: str) -> str:
+@@ -25,6 +25,25 @@ def _cache_key(query: str) -> str:
      return re.sub(r"\s+", " ", str(query or "").strip().lower())
  
  
@@ -10,10 +10,12 @@ index aaa0cd3..cabdad6 100644
 +# ada-grounding-gap-degraded-web-search-invented-gold-price, session
 +# b3c1d4258b 2026-12-20): the degraded duckduckgo fallback returned a
 +# numberless snippet dump and Ada still spoke GTA buy/sell figures
-+# (~26% off the real fixing) from parametric memory. The degraded flag
-+# was advisory text the model could talk past — the rule now travels
-+# inside the result itself so every lane (voice, text, opencode) sees
-+# it attached to the data it describes.
++# (~26% off the real fixing) from parametric memory. ok:true + an
++# advisory degraded flag let the model talk past it — the degraded
++# auto-fallback now returns ok:false 'unavailable' so every lane
++# treats the turn as no-data, and the rule still travels inside any
++# unverified payload that survives (explicit provider='duckduckgo',
++# or the withheld degraded_result for audit).
 +_WEB_UNVERIFIED_SPEECH_RULE = (
 +    "UNVERIFIED FALLBACK RESULT — not verified live data. Do NOT state "
 +    "specific numbers, prices, or amounts as fact; the only figures you "
@@ -26,18 +28,76 @@ index aaa0cd3..cabdad6 100644
  class WebMixin:
  
      async def web_search(self, query: str, provider: str | None = None) -> dict[str, Any]:
-@@ -44,7 +61,9 @@ class WebMixin:
-         Every result carries provider_used + quota_exhausted; a fallback
-         answer additionally carries degraded + fallback_error so Ada can
-         tell the user live search is degraded instead of silently
+@@ -41,10 +60,15 @@ class WebMixin:
+                              failure also posts a web_search_quota ops
+                              event so the burn shows in the digest.
+ 
+-        Every result carries provider_used + quota_exhausted; a fallback
+-        answer additionally carries degraded + fallback_error so Ada can
+-        tell the user live search is degraded instead of silently
 -        passing stale or shallower hits off as grounded.
-+        passing stale or shallower hits off as grounded. Degraded or
-+        duckduckgo-provider results also carry grounding + speech_rule —
-+        the no-invented-figures contract attached to the payload.
++        Every result carries provider_used + quota_exhausted. A failed
++        grounded path under provider='auto' returns ok:false
++        'live search unavailable' — the free duckduckgo fallback is
++        unverified, so its answer is withheld under degraded_result
++        (audit only, never top-level data) and the model treats the
++        turn as no-data: say live search is degraded and offer to
++        retry. An explicit provider='duckduckgo' call still returns
++        ok:true unverified hits carrying grounding + speech_rule — the
++        no-invented-figures contract attached to the payload.
          """
          want = (provider or "auto").lower()
          if want not in ("auto", "gemini", "duckduckgo"):
-@@ -96,6 +115,9 @@ class WebMixin:
+@@ -79,23 +103,48 @@ class WebMixin:
+                     self._emit_quota_ops_event(e)
+                 if want == "gemini":
+                     raise
+-                # auto: quota/error → free fallback, retried once and
+-                # annotated so the degraded answer is never passed off
+-                # as the grounded one.
++                # auto: quota/error → free fallback, retried once. The
++                # degraded duckduckgo answer is UNVERIFIED — session
++                # b3c1d4258b showed the model speaking invented figures
++                # over it, so the fallback reports ok:false 'unavailable'
++                # (the model treats the turn as no-data) with the ddg
++                # payload quarantined under degraded_result for audit.
++                # The 'degraded' key also keeps that subtree out of the
++                # provider's figure evidence, so its figures can never
++                # ground speech.
+                 try:
+-                    out = await self._web_search_ddg(query)
++                    ddg = await self._web_search_ddg(query)
+                 except Exception:
+                     raise e
+-                out["degraded"] = (
+-                    "live search degraded — grounded gemini search "
+-                    f"failed ({'quota exhausted' if quota_hit else type(e).__name__}); "
+-                    "this answer is the free duckduckgo fallback — "
+-                    "briefly tell the user live search is degraded.")
+-                out["fallback_error"] = f"{type(e).__name__}: {e}"[:160]
++                ddg["grounding"] = "unverified_fallback"
++                ddg["speech_rule"] = _WEB_UNVERIFIED_SPEECH_RULE
++                return {
++                    "ok": False,
++                    "error": (
++                        "live search unavailable — grounded gemini "
++                        "search failed "
++                        f"({'quota exhausted' if quota_hit else type(e).__name__}); "
++                        "the free duckduckgo fallback is unverified and "
++                        "was withheld — tell the user live search is "
++                        "degraded and offer to retry"),
++                    "degraded": (
++                        "live search degraded — grounded gemini search "
++                        f"failed ({'quota exhausted' if quota_hit else type(e).__name__}); "
++                        "the duckduckgo fallback answer is unverified "
++                        "and withheld — briefly tell the user live "
++                        "search is degraded and offer to retry."),
++                    "fallback_error": f"{type(e).__name__}: {e}"[:160],
++                    "provider_used": "duckduckgo",
++                    "quota_exhausted": quota_hit,
++                    "degraded_result": ddg,
++                }
+         else:
              out = await self._web_search_ddg(query)
          out["provider_used"] = out.get("provider") or want
          out["quota_exhausted"] = quota_hit

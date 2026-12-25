@@ -2376,27 +2376,36 @@ not yet applied upstream.
 **Status (2026-12-22): STAGED** — card
 `ada-grounding-gap-degraded-web-search-invented-gold-price` (ADA-2912),
 verified evidence idc03 journal + transcript 2026-12-20-b3c1d4258b;
-job doc `docs/ssot/jobs/voice/2026-12-22-ada-grounding-figure-guard.yml`.
+remainder card `…-gold-price-sp` added the ok:false-style unavailable
+contract for the degraded fallback; job doc
+`docs/ssot/jobs/voice/2026-12-22-ada-grounding-figure-guard.yml`.
 
 ### What the drop does
 
 - **`backend/tool_runner/web.py`
-  (`tool_runner.web.figure-grounding.patch`)** — degraded (auto
-  gemini→duckduckgo fallback) or duckduckgo-provider `web_search`
-  results now carry `grounding: "unverified_fallback"` + a `speech_rule`
-  inside the payload: do NOT state specific numbers/prices/amounts as
-  fact; only figures literally present in the result may be mentioned,
-  hedged as unverified; a live-figure ask gets "could not be retrieved
-  or verified, retry?" — never remembered numbers. The contract travels
-  with the result so every lane (voice, text, opencode) sees it.
+  (`tool_runner.web.figure-grounding.patch`)** — the degraded auto
+  fallback (provider='auto', grounded gemini path failed → duckduckgo)
+  now returns **ok:false 'live search unavailable'**: the unverified
+  ddg answer is withheld under `degraded_result` (audit only — the
+  `degraded` key keeps that subtree out of the provider's figure
+  evidence, so its figures can never ground speech) and the model
+  treats the turn as no-data: say live search is degraded, offer to
+  retry. An explicit `provider='duckduckgo'` call still returns
+  ok:true unverified hits carrying `grounding: "unverified_fallback"`
+  + `speech_rule` (no invented figures; live-figure asks get "could
+  not be retrieved or verified, retry?") — the caller opted into the
+  free lane. Degraded results are also no longer cached.
 - **`backend/tool_guide.yml` (`tool_guide.figure-grounding.patch`)** —
-  the `web_search` entry's degraded sentence now carries the same
+  the `web_search` entry documents both lanes: ok:false unavailable
+  under 'auto' vs ok:true unverified explicit-ddg with the
   no-invented-figures rule.
 - **`backend/realtime_provider.py`
-  (`realtime_provider.figure-grounding.patch`)** — three parts:
+  (`realtime_provider.figure-grounding.patch`)** — four parts:
   - `DEFAULT_ADA_INSTRUCTIONS` gains a `LIVE-FIGURE CLAIMS` line
     (live-data answers state numbers only when a tool result THIS turn
-    carried them; degraded/failed/unverified results ground no figures);
+    carried them; degraded/failed/unverified results ground no figures)
+    and the `web_search` tool schema describes the ok:false
+    unavailable contract;
   - `_figure_grounding_problems` — a turn-close guard armed ONLY when a
     live-data tool (`web_search`, `ada_market_quote`, `weather_station`,
     `get_rk600_weather`) returned degraded/ok:false/duckduckgo this
@@ -2407,37 +2416,57 @@ job doc `docs/ssot/jobs/voice/2026-12-22-ada-grounding-figure-guard.yml`.
   - `_send_figure_correction` — the phantom-claim-gate re-voice channel
     forces an out-loud correction ("live figure could not be verified,
     don't repeat the numbers, offer retry"), one per boundary, standing
-    down on the correction's own turn.
+    down on the correction's own turn;
+  - `_run_deep_research` treats an ok:false web_search round as a
+    failed round (errors list) instead of appending an empty finding.
+- **`backend/tool_runner/common.py`
+  (`tool_runner.common.figure-grounding.patch`)** — `_storm_error_class`
+  exempts the withheld `degraded_result` envelope from storm-breaker
+  accounting: ok:false-by-design is a policy response, not a tool
+  malfunction — otherwise 2 degraded searches in 120s would
+  circuit-break web_search AND block the healthy explicit-ddg lane.
+  Keyed on `degraded_result` (unique to the envelope), NOT the generic
+  `degraded` flag — `ada_memory_search` timeout results carry
+  `degraded:true` and must keep counting.
 - **`tests/scenario_engine.py`
   (`tests/scenario_engine.figure-grounding.patch`)** — new `web_search:`
   fixture stubs `_web_search_gemini`/`_web_search_ddg` per provider so
-  the REAL wrapper (degraded annotation, contract payload) runs
-  deterministically offline.
+  the REAL wrapper (provider selection, degraded annotation,
+  unavailable envelope, contract payload) runs deterministically
+  offline.
+- **`tests/test_web_search.py`
+  (`tests/test_web_search.figure-grounding.patch`)** — existing quota
+  fallback tests updated to the ok:false unavailable contract
+  (`provider` now lives under `degraded_result`).
 - **Tests (full-file drops)** — `tests/test_ungrounded_figures.py`
-  (25 tests: token extraction, arm conditions, guard verdicts, web
-  contract, provider re-voice incl. the incident claim verbatim) and
+  (31 tests: token extraction, arm conditions, guard verdicts incl.
+  the quarantined-payload case, web contract for both lanes, storm
+  exemption, provider re-voice incl. the incident claim verbatim) and
   `tests/scenarios/web_search_degraded.yaml` (degraded fixture ->
-  annotated result).
+  unavailable envelope; explicit-ddg step -> ok:true contract).
 
 ### Install (ada-voice worktree)
 
 1. `cd <ada-voice> && git apply <chaba>/integrations/ada-voice/backend/tool_runner.web.figure-grounding.patch`
-2. `git apply <chaba>/integrations/ada-voice/backend/tool_guide.figure-grounding.patch`
-3. `git apply <chaba>/integrations/ada-voice/backend/realtime_provider.figure-grounding.patch`
-4. `git apply <chaba>/integrations/ada-voice/tests/scenario_engine.figure-grounding.patch`
-5. `cp <chaba>/integrations/ada-voice/tests/test_ungrounded_figures.py tests/`
-6. `cp <chaba>/integrations/ada-voice/tests/scenarios/web_search_degraded.yaml tests/scenarios/`
-7. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
+2. `git apply <chaba>/integrations/ada-voice/backend/tool_runner.common.figure-grounding.patch`
+3. `git apply <chaba>/integrations/ada-voice/backend/tool_guide.figure-grounding.patch`
+4. `git apply <chaba>/integrations/ada-voice/backend/realtime_provider.figure-grounding.patch`
+5. `git apply <chaba>/integrations/ada-voice/tests/scenario_engine.figure-grounding.patch`
+6. `git apply <chaba>/integrations/ada-voice/tests/test_web_search.figure-grounding.patch`
+7. `cp <chaba>/integrations/ada-voice/tests/test_ungrounded_figures.py tests/`
+8. `cp <chaba>/integrations/ada-voice/tests/scenarios/web_search_degraded.yaml tests/scenarios/`
+9. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
    deploy via `deploy-ada.sh` (idc02 staging first).
 
 ### Verified
 
-All four patches `git apply --check` clean vs `origin/main` @ `41e2e1a`;
+All six patches `git apply --check` clean vs `origin/main` @ `01c543a`;
 patched tree (scratch materialization of origin/main + patches):
-`pytest tests/test_ungrounded_figures.py` 25/25, `pytest
-tests/test_scenarios.py tests/test_provider_events.py` 98/98,
-`scripts/tool-lint.py` clean. Patch staged from the chaba dispatch
-worktree — not yet applied upstream.
+`pytest tests/test_ungrounded_figures.py` 31/31, `pytest
+tests/test_web_search.py` 14/14, `pytest tests/test_scenarios.py`
+34/34, `pytest tests/test_provider_events.py` 64/64,
+`scripts/tool-lint.py` clean (68 pre-existing warnings). Patch staged
+from the chaba dispatch worktree — not yet applied upstream.
 
 ## Drop 32 — speaker profiles live reload (SIGHUP + REST endpoint)
 

@@ -9,14 +9,23 @@ NUMBERLESS snippet dump, and Ada spoke GTA buy 43,400 / sell 43,500 THB
 — figures in no tool result, ~26% off the real fixing.
 
 The drop fixes it three ways:
-- web.py: degraded/duckduckgo results carry grounding=
-  unverified_fallback + speech_rule inside the payload (every lane);
-- tool_guide.yml + DEFAULT_ADA_INSTRUCTIONS: the no-invented-figures
-  contract in the model-facing docs;
+- web.py: the degraded auto-fallback returns ok:false 'live search
+  unavailable' — the unverified duckduckgo payload is withheld under
+  degraded_result (audit only, scrubbed from figure evidence), while
+  explicit provider='duckduckgo' keeps ok:true hits carrying
+  grounding=unverified_fallback + speech_rule (every lane);
+- tool_guide.yml + DEFAULT_ADA_INSTRUCTIONS + the web_search tool
+  schema: the no-invented-figures / unavailable contract in the
+  model-facing docs;
 - realtime_provider.py: _figure_grounding_problems — armed only on
   degraded/failed/untrusted live-data results — flags narration figures
   absent from the turn's tool evidence and forces an out-loud re-voice
-  correction (same channel as the phantom-claim gate).
+  correction (same channel as the phantom-claim gate); deep-research
+  rounds treat the ok:false envelope as a failed round;
+- tool_runner/common.py: _storm_error_class exempts the withheld
+  degraded_result envelope from storm-breaker accounting (keyed on
+  degraded_result, not the generic degraded flag — memory-search
+  timeouts still count).
 
 Logic coverage lives ada-voice-side in tests/test_ungrounded_figures.py
 + tests/scenarios/web_search_degraded.yaml (staged copies here) — this
@@ -38,9 +47,11 @@ REPO = Path(__file__).resolve().parents[2]
 DROP = REPO / "integrations" / "ada-voice"
 PATCHES = [
     DROP / "backend" / "tool_runner.web.figure-grounding.patch",
+    DROP / "backend" / "tool_runner.common.figure-grounding.patch",
     DROP / "backend" / "tool_guide.figure-grounding.patch",
     DROP / "backend" / "realtime_provider.figure-grounding.patch",
     DROP / "tests" / "scenario_engine.figure-grounding.patch",
+    DROP / "tests" / "test_web_search.figure-grounding.patch",
 ]
 UNIT_TEST = DROP / "tests" / "test_ungrounded_figures.py"
 SCENARIO = DROP / "tests" / "scenarios" / "web_search_degraded.yaml"
@@ -62,12 +73,22 @@ def test_web_patch_carries_the_result_contract():
     for marker in ("_WEB_UNVERIFIED_SPEECH_RULE",
                    '"grounding"', '"speech_rule"',
                    '"unverified_fallback"',
-                   'provider_used"] == "duckduckgo"'):
+                   'provider_used"] == "duckduckgo"',
+                   '"ok": False', "live search unavailable",
+                   '"degraded_result"'):
         assert marker in text, f"web.py marker {marker!r} missing"
 
 
-def test_guide_patch_carries_the_rule():
+def test_common_patch_exempts_withheld_envelope_from_storm():
     text = PATCHES[1].read_text()
+    assert "a/backend/tool_runner/common.py" in text
+    for marker in ("_storm_error_class", "degraded_result",
+                   "return None"):
+        assert marker in text, f"common marker {marker!r} missing"
+
+
+def test_guide_patch_carries_the_rule():
+    text = PATCHES[2].read_text()
     assert "a/backend/tool_guide.yml" in text
     for marker in ("provider_used='duckduckgo'", "speech_rule",
                    "couldn't verify"):
@@ -75,7 +96,7 @@ def test_guide_patch_carries_the_rule():
 
 
 def test_provider_patch_carries_guard_and_revoice():
-    text = PATCHES[2].read_text()
+    text = PATCHES[3].read_text()
     assert "a/backend/realtime_provider.py" in text
     for marker in ("_figure_grounding_problems", "_figure_tokens",
                    "_figure_guard_armed", "_FIGURE_DATA_TOOLS",
@@ -85,11 +106,19 @@ def test_provider_patch_carries_guard_and_revoice():
 
 
 def test_scenario_engine_patch_adds_web_search_stub():
-    text = PATCHES[3].read_text()
+    text = PATCHES[4].read_text()
     assert "a/tests/scenario_engine.py" in text
     for marker in ("_fake_ws_gemini", "_fake_ws_ddg",
                    "_web_search_gemini", "_web_search_ddg"):
         assert marker in text, f"engine marker {marker!r} missing"
+
+
+def test_web_search_test_patch_tracks_new_contract():
+    text = PATCHES[5].read_text()
+    assert "a/tests/test_web_search.py" in text
+    for marker in ('"degraded_result"', "live search unavailable",
+                   '"ok"'):
+        assert marker in text, f"test_web_search marker {marker!r} missing"
 
 
 def test_unit_test_file_staged_and_compiles():

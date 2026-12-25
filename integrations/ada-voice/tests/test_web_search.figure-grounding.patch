@@ -1,0 +1,46 @@
+diff --git a/tests/test_web_search.py b/tests/test_web_search.py
+index 1c86a38..04b42da 100644
+--- a/tests/test_web_search.py
++++ b/tests/test_web_search.py
+@@ -1,9 +1,13 @@
+ """web_search quota fallback (card web-search-quota-fallback): a
+-429/quota-shaped gemini error auto-retries duckduckgo once and the
+-result is annotated (provider_used / quota_exhausted / degraded) so
+-Ada can say "live search is degraded" — plus a web_search_quota ops
+-event lands in ada-ha-events-<instance> so quota burn shows in the
+-digest before it reaches zero."""
++429/quota-shaped gemini error auto-retries duckduckgo once — the
++degraded fallback now reports ok:false 'live search unavailable'
++(card ada-grounding-gap-degraded-web-search-invented-gold-price: an
++ok:true degraded answer let the model speak invented figures), with
++the unverified ddg payload quarantined under degraded_result and the
++result annotated (provider_used / quota_exhausted / degraded /
++fallback_error) so Ada can say "live search is degraded" — plus a
++web_search_quota ops event lands in ada-ha-events-<instance> so quota
++burn shows in the digest before it reaches zero."""
+ import asyncio
+ import os
+ import sys
+@@ -86,7 +90,12 @@ class WebSearchFallbackTests(unittest.IsolatedAsyncioTestCase):
+         self.runner._web_search_gemini = AsyncMock(side_effect=_quota_exc())
+         out = await self.runner.web_search("bangkok flood")
+         self.assertEqual(out["provider_used"], "duckduckgo")
+-        self.assertEqual(out["provider"], "duckduckgo")
++        # degraded fallback is ok:false 'unavailable' — the unverified
++        # ddg answer is withheld under degraded_result, never top-level.
++        self.assertIs(out.get("ok"), False)
++        self.assertIn("live search unavailable", str(out.get("error")))
++        self.assertNotIn("answer", out)
++        self.assertEqual(out["degraded_result"]["provider"], "duckduckgo")
+         self.assertTrue(out["quota_exhausted"])
+         self.assertIn("degraded", out)
+         self.assertIn("429", out["fallback_error"])
+@@ -114,6 +123,8 @@ class WebSearchFallbackTests(unittest.IsolatedAsyncioTestCase):
+         self.runner._web_search_gemini = AsyncMock(side_effect=_plain_exc())
+         out = await self.runner.web_search("q")
+         self.assertEqual(out["provider_used"], "duckduckgo")
++        self.assertIs(out.get("ok"), False)
++        self.assertIn("live search unavailable", str(out.get("error")))
+         self.assertFalse(out["quota_exhausted"])
+         self.assertIn("degraded", out)
+         await self._settle()
