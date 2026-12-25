@@ -7,7 +7,57 @@ ref: OPS-3125
 date: 2026-12-25
 dispatch: 20261225-002827-repo-github-com-tonezzz-chaba-
 host: idc02 (dispatch), tony-dell (canonical repo + merge), tony-omen (build), idc03 (adb)
-status: merged-to-branch + built on BOTH lines; push to origin blocked by dispatch-guard (operator landing); device verify pending phone reachability (watcher v2 armed on idc03)
+status: device-verify PASS on persona line; both fix branches ready on tony-dell for operator landing (push still needs operator — no DISPATCH_GUARD_ALLOW); origin/main moved to d815bc5, main-line branch rebased
+rerun_20261225_100451: |
+  Fourth dispatch (task 20261225-100451, idc02). TWO state changes since
+  the 08:59 Tony answer ("FF persona-v2 to 9d720c5 + FF main to e64f163"):
+
+  1. origin/main moved 9c5f7c6 -> d815bc5 (5 sherpa-onnx wake-word commits,
+     vc19/0.9.3). e64f163 no longer fast-forwards (merge-tree conflict in
+     app/build.gradle.kts). Rebased fix/app-update-survival-main onto
+     d815bc5 -> new tip e0291e3 (5 commits replayed; single conflict was
+     the versionCode block — resolved to vc71/0.9.71 AND kept main's
+     ndk abiFilters arm64-v8a). Branch is origin/main+5, FF-able again.
+     assembleDebug SUCCESS on omen -> vc71 APK (app-debug.apk in
+     ~/chaba-phone-mainfix, 105MB incl. sherpa natives).
+
+  2. THE PHONE CAME BACK and self-updated/regressed: it now runs
+     vc76/0.9.73+72cfe03 — persona-icon-menu-v2 local tip +1 music fix —
+     which does NOT contain the survival fix (no KeepAliveWorker, no
+     specialUse; 9d720c5 not an ancestor). OPS-3125 was live-regressed on
+     device. Persona line had also advanced: omen's
+     dispatch/20261223-persona-icon-menu-v2 = 72cfe03 (6 commits ahead of
+     stale origin 0b3f671; dell's copy still at 0b3f671).
+
+  Actions taken:
+  - Rebased fix/app-update-survival-persona onto 72cfe03 (replays only
+    the 2 fix commits; clean) -> new tip edc29a3. Transferred to tony-dell
+    via git bundle (cae6776..edc29a3) — dell branch force-updated
+    9d720c5 -> edc29a3. FF-able onto origin persona-v2 (0b3f671 ancestor).
+  - Built persona-fix APK on omen: vc75 git-derived was < phone vc76
+    (phone build used -PVERSION_OFFSET=3 -> 73+3=76). Rebuilt with
+    -PVERSION_OFFSET=4 -> vc79/0.9.75+edc29a3.
+  - DEVICE VERIFY (idc03 adb, endpoint 100.92.65.6:43931 — port rotated,
+    watcher v2's mdns found it; I killed the watcher and ran the install
+    directly to use the rebased APK): adb install -r SUCCESS
+    vc76 -> vc79, dumpsys shows ChabaService
+    isForeground=true foregroundId=42 types=0x40000000 (specialUse).
+    Phone LEFT on vc79 persona+fix — strictly better than the regressed
+    vc76 (all persona features + survival fix); no restore needed.
+    Old vc70 backup pulled to idc03:/tmp/chaba-phone-vc70-backup-r4.apk
+    (actually the vc76 persona APK — misnamed, it's the pre-install
+    backup).
+
+  Landing still needs operator (no push authority this session either):
+    ssh tony-dell 'cd ~/CascadeProjects/chaba-phone &&
+      git push origin fix/app-update-survival-main:main &&
+      git push origin fix/app-update-survival-persona:dispatch/20261223-persona-icon-menu-v2'
+  (both FF; second push also lands the 6 unpushed persona commits
+  through 72cfe03). NOTE: after main lands, main-line builds are vc71 —
+  LOWER than phone's vc79 persona build; persona->main merge must
+  reconcile versioning (git-derived vs hardcoded) before main-line
+  builds are offered to the phone again.
+
 rerun_20261225_083749: |
   Third dispatch (task 20261225-083749, con01). Re-verified: origin/main
   still 9c5f7c6 (~35min after Tony's "Operator lands it" answer — landing
