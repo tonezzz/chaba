@@ -88,7 +88,10 @@ fi
 targets=$(curl -sf --max-time 5 "http://127.0.0.1:${CDP_PORT}/json" 2>/dev/null)
 if [ -n "$targets" ]; then
   colab=$(printf '%s' "$targets" | grep -c 'colab.research.google.com' || true)
-  signin=$(printf '%s' "$targets" | grep -c 'accounts.google.com' || true)
+  # accounts.google.com/RotateCookiesPage is Google's routine cookie
+  # rotation spawned BY a live colab session — not a sign-in redirect.
+  # Only count other accounts.google.com pages as session-expired.
+  signin=$(printf '%s' "$targets" | grep 'accounts.google.com' | grep -vc 'RotateCookiesPage' || true)
   if [ "$colab" -gt 0 ] && [ "$signin" -eq 0 ]; then
     emit PASS google-session "colab tab present, no sign-in redirect"
   elif [ "$signin" -gt 0 ]; then
