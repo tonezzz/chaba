@@ -40,10 +40,6 @@ action:
 comms:
 - at: 2026-12-24 16:50
   from: chaba
-  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-12-24 16:50
-  from: chaba
   text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
     set ansible: <playbook path> or `na: <reason>`'
@@ -828,6 +824,10 @@ comms:
     is reachable again (adb 100.92.65.6:43931) and now runs vc82/0.9.77+7eecd85 — sibling persona-consolidation
     merge that contains edc29a3; dumpsys shows isForeground=true types=0x40000000 live. Push still structurally
     blocked (no DISPATCH_GUARD_ALLOW this session) — '
+- at: 2026-12-25 11:01
+  from: devin
+  text: 'raised request landing-is-still-operator-gated-5th-disp-a3f025: Landing is still operator-gated — 5th dispatch
+    on this card and NO session can push chaba-phone (dispatch-guard denies p'
 ref: OPS-3227
 ansible: 'na: chaba-phone repo merge + gradle build; device flash via adb — no ansible surface'
 claim:
@@ -902,6 +902,22 @@ requests:
     doc)
   answer: Land both — FF origin/main to e0291e3 and origin persona-v2 to edc29a3 (recommended; commands in trail
     doc)
+- id: landing-is-still-operator-gated-5th-disp-a3f025
+  ask: 'Landing is still operator-gated — 5th dispatch on this card and NO session can push chaba-phone (dispatch-guard
+    denies push commands; escape needs DISPATCH_GUARD_ALLOW=1 at launch + approved-push marker). Re-verified now:
+    origin/main=d815bc5, persona-v2=0b3f671 unchanged; fix/app-update-survival-main@e0291e3 and fix/app-update-survival-persona@edc29a3
+    on tony-dell still fast-forward. Phone live-verified on vc82/7eecd85 (sibling merge containing the fix): isForeground
+    types=0x40000000. Exact ref-update commands in trail doc docs/ssot/jobs/infrastructure/2026-12-25-chaba-phone-updfix-merge-main.yml
+    rerun_20261225_105703. How should the landing happen?'
+  status: open
+  at: 2026-12-25 11:01
+  from: devin
+  options:
+  - I will run the 2 ref-update commands on tony-dell myself — commands are in the trail doc
+  - Re-dispatch with push authority — relaunch devin-dispatch with DISPATCH_GUARD_ALLOW=1 and an approved-push marker
+    in TASK_DIR
+  - Hold — review the staged branches first
+  suggested: I will run the 2 ref-update commands on tony-dell myself — commands are in the trail doc
 review_kind: verify
 auto_close:
   by: merge-sweep
