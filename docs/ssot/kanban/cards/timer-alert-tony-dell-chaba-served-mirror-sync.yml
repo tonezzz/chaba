@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-chaba-served-mirror-sync
 title: Timer chaba-served-mirror-sync on tony-dell failing
 column: backlog
-updated: 2026-12-24 22:32
+updated: 2026-12-25 08:25
 priority: high
 auto_done_when:
 - job_green:chaba-served-mirror-sync@tony_dell
@@ -10,8 +10,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-24 22:01) of `chaba-served-mirror-sync.service` on `tony-dell` result=exit-code —
-  investigate journal: `journalctl --user -u chaba-served-mirror-sync.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-24 22:01) of `chaba-served-mirror-sync.service` on `tony-dell` result=exit-code — investigate
+  journal: `journalctl --user -u chaba-served-mirror-sync.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: OPS-3244
 comms:
 - at: 2026-12-24 22:22
@@ -19,16 +19,19 @@ comms:
   text: card captured via board-api
 - at: 2026-12-24 22:32
   from: devin
-  text: '[still suspicious] Last run (12-24 22:01) of `chaba-served-mirror-sync.service` on `tony-dell`
-    result=exit-code — investigate journal: `journalctl --user -u chaba-served-mirror-sync.service` on
-    the host. See CMS `timer-timeline-tony-dell`.'
+  text: '[still suspicious] Last run (12-24 22:01) of `chaba-served-mirror-sync.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-served-mirror-sync.service` on the host. See CMS `timer-timeline-tony-dell`.'
 - at: 2026-12-25 01:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: Investigate and resolve the failure of the systemd user service `chaba-served-mirror-sync.service`
-  on host `tony-dell` which exited with an error code on 2026-12-24 at 22:01. The runner must inspect
-  the systemd journal using `journalctl --user -u chaba-served-mirror-sync.service` on `tony-dell` and
-  cross-reference the CMS `timer-timeline-tony-dell` to diagnose the root cause. The target repository
-  for any required operational fixes or script adjustments is `chaba`. The done-condition is met when
-  the underlying error is identified, corrected, and a subsequent manual or automated run of `chaba-served-mirror-sync.service`
-  completes with an exit status of zero.
+- at: 2026-12-25 08:25
+  from: devin
+  text: '[resolved 2026-12-25] Root cause: stale zero-byte .git/index.lock (Dec 24 21:15, crashed process) blocked
+    git pull --rebase --autostash for ~11h / 10 consecutive hourly failures; checkout fell 1568 commits behind.
+    Lock cleared, git-safe-pull.sh rerun clean (0 behind), service re-triggered -> service_result=success rc=0.'
+spec: Investigate and resolve the failure of the systemd user service `chaba-served-mirror-sync.service` on host
+  `tony-dell` which exited with an error code on 2026-12-24 at 22:01. The runner must inspect the systemd journal
+  using `journalctl --user -u chaba-served-mirror-sync.service` on `tony-dell` and cross-reference the CMS `timer-timeline-tony-dell`
+  to diagnose the root cause. The target repository for any required operational fixes or script adjustments is
+  `chaba`. The done-condition is met when the underlying error is identified, corrected, and a subsequent manual
+  or automated run of `chaba-served-mirror-sync.service` completes with an exit status of zero.
