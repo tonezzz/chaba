@@ -1,7 +1,7 @@
 id: auto-card-producer-rate-limiting-board-i-f6a539
 title: Auto-card producer rate-limiting — board inflow ~100/day vs ~2/day drain
-column: backlog
-updated: 2026-12-25 19:40
+column: doing
+updated: 2026-12-25 19:41
 priority: high
 tags:
 - kanban
@@ -26,10 +26,13 @@ spec: 'Board inflow exceeds drain: ~60-170 cards/day created vs ~0-3/day backlog
   note in ssot.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798202449
   task_class: summary
   executor: kk_mac_local
+  runner: idc03
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-25 19:40
   from: chaba
@@ -70,4 +73,12 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
     parent)'
+- at: 2026-12-25 19:41
+  from: idc03
+  text: claimed
+- at: 2026-12-25 19:41
+  from: chaba
+  text: 'kk_mac_local declined (ineligible: disk_low) — running the next lane'
 ref: KNB-3367
+claim:
+  since: 2026-12-25 19:41
