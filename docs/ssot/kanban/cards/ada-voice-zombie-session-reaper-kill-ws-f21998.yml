@@ -1,7 +1,7 @@
 id: ada-voice-zombie-session-reaper-kill-ws-f21998
 title: 'ada-voice: zombie-session reaper — kill /ws sessions with no audio either direction'
-column: doing
-updated: 2026-12-25 19:50
+column: backlog
+updated: 2026-12-25 20:01
 priority: medium
 tags:
 - ada-voice
@@ -28,14 +28,18 @@ spec: 'Problem: half-dead /ws sessions linger for hours. Verified 2026-12-25 on 
   Deploy per AGENTS.md (tool-lint + pytest + deploy-ada.sh idc03).'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798186750
+  status: queued
+  queued_at: 1798203685
   lane: devin
   lane_source: fallback
-  runner: con01
   repo: chaba
   attempts: 1
-  task_id: 20261225-193316-problem-half-dead-ws-sessions-
+  result: 'exit=1 | devin-task-20261225-193316-problem-half-dead-ws-sessions-.service: Failed with result ''exit-code''.
+    | devin-task-20261225-193316-problem-half-dead-ws-sessions-.service: Consumed 9min 24.201s CPU time, 1.4G memory
+    peak, 0B memory swap peak.'
+  last_failure: 'exit=1 | devin-task-20261225-193316-problem-half-dead-ws-sessions-.service: Failed with result
+    ''exit-code''. | devin-task-20261225-193316-problem-half-dead-ws-sessions-.service: Consumed 9min 24.201s CPU
+    time, 1.4G memory peak, 0B memory swap peak.'
 comms:
 - at: 2026-12-25 15:19
   from: chaba
@@ -173,9 +177,12 @@ comms:
   from: devin
   text: 'attachment: docs/ssot/kanban/attachments/ada-voice-zombie-session-reaper-kill-ws-f21998/reaper-051c228.patch.txt
     — reaper-051c228.patch.txt (31175 B)'
+- at: 2026-12-25 20:01
+  from: con01
+  text: 'finished (failed): exit=1 | devin-task-20261225-193316-problem-half-dead-ws-sessions-.service: Failed with
+    result ''exit-code''. | devin-task — auto-retry queued (attempt 2/2) (column -> backlog)'
 ref: ADA-3342
 spec_verified: '2026-12-25'
 ansible: 'na: ada-voice python code change only, no host/service config'
 claim:
   since: 2026-12-25 19:30
-  session: 20261225-193316-problem-half-dead-ws-sessions-
