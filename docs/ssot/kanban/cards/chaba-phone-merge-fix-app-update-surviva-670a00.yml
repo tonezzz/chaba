@@ -1,7 +1,7 @@
 id: chaba-phone-merge-fix-app-update-surviva-670a00
 title: 'chaba-phone: merge fix/app-update-survival (specialUse FGS + WorkManager keepalive) into canonical main'
 column: doing
-updated: 2026-12-25 11:01
+updated: 2026-12-25 11:07
 brief: Verified-live branch holding the OPS-3125 app-update survival fix is unmerged — the Honor phone currently
   RUNS this build (vc70/0.9.70+77bd33f) but the next build from canonical main regresses.
 priority: medium
@@ -38,11 +38,6 @@ action:
   runner: idc02
   task_id: 20261225-105703-repo-github-com-tonezzz-chaba-
 comms:
-- at: 2026-12-24 16:50
-  from: chaba
-  text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
-    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
-    set ansible: <playbook path> or `na: <reason>`'
 - at: 2026-12-24 16:51
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 1.56 > 0.7)'
@@ -828,6 +823,13 @@ comms:
   from: devin
   text: 'raised request landing-is-still-operator-gated-5th-disp-a3f025: Landing is still operator-gated — 5th dispatch
     on this card and NO session can push chaba-phone (dispatch-guard denies p'
+- at: 2026-12-25 11:07
+  from: devin
+  text: 'dispatch 105703 DONE (verification + delegation, no code delta needed). All pre-push work confirmed live:
+    both fix branches on tony-dell still FF-able onto unchanged origin tips (main->e0291e3, persona-v2->edc29a3);
+    phone now on vc82/7eecd85 via sibling persona-consolidation merge containing the fix — dumpsys isForeground
+    types=0x40000000 verified fresh. Push remains operator-gated: request landing-is-still-operator-gated-5th-disp-a3f025
+    open with exact commands + options (operator-run recommend'
 ref: OPS-3227
 ansible: 'na: chaba-phone repo merge + gradle build; device flash via adb — no ansible surface'
 claim:
@@ -923,3 +925,4 @@ auto_close:
   by: merge-sweep
   at: 2026-12-25 07:46
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261225-002827-repo-github-com-tonezzz-chaba-.md
+awaiting_action: true
