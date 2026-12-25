@@ -1,7 +1,7 @@
 id: merge-sweep-zero-commit-false-negative
 title: merge-sweep marks already-shipped cards failed when re-dispatch produces zero commits
 column: doing
-updated: 2026-12-25 19:15
+updated: 2026-12-25 19:22
 priority: high
 tags:
 - process
@@ -25,6 +25,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  task_id: 20261225-192107-fix-the-verdict-logic-in-merge
 comms:
 - at: 2026-12-25 19:13
   from: chaba
@@ -84,6 +85,9 @@ comms:
 - at: 2026-12-25 19:15
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 3.07 > 0.8)'
+- at: 2026-12-25 19:22
+  from: chaba
+  text: started devin-task-20261225-192107-fix-the-verdict-logic-in-merge on con01 (dispatch)
 note: 'Observed 3x in the 2026-12-13..23 window: a card whose work ALREADY landed on master gets re-dispatched (re-arm/queue
   churn), the re-run naturally produces zero commits because nothing is left to do, and merge-sweep''s zero-commit
   logic records ''verified gate failed — no delivered work'' + marks the card failed. Latest victim: devin-lane-rate-limit-governance
@@ -92,3 +96,4 @@ note: 'Observed 3x in the 2026-12-13..23 window: a card whose work ALREADY lande
 ref: OPS-3359
 claim:
   since: 2026-12-25 19:14
+  session: 20261225-192107-fix-the-verdict-logic-in-merge
