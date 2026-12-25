@@ -57,13 +57,26 @@ def enqueue(cmd):
     # cmd is embedded as a JSON *string* then json.loads'ed — interpolating
     # json.dumps(cmd) directly produced Python-invalid `true`/`null` and
     # NameError'd every command carrying a boolean (2026-12-25 close_tabs).
+    # The remote side stamps queued_at (queue TTL) and token (bridge auth)
+    # from the deployed config.json — card aihub-bridge-hardening.
     script = f'''python3 - <<'PY'
-import json
+import json, os
+from datetime import datetime, timezone
 p = "{CMD_FILE}"
 d = json.load(open(p))
-d.setdefault("commands", []).append(json.loads({json.dumps(json.dumps(cmd))}))
-json.dump(d, open(p, "w"), indent=1)
-print("queued", {json.dumps(cmd["id"])})
+c = json.loads({json.dumps(json.dumps(cmd))})
+c.setdefault("queued_at", datetime.now(timezone.utc).isoformat())
+try:
+    tok = json.load(open(os.path.expanduser("~/.local/ai-hub/config.json"))).get("auth_token")
+except Exception:
+    tok = None
+if tok:
+    c.setdefault("token", tok)
+d.setdefault("commands", []).append(c)
+tmp = p + ".tmp"
+json.dump(d, open(tmp, "w"), indent=1)
+os.replace(tmp, p)
+print("queued", c.get("id"))
 PY'''
     return ssh(script)
 
@@ -73,7 +86,8 @@ def wait_result(cmd_id, timeout):
     # cmd_id goes through argv, not an interpolated literal — the old
     # `== "<id>"` form lost its quotes to bash and NameError'd every
     # poll, so acks were never seen (2026-12-23 settrade-aihub run).
-    script = f'''curl -s -m 5 {BASE}/status | python3 -c '
+    script = f'''TOK=$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.local/ai-hub/config.json"))).get("auth_token") or "")' 2>/dev/null)
+curl -s -m 5 -H "Authorization: Bearer $TOK" {BASE}/status | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 for x in (d.get("recentResults") or []):
@@ -92,7 +106,8 @@ for x in (d.get("recentResults") or []):
 def cmd_capture(a):
     cid = f"aihub-capture-{int(time.time())}"
     rc, out, err = enqueue({"id": cid, "action": "navigate_capture",
-                           "url": a.url, "slug": a.slug})
+                           "url": a.url, "slug": a.slug,
+                           **({"tab_match": a.tab_match} if a.tab_match else {})})
     if rc != 0:
         print(err, file=sys.stderr); return 1
     res = wait_result(cid, a.timeout)
@@ -105,7 +120,9 @@ def cmd_capture(a):
 def cmd_eval(a):
     cid = f"aihub-eval-{int(time.time())}"
     rc, out, err = enqueue({"id": cid, "action": "eval_js", "url": a.url,
-                           "code": a.code, **({"world": "MAIN"} if a.main_world else {})})
+                           "code": a.code,
+                           **({"world": "MAIN"} if a.main_world else {}),
+                           **({"tab_match": a.tab_match} if a.tab_match else {})})
     if rc != 0:
         print(err, file=sys.stderr); return 1
     res = wait_result(cid, a.timeout)
@@ -174,8 +191,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sp = sub.add_parser("capture"); sp.add_argument("--url", required=True); sp.add_argument("--slug", default="")
-    sp.add_argument("--timeout", type=int, default=180)
+    sp.add_argument("--tab-match", default=""); sp.add_argument("--timeout", type=int, default=180)
     sp = sub.add_parser("eval"); sp.add_argument("--url", required=True); sp.add_argument("--code", required=True)
+    sp.add_argument("--tab-match", default="")
     sp.add_argument("--main-world", action="store_true"); sp.add_argument("--timeout", type=int, default=180)
     sp = sub.add_parser("parse"); sp.add_argument("--dump", required=True); sp.add_argument("--grep", default="")
     sp = sub.add_parser("cmd"); sp.add_argument("action", help="bridge action: navigate|click|fill|eval_js|navigate_capture")

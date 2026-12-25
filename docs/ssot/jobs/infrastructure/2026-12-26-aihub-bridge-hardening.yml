@@ -1,0 +1,114 @@
+title: AI Hub bridge hardening — queue TTL, auth token, poll latency, tab_match
+subtitle: Card aihub-bridge-hardening — follow-ups from the 2026-12-25 SETtrade tab-spam incident; bridge now evicts stale/foreign commands, gates endpoints + queue on a shared auth_token, polls at the 30s chrome.alarms floor with a tab-load wake path, and producers adopt tab_match
+card: aihub-bridge-hardening
+date: 2026-12-26
+host: tony-dell
+status: code-done-awaiting-merge-deploy-and-extension-token-setup
+refs:
+  - OPS-3319
+  - stacks/web/public/apps/ai-hub-extension/page-dump-bridge.mjs
+  - stacks/web/public/apps/ai-hub-extension/background.js
+  - ansible/playbooks/aihub-bridge.yml
+  - scripts/ops/aihub-credit-usage-sweep.py
+  - scripts/ops/aihub-cmd.py
+  - scripts/settrade_aihub_portfolio.py
+  - infra/scripts/devin/capture_aihub_dump.py
+  - docs/kb/aihub-page-capture.md
+  - tests/ops/test_aihub_bridge_hardening.py
+
+summary: >
+  All four hardening items implemented in the chaba checkout; verified
+  live against the bridge under node v22 (auth 401/200 matrix, TTL +
+  token eviction, _seen_at stamping, atomic queue writes, open-mode
+  backward compat) plus 15 pytest cases (14 static contract + 1
+  functional enqueue run against a temp HOME). Deploy is via the normal
+  path — merge -> chaba-repo-sync on tony-dell -> ansible-playbook
+  aihub-bridge.yml (converges bridge script + generates/preserves
+  auth_token in deployed config.json, mode 0600) -> reload the unpacked
+  extension (manifest 0.4.9) -> enter the token once in the sidepanel.
+
+queue_ttl: >
+  page-dump-bridge.mjs gains sweepQueue(): evicts commands older than
+  COMMAND_TTL_MS (default 30min, env), caps the queue at MAX_COMMANDS
+  (500, oldest dropped), and drops commands whose `token` doesn't match
+  the configured auth_token. Age comes from queued_at/enqueued_at/
+  created_at (ISO), ts/queued_ts (epoch s|ms), or a bridge-stamped
+  _seen_at for undated commands. Runs on every /commands|/status read,
+  every /commands/ack, and a QUEUE_SWEEP_MS (60s) interval so the file
+  stays bounded even when the extension is dead. Queue writes are now
+  atomic (tmp+rename) so they can't clobber concurrent producer appends.
+  /status exposes queue.{pending,ttlMs,maxCommands,evictedTotal} and
+  auth.required; evictions are logged with id/action/ageMs.
+
+auth_token: >
+  Shared secret lives ONLY in deployed ~/.local/ai-hub/config.json
+  (auth_token) or AIHUB_BRIDGE_TOKEN env — never in the repo copy
+  (page-dump-bridge.config.json is served publicly). When configured,
+  every endpoint except /health requires Authorization: Bearer or
+  ?token= (timingSafeEqual compare); /config strips auth_token from its
+  response. Commands must also carry `token` — the bridge drops
+  tokenless/foreign queue entries, closing the "any local process can
+  enqueue eval_js" hole for writers that don't read the deployed config.
+  With no token configured the bridge is fully backward compatible
+  (verified: open mode serves tokenless commands).
+  Rollout: aihub-bridge.yml reads the existing token pre-copy, restores
+  or generates (secrets.token_hex(24)) post-copy, chmod 0600. Producers
+  stamp token+queued_at automatically (sweep enqueue program,
+  aihub-cmd remote enqueue, capture_aihub_dump merge program,
+  settrade local _enqueue); remote HTTP callers read the token on the
+  bridge host so the secret never crosses ssh. Extension sends it via
+  new bridgeFetch()/bridgeAuthHeaders() from chrome.storage.local
+  .bridgeToken — one-time sidepanel entry (NotebookLM > Auth >
+  "Bridge token").
+
+poll_latency: >
+  chrome.alarms floor is 30s: periodInMinutes 1 -> 0.5 (Chrome 120+;
+  older builds clamp to 1min — no regression). Added a wake path:
+  debounced (5s) chrome.tabs.onUpdated(status=complete) triggers
+  pollCommands with a 15s minimum gap, plus immediate kickPoll() on
+  onInstalled/onStartup. Expected pickup: ~30s worst case idle, seconds
+  while pages load (was up to 60s flat).
+
+tab_match_adoption: >
+  Producers audited and adopted the substring fallback (exact host+path
+  match still wins; tab_match only fires when it fails):
+  - aihub-credit-usage-sweep TARGETS: per-slug tab_match (aistudio
+    rate-limit path, console /billing, console /iam-admin,
+    app.devin.ai/org/) so login bounces/project switches reuse the tab.
+  - settrade_aihub_portfolio: TAB_MATCH=wma1.settrade.com on navigate/
+    eval_js/click (the 2026-12-25 UnauthorizedAccess redirect case;
+    tab_id pinning from the earlier fix remains primary).
+  - aihub-cmd.py: --tab-match on capture/eval (cmd passthrough already
+    had it); capture_aihub_dump.py: --tab-match flag.
+  Chose per-producer adoption over making substring fallback the
+  default — host-only default could hijack unrelated same-host tabs.
+
+side_fixes: >
+  capture_aihub_dump.py _queue_command previously OVERWROTE
+  commands.json (cat > file) — now merges atomically like the other
+  producers. aihub-cmd enqueue writes via tmp+os.replace.
+
+verification: >
+  Live bridge run under node v22.12.0 (PORT=19876, temp HOME):
+  /health open; /commands|/status|/page-dump|/commands/ack 401 without
+  token, 200 with Bearer and ?token=; bad token 401; TTL+foreign-token
+  commands evicted (evictedTotal=2), _seen_at stamped on undated,
+  ack removes + records result, /config strips auth_token, open mode
+  (no auth_token) serves tokenless queue unchanged. node --check clean
+  on all three .js/.mjs files. pytest tests/ops/
+  test_aihub_bridge_hardening.py: 15 passed.
+
+deploy_notes: >
+  NOT deployed by this dispatch (worktree-only). Order: merge ->
+  chaba-repo-sync tony-dell -> ansible-playbook aihub-bridge.yml
+  --limit tony-dell (installs bridge + preserves/generates auth_token,
+  restarts unit on script change) -> chrome://extensions reload unpacked
+  ext (0.4.9) -> paste auth_token into sidepanel "Bridge token" once.
+  Until the token is entered the extension 401s on /config//commands —
+  enter it immediately after converge; producers keep working regardless
+  (they stamp token from the same file).
+
+lessons:
+  - "chrome.alarms floor is 30s (periodInMinutes 0.5) on Chrome 120+ — pair with a debounced tabs.onUpdated wake for near-instant command pickup; MV3 setInterval is not SW-safe."
+  - "Bridge auth bootstrap: extension can't read ~/.local files — token must be entered once via chrome.storage (sidepanel); /config must strip auth_token or the 'secret' is public."
+  - "capture_aihub_dump.py used `cat > commands.json` and clobbered the whole queue — audit file-queue producers for merge-vs-overwrite when hardening."

@@ -3,6 +3,7 @@ const sendBtn = document.getElementById("send");
 const responsesDiv = document.getElementById("responses");
 
 const bridgeUrlInput = document.getElementById("bridgeUrl");
+const bridgeTokenInput = document.getElementById("bridgeToken");
 const captureCookiesBtn = document.getElementById("captureCookies");
 const copyCookiesBtn = document.getElementById("copyCookies");
 const sendCookiesBtn = document.getElementById("sendCookies");
@@ -17,9 +18,10 @@ const nbUploadBtn = document.getElementById("nbUploadBtn");
 const nbStatus = document.getElementById("nbStatus");
 const notebookListSelect = document.getElementById("notebookList");
 
-const STORAGE_KEYS = ["bridgeUrl", "nbApiKey", "nbBaseUrl", "nbNotebookId"];
+const STORAGE_KEYS = ["bridgeUrl", "bridgeToken", "nbApiKey", "nbBaseUrl", "nbNotebookId"];
 chrome.storage.local.get(STORAGE_KEYS, (r) => {
   if (r.bridgeUrl) bridgeUrlInput.value = r.bridgeUrl;
+  if (r.bridgeToken) bridgeTokenInput.value = r.bridgeToken;
   if (r.nbApiKey) nbApiKeyInput.value = r.nbApiKey;
   if (r.nbBaseUrl) nbBaseUrlInput.value = r.nbBaseUrl;
   if (r.nbNotebookId) nbNotebookIdInput.value = r.nbNotebookId;
@@ -28,6 +30,7 @@ chrome.storage.local.get(STORAGE_KEYS, (r) => {
 function saveSettings() {
   chrome.storage.local.set({
     bridgeUrl: bridgeUrlInput.value,
+    bridgeToken: bridgeTokenInput.value,
     nbApiKey: nbApiKeyInput.value,
     nbBaseUrl: nbBaseUrlInput.value,
     nbNotebookId: nbNotebookIdInput.value,
@@ -35,6 +38,7 @@ function saveSettings() {
 }
 
 bridgeUrlInput.addEventListener("input", saveSettings);
+bridgeTokenInput.addEventListener("input", saveSettings);
 nbApiKeyInput.addEventListener("input", saveSettings);
 nbBaseUrlInput.addEventListener("input", saveSettings);
 nbNotebookIdInput.addEventListener("input", saveSettings);

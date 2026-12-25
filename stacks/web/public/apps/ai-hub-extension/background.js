@@ -317,7 +317,7 @@ function recipeForUrl(url) {
 
 async function loadConfig() {
   try {
-    const resp = await fetch(`${await bridgeBase()}/config`);
+    const resp = await bridgeFetch("/config");
     if (resp.ok) {
       const cfg = await resp.json();
       if (Array.isArray(cfg.recipes) && Array.isArray(cfg.allow_hosts)) {
@@ -394,6 +394,27 @@ async function bridgeBase() {
   return (r.bridgeUrl || "http://127.0.0.1:9876").replace(/\/+$/, "");
 }
 
+// Bridge auth (card aihub-bridge-hardening): once the bridge's deployed
+// config.json carries auth_token, every endpoint except /health requires
+// `Authorization: Bearer <token>`. The token is entered once in the
+// sidepanel ("Bridge token") and kept in chrome.storage.local — it is
+// never shipped in the extension bundle. No token configured = open bridge.
+async function bridgeAuthHeaders() {
+  try {
+    const r = await chrome.storage.local.get("bridgeToken");
+    const t = String(r.bridgeToken || "").trim();
+    return t ? { Authorization: `Bearer ${t}` } : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+async function bridgeFetch(path, opts = {}) {
+  const base = await bridgeBase();
+  const headers = { ...(opts.headers || {}), ...(await bridgeAuthHeaders()) };
+  return fetch(`${base}${path}`, { ...opts, headers });
+}
+
 async function appendCaptureLog(entry) {
   const r = await chrome.storage.local.get("captureLog");
   const list = Array.isArray(r.captureLog) ? r.captureLog : [];
@@ -421,7 +442,7 @@ async function captureTab(tab, recipe, force = false) {
       recipe: recipe.key,
       captured_at: new Date().toISOString(),
     };
-    const resp = await fetch(`${await bridgeBase()}/page-dump`, {
+    const resp = await bridgeFetch("/page-dump", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -551,7 +572,7 @@ async function navigateAndCapture(url, slug) {
     recipe: "command",
     captured_at: new Date().toISOString(),
   };
-  const resp = await fetch(`${await bridgeBase()}/page-dump`, {
+  const resp = await bridgeFetch("/page-dump", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -1189,8 +1210,7 @@ async function pollCommands() {
   commandBusy = true;
   try {
     await loadConfig();
-    const base = await bridgeBase();
-    const resp = await fetch(`${base}/commands`);
+    const resp = await bridgeFetch("/commands");
     if (!resp.ok) return;
     const data = await resp.json();
     for (const cmd of data.commands || []) {
@@ -1207,7 +1227,7 @@ async function pollCommands() {
         }
       }
       try {
-        await fetch(`${base}/commands/ack`, {
+        await bridgeFetch("/commands/ack", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1233,12 +1253,45 @@ async function pollCommands() {
   }
 }
 
+// Poll latency (card aihub-bridge-hardening): chrome.alarms floors at
+// 30s (periodInMinutes 0.5, Chrome 120+; older builds clamp to 1min) —
+// down from the old 60s tick. A debounced tabs.onUpdated wake gives a
+// near-immediate pickup when a page finishes loading, which is also when
+// queued commands most often need to run.
+let lastPollAt = 0;
+let tabWakeTimer = null;
+const TAB_WAKE_MIN_GAP_MS = 15 * 1000;
+const TAB_WAKE_DEBOUNCE_MS = 5 * 1000;
+
 function ensureCommandAlarm() {
-  chrome.alarms.create("aiHubCommandTick", { periodInMinutes: 1 });
+  chrome.alarms.create("aiHubCommandTick", { periodInMinutes: 0.5 });
 }
-chrome.runtime.onInstalled.addListener(ensureCommandAlarm);
-chrome.runtime.onStartup.addListener(ensureCommandAlarm);
+function kickPoll() {
+  const now = Date.now();
+  if (now - lastPollAt < TAB_WAKE_MIN_GAP_MS) return;
+  lastPollAt = now;
+  pollCommands();
+}
+chrome.runtime.onInstalled.addListener(() => {
+  ensureCommandAlarm();
+  kickPoll();
+});
+chrome.runtime.onStartup.addListener(() => {
+  ensureCommandAlarm();
+  kickPoll();
+});
 ensureCommandAlarm();
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "aiHubCommandTick") pollCommands();
+  if (alarm.name === "aiHubCommandTick") {
+    lastPollAt = Date.now();
+    pollCommands();
+  }
+});
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status !== "complete") return;
+  if (tabWakeTimer) return;
+  tabWakeTimer = setTimeout(() => {
+    tabWakeTimer = null;
+    kickPoll();
+  }, TAB_WAKE_DEBOUNCE_MS);
 });

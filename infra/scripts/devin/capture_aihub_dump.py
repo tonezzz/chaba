@@ -80,12 +80,36 @@ def _load_json(host: str, path: str) -> Optional[Dict[str, Any]]:
 
 
 def _queue_command(host: str, cmd_obj: Dict[str, Any]) -> Tuple[bool, str]:
-    payload = json.dumps({"commands": [cmd_obj]}, indent=2) + "\n"
-    # Write via ssh stdin
+    # Merge into the existing queue on the target (never clobber sibling
+    # commands), stamp queued_at (bridge queue TTL) and token (bridge auth)
+    # from the deployed config.json — card aihub-bridge-hardening.
+    import base64
+    program = (
+        "import json,os,sys\n"
+        "from datetime import datetime,timezone\n"
+        "cmd=json.loads(sys.stdin.read())\n"
+        "cmd.setdefault('queued_at',datetime.now(timezone.utc).isoformat())\n"
+        "try:\n"
+        "    tok=json.load(open(os.path.expanduser('~/.local/ai-hub/config.json'))).get('auth_token')\n"
+        "except Exception:\n"
+        "    tok=None\n"
+        "if tok: cmd.setdefault('token',tok)\n"
+        "path=os.path.expanduser('" + COMMANDS_PATH + "')\n"
+        "try: d=json.load(open(path))\n"
+        "except Exception: d={'commands':[]}\n"
+        "d.setdefault('commands',[]).append(cmd)\n"
+        "tmp=path+'.tmp'\n"
+        "json.dump(d,open(tmp,'w'),indent=2)\n"
+        "os.replace(tmp,path)\n"
+        "print('queued',cmd.get('id'))\n"
+    )
+    b64 = base64.b64encode(program.encode()).decode()
     try:
         cp = subprocess.run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", host, f"cat > {COMMANDS_PATH}"],
-            input=payload,
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", host,
+             "python3 -c \"import base64,sys;"
+             "exec(base64.b64decode(sys.argv[1]).decode())\" " + b64],
+            input=json.dumps(cmd_obj),
             capture_output=True,
             text=True,
             timeout=30,
@@ -98,8 +122,13 @@ def _queue_command(host: str, cmd_obj: Dict[str, Any]) -> Tuple[bool, str]:
 
 
 def _check_commands_drained(host: str) -> Optional[str]:
-    # Optional: ask bridge on localhost
-    cp = ssh(host, "curl -s --max-time 3 http://127.0.0.1:9876/commands 2>/dev/null")
+    # Optional: ask bridge on localhost (Bearer token when configured)
+    cp = ssh(host, "TOK=$(python3 -c 'import json,os;"
+                  "print(json.load(open(os.path.expanduser("
+                  "\"~/.local/ai-hub/config.json\"))).get(\"auth_token\") or \"\")' "
+                  "2>/dev/null); "
+                  "curl -s --max-time 3 -H \"Authorization: Bearer $TOK\" "
+                  "http://127.0.0.1:9876/commands 2>/dev/null")
     if cp.returncode != 0:
         return None
     try:
@@ -119,10 +148,15 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=120, help="seconds to wait for dump (default: 120)")
     ap.add_argument("--poll-interval", type=int, default=7, help="seconds between polls (default: 7)")
     ap.add_argument("--no-check-drained", action="store_true", help="do not query bridge /commands after queue")
+    ap.add_argument("--tab-match", default=None,
+                    help="URL substring fallback for tab resolution "
+                         "(reuses drifted/redirected tabs)")
     args = ap.parse_args()
 
     cmd_id = args.id or f"cap-{args.slug}-{int(time.time())}"
     cmd_obj = {"id": cmd_id, "action": "navigate_capture", "url": args.url, "slug": args.slug}
+    if args.tab_match:
+        cmd_obj["tab_match"] = args.tab_match
 
     t0 = datetime.now(timezone.utc)
     ok, err = _queue_command(args.host, cmd_obj)

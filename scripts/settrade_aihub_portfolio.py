@@ -73,6 +73,11 @@ OFF_FILE = Path(os.environ.get(
 PAGE_URL = os.environ.get(
     "AIHUB_PAGE_URL",
     "https://wma1.settrade.com/realtime/streaming7/StreamingPage.jsp")
+# tab_match fallback (card aihub-bridge-hardening): when the WMA page
+# redirects (expired session -> .../pages/UnauthorizedAccess.html) the
+# exact host+path match fails; this substring lets the bridge reuse the
+# drifted tab instead of spawning a fresh one each run (2026-12-25 spam).
+TAB_MATCH = os.environ.get("SETAHP_TAB_MATCH", "wma1.settrade.com")
 MDDB_COLLECTION = os.environ.get("SETAHP_MMDB_COLLECTION",
                                   "settrade-portfolio")
 NO_MDDB = os.environ.get("SETAHP_NO_MDDB") == "1"
@@ -319,6 +324,16 @@ def _bridge_local() -> bool:
         return False
 
 
+def _bridge_token() -> str:
+    """auth_token from the deployed bridge config (empty when unset —
+    the bridge then runs unauthenticated and producers omit the field)."""
+    try:
+        cfg = json.loads((AIHUB_DIR / "config.json").read_text())
+        return str(cfg.get("auth_token") or "")
+    except Exception:
+        return ""
+
+
 def _enqueue(aihub, cmd):
     if _bridge_local():
         p = AIHUB_DIR / "commands.json"
@@ -326,9 +341,15 @@ def _enqueue(aihub, cmd):
             d = json.loads(p.read_text())
         except Exception:
             d = {}
+        tok = _bridge_token()
+        if tok:
+            cmd.setdefault("token", tok)
+        cmd.setdefault("queued_at",
+                       datetime.now(timezone.utc).isoformat())
         d.setdefault("commands", []).append(cmd)
         p.write_text(json.dumps(d, indent=1))
         return 0, "", ""
+    # remote: aihub-cmd.enqueue stamps token/queued_at on the bridge host
     return aihub.enqueue(cmd)
 
 
@@ -339,8 +360,15 @@ def _wait_result(aihub, cmd_id, timeout):
     if not _ID_RE.fullmatch(cmd_id):
         raise ValueError(f"bad command id {cmd_id!r}")
     deadline = time.time() + timeout
+    # /status needs the bridge auth_token once configured — read it on the
+    # bridge host (local file or via ssh) and pass it as a Bearer header.
     ssh_script = (
-        "curl -s -m 5 http://127.0.0.1:9876/status | python3 -c '"
+        "TOK=$(python3 -c 'import json,os;"
+        "print(json.load(open(os.path.expanduser("
+        "\"~/.local/ai-hub/config.json\"))).get(\"auth_token\") or \"\")' "
+        "2>/dev/null); "
+        "curl -s -m 5 -H \"Authorization: Bearer $TOK\" "
+        "http://127.0.0.1:9876/status | python3 -c '"
         "import json,sys\n"
         "d=json.load(sys.stdin)\n"
         "for x in (d.get(\"recentResults\") or []):\n"
@@ -350,8 +378,11 @@ def _wait_result(aihub, cmd_id, timeout):
     while time.time() < deadline:
         try:
             if _bridge_local():
-                d = json.load(urllib.request.urlopen(
-                    BRIDGE_STATUS, timeout=10))
+                tok = _bridge_token()
+                req = urllib.request.Request(
+                    BRIDGE_STATUS,
+                    headers={"Authorization": f"Bearer {tok}"} if tok else {})
+                d = json.load(urllib.request.urlopen(req, timeout=10))
                 for x in d.get("recentResults") or []:
                     if x.get("id") == cmd_id:
                         return x
@@ -411,7 +442,7 @@ def _ensure_tab(aihub):
     if tid:
         res = _enqueue_wait(aihub, {
             "id": cid, "action": "navigate",
-            "tab_id": tid, "url": PAGE_URL,
+            "tab_id": tid, "url": PAGE_URL, "tab_match": TAB_MATCH,
         }, EVAL_TIMEOUT)
         if res.get("ok"):
             return tid
@@ -419,6 +450,7 @@ def _ensure_tab(aihub):
         _pin_tab(None)
     res = _enqueue_wait(aihub, {
         "id": f"{cid}-new", "action": "navigate", "url": PAGE_URL,
+        "tab_match": TAB_MATCH,
     }, EVAL_TIMEOUT)
     if res.get("ok") and res.get("tab_id"):
         _pin_tab(res["tab_id"])
@@ -429,7 +461,8 @@ def _ensure_tab(aihub):
 
 def _eval(aihub, code, tag, tab_id=None):
     cid = f"settrade-aihub-{tag}-{int(time.time())}"
-    cmd = {"id": cid, "action": "eval_js", "url": PAGE_URL, "code": code}
+    cmd = {"id": cid, "action": "eval_js", "url": PAGE_URL, "code": code,
+           "tab_match": TAB_MATCH}
     if tab_id:
         cmd["tab_id"] = tab_id
     res = _enqueue_wait(aihub, cmd, EVAL_TIMEOUT)
@@ -441,7 +474,7 @@ def _eval(aihub, code, tag, tab_id=None):
 def _click_portfolio(aihub, tab_id=None):
     cid = f"settrade-aihub-click-{int(time.time())}"
     cmd = {"id": cid, "action": "click", "url": PAGE_URL,
-           "text": "Portfolio"}
+           "text": "Portfolio", "tab_match": TAB_MATCH}
     if tab_id:
         cmd["tab_id"] = tab_id
     res = _enqueue_wait(aihub, cmd, EVAL_TIMEOUT)

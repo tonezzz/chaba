@@ -73,12 +73,48 @@
         mode: "0644"
       register: aihub_bridge_script
 
+    # auth_token lives ONLY in the deployed config.json (card
+    # aihub-bridge-hardening) — the repo copy is served publicly and must
+    # never carry it. Read the existing token BEFORE the config copy
+    # overwrites it, then restore-or-generate after (see below). The
+    # extension learns it via the sidepanel "Bridge token" field.
+    - name: Read existing bridge auth_token (pre-copy preserve)
+      ansible.builtin.shell: |
+        python3 -c 'import json,os
+        try: print(json.load(open(os.path.expanduser("~/.local/ai-hub/config.json"))).get("auth_token") or "")
+        except Exception: print("")'
+      register: aihub_existing_token
+      changed_when: false
+      no_log: true
+      tags: [always]
+
     - name: Install bridge config (allow_hosts + recipes)
       ansible.builtin.copy:
         src: "{{ aihub_ext_src_dir }}/page-dump-bridge.config.json"
         dest: "{{ aihub_home }}/config.json"
-        mode: "0644"
+        mode: "0600"
       register: aihub_bridge_config
+
+    - name: Ensure bridge auth_token in deployed config
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import json, os, secrets
+        p = os.path.expanduser("~/.local/ai-hub/config.json")
+        d = json.load(open(p))
+        tok = {{ aihub_existing_token.stdout | to_json }}
+        if not tok:
+            tok = secrets.token_hex(24)
+            print("auth_token generated")
+        else:
+            print("auth_token preserved")
+        d["auth_token"] = tok
+        tmp = p + ".tmp"
+        json.dump(d, open(tmp, "w"), indent=1)
+        os.replace(tmp, p)
+        os.chmod(p, 0o600)
+        PY
+      changed_when: "'generated' in aihub_token_gen.stdout | default('')"
+      register: aihub_token_gen
 
     - name: Install systemd user unit
       ansible.builtin.template:
