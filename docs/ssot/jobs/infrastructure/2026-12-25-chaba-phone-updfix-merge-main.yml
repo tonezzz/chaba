@@ -250,3 +250,73 @@ restore_plan: |
   (adb shell pm path dev.chaba.phone.debug -> adb pull) so the phone can
   be restored to the pimv2-line build afterwards — the main-line build
   lacks self-update/persona-v2/dcim until the pimv2->main merge lands.
+
+rerun_20261225_140319: |
+  Sixth dispatch (task 20261225-140319, mn01; attempt 2 — attempt 1 died
+  on a provider rate-limit ~96s in, no work lost). THE LANDING ALREADY
+  HAPPENED via a different route: origin/main moved d815bc5 -> 9a1e2cb
+  (dispatch/20261225-persona-consolidation, 11:08) which merged the
+  persona line INCLUDING the survival fix — 7eecd85 merged
+  fix/app-update-survival-persona tip edc29a3 (keepalive 7078af4 +
+  specialUse edc29a3) into persona-icon-menu-v2, then 735d7b5/7b19e96/
+  2353f20/5289af6/9a1e2cb consolidated it onto main. Verified content on
+  origin/main@9a1e2cb: ChabaService.kt candidates = fgTypeMask(),
+  MICROPHONE, SPECIAL_USE (API34+ branch); manifest carries
+  FOREGROUND_SERVICE_SPECIAL_USE, foregroundServiceType=
+  "microphone|camera|location|specialUse",
+  PROPERTY_SPECIAL_USE_FGS_SUBTYPE="chaba_device_agent",
+  KeepAliveInitializer + DcimSyncInitializer meta-data,
+  WorkManagerInitializer correctly removed (ChabaApp is
+  Configuration.Provider). KeepAliveWorker.kt present.
+
+  STAGED BRANCHES NOW REDUNDANT (still local-only on tony-omen
+  ~/chaba-phone, never pushed): fix/app-update-survival-main-build
+  @e0291e3, fix/app-update-survival-persona @edc29a3, fix/app-update-
+  survival @77bd33f — all content superseded by origin/main. Left in
+  place; safe to delete whenever.
+
+  DONE-WHEN device half EXECUTED (idc03 adb, phone 100.92.65.6:43931):
+  - Pre-state: phone ran vc86/0.9.82+2495a27 (verify/
+    20261225-outbox-on-vc85 sibling build — contains edc29a3 fix but
+    NOT in main; outbox feature is verify-only). App process was dead,
+    package stopped=true (lastStoppedCaller=1000 — installPackageLI
+    force-stop, normal post-install state, NOT a user force-stop).
+  - Built origin/main@9a1e2cb in fresh worktree
+    ~/chaba-phone-mainverify (detached, local.properties copied):
+    JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2 ./gradlew assembleDebug
+    -> BUILD SUCCESSFUL 47s. APK dev.chaba.phone.debug vc98/
+    0.9.98+9a1e2cb (versionCode=gitCommitCount 98 > phone vc86, clean
+    upgrade, no VERSION_OFFSET needed). Merged manifest re-verified
+    in build/intermediates (all specialUse bits + both initializers).
+  - adb install -r #1 (onto stopped app): Success. App did NOT
+    auto-restart — expected: force-stopped apps don't receive
+    MY_PACKAGE_REPLACED. (Prior verified runs always had a live
+    process; cold-stopped restart was never in scope.)
+  - am start via monkey launcher -> pid 4064, ChabaService
+    isForeground types=0xC8 (mic|cam|loc while-in-use, app TOP).
+    KEYCODE_HOME -> launcher resumed, app backgrounded.
+  - adb install -r #2 (SAME apk over running service): Success.
+    Logcat sequence = textbook OPS-3125 path: Start proc for
+    BootReceiver (MY_PACKAGE_REPLACED) -> KeepAliveWorker "periodic
+    keepalive scheduled" -> "Background started FGS: Allowed
+    [SYSTEM_ALERT_WINDOW_PERMISSION; PACKAGE_REPLACED]" ->
+    startForeground mask=0xc8 FAILED (eligible-state) -> mask=0x80
+    FAILED -> specialUse succeeds -> AppBgModeMgr serviceType:
+    1073741824 (0x40000000) start -> PhoneCmdAgent/HeartbeatAgent/
+    InboxAgent/UpdateAgent all "agent loop start".
+  - dumpsys post-install: isForeground=true foregroundId=42
+    types=0x40000000 — DONE-WHEN literal PASS on canonical main build.
+
+  Side observations:
+  - ControlAgent logs "control ws failure: Expected HTTP 101 / 404" every
+    ~4s post-restart — ws-control endpoint path may have drifted on
+    main vs the verify/persona lines; phone-cmd push path unaffected
+    (agents started). Worth a look if control channel matters.
+  - Phone now runs pure canonical main vc98 — the outbox
+    store-and-forward experiment (verify/20261225-outbox-on-vc85) is
+    NOT in main and is no longer on device. If that feature is meant
+    to ship, it needs its own merge card.
+  - Cosmetic: origin/main KeepAliveWorker.kt KDoc says "typeless-FGS
+    fallback" (persona-line wording; mask0/typeless was disproven) —
+    e0291e3's main-line version had corrected it to "specialUse-FGS".
+    Comment-only drift, no functional impact.
