@@ -1,0 +1,66 @@
+id: chaba-phone-publish-main-guard
+title: 'publish-apk.sh: refuse non-main publishes (channel content regression)'
+column: backlog
+updated: 2026-12-25 19:14
+brief: 'publish-apk.sh lets ANY worktree overwrite the fleet update channel''s version.json with branch content.
+  Happened twice 2026-12-25: vc103 (0.9.82+5297811, v2-branch BT-SCO build, no consolidation) clobbered the channel
+  after vc98; phone self-updated to the regressed build until vc104 was published from main. Add a guard: resolve
+  HEAD, compare to origin/main (fetch first), refuse with clear message unless -f/ALLOW_BRANCH_PUBLISH=1; also warn
+  when versionName scheme differs from main''s.'
+priority: medium
+tags:
+- chaba-phone
+- release
+spec: 'In scripts/publish-apk.sh (chaba-phone repo): after cd, run ''git fetch origin main -q'' then ''git rev-parse
+  HEAD'' vs ''git rev-parse origin/main''; if different and ALLOW_BRANCH_PUBLISH unset, print branch name + last
+  3 commits and exit 1. Escape hatch env var for legitimate branch publishes (document in header comment). Verify:
+  run from a dispatch worktree -> refuses; run on main -> publishes.'
+ref: OPS-3362
+comms:
+- at: 2026-12-25 19:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares consolidation,
+    content)'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares channel)'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''asset-allocation-report-card-tg-38eeb3'' (backlog/idle shares consolidation)'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares escape)'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-llm-packs-constrained-json-output-74391b'' (backlog/idle
+    shares parse)'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares print)'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares head)'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares consolidation)'
+awaiting_action: true
