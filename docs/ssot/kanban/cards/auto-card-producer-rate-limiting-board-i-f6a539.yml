@@ -1,0 +1,73 @@
+id: auto-card-producer-rate-limiting-board-i-f6a539
+title: Auto-card producer rate-limiting — board inflow ~100/day vs ~2/day drain
+column: backlog
+updated: 2026-12-25 19:40
+priority: high
+tags:
+- kanban
+- board-hygiene
+spec: 'Board inflow exceeds drain: ~60-170 cards/day created vs ~0-3/day backlog->doing claims (measured 2026-12-25
+  from card comms on served checkout). Auto producers (job-health-sweep, job-run-distill, spec-gap chains, duplicate/overlap
+  detector, timer-alert, backup-freshness, config-drift, converge-digest) mint most of the inflow; spec-gap chains
+  recurse (parent -> -spec-gap -> -spec-gap-spec-gap).
+
+
+  WORK:
+
+  1. Rate-limit/digest auto-card creation: per-producer daily cap or digest-batching (e.g. job-health already has
+  still-failing summaries — extend that pattern: one card per producer per day, updates via comms not new cards).
+
+  2. Cap spec-gap recursion depth (e.g. max 2 generations, then fold remainder into parent comms).
+
+  3. Dedup gate already exists (possible duplicate/overlap comms) — consider auto-superseding instead of just commenting.
+
+
+  DONE: auto-card creations/day drops to a bounded number; backlog inflow < dispatch outflow capacity; recurrence-preventer
+  note in ssot.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798202449
+  task_class: summary
+  executor: kk_mac_local
+comms:
+- at: 2026-12-25 19:40
+  from: chaba
+  text: auto-routed to executor=kk_mac_local (task_class=summary)
+- at: 2026-12-25 19:40
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 19:40
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-25 19:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 19:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares bounded, max)'
+- at: 2026-12-25 19:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares extend, fold)'
+- at: 2026-12-25 19:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares measured,
+    number)'
+- at: 2026-12-25 19:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares bounded)'
+- at: 2026-12-25 19:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares generation)'
+- at: 2026-12-25 19:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares recurse)'
+- at: 2026-12-25 19:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    parent)'
+ref: KNB-3367
