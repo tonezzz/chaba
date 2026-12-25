@@ -1,0 +1,63 @@
+id: vi-set-pit-fundamentals
+title: 'VI SET: filing-date-keyed PIT fundamentals (Yahoo period-end keying inflates +20.7pts at FY boundaries)'
+column: backlog
+updated: 2026-12-25 09:00
+priority: high
+tags:
+- vi
+- pit
+- thai
+- fundamentals
+spec: 'Problem: TH vi-score.py reads Yahoo fundamentals keyed on fiscal period end; SET numbers only become public
+  ~45-60 days later (filing lag). The PIT audit measured up to +20.7pts score inflation at FY boundaries when scored
+  on period-end dates. The US EDGAR as-filed replay (clean filing-date keying) showed the answer changes: -1.0pp
+  excess at 0.4% RT, promotion gate FAIL.
+
+  Evidence: docs/reports/edge-exhaust/vi-score-pit-audit-2026-12-15.md (TH Yahoo +20.7pts); docs/reports/vi-quality-value-pit-audit-2026-12-18.md
+  (150d lag convention in eval). Sibling card vi-pit-fundamentals-archive (OPS-3155) covers the FORWARD snapshot
+  archive; this card is the historical backfill/backtest leg.
+
+  Task: (1) download SET factsheet/XLS fundamentals with true filing dates for the backtest window; (2) re-score
+  the TH universe with filing-date-lagged fundamentals and report score/rank deltas vs current Yahoo keying (per-field
+  lookahead table: {source, timestamp used, true public availability, lag days, verdict}); (3) add an optional PIT
+  source behind a flag in vi-score.py ingest (rule unchanged).
+
+  Acceptance: docs/reports/vi-set-pit-audit-<date>.md with the lookahead table + quantified delta on a 2024-2025
+  sample; PIT input path exists but default live scorer unchanged.
+
+  Constraints: read-only first; MUST NOT change vi-score.py gate/selection or live vi-paper.py. Cross-refs: edge-exhaust-vi-score-pit-audit,
+  vi-thai-cashflow-fix.'
+ref: OPS-3299
+comms:
+- at: 2026-12-25 09:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares problem, sample,
+    sibling)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares excess, showed)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares optional, table)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares measured,
+    number)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-stress-puzzle-replay-suite'' (review/done shares historical,
+    replay)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-us-edgar-fox-shares-0-421-unit-scale-b178e5'' (backlog/idle
+    shares cover, edgar)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares later)'

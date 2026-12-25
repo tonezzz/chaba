@@ -1,0 +1,58 @@
+id: vi-thai-cashflow-fix
+title: 'VI Thai: derive FCF (Yahoo cashflow module gutted — no OCF, no capex)'
+column: backlog
+updated: 2026-12-25 09:00
+priority: medium
+tags:
+- vi
+- thai
+- cashflow
+- fundamentals
+spec: 'Problem: vi-score.py Thai cashflow pillars are gutted — Yahoo returns no operating cash flow or capex for
+  SET names, so FCF-dependent signals (fcf_s, quality) fall back to NI-year-count proxies. The 2026-12-19 live score
+  report flagged ''cashflow module gutted'' for all 140 scored names.
+
+  Evidence: reports/vi-score-2026-12-19.md; docs/reports/vi-strategy-assessment-2026-12-14.md weak points.
+
+  Task: derive FCF from BS/IS diffs (delta cash - delta debt - delta equity + dividends = FCF) using SET factsheet
+  data; validate against disclosed cash-flow statements for >=10 names; store derived FCF in the vi-score cache
+  as a new field for future scorer variants.
+
+  Acceptance: derived FCF available for >=80% of scored TH universe; validation table vs disclosed CF for 10+ names;
+  report documents formula and error.
+
+  Constraints: advisory only — MUST NOT touch vi-score.py gate/selection or live vi-paper.py. Cross-refs: vi-set-pit-fundamentals,
+  vi-moat-proxy-replace.'
+ref: OPS-3300
+comms:
+- at: 2026-12-25 09:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares replace,
+    touch, validate)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares field, validation)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-pit-fundamentals'' (backlog/idle shares fundamental, yahoo)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bonus-dividend-season-deep-dive-full-div-ff131c'' (review/idle
+    shares dividend)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares available)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares problem)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available)'

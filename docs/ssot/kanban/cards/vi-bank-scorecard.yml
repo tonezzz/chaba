@@ -1,0 +1,60 @@
+id: vi-bank-scorecard
+title: 'VI banks: separate bank scorer variant (BBL bal/moat forced neutral; leverage ~2.5x, coverage ~2.8x)'
+column: backlog
+updated: 2026-12-25 09:00
+priority: medium
+tags:
+- vi
+- banks
+- sector-specific
+- scorer
+spec: 'Problem: vi-score v1 bank override forces bal=1.00 and moat=0.33 for all banks, so the scorer cannot separate
+  strong from weak banks. BBL.BK gates at 61 with leverage ~2.5x and interest coverage ~2.8x (medium risk).
+
+  Evidence: reports/vi-score-2026-12-19.md (BBL.BK 61, risk note); docs/reports/vi-strategy-assessment-2026-12-14.md
+  bank-override weak point.
+
+  Task: add a bank-specific shadow scorer variant (e.g. scorer=''bank'' in vi-score.py + entry in vi-paper.py SHADOW_VARIANTS)
+  using bank pillars: capital adequacy (CET1), asset quality (NPL/coverage), profitability (NIM, ROE), growth (loan
+  growth YoY); source TH bank fundamentals from SET factsheets / bank statements.
+
+  Acceptance: bank scorer variant in SHADOW_VARIANTS; scores BBL/SCB/KTB/... distinctly; next refresh shows bank
+  picks in its shadow book; live selection untouched.
+
+  Constraints: advisory only — MUST NOT touch live vi-score.py v1 bank override. Shadow variant only. Cross-refs:
+  vi-moat-proxy-replace, vi-shadow-race-wait.'
+ref: KNB-3302
+comms:
+- at: 2026-12-25 09:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-moat-proxy-replace'' (backlog/idle shares moat, proxy, replace,
+    scorer)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares replace,
+    touch)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares risk,
+    wait)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares entry,
+    force)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares neutral,
+    risk)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares medium)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares specific)'

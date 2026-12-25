@@ -1,0 +1,53 @@
+id: vi-cost-model-realistic
+title: 'VI cost model: vi-evaluate BASE_COST still 0.15% RT (live vi-paper.py already 0.4%)'
+column: backlog
+updated: 2026-12-25 09:00
+priority: high
+tags:
+- vi
+- cost-model
+- execution-realism
+spec: 'Problem: scripts/vi-evaluate.py still reports net excess at BASE_COST = 0.0015 (0.15% round-trip) while scripts/vi-paper.py
+  COST_RT was bumped to 0.004 (0.4% RT) on 2026-12-13. The eval scoreboard therefore overstates net excess vs the
+  live cost assumption.
+
+  Evidence: scripts/vi-evaluate.py:81-82 (COST_RATES = (0.0015, 0.0030), BASE_COST = 0.0015); scripts/vi-paper.py:109
+  (COST_RT = 0.004); docs/reports/vi-eval-2026-12-16.md header ''net excess CAGR @ 0.15% round-trip cost''.
+
+  Task: raise BASE_COST to 0.0030 and add 0.0040 to COST_RATES (matches live vi-paper) then regenerate the vi-eval
+  report table; state the cost assumption in the header.
+
+  Acceptance: vi-evaluate.py BASE_COST >= 0.0030; next vi-eval report shows net excess at the realistic rate and
+  the header matches the constant.
+
+  Constraints: advisory only — no change to vi-score.py gate/selection or live vi-paper.py selector; no change to
+  historical ledger. Cross-refs: vi-turnover-target, vi-shadow-race-wait.'
+ref: OPS-3297
+comms:
+- at: 2026-12-25 09:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares scoreboard, table)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''budget-watch-ocb'' (review/idle shares 004)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares wait)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares problem)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares raise)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/idle shares regenerate)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares base, excess)'

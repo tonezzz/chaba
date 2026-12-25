@@ -1,0 +1,57 @@
+id: vi-turnover-target
+title: 'VI turnover: add >=2-quarter min-hold shadow variant (live rebalance turns ~14%/qtr, bleeds on spreads)'
+column: backlog
+updated: 2026-12-25 09:00
+priority: high
+tags:
+- vi
+- turnover
+- execution-realism
+spec: 'Problem: the live vi-paper quarterly rebalance turns over ~14%/qtr of the book; at real eToro Thai spread
+  0.3-0.4% RT this bleeds ~49bp/qtr (~2%/yr) of excess return.
+
+  Evidence: docs/reports/vi-eval-2026-12-14.md (turnover column: vi-v1 10%, dividend-owner 34%); docs/reports/vi-strategy-assessment-2026-12-14.md
+  cost-drag section; scripts/vi-paper.py COST_RT=0.004.
+
+  Task: add one shadow selector variant in scripts/vi-paper.py SHADOW_VARIANTS with a minimum holding period (names
+  stay >=2 quarters unless the gate fails, then fill from the next-highest gate-passers). Mark-only, alongside the
+  existing 9 shadows; do not touch the live selector.
+
+  Acceptance: new variant appears in ledger[''shadow''] and the next refresh .md with a report line showing its
+  actual turnover vs live; candidate turnover <=10%/qtr.
+
+  Constraints: advisory only — MUST NOT touch vi-score.py gate/selection or vi-paper.py live selector logic. Cross-refs:
+  vi-cost-model-realistic, vi-paper-rank-shadow-variant.'
+ref: OPS-3298
+comms:
+- at: 2026-12-25 09:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-cost-model-realistic'' (backlog/idle shares execution, realism,
+    realistic)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bonus-dividend-season-deep-dive-full-div-ff131c'' (review/idle
+    shares dividend)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''budget-watch-ocb'' (review/idle shares 004)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares touch)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-merge-fix-app-update-surviva-670a00'' (review/done
+    shares holding)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''google-sso-edge-apps'' (backlog/idle shares alongside)'
+- at: 2026-12-25 09:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares problem)'
