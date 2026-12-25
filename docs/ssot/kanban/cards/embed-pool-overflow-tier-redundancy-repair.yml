@@ -1,7 +1,7 @@
 id: embed-pool-overflow-tier-redundancy-repair
 title: Repair embed-pool overflow-tier redundancy
-column: doing
-updated: 2026-12-26 01:52
+column: review
+updated: 2026-12-26 02:02
 priority: high
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/embed-pool-converge.yml
@@ -22,11 +22,15 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798221715
   runner: con01
   attempts: 1
   task_id: 20261226-011609-live-verification-during-2026-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261226-011609-live-verification-during-2026-/transcript.json
+    | devin-task-20261226-011609-live-verification-during-2026-.service: Consumed 2min 16.950s CPU time, 936.0M
+    memory peak, 0B memory swap peak.'
+  verified: false
 ref: OPS-3224
 comms:
 - at: 2026-12-24 16:10
@@ -146,6 +150,10 @@ comms:
     OPS-3402 filed for the dell bge-m3 warm-pin job. kk-mac remains off tailnet (heartbeat stale + disk 14GB) —
     needs physical wake; admission gate is correctly denying, documented as member-device capacity loss not a shim
     fault.'
+- at: 2026-12-26 02:02
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261226-011609-live-verification-during-2026-/transcript.json
+    | devin-task-2'
 claim:
   since: 2026-12-26 01:15
-  session: 20261226-011609-live-verification-during-2026-
+review_kind: verify
