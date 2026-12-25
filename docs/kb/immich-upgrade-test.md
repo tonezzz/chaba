@@ -7,6 +7,7 @@ Repeatable before/after checks for Immich upgrades on `con01` (rootless podman q
 - Quadlets (source of truth): `stacks/con01/immich-server/immich-server.container`, `stacks/con01/immich-machine-learning/immich-machine-learning.container`, `stacks/con01/immich-postgres/immich-postgres.container`, `stacks/con01/immich-redis/immich-redis.container`, `stacks/con01/immich/immich.network`.
 - Host units: `immich-library.service` (rclone mount -> `~/immich-library`, media location `/data/library`), `immich-import.service` (-> `~/immich-import`, bound as `/import`).
 - Job: `immich-slip-watch` (systemd timer, con01) uses `POST /api/search/metadata` + `GET /api/assets/{id}/original`.
+- Other API consumers: chaba-phone (Honor) native DCIM -> Immich sync (`POST /api/assets`, dedicated API key `chaba-phone-dcim`; card `chaba-phone-dcim-native-immich-sync`); iPhone + Honor mobile apps on v3/v4; public edge via `immich-public-edge-photos`.
 - Public edge: `https://photos.surf-thailand.com` (idc02 caddy -> oauth2-proxy :4182 -> con01 :2283, `/api` bypass).
 - Secrets (names only): `~/.config/secrets/immich.env` (`DB_PASSWORD`, `POSTGRES_PASSWORD`, `IMMICH_ADMIN_EMAIL`, `IMMICH_ADMIN_PASSWORD`, `IMMICH_API_KEY`, `IMMICH_BASE_URL`).
 
@@ -54,6 +55,7 @@ Run the same checks as baseline and confirm:
 5. **Functional**
    - `POST /api/search/metadata` works; response still contains `assets.items` (slip-watch depends on this). Note `nextPage`/`nextCursor` shape.
    - `GET /api/albums` works.
+   - If DCIM sync is in scope: `POST /api/assets` still accepts the chaba-phone upload shape (verify with a test asset or next WorkManager run).
    - `/import` and `/data/library` visible inside server container.
 6. **Integrations**
    - `immich-slip-watch.timer` active; optionally run one manual pass (`systemctl --user start immich-slip-watch.service`) and confirm it completes without API/shape errors.
@@ -78,4 +80,13 @@ Run the same checks as baseline and confirm:
 - DB counts (post): assets=2543, photos=2259, videos=284, libraries=1, users=1, albums=44.
 - Functional: search-metadata returns `assets.items` + `nextPage` + `nextCursor`; albums=44; `/import` and `/data/library` visible in container.
 - Migrations: succeeded (server logs), no fatal errors; slip-watch timer active.
-- Note: repo quadlet files were updated to match deployed v4.0.1 (were briefly drifted; fixed). Commit pending.
+- Note: repo quadlet files were updated to match deployed v4.0.1 (were briefly drifted; fixed). Committed + pushed.
+
+## Second run (2026-12-25, Postgres 14-vectorchord0.4.3 -> 19-vectorchord1.5.0, server stays v4.0.1)
+- Pre: fresh backup at `con01:/home/tony/.local/share/chaba-backups/immich-pg19-20261225-100956/` (quadlets+network+container list+`pg_dumpall.sql.gz` 27M); DB 168 MB, `data_checksums=on`, 132G free.
+- Upgrade: `immich-server` stopped, `immich-postgres` quadlet switched to `ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade`; `pg_upgrade` 14 -> 19 succeeded in ~60s, old cluster archived at `/var/lib/postgresql/data/14.bak`; then switched to stable `19-vectorchord1.5.0` image (per upstream warning to drop `-upgrade`) and restarted postgres+server.
+- Post (verified): PostgreSQL 19.0, extensions `vchord|1.5.0` + `vector|0.8.1`; Immich recreated VectorChord extension and reindexed `clip_index` (2384 rows) + `face_index` (547 rows); all migrations succeeded; `immich-server` v4.0.1 Up, local+tailnet ping 200.
+- DB counts (post): assets=2560, photos=2276, videos=284, libraries=1, users=1, albums=48 (growth vs Dec 24 baseline from normal phone sync — no loss).
+- Functional: search-metadata returns `assets.items` + `nextPage` + `nextCursor`; albums API OK (48); `immich-slip-watch.timer` active; two mobile sessions report `appVersion: 4.0.1`.
+- Rollback path: `14.bak` inside postgres volume + `pg_dumpall.sql.gz` backup; restore quadlet to previous PG image after moving `14.bak` contents back (per upgrade log instructions).
+- Related cards checked: `immich-public-edge-photos`, `chaba-phone-dcim-native-immich-sync`, `phone-node-chaba`, archived `iphone-slip-ingest-immich`. No card exists for the PG upgrade itself.
