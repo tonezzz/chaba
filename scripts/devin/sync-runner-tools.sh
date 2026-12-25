@@ -118,7 +118,7 @@ _src_ok() {
     # uncommitted local edits must not leak into ~/.local/bin
     [ -n "$(git -C "$REPO" status --porcelain -- "$rel" 2>/dev/null)" ] \
         && { warn "$rel dirty in checkout — skipped"; return 1; }
-    case "$src" in
+    case "$rel" in
         *.py) python3 -c 'import sys;compile(open(sys.argv[1]).read(),sys.argv[1],"exec")' "$src" 2>/dev/null ;;
         rust/board-scan/dist/*) : ;;   # compiled binaries — the sha256 pin is the integrity check
         *)    bash -n "$src" 2>/dev/null ;;
