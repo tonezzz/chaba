@@ -1,32 +1,7 @@
-id: ncm-code-blocks-detail-composer
-title: NCM code-block composer — detail by layer (Variant B, review)
-column: lab
-updated: 2026-11-29 18:47
 brief: 'Tony 2026-11-24: use NCM to generate code from our prepared nest modules like Lego blocks, with detail increasing
   by layer (NCM coarse-to-fine levels). Design doc for review: docs/kb/ncm-code-blocks-design.md. Variant B selected
   for the first probe: Jev/nest picks the block skeleton, NCM generates the detail levels.'
-priority: medium
-tags:
-- ncm
-- code-generation
-- nest
-- blocks
-- design
-- research
-spec: 'Per docs/kb/ncm-code-blocks-design.md. Variant B: keep Jev/nest as the block-sequence decision plane (deterministic
-  compat gate), use NCM only as detail generator — given a chosen skeleton, refine L1 contracts -> L2 wiring ->
-  L3 code/pack.yml + tests. P0 (offline, no GPU): freeze corpus of real pipelines/diffs, define level encoding (L0
-  = block IDs, higher = code tokens), hand-label L0, verify deterministic decoder emits schema-valid pack; gate
-  = replayable from manifest.json, zero provider calls, zero authority violations. P1: CPU/micro tokenizer+generator
-  toy, reuse ncm-thai loops, stop if reconstruction gate fails. P2: benchmark Jev+nest+LLM glue vs Jev+nest+NCM
-  detail vs full NCM, 3 paired reps, deterministic verifier primary / LLM judge secondary. P3: shadow then promotion
-  only behind pre-registered floor. Guardrails: generated code never sets allowed_paths/tools/credentials/human
-  gates; Nest owns queue; no paid GPU/API or account-tier change without explicit approval. Reject absent verifier-backed
-  gain over the existing lane.'
-note: 'Design doc: docs/kb/ncm-code-blocks-design.md. Related: docs/kb/ncm-jev-nest-exploration-procedure.md, docs/kb/jev-code-decision.md.
-  Honest limit: NCM levels currently span token positions, not code structure — the L0 block-ID encoding is the
-  crux; if it fails, feed NCM a fixed L0 from Jev and train only detail levels.'
-ref: OPS-1325
+column: lab
 comms:
 - at: 2026-11-24 20:41
   from: tony
@@ -441,9 +416,9 @@ comms:
     it; fixed via new Ansible playbook ansible/playbooks/board-api-lab-column.yml: preflight ok=4 changed=2, converge
     ok=10 changed=2, py_compile ok, service active, idempotency recheck changed=0. Card now column=lab with lab.review_by=2026-12-11
     (14 days, set by the governed lab-review path). Backup at board-api.py.lab-column.bak; rollback in docs/ssot/jobs/infrastructure/2026-11-27-board-ap'
-- ts: '2026-11-27T16:56:01'
-  from: chaba
+- from: chaba
   text: 'lab decision executed: extend'
+  ts: '2026-11-27T16:56:01'
 - at: 2026-11-27 17:26
   from: devin
   text: 'Hugging Face search filed (Tony asked for useful info on NCM + coding agent). Top finds in docs/kb/ncm-code-blocks-external-ideas.md
@@ -471,8 +446,19 @@ comms:
     on 2000 FRESH unseen boards data-v2[4000:6000], disjoint from toy training [0:3000] and prior gate [3000:3200].
     Corrected: utilisation 0.5260, pad-excluded recon 1.000. Official: 0.8073 / 1.000. The >=0.55 margin gate FAILED
     (secondary recon passed), so per pre-registration NCM proper '
+- ts: '2026-12-26T00:05:44'
+  from: chaba
+  text: lab review due — promote, retire, or extend?
+id: ncm-code-blocks-detail-composer
+lab:
+  review_by: '2026-12-25'
+note: 'Design doc: docs/kb/ncm-code-blocks-design.md. Related: docs/kb/ncm-jev-nest-exploration-procedure.md, docs/kb/jev-code-decision.md.
+  Honest limit: NCM levels currently span token positions, not code structure — the L0 block-ID encoding is the
+  crux; if it fails, feed NCM a fixed L0 from Jev and train only detail levels.'
+priority: medium
+ref: OPS-1325
 requests:
-- id: review-decision-ncm-variant-b-research-l-448a63
+- answer: p3-shadow — Queue P3 shadow rollout of the role-conditioned Variant B lane. Tony 2026-11-27.
   ask: 'REVIEW DECISION — NCM Variant B research lane concluded; P3 (shadow/promotion) needs your call. Results:
     VQ tokenizer sub-lane is a dead end (Sudoku + pack tokenizers collapse; anti-collapse v1/v2 and supervised block-identity
     tokenizer v1/v2 all FAILED their pre-registered gates, verdict stop). Dropping the tokenizer entirely and conditioning
@@ -481,9 +467,9 @@ requests:
     SCALED 30 real packs x 3 paired reps lane 0.6333 vs glue 0.10-0.1333 — median advantage +0.5333, guard 0, gate
     PASS. Spec says ''shadow then promotion only behind pre-registered floor'' and ''reject absent verifier-backed
     gain'' — the gain is verifier-backed and stable at scale. Choose next step.'
-  status: answered
   at: 2026-11-27 14:57
   from: tony
+  id: review-decision-ncm-variant-b-research-l-448a63
   options:
   - id: p3-shadow
     label: 'A: Queue P3 shadow rollout of the role-conditioned Variant B lane (recommended)'
@@ -491,18 +477,46 @@ requests:
     label: 'B: Close as research-complete — document tokenizer dead-end, no promotion'
   - id: hold-ncm
     label: 'C: Hold in review — want another cross-check or a different baseline first'
-  answer: p3-shadow — Queue P3 shadow rollout of the role-conditioned Variant B lane. Tony 2026-11-27.
-- id: lab-review-park-ncm-exploration-for-late-6f516d
-  ask: 'lab-review: park NCM exploration for later revisit'
   status: answered
+- answer: extend
+  ask: 'lab-review: park NCM exploration for later revisit'
   at: 2026-11-27 16:42
+  executed: '2026-11-27'
   from: tony
+  id: lab-review-park-ncm-exploration-for-late-6f516d
   options:
   - promote
   - retire
   - extend
-  answer: extend
-  executed: '2026-11-27'
-lab:
-  review_by: '2026-12-25'
+  status: answered
+- id: lab-review-2
+  ask: Lab review_by 2026-12-25 has passed with no outcome — promote, retire, or extend?
+  status: open
+  options:
+  - id: promote
+    label: promote → backlog — it earned a real card
+  - id: retire
+    label: retire → done — write the learning in comms first
+  - id: extend
+    label: extend 2w — set a new lab.review_by (+14d)
+  suggested: extend
 review_kind: verify
+spec: 'Per docs/kb/ncm-code-blocks-design.md. Variant B: keep Jev/nest as the block-sequence decision plane (deterministic
+  compat gate), use NCM only as detail generator — given a chosen skeleton, refine L1 contracts -> L2 wiring ->
+  L3 code/pack.yml + tests. P0 (offline, no GPU): freeze corpus of real pipelines/diffs, define level encoding (L0
+  = block IDs, higher = code tokens), hand-label L0, verify deterministic decoder emits schema-valid pack; gate
+  = replayable from manifest.json, zero provider calls, zero authority violations. P1: CPU/micro tokenizer+generator
+  toy, reuse ncm-thai loops, stop if reconstruction gate fails. P2: benchmark Jev+nest+LLM glue vs Jev+nest+NCM
+  detail vs full NCM, 3 paired reps, deterministic verifier primary / LLM judge secondary. P3: shadow then promotion
+  only behind pre-registered floor. Guardrails: generated code never sets allowed_paths/tools/credentials/human
+  gates; Nest owns queue; no paid GPU/API or account-tier change without explicit approval. Reject absent verifier-backed
+  gain over the existing lane.'
+tags:
+- ncm
+- code-generation
+- nest
+- blocks
+- design
+- research
+title: NCM code-block composer — detail by layer (Variant B, review)
+updated: 2026-11-29 18:47
