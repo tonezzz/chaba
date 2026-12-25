@@ -522,7 +522,7 @@ def build(date_str: str) -> dict:
 
     # real-money THB total: gold mark + funds + cash + SET
     # (statement market value when available, else alert cost-basis)
-    if seteq.get("source") == "tns-estatement":
+    if seteq.get("accounts") is not None:
         set_val = seteq.get("total_mkt_value_thb") or 0.0
     else:
         set_val = sum(h["cost_thb"] for h in seteq.get("held", [])
@@ -539,7 +539,9 @@ def build(date_str: str) -> dict:
             "total_est_thb": total_thb if total_thb else None,
             "total_note": "gold@spot + funds@NAV + cash + SET"
                           + ("@statement-marks" if seteq.get("source")
-                             == "tns-estatement" else "@cost-basis")
+                             == "tns-estatement"
+                             else "@mkt-marks" if seteq.get("accounts")
+                             is not None else "@cost-basis")
                           + " (see set_equity.coverage)",
         },
         "paper_books": {
@@ -601,12 +603,12 @@ def render_md(d: dict) -> str:
     stale_n = sum(1 for a in c["accounts"] if a["stale"])
     L.append(f"- **Cash**: ฿{c['total_thb']:,.0f} across "
              f"{len(c['accounts'])} accounts ({stale_n} stale >120d)")
-    if s.get("source") in ("tns-estatement",
-                           "tns-statement+settlement-sync"):
+    if s.get("accounts") is not None:
         n_pos = sum(a["n_positions"] for a in s["accounts"])
-        src_lbl = ("settlement-synced" if "sync" in s["source"]
-                   else "statement")
-        L.append(f"- **SET equity** ({s.get('as_of_month')} {src_lbl}"
+        src_lbl = s.get("source") or "statement"
+        when = s.get("as_of_month")
+        L.append(f"- **SET equity**{(' ' + when) if when else ''} "
+                 f"({src_lbl}"
                  f"{', sync ' + str(s['sync_age_days']) + 'd old' if s.get('sync_age_days') is not None else ''}): "
                  f"{n_pos} positions ≈ ฿{s['total_mkt_value_thb']:,.0f} "
                  f"— {s['coverage']}")
@@ -764,8 +766,7 @@ def render_tg(d: dict) -> str:
     else:
         gold_line = "🥇 ทอง n/a"
 
-    if s.get("source") in ("tns-estatement",
-                           "tns-statement+settlement-sync"):
+    if s.get("accounts") is not None:
         set_txt = f"SET ฿{s['total_mkt_value_thb']:,.0f}"
     else:
         set_txt = (f"SET ~฿{sum(h['cost_thb'] or 0 for h in s['held']):,.0f}"
