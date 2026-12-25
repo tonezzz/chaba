@@ -1,7 +1,7 @@
 id: chaba-phone-store-forward-spec-gap
 title: 'chaba-phone-store-forward: spec-gap remainder (2 item(s))'
 column: doing
-updated: 2026-12-25 15:49
+updated: 2026-12-25 15:52
 brief: 'Auto-carded by merge-sweep: dispatch 20261223-113948-feature-durable-outbox-in-chab covered only part of
   chaba-phone-store-forward''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -71,9 +71,6 @@ action:
   runner: con01
   task_id: 20261225-143613-remainder-of-chaba-phone-store
 comms:
-- at: 2026-12-24 15:12
-  from: chaba
-  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 15:19
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
@@ -835,6 +832,10 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.34550533759639807 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-25 15:52
+  from: devin
+  text: 'raised request wireless-debugging-is-on-port-39805-acce-476dec: Wireless debugging is ON (port 39805 accepts
+    TCP) but the adb TLS handshake fails for all hosts — the session looks wedg'
 ref: OPS-3145
 ansible: 'na: Android/Termux app code and verification; no repeatable host configuration'
 claim:
@@ -921,5 +922,19 @@ requests:
     the 10-min deterministic verify and relaunches the app via adb (recommended)'
   answer: 'A: Re-enable Wireless debugging on chaba-phone (Settings > Developer options) — next dispatch resumes
     the 10-min deterministic verify and relaunches the app via adb (recommended)'
+- id: wireless-debugging-is-on-port-39805-acce-476dec
+  ask: 'Wireless debugging is ON (port 39805 accepts TCP) but the adb TLS handshake fails for all hosts — the session
+    looks wedged after the radio cut. Please toggle Wireless debugging OFF then ON once more in Settings > Developer
+    options, and keep the phone unlocked for ~1 minute so adbd can re-arm. (Also note: the phone now runs vc103/0.9.82+5297811
+    from the persona-icon-menu-v2 branch — no outbox — so after verify I will reinstall the outbox build vc100 via
+    adb install -r -d.'
+  status: open
+  at: 2026-12-25 15:52
+  from: devin
+  options:
+  - Done — wireless debugging toggled off/on, phone was unlocked
+  - Cannot do it now — leave adb blocked, close the card partial again
+  - Other (explain)
+  suggested: Done — wireless debugging toggled off/on, phone was unlocked
 review_kind: verify
 awaiting_action: true
