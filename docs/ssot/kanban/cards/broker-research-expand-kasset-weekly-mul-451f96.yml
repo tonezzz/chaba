@@ -1,0 +1,63 @@
+id: broker-research-expand-kasset-weekly-mul-451f96
+title: 'broker-research-expand: KAsset weekly + multi-bank research ingest'
+column: backlog
+updated: 2026-12-25 12:37
+priority: medium
+tags:
+- market-report
+- research
+- ada
+spec: "Extend market-report broker-research ingest beyond ttb-wealth email PDFs.\n\nScope (Tony ask 2026-12-25):\n1.
+  KAsset Investment Weekly — still published weekly at\n   kasikornasset.com/th/market-update/Pages/Investment-Weekly-YYYYMMDD.aspx\n
+  \  (page embeds SiteCollectionImages/YYYY/Weekly/*.jpg report image).\n   Email stream ka.enews@kasikornasset.com
+  died 2024-08; website is live\n   (latest 2026-12-14). Scrape listing -> new .aspx pages -> extract\n   report
+  image -> VLM/Gemini text extract -> MDDB ada-market-research.\n2. Expand sender/website watchlist to other Thai
+  banks/brokers Tony\n   actually receives research from (evidence: gmail-bank.jsonl +\n   hotmail-meta.jsonl sender
+  census). Candidates seen: ttb wealth\n   (already ingested), thanachart research, KAsset. Discover others\n   (SCB,
+  KTB, Bualuang, CIMB, Maybank, K-Research, TISCO, etc.) by\n   scanning mailboxes for research-ish senders before
+  adding.\n3. Keep cost guards: per-run issue cap, dedupe by report date, only\n   fetch sources with real new content.\n\nBackfill
+  running separately: ~/bank-harvest/kasset-weekly-backfill.py\nre-ingests 2018-2024 KAsset weekly images from Gmail->MDDB.\n\nDone:
+  new sources land docs in ada-market-research and (where a\nparseable bias/levels exists) render into market-report
+  page block;\ntimer fires daily; verify-by-surface = page/MDDB shows new-source docs."
+action:
+  type: manual
+  status: idle
+awaiting_action: true
+comms:
+- at: 2026-12-25 12:37
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-25 12:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 12:37
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-25 12:37
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-25 12:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares censu, hotmail,
+    land, mailbox)'
+- at: 2026-12-25 12:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares beyond, extend, ttb)'
+- at: 2026-12-25 12:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mail-tidy-ai-triage-junk'' (backlog/idle shares email, mailbox)'
+- at: 2026-12-25 12:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-follow-through-is-th-b4ed92'' (backlog/idle
+    shares fire)'
+- at: 2026-12-25 12:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    listing)'
+- at: 2026-12-25 12:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-issue-2035-triage'' (backlog/idle shares issue)'
+ref: ADA-3332
