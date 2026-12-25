@@ -1,0 +1,96 @@
+id: openchamber-models-status-patch-rot-2-11
+title: models.status patch stale on @openchamber/web 2.11.0 — feature absent live; update timer pins 2.8.0 (downgrade
+  risk)
+column: backlog
+updated: 2026-12-25 17:31
+brief: Live @openchamber/web drifted to 2.11.0 (self-update float); openchamber-models-status.patch no longer applies,
+  so /api/openchamber/models/status is absent. ExecStart still pins 2.8.0 — next monthly fire downgrades.
+priority: medium
+tags:
+- openchamber,idc02
+spec: 'Found 2026-12-25 while shipping OPS-3344 (error-hints patch).
+
+
+  State:
+
+  - Live install: @openchamber/web@2.11.0 under ~/.local/node on idc02 (drifted past the 2.8.0 ExecStart pin — likely
+  openchamber self-update; unit last fired 2026-12-01).
+
+  - stacks/idc02/openchamber/openchamber-models-status.patch (built for 2.8.x) FAILS dry-run on 2.11.0: 4/6 hunks
+  fail (bootstrap-runtime.js, service.js x3, actions.js, openchamber-routes.js hunk 1). Marker ''models.status''
+  absent in build output — feature is NOT live.
+
+  - openchamber-update.service ExecStart pins @openchamber/web@2.8.0 + @opencode/cli@2.4.3; timer next fires 2027-01-01
+  06:30 — it would DOWNGRADE web to 2.8.0, where the old patch presumably applies again, silently reverting 2.11.0
+  features.
+
+  - New openchamber-error-hints.patch (OPS-3344) verified to apply on BOTH 2.8.0 and 2.11.0 pristine tarballs.
+
+
+  Task:
+
+  1. Decide version policy: bump ExecStart pin to 2.11.0 (match live) or let the timer downgrade deliberately. Check
+  ocb_pane.yml declared pin and ssot.software-versions.yml.
+
+  2. Regenerate openchamber-models-status.patch against the chosen version (pristine npm tarball diff, same 5 files)
+  and re-apply live.
+
+  3. Verify /api/openchamber/models/status responds on idc02 :3000.
+
+  4. Update SSOT notes (ssot.audit.hosts.yml openchamber-update.service entry already flags the drift).
+
+
+  Done when: models.status endpoint answers on live AND the update unit''s pin matches the intended version.'
+ref: OPS-3350
+comms:
+- at: 2026-12-25 17:31
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-follow-through-is-th-b4ed92'' (backlog/idle
+    shares fire, fired)'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares marker,
+    past)'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares monthly, runtime)'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-backup-retention-20261222'' (backlog/idle shares cli, policy)'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares respond,
+    risk)'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''openchamber-litellm-budget-error-hint'' (backlog/idle shares hint,
+    openchamber)'
+- at: 2026-12-25 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares longer,
+    route)'
+awaiting_action: true
