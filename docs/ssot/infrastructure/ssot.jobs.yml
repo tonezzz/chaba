@@ -2843,10 +2843,16 @@ jobs:
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/review-sweep.py
   note: 'Added 2026-12-07 — the adjudication layer for alert/digest cards
     the OPS-1893 verify-closeout contract cannot reach (it only covers
-    dispatch cards with action.verified). v1 scope: disk-auto-<host>-<mount>
-    cards — df probe per card (local on idc03, ssh BatchMode elsewhere),
-    close->done with evidence when used<85% AND avail>15GiB, verdict-change
-    comments only (no nagging). Non-disk review cards counted+skipped.
+    dispatch cards with action.verified). Scope (extended 2026-12-25,
+    card review-sweep-extend-probe-classes-beyond-686abe): disk-auto-*,
+    timer-alert-*, job-auto-health-*, backup-auto-freshness and
+    runner-auto-* review cards — each re-runs its producer''s own probe
+    (df / systemctl --user / job-health-sweep state file /
+    backup-freshness-watch evaluate / runner-fleet-health judge), closes
+    ->done with a [verify] evidence comm when green, posts a
+    still-failing summary only when the verdict set changes. Cards
+    without a clear probe counted+skipped; spec-gap/dispatch cards
+    untouched (merge-sweep/verify-closeout own those).
     Install after merge:
     scripts/render-jobs.py --host idc03 --ids review-sweep --install.'
 - id: deploy-window

@@ -2,41 +2,63 @@
 """review-sweep — re-verify mechanical review-column cards, close proven ones.
 
 The verify-closeout pipeline (OPS-1893) only covers dispatch cards carrying a
-structured verify: block. Alert/digest cards (disk-auto-*, and future
-mechanical types) sit in review forever because nothing re-checks whether
-their condition still holds. This job is the missing adjudication layer for
-the mechanical subset.
+structured verify: block. Alert/digest cards sit in review forever because
+nothing re-checks whether their condition still holds. This job is the
+missing adjudication layer for the mechanical subset — it re-runs each
+card class's own probe and closes with a [verify] evidence comm when the
+condition is gone, or posts a still-failing summary when the verdict set
+changed (no daily nagging).
 
-v1 scope: disk-auto-<host>-<mount> cards only.
-  * probe `df -Pk <mount>` on the card's host (ssh BatchMode, 5s timeout;
-    the local host probes directly)
-  * CLEAR  = used% < REVIEW_SWEEP_CLEAR_PCT (default 85) AND avail >
-    REVIEW_SWEEP_MIN_FREE_GIB (default 15)  -> close card -> done with an
-    evidence comment (the df line)
-  * still-bad / unreachable -> stay in review; a comms note is posted only
-    when the verdict CHANGES vs the state file (no daily nagging)
-  * anything unparsable or non-disk-auto -> skipped, counted
+Card classes (matched on id prefix; column must be 'review'):
 
-Non-goals: feature cards, converge-digests, runner/job-health cards — those
-need judgment or richer probes; they stay for humans/dispatch.
+  disk-auto-<host>-<mount>     df -Pk probe (local on this host, ssh
+                               BatchMode elsewhere); clear = used% <
+                               REVIEW_SWEEP_CLEAR_PCT AND avail >
+                               REVIEW_SWEEP_MIN_FREE_GIB.
+  timer-alert-<host>-<unit>    systemctl --user on the host: timer
+                               is-active AND service Result=success ->
+                               clear; still failing -> annotate.
+                               timer-alert-collector / -host-* /
+                               non-fleet ids have no probe -> skipped.
+  job-auto-health-<host>       reads the host's own
+                               ~/.local/state/job-health-sweep.json
+                               (refreshed hourly by the per-host sweep);
+                               clear = 0 failing entries and last_run
+                               fresher than REVIEW_SWEEP_JHS_MAX_AGE_H.
+  backup-auto-freshness        re-runs backup-freshness-watch's own
+                               evaluate()+drift_verdicts() against
+                               GET /backup-heartbeat; clear = 0 findings.
+  runner-auto-<host>           re-runs runner-fleet-health's probe()+
+                               judge() for that host; clear = 0
+                               bootstrap violations. runner-auto-queue
+                               and non-fleet hosts -> skipped.
 
-State: ~/.local/state/review-sweep.json  {card_id: {verdict, pct, at}}
+Close = board-api do=close (column done) preceded by a [verify] comm
+naming the probe and the values seen. Anything unparsable or without a
+clear probe -> skipped, counted. spec-gap/dispatch/feature cards are
+never touched — they belong to merge-sweep/verify-closeout.
+
+State: ~/.local/state/review-sweep.json  {card_id: {verdict, sig, at, ...}}
 Env:   BOARD_API (default http://127.0.0.1:8787), REVIEW_SWEEP_DRY_RUN=1,
        REVIEW_SWEEP_CLEAR_PCT, REVIEW_SWEEP_MIN_FREE_GIB,
-       REVIEW_SWEEP_CARD_GLOB (default <repo>/docs/ssot/kanban/cards/disk-auto-*.yml)
+       REVIEW_SWEEP_JHS_MAX_AGE_H (default 3),
+       REVIEW_SWEEP_CARD_GLOB (override; default = the class globs below)
 
-Runs from the exec checkout on idc03 (review-sweep.timer, every 6h) so card
-files reflect the served tree after kanban-commit/repo-sync.
+Runs from the exec checkout on idc03 (review-sweep.timer, daily 12:00) so
+card files reflect the served tree after kanban-commit/repo-sync.
 """
 from __future__ import annotations
 
 import glob
+import hashlib
+import importlib.util
 import json
 import os
 import re
 import socket
 import subprocess
 import sys
+import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,12 +73,28 @@ STATE = Path(os.environ.get(
 DRY = os.environ.get("REVIEW_SWEEP_DRY_RUN") == "1"
 CLEAR_PCT = float(os.environ.get("REVIEW_SWEEP_CLEAR_PCT", "85"))
 MIN_FREE_GIB = float(os.environ.get("REVIEW_SWEEP_MIN_FREE_GIB", "15"))
+JHS_MAX_AGE_H = float(os.environ.get("REVIEW_SWEEP_JHS_MAX_AGE_H", "3"))
 SSH_TIMEOUT = "5"
+CARDS_DIR = REPO / "docs/ssot/kanban/cards"
+DEFAULT_GLOBS = [
+    "disk-auto-*.yml",
+    "timer-alert-*.yml",
+    "job-auto-health-*.yml",
+    "backup-auto-freshness*.yml",
+    "runner-auto-*.yml",
+]
 # The job runs on idc03 — probe locally only when the card's host IS this
 # machine (runtime hostname), via ssh everywhere else. A static allowlist
 # would let a dry-run from another host mistake the controller's disk for
 # the card host's (false-clear risk).
 LOCAL_NAMES = {socket.gethostname().split(".")[0]}
+# timer-alert-<host>-<unit>: host names contain dashes, so the host/timer
+# split needs the known fleet set (longest prefix wins). Mirrors the
+# dispatch fleet; unknown prefixes stay skipped.
+KNOWN_HOSTS = sorted(
+    {"tony-dell", "tony-omen", "tony-macbook", "idc01", "idc02", "idc03",
+     "mn01", "con01", "kk-mac"},
+    key=len, reverse=True)
 
 
 def _now() -> str:
@@ -83,11 +121,14 @@ def save_state(state: dict):
     STATE.write_text(json.dumps(state, indent=1, sort_keys=True))
 
 
-def card_globs() -> list[str]:
-    pat = os.environ.get(
-        "REVIEW_SWEEP_CARD_GLOB",
-        str(REPO / "docs/ssot/kanban/cards/disk-auto-*.yml"))
-    return sorted(glob.glob(pat))
+def card_paths() -> list[str]:
+    pat = os.environ.get("REVIEW_SWEEP_CARD_GLOB")
+    if pat:
+        return sorted(glob.glob(pat))
+    out = []
+    for g in DEFAULT_GLOBS:
+        out.extend(glob.glob(str(CARDS_DIR / g)))
+    return sorted(set(out))
 
 
 def parse_disk_card(cid: str, card: dict):
@@ -136,6 +177,211 @@ def verdict(used_pct: int, avail_gib: float) -> str:
                        and avail_gib > MIN_FREE_GIB) else "bad"
 
 
+# ------------------------------------------------------------- ssh helper
+
+def ssh_out(host: str, remote: str, timeout: int = 30):
+    """-> stdout str, or None on ssh/transport failure. Local host runs
+    the command through the local shell."""
+    if host in LOCAL_NAMES:
+        cmd = ["sh", "-c", remote]
+    else:
+        cmd = ["ssh", "-o", "BatchMode=yes",
+               "-o", f"ConnectTimeout={SSH_TIMEOUT}", host, remote]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True,
+                           timeout=timeout)
+    except Exception:
+        return None
+    if r.returncode != 0:
+        return None
+    return r.stdout
+
+
+# ---------------------------------------------------------- timer-alert
+
+def parse_timer_alert(cid: str):
+    """-> (host, unit) or None. Host names contain dashes — match the
+    longest known-host prefix; collector/host-*/misc ids return None."""
+    for host in KNOWN_HOSTS:
+        prefix = f"timer-alert-{host}-"
+        if cid.startswith(prefix):
+            name = cid[len(prefix):]
+            if name and re.fullmatch(r"[a-z0-9_.@-]+", name):
+                return host, name
+    return None
+
+
+def probe_timer(host: str, name: str):
+    """-> (verdict, detail). clear = timer active + last service result
+    success + timer enabled; bad = still failing; unreachable = probe
+    failed."""
+    out = ssh_out(
+        host,
+        f"echo \"R=$(systemctl --user show {name}.service "
+        f"-p Result --value 2>/dev/null)\"; "
+        f"echo \"A=$(systemctl --user is-active {name}.timer "
+        f"2>/dev/null)\"; "
+        f"echo \"E=$(systemctl --user is-enabled {name}.timer "
+        f"2>/dev/null)\"",
+        timeout=30)
+    if out is None:
+        return "unreachable", f"ssh probe failed on {host}"
+    fields = {}
+    for line in out.splitlines():
+        line = line.strip()
+        if len(line) > 2 and line[1] == "=":
+            fields[line[0]] = line[2:].strip()
+    if not {"R", "A", "E"} <= set(fields):
+        return "unreachable", \
+            f"unparsable systemctl output: {out[:120]!r}"
+    result, active, enabled = fields["R"], fields["A"], fields["E"]
+    detail = (f"{name}.service Result={result}, "
+              f"{name}.timer active={active} enabled={enabled}")
+    if active == "active" and enabled not in ("disabled", "masked") \
+            and result == "success":
+        return "clear", detail
+    return "bad", detail
+
+
+# --------------------------------------------------------- job-auto-health
+
+def parse_job_health(cid: str):
+    prefix = "job-auto-health-"
+    if not cid.startswith(prefix):
+        return None
+    host = cid[len(prefix):]
+    return host or None
+
+
+def probe_job_health(host: str):
+    """Read the host's job-health-sweep state file (the sweep refreshes
+    it hourly). -> (verdict, detail, failing_keys)."""
+    remote = "cat ~/.local/state/job-health-sweep.json"
+    out = ssh_out(host, remote, timeout=20)
+    if out is None:
+        return "unreachable", f"cannot read job-health-sweep state on {host}", []
+    try:
+        st = json.loads(out)
+    except Exception:
+        return "unreachable", f"unparsable sweep state on {host}", []
+    last_run = str(st.get("last_run") or "")
+    try:
+        age_h = (time.time() - datetime.fromisoformat(
+            last_run).timestamp()) / 3600.0
+    except Exception:
+        age_h = None
+    if age_h is None or age_h > JHS_MAX_AGE_H:
+        return ("unreachable",
+                f"sweep state on {host} stale/missing "
+                f"(last_run={last_run or '?'})", [])
+    jobs = st.get("jobs") or {}
+    failing = sorted(k for k, v in jobs.items()
+                     if isinstance(v, dict) and v.get("state") == "failing")
+    detail = (f"job-health-sweep @{host} last_run={last_run} "
+              f"{len(jobs)} job(s), {len(failing)} failing")
+    if failing:
+        detail += ": " + ", ".join(failing[:10])
+    return ("bad" if failing else "clear"), detail, failing
+
+
+# ------------------------------------------------------- backup-auto-*
+
+_BFW = None
+
+
+def _bfw_module():
+    """Import backup-freshness-watch.py once (dash in filename)."""
+    global _BFW
+    if _BFW is None:
+        path = REPO / "scripts" / "ops" / "backup-freshness-watch.py"
+        spec = importlib.util.spec_from_file_location(
+            "backup_freshness_watch", path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["backup_freshness_watch"] = mod
+        spec.loader.exec_module(mod)
+        mod.BOARD_API = API  # same board-api review-sweep closes through
+        _BFW = mod
+    return _BFW
+
+
+def probe_backup():
+    """-> (verdict, detail). Re-runs the watch's own evaluate()+drift
+    pass against live /backup-heartbeat."""
+    try:
+        bfw = _bfw_module()
+        repos, excluded = bfw.load_repos(bfw.REPOS_YML)
+        st, payload, err = bfw.api_get("/backup-heartbeat")
+        if st != 200 or not isinstance(payload, dict):
+            return "unreachable", \
+                f"/backup-heartbeat http {st}: {err or payload}"
+        beats = payload.get("repos") or {}
+        verdicts = bfw.evaluate(repos, beats, time.time())
+        verdicts.update(bfw.drift_verdicts(
+            repos, beats, bfw.JOBS_YML, excluded))
+    except Exception as e:
+        return "unreachable", f"probe error: {type(e).__name__}: {e}"
+    failing = {k: v for k, v in verdicts.items() if v["reasons"]}
+    detail = (f"backup-heartbeat: {len(verdicts)} repo(s) checked, "
+              f"{len(failing)} failing")
+    if failing:
+        detail += " — " + "; ".join(
+            f"{k}: {v['reasons'][0][:80]}"
+            for k, v in sorted(failing.items())[:8])
+    return ("bad" if failing else "clear"), detail
+
+
+# ------------------------------------------------------------- runner-auto
+
+_RF = None
+_RF_FLEET = None
+
+
+def _rf_module():
+    """Import runner-fleet-health.py once (dash in filename)."""
+    global _RF
+    if _RF is None:
+        path = REPO / "scripts" / "board" / "runner-fleet-health.py"
+        spec = importlib.util.spec_from_file_location(
+            "runner_fleet_health", path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["runner_fleet_health"] = mod
+        spec.loader.exec_module(mod)
+        _RF = mod
+    return _RF
+
+
+def probe_runner(host: str):
+    """-> (verdict, detail). Re-runs the fleet audit's probe()+judge()
+    for this one host."""
+    global _RF_FLEET
+    try:
+        rfh = _rf_module()
+        if _RF_FLEET is None:
+            _RF_FLEET = set(rfh.fleet())
+    except Exception as e:
+        return "unreachable", f"runner-fleet-health import failed: {e}"
+    if host not in _RF_FLEET:
+        return None, ""  # not a dispatch host (e.g. runner-auto-queue)
+    try:
+        d = rfh.probe(host)
+        if d is None or d.get("_error"):
+            err = (d or {}).get("_error") or "no probe output"
+            return "unreachable", f"bootstrap probe failed: {err}"
+        refsha = {k: hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+                  if p.exists() else None
+                  for k, p in rfh.REFS.items()}
+        violations, _notes = rfh.judge(host, d, refsha)
+    except Exception as e:
+        return "unreachable", f"probe error: {type(e).__name__}: {e}"
+    if not violations:
+        return "clear", f"runner bootstrap checks pass on {host}"
+    detail = f"{len(violations)} bootstrap violation(s) on {host}: " + \
+        "; ".join(f"{k}: {det[:80]}" for k, det in violations[:5])
+    return "bad", detail
+
+
+# ------------------------------------------------------------------ main
+
 def comment(card_id: str, text: str):
     # board-api ACTORS = {devin, ada, chaba, tony} — 'review-sweep' is not a
     # valid from; the sweep prefix in the text carries attribution.
@@ -162,13 +408,53 @@ def close_card(card_id: str) -> bool:
         return False
 
 
+def evaluate_card(cid: str, card: dict):
+    """-> (klass, verdict, detail, sig) or (None, ...) when no probe."""
+    if cid.startswith("disk-auto-"):
+        parsed = parse_disk_card(cid, card)
+        if not parsed:
+            return None, "", "", ""
+        host, mount = parsed
+        probe = probe_df(host, mount)
+        if probe is None:
+            return "disk", "unreachable", f"df probe failed on {host}:{mount}", ""
+        used_pct, avail_gib = probe
+        v = verdict(used_pct, avail_gib)
+        return "disk", v, f"{mount} {used_pct}% used, {avail_gib}GiB free", \
+            f"{used_pct}/{avail_gib}"
+    if cid.startswith("timer-alert-"):
+        parsed = parse_timer_alert(cid)
+        if not parsed:
+            return None, "", "", ""
+        host, name = parsed
+        v, detail = probe_timer(host, name)
+        return "timer-alert", v, detail, detail
+    if cid.startswith("job-auto-health-"):
+        host = parse_job_health(cid)
+        if not host:
+            return None, "", "", ""
+        v, detail, failing = probe_job_health(host)
+        return "job-auto-health", v, detail, ",".join(failing)
+    if cid.startswith("backup-auto-freshness"):
+        v, detail = probe_backup()
+        return "backup-auto-freshness", v, detail, detail
+    if cid.startswith("runner-auto-"):
+        host = cid[len("runner-auto-"):]
+        v, detail = probe_runner(host)
+        if v is None:
+            return None, "", "", ""
+        return "runner-auto", v, detail, detail
+    return None, "", "", ""
+
+
 def main() -> int:
     state = load_state()
-    results = {"scanned": 0, "clear_closed": 0, "bad": 0,
-               "unreachable": 0, "skipped": 0}
+    results = {"scanned": 0, "clear_closed": 0, "annotated": 0,
+               "bad": 0, "unreachable": 0, "skipped": 0,
+               "by_class": {}}
     changed = False
 
-    for path in card_globs():
+    for path in card_paths():
         try:
             card = yaml.safe_load(open(path))
         except Exception:
@@ -179,50 +465,46 @@ def main() -> int:
         cid = card.get("id") or Path(path).stem
         results["scanned"] += 1
 
-        parsed = parse_disk_card(cid, card)
-        if not parsed:
+        klass, v, detail, sig = evaluate_card(cid, card)
+        if klass is None:
             results["skipped"] += 1
             continue
-        host, mount = parsed
+        bc = results["by_class"].setdefault(
+            klass, {"clear_closed": 0, "annotated": 0, "bad": 0,
+                    "unreachable": 0, "skipped": 0})
 
-        probe = probe_df(host, mount)
-        if probe is None:
-            v = "unreachable"
-            detail = ""
-        else:
-            used_pct, avail_gib = probe
-            v = verdict(used_pct, avail_gib)
-            detail = f"{mount} {used_pct}% used, {avail_gib}GiB free"
-
-        prev = state.get(cid, {}).get("verdict")
-        entry = {"verdict": v, "at": _now()}
-        if probe is not None:
-            entry["pct"] = probe[0]
-            entry["avail_gib"] = probe[1]
+        prev = state.get(cid, {})
+        entry = {"verdict": v, "sig": sig, "klass": klass, "at": _now()}
         state[cid] = entry
         changed = True
 
         if v == "clear":
+            # [verify] evidence comm first — it must name the probe and
+            # the values even if the close call races.
+            comment(cid, f"[verify] review-sweep({klass}): {detail} — "
+                         f"condition cleared; closing.")
             if close_card(cid):
                 results["clear_closed"] += 1
-                comment(cid,
-                        f"review-sweep: condition cleared — {detail} "
-                        f"(bars: <{CLEAR_PCT}% used AND >{MIN_FREE_GIB}GiB free). "
-                        f"Closing; disk-trend-watch remains the alert path.")
+                bc["clear_closed"] += 1
             else:
                 results["bad"] += 1
+                bc["bad"] += 1
         elif v == "bad":
             results["bad"] += 1
-            if prev != "bad":
-                comment(cid,
-                        f"review-sweep: still pressured — {detail}. "
-                        f"Card stays in review.")
-        else:
+            bc["bad"] += 1
+            if prev.get("verdict") != "bad" or prev.get("sig") != sig:
+                comment(cid, f"review-sweep({klass}): still failing — "
+                             f"{detail}. Card stays in review.")
+                results["annotated"] += 1
+                bc["annotated"] += 1
+        else:  # unreachable
             results["unreachable"] += 1
-            if prev != "unreachable":
-                comment(cid,
-                        f"review-sweep: cannot probe {host}:{mount} "
-                        f"(ssh/local df failed) — leaving in review.")
+            bc["unreachable"] += 1
+            if prev.get("verdict") != "unreachable":
+                comment(cid, f"review-sweep({klass}): cannot probe "
+                             f"({detail}) — leaving in review.")
+                results["annotated"] += 1
+                bc["annotated"] += 1
 
     if changed and not DRY:
         save_state(state)
