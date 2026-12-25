@@ -46,6 +46,17 @@ what_this_dispatch_did: |
      Controlled test re-run ~09:31-09:33: foreign board-event
      enqueued mid-outage -> adopted -> flushed -> comm landed on
      chaba-phone-store-forward-spec-gap at 09:33. Airtight.
+  4c. Kill-mid-queue test ~09:50 (wifi-outage primitive again):
+     termux-wifi-enable false -> 2 board-events appended via second
+     Outbox instance (depth 3 incl. heartbeat) -> kill -9 on the
+     REAL agent pid (~/nest-agent.pid=31796; first attempt killed
+     the svc.sh wrapper by pgrep-substring accident — lesson) ->
+     svc.sh auto-respawned agent as PID 32198 -> wifi restored
+     09:50:46 -> spool drained to 0, both markers landed on card
+     09:51 IN ORDER. Nothing lost: file-spool + _load on boot +
+     ordered flush proven end-to-end under SIGKILL.
+     (First pass at 09:45 also flushed 3 markers in order but the
+     kill hit the wrapper, not the agent — v2 is the real proof.)
   4. App-side verify STAGED: cherry-picked outbox 732b546 onto
      fix/app-update-survival-persona tip 9d720c5 (vc74 — the current
      production line = installed cae6776 + WorkManager keepalive +
