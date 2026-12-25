@@ -1,0 +1,23 @@
+id: timer-alert-tony-omen-nvidia-driver-drift
+title: Timer nvidia-driver-drift on tony-omen unarmed — no next elapse
+column: backlog
+updated: 2026-12-26 03:38
+priority: high
+auto_done_when:
+- job_green:nvidia-driver-drift@tony_omen
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`nvidia-driver-drift.timer` on `tony-omen` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-26 03:27. Fix: `systemctl --user restart nvidia-driver-drift.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
+ref: OPS-3418
+comms:
+- at: 2026-12-26 03:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-26 03:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver)'

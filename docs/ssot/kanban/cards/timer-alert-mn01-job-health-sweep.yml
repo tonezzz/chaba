@@ -1,0 +1,23 @@
+id: timer-alert-mn01-job-health-sweep
+title: Timer job-health-sweep on mn01 unarmed — no next elapse
+column: backlog
+updated: 2026-12-26 03:38
+priority: high
+auto_done_when:
+- job_green:job-health-sweep@mn01
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`job-health-sweep.timer` on `mn01` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-26 03:27. Fix: `systemctl --user restart job-health-sweep.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-mn01`.'
+ref: OPS-3424
+comms:
+- at: 2026-12-26 03:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-26 03:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
