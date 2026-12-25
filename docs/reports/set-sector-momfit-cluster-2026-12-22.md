@@ -356,3 +356,46 @@ scan keeps emitting single-name "clusters", the dedup fix (count
 distinct symbols per sector-window, or require ≥2 names) belongs on
 the scanner card, not here. No registry change; `set-daily-gainer-ls`
 stays `reject`, `sector-mom12-ls` stays `candidate`.
+## ETRON addendum — card `set-anomaly-sector-etron` (2026-12-25)
+
+The same R1 rule fired for ETRON (4 mom6>0 gainer-entries across 2
+runs since 2026-12-18 — SMT/KCE on 12-21, KCE/HANA on 12-25; 3
+distinct symbols, all `continuation`). Per-sector cut of
+`cluster_days` (sector EW fwd21, n=117 ETRON cluster-days all-time,
+48 repeat):
+
+| event | regime | n | sec fwd21 mean | median | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 53 | +3.06% | +1.04% | 0.59 |
+| cluster | dn | 14 | +2.52% | +1.73% | 0.57 |
+| repeat | up | 41 | **+5.86%** | +3.70% | 0.63 |
+| repeat | dn | 6 | +3.88% | +6.57% | 0.67 |
+
+ETRON is the **strongest sector cut yet at sector level**: repeat-up
++5.86% edges BANK (+5.49%, n=29) and CONS (+4.10%, n=179) — the only
+sector with n≥29 repeat-up days above the +2.26% cross-sector mean —
+and it is the only adjudicated sector whose cluster days carry
+positive fwd21 drift in *both* regimes (down-regime repeat +3.88%,
+n=6; first-time +2.52%, n=14 — small n, but not toxic like FIN's
+−6.24%). The trigger names are genuine momentum: KCE mom6 +56.8 /
+mom12 +190.7, HANA mom6 +20.8 / mom12 +184.9, SMT mom6 +57.8 /
++61.9 — a real continuation cluster, unlike CONS's single-name
+repeat or FIN's dead-cat pops. ETRON sits at sec_rank 2/17
+(sec_mom12 +93.5%, top tercile) today.
+
+The caveat is unchanged: this is **sector-level** drift — the same
+exposure `sector-mom12-ls` already carries as `candidate`, and
+regime is FLAT (SET mom6 −6.7%, dual-mom long=False), so every
+gated sim variant holds zero positions regardless. Member-level
+edge remains the modest OPS-2601 increment, not a new instrument.
+DELTA (+3.5%, mom6 −43.1) tops today's ETRON gainer list but is
+`dead_cat` — not a cluster member; dead-cat reversion stays
+REJECTED (`set-daily-gainer-ls`, OPS-2638).
+
+**Verdict: close — already adjudicated.** If anything, ETRON is the
+best evidence yet that the recurring-cluster signal is just sector
+momentum restated: the strongest sector cut belongs to the
+`sector-mom12-ls` book, not to anomaly cards. No registry change;
+`set-daily-gainer-ls` stays `reject`, `sector-mom12-ls` stays
+`candidate`. If R1 keeps filing ETRON cards while the sector stays
+top-tercile, that is the sector-mom12 book working as designed.
