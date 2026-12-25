@@ -23,10 +23,15 @@ grid for these rules):
   always-sector-mom12, always-gold-thb-bh, ew3-sector-gold-cash,
   meta-regime-gate-flat, meta-regime-gate-gold, meta-dual-momentum.
 
-NOT shadowed (need DAILY sleeve marks forward — the sector paper
-ledger is monthly): meta-vol-target, meta-dd-breaker,
-meta-cadence-dual-mom. Follow-up: extend set_sector_paper.py (or a
-sibling job) to emit daily marks, then add daily-grid shadowing.
+NOT shadowed HERE (need DAILY sleeve marks — this runner's inputs
+are monthly): meta-vol-target, meta-dd-breaker,
+meta-cadence-dual-mom. They ARE shadowed by the sibling daily
+pipeline built 2026-12-26 (OPS-3430 scope 2):
+meta_policy_daily_marks.py emits per-arm daily nav marks
+(sleeve-tapes common basis, extended by new data) and
+meta_policy_forward_daily.py accrues the three daily-grid shadow
+books into this same --out dir (shadow-<rule>.nav.csv), so
+meta_policy_promotion.py picks them up unchanged.
 
 Inputs (tony-dell job host layout; all paths overridable):
   --set-eval-dir  ~/set-eval/paper — forward ledgers written by
@@ -95,14 +100,21 @@ SHADOW_RULES = [
     "meta-regime-gate-flat", "meta-regime-gate-gold",
     "meta-dual-momentum",
 ]
+# daily-grid rules — NOT covered by this monthly runner; shadowed by
+# meta_policy_forward_daily.py + meta_policy_daily_marks.py into the
+# same forward dir (see module docstring). Kept here so summary.json
+# records where each rule's forward evidence lives.
 DEFERRED_RULES = {
-    "meta-vol-target": "needs 21d daily realized vol of the sector "
-                        "sleeve — forward marks are monthly only",
-    "meta-dd-breaker": "needs daily sector-mom12 NAV drawdown — "
-                        "forward marks are monthly only",
-    "meta-cadence-dual-mom": "needs daily marks for MAI/gold arms + "
-                             "daily sector signals — forward marks "
-                             "are monthly only",
+    "meta-vol-target": "daily-grid — shadowed by "
+                        "meta_policy_forward_daily.py (marks from "
+                        "meta_policy_daily_marks.py)",
+    "meta-dd-breaker": "daily-grid — shadowed by "
+                        "meta_policy_forward_daily.py (marks from "
+                        "meta_policy_daily_marks.py)",
+    "meta-cadence-dual-mom": "daily-grid — shadowed by "
+                             "meta_policy_forward_daily.py (marks "
+                             "from meta_policy_daily_marks.py; "
+                             "mai-proxy-ew arm unavailable forward)",
 }
 
 

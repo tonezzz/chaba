@@ -1,0 +1,111 @@
+title: Meta-policy PHASE 4 — daily forward marks + daily-grid shadow books (3 deferred rules armed)
+subtitle: OPS-3430 scope 2 code-complete — meta-vol-target / meta-dd-breaker / meta-cadence-dual-mom now accrue forward
+  evidence daily alongside the monthly shadow books
+icon: flask
+
+card: trading-meta-policy-chess-layer-spec-gap-spe-spec-gap-0852ff
+date: 2026-12-26
+parent_card: trading-meta-policy-chess-layer
+install_card: trading-meta-policy-forward-shadow-install (OPS-3430)
+report:
+  status: done
+  completed_at: "2026-12-26"
+  dispatch: dispatch/25691226-050104-remainder-of-trading-meta-poli
+  summary: |
+    Gen-4 spec-gap remainder — the single uncovered item was again
+    PHASE 4 "paper promotion: winner gets forward ledger, same TRL
+    gates". Investigation confirmed the promotion MECHANISM was
+    already fully wired by gen-3 (meta_policy_forward.py monthly
+    shadow + meta_policy_promotion.py TRL evaluator emitting LIVE
+    payloads on gate pass); the real remaining gap was OPS-3430
+    scope 2: the three DAILY-grid rules (meta-vol-target,
+    meta-dd-breaker, meta-cadence-dual-mom) had no forward marks.
+    This dispatch built that pipeline end-to-end.
+
+    NEW: experiments/trading-strategy-eval/meta_policy_daily_marks.py
+    — daily mark-only NAV producer for all 6 tradeable sleeve arms
+    (sector-mom12, sector-mom12-ls, vi-quality-value, gold-thb-bh,
+    mai-dual-mom, mai-dual-mom-sma200). Equity arms reuse the
+    sleeve_tapes.py builders verbatim (same PIT universe, TR
+    prices, cost_model_v2 per-name costs) so forward marks ARE the
+    Phase-0 tapes extended by new data; MAI arms re-run the
+    registered score_wave1.run_mai engine on live mai.csv (committed
+    ledgers are stale snapshots); vi reads the newest committed
+    vi-th-pit-book-tr artifact; gold is the XAU-splice x USDTHB
+    buy-and-hold mark. mai-proxy-ew is NOT emittable forward (its
+    exec proxy csv is a scratch artifact absent on the job host)
+    and is recorded as unavailable — cadence-dual-mom therefore
+    shadows on 6/7 arms. Heavy ctx (TR panel + cost panel) is
+    skipped when only gold/MAI arms are requested. Outputs
+    marks/<arm>.nav.csv + manifest.json under the forward dir
+    (marks/ is gitignored — regenerable intermediates).
+
+    NEW: experiments/trading-strategy-eval/meta_policy_forward_daily.py
+    — daily shadow runner for the 3 deferred rules, same
+    shadow-<rule>.nav.csv schema + flat 15bp/side + 5bp
+    sleeve-switch cost convention as the monthly runner, writing
+    into the SAME forward dir so meta_policy_promotion.py consumes
+    them unchanged (verified: marks_status flips deferred->live).
+    Rule semantics mirror meta_policy_sim.py exactly. Two
+    forward-correctness details worth recording:
+      * CONFIRMED month-ends: a date is a month-end iff the next
+        trading day falls in a different month — the current
+        partial month's last observed day is NOT a month-end.
+        meta-vol-target's decision is processed on the first
+        trading day of the new month but computed AS OF the
+        month-end close, so the new book earns that day's return —
+        identical nav path to in-sample (cost lands one row later,
+        cosmetic). The in-sample sim's groupby-max convention
+        treats its final partial month as a month-end (tail
+        artifact, e.g. a phantom 2026-12-23 decision) — the forward
+        runner deliberately does NOT replicate it.
+      * First run (no state) replays decisions over full marks
+        history to reconstruct each rule's CURRENT book/state
+        (open vol scale, breaker flat flag, cadence pick) then
+        seeds ONE row at the latest mark: nav = 1 - entry cost.
+        No history backfilled; --backfill exists for verification.
+    state-daily.json makes daily runs idempotent.
+
+    VERIFIED:
+      * marks == committed Phase-0 sleeve tapes on all common dates
+        (max rel diff <= 7e-6, rounding) with fresh tails to
+        2026-12-24 (equities), 2026-12-24 (MAI), 2026-12-24 (gold).
+      * --backfill vs in-sample policies/*.nav.csv (4,863 days):
+        meta-dd-breaker book agreement 100%, ret corr 1.0000;
+        meta-vol-target 97.1% raw-book agreement — every diff is
+        the one-row month-end confirmation shift (nav corr 0.9996,
+        max daily diff = switch-cost model only);
+        meta-cadence-dual-mom 90.9% — ALL 444 diff days are exactly
+        the days in-sample held the unavailable mai-proxy-ew arm;
+        zero disagreements otherwise.
+      * Seed run: books reconstructed match in-sample tails
+        (vol-target sector-mom12:0.4345, breaker flat/cash,
+        cadence sector-mom12:1.0); incremental run accrues
+        correctly (+1% sector mark -> cadence 1.00798,
+        vol-target 1.00319, breaker flat).
+      * meta_policy_promotion.py dry-run + --write: stage-7
+        artifacts for meta-vol-target and meta-cadence-dual-mom
+        flipped marks_status deferred->live with shadow_book
+        paths; meta-dd-breaker stays terminal (registry dead).
+
+    STILL PENDING (OPS-3430, install card — unchanged):
+      ssot.jobs.yml entries + systemd timers on tony-dell for both
+      runners (daily marks+shadow after the ~08:45 data refresh;
+      monthly shadow after set-sector-paper). Until installed the
+      committed seed books sit at 2026-12-24 and accrue nothing.
+      Calendar time remains the binding constraint: >=63 paper days
+      from first real marks.
+
+    Verify:
+      # arm marks (needs gold-lab venv + data tier + cost panel)
+      experiments/gold-thb-usd-causality/.venv/bin/python \
+        experiments/trading-strategy-eval/meta_policy_daily_marks.py \
+        --data "$DATA_DIR/gold-thb-usd-causality/data" \
+        --cost-panel data/cost-model-v2/cost_panel.pkl
+      # daily shadow books (seed first run / idempotent daily)
+      experiments/gold-thb-usd-causality/.venv/bin/python \
+        experiments/trading-strategy-eval/meta_policy_forward_daily.py
+      # backfill verification vs in-sample (never for live books)
+      ... meta_policy_forward_daily.py --backfill --out /tmp/x
+      # promotion dry-run
+      python3 experiments/trading-strategy-eval/meta_policy_promotion.py
