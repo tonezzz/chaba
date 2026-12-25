@@ -1,0 +1,106 @@
+id: rust-benchmark-suite-pinned-runner-tool-b130f5
+title: Rust benchmark suite — pinned runner-tool candidates (catalog + baseline + spike)
+column: backlog
+updated: 2026-12-25 08:26
+priority: medium
+program: chaba-ci
+ansible: 'na: benchmark/spike work — measurements and a scratch Rust port, no fleet mutation; results inform later
+  ansible deploy decisions'
+tags:
+- rust
+- benchmark
+- runner-tools
+- catalog
+spec: 'GOAL: decide with DATA whether any pinned runner tool justifies a Rust port. The fleet-tooling catalog (OPS-3151,
+  landed) makes compiled binaries first-class pinned artifacts, so a spike is cheap and reversible.
+
+
+  CANDIDATE CATALOG (ranked by fit — startup latency + zero-dep single binary + CPU-bound work; NOT I/O-bound services):
+
+  1. runner-drift-rearm.py (226 lines, stdlib-only) — SPIKE CANDIDATE: parse_audit regex pass + sha256 fingerprint
+  is pure CPU/string work; --dry-run mode needs no board writes, perfect benchmark surface.
+
+  2. dispatch_repos.py (4844 lines) — module-import cost matters (runner-agent dr_module()); measure import time;
+  port only if import cost is proven hot.
+
+  3. runner-agent.py startup — daemon, measure cold start; port is a big project, benchmark only.
+
+  4. sw_versions.parse_probe_lines / tool-versions-report.py — small pure functions inside scheduled jobs; low priority.
+
+  EXPLICIT NON-CANDIDATES: mddb (already Go), board-api (works, rewrite cost >> gain), GPU/embed path (torch-bound),
+  ansible itself (module ecosystem).
+
+
+  METRICS per candidate: cold-start wall time (min of 10 runs), peak RSS, wall time on a realistic input, artifact
+  size, dependency count.
+
+
+  METHOD: (a) baseline Python numbers on tony-dell; (b) Rust port of runner-drift-rearm dry-run path only (~150
+  lines, regex+sha256 via std/hand-rolled or regex crate); (c) output-parity check vs Python on a synthetic audit
+  transcript; (d) publish numbers in card comms + reports/rust-bench/.
+
+
+  DONE WHEN: baseline table + spike comparison posted; verdict per candidate (port / keep-python / revisit). No
+  production deploy in this card — a port that wins gets its own deploy card through the tooling catalog.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798161981
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-25 08:26
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-25 08:26
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-25 08:26
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 08:26
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares input, reversible,
+    wall)'
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares import, production, rss)'
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares number,
+    peak)'
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares method, non)'
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares benchmark,
+    cold)'
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares binary,
+    tooling)'
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/idle shares 3151,
+    tooling)'
+- at: 2026-12-25 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares decide,
+    justify)'
+ref: BEN-3291
