@@ -1,0 +1,63 @@
+id: chaba-phone-sherpa-kws-wake-word
+title: 'chaba-phone: sherpa-onnx KWS wake word — JABA keyword for Tony''s accent'
+column: doing
+updated: 2026-12-25 08:52
+priority: high
+spec_verified: '2026-12-25'
+tags:
+- chaba-phone
+- wake-word
+spec: 'Integrate sherpa-onnx KeywordSpotter (open-vocab KWS, ~3.3M Zipformer, Apache-2.0, no key) into Chaba App
+  as wake-word engine. Evidence (devin-kb docs/wake-word-edge-models.md + ~/kws-eval on tony-dell): Tony''s Thai-accented
+  ''chaba''/''ชบา'' maps to J-family BPE tokens — keyword ''JABA'' (tokens ▁JA B A) @threshold 0.25 gives 5/8 per-utterance
+  detection, 0/8 false accepts; CHABA-family useless on his voice; JABBA leaks FA. WakeWord.kt already has 3-mode
+  mic + TTS-mute guard + wake window — swap/add engine behind it. Assets: models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01
+  (encoder/decoder/joiner int8 + tokens.txt + keywords file with ▁JA B A / ▁CHA B A). Verify: say ''chaba'' in wake
+  mode -> wake window opens -> Ada answers.'
+ref: OPS-3294
+comms:
+- at: 2026-12-25 08:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-vad-gate'' (backlog/idle shares detection, mic, wake,
+    word)'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-porcupine-wake-word-decision'' (backlog/idle shares
+    wake, word)'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a48b'' (review/done
+    shares swap)'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    keyword)'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-int8-recall-tradeoff-decision'' (backlog/idle shares int8)'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares int8)'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-retired-coldcopy-delete'' (backlog/idle shares say)'
+- at: 2026-12-25 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares threshold)'
+awaiting_action: true
