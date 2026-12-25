@@ -1,0 +1,49 @@
+id: ada-voice-storm-breaker-tripped-on-usage-003f24
+title: 'ada-voice: storm breaker tripped on usage errors — kanban declared down while healthy'
+column: done
+updated: 2026-12-25 19:02
+priority: medium
+tags:
+- ada-voice
+- storm-breaker
+- incident
+- fixed
+spec: 'Root cause: _storm_error_class fell through to class error for untyped ok:false dicts (unknown action / no
+  card / missing args). Fix: _BREAKER_SKIP_ERROR_TYPES={UsageError} in tool_runner/common.py; kanban run() wrapper
+  tags usage signatures; confirm-retry markers (confirmed=true/confirm_token/cfm-) exempt any class. Tests: 3 breaker
+  + 5 kanban tagging cases; 434 pass on idc02 staging.'
+note: 'Incident 2026-12-25 session 4ca5243d6d: two hallucinated kanban args (action=triage_menu pre-synonym, no-such-card
+  id) counted as generic failures, opened the per-session circuit after 2-in-120s, and Ada announced the board down
+  ~4min while board-api returned 200 throughout. Fixed in ada-voice 155c603: error_type=UsageError exempt + confirm-gate
+  denials exempt for all classes + kanban.run tags client errors. Deployed via deploy-ada.sh same day.'
+ref: ADA-3355
+comms:
+- at: 2026-12-25 19:02
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 19:02
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 19:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares staging)'
+- at: 2026-12-25 19:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''crd-session-restart-wrapper'' (backlog/idle shares wrapper)'
+- at: 2026-12-25 19:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm)'
+- at: 2026-12-25 19:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm)'
+- at: 2026-12-25 19:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-audit-hosts-yml-declare-earlyoom-se-09d0af'' (backlog/idle
+    shares arg)'
+- at: 2026-12-25 19:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares marker)'
+- at: 2026-12-25 19:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares false, healthy)'
