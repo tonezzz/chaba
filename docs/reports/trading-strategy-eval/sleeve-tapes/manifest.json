@@ -1,199 +1,225 @@
 {
-  "schema_version": "sleeve-tapes/v1",
-  "generated_at": "2026-12-25T16:23:27+00:00",
-  "card": "trading-meta-policy-chess-layer",
-  "phase": 0,
-  "common_basis": {
-    "universe": "set_pit_stocks PIT panel (set_constituents_pit.csv)",
-    "equity_prices": "set_pit_stocks_tr tr_close (total-return)",
-    "equity_costs": "cost_model_v2 per-name per-date bps/side (data/cost-model-v2/cost_panel.pkl)",
-    "selection_basis": "each sleeve keeps its frozen selection logic on its canonical price basis; only mark-to-market + costs are re-based"
+ "schema_version": "sleeve-tapes/v1",
+ "generated_at": "2026-12-26T03:55:00+00:00",
+ "card": "trading-meta-policy-chess-layer",
+ "phase": 0,
+ "common_basis": {
+  "universe": "set_pit_stocks PIT panel (set_constituents_pit.csv)",
+  "equity_prices": "set_pit_stocks_tr tr_close (total-return)",
+  "equity_costs": "cost_model_v2 per-name per-date bps/side (data/cost-model-v2/cost_panel.pkl)",
+  "selection_basis": "each sleeve keeps its frozen selection logic on its canonical price basis; only mark-to-market + costs are re-based"
+ },
+ "conventions": {
+  "nav_start": "1.0 at first tape date",
+  "decision_timing": "weights set at decision-date close, first earn next trading day",
+  "positions_csv": "date,symbol,weight \u2014 signed fraction of same-day NAV",
+  "delist": "bounded 60-row ffill carry on the TR panel; dead names flat-line (0%/day) until dropped at next rebalance"
+ },
+ "sleeves": {
+  "sector-mom12": {
+   "source": "score_sector_basket.py pick logic (BoP mom12 top tercile + regime6m), re-marked on set_pit_stocks_tr tr_close with cost_model_v2 per-name costs",
+   "selection_price_basis": "raw closes (canonical frozen rule)",
+   "mark_price_basis": "total-return tr_close",
+   "cost_basis": "cost_model_v2 per-name per-date bps/side",
+   "window_decisions": [
+    "2007-01-03",
+    "2026-12-23"
+   ],
+   "n_decisions": 239,
+   "invested_decisions": 137,
+   "stats": {
+    "window": [
+     "2007-01-03",
+     "2026-12-23"
+    ],
+    "n_days": 4863,
+    "total_ret_pct": 638.29,
+    "cagr_pct": 10.53,
+    "sharpe_daily": 0.772,
+    "maxdd_pct": -33.72,
+    "invested_days_pct": 57.1,
+    "total_cost_bps": 1463.4
+   },
+   "files": {
+    "nav": "sector-mom12/nav.csv",
+    "positions": "sector-mom12/positions.csv"
+   }
   },
-  "conventions": {
-    "nav_start": "1.0 at first tape date",
-    "decision_timing": "weights set at decision-date close, first earn next trading day",
-    "positions_csv": "date,symbol,weight \u2014 signed fraction of same-day NAV",
-    "delist": "bounded 60-row ffill carry on the TR panel; dead names flat-line (0%/day) until dropped at next rebalance"
+  "sector-mom12-ls": {
+   "source": "set_sector_ls_v2.simulate v2_realborrow config (registered rules: regime6m gate, cover-on-demotion, CA exclusion) emit_holdings -> daily TR mark",
+   "selection_price_basis": "raw closes (canonical engine)",
+   "mark_price_basis": "total-return tr_close",
+   "cost_basis": "cost_model_v2 per-name per-side on ALL traded notional + borrow 3.5%/yr daily accrual on short notional + roll 10bp x |dw_short| (cost-v2 does not model borrow/roll)",
+   "engine_monthly_stats": {
+    "total_ret_pct": 205.26,
+    "cagr_pct": 5.77,
+    "sharpe_mo": 0.53,
+    "maxdd_pct": -28.32
+   },
+   "n_months": 239,
+   "window_decisions": [
+    "2007-01-03",
+    "2026-12-23"
+   ],
+   "stats": {
+    "window": [
+     "2007-01-03",
+     "2026-12-23"
+    ],
+    "n_days": 4863,
+    "total_ret_pct": 237.53,
+    "cagr_pct": 6.28,
+    "sharpe_daily": 0.644,
+    "maxdd_pct": -27.32,
+    "invested_days_pct": 57.1,
+    "total_cost_bps": 4099.0
+   },
+   "files": {
+    "nav": "sector-mom12-ls/nav.csv",
+    "positions": "sector-mom12-ls/positions.csv"
+   }
   },
-  "sleeves": {
-    "sector-mom12": {
-      "source": "score_sector_basket.py pick logic (BoP mom12 top tercile + regime6m), re-marked on set_pit_stocks_tr tr_close with cost_model_v2 per-name costs",
-      "selection_price_basis": "raw closes (canonical frozen rule)",
-      "mark_price_basis": "total-return tr_close",
-      "cost_basis": "cost_model_v2 per-name per-date bps/side",
-      "window_decisions": [
-        "2007-01-03",
-        "2026-12-23"
-      ],
-      "n_decisions": 239,
-      "invested_decisions": 137,
-      "stats": {
-        "window": [
-          "2007-01-03",
-          "2026-12-23"
-        ],
-        "n_days": 4863,
-        "total_ret_pct": 638.29,
-        "cagr_pct": 10.53,
-        "sharpe_daily": 0.772,
-        "maxdd_pct": -33.72,
-        "invested_days_pct": 57.1,
-        "total_cost_bps": 1463.4
-      },
-      "files": {
-        "nav": "sector-mom12/nav.csv",
-        "positions": "sector-mom12/positions.csv"
-      }
-    },
-    "sector-mom12-ls": {
-      "source": "set_sector_ls_v2.simulate v2_realborrow config (registered rules: regime6m gate, cover-on-demotion, CA exclusion) emit_holdings -> daily TR mark",
-      "selection_price_basis": "raw closes (canonical engine)",
-      "mark_price_basis": "total-return tr_close",
-      "cost_basis": "cost_model_v2 per-name per-side on ALL traded notional + borrow 3.5%/yr daily accrual on short notional + roll 10bp x |dw_short| (cost-v2 does not model borrow/roll)",
-      "engine_monthly_stats": {
-        "total_ret_pct": 205.26,
-        "cagr_pct": 5.77,
-        "sharpe_mo": 0.53,
-        "maxdd_pct": -28.32
-      },
-      "n_months": 239,
-      "window_decisions": [
-        "2007-01-03",
-        "2026-12-23"
-      ],
-      "stats": {
-        "window": [
-          "2007-01-03",
-          "2026-12-23"
-        ],
-        "n_days": 4863,
-        "total_ret_pct": 237.53,
-        "cagr_pct": 6.28,
-        "sharpe_daily": 0.644,
-        "maxdd_pct": -27.32,
-        "invested_days_pct": 57.1,
-        "total_cost_bps": 4099.0
-      },
-      "files": {
-        "nav": "sector-mom12-ls/nav.csv",
-        "positions": "sector-mom12-ls/positions.csv"
-      }
-    },
-    "vi-quality-value": {
-      "source": "vi-th-pit-book-tr-2026-12-15.json pit:v1abs selections (live selector semantics, PIT universe) re-marked on set_pit_stocks_tr",
-      "selection_price_basis": "PIT raw + scorer gates (frozen)",
-      "mark_price_basis": "total-return tr_close",
-      "cost_basis": "cost_model_v2 per-name per-side at quarterly entries (replaces flat COST_RT=0.4% RT)",
-      "n_rebalances": 18,
-      "names_dropped_no_tr_panel": {},
-      "window_decisions": [
-        "2022-06-30",
-        "2026-12-23"
-      ],
-      "stats": {
-        "window": [
-          "2022-06-30",
-          "2026-12-23"
-        ],
-        "n_days": 1087,
-        "total_ret_pct": 2.59,
-        "cagr_pct": 0.57,
-        "sharpe_daily": 0.128,
-        "maxdd_pct": -45.72,
-        "invested_days_pct": 100.0,
-        "total_cost_bps": 196.5
-      },
-      "files": {
-        "nav": "vi-quality-value/nav.csv",
-        "positions": "vi-quality-value/positions.csv"
-      }
-    },
-    "mai-dual-mom": {
-      "source": "committed ledger docs/reports/trading-strategy-eval/ledger_mai-dual-momentum.csv re-emitted verbatim (nav=eq)",
-      "instrument": "MAI",
-      "price_basis": "MAI index raw close (no TR series exists)",
-      "cost_basis": "registry 0.15%/side flat, already netted in eq; turnover_bps/cost_bps derived from FLAT<->LONG flips (100% one-side, 30bp RT)",
-      "execution_caveat": "MAI index not directly tradable \u2014 signal-quality sleeve (see registry executable_proxy verdict)",
-      "stats": {
-        "window": [
-          "2015-06-02",
-          "2026-12-11"
-        ],
-        "n_days": 2805,
-        "total_ret_pct": 75.09,
-        "cagr_pct": 4.98,
-        "sharpe_daily": 0.626,
-        "maxdd_pct": -20.9,
-        "invested_days_pct": 24.3,
-        "total_cost_bps": 3240.0
-      },
-      "files": {
-        "nav": "mai-dual-mom/nav.csv",
-        "positions": "mai-dual-mom/positions.csv"
-      }
-    },
-    "mai-dual-mom-sma200": {
-      "source": "committed ledger docs/reports/trading-strategy-eval/mai-dual-momentum-sma200-entry/ledger_mai-dual-momentum-sma200-entry.csv re-emitted verbatim (nav=eq)",
-      "instrument": "MAI",
-      "price_basis": "MAI index raw close (no TR series exists)",
-      "cost_basis": "registry 0.15%/side flat, already netted in eq; turnover_bps/cost_bps derived from FLAT<->LONG flips (100% one-side, 30bp RT)",
-      "execution_caveat": "MAI index not directly tradable \u2014 signal-quality sleeve (see registry executable_proxy verdict)",
-      "stats": {
-        "window": [
-          "2015-06-02",
-          "2026-12-17"
-        ],
-        "n_days": 2808,
-        "total_ret_pct": 97.32,
-        "cagr_pct": 6.07,
-        "sharpe_daily": 0.761,
-        "maxdd_pct": -15.2,
-        "invested_days_pct": 22.5,
-        "total_cost_bps": 300.0
-      },
-      "files": {
-        "nav": "mai-dual-mom-sma200/nav.csv",
-        "positions": "mai-dual-mom-sma200/positions.csv"
-      }
-    },
-    "gold-thb-bh": {
-      "source": "xau_usd_spliced.csv (1991->2026-12-11) extended by xau_usd.csv GC=F tail (ratio-spliced) x USDTHB (usd_thb_extended.csv 1991-> + usd_thb.csv tail) \u2014 buy-and-hold mark",
-      "instrument": "XAU/USDTHB (gold in THB per oz)",
-      "price_basis": "spot splice + FX; no TR concept for the pair",
-      "cost_basis": "none (buy-and-hold asset leg)",
-      "tail_splice_ratio": 1.0,
-      "caveat": "no scored gold NAV book exists: champion-ladder is advisory ACCUMULATE/HOLD state, dip-conditioned-accumulate is an unscored hypothesis \u2014 this sleeve is the asset leg, not a strategy claim",
-      "stats": {
-        "window": [
-          "1991-06-21",
-          "2026-12-18"
-        ],
-        "n_days": 9446,
-        "total_ret_pct": 1223.56,
-        "cagr_pct": 7.55,
-        "sharpe_daily": 0.471,
-        "maxdd_pct": -42.83,
-        "invested_days_pct": 100.0,
-        "total_cost_bps": 0.0
-      },
-      "files": {
-        "nav": "gold-thb-bh/nav.csv",
-        "positions": "gold-thb-bh/positions.csv"
-      }
-    }
+  "vi-quality-value": {
+   "source": "vi-th-pit-book-tr-2026-12-15.json pit:v1abs selections (live selector semantics, PIT universe) re-marked on set_pit_stocks_tr",
+   "selection_price_basis": "PIT raw + scorer gates (frozen)",
+   "mark_price_basis": "total-return tr_close",
+   "cost_basis": "cost_model_v2 per-name per-side at quarterly entries (replaces flat COST_RT=0.4% RT)",
+   "n_rebalances": 18,
+   "names_dropped_no_tr_panel": {},
+   "window_decisions": [
+    "2022-06-30",
+    "2026-12-23"
+   ],
+   "stats": {
+    "window": [
+     "2022-06-30",
+     "2026-12-23"
+    ],
+    "n_days": 1087,
+    "total_ret_pct": 2.59,
+    "cagr_pct": 0.57,
+    "sharpe_daily": 0.128,
+    "maxdd_pct": -45.72,
+    "invested_days_pct": 100.0,
+    "total_cost_bps": 196.5
+   },
+   "files": {
+    "nav": "vi-quality-value/nav.csv",
+    "positions": "vi-quality-value/positions.csv"
+   }
   },
-  "not_covered": [
-    "session-intraday (intraday horizon \u2014 not a daily mark-only NAV book)",
-    "trend-donchian / trend-donchian-index / trend-pivot-trendline / trend-regression-channel (30+ parameterized daily ledgers exist under docs/reports/trading-strategy-eval/trendline-phase2/; canonical-cell selection needed before taping \u2014 index legs are signal-quality, basket-ew leg needs position reconstruction)",
-    "donchian-overlay / donchian-overlay-ext (incubate-paper exposure overlays \u2014 ledgers are gated_eq/base_eq pairs, not standalone NAV books; need a base-book convention first)",
-    "mai-ord100-flat (edge-exhaust eval only; the forward paper ledger accrues on tony-dell set-ord100-paper \u2014 no committed daily book yet)",
-    "set-daily-gainer-ls (status reject)",
-    "mean-reversion (status dead)",
-    "gold-dip-conditioned-accumulate (unscored hypothesis, ~3 signals/yr, no live scorer)",
-    "gold-champion-ladder (advisory state machine, no NAV book)",
-    "set-usd-pressure-regime-filter (feature candidate \u2014 no registered trading rule)",
-    "set-jump-hazard (carded OPS-3331, not started)",
-    "limit-order-execution-overlay (execution overlay, not a NAV book)",
-    "CAND-1 breadth tilt + LS borrow-aware expansion sleeves (spec expansion phase)"
-  ]
+  "mai-dual-mom": {
+   "source": "committed ledger docs/reports/trading-strategy-eval/ledger_mai-dual-momentum.csv re-emitted verbatim (nav=eq)",
+   "instrument": "MAI",
+   "price_basis": "MAI index raw close (no TR series exists)",
+   "cost_basis": "registry 0.15%/side flat, already netted in eq; turnover_bps/cost_bps derived from FLAT<->LONG flips (100% one-side, 30bp RT)",
+   "execution_caveat": "MAI index not directly tradable \u2014 signal-quality sleeve (see registry executable_proxy verdict)",
+   "stats": {
+    "window": [
+     "2015-06-02",
+     "2026-12-11"
+    ],
+    "n_days": 2805,
+    "total_ret_pct": 75.09,
+    "cagr_pct": 4.98,
+    "sharpe_daily": 0.626,
+    "maxdd_pct": -20.9,
+    "invested_days_pct": 24.3,
+    "total_cost_bps": 3240.0
+   },
+   "files": {
+    "nav": "mai-dual-mom/nav.csv",
+    "positions": "mai-dual-mom/positions.csv"
+   }
+  },
+  "mai-dual-mom-sma200": {
+   "source": "committed ledger docs/reports/trading-strategy-eval/mai-dual-momentum-sma200-entry/ledger_mai-dual-momentum-sma200-entry.csv re-emitted verbatim (nav=eq)",
+   "instrument": "MAI",
+   "price_basis": "MAI index raw close (no TR series exists)",
+   "cost_basis": "registry 0.15%/side flat, already netted in eq; turnover_bps/cost_bps derived from FLAT<->LONG flips (100% one-side, 30bp RT)",
+   "execution_caveat": "MAI index not directly tradable \u2014 signal-quality sleeve (see registry executable_proxy verdict)",
+   "stats": {
+    "window": [
+     "2015-06-02",
+     "2026-12-17"
+    ],
+    "n_days": 2808,
+    "total_ret_pct": 97.32,
+    "cagr_pct": 6.07,
+    "sharpe_daily": 0.761,
+    "maxdd_pct": -15.2,
+    "invested_days_pct": 22.5,
+    "total_cost_bps": 300.0
+   },
+   "files": {
+    "nav": "mai-dual-mom-sma200/nav.csv",
+    "positions": "mai-dual-mom-sma200/positions.csv"
+   }
+  },
+  "gold-thb-bh": {
+   "source": "xau_usd_spliced.csv (1991->2026-12-11) extended by xau_usd.csv GC=F tail (ratio-spliced) x USDTHB (usd_thb_extended.csv 1991-> + usd_thb.csv tail) \u2014 buy-and-hold mark",
+   "instrument": "XAU/USDTHB (gold in THB per oz)",
+   "price_basis": "spot splice + FX; no TR concept for the pair",
+   "cost_basis": "none (buy-and-hold asset leg)",
+   "tail_splice_ratio": 1.0,
+   "caveat": "no scored gold NAV book exists: champion-ladder is advisory ACCUMULATE/HOLD state, dip-conditioned-accumulate is an unscored hypothesis \u2014 this sleeve is the asset leg, not a strategy claim",
+   "stats": {
+    "window": [
+     "1991-06-21",
+     "2026-12-18"
+    ],
+    "n_days": 9446,
+    "total_ret_pct": 1223.56,
+    "cagr_pct": 7.55,
+    "sharpe_daily": 0.471,
+    "maxdd_pct": -42.83,
+    "invested_days_pct": 100.0,
+    "total_cost_bps": 0.0
+   },
+   "files": {
+    "nav": "gold-thb-bh/nav.csv",
+    "positions": "gold-thb-bh/positions.csv"
+   }
+  },
+  "mai-proxy-ew": {
+   "source": "experiments/trading-strategy-eval/mai_proxy_sleeve.py \u2014 MAI-index dual-mom signals (mom6m>0 & USDTHB mom6m<0, exit MAI<SMA200) executed on the EW-199 MAI constituent proxy (ew_all_index.csv from the god-mai-executable-proxy siamchart basket); 0.15%/side already netted in nav",
+   "instrument": "MAI_PROXY_EW (equal-weight ~199 MAI constituents, siamchart EOD)",
+   "price_basis": "proxy index raw close (component prices, no TR/dividend adjustment)",
+   "cost_basis": "0.15%/side flat on FLAT<->LONG flips, netted in eq (registry convention)",
+   "execution_caveat": "RESEARCH/mark-only sleeve: EW basket median member turnover ~0.52M THB/day, only ~35 names >=2M THB/day (god-mai-executable-proxy verdict NO ADEQUATE PROXY for trading) \u2014 oracle-bound + survivor-correlation arm only; NOT eligible for registered switching rules without a new registry entry",
+   "signal_source": "MAI index close (data/mai.csv) + USDTHB mom6m (data/usd_thb.csv)",
+   "window_note": "exec proxy marks end 2026-12-14; tail ffilled flat to 2026-12-23 (signal series end)",
+   "stats": {
+    "window": [
+     "2015-06-02",
+     "2026-12-23"
+    ],
+    "n_days": 2813,
+    "total_ret_pct": 128.03,
+    "cagr_pct": 7.39,
+    "sharpe_daily": 0.872,
+    "maxdd_pct": -17.09,
+    "invested_days_pct": 24.2,
+    "total_cost_bps": 3240.0
+   },
+   "files": {
+    "nav": "mai-proxy-ew/nav.csv",
+    "positions": "mai-proxy-ew/positions.csv"
+   }
+  }
+ },
+ "not_covered": [
+  "session-intraday (intraday horizon \u2014 not a daily mark-only NAV book)",
+  "trend-donchian / trend-donchian-index / trend-pivot-trendline / trend-regression-channel (30+ parameterized daily ledgers exist under docs/reports/trading-strategy-eval/trendline-phase2/; canonical-cell selection needed before taping \u2014 index legs are signal-quality, basket-ew leg needs position reconstruction)",
+  "donchian-overlay / donchian-overlay-ext (incubate-paper exposure overlays \u2014 ledgers are gated_eq/base_eq pairs, not standalone NAV books; need a base-book convention first)",
+  "mai-ord100-flat (edge-exhaust eval only; the forward paper ledger accrues on tony-dell set-ord100-paper \u2014 no committed daily book yet)",
+  "set-daily-gainer-ls (status reject)",
+  "mean-reversion (status dead)",
+  "gold-dip-conditioned-accumulate (unscored hypothesis, ~3 signals/yr, no live scorer)",
+  "gold-champion-ladder (advisory state machine, no NAV book)",
+  "set-usd-pressure-regime-filter (feature candidate \u2014 no registered trading rule)",
+  "set-jump-hazard (carded OPS-3331, not started)",
+  "limit-order-execution-overlay (execution overlay, not a NAV book)",
+  "CAND-1 breadth tilt (delegated to card trading-cand1-breadth-tilt-card \u2014 intraday archive ~480d 1h, likely incubate-forward at best)"
+ ]
 }

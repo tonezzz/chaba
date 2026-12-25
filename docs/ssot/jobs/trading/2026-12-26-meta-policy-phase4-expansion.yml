@@ -1,0 +1,100 @@
+title: Meta-policy chess layer — PHASE 4 forward shadow + EXPANSION (MAI proxy sleeve, cadence layering)
+subtitle: OPS-3409 remainder — cadence-dual-mom beats incumbent in-sample on Sharpe+CAGR, forward shadow runner built for tony-dell
+icon: flask
+
+card: trading-meta-policy-chess-layer-spec-gap-spec-gap
+date: 2026-12-26
+parent_card: trading-meta-policy-chess-layer
+report:
+  status: partial
+  completed_at: "2026-12-26"
+  dispatch: dispatch/20261226-034057-remainder-of-trading-meta-poli
+  summary: |
+    Gen-2 remainder of the meta-policy chess layer — the three spec
+    items uncovered by dispatch 20261226-025331 (phases 1-3 merged).
+
+    EXPANSION — cadence layering (DELIVERED).
+    experiments/trading-strategy-eval/meta_policy_sim.py gained
+    per-arm native decision cadences (ARM_CADENCE): VI quarterly
+    (QE, 4-quarter lookback), sector-mom12/-ls monthly (ME, 12
+    month-end lookback), MAI family + gold daily (D, 252d lookback).
+    Each arm's trailing-12m momentum signal is sampled ONLY at its
+    own cadence then ffilled to the daily calendar — stale signals
+    ARE the layering (a quarterly book keeps its quarterly opinion).
+    New pre-registered rule meta-cadence-dual-mom (trial 1961):
+    daily re-pick of the arm with the best positive latest
+    native-cadence signal, cash when all <= 0. Artifact
+    meta-policy/arm-calendars.json records each arm's decision
+    dates + first signal date. Rescored: meta-cadence-dual-mom is
+    the BEST rule in-sample — nav 16.16, CAGR 14.95%, Sharpe 0.869
+    vs incumbent always-sector-mom12 CAGR 10.53%/Sharpe 0.772 —
+    BUT maxDD -47.5% vs -33.7% and 111 switches / ~1031bps cost.
+    Book mix over 4,863 days: sector-mom12 39.8%, gold 38.4%,
+    sector-mom12-ls 13.3%, mai-proxy-ew 9.1%, vi-quality-value
+    3.3%, MAI dual-mom arms <1.2%, cash 8.8%. Honest read: first
+    rule to beat the incumbent on BOTH Sharpe and CAGR in-sample,
+    still below the DSR bar at trial 1961 and carrying a deeper
+    drawdown + a research-only arm (mai-proxy-ew, 9% of days) —
+    selection evidence for the forward shadow, NOT a promotion.
+    Verdict block in meta_policy_sim.py now computes the
+    beat-incumbent read dynamically (was hardcoded stale text).
+
+    EXPANSION — more sleeves (DELIVERED, one delegated).
+    - MAI proxy: experiments/trading-strategy-eval/
+      mai_proxy_sleeve.py builds sleeve-tapes/mai-proxy-ew/ —
+      MAI-index dual-mom signals (mom6m>0 & USDTHB mom6m<0, exit
+      MAI<SMA200) executed on the EW-199 proxy index, 0.15%/side,
+      sleeve-tapes/v1 schema + scorecard (2015-06->2026-12:
+      +128%, Sharpe 0.872, 24% days long). Manifest entry carries
+      the god-mai-executable-proxy NO-ADEQUATE-PROXY caveat —
+      research/mark-only arm for oracle + survivor-corr, not
+      promotion-eligible. Added to ALL_SLEEVES: oracle ceiling
+      rose nav 15502 -> 20322 (oracle picks it when hindsight-best).
+    - LS borrow-aware: sector-mom12-ls already a Phase-0 arm
+      (real-borrow engine + 3.5%/yr borrow + roll costs in tape).
+    - CAND-1 breadth tilt: delegated — dedicated card
+      trading-cand1-breadth-tilt-card (backlog, low priority)
+      already exists per program ledger; not re-implemented here.
+
+    PHASE 4 — paper promotion (PARTIAL — infrastructure built,
+    install + calendar time pending).
+    experiments/trading-strategy-eval/meta_policy_forward.py is a
+    mark-only FORWARD SHADOW runner: it reads the tony-dell
+    set-sector-paper oos ledger (~/set-eval/paper/) + gold nav +
+    frozen regime labels and accrues one monthly mark per shadow
+    book for all six monthly-grid rules (always-sector-mom12,
+    always-gold-thb-bh, ew3-sector-gold-cash, meta-regime-gate-
+    flat, meta-regime-gate-gold, meta-dual-momentum). Ledger
+    timing verified against live/set_sector_paper.py run(): row
+    dated d decides the book earning (d, next month-end], eq is
+    rekeyed onto earn_month so ret[M] = return earned during the
+    month ending M by the book decided at M-1 — identical
+    alignment to the in-sample sim. Flat 15bp/side + 5bp
+    sleeve-switch (registry convention; cost-v2 per-name is not
+    reproducible forward). State JSON makes monthly runs
+    idempotent; outputs shadow-<rule>.nav.csv + summary.json
+    under docs/reports/trading-strategy-eval/meta-policy/forward/.
+    Smoke-tested on a synthetic ledger (14 marks, correct books,
+    idempotent re-run) and on the empty-ledger path (exits
+    gracefully: "no forward rows yet — oos ledger empty").
+    DEFERRED (documented in runner + summary): meta-vol-target,
+    meta-dd-breaker, meta-cadence-dual-mom need DAILY forward
+    marks — the sector paper ledger is monthly-only; covering
+    them needs a daily-marks extension (follow-up card filed:
+    trading-meta-policy-forward-shadow-install).
+    No forward rows exist yet — the oos ledger's first decision
+    is 2026-12-31 close (earns January). Promotion itself remains
+    gated on forward-OOS calendar time + DSR, per
+    program-ledger-2026-12-18 — this runner is the instrument
+    that accrues that evidence for EVERY rule in parallel, so
+    the first rule to separate forward gets the TRL path.
+
+    Verify:
+      /tmp venv python (pandas):
+        python experiments/trading-strategy-eval/meta_policy_sim.py
+        # -> meta-policy-sim-2026-12-26.{json,md} + arm-calendars.json
+        #    + policies/meta-cadence-dual-mom.nav.csv
+        python experiments/trading-strategy-eval/meta_policy_forward.py \
+          --set-eval-dir <dir-with-oos-ledger> --out /tmp/fwd
+      cost panel (gitignored, rebuild if absent):
+        python experiments/trading-strategy-eval/cost_model_v2.py
