@@ -123,6 +123,7 @@ import csv
 import hashlib
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -805,6 +806,38 @@ def sector_ledger_tail() -> dict | None:
         return None
 
 
+RADAR_SCAN_MAX_AGE_DAYS = 4  # anomaly scan is daily; tolerate weekends
+
+
+def _radar_scan_groups() -> tuple[list[str], str] | None:
+    """Top-tercile fine sectors from the freshest set-anomaly-scan
+    report (docs/reports/set-anomaly-scan-*.json, recomputed daily)
+    — the live mom12 ranking, vs the sector-mom12 ledger tail which
+    only refreshes on ledger earn dates (OPS-3329). Returns
+    (groups, scan_date) or None when missing/stale."""
+    try:
+        rdir = REPO_ROOT / "docs" / "reports"
+        files = sorted(rdir.glob("set-anomaly-scan-*.json"))
+        if not files:
+            return None
+        p = files[-1]
+        m = re.search(r"set-anomaly-scan-(\d{4}-\d{2}-\d{2})\.json$",
+                      p.name)
+        if not m:
+            return None
+        age = (pd.Timestamp.now().normalize()
+               - pd.Timestamp(m.group(1))).days
+        if age > RADAR_SCAN_MAX_AGE_DAYS:
+            return None
+        d = json.loads(p.read_text())
+        groups = [str(r["sector"]) for r in
+                  d.get("sector_mom12_ranking") or []
+                  if r.get("top_tercile") and r.get("sector")]
+        return (groups, m.group(1)) if groups else None
+    except Exception:
+        return None
+
+
 # --- sector radar (card sector-potential-analysis-across-all-ton-2269f8,
 # Tony 2026-12-25): sector-mom12 top-tercile fine sectors x SET screen
 # buy-zone -> per-sector top picks with ladder+support bids. Advisory
@@ -906,8 +939,14 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
     2026-12-25. Returns None on any missing input; the brief degrades
     silently rather than breaking on radar data."""
     try:
-        groups = [g for g in str((ledger or {}).get("groups") or "")
-                  .split("|") if g]
+        scan = _radar_scan_groups()
+        if scan:
+            groups, groups_src = scan[0], f"anomaly-scan {scan[1]}"
+        else:
+            groups = [g for g in
+                      str((ledger or {}).get("groups") or "")
+                      .split("|") if g]
+            groups_src = "ledger-tail"
         if not groups:
             return None
         data_dir = Path(data_dir)
@@ -975,6 +1014,7 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
         reg = (regime or {}).get("set") or {}
         r6 = reg.get("regime6m")
         return {"screen_date": scr_date, "groups": groups,
+                "groups_src": groups_src,
                 "regime6m": r6,
                 "counter_regime": (r6 is not None and r6 <= 0),
                 "picks": picks,
@@ -1924,7 +1964,8 @@ def brief_text(day: str, plans: list[dict], regime: dict,
             lines.append("• " + ln)
     if sector:
         lines.append("Sector radar (sector-mom12 top-tercile × "
-                     f"buy-zone, screen {sector.get('screen_date')}):")
+                     f"buy-zone, screen {sector.get('screen_date')}, "
+                     f"groups: {sector.get('groups_src') or '?'}):")
         if sector.get("counter_regime"):
             lines.append("• counter-regime (SET 6m "
                          f"{_pct(sector.get('regime6m'))}) — size small")
@@ -2896,6 +2937,7 @@ def run_brief(a, log) -> int:
                                "triggers": triggers,
                                "sector_radar": (
                                    {"screen_date": radar.get("screen_date"),
+                                    "groups_src": radar.get("groups_src"),
                                     "n_picks": len(radar.get("picks") or []),
                                     "counter_regime":
                                         radar.get("counter_regime")}
