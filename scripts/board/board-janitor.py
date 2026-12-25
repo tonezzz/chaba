@@ -6,13 +6,16 @@ Runs the sweeps as sub-checks in order, sharing a single /cards fetch,
 per-check state file, per-check timeout, and isolates failures.
 
 Sweeps run in this order:
-  1. merge-sweep
-  2. answer-sweep
-  3. request-sweep
-  4. lab-review-sweep
-  5. backlog-audit
-  6. review-digest
-  7. kanban-stats
+  1. answer-sweep
+  2. request-sweep
+  3. lab-review-sweep
+  4. backlog-audit
+  5. review-digest
+  6. kanban-stats
+
+merge-sweep was removed 2026-12-25: it has a dedicated merge-sweep.service
+(TimeoutStartSec=1200, ~9min real runtime) — the 180s janitor sub-check
+could never finish, so every tick failed and the sweep ran twice.
 """
 
 import sys
@@ -31,7 +34,6 @@ CARD_DIR = CHABA_REPO / "docs/ssot/kanban/cards"
 STATE_DIR = Path.home() / ".local/state/chaba/board-janitor"
 
 SWEEPS = [
-    ("merge-sweep", "scripts/board/merge-sweep.py"),
     ("answer-sweep", "scripts/board/answer-sweep.py"),
     ("request-sweep", "scripts/board/request-sweep.py"),
     ("lab-review-sweep", "scripts/board/lab-review-sweep.py"),
