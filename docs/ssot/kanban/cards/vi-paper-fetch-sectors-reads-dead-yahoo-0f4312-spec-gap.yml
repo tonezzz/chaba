@@ -1,0 +1,106 @@
+id: vi-paper-fetch-sectors-reads-dead-yahoo-0f4312-spec-gap
+title: 'vi-paper-fetch-sectors-reads-dead-yahoo-0f4312: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-26 01:08
+brief: 'Auto-carded by merge-sweep: dispatch 25691226-004903-scripts-vi-paper-py-fetch-sect covered only part of
+  vi-paper-fetch-sectors-reads-dead-yahoo-0f4312''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of vi-paper-fetch-sectors-reads-dead-yahoo-0f4312 — spec_coverage gap declared by dispatch 25691226-004903-scripts-vi-paper-py-fetch-sect
+  (outcome doc dispatch-outcome-25691226-004903-scripts-vi-paper-py-fetch-sect.md).
+
+  Parent card: docs/ssot/kanban/cards/vi-paper-fetch-sectors-reads-dead-yahoo-0f4312.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=vi-paper-fetch-sectors-reads-dead-yahoo-0f4312 sig=7c85255d64c163f8 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - sector_cap variants measurably cap picks on the next refresh
+
+
+  --- parent spec (context) ---
+
+  scripts/vi-paper.py fetch_sectors() requests quoteSummary modules=quoteType; Yahoo no longer returns sector/industry
+  in quoteType (verified 2026-12-26 on PTT.BK — quoteType carries exchange/shortName/uuid only). Consequence: data/vi-paper/sectors.json
+  on tony-dell is 79/79 null since fetched_at 2026-12-15, so every sector_cap SHADOW_VARIANT (scorer-v1-cap2, scorer-v2-cap2)
+  resolves sec=None -> ''?sym'' unique bucket -> the cap never binds and those shadows have been tracking an uncapped
+  book. Fix: request modules=assetProfile instead (verified live: returns sector=''Energy'', industry=''Oil & Gas
+  Integrated'' for PTT.BK; NOTE query2 401s on assetProfile — query1 works, keep the host fallback loop), delete/invalidate
+  the all-null sectors.json cache so it refetches, and confirm a refresh writes non-null sectors for listed names.
+  Downstream: sector-exclusion work (card vi-th-book-sector-autopsy follow-up) depends on this sector source. Done-when:
+  sectors.json has non-null Yahoo sectors for listed TH names and sector_cap variants measurably cap picks on the
+  next refresh.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798222084
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-26 01:08
+  from: chaba
+  text: classified as devin (fallback conf 0.12)
+- at: 2026-12-26 01:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm, paper,
+    tracking, variant)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm, gen)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-paper-fetch-sectors-reads-dead-yahoo-0f4312'' (review/done shares
+    0f4312, fetch, module, paper, shadow, yahoo)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, fetch, shadow,
+    them, yahoo)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares fetch, merged, source, variant, write)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-publish-main-guard'' (backlog/idle shares fetch, non,
+    resolve)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares consequence,
+    write)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-follow-through-is-th-b4ed92'' (backlog/idle
+    shares sec)'
+- at: 2026-12-26 01:08
+  from: chaba
+  text: auto-carded from vi-paper-fetch-sectors-reads-dead-yahoo-0f4312's spec_coverage gap — dispatch 25691226-004903-scripts-vi-paper-py-fetch-sect
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691226-004903-scripts-vi-paper-py-fetch-sect.md)
+    carry the context
+ref: OPS-3401
+awaiting_action: true
