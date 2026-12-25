@@ -1,0 +1,12 @@
+[Unit]
+Description=SET pump-watch — holdings x climax + flow x catalog daily brief (job:set-pump-watch, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_pump_watch.py
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/set-pump-watch-commit.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash -c '.venv/bin/python live/set_pump_watch.py >> %h/set-eval/pump-watch.log 2>&1'
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/set-pump-watch-commit.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-pump-watch --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality

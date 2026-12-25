@@ -11771,6 +11771,34 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (gitignored). 18:15 ICT after SET close, before set-anomaly-scan
     20:30; ~100 serial Yahoo 6mo fetches (~1-2min). persistent=true
     catches missed days.'
+- id: set-pump-watch
+  name: SET pump-watch — holdings x climax + flow x catalog daily brief
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 18:45:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path:
+  - '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_pump_watch.py'
+  - '%h/CascadeProjects/chaba/scripts/set-pump-watch-commit.sh'
+  cwd: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality'
+  exec:
+  - /usr/bin/bash -c '.venv/bin/python live/set_pump_watch.py >> %h/set-eval/pump-watch.log 2>&1'
+  - /bin/bash %h/CascadeProjects/chaba/scripts/set-pump-watch-commit.sh
+  note: 'KNB-3124 follow-up — daily pump-watch brief joining three
+    forward-accumulating feeds: (1) live TNS positions
+    (~/set-eval/set_positions_live.json) x set-dist-climax state events
+    (5d lookback) -> HIGH flag on held names in distribution regime;
+    (2) latest settrade_flow biglot file x manip_catalog top-100 ->
+    whale-print flags; (3) latest shortsales file x catalog with
+    percent_volume>=20% -> short-pressure flags. Dated report
+    docs/reports/set-pump-watch-<date>.{json,md} committed via
+    set-pump-watch-commit.sh; heartbeat comment on tracker card
+    set-pump-watch-tracker; Telegram (ChabaGold via live/tg_send.py)
+    fires ONLY when flags exist — all-clear days stay quiet. Runs
+    18:45 ICT after set-dist-climax-scan 18:15 and settrade-flow-collect
+    17:45; flow files may be absent early on (legs degrade to empty).'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
