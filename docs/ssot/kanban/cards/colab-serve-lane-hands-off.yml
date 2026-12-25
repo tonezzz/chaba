@@ -1,7 +1,7 @@
 id: colab-serve-lane-hands-off
 title: Hands-off revive for colab-serve lane (colab-gemma3 LiteLLM leg)
 column: done
-updated: 2026-12-24 16:32
+updated: 2026-12-25 10:06
 brief: colab-serve-worker.ipynb lane is down with no automated revive; build a colab-serve-connect equivalent of
   colab-t4-connect.mjs or fold into the same timer.
 priority: medium
@@ -138,6 +138,13 @@ comms:
     open, -R bound idc03 127.0.0.1:11434, ollama answered through upstream-fwd-11448 -> ollama-l7-proxy -> tunnel:
     GET /api/tags = 200 listing qwen3:8b (from macbook AND idc03-local). THREE root causes fixed this session: (1)
     COLAB_TUN_KEY secret never existed -> key rotated every run'
+- at: 2026-12-25 10:06
+  from: devin
+  text: '2026-12-25 efficiency pass: (1) uploaded missing run_sentiment.py to gdrive:ada-nest/packs/thb-news-sentiment-llm/
+    — pack was FAIL-looping on absent script, starving serve lane via demand marker; next runner tick retries once
+    DriveFS syncs. (2) committed per-attempt notebook reload (05c39c2) + notebook-scoped findColabPage tab reuse
+    for BOTH lanes (4412aaf) — latter was an uncommitted orphan fix in macbook exec checkout causing cross-lane
+    tab hijack / cell1 timeouts. Both deployed via chaba-repo'
 spec_verified: '2026-12-23'
 review_kind: verify
 requests:
