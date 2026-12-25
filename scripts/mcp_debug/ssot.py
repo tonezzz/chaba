@@ -183,6 +183,67 @@ def _log_usage(tool, kwargs, ok, result):
             f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
     except Exception:
         pass
+    if ok:
+        _emit_recall_event(tool, kwargs)
+
+
+_RECALL_EVENT = None
+_RECALL_EVENT_TRIED = False
+
+
+def _recall_module():
+    """Lazy-load scripts/chaba/recall_event.py (sibling tree)."""
+    global _RECALL_EVENT, _RECALL_EVENT_TRIED
+    if _RECALL_EVENT_TRIED:
+        return _RECALL_EVENT
+    _RECALL_EVENT_TRIED = True
+    try:
+        import importlib.util
+        p = REPO_DIR / "scripts" / "chaba" / "recall_event.py"
+        spec = importlib.util.spec_from_file_location(
+            "recall_event", p)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _RECALL_EVENT = mod
+    except Exception:
+        _RECALL_EVENT = None
+    return _RECALL_EVENT
+
+
+def _emit_recall_event(tool: str, kwargs: dict) -> None:
+    """Mirror successful memory pulls into the recall ledger as cite /
+    query events — the fleet citation_rate metric was ~0 because only
+    session-end handoffs emitted cites (MEMORY cite-instrumentation gap,
+    2026-12-24). Advisory: never raises, CHABA_RECALL_CITE=0 disables."""
+    if os.environ.get("CHABA_RECALL_CITE", "1") == "0":
+        return
+    try:
+        recall = _recall_module()
+        if recall is None:
+            return
+        path = kwargs.get("path") or ""
+        query = kwargs.get("query") or ""
+        is_search = (tool in ("mcp_search_ssot", "mcp_mddb_doc")
+                     or (tool == "mcp_query_ssot" and not path))
+        arm = ("mddb" if tool == "mcp_mddb_doc"
+               else "L2" if tool.startswith("mcp_") else tool)
+        section = ""
+        if path.startswith("docs/ssot/"):
+            section = path.split("/")[2] if len(path.split("/")) > 2 else ""
+        elif path:
+            section = path.split("/")[0]
+        common = {"arm": arm, "section": section or None,
+                  "source": "mcp_debug", "tool": tool,
+                  "session": os.environ.get("DEVIN_SESSION_ID")
+                             or os.environ.get("CHABA_SESSION")}
+        if is_search:
+            recall.emit("query", ref=(query or path)[:200] or tool,
+                        **common)
+        else:
+            recall.emit("cite", ref=(path or query)[:300] or tool,
+                        answered=None, **common)
+    except Exception:
+        pass
 
 
 def mcp_read_ssot(path=None, limit=20000):
@@ -202,9 +263,11 @@ def mcp_read_ssot(path=None, limit=20000):
     truncated = len(content) > limit
     if truncated:
         content = content[:limit]
+    rel = str(p.relative_to(REPO_DIR))
+    _emit_recall_event("mcp_read_ssot", {"path": rel})
     return {
         "ok": True,
-        "path": str(p.relative_to(REPO_DIR)),
+        "path": rel,
         "content": content,
         "truncated": truncated,
     }
@@ -304,6 +367,10 @@ def mcp_search_ssot(query=None, collection="ssot-infrastructure", limit=5):
         results = _local_ssot_search(query, limit=limit)
         source = "local"
 
+    _emit_recall_event("mcp_search_ssot",
+                       {"query": query,
+                        "path": f"mddb:{collection}" if source == "mddb"
+                                else "local:ssot"})
     return {"ok": True, "query": query, "source": source, "results": results}
 
 
