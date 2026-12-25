@@ -298,3 +298,58 @@ def test_parse_probe_json_tolerates_stray_lines():
     assert mcp._parse_probe_json("not json") is None
     assert mcp._parse_probe_json(
         'noise\n{"ok": true, "servers": {}}\n') == {"ok": True, "servers": {}}
+
+
+# --- antigravity lane -------------------------------------------------------
+
+def test_observe_antigravity_lane_uses_user_bin_path_and_normalizes_servers(
+        monkeypatch):
+    seen = []
+
+    def fake_run_remote(host, command, timeout=8):
+        seen.append((host, command))
+        assert "$HOME/.local/bin" in command
+        assert "$HOME/.gemini/antigravity/bin" in command
+        return (0, "") if host == "tony_dell" else (1, "")
+
+    monkeypatch.setattr(mcp, "is_local", lambda _h: False)
+    monkeypatch.setattr(mcp, "run_remote", fake_run_remote)
+    monkeypatch.setattr(
+        mcp, "config_servers_detail",
+        lambda host, path: (True, {
+            "ada-control": True,
+            "mcp-health": True,
+            "postgres": True,
+            "mcp-debug": True,
+            "disabled-one": False,
+        }))
+
+    ssot = {
+        "fleet_observation": {
+            "lane_coverage": {"antigravity_probe_hosts": ["tony_dell", "mn01"]}
+        }
+    }
+    obs = mcp.observe_antigravity_lane(ssot)
+    assert [h for h, _ in seen] == ["tony_dell", "mn01"]
+    assert obs["status"] == "ok"
+    assert obs["installed_hosts"] == ["tony_dell"]
+    assert obs["observed"] == {
+        "ada_control", "mcp_health", "postgres", "mcp_debug"}
+
+
+def test_antigravity_registry_rows_match_tier1_surface():
+    import yaml
+
+    reg = yaml.safe_load(
+        (REPO / "docs/ssot/infrastructure/ssot.tools.yml").read_text(
+            encoding="utf-8"))
+    rows = [
+        r for r in (reg.get("tools") or [])
+        if "antigravity" in (r.get("agents") or [])
+        or "antigravity" in (r.get("surfaces") or {})
+    ]
+    assert sorted(r["name"] for r in rows) == [
+        "mcp.ada_control", "mcp.debug", "mcp.health", "mcp.postgres"]
+    observed = {"ada_control", "mcp_debug", "mcp_health", "postgres"}
+    for row in rows:
+        assert mcp._row_verdict(row, "antigravity", observed)[0] == "observed"

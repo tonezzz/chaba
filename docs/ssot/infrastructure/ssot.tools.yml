@@ -66,10 +66,12 @@ vocab:
     ada-dev: dev voice instance — same code surface, separate deploy on tony-omen :8005 @100.75.102.88 (migrated idc03->omen 2026-11-18 SYS-0151; idc03 twin stop+disabled 2026-11-27 OPS-1511)
     ada-ocb: OpenCode bridge lane — opencode.json -> opencode/ada_mcp.py FastMCP "ada-control" (stdio)
     devin: Devin CLI/Desktop + dispatch runners — ~/.config/devin/mcp_config.json + wrapper scripts
-    antigravity: Google Antigravity IDE + agy CLI — eval-stage (mn01 eval 2026-10-26, docs/ssot/jobs/devnest/2026-10-26-antigravity-ide-eval-mn01.yml);
-      probed 2026-12-06 on mn01 — agy 1.4.7 only host with it installed; `agy mcp list` empty, `agy plugin list` empty,
-      remote-control daemon inactive; MCP config store ~/.gemini/config/mcp_config.json (empty). No tool rows —
-      when servers are added via `agy mcp add` they become provider rows here. Card OPS-1889
+    antigravity: >-
+      Google Antigravity IDE + agy CLI (1.6.4 on tony-dell, eval install on mn01);
+      global MCP store ~/.gemini/config/mcp_config.json carries 4 Tier-1 core servers
+      (ada-control, mcp-health, postgres, mcp-debug via read-only allowlist);
+      4 disabled-by-default Tier-2 domain plugins live under ~/.gemini/config/plugins/chaba-*
+      (excluded from active coverage). Wiki: Education:Antigravity-MCP-Tools-Tony-Dell
     devnest: NOT a tool surface — the dispatch/router plane (runner-agent + lanes in ssot.devnest-lanes.yml); its executors inherit
       the EXECUTING host's agent config surface — devin-executor sessions read ~/.config/devin/mcp_config.json, opencode-executor
       sessions read opencode.json, claude-executor sessions read claude config. Per ssot.mcp.yml scope_model, agent_lane_hosts is
@@ -116,7 +118,7 @@ inventory:
     ada_mcp.py: 30 FastMCP tools (stdio ada-control for ada-ocb/OpenCode; incl.
       ada_envelope_draft/ada_envelope_stage — rows backfilled 2026-12-06)
     devin mcp_config.json: 23 servers on tony_omen (22 operational + google-home disabled), 17 on tony_dell (2026-12-06 fleet probe)
-    antigravity agy: 0 MCP servers configured (mn01, 2026-12-06) — eval-stage, nothing to row yet
+    antigravity agy: 4 Tier-1 servers configured on tony_dell (ada-control, mcp-health, postgres, mcp-debug-readonly); 4 disabled-by-default Tier-2 plugins under ~/.gemini/config/plugins/chaba-* (2026-12-25)
   coverage: 132 registry rows covering 37 live tools.d manifest entries +
     37 native decls (+3 guest re-decls) + 30 ada_mcp + 23 devin providers +
     board.inbox HTTP door + 4 staged tools.d drops (asset_save, kk_places,
@@ -2219,8 +2221,10 @@ tools:
   transport: stdio-mcp
   agents:
   - devin
+  - antigravity
   surfaces:
     devin: postgres
+    antigravity: postgres
   source: ~/.config/devin/mcp_config.json
   notes: >-
     postgres-mcp (@itunified.io/mcp-postgres) via run-postgres-mcp.sh +
@@ -2320,8 +2324,10 @@ tools:
   transport: stdio-mcp
   agents:
   - devin
+  - antigravity
   surfaces:
     devin: mcp-debug
+    antigravity: mcp-debug
   source: ~/.config/devin/mcp_config.json
   notes: >-
     mcp-debug.sh -> tony-dell (scripts/mcp-debug-server.py +
@@ -2341,7 +2347,8 @@ tools:
     .devin/mcp_config.local.json into each new worktree shadowing
     'mcp-debug' -> mcp-allowlist.py + allowlist.mcp-debug-readonly.json
     (OPS-0902 8-tool set, verified via --list-only). Interactive sessions
-    keep full mcp-debug.
+    keep full mcp-debug. Antigravity (tony-dell) binds
+    allowlist.mcp-debug-readonly.json (never unfiltered).
 - name: mcp.alphavantage
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2454,8 +2461,10 @@ tools:
   transport: stdio-mcp
   agents:
   - devin
+  - antigravity
   surfaces:
     devin: mcp-health
+    antigravity: mcp-health
   source: ~/.config/devin/mcp_config.json
   notes: >-
     mcp-health-ssh.sh -> tony-dell. Provider verdict 2026-12-09
@@ -2687,8 +2696,10 @@ tools:
   transport: stdio-mcp
   agents:
   - ada-ocb
+  - antigravity
   surfaces:
     ada-ocb: ada_control
+    antigravity: ada-control
   source: ada-voice:opencode/opencode.json
   opencode:
     server_key: ada-control
@@ -2708,8 +2719,8 @@ tools:
     at chaba integrations/ada-voice/opencode/ada_mcp.py pending ada-voice merge.
     Provider verdict 2026-12-09 (nesttools-devin-mcp-provider-gates,
     SEC-1915): door-enforced via constituents — mutating tools terminate
-    at board-api doors per the 2026-12-06 audit; not a devin-lane row
-    (agents: ada-ocb).
+    at board-api doors per the 2026-12-06 audit; agents: ada-ocb +
+    antigravity (tony-dell global Tier-1 core, 2026-12-25).
 - name: mcp.doc_archive
   kind: provider
   sig: per-tool via mcp_list_tools

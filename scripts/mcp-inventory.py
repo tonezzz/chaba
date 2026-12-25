@@ -887,15 +887,16 @@ def observe_antigravity_lane(ssot: dict) -> dict:
     """`agy` probe: absent everywhere = 'not installed', never a finding."""
     cfg_hosts = (_lane_cfg(ssot).get("antigravity_probe_hosts")
                  or list((ssot.get("hosts") or {}).keys()))
+    probe = ('PATH="$HOME/.local/bin:$HOME/.gemini/antigravity/bin:$PATH" '
+             'command -v agy >/dev/null 2>&1')
     installed, observed, per_host = [], set(), {}
     for host in cfg_hosts:
         if is_local(host):
             has = subprocess.run(
-                ["sh", "-c", "command -v agy >/dev/null 2>&1"],
+                ["sh", "-c", probe],
                 timeout=6).returncode == 0
         else:
-            rc, _ = run_remote(host, "command -v agy >/dev/null 2>&1",
-                               timeout=6)
+            rc, _ = run_remote(host, probe, timeout=6)
             has = rc == 0
         names = []
         if has:
