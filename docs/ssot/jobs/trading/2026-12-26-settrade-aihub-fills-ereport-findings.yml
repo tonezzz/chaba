@@ -1,0 +1,93 @@
+title: 'SETtrade WMA aihub — fills blotter + e-report endpoint findings (live-verified 2026-12-26)'
+subtitle: endpoint contract for daily fills via orders→deals; ereport docs confirmed mktrep-only (403)
+icon: chart-line
+
+card: settrade-aihub-coverage-expansion-spec-gap
+parent: settrade-aihub-coverage-expansion (OPS-3333)
+followup: settrade-fills-blotter-e-report-doc-endp-925304 (KNB-3393)
+ref: OPS-3394
+date: 2026-12-26
+dispatch: 20261226-020344-remainder-of-settrade-aihub-co
+
+method: >
+  Drove the logged-in WMA tab (wma1.settrade.com/realtime/streaming7/
+  StreamingPage.jsp, tab 1972569321 on tony-dell Chrome) through the
+  ai-hub-page-dump-bridge from tony-omen. Clicked Portfolio → Deal
+  Summary in the SPA, installed MAIN-world fetch/XHR hooks
+  (window.__cap) to capture the app's own calls, then mined the
+  loaded webpack chunks in-page (sync XHR + regex) for every
+  /api/* template, and probed candidate endpoints live with
+  withCredentials sync XHR.
+
+decision:
+  summary: >
+    Both spec-gap items resolved to endpoint-level answers.
+    (1) Daily fills ARE obtainable in-page: the SPA's own Deal
+    Summary view calls GET
+    /api/fis/v5/{broker}/accounts/{acct}/deal-summary/by-symbol —
+    signature (base, broker, account) with NO date params (bundle-
+    verified across fis v1/v3/v5, dgw v1/v3/v5, seos v1) — it is a
+    current-settlement snapshot, not a history blotter. The usable
+    fill path is the order blotter we already capture
+    (/orders) expanded per-order via
+    /orders/{extOrderNo}/deals (verified 200) and
+    /orders/history?extOrderNo={orderNoFis}&tradeDate={YYYY-MM-DD}
+    (verified 200). (2) e-report documents are NOT fetchable for
+    this login: every document endpoint is mktrep-scoped (broker
+    console) and returns 403 ERGW-03 / 404; only
+    client-account-info is client-readable. Contract notes /
+    e-statements / dividends require SET's external e-reporting
+    portal (separate auth) — out of scope for the in-page REST
+    pattern.
+  fills_pipeline: >
+    Recommended wiring (for KNB-3393): extend
+    scripts/settrade_aihub_portfolio.py's existing per-account REST
+    pass — for every /orders row with matched>0, GET
+    /api/fis/v5/{broker}/accounts/{acct}/orders/{orderNoFis}/deals
+    and store fills under orders/deals[] (+ MDDB fills/<date> docs).
+    Run each trading evening: /orders appears to cover only a short
+    recent window (on Sat 2026-12-26 it returned only the two
+    2026-12-25 orders), so daily cadence is REQUIRED — orders age
+    out and /orders ignores all query params (tradeDate/from-to/
+    pageSize/status/orderNoFrom-To all return the identical
+    payload). Historical backfill is impossible without knowing
+    extOrderNo+tradeDate up front (orders/history is per-order
+    lookup, not a lister).
+  ereport: >
+    ereport API surface (bundle-mined): client scope exposes ONLY
+    {v1,v3}/{broker}/client-account-info/{acct} and
+    {v1,v3}/{broker}/deriv/client-account-info/{acct} (deriv → 403,
+    no permission). v4 adds only fis-turnover-stocks /
+    dgw-turnover-stocks. ALL document endpoints are
+    mktrep/accounts/{acct}/... : transaction-histories[-excel],
+    cash-transactions, confirmation-report, stock-transactions,
+    interest-payments, paydowns, stock-balances, withdraws —
+    probed live: v3 → 403 ERGW-03 "user permissions mismatch",
+    v1 → 404 ERGW-00. The bundle's trade-report/* functions
+    (getTradeReportCPMList, placeTradeReport[Order] → seos
+    mktrep POST) are market-rep trade reporting, broker-side.
+    Corporate actions (dividends/splits/contract notes) therefore
+    need either the external SET e-reporting portal or a broker
+    channel — not this API.
+
+endpoints_verified:
+  - "GET /api/fis/v5/016/accounts/2039790/orders → 200, recent order blotter (orderNoFis+orderNoSeos+matched/balance/cancelled/vol/price); all query params ignored"
+  - "GET /api/fis/v5/016/accounts/2039790/orders/history?extOrderNo=24065&tradeDate=2026-12-25 → 200 full order object; extOrderNo MUST be orderNoFis (seos 78436199 → FISGW-01 'FIS Order not found'); missing tradeDate → 400"
+  - "GET /api/fis/v5/016/accounts/2039790/orders/24065/deals → 200 [] (empty for cancelled order); same path under dgw v3/v5 adds ?tradeDate=, fis v3/v5 without"
+  - "GET /api/fis/v5/016/accounts/2039790/deal-summary/by-symbol → 200 {tradeDate:null,settlementDate:null,settlementFee,atsFee,accountFee,totalBrokerageFee,totalTradingFee,totalClearingFee,totalVat,totalFeeInclVat,totalPaid,totalReceived,netPaidReceived,dealSummaryList[]} — no params accepted"
+  - "GET /api/ereport/v3/016/mktrep/accounts/2039790/cash-transactions → 403 ERGW-03 permissions mismatch; v1 → 404 ERGW-00"
+  - "POST deal-summary/by-symbol → 405 'Request method POST not supported' (GET only)"
+
+caveats:
+  - "/orders window depth unverified beyond ~1-2 days — assume daily capture or lose fills; confirm window on next trading day."
+  - "deals[] schema not yet observed non-empty (both recent orders were cancelled, matched=0) — first filled order will show the fill record shape; KNB-3393 should capture one live."
+  - "MAIN-world eval_js works on this page (world: MAIN) — enables fetch/XHR instrumentation the USER_SCRIPT world cannot do (isolated world)."
+  - "aihub-cmd eval results >~20KB are truncated by the bridge output path — keep probe returns small."
+
+spec_coverage:
+  - item: "Investigate equityTradeReport blotter → daily fills for the sync pipeline."
+    status: done
+    note: "Store key = order-ticket state (confirmed). Real fills path found+verified: /orders → /orders/{orderNoFis}/deals (+/orders/history?extOrderNo&tradeDate). deal-summary/by-symbol is param-less settlement snapshot. Daily-fill wiring spec'd for KNB-3393 — see docs/ssot/jobs/trading/2026-12-26-settrade-aihub-fills-ereport-findings.yml"
+  - item: "Investigate ereport document fetch (contract notes) for corporate actions."
+    status: done
+    note: "Endpoint-level verdict: all doc endpoints mktrep-scoped → 403/404 for client login; only client-account-info readable. External SET e-reporting portal required — recorded on card + KNB-3393."
