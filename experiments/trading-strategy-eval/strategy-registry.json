@@ -1,6 +1,6 @@
 {
  "schema_version": "strategy-registry/v1",
- "updated": "2026-12-23",
+ "updated": "2026-12-25",
  "program": "trading-strategy-evaluation-program",
  "canonical_review_brief": "Reports:Trading-Strategy-Evaluation-Program",
  "wave_1": [
@@ -245,6 +245,9 @@
    "execution_notes": [
     "This is the D_dual_mom rule from research/set_backtest.py and live/set_paper_trade.py.",
     "MTF-gated variants are sensitivity candidates, not the base God."
+   ],
+   "live_surfaces": [
+    "set-paper-trade.timer 07:15 -> ~/set-eval/paper/ledger_oos.csv forward OOS (currently FLAT)"
    ]
   },
   {
@@ -489,7 +492,12 @@
     "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
     "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
     "note": "Strongest equity candidate in the wave-2 slate: satisfies all seven contract items incl. verified holdout 2026-12-14->2027-03-31 (the 'true OOS separation' the card asked for \u2014 prior holdout-hygiene criticism resolved), basket-Oracle on the tradeable stock-basket expression, and cost-v2 survival. Verdict: continue forward paper; first OOS month-end 2026-12-31 lands on the 2027-01/02 set-sector-paper run; promote only on holdout evidence."
-   }
+   },
+   "live_surfaces": [
+    "experiments/trading-strategy-eval/daily_loop.py sector_potential_block -> trading-daily-brief 08:45 TG card + ChabaGold (live sector ranking via OPS-3329/453, vi-score tags via OPS-3317/455)",
+    "set-sector-paper job -> monthly mark-only ledger ~/set-eval/paper (forward OOS, holdout 2026-12-14..2027-03-31)",
+    "docs/reports/set-anomaly-scan sector ranking (mom12 source)"
+   ]
   },
   {
    "id": "sector-mom12-ls",
@@ -829,7 +837,11 @@
     "report": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.md",
     "scorecard": "docs/reports/trading-strategy-eval/wave2-replacement-tournament.json",
     "note": "Strongest cross-sectional prior in the wave-2 slate but thinnest live evidence: PIT book -0.2%/Sharpe 0.09 yet +10.4pp vs honest bench over only 18 quarterly rebalances; survivorship bound ~22pp. Satisfies all seven contract items (basket-Oracle documented N/A for the quarterly EW book). Verdict: continue forward paper \u2014 next quarterly read 2027-02-15; kill criteria + shadow-variant promotion bar already wired. Note: score_wave1.py has no vi evaluator, so roster promotion would need code, not a registry flip."
-   }
+   },
+   "live_surfaces": [
+    "scripts/vi-paper.py + vi-score.py refresh -> ~/set-eval/paper/vi-paper-ledger.json",
+    "weekly vi-score run over radar candidates (OPS-3317) -> s-tags in daily brief"
+   ]
   },
   {
    "id": "session-intraday",
@@ -1185,6 +1197,9 @@
     "Gate reuses frozen T1 n120-donchian-low-20 / n55-donchian-low-20 cells verbatim \u2014 no new signal parameters; the only new degree of freedom is WHERE the gate sits (which is the pre-registered hypothesis).",
     "Research-only: no live job, no paper ledger changes; overlay verdicts feed the tournament ledger on the parent card.",
     "Scored 2026-12-19: +8 trials (ordinals 1152-1159; 6 canonical + 2 O3 exploratory under trigger deviation). Survivors for the tournament ledger: idx-set100-gated sector-mom12 mark-only (n120/n55) + stock-basket n55 \u2014 risk-overlay candidates, return-cost trade-off deferred to forward holdout."
+   ],
+   "live_surfaces": [
+    "flat-gate overlay applied to incubate-paper books (sector-mom12, mai-dual-momentum)"
    ]
   },
   {
@@ -1318,6 +1333,112 @@
    "execution_notes": [
     "Retired 2026-12-23: registered retroactively for trial accounting (OPS-2829). Do not re-test variants without new data (5m/15m tape maturing ~mid-2027, OPS-2745) or new exogenous schedules.",
     "PM2.5 environmental chirps are a validated measurement result, not an alpha claim \u2014 kept as reference, not a strategy."
+   ]
+  },
+  {
+   "id": "gold-champion-ladder",
+   "name": "Gold THB/USD Champion ACCUMULATE Ladder (advisory)",
+   "wave": null,
+   "status": "incubate-paper",
+   "status_reason": "advisory-live: emits ladders/bias to TG+report; Tony executes manually at Paotang/YLG \u2014 no automated orders",
+   "registered": "2026-12-25",
+   "asset_class": "gold-thb",
+   "primary_horizon": "H1-day-to-H3-months",
+   "edge_hypothesis": "Thai-baht gold (XAU*USDTHB mark) grinds up in cold low-jump regimes; champion theory ACCUMULATE rungs (0/-0.4/-0.8%, 2/1.5/1.5BG) structure entries; bear_comp>=0.95 shadows veto to HOLD.",
+   "universe": {
+    "primary": "1-Baht-weight gold via YLG Gold Wallet / Thai Gold Traders fix",
+    "benchmarks": "XAUUSD spot + USDTHB"
+   },
+   "exact_rules": {
+    "source": "experiments/gold-thb-usd-causality/live/forecast_report.py + advisor_emit.py",
+    "action": "champion theory state (ACCUMULATE/HOLD) + regime (cold ensx<0.5) + bear-gate shadows",
+    "ladder": "GOLD-LADDER line in TG desk digest + 'Today's gold ladder' section in report.md/CMS market-theory-benchmark (PR #451, live 2026-12-25)"
+   },
+   "live_surfaces": [
+    "forecast_report TG desk digest GOLD-LADDER line",
+    "report.md / CMS market-theory-benchmark",
+    "gold-tg-report 30m bias card",
+    "~/gold-eval/my_gold_state.json bias feed"
+   ],
+   "evidence": "35y+ spliced jump-model suite ~/gold-jump-spliced; trail_state.jsonl; jump expectation P(|move|>2% h1/h5) in ladder line",
+   "caveats": [
+    "no validated directional timing edge \u2014 jump models forecast volatility not direction (OPS-3330)",
+    "position concentrated: gold ~74% of real assets"
+   ]
+  },
+  {
+   "id": "gold-dip-conditioned-accumulate",
+   "name": "Gold Dip-Buy conditioned on down-jump hazard + fresh drop",
+   "wave": null,
+   "status": "candidate",
+   "registered": "2026-12-25",
+   "asset_class": "gold-thb",
+   "primary_horizon": "H5-H10 days",
+   "edge_hypothesis": "When the directional down-jump model dn_AB_combined_h5_hgb is top-decile AND price already fell >3% over 5d, forward returns are positive (capitulation/bounce): conditioned edge over unconditional dip-buying.",
+   "evidence": {
+    "source": "OPS-3330 edge test on ~/gold-jump-spliced 35y preds joined to fwd returns",
+    "rule": "dn_h5 top-decile + ret5 < -3%",
+    "n": 105,
+    "win_rate": 0.61,
+    "fwd5_mean_pct": 0.68,
+    "fwd10_mean_pct": 1.87,
+    "frequency": "~3 signals/yr",
+    "note": "pure direction top-decile ~coin flip; edge exists ONLY conditioned on fresh drop"
+   },
+   "blocker": "no live scorer \u2014 spliced preds end 2026-12-11; lab data/ has inputs through 2026-12-24. Needs live dn_h5 scorer before the rule can fire daily (OPS-3330 follow-up).",
+   "exact_rules": {
+    "status": "hypothesis \u2014 not deployed",
+    "next_step": "build live dn_AB_combined_h5_hgb scorer + TG dip-buy hint when signal fires"
+   }
+  },
+  {
+   "id": "set-jump-hazard",
+   "name": "SET Jump-Hazard Model (index/sector level first)",
+   "wave": null,
+   "status": "candidate",
+   "registered": "2026-12-25",
+   "asset_class": "thai-equities",
+   "primary_horizon": "H0-minutes-to-H1-day",
+   "edge_hypothesis": "Port of the gold jump-hazard framework to SET: predict P(|move|>threshold) per index/sector/name; conditioned directional variants may follow the gold OPS-3330 pattern (vol forecast first, direction only when conditioned).",
+   "universe": {
+    "primary": "SET index + sector aggregates phase-1; set_pit_stocks 288-symbol panel + set_intraday 15m/1h/5m bars phase-2",
+    "benchmarks": "SET index"
+   },
+   "exact_rules": {
+    "status": "carded OPS-3331, not started",
+    "phase1": "index/sector-level hazard model",
+    "phase2": "single-name hazard on liquid PIT names"
+   },
+   "caveats": [
+    "gold precedent: unconditioned direction is coin-flip \u2014 budget for conditioned variants only",
+    "no SET options/OI data \u2014 jump signals are price/volume only"
+   ]
+  },
+  {
+   "id": "limit-order-execution-overlay",
+   "name": "Vol-Adjusted Limit-Order Execution Overlay",
+   "wave": null,
+   "status": "candidate",
+   "registered": "2026-12-25",
+   "asset_class": "execution-overlay",
+   "primary_horizon": "H1-day-to-H5-days",
+   "edge_hypothesis": "Passive limit orders at vol-adjusted offsets beat fixed deep rungs: fill-probability vs price-improvement frontier is name-vol dependent; \u00b11.5-2% is the expectation sweet spot; -3% bids starve low-vol names (14-22% fill/5d) while filling 55-65% on high-vol names.",
+   "evidence": {
+    "source": "OPS-3339 study",
+    "report": "docs/reports/limit-order-study-2026-12-25.md",
+    "window": "55 names x 500d, 27,170 obs",
+    "finding": "limit orders NOT free (-2 to -23bp mean vs market on unfilled tails) but deeper offsets mildly better in expectation; per-name fill table validates live BANPU/OSP/CBG orders"
+   },
+   "exact_rules": {
+    "current": "radar bids fixed -3% (bid_near px*0.97) + support bid_deep",
+    "next_step": "OPS-3340 \u2014 scale offset by 20d realized vol / ATR% tercile: ~-1.5% low-vol, -3% high-vol; same for ask side"
+   },
+   "live_surfaces": [
+    "experiments/trading-strategy-eval/daily_loop.py sector_potential_block bid_near/bid_deep (pending OPS-3340)"
+   ],
+   "caveats": [
+    "daily high/low touch != guaranteed queue fill (optimistic)",
+    "no zone/regime conditioning yet (v2)"
    ]
   }
  ],

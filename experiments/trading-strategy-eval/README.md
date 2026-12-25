@@ -13,6 +13,11 @@ BEN-2373.
   costs, horizons, caveats, deferred Gods, retired (`status: dead`)
   stock-level variants kept for provenance, and pilot strategies that
   declare a `paper_summary` evidence source (e.g. `sector-mom12`).
+  2026-12-25: added `live_surfaces` (what is actually deployed per
+  strategy) and gold/execution entries — `gold-champion-ladder`
+  (advisory-live), `gold-dip-conditioned-accumulate` + `set-jump-hazard`
+  (candidates, OPS-3330/3331), `limit-order-execution-overlay`
+  (candidate, OPS-3339/3340).
 - `scorecard-schema.json` — JSON Schema for the unified scorecard artifact,
   including holdout/verification discipline.
 - `score_wave1.py` — reproducible scorer using the existing SET daily-data
