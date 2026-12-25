@@ -78,6 +78,17 @@ BEN-2373.
   append/dedupes 5m/15m/1h bars so intraday history survives after Yahoo's
   trailing window expires, and also retains quote/market metadata already
   present in the chart responses.
+- `collect_tfex_options.py` — stdlib-only TFEX public-API collector for the
+  SET50 options complex (card tfex-options-chain-collect, OPS-3368;
+  feasibility: `docs/reports/set-options-feasibility-2026-12-25.md`).
+  Extends the `experiments/chirp-market-pilot/fetch_tfex_s50.py`
+  session-cookie + `x-client-uuid` pattern: daily full-chain snapshot
+  (all months/strikes/C/P, vol, OI, ATM, Greeks+IV), per-series EOD
+  delta for every enumerated SET50_OEC/OEP option series plus SET50_FC
+  futures, and a rebuilt max-volume-roll front-month continuous. Writes
+  under `experiments/gold-thb-usd-causality/data/tfex/options/` —
+  see "TFEX options collector" below for layout and the retention-floor
+  caveat.
 - `session_intraday_baseline.py` — Session/Intraday God baseline
   (card trading-session-intraday-god-baseline): builds a per-symbol-day
   feature panel from `data/set_intraday/*_1h.csv` under the explicit
@@ -228,6 +239,53 @@ Intraday collector outputs under `data/set_intraday/`:
 - `_market_summary.csv` — forward-accumulating one-line breadth history
 - `_manifest.json` — collection diagnostics, coverage/asof, errors, per-series
   row counts
+
+### TFEX options collector
+
+`collect_tfex_options.py` is the daily archive for the SET50 options
+complex (job `tfex-options-collect`, tony-dell, 18:40 ICT, persistent).
+It needs no credentials beyond the warmed session cookies +
+`x-client-uuid` header proven by `fetch_tfex_s50.py`.
+
+**Retention floor — read before relying on history depth.** The TFEX
+API serves only a ~2-year ROLLING window per series (floor ≈
+2024-12-25, measured 2026-12-25): once a trading day ages past the
+floor it is gone from the API forever. `series-search/series` also only
+enumerates recent listings (~1y of expiries), so option history older
+than the earliest still-listed expired series is unreachable without
+guessed symbols or the paid SET historical backfill
+(USD ~1,000 for 2021–26 — see the feasibility memo). **This collector
+IS the archive**: forward accumulation is the only free way to keep
+deepening the sample. Expired series are fetched once then marked
+complete in `state.json`, so steady-state cost is ~166 calls/day.
+
+Outputs under `experiments/gold-thb-usd-causality/data/tfex/options/`
+(gitignored, mirrored by the shared data tier):
+
+- `<YYYY-MM-DD>/chain.json` — raw `options-trading` chain snapshot
+  (all months/strikes/C/P with vol, OI, ATM, delta/gamma/theta/vega, IV)
+- `<YYYY-MM-DD>/series/{SYM}.jsonl`, `<YYYY-MM-DD>/futures/{SYM}.jsonl` —
+  per-series rows appended by that run (dated audit trail)
+- `<YYYY-MM-DD>/s50_front_month.csv`, `<YYYY-MM-DD>/manifest.json` —
+  rebuilt front-month copy + run summary (manifest written last; a
+  clean manifest makes same-day re-runs skip, a manifest with errors
+  self-heals on re-run)
+- `series/{SYM}.jsonl` — accumulated per-series option history
+  (date-sorted, deduped; one JSON object per trading day with
+  OHLC/average/settlement/change/volume/OI)
+- `futures/{SYM}.jsonl` — same for SET50 futures contracts
+- `s50_front_month.csv` — continuous front-month (max-volume roll,
+  same rule as `fetch_tfex_s50.py`)
+- `state.json` — per-series `last_date` watermark + `complete` flag
+
+Manual run / smoke test:
+
+```bash
+python3 experiments/trading-strategy-eval/collect_tfex_options.py \
+  --out experiments/gold-thb-usd-causality/data/tfex/options
+# flags: --force (ignore skip-if-exists), --sleep S, --max-series N,
+#        --symbols A,B, --no-futures
+```
 
 Other outputs:
 

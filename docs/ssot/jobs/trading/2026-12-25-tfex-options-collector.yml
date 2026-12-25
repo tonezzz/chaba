@@ -1,0 +1,100 @@
+title: 'tfex-options-collect — daily TFEX SET50 options chain snapshot + per-series EOD archive'
+subtitle: ssot.jobs.yml entry + collector record for trading-strategy-eval/collect_tfex_options.py
+icon: chart-line
+
+card: tfex-options-chain-collect
+ref: OPS-3368
+date: 2026-12-25
+dispatch: 20261225-212258-extend-experiments-chirp-marke
+
+decision:
+  summary: >
+    Card tfex-options-chain-collect. The OPS-3357 feasibility probe
+    (docs/reports/set-options-feasibility-2026-12-25.md, verdict
+    COLLECT-FORWARD) verified the TFEX public API serves the full
+    SET50 options chain plus per-series OHLCV free — but only inside a
+    ~2y ROLLING retention window (floor ~2024-12-25, measured). Every
+    day not collected is a day lost forever, so this job forward-
+    accumulates the complex as the archive for the Trading Strategy
+    Evaluation Program's vol-premium/VRP evals. Added
+    experiments/trading-strategy-eval/collect_tfex_options.py (stdlib
+    only, extends chirp-market-pilot/fetch_tfex_s50.py's session-cookie
+    + x-client-uuid pattern), job `tfex-options-collect` in
+    ssot.jobs.yml, rendered units under systemd/generated/tony_dell/.
+  cadence: >
+    Daily 18:40 Asia/Bangkok (RandomizedDelaySec=5min, Persistent
+    catchup), tony_dell. Inside the card's 17:45-18:45 collector window
+    and after the ~18:30 data-finalization point; sits after
+    settrade-flow-collect (17:45). First scheduled run performs the
+    ~2y backfill (~450 calls, ~6min — inside the 10m timeout);
+    steady state is ~166 calls/day (160 active option series + 6
+    active futures as of 2026-12-25).
+  endpoints: >
+    (1) GET /api/set/tfex/marketlist/TXI_O/options-trading — ONE call
+    for the full chain: 4 contract months x ~20 strikes x C/P with
+    volume, OI, ATM flag, and per-contract delta/gamma/theta/vega + IV
+    (verified live 2026-12-25, ~190KB). (2) GET
+    /api/set/tfex/series-search/series — used instead of the spec's
+    active-series endpoint because it is a strict superset in one call
+    (active-series ignores its filter params) and exposes
+    first/lastTradingDate + active flag needed for delta math and
+    expired-series completion. (3) GET
+    /api/set/tfex/series/{SYM}/historical-trading?fromDate&toDate —
+    per-series EOD OHLC/average/settlement/change/volume/OI for options
+    AND futures; expired series keep serving their remaining history
+    while inside the retention window.
+  scope_decision: >
+    Beyond the spec's "active series", the collector also enumerates
+    still-listed EXPIRED option series (~276 as of 2026-12-25, expiries
+    2026-06..2026-11) and expired SET50_FC futures (6). They are fetched
+    once, marked complete in state.json, and never called again — the
+    marginal one-time cost buys ~6 extra months of chain history that
+    would otherwise roll out of retention unarchived. series-search
+    itself only enumerates ~1y of expiries, so pre-2026 option history
+    remains unreachable without symbol brute-force or the paid SET
+    backfill (flagged in the feasibility memo as the spend gate).
+  layout: >
+    Data root experiments/gold-thb-usd-causality/data/tfex/options/
+    (gitignored; canonical on tony-dell exec checkout, mirrored nightly
+    into the shared data tier — same convention as settrade_flow and
+    set_intraday collectors). Per run: <YYYY-MM-DD>/{chain.json,
+    series/*.jsonl deltas, futures/*.jsonl deltas, s50_front_month.csv,
+    manifest.json} — manifest written LAST is the completion marker;
+    a clean manifest skips same-day re-runs, a manifest with errors
+    self-heals. Accumulated archive: series/{SYM}.jsonl and
+    futures/{SYM}.jsonl (date-sorted, deduped by date),
+    s50_front_month.csv (max-volume-roll continuous, same rule as
+    fetch_tfex_s50.py), state.json per-series watermarks.
+  guardrails: >
+    Politeness: warmed-cookie session + x-client-uuid, 0.35s between
+    calls, 429 backoff (5s/10s) and generic retry x3 — same pattern as
+    the proven fetch_tfex_s50.py. No auth beyond cookies. Research
+    data only — no alerts, no trading path. Robustness: per-series
+    failures are recorded in the manifest and retried next run via the
+    watermark (gap self-heals); chain failure degrades to a manifest
+    error without aborting series collection; rc=1 only when every
+    due series failed.
+
+verification: |
+  Live-verified in the dispatch worktree 2026-12-25 ~21:30 ICT:
+  - subset run (--symbols S50Z26C1000,S50Z26P920,S50Z26,S50U26):
+    chain snapshot saved (160 contracts, 4 months, ATM 1000),
+    137 option rows + 481 futures rows appended, front-month rebuilt.
+  - idempotency: clean-manifest re-run skips; --force re-run appended
+    0 rows (dedupe by date verified).
+  - full first-run backfill verified in worktree (see dispatch
+    outcome); job's first scheduled run repeats it on the exec
+    checkout after merge + jobs-units-converge install.
+
+known_limits:
+  - series-search enumerates only ~1y of expiries — option history
+    older than the earliest listed expired series (~early 2026) is not
+    reachable via enumeration; paid SET backfill is the documented
+    upgrade path if a screen survives.
+  - historical-trading is OHLCV+settlement only — no IV column; the
+    chain snapshot carries daily Greeks/IV going forward, and IV for
+    history must be computed from prices + index + rate proxy (memo
+    §Key mechanics).
+  - dated-dir name is the RUN date (local), not the trading date —
+    weekend/holiday catch-up runs file under the run date; row dates
+    inside are the trading dates.

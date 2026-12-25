@@ -1,0 +1,8 @@
+[Unit]
+Description=TFEX SET50 options chain + per-series history collector (job:tfex-options-collect, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba && python3 experiments/trading-strategy-eval/collect_tfex_options.py >> %h/set-eval/tfex-options-collect.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job tfex-options-collect --host tony_dell --unit %n
