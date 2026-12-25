@@ -1,7 +1,7 @@
 id: vi-paper-fetch-sectors-reads-dead-yahoo-0f4312
 title: vi-paper fetch_sectors reads dead Yahoo module — sector_cap shadows are silent no-ops
-column: backlog
-updated: 2026-12-26 00:39
+column: doing
+updated: 2026-12-26 00:48
 priority: high
 tags:
 - trading
@@ -19,11 +19,14 @@ spec: 'scripts/vi-paper.py fetch_sectors() requests quoteSummary modules=quoteTy
   next refresh.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798220332
   lane: free_lane
   lane_source: jevos
   executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-26 00:39
   from: chaba
@@ -114,6 +117,10 @@ comms:
 - at: 2026-12-26 00:39
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-26 00:48
+  from: tony-dell
+  text: claimed
 ref: OPS-3399
-awaiting_action: true
 ansible: 'na: repo script fix only (scripts/vi-paper.py + cache invalidation), no host/service provisioning'
+claim:
+  since: 2026-12-26 00:48
