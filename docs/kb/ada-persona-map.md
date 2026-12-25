@@ -93,15 +93,30 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
   `homeRow`, `claimants`, `wsUrls` rotation. Never build from them.
 - `/tmp/*.kt` on tony-dell also holds a newer flat snapshot (5
   personas + wsUrls) — staging area, not canonical.
-- Personas (newest code): CHABA→:8002 (**now answers as Ada** — tile
-  needs relabel), KAELWTA→:8007, GUEST→:8011, ADA_DEV→:8006,
-  ADA_LAB→:8006 (same lane, different key). **No :8008 household
-  tile** — Household Chaba is app-unreachable until one is added
-  (needs `ADA_API_KEY` for :8008 + enum entry + gradle property).
-- Voice icons today: colored circle + first letter per persona
-  (`personaAvatarColor` in ChabaHome.kt, duplicated as
-  `chatAvatarColor` in VoiceScreen.kt — same when-block twice,
-  drift risk). Assessment + improvement card: see kanban.
+- Personas (consolidated 2026-12-25, merged to `main` @ `9a1e2cb`,
+  released as vc98 `0.9.98+9a1e2cb` via publish-apk.sh): **ada**→:8002
+  (Tony personal, label "Ada"), **house**→:8008 (household Chaba —
+  NEW tile, key = :8008 `ADA_API_KEY`), **kaewta**→:8007, **guest**→:8011
+  (key baked, device-scoped to `chaba-phone`), **ada_lab**→:8006.
+  ADA_DEV folded into ADA_LAB; retired ids `chaba`/`ada_dev` migrate
+  via `Persona.byId` LEGACY_IDS. All 5 keys verified baked on omen
+  `~/.gradle/gradle.properties` (hash-matched against the lane key
+  stores on idc03).
+- Voice icons: monogram avatars — colored circle + first letter,
+  `avatarColor` ARGB on the `Persona` enum (single source for the
+  home PersonaRow AND the voice-chat avatar; the old duplicated
+  `personaAvatarColor`/`chatAvatarColor` when-blocks are gone).
+- Two claim-gated selectors: home `PersonaRow` (5 tiles) and module
+  tiles `voice-ada|voice-house|voice-kaewta|voice-ada-lab` — both go
+  through `IdentityGate.claimFor` → `PersonaBus.arm` (`voice_armed`
+  pref; persona tap is the ONLY voice-on gesture).
+- Voice lifecycle model on main: `voice_armed` + `STOP_VOICE` action
+  (origin's), plus ported extras — `UpdateAgent` self-update,
+  persisted `earpiece` pref, specialUse FGS fallback, task-removed
+  voice hangup.
+- Tests: 48 JVM unit tests (`./gradlew :app:testDebugUnitTest`) —
+  lane contract, claim logic, module personaId guard (ModulesTest).
+  TESTING.md §F = TC-F1..F6.
 
 **Ada Hub / PWA**: hub fronts :8002/:8003/:8007 — no :8008 tab yet.
 
@@ -114,9 +129,8 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
 - `@ada` on LINE → :8002 Ada; `@chaba` → :8008 household Chaba.
   `LINE_NAME_TH` has no `ada:` entry yet — @ada shows the raw account
   name in Thai contexts (add `ada:เอด้า` if wanted).
-- The **Chaba phone app CHABA tile still hits :8002** — she now answers
-  as Ada; app-side persona labels need a pass (app files were being
-  restructured 2026-12-24).
+- The **Chaba phone app CHABA tile was fixed 2026-12-25** — lanes are
+  now ada/house/kaewta/guest/ada_lab (see §4); :8002 answers as Ada.
 - `ada-ha-michael` → renamed `ada-ai-kraut` (done 2026-10-16); old route
   kept as legacy alias. `ADA_INSTANCE_ID=michael` kept to pin banks.
 - `ada-kk-dev` persona-lanes yml says host idc03 — **live unit runs on
