@@ -76,8 +76,9 @@ def allocation_bars(snap):
             unr = ((p.get("value") or 0)
                    - (p.get("qty") or 0) * (p.get("cost") or 0))
             tag = f" ({unr/1e3:+,.0f}k)" if abs(unr) >= 1000 else ""
-            bars.append((f"{p.get('ticker')}"
-                         + ("·live" if sec.get("live_marks") else ""),
+            tag = ("·live" if sec.get("live_marks")
+                   else "·sync" if sec.get("mark_src") else "")
+            bars.append((f"{p.get('ticker')}{tag}",
                          v, C_SET if unr >= 0 else "#b0413e", tag))
     nc = snap.get("net_cash_thb")
     if nc:

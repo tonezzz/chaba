@@ -29,8 +29,9 @@ Position merge contract (statement is authoritative baseline):
              Fills on/before period end are already inside the
              statement — ignored.
   marks      qty_live x latest px from the set50_stock_screen.json
-             stock table when covered, else statement mkt_price (flagged
-             px_src="statement-stale").
+             stock table when covered, else Yahoo .BK quote (~15-30min
+             delayed, px_src="yahoo-bk"), else statement mkt_price
+             (flagged px_src="statement-stale").
   output     ~/set-eval/set_positions_live.json in tns_positions.json
              shape + "sync" provenance block, so consumers can prefer it
              transparently.
@@ -346,6 +347,12 @@ def build_live_positions() -> dict:
     positions = []
     total_mv = 0.0
     n_live_px = 0
+    n_yahoo_px = 0
+    sys.path.insert(0, str(REPO / "scripts"))
+    try:
+        from lib import yahoo_quote
+    except Exception:
+        yahoo_quote = None
     for ticker in sorted(base):
         e = base[ticker]
         q = e["qty"]
@@ -355,6 +362,19 @@ def build_live_positions() -> dict:
         if px_info:
             px, src = px_info["px"], "screen-eod"
             n_live_px += 1
+        elif yahoo_quote is not None and \
+                os.environ.get("SETSYNC_NO_YAHOO") != "1":
+            # no-login mark fallback: Yahoo .BK (~15-30min delayed in
+            # session, last close off-hours) beats a months-stale
+            # statement price for names outside the SET50 screen.
+            yq = yahoo_quote.last_price(ticker)
+            if yq:
+                px, src = yq["px"], "yahoo-bk"
+                n_yahoo_px += 1
+            elif e["mkt_price"]:
+                px, src = float(e["mkt_price"]), "statement-stale"
+            else:
+                px, src = None, "none"
         elif e["mkt_price"]:
             px, src = float(e["mkt_price"]), "statement-stale"
         else:
@@ -388,11 +408,12 @@ def build_live_positions() -> dict:
             "fills_applied": len(fills_applied),
             "sync_fills_total": n_sync_fills,
             "live_px_names": n_live_px,
+            "yahoo_px_names": n_yahoo_px,
             "fills": fills_applied[-50:],
             "coverage": "statement baseline + settlement fills after "
                         f"{pend}; accounts merged; corporate actions "
                         "not captured; px from set50 screen where "
-                        "covered else statement marks",
+                        "covered, else Yahoo .BK, else statement marks",
         },
     }
 
@@ -505,7 +526,8 @@ def main() -> int:
         say(f"positions: {live['accounts'][0]['n_positions']} names, "
             f"~฿{live['total_mkt_value_thb']:,.0f} "
             f"(fills applied={live['sync']['fills_applied']}, "
-            f"live-px={live['sync']['live_px_names']})")
+            f"live-px={live['sync']['live_px_names']} "
+            f"yahoo-px={live['sync']['yahoo_px_names']})")
     else:
         say(f"positions FAILED: {live.get('reason')}")
 
