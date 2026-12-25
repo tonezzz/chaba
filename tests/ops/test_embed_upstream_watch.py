@@ -211,5 +211,58 @@ class DeferTierLeg(unittest.TestCase):
                              for c in conds(finds)))
 
 
+class OpportunisticDeferLeg(unittest.TestCase):
+    """pool.watch.opportunistic_defer_upstreams legs are probed but
+    excluded from the able-count (embed-nest-bridge idle-503 class)."""
+
+    OPP = "http://100.102.134.91:11440"
+
+    def setUp(self):
+        self._probe = mod.probe_embed
+        self._opp = mod.opportunistic_defer_urls
+        mod.opportunistic_defer_urls = lambda: {self.OPP}
+
+    def tearDown(self):
+        mod.probe_embed = self._probe
+        mod.opportunistic_defer_urls = self._opp
+
+    def _health(self, defers):
+        h = health()
+        h["defer_upstreams"] = defers
+        return h
+
+    def _probe_map(self, down=()):
+        mod.probe_embed = lambda u: (
+            (False, "HTTPError: 503") if u in down else (True, "120ms"))
+
+    def test_opportunistic_down_not_counted(self):
+        # counted leg up + opportunistic leg down -> healthy, no finding
+        self._probe_map(down=[self.OPP])
+        st = {}
+        finds = mod.check(self._health([CON01, self.OPP]), st)
+        self.assertFalse(any(c.startswith("overflow-tier")
+                             for c in conds(finds)))
+
+    def test_opportunistic_does_not_mask_real_loss(self):
+        # counted leg down + opportunistic leg UP -> still tier-down;
+        # bonus capacity must not count as redundancy
+        self._probe_map(down=[CON01])
+        st = {}
+        finds = mod.check(self._health([CON01, self.OPP]), st)
+        self.assertIn("overflow-tier-down", conds(finds))
+
+    def test_all_opportunistic_no_finding(self):
+        self._probe_map(down=[self.OPP])
+        st = {}
+        finds = mod.check(self._health([self.OPP]), st)
+        self.assertFalse(any(c.startswith("overflow-tier")
+                             for c in conds(finds)))
+
+    def test_opportunistic_parses_ssot(self):
+        mod.opportunistic_defer_urls = self._opp
+        urls = mod.opportunistic_defer_urls()
+        self.assertIn("http://100.102.134.91:11440", urls)
+
+
 if __name__ == "__main__":
     unittest.main()

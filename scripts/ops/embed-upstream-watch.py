@@ -39,6 +39,12 @@ Each tick (systemd job on idc03, ~15min):
      the nest bridge answer honestly). able==0 -> high finding;
      able==1 with >1 defer leg declared -> medium (tier down to a
      single relief valve).
+     Opportunistic defer legs declared in ssot.embed-pool.yml
+     pool.watch.opportunistic_defer_upstreams (e.g. embed-nest-bridge,
+     which honestly 503s whenever zero browser/nest workers are
+     attached — its normal idle state, not an outage) are still
+     probed and reported but excluded from the able-count and findings:
+     they are bonus capacity, not guaranteed redundancy.
   3. Findings -> deduped board-api /inbox entries (never Telegram),
      at most once per ALERT_REPEAT_H per condition. Recovery is silent
      + journaled, matching inbox semantics.
@@ -64,6 +70,10 @@ Env (thresholds kept env-tunable for MEM-1881 capacity work):
                             serve pool calls anyway)
   EMBED_WATCH_STATE         state file (default
                             ~/.local/state/embed-upstream-watch.json)
+  EMBED_WATCH_POOL_SSOT     ssot.embed-pool.yml path for the
+                            opportunistic-defer list (default
+                            <repo>/docs/ssot/infrastructure/
+                            ssot.embed-pool.yml; "" disables)
   BOARD_API                 board-api base (default
                             https://idc03.taila0626a.ts.net:10000)
 """
@@ -82,6 +92,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    import yaml
+except Exception:  # pragma: no cover - yaml is present on job hosts
+    yaml = None
+
 HOME = Path.home()
 STATE = Path(os.environ.get(
     "EMBED_WATCH_STATE",
@@ -99,6 +114,10 @@ ALERT_REPEAT_H = float(os.environ.get("EMBED_WATCH_ALERT_REPEAT_H", "12"))
 DEFER_PROBE_TIMEOUT_S = float(
     os.environ.get("EMBED_WATCH_DEFER_PROBE_TIMEOUT_S", "16"))
 EMBED_MODEL = os.environ.get("EMBED_WATCH_EMBED_MODEL", "bge-m3")
+POOL_SSOT = os.environ.get(
+    "EMBED_WATCH_POOL_SSOT",
+    str(Path(__file__).resolve().parents[2]
+        / "docs/ssot/infrastructure/ssot.embed-pool.yml"))
 LABEL = "Embed pool upstream flatline/slow/dead"
 TAGS = ["ops", "monitor", "embed-pool", "embed-upstream-watch"]
 
@@ -180,6 +199,24 @@ def probe_embed(url: str) -> "tuple[bool, str]":
         return ok, f"{int((time.time() - t0) * 1000)}ms"
     except Exception as e:
         return False, f"{type(e).__name__}: {e}"[:100]
+
+
+def opportunistic_defer_urls() -> set:
+    """Defer legs declared opportunistic in ssot.embed-pool.yml —
+    probed and reported but excluded from the able-count/findings.
+    Missing/unreadable SSOT or yaml -> empty set (all legs counted,
+    the pre-2026-12-26 behavior)."""
+    if not POOL_SSOT or yaml is None:
+        return set()
+    try:
+        doc = yaml.safe_load(Path(POOL_SSOT).read_text()) or {}
+    except Exception as e:
+        print(f"pool ssot unreadable ({POOL_SSOT}): {e} — "
+              "all defer legs counted")
+        return set()
+    watch = ((doc.get("pool") or {}).get("watch") or {})
+    return {str(u).rstrip("/")
+            for u in (watch.get("opportunistic_defer_upstreams") or [])}
 
 
 def snapshot_stats(health: dict) -> dict:
@@ -326,15 +363,25 @@ def check(health: dict, st: dict) -> list:
     # when primaries stall.
     defers = [u for u in (health.get("defer_upstreams") or []) if u]
     if defers:
+        opportunistic = opportunistic_defer_urls()
+        counted = [u for u in defers
+                   if u.rstrip("/") not in opportunistic]
         with ThreadPoolExecutor(max_workers=len(defers)) as ex:
             probe = dict(zip(defers, ex.map(probe_embed, defers)))
         able = []
-        for u in defers:
+        for u in counted:
             ok, why = probe.get(u, (False, "no probe result"))
             if ok:
                 able.append(u)
             else:
                 print(f"defer {u}: probe failed — {why}")
+        for u in defers:
+            if u in counted:
+                continue
+            ok, why = probe.get(u, (False, "no probe result"))
+            tag = "up" if ok else f"idle/DOWN({why})"
+            print(f"defer {u}: opportunistic leg — {tag} "
+                  "(not counted)")
 
         def leg_label(u):
             try:
@@ -344,21 +391,28 @@ def check(health: dict, st: dict) -> list:
         detail = "; ".join(
             f"{leg_label(u)}={'up' if u in able else 'DOWN'}"
             f"({probe.get(u, (False, ''))[1]})"
+            + ("" if u in counted else ",opportunistic")
             for u in defers)
-        if not able:
+        if counted and not able:
             findings.append((
                 "overflow-tier-down", "high",
-                f"embed-pool overflow tier fully degraded — 0/{len(defers)} "
-                f"defer upstreams able ({detail}). Primaries still serve, "
-                "but there is no relief valve when they stall; this is "
-                "the 2026-12-22 single-upstream incident signature."))
-        elif len(able) == 1 and len(defers) > 1:
+                f"embed-pool overflow tier fully degraded — 0/{len(counted)} "
+                f"counted defer upstreams able ({detail}; "
+                f"{len(opportunistic & set(defers))} opportunistic leg(s) "
+                "excluded). Primaries still serve, but there is no relief "
+                "valve when they stall; this is the 2026-12-22 "
+                "single-upstream incident signature."))
+        elif counted and len(able) == 1 and len(counted) > 1:
             findings.append((
                 "overflow-tier-thin", "medium",
-                f"embed-pool overflow tier down to 1 able upstream "
+                f"embed-pool overflow tier down to 1 able counted upstream "
                 f"({detail}) — redundancy thinner than declared."))
+        elif counted:
+            print(f"defer tier: {len(able)}/{len(counted)} counted able "
+                  f"({detail})")
         else:
-            print(f"defer tier: {len(able)}/{len(defers)} able ({detail})")
+            print(f"defer tier: no counted legs — all {len(defers)} "
+                  f"defer upstreams are opportunistic ({detail})")
     return findings
 
 
