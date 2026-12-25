@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-25 12:26
+updated: 2026-12-25 14:35
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,11 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-20 08:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: restic-gdrive-mirror — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-restic-gdrive-mirror-rec-e5
 - at: 2026-12-20 08:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: set-stock-screen — was failing (timer-no-next-elapse), now green.'
@@ -1088,5 +1083,12 @@ comms:
     check/apply/audit)) — consecutive-failures:3 — journal: 25 attempt(s), 8 success(es), consec-fail=3 — last error:
     ''runner-tools-converge: fleet: apply failed — see /tmp/runner-converge-3594715/fleet-apply.txt'''
   req: jhs-tony_dell-runner-tools-converge-new-e1
+- at: 2026-12-25 14:35
+  from: devin
+  text: 'runner-tools-converge timeout root-caused + fix in PR https://github.com/tonezzz/chaba/pull/454: fleet
+    probe ''all:!macos:!disabled'' included chaba-phone; when Termux sshd answered, the WAN apply leg pushed past
+    the 15m unit budget (TERM 14:22). Added :!phones to the probe — phones aren''t runner dispatch hosts. Same PR
+    also fixes two pre-existing master test failures found at the gate (stale tool count 10→12, dead kk_external_backup
+    deploy entry). Verify on next 2h tick (:05) after merge.'
 action:
   status: done
