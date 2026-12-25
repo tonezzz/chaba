@@ -1,0 +1,221 @@
+---
+# trading-catalog-audit.yml — Read-only-by-default Ansible audit for the
+# Chaba trading exploration catalog, paper-ledger freshness, WIP data drift,
+# and systemd trading timer/service health on tony-dell and idc03.
+#
+# Modes:
+#   PREP/AUDIT (default, read-only, safe under --check):
+#     - Verifies required catalog scripts and SSOT files exist
+#     - Checks git HEAD / behind count and dirty files under gold data dir
+#     - Checks freshness of trading paper/forecast/VI ledgers on tony-dell
+#     - Checks failed systemd --user units matching trading job patterns
+#     - Runs scripts/trading/exploration-catalog.py --no-board --no-report --json
+#       and prints the funnel counts + drift findings
+#   APPLY (-e trading_catalog_apply=true -e card_id=<card-id>, run_once):
+#     - Regenerates docs/reports/trading-lifecycle/exploration-catalog.{md,json}
+#     - Optionally passes --publish if -e trading_catalog_publish=true
+#     - Verifies generated JSON parses and reports total_entries > 0
+#
+# Usage (from controller tony-dell):
+#   ansible-playbook --check --limit tony-dell playbooks/trading-catalog-audit.yml
+#   ansible-playbook --check --limit tony-dell,idc03 playbooks/trading-catalog-audit.yml
+#   scripts/ansible-run.sh playbooks/trading-catalog-audit.yml \
+#       --limit tony-dell -e trading_catalog_apply=true -e card_id=<card-id>
+
+- name: Trading exploration catalog audit (prep/read-only by default)
+  hosts: tony-dell,idc03
+  gather_facts: false
+  become: false
+  vars:
+    trading_catalog_repo: /home/tony/CascadeProjects/chaba
+    trading_catalog_apply: false
+    trading_catalog_publish: false
+    trading_ledger_max_age_days: 7
+    trading_weekly_ledger_max_age_days: 14
+
+  tasks:
+    - name: Assert required trading catalog scripts and SSOT files exist
+      ansible.builtin.stat:
+        path: "{{ trading_catalog_repo }}/{{ item }}"
+      loop:
+        - scripts/trading/exploration-catalog.py
+        - scripts/idea-status.py
+        - docs/ssot/trading-lifecycle.yml
+        - docs/ssot/trading-exploration-catalog.yml
+        - docs/ssot/idea-register.yml
+        - docs/ssot/event-taxonomy.yml
+        - experiments/trading-strategy-eval/strategy-registry.json
+        - experiments/gold-thb-usd-causality/theories.json
+      register: catalog_required_files
+      check_mode: false
+
+    - name: Fail early when required catalog files are missing
+      ansible.builtin.fail:
+        msg: >-
+          Missing {{ item.item }} under {{ trading_catalog_repo }} on
+          {{ inventory_hostname }} — check repo-sync or trading_catalog_repo.
+      loop: "{{ catalog_required_files.results }}"
+      when: not item.stat.exists
+
+    - name: Check git freshness and gold data directory dirty drift (read-only)
+      ansible.builtin.shell: |
+        set -u
+        cd "{{ trading_catalog_repo }}"
+        echo "HOST={{ inventory_hostname }}"
+        echo "HEAD=$(git rev-parse --short HEAD 2>/dev/null || echo none)"
+        echo "BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)"
+        echo "BEHIND=$(git rev-list --count HEAD..origin/master 2>/dev/null || echo unknown)"
+        dirty_data=$(git status --short -- experiments/gold-thb-usd-causality/data/ 2>/dev/null || true)
+        if [ -n "$dirty_data" ]; then
+          dirty_count=$(printf '%s\n' "$dirty_data" | wc -l)
+          echo "GOLD_DATA_DIRTY_COUNT=$dirty_count"
+          printf '%s\n' "$dirty_data" | head -n 10 | sed 's/^/GOLD_DATA_DIRTY: /'
+        else
+          echo "GOLD_DATA_DIRTY_COUNT=0"
+        fi
+      args:
+        executable: /bin/bash
+      register: git_audit
+      changed_when: false
+      check_mode: false
+
+    - name: Print git and gold data drift report
+      ansible.builtin.debug:
+        msg: "{{ git_audit.stdout_lines }}"
+
+    - name: Audit paper and forecast ledger freshness (tony-dell)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import glob, os, time
+        from pathlib import Path
+
+        max_daily = int("{{ trading_ledger_max_age_days }}")
+        max_weekly = int("{{ trading_weekly_ledger_max_age_days }}")
+        now = time.time()
+        home = Path.home()
+        repo = Path("{{ trading_catalog_repo }}")
+
+        groups = [
+            ("set-eval/paper", sorted(glob.glob(str(home / "set-eval/paper/summary_*.json"))), max_weekly),
+            ("gold-eval/paper", sorted(glob.glob(str(home / "gold-eval/paper/ledger_*.csv"))), max_daily),
+            ("gold-eval/forecast", sorted(glob.glob(str(home / "gold-eval/forecast/*.jsonl"))), max_daily),
+            ("vi-reports/ledgers", sorted(glob.glob(str(repo / "docs/reports/vi-*-ledger.json"))), max_weekly),
+        ]
+
+        for label, paths, max_age in groups:
+            if not paths:
+                print(f"{label}: count=0 status=MISSING")
+                continue
+            ages = [(p, round((now - os.path.getmtime(p)) / 86400.0, 1)) for p in paths]
+            newest_age = min(a for _, a in ages)
+            oldest_age = max(a for _, a in ages)
+            stale = [(os.path.basename(p), a) for p, a in ages if a > max_age]
+            status = "OK" if not stale else f"STALE({len(stale)})"
+            print(f"{label}: count={len(paths)} newest={newest_age}d oldest={oldest_age}d max={max_age}d status={status}")
+            for name, age in stale[:10]:
+                print(f"  STALE {label}/{name}: {age}d > {max_age}d")
+        PYEOF
+      args:
+        executable: /bin/bash
+      register: ledger_audit
+      changed_when: false
+      check_mode: false
+      when: inventory_hostname == 'tony-dell'
+
+    - name: Print paper and forecast ledger freshness report
+      ansible.builtin.debug:
+        msg: "{{ ledger_audit.stdout_lines }}"
+      when: inventory_hostname == 'tony-dell'
+
+    - name: Check failed systemd --user units for trading pipelines (read-only)
+      ansible.builtin.shell: |
+        set -u
+        pat='(trad|trl|vi-|vi_|gold|set-|set_|sector|portfolio|market|contract-intel|god-benchmark|picks|backtest|data-quality)'
+        failed=$(systemctl --user list-units --state=failed --no-legend --plain 2>/dev/null | grep -iE "$pat" || true)
+        timers=$(systemctl --user list-timers --all --no-legend --plain 2>/dev/null | grep -iE "$pat" | wc -l || echo 0)
+        echo "TRADING_TIMERS_VISIBLE=$timers"
+        if [ -n "$failed" ]; then
+          echo "FAILED_TRADING_UNITS=$(printf '%s\n' "$failed" | wc -l)"
+          printf '%s\n' "$failed" | sed 's/^/FAILED: /'
+        else
+          echo "FAILED_TRADING_UNITS=0"
+        fi
+      args:
+        executable: /bin/bash
+      register: unit_audit
+      changed_when: false
+      check_mode: false
+
+    - name: Print systemd trading unit status
+      ansible.builtin.debug:
+        msg: "{{ unit_audit.stdout_lines }}"
+
+    - name: Run exploration-catalog.py read-only drift audit
+      ansible.builtin.command: >-
+        python3 {{ trading_catalog_repo }}/scripts/trading/exploration-catalog.py
+        --repo {{ trading_catalog_repo }}
+        --no-board
+        --no-report
+        --json
+      register: catalog_audit_raw
+      changed_when: false
+      check_mode: false
+      run_once: true
+
+    - name: Summarize unified catalog counts and drift findings
+      ansible.builtin.set_fact:
+        catalog_audit: "{{ catalog_audit_raw.stdout | from_json }}"
+      run_once: true
+
+    - name: Print unified catalog summary
+      ansible.builtin.debug:
+        msg:
+          - "total={{ catalog_audit.summary.total_entries }} active={{ catalog_audit.summary.active_entries }} graveyard={{ catalog_audit.summary.graveyard_entries }} warnings={{ catalog_audit.summary.warnings }}"
+          - "by_step={{ catalog_audit.summary.by_step }}"
+          - "drift_counts={{ catalog_audit.summary.drift_counts }}"
+          - "uncataloged_paper_jobs={{ catalog_audit.drift.uncataloged_paper_jobs }}"
+          - "event_promote_not_in_trl={{ catalog_audit.drift.event_promote_not_in_trl }}"
+          - "parked_past_due={{ catalog_audit.drift.parked_past_due }}"
+      run_once: true
+
+    - name: Guard — apply requires explicit trading_catalog_apply=true and card_id
+      ansible.builtin.fail:
+        msg: "Apply mode requires -e trading_catalog_apply=true -e card_id=<card-id>."
+      when:
+        - trading_catalog_apply | bool
+        - card_id is undefined
+      run_once: true
+
+    - name: Regenerate exploration-catalog artifacts (apply mode)
+      ansible.builtin.command: >-
+        python3 {{ trading_catalog_repo }}/scripts/trading/exploration-catalog.py
+        --repo {{ trading_catalog_repo }}
+        {{ '--publish' if (trading_catalog_publish | bool) else '' }}
+      args:
+        chdir: "{{ trading_catalog_repo }}"
+      register: catalog_apply_run
+      when: trading_catalog_apply | bool
+      run_once: true
+
+    - name: Verify generated exploration-catalog.json parses cleanly
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, sys
+        p = "{{ trading_catalog_repo }}/docs/reports/trading-lifecycle/exploration-catalog.json"
+        d = json.load(open(p, encoding="utf-8"))
+        n = d.get("summary", {}).get("total_entries", 0)
+        print(f"VERIFY-OK path={p} total_entries={n}")
+        sys.exit(0 if n > 0 else 1)
+        PYEOF
+      args:
+        executable: /bin/bash
+      register: catalog_verify
+      changed_when: false
+      when: trading_catalog_apply | bool
+      run_once: true
+
+    - name: Print apply verification outcome
+      ansible.builtin.debug:
+        msg: "{{ catalog_verify.stdout | default('prep-only') }}"
+      when: trading_catalog_apply | bool
+      run_once: true

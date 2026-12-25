@@ -1,0 +1,117 @@
+title: Trading Exploration Catalog & Scientific-Method Crosswalk
+subtitle: Maps Chaba trading catalogs and TRL stages onto the 7-step scientific method (Idea -> Theory)
+icon: 🔬
+version: 1
+
+overview:
+  purpose: >
+    Companion SSOT to docs/ssot/trading-lifecycle.yml (kept separate to stay
+    below the 350-line SSOT review threshold). Connects all five trading
+    catalogs plus ssot.jobs.yml onto a single 7-step scientific progression
+    and declares the read-only aggregator and Ansible audit playbook.
+  lifecycle_ssot: docs/ssot/trading-lifecycle.yml
+
+scientific_method_crosswalk:
+  - step: 1
+    id: observation_idea
+    name: "Observation / Idea"
+    trl_stages: [0]
+    idea_register_stages: [captured]
+    strategy_registry_statuses: []
+    theories_statuses: []
+    event_taxonomy_states: [untested, harvested]
+    advancement_gate: "Graveyard search (trading-verdicts / registry dead+retire+reject scan) + falsifiable one-liner."
+  - step: 2
+    id: speculation_conjecture
+    name: "Speculation / Conjecture"
+    trl_stages: [0]
+    idea_register_stages: [data-audit, parked]
+    strategy_registry_statuses: []
+    theories_statuses: []
+    event_taxonomy_states: [cataloged, "MONITOR (thin-n)"]
+    advancement_gate: "Data availability/coverage audit + pre-register exact rules, universe, cost model, and kill criteria."
+  - step: 3
+    id: hypothesis
+    name: "Hypothesis (Pre-Registered)"
+    trl_stages: [0, 1]
+    idea_register_stages: []
+    strategy_registry_statuses: ["candidate (unscored)"]
+    theories_statuses: [pre_registered]
+    event_taxonomy_states: []
+    advancement_gate: "Freeze rules and parameters BEFORE first score; register trial count; run cheapest honest screen."
+  - step: 4
+    id: experimentation
+    name: "Experimentation & Data Collection"
+    trl_stages: [1, 2, 3, 4]
+    idea_register_stages: [screening]
+    strategy_registry_statuses: ["candidate (scored)"]
+    theories_statuses: []
+    event_taxonomy_states: []
+    advancement_gate: "Survive clustered/placebo screen, true PIT universe, realistic cost model (cost-model-v2 / borrow), and tradeable basket/capacity."
+  - step: 5
+    id: analysis_revision
+    name: "Analysis & Revision (Stress / Verdict)"
+    trl_stages: [5, 6]
+    idea_register_stages: [verdict-survives, verdict-dead]
+    strategy_registry_statuses: [dead, retire, reject]
+    theories_statuses: []
+    event_taxonomy_states: ["verdict: PROMOTE", "verdict: NULL", "verdict: KILL"]
+    advancement_gate: "Pass perturbation plateau, walk-forward, regime split, and stress-puzzle replay — lock frozen rule or kill cleanly into graveyard."
+  - step: 6
+    id: replication_peer_review
+    name: "Replication & Peer Review (Forward OOS / Shadow)"
+    trl_stages: [7]
+    idea_register_stages: [ledger]
+    strategy_registry_statuses: [incubate-paper]
+    theories_statuses: [shadow]
+    event_taxonomy_states: []
+    advancement_gate: "Accumulate untouched forward OOS (>=63 trading days or >=4 quarters / min_resolved), beat benchmark and naive baseline net of real costs, pass kill criteria."
+  - step: 7
+    id: theory_live
+    name: "Theory (Working Trading Model / Live)"
+    trl_stages: [8]
+    idea_register_stages: [promoted]
+    strategy_registry_statuses: [live, pilot, adopt]
+    theories_statuses: [live]
+    event_taxonomy_states: []
+    advancement_gate: "Human approval; continuous live forecast-vs-reality calibration; retire via fresh stage-6 VERDICT if edge decays."
+
+catalog_sources:
+  - id: idea-register
+    path: docs/ssot/idea-register.yml
+    role: "Research ideas, hypotheses, parked revisit_after dates, findings-to-artifact links, and FDR family counts."
+  - id: strategy-registry
+    path: experiments/trading-strategy-eval/strategy-registry.json
+    role: "Canonical strategy specifications, PIT/cost/oracle evidence, decisions, and wave membership."
+  - id: gold-theories
+    path: experiments/gold-thb-usd-causality/theories.json
+    role: "Pre-registered live and shadow forecast/advisor theories for gold, SET buy-zone, and DR80."
+  - id: event-taxonomy
+    path: docs/ssot/event-taxonomy.yml
+    role: "Event-class catalog (macro, corporate actions, political, FDI, global, FX/gold) and pipeline verdicts."
+  - id: trl-artifacts
+    path: "docs/reports/trading-lifecycle/*/stage-*.json"
+    role: "Machine-validated TRL stage-gate evidence artifacts (schema trl-stage-artifact/v1)."
+  - id: jobs-ssot
+    path: docs/ssot/infrastructure/ssot.jobs.yml
+    role: "Scheduled trading paper-ledger, eval, data-refresh, and weekly sweep job definitions."
+
+automation:
+  exploration_catalog: scripts/trading/exploration-catalog.py  # unified cross-catalog aggregator + drift check
+  ansible_audit: ansible/playbooks/trading-catalog-audit.yml  # read-only fleet audit (catalog drift, ledger freshness, timers)
+
+config:
+  version: 1
+  created: "2026-12-25"
+  last_updated: "2026-12-25"
+  maintainer: tony
+  status: active
+  related_files:
+    - docs/ssot/trading-lifecycle.yml
+    - docs/ssot/idea-register.yml
+    - docs/ssot/event-taxonomy.yml
+    - experiments/trading-strategy-eval/strategy-registry.json
+    - experiments/gold-thb-usd-causality/theories.json
+    - scripts/trading/exploration-catalog.py
+    - ansible/playbooks/trading-catalog-audit.yml
+    - docs/reports/trading-lifecycle/exploration-catalog.md

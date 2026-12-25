@@ -1,0 +1,309 @@
+"""Unit tests for scripts/trading/exploration-catalog.py.
+
+Synthetic tmp-repo fixture tests covering all 5 catalogs + ssot.jobs.yml
++ vi-rank-pilot-ledger.json + cross-catalog deduplication + drift checks
++ Markdown/JSON rendering + live-repo smoke test. Zero network access.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPT = REPO / "scripts" / "trading" / "exploration-catalog.py"
+
+spec = importlib.util.spec_from_file_location("exploration_catalog", SCRIPT)
+ec = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ec)
+
+
+def _write_yaml(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+
+
+def _write_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def _build_fixture_repo(root: Path) -> None:
+    # 1. Minimal trading-lifecycle.yml
+    _write_yaml(
+        root / "docs" / "ssot" / "trading-lifecycle.yml",
+        {
+            "version": 1,
+            "cost_model_versions": [
+                {"id": "flat-15bps-side", "status": "screen-only"},
+                {"id": "cost-model-v2", "status": "canonical"},
+            ],
+            "stages": [
+                {"n": n, "id": sid, "name": sid.upper()}
+                for n, sid in enumerate(
+                    ["idea", "screen", "pit", "cost", "book", "stress", "verdict", "paper", "live"]
+                )
+            ],
+        },
+    )
+
+    # 2. strategy-registry.json
+    _write_json(
+        root / "experiments" / "trading-strategy-eval" / "strategy-registry.json",
+        {
+            "schema_version": "strategy-registry/v1",
+            "strategies": [
+                {
+                    "id": "sector-mom12",
+                    "name": "SET Sector Momentum 12m",
+                    "status": "incubate-paper",
+                    "asset_class": "thai-equity-sectors",
+                    "status_reason": "paper incubation",
+                },
+                {
+                    "id": "stock-mom6",
+                    "name": "Stock Momentum 6m",
+                    "status": "dead",
+                    "asset_class": "thai-equities",
+                    "status_reason": "p-it-artifact",
+                },
+                {
+                    "id": "unscored-cand",
+                    "name": "Unscored Candidate",
+                    "status": "candidate",
+                    "asset_class": "thai-equities",
+                },
+            ],
+        },
+    )
+
+    # 3. TRL stage-7 artifact for sector-mom12
+    _write_json(
+        root / "docs" / "reports" / "trading-lifecycle" / "card-sector" / "stage-7.json",
+        {
+            "schema_version": "trl-stage-artifact/v1",
+            "card": "card-sector",
+            "strategy": "sector-mom12",
+            "stage": 7,
+            "verdict": "marginal",
+            "metrics": {"paper_oos_days": 5},
+            "reproduce_cmd": "echo ok",
+            "data_snapshot": {"window": ["2026-12-14", "2026-12-20"], "sources": ["set"]},
+            "cost_model_version": "cost-model-v2",
+            "created": "2026-12-20",
+        },
+    )
+
+    # 4. gold theories.json
+    _write_json(
+        root / "experiments" / "gold-thb-usd-causality" / "theories.json",
+        {
+            "theories": [
+                {
+                    "theory_id": "gold-paper-oos",
+                    "status": "live",
+                    "assets": ["XAU_THB_BG"],
+                    "hypothesis": "Daily close paper ledger.",
+                    "pre_registered": True,
+                },
+                {
+                    "theory_id": "gold-shadow-v1",
+                    "status": "shadow",
+                    "assets": ["XAU_USD"],
+                    "hypothesis": "Shadow test.",
+                    "pre_registered": True,
+                },
+            ]
+        },
+    )
+
+    # 5. vi-rank-pilot-ledger.json
+    _write_json(
+        root / "docs" / "reports" / "vi-rank-pilot-ledger.json",
+        {
+            "card": "vi-rank-pilot-300k",
+            "created_at": "2026-12-20",
+            "pilot_budget_thb": 300000,
+            "holdings": [{"ticker": "AAA"}],
+        },
+    )
+
+    # 6. idea-register.yml (includes cross-link sector-rotation -> sector-mom12 and past-due parked)
+    _write_yaml(
+        root / "docs" / "ssot" / "idea-register.yml",
+        {
+            "ideas": [
+                {
+                    "id": "sector-rotation",
+                    "idea": "SET sector rotation",
+                    "domain": "set",
+                    "stage": "ledger",
+                    "findings": [{"summary": "Paper active"}],
+                },
+                {
+                    "id": "old-parked",
+                    "idea": "Past due parked idea",
+                    "domain": "macro",
+                    "stage": "parked",
+                    "revisit_after": "2026-01",
+                },
+                {
+                    "id": "nb10-raw",
+                    "idea": "Captured idea",
+                    "domain": "set",
+                    "stage": "captured",
+                },
+                {
+                    "id": "screen-item",
+                    "idea": "Active screen",
+                    "domain": "set",
+                    "stage": "screening",
+                },
+            ]
+        },
+    )
+
+    # 7. event-taxonomy.yml
+    _write_yaml(
+        root / "docs" / "ssot" / "event-taxonomy.yml",
+        {
+            "classes": [
+                {
+                    "class": "buyback",
+                    "label": "Share buyback",
+                    "market": "th",
+                    "status": "verdict",
+                    "verdict": "PROMOTE",
+                    "n_events": 106,
+                },
+                {
+                    "class": "exec_change",
+                    "label": "Exec change",
+                    "market": "th",
+                    "status": "verdict",
+                    "verdict": "NULL",
+                    "n_events": 1402,
+                },
+                {
+                    "class": "dividend_declaration",
+                    "label": "Dividend",
+                    "market": "th",
+                    "status": "verdict",
+                    "verdict": "MONITOR",
+                    "n_events": 7000,
+                },
+                {
+                    "class": "macro_cpi_gdp",
+                    "label": "CPI/GDP",
+                    "market": "multi",
+                    "status": "untested",
+                    "verdict": "n/a",
+                    "n_events": 0,
+                },
+            ]
+        },
+    )
+
+    # 8. ssot.jobs.yml (includes one mapped job and one uncataloged paper job)
+    _write_yaml(
+        root / "docs" / "ssot" / "infrastructure" / "ssot.jobs.yml",
+        {
+            "jobs": [
+                {"id": "set-sector-paper", "host": "tony_dell"},
+                {"id": "set-mystery-paper", "host": "tony_dell"},
+            ]
+        },
+    )
+
+
+class TestExplorationCatalogFixture(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        _build_fixture_repo(self.repo)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_cross_catalog_deduplication_and_step_classification(self) -> None:
+        data = ec.build_catalog(
+            self.repo,
+            today=date(2026, 12, 25),
+            cards=[
+                {"id": "trading-meta-policy-chess-layer", "column": "backlog", "title": "Meta policy"},
+                {"id": "set-untracked-alpha-idea", "column": "doing", "title": "Untracked alpha"},
+            ],
+            board_source="board-api",
+        )
+        by_id = {e["id"]: e for e in data["entries"]}
+
+        # sector-mom12 merged strategy-registry + idea-register:sector-rotation + trl + job
+        sec = by_id["sector-mom12"]
+        self.assertEqual(sec["scientific_step"], 6)
+        self.assertTrue(sec["trl_artifact_verified"])
+        self.assertEqual(sec["trl_stage"], 7)
+        self.assertIn("strategy-registry", sec["sources"])
+        self.assertIn("idea-register", sec["sources"])
+        self.assertIn("trl", sec["sources"])
+        self.assertIn("set-sector-paper", sec["jobs"])
+        self.assertNotIn("sector-rotation", by_id)
+
+        # Spot-check each step
+        self.assertEqual(by_id["gold-paper-oos"]["scientific_step"], 7)
+        self.assertEqual(by_id["vi-rank-pilot-300k"]["scientific_step"], 7)
+        self.assertEqual(by_id["gold-shadow-v1"]["scientific_step"], 6)
+        self.assertEqual(by_id["buyback"]["scientific_step"], 5)
+        self.assertEqual(by_id["screen-item"]["scientific_step"], 4)
+        self.assertEqual(by_id["unscored-cand"]["scientific_step"], 3)
+        self.assertEqual(by_id["dividend_declaration"]["scientific_step"], 2)
+        self.assertEqual(by_id["trading-meta-policy-chess-layer"]["scientific_step"], 2)
+        self.assertEqual(by_id["nb10-raw"]["scientific_step"], 1)
+        self.assertEqual(by_id["macro_cpi_gdp"]["scientific_step"], 1)
+        self.assertEqual(by_id["stock-mom6"]["scientific_step"], 0)
+        self.assertEqual(by_id["exec_change"]["scientific_step"], 0)
+
+    def test_drift_detectors(self) -> None:
+        data = ec.build_catalog(
+            self.repo,
+            today=date(2026, 12, 25),
+            cards=[{"id": "trading-new-untracked-card", "column": "doing", "title": "New trading card"}],
+            board_source="board-api",
+        )
+        drift = data["drift"]
+        self.assertIn("set-mystery-paper", drift["uncataloged_paper_jobs"])
+        self.assertNotIn("set-sector-paper", drift["uncataloged_paper_jobs"])
+        self.assertEqual(drift["registry_missing_trl"], ["unscored-cand"])
+        self.assertEqual(drift["event_promote_not_in_trl"], ["buyback"])
+        self.assertEqual([x["id"] for x in drift["parked_past_due"]], ["old-parked"])
+        self.assertEqual([x["id"] for x in drift["uncataloged_active_cards"]], ["trading-new-untracked-card"])
+
+    def test_markdown_rendering_contains_all_sections(self) -> None:
+        data = ec.build_catalog(self.repo, today=date(2026, 12, 25), cards=None, board_source="disabled")
+        md = ec.render_markdown(data)
+        self.assertIn("# Trading Exploration Catalog — 2026-12-25", md)
+        self.assertIn("## Catalog Drift & Hygiene Checks", md)
+        for step_n in ec.STEP_ORDER:
+            self.assertIn(ec.STEP_LABELS[step_n], md)
+
+
+class TestExplorationCatalogLiveRepoSmoke(unittest.TestCase):
+    def test_live_repo_smoke(self) -> None:
+        data = ec.build_catalog(REPO, today=date(2026, 12, 25), cards=None, board_source="disabled")
+        s = data["summary"]
+        self.assertGreater(s["total_entries"], 50)
+        self.assertGreater(s["active_entries"], 20)
+        self.assertGreater(s["graveyard_entries"], 15)
+        self.assertEqual(s["warnings"], 0, f"Unexpected warnings: {data['warnings']}")
+        # All active steps populated on real repo
+        for step_key in ("7", "6", "5", "4", "2", "1", "0"):
+            self.assertGreater(s["by_step"].get(step_key, 0), 0, f"Empty step {step_key}")
+
+
+if __name__ == "__main__":
+    unittest.main()
