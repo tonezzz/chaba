@@ -23,20 +23,20 @@ spec: 'Follow-up to settrade-aihub-coverage-expansion (OPS-3333). Live probing 2
   pattern; verify by reading back non-empty deal data for a known trade date.'
 action:
   type: dispatch
-  status: queued
+  status: failed
   queued_at: 1798239510
   task_class: summary
   executor: kk_mac_local
   repo: chaba
-  attempts: 1
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
-    Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
-    produced nothing'
-  result: ' finished (unknown) — see `devin-dispatch logs `'
+  attempts: 2
+  last_failure: 'start failed: OpenCode admission requires a complete action.lane_envelope; unstaged dispatch is
+    held'
+  result: 'start failed: OpenCode admission requires a complete action.lane_envelope; unstaged dispatch is held'
   verified: false
   sweep:
     zero_commit: 2026-12-26 05:58
     zero_commit_streak: 1
+  runner: tony-omen
 comms:
 - at: 2026-12-25 22:59
   from: chaba
@@ -177,7 +177,21 @@ comms:
   from: chaba
   text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-26T00:47:24Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-26 05:58
+  from: tony-omen
+  text: claimed
+- at: 2026-12-26 05:58
+  from: chaba
+  text: 'kk_mac_local declined (ineligible: heartbeat_stale,disk_low) — running the next lane'
+- at: 2026-12-26 05:58
+  from: tony-omen
+  text: 'finished (failed): start failed: OpenCode admission requires a complete action.lane_envelope; unstaged
+    dispatch is held — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-26 05:58
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 ref: KNB-3393
 claim:
-  since: 2026-12-26 05:42
+  since: 2026-12-26 05:58
 review_kind: verify
+awaiting_action: true
