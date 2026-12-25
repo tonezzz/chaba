@@ -1,7 +1,7 @@
 id: settrade-fills-blotter-e-report-doc-endp-925304
 title: SETtrade fills blotter + e-report doc endpoint discovery
-column: doing
-updated: 2026-12-26 06:58
+column: backlog
+updated: 2026-12-26 06:59
 priority: medium
 tags:
 - settrade
@@ -23,18 +23,17 @@ spec: 'Follow-up to settrade-aihub-coverage-expansion (OPS-3333). Live probing 2
   pattern; verify by reading back non-empty deal data for a known trade date.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798243099
+  status: queued
+  queued_at: 1798243150
   task_class: summary
   executor: kk_mac_local
   repo: chaba
   attempts: 1
-  last_failure: 'start failed: OpenCode admission requires a complete action.lane_envelope; unstaged dispatch is
-    held'
+  last_failure: 'start failed: devin-lane gate: fleet devin rate-limit hold active (~48m left)'
   sweep:
     zero_commit: 2026-12-26 05:58
     zero_commit_streak: 1
-  runner: idc03
+  result: 'start failed: devin-lane gate: fleet devin rate-limit hold active (~48m left)'
 comms:
 - at: 2026-12-25 22:59
   from: chaba
@@ -231,6 +230,13 @@ comms:
 - at: 2026-12-26 06:58
   from: chaba
   text: 'kk_mac_local declined (ineligible: heartbeat_stale,disk_low) — running the next lane'
+- at: 2026-12-26 06:59
+  from: idc03
+  text: 'finished (failed): start failed: devin-lane gate: fleet devin rate-limit hold active (~48m left) — auto-retry
+    queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-26 06:59
+  from: chaba
+  text: 'idc03 retry backoff: fail 1/3 — next claim not before 12-26 07:29'
 ref: KNB-3393
 claim:
   since: 2026-12-26 06:58
