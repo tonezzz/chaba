@@ -1164,10 +1164,12 @@ async function closeTabs(cmd) {
   }
   return {
     ok: errors.length === 0,
-    closed,
-    requested: victims.length,
-    errors: errors.slice(0, 10),
-    data: { closed_ids: victims.map((t) => t.id) },
+    data: {
+      closed,
+      requested: victims.length,
+      errors: errors.slice(0, 10),
+      closed_ids: victims.map((t) => t.id),
+    },
   };
 }
 

@@ -54,11 +54,14 @@ def ssh(script):
 
 
 def enqueue(cmd):
+    # cmd is embedded as a JSON *string* then json.loads'ed — interpolating
+    # json.dumps(cmd) directly produced Python-invalid `true`/`null` and
+    # NameError'd every command carrying a boolean (2026-12-25 close_tabs).
     script = f'''python3 - <<'PY'
 import json
 p = "{CMD_FILE}"
 d = json.load(open(p))
-d.setdefault("commands", []).append({json.dumps(cmd)})
+d.setdefault("commands", []).append(json.loads({json.dumps(json.dumps(cmd))}))
 json.dump(d, open(p, "w"), indent=1)
 print("queued", {json.dumps(cmd["id"])})
 PY'''
