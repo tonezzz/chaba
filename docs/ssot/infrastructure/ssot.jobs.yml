@@ -11740,6 +11740,37 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     2026-12-22 (con01, extractive — no Gemini key): digest-general-
     2026W52 (124 sources) + digest-sessions-2026W52 on tony (150
     sources) verified via /v1/get.'
+- id: set-dist-climax-scan
+  name: SET dist-climax scanner — manipulation-catalog distribution signal (DEV-3208)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 18:15:00 Asia/Bangkok'
+  persistent: true
+  timeout: 15m
+  condition_path:
+  - '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_dist_climax_scan.py'
+  - '%h/CascadeProjects/chaba/scripts/set-dist-climax-commit.sh'
+  cwd: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality'
+  exec:
+  - /usr/bin/bash -c '.venv/bin/python live/set_dist_climax_scan.py >> %h/set-eval/dist-climax-scan.log 2>&1'
+  - /bin/bash %h/CascadeProjects/chaba/scripts/set-dist-climax-commit.sh
+  note: 'card DEV-3208 (study KNB-3124) — daily DIST_CLIMAX scanner over
+    the top-100 manip_catalog names (experiments/trading-strategy-
+    eval/set_manip_catalog.csv). Signal validated on 10y bars / 868
+    tier-2 names / 7,009 events: vol >=8x 20d-median + weak close
+    (bottom half of range) + close >50% above 120d low; LATE variant
+    adds runup>100% + >=2 prior climaxes/60d (2023+ median -22.6%
+    fwd-60d). Regime gate suppresses during market-wide climax manias
+    (<15 events/7d across scanned universe, from accumulated state).
+    EXIT/AVOID signal only — every long-side variant lost money in the
+    backtest. Dated report docs/reports/set-dist-climax-<date>.{json,md}
+    committed via set-dist-climax-commit.sh (set-anomaly-scan-commit
+    twin); heartbeat + NEW-event evidence comments on tracker card
+    set-dist-climax-tracker. State data/set_dist_climax/state.json
+    (gitignored). 18:15 ICT after SET close, before set-anomaly-scan
+    20:30; ~100 serial Yahoo 6mo fetches (~1-2min). persistent=true
+    catches missed days.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

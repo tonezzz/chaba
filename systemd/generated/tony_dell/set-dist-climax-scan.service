@@ -1,0 +1,12 @@
+[Unit]
+Description=SET dist-climax scanner — manipulation-catalog distribution signal (DEV-3208) (job:set-dist-climax-scan, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_dist_climax_scan.py
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/set-dist-climax-commit.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/bash -c '.venv/bin/python live/set_dist_climax_scan.py >> %h/set-eval/dist-climax-scan.log 2>&1'
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/set-dist-climax-commit.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-dist-climax-scan --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality
