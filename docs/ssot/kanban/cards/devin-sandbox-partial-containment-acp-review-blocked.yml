@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
 column: backlog
-updated: 2026-12-25 10:18
+updated: 2026-12-25 10:43
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -15,15 +15,6 @@ spec: 'Follow-ups: (a) decide if sandbox is adopted for unattended dispatch with
   next per the feature-gap report devin-feature-gap-2026-12-18.md.'
 ref: DEV-1709
 comms:
-- at: 2026-12-23 08:47
-  from: tony
-  text: retry requested
-- at: 2026-12-23 08:47
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.94 > 1.5)'
-- at: 2026-12-23 08:47
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.92 > 0.7)'
 - at: 2026-12-23 08:48
   from: chaba
   text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
@@ -814,27 +805,25 @@ comms:
     unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
     error, needs investigation — auto-retry stopped; fleet vitals @2026-12-25T07:39: 8 host(s) reported, stressed:
     con01, tony-macbook'
+- at: 2026-12-25 10:43
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798160778
+  status: queued
+  queued_at: 1798170194
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-19 17:34
     zero_commit: 2026-12-25 10:18
     zero_commit_streak: 20
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  result: 'exit=1 evin-task-20261225-095634-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
+  last_failure: 'exit=1 evin-task-20261225-095634-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
     | devin-task-20261225-095634-follow-ups-a-decide-if-sandbox.service: Consumed 4.385s CPU time over 4.547s wall
     clock time, 274.1M memory peak.'
-  runner: tony-omen
-  task_id: 20261225-095634-follow-ups-a-decide-if-sandbox
-  verified: false
 claim:
   since: 2026-12-25 09:54
 spec_verified: '2026-12-19'
