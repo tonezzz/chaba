@@ -1,0 +1,78 @@
+id: trading-meta-policy-forward-shadow-install
+title: Install meta-policy forward shadow runner on tony-dell (monthly, after set-sector-paper)
+column: backlog
+updated: 2026-12-26 03:55
+brief: PHASE-4 paper-promotion infrastructure from card trading-meta-policy-chess-layer-spec-gap-spec-gap (dispatch
+  20261226-034057). experiments/trading-strategy-eval/meta_policy_forward.py shadows all six monthly-grid switching
+  rules mark-only against the live set-sector-paper oos ledger. Needs a ssot.jobs.yml entry + systemd timer on tony-dell
+  so shadow books accrue forward evidence monthly; first oos decision is 2026-12-31 close.
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- meta-policy
+- job-card
+spec: 'Install experiments/trading-strategy-eval/meta_policy_forward.py as a monthly job on tony-dell, scheduled
+  AFTER set-sector-paper (monthly 2nd-of-month 07:40) so each run sees the newest oos ledger rows. Runner defaults
+  already match the tony-dell layout: --set-eval-dir ~/set-eval/paper, --data-dir experiments/gold-thb-usd-causality/data,
+  --out docs/reports/trading-strategy-eval/meta-policy/forward/, --state same dir/state.json (idempotent monthly
+  re-runs). Steps: (1) add ssot.jobs.yml entry + systemd unit pair under systemd/generated/tony_dell/ via the jobs
+  render pipeline; (2) first manual run to verify rc=0 — expected output is the graceful empty-ledger path until
+  the 2026-12-31 oos decision lands, then monthly shadow-<rule>.nav.csv marks accrue; (3) done-when: timer active
+  on tony-dell + first real-mark run rc=0 after January ledger rows exist (or documented reason it has not fired).
+  SECOND scope item: extend forward marks to DAILY granularity (set_sector_paper.py sibling or new job emitting
+  daily sector-mom12 marks) so the three deferred rules — meta-vol-target, meta-dd-breaker, meta-cadence-dual-mom
+  — can be shadowed too; until then meta_policy_forward.py documents them under deferred_rules.'
+ref: OPS-3430
+comms:
+- at: 2026-12-26 03:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_fomc'' (verdict/NULL owned by lab-event-calendar-analysis)'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares chess, layer,
+    meta, paper, policy, promotion)'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nightly-report-ledger-refresh-timer-host-46758e'' (backlog/idle
+    shares entry, generated, install, ledger, rule, systemd)'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-retired-coldcopy-delete'' (backlog/idle shares dir,
+    document, exist, rule, until)'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares dir, document,
+    entry, shadow, until)'
+- at: 2026-12-26 03:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer-spec-gap-spec-gap'' (doing/running
+    shares 20261226, chess, layer, meta, policy)'
+awaiting_action: true
