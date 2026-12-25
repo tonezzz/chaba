@@ -1,7 +1,7 @@
 id: aihub-bridge-hardening
 title: AI Hub bridge hardening — queue TTL, auth token, poll latency, tab_match adoption
 column: review
-updated: 2026-12-26 04:58
+updated: 2026-12-26 05:02
 brief: 'Follow-ups from the 2026-12-25 SETtrade tab-spam incident. The command channel works but has gaps: (1) commands.json
   grows unboundedly if the extension is dead — add TTL/eviction in page-dump-bridge.mjs; (2) no auth — any local
   process can enqueue eval_js into allowlisted pages, add a shared token in config.json; (3) extension polls commands
@@ -369,6 +369,13 @@ comms:
   from: chaba
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as aihub-bridge-hardening-spec-gap
     (1 item(s): verified via service logs and tests without regression)'
+- at: 2026-12-26 05:02
+  from: devin
+  text: 'spec-gap remainder verified (dispatch 25691226-045901): merged code exercised as live transient service
+    on tony-dell — journal shows TTL/token/cap evictions, 401/200 auth matrix, _seen_at stamping, /config secret-strip,
+    open-mode compat; 46 pytest green; prod ai-hub-page-dump.service untouched+healthy. REMAINING operational tail
+    (needs operator/host window): (1) ansible playbooks/aihub-bridge.yml --limit tony-dell apply-mode once preflight
+    mem gate passes (was 975<1024MB at 05:01; --check conver'
 action:
   type: dispatch
   status: done
