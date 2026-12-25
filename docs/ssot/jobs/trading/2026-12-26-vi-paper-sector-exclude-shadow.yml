@@ -95,6 +95,47 @@ decision:
     (push raced upstream once, rebased, pushed attempt 2/4) — now on
     origin/master. v1-exccre now tracks from 2026-12-26 instead of
     first appearing at the 2027-02-15 quarterly refresh.
+  spec_gap_verification: >
+    2026-12-26 ~03:40 +07, dispatch
+    vi-paper-sector-exclude-shadow-variant-v-fe9ce5-spec-gap —
+    verification pass over the card's done-when ("variant tracks live
+    shadow NAVs for >=PROMO_MIN_REFRESHES cycles and the promotion
+    review can compare it like the other shadows"). No code change
+    needed; every shadow-variant enumeration in scripts/vi-paper.py
+    and scripts/vi-scoreboard.py is generic over SHADOW_VARIANTS /
+    ledger['shadow']:
+    (a) promotion_review(ledger) run against the committed
+        docs/reports/vi-paper-ledger.json emits a v1-exccre block
+        identical in shape to the other 9 variants
+        (tracked_refreshes=0, comparison_quarters=0,
+        recommendation=keep-racing, eligible=false) — the comparison
+        path treats it exactly like the other shadows from the first
+        tracked refresh.
+    (b) refresh() active_variants = SHADOW_VARIANTS minus retired;
+        the shadow loop calls shadow_select+update_shadow for
+        v1-exccre and records period['shadow']['v1-exccre'];
+        sector fetch fires on sector_exclude; the variant's seeded
+        names (RCL/TOP/BBL) are auto-included in the bars `need` set.
+    (c) pick_promotion_candidate iterates promo['variants'] —
+        v1-exccre is in the auto-promote pool once eligible;
+        emit_promotion_events notifies PROMO_NOTIFY_CARDS on
+        promote/retire; the refresh .md renders every promo variant
+        in the 'Shadow promotion review' section.
+    (d) vi-scoreboard.py enumerates set(SHADOW_VARIANTS) |
+        set(ledger['shadow']) — v1-exccre appears on the weekly
+        scoreboard automatically.
+    Timeline: ledger['shadow']['v1-exccre'] seeded 2026-12-26 (nav
+    mark, names set). tracked_refreshes counts period entries
+    carrying shadow data — the next vi-paper-refresh
+    (2027-02-15 05:30 +07, timer *-02,05,08,11-15) writes the first
+    (period_ret measured from the 2026-12-26 seed). PROMO_MIN_
+    REFRESHES=4 -> earliest eligible at the 2027-11-15 refresh.
+    Same posture as all 9 sibling variants (all tracked_refreshes=0
+    until the first refresh). The >=4-cycle condition is elapsed
+    time owned by the scheduled job + pre-registered PROMO_* bar —
+    machine-evaluated every refresh with notify-on-fire; no
+    dispatchable work remains. Program-level race verdict tracked
+    on card vi-shadow-race-wait.
   verification: >
     tests/test_vi_paper_sector_exclude.py — 8 tests, synthetic rows
     + bars, no network: registration, exclude-drops-known/
