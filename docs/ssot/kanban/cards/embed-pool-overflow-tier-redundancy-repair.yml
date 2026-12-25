@@ -1,7 +1,7 @@
 id: embed-pool-overflow-tier-redundancy-repair
 title: Repair embed-pool overflow-tier redundancy
 column: doing
-updated: 2026-12-26 01:25
+updated: 2026-12-26 01:52
 priority: high
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/embed-pool-converge.yml
@@ -139,6 +139,13 @@ comms:
     tony-dell :11446 warm-only — cold embed 29s > 16s pool timeout, pinned bge-m3 ~30m for the window (139ms warm),
     durable warm-pin job filed as OPS-3402; kk-mac off tailnet (heartbeat 5h stale, disk 14GB, admission gate correctly
     denying — needs physical wake); nest-bridge 503 = z'
+- at: 2026-12-26 01:52
+  from: devin
+  text: 'DONE — outcome doc + trail doc committed on dispatch branch (2 commits). Verified: producer ticks 01:36
+    (2/5 able) and 01:51 (3/5 able) both 0 findings; new watch semantics give 3/4 counted able once merged. Follow-up
+    OPS-3402 filed for the dell bge-m3 warm-pin job. kk-mac remains off tailnet (heartbeat stale + disk 14GB) —
+    needs physical wake; admission gate is correctly denying, documented as member-device capacity loss not a shim
+    fault.'
 claim:
   since: 2026-12-26 01:15
   session: 20261226-011609-live-verification-during-2026-
