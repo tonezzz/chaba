@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-25 09:03
+updated: 2026-12-25 09:04
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,13 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-23 10:12
-  from: chaba
-  text: '[honor-x5d] phone-cmd `status — takeover exercise for chaba-phone v0.4.0 (Termux stack killed ~22:52; native
-    agent should answer)`:
-
-    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
-    "wifi_rssi": -57, "uptime": "up 1 hour, 0 minute", "last_gps": null, "last_telemetry": "2026-12-23T03:09:55.827323+00:00"}'
 - at: 2026-12-23 10:12
   from: chaba
   text: '[honor-x5d] phone-cmd `status — post-unlock check: is native agent (chaba-phone-native) polling board-api
@@ -1392,6 +1385,11 @@ comms:
   from: chaba
   text: "[honor-x5d] phone-cmd `exec echo Y2Qgfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHVifHxleGl0O2ZpbmQgYmxvYnMgLXR5cGUgZiAhIC1uYW1lICIqLmxvY2siICEgLW5hbWUgIioucm`:\nO:1\n2\ttotal\nRC:0"
   req: 04e45d0cd2a54d9786d991d0a7c0579a
+- at: 2026-12-25 09:04
+  from: devin
+  text: 'phone-cmd: exec echo Y2Qgfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHViO3hhcmdzIC1yIHJtIC1mIDwvdG1wL2hmb3JwaGFuczI7cHl0aG9uMyAtbSBwaXAgY2FjaGUgcHVyZ2UgPi9kZXYvbnVsbCAyPiYxO2NvbW1hbmQgLXYgdHJpdnkgPi9kZXYvbnVsbCYmdHJpdnkgY2xlYW4gLS1hbGwgPi9kZXYvbnVsbCAyPiYxO2R1IC1zaCB+Ly5jYWNoZS9waXAgfi8uY2FjaGUvdHJpdnkgfi8ubnBtIH4vLmNhY2hlL2h1Z2dpbmdmYWNlL2h1Yi9ibG9icyAyPi9kZXYvbnVsbDtkZiAtaCAvaG9tZXx0YWlsIC0x|ssh
+    -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.75.102.88 ''base64 -d|bash''" 2>&1;echo
+    RC:$?'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
