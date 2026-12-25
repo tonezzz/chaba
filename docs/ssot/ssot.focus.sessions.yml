@@ -1242,6 +1242,28 @@ sessions:
   - 'module personaId is a second routing table — any persona rename must update Modules.kt tiles AND Personas.kt or tiles silently ride LEGACY_IDS to the wrong lane'
   handoff: card ada-persona-split-leftovers comms
 
+- date: '2026-12-25'
+  session: devin-settrade-portfolio-marks-fallback
+  focus: SETtrade no-login resilience — Yahoo .BK marks + sync-book fallback; TG report/chart pipeline; WMA store coverage probe
+  source: continuation session — Tony chat-driven ("extract portfolio via ai hub", "assess tg reports", "wire that in", "tidy up finish & close")
+  done:
+  - 'PR #443 merged (0d62fc7): scripts/lib/yahoo_quote.py (Yahoo chart-API .BK last-price), settrade_email_sync px chain screen-eod -> yahoo-bk -> statement-stale, my_portfolio/digest/chart fallback aihub(>26h) -> set_positions_live.json(<48h) tagged ·sync vs ·live'
+  - 'live-verified: yahoo_quote BANPU 12.10 / WIN 0.25 / BLISS None (suspended falls through); digest with WMA file hidden prints "TTB Wealth SET·sync — ฿156,967"'
+  - 'exec checkout ~/CascadeProjects/chaba synced via git-safe-pull.sh; next settrade-email-sync run Sat 06:49 exercises Yahoo path end-to-end'
+  - 'live WMA store probe (read-only eval_js): store exposes mmCore.accountData.accountEquityList len=2 — second equity account 2039791 (pay-2-days-later credit-cycle acct); orderStatus.* open-order lists; equityTradeReport/derivativesTradeReport blotters; ereport (SET e-reporting, contract notes)'
+  - 'OPS-3333 carded + queued for dispatch, then descoped task-1 (2039791 confirmed EMPTY by Tony, no trading plans) and dropped priority high->medium; remaining value = order counts + blotter fills + ereport docs'
+  - 'TG artifacts delivered: portfolio assessment msg_id 71, first allocation/NW chart msg_id 73 (sendPhoto via gold bot); card comms on portfolio-risk-overlay'
+  follow_up:
+  - 'OPS-3333 dispatch: orderStatus capture, equityTradeReport blotter feasibility, ereport document fetch — all medium priority, no missing positions at risk'
+  - 'validate CI check red on master = pre-existing SSOT prose-smell (carded KNB-3137), non-blocking'
+  next_action: kanban-dispatch claims OPS-3333 on next sweep; nothing awaiting Tony
+  kb_items:
+  - 'WMA React store is much richer than the portfolio grid — accountEquityList/accountDerivList/accountFundList expose ALL accounts under the login; probe store keys before assuming the visible page is the whole book'
+  - 'synthetic MouseEvent click does NOT switch the WMA account dropdown — needs real-pointer path or store action; verify account switch by re-reading accountInfo.accountNo, not the header text'
+  - 'degraded-mode chain pattern: broker feed -> daily sync book -> statement marks, each layer tagged (·live/·sync/stale) so consumers and readers know mark provenance'
+  - 'suspended/suspended-status tickers (BLISS NC,NP,SP) return no Yahoo quote — correct fallthrough to statement-stale, do not treat None as transport failure'
+  handoff: card OPS-3333 comms + this entry
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
