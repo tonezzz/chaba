@@ -2,23 +2,23 @@ id: netdata-alert-flood-host-pressure
 title: Netdata alert flood — investigate chronic CPU/load/swap pressure on idc02/idc03/tony-omen/con01
 column: backlog
 updated: 2026-12-25 19:50
-brief: 'Netdata Cloud email alerts (no-reply@netdata.cloud -> Gmail Archive/Monitoring/Netdata label) are firing
-  continuously: 974+ msgs by 2026-12-12, 2,745 total by 2026-12-25. Mail layer is solved (Gmail filter -> dedicated
-  label). The flood is a symptom: hosts are genuinely flapping. Sampled 400 newest alerts show repeated Warning/Critical
-  on System CPU utilization (85-97%), Load 1m >2x CPU count (up to 552%), sustained swap-in ''open-jev reclaim thrash''
-  on idc02/idc03, disk / 90.4% on idc02, audit-events loss on tony-dell. Investigate: which processes/jobs drive
-  the pressure (open-jev? litellm? ta'
+brief: 'Netdata Cloud email alerts (no-reply@netdata.cloud -> Gmail Archive/Monitoring/Netdata label)
+  are firing continuously: 974+ msgs by 2026-12-12, 2,745 total by 2026-12-25. Mail layer is solved (Gmail
+  filter -> dedicated label). The flood is a symptom: hosts are genuinely flapping. Sampled 400 newest
+  alerts show repeated Warning/Critical on System CPU utilization (85-97%), Load 1m >2x CPU count (up
+  to 552%), sustained swap-in ''open-jev reclaim thrash'' on idc02/idc03, disk / 90.4% on idc02, audit-events
+  loss on tony-dell. Investigate: which processes/jobs drive the pressure (open-jev? litellm? ta'
 priority: high
 tags:
 - ops
 - monitoring
 - netdata
 - host-pressure
-note: 'Found during mail-cleanup session 2026-12-12; carded 2026-12-25 after Tony confirmed. Related: OPS-2019 mail
-  cleanup, chaba-health jobs.'
+note: 'Found during mail-cleanup session 2026-12-12; carded 2026-12-25 after Tony confirmed. Related:
+  OPS-2019 mail cleanup, chaba-health jobs.'
 help: 'Data: Gmail label Archive/Monitoring/Netdata (query from:netdata.cloud). Hosts: idc02, idc03, tony-omen,
-  tony-dell, con01, mn01? Check current load via scripts/audit-hosts.py or direct ssh uptime/free/docker stats.
-  Netdata alarm config lives in Netdata Cloud UI.'
+  tony-dell, con01, mn01? Check current load via scripts/audit-hosts.py or direct ssh uptime/free/docker
+  stats. Netdata alarm config lives in Netdata Cloud UI.'
 ref: OPS-3369
 comms:
 - at: 2026-12-25 19:41
@@ -26,49 +26,64 @@ comms:
   text: auto-card from mail-cleanup session
 - at: 2026-12-25 19:41
   from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify
+    the references and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-25 19:41
   from: chaba
-  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
-    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 - at: 2026-12-25 19:41
   from: chaba
   text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
     via /card-set'
 - at: 2026-12-25 19:41
   from: chaba
-  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
-    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
-    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:`
+    is missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first
+    triage; card OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS
+    + ssot.kanban.yml runner_fleet)'
 - at: 2026-12-25 19:41
   from: chaba
-  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares cloud, newest)'
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares cloud,
+    newest)'
 - at: 2026-12-25 19:41
   from: chaba
-  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
-    shares cloud)'
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked''
+    (backlog/queued shares cloud)'
 - at: 2026-12-25 19:41
   from: chaba
-  text: 'possible duplicate/overlap: live card ''set-usd-pressure-strict-validation'' (backlog/idle shares pressure)'
+  text: 'possible duplicate/overlap: live card ''set-usd-pressure-strict-validation'' (backlog/idle shares
+    pressure)'
 - at: 2026-12-25 19:41
   from: chaba
   text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
     shares critical, reclaim, system)'
 - at: 2026-12-25 19:41
   from: chaba
-  text: 'possible duplicate/overlap: live card ''disk-auto-kk-mac-System-Volumes-Data'' (review/done shares critical,
-    system)'
+  text: 'possible duplicate/overlap: live card ''disk-auto-kk-mac-System-Volumes-Data'' (review/done shares
+    critical, system)'
 - at: 2026-12-25 19:41
   from: chaba
-  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares jev, layer)'
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares jev,
+    layer)'
 - at: 2026-12-25 19:41
   from: chaba
-  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares layer, total)'
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares layer,
+    total)'
 - at: 2026-12-25 19:45
   from: chaba
-  text: '[investigation 2026-12-25] Alert histogram (400 newest, ~Dec 11-25): hosts idc03=131 idc02=99 tony-omen=99
-    tony-dell=36 con01=22 mn01=8. Alarms: Load>2xCPU=85, CPU util=77, swap-in ''open-jev reclaim thrash''=45, swap
-    util=20; ~68 Warning->Critical escalations in 2 weeks. TODAY''s spike explained: coordinated kernel upgrade
-    6.8.0-155->163 via apt dist-upgrade rebooted idc02/idc03/tony-omen/tony-dell 19:19-19:32 (+07) — post-boot churn
-    (ollama model loads, quadlet healthchecks, render-board2, git) i'
+  text: '[investigation 2026-12-25] Alert histogram (400 newest, ~Dec 11-25): hosts idc03=131 idc02=99
+    tony-omen=99 tony-dell=36 con01=22 mn01=8. Alarms: Load>2xCPU=85, CPU util=77, swap-in ''open-jev
+    reclaim thrash''=45, swap util=20; ~68 Warning->Critical escalations in 2 weeks. TODAY''s spike explained:
+    coordinated kernel upgrade 6.8.0-155->163 via apt dist-upgrade rebooted idc02/idc03/tony-omen/tony-dell
+    19:19-19:32 (+07) — post-boot churn (ollama model loads, quadlet healthchecks, render-board2, git)
+    i'
+- at: 2026-12-26 01:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Investigate chronic CPU, load, and swap pressure on hosts idc02, idc03, tony-omen, and con01 as
+  highlighted by recent Netdata alerts and post-boot churn. Target repo: chaba. Constraints: adhere strictly
+  to facts in the card context including alert histograms, recent kernel upgrade churn, and swap-in reclaim
+  thrash without inventing paths or unsourced decisions. Done-condition: a written summary report in the
+  repo documenting the root cause of the pressure across the named hosts and identifying whether further
+  configuration or throttling is required.'

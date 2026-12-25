@@ -2,9 +2,9 @@ id: repurpose-sda-wd-750g-usb-as-storage-red-a046e7
 title: Repurpose sda (WD 750G USB) as storage + redundant backup
 column: backlog
 updated: 2026-12-25 14:44
-brief: 'Tony 2026-12-24: offload sda (WD7500BPVT 698G USB, NTFS EXT_OS 28G + EXT_DATA2 559G media archive) to gdrive,
-  then reuse the disk for storage + redundant backup. gdrive has 3.37TiB free; folder convention gdrive:Disk-Archive/<label>/
-  for this kind of disk (more disks to follow).'
+brief: 'Tony 2026-12-24: offload sda (WD7500BPVT 698G USB, NTFS EXT_OS 28G + EXT_DATA2 559G media archive)
+  to gdrive, then reuse the disk for storage + redundant backup. gdrive has 3.37TiB free; folder convention
+  gdrive:Disk-Archive/<label>/ for this kind of disk (more disks to follow).'
 priority: medium
 program: ops
 tags:
@@ -14,15 +14,15 @@ tags:
 - tony-dell
 - disks
 note: 'PHASE 1 RUNNING: systemd --user unit disk-offload-wd750g.service on tony-dell runs ~/.local/bin/disk-offload-wd750g.sh
-  -> rclone copy EXT_DATA2 then EXT_OS to gdrive:Disk-Archive/wd-750gb/. Log: ~/logs/disk-offload-wd750g.log. ~365-560G
-  at ~3.6MiB/s uplink, ETA ~1-1.5d. Copy-only; source untouched.
+  -> rclone copy EXT_DATA2 then EXT_OS to gdrive:Disk-Archive/wd-750gb/. Log: ~/logs/disk-offload-wd750g.log.
+  ~365-560G at ~3.6MiB/s uplink, ETA ~1-1.5d. Copy-only; source untouched.
 
   PHASE 2 (after offload): rclone check/size verify gdrive vs source.
 
-  PHASE 3 (Tony gate - destructive): wipe sda, new partition scheme (proposal: single ext4 ''archive'' or split
-  storage/backup), fsta...'
-help: 'status: systemctl --user status disk-offload-wd750g; tail ~/logs/disk-offload-wd750g.log; verify: rclone
-  check /run/media/tony/EXT_DATA2 gdrive:Disk-Archive/wd-750gb/EXT_DATA2'
+  PHASE 3 (Tony gate - destructive): wipe sda, new partition scheme (proposal: single ext4 ''archive''
+  or split storage/backup), fsta...'
+help: 'status: systemctl --user status disk-offload-wd750g; tail ~/logs/disk-offload-wd750g.log; verify:
+  rclone check /run/media/tony/EXT_DATA2 gdrive:Disk-Archive/wd-750gb/EXT_DATA2'
 ref: OPS-3210
 comms:
 - at: 2026-12-24 14:17
@@ -33,20 +33,28 @@ comms:
   text: 'note truncated at 500 chars (316 dropped) — long spec/done-conditions text belongs in spec:'
 - at: 2026-12-24 14:17
   from: chaba
-  text: 'schema: program ''ops'' is not in docs/ssot/ssot.programs.yml — register it there or fix the slug (unregistered
-    programs mint phantom sections on program-grouped surfaces)'
+  text: 'schema: program ''ops'' is not in docs/ssot/ssot.programs.yml — register it there or fix the
+    slug (unregistered programs mint phantom sections on program-grouped surfaces)'
 - at: 2026-12-24 14:17
   from: chaba
   text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
     shares convention)'
 - at: 2026-12-25 14:28
   from: chaba
-  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
-    untouched (doing means a live claim exists)'
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass
+    if still untouched (doing means a live claim exists)'
 - at: 2026-12-25 14:44
   from: chaba
-  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
-    — doing means a live claim exists'
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no
+    claim/runner/session — doing means a live claim exists'
+- at: 2026-12-26 01:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 action:
   sweep:
     stalled_claim: 2026-12-25 14:28
+spec: 'Goal: Repurpose sda (WD 750G USB) on tony-dell as storage plus redundant backup following the phased
+  plan (offload data to gdrive, verify, then destructive wipe and repartition). Host: tony-dell. Repo:
+  chaba. Constraints: Must respect the Phase 1 offload progress and wait for the Tony gate before performing
+  Phase 3 destructive operations. Done-condition: Phase 1 offload complete, Phase 2 rclone check/size
+  verification successful, and Phase 3 wipe/partition scheme applied on sda with fstab configured on tony-dell.'
