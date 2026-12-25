@@ -1,0 +1,119 @@
+id: rust-tooling-exploration-catalog
+title: Rust tooling exploration — catalog direction, candidates, next spikes
+column: backlog
+updated: 2026-12-25 08:49
+priority: low
+tags:
+- rust
+- tooling
+- exploration
+- benchmark
+spec: 'Direction card from BEN-3291 (rust-benchmark-suite, done 2026-12-25). Spike proved the pattern: dependency-free
+  Rust port of runner-drift-rearm.py verified byte-identical output at ~90x startup / ~10x RSS on small inputs,
+  ~3-4x on 102k-line throughput. Verdict: speed alone does not justify porting existing Python tools (low call frequency);
+  the real argument is dependency-immunity (382KB static binary, no python3/pyyaml on host).
+
+
+  ARTIFACT PRESERVED: devin-kb/docs/tools/rust-spike/ (drift_rearm.rs + audit-sample.txt + README with full results).
+
+
+  DIRECTION — three tiers:
+
+  1. NEW tools on fragile hosts (edge/phone/containers): prefer Rust single-binary from day one. No python dep =
+  one less drift class.
+
+  2. EXISTING hot paths only if CPU-bound: log-shipper/host-logs producers are the only candidates worth measuring
+  (check if regex/parse-bound vs MDDB-HTTP-bound first — I/O-bound means Rust gains ~nothing).
+
+  3. DO NOT port: runner-agent, dispatch_repos, board-api, mddb (already Go) — ROI negative.
+
+
+  GITHUB CANDIDATES (surveyed 2026-12-25):
+
+  - glidesh (alessiopcc/glidesh): agentless SSH infra automation in Rust, idempotent two-phase, KDL config — possible
+  Ansible-alternative benchmark; our Ansible loop works, watch-list only.
+
+  - Vector (vectordotdev/vector): Rust observability pipeline ~10x Logstash — candidate IF log-shipper becomes CPU-bound;
+  needs HTTP sink or bridge to MDDB (no native Vector sink).
+
+  - logsender / witness (tell-rs): tiny single-binary Rust log forwarders with OTLP/HTTP/ES senders — could ship
+  host logs to MDDB HTTP directly.
+
+  - uv (astral-sh): Rust Python pkg manager — ecosystem-level dependency immunity for hosts (replaces pip/pipx/venv
+  drift). Higher leverage than per-tool ports; evaluate as host-bootstrap component.
+
+  - Standard Rust CLI arsenal for runner/dev UX: starship, eza, bat, fd, sd, dust, procs, bottom, hyperfine, just,
+  watchexec, mise, topgrade, zellij — cheap wins, all single-binary, pin-able via existing manifest.
+
+  - pierre (gleicon/pierre): single-binary log indexer w/ Loki+ES intake, BM25+hybrid search — too young (1 star),
+  watch-list.
+
+
+  NEXT ACTIONS:
+
+  a) Land the spike in-repo for permanence: commit scripts/devin/rust-bench/drift_rearm.rs (from devin-kb/docs/tools/rust-spike/)
+  + add manifest entry class=catalog-only, delivery=manual, scope=bench. Needs served-checkout or dispatch commit
+  — dell checkout is readonly.
+
+  b) Measure log-shipper CPU profile on idc03 (perf top / py-spy equivalent) to decide if Vector/logsender bench
+  is warranted — cheap investigation, could run inline.
+
+  c) Evaluate uv as pip/pipx replacement in host bootstrap (install-devin-host.sh path) — separate card if pursued.
+
+
+  DONE WHEN: direction carded (this), spike in repo+manifest, log-shipper profile measured, go/no-go per tier-2
+  candidate recorded in comms.'
+ref: BEN-3293
+comms:
+- at: 2026-12-25 08:49
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares alone, benchmark,
+    evaluate, measured, perf)'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares alone, fragile,
+    land, low)'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares directly, mean,
+    negative, nothing)'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/idle shares inline,
+    install, manifest, tooling)'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares cheap,
+    decide, pkg)'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    output, ship)'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (backlog/idle
+    shares higher, measured)'
+- at: 2026-12-25 08:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bridge, input)'
+awaiting_action: true
