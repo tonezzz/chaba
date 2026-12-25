@@ -1,7 +1,7 @@
 id: rust-cards-dump-json-loader
 title: Rust cards-dump + JSON card loader for all board sweeps
 column: done
-updated: 2026-12-24 06:04
+updated: 2026-12-25 09:13
 brief: 'Every board sweep pays ~15s PyYAML tax parsing the same 1168 card files. Evidence (OPS-3139 expansion):
   Rust cards-dump produces a normalized JSON in 0.3s; Python json.load reads it in 0.2s vs 17.5s yaml.safe_load
   — ~50-80x per consumer, fleet-wide.'
@@ -122,6 +122,13 @@ comms:
   from: devin
   text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: CI Gate - master (c3f2a9f) [2026-12-23T06:33]
     — maps to KNB-3146'
+- at: 2026-12-25 09:13
+  from: devin
+  text: 'phase 2 done (master 14c3d0d7c6e): board-invariants-rs + ref-dup-audit-rs wired into fleet tooling. board-invariants-rs
+    ported the OPS-3150 A1/A2 ansible-disposition classes (inventory-aware INFRA_RE, action.script/container scan)
+    + --repo/--card-dir/--json; verified BYTE-IDENTICAL to board-invariants.py on live board (24 findings; ~37s
+    -> ~3s). ref-dup-audit-rs --json at full Python-schema parity (167 dup groups identical). Python shims fail
+    open to YAML; killswitches BOARD_INVARIANTS_SCAN=0 / '
 spec_verified: '2026-12-23'
 action:
   status: done
