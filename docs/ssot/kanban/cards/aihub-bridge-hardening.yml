@@ -1,0 +1,47 @@
+id: aihub-bridge-hardening
+title: AI Hub bridge hardening — queue TTL, auth token, poll latency, tab_match adoption
+column: backlog
+updated: 2026-12-25 09:44
+brief: 'Follow-ups from the 2026-12-25 SETtrade tab-spam incident. The command channel works but has gaps: (1) commands.json
+  grows unboundedly if the extension is dead — add TTL/eviction in page-dump-bridge.mjs; (2) no auth — any local
+  process can enqueue eval_js into allowlisted pages, add a shared token in config.json; (3) extension polls commands
+  on a ~60s chrome.alarms tick — every command waits up to a minute, evaluate shorter period or a wake path; (4)
+  tab_match fallback is opt-in — audit other jobs that drive redirect-prone pages and pass it (or make substring
+  fallback default with an exact-mat'
+priority: low
+tags:
+- aihub
+- bridge
+spec: See brief. Small, independent items — can be one dispatch or split.
+ref: OPS-3319
+comms:
+- at: 2026-12-25 09:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 09:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares aihub,
+    bridge, dump, extension, hub, settrade)'
+- at: 2026-12-25 09:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares wait)'
+- at: 2026-12-25 09:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares minute)'
+- at: 2026-12-25 09:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''guacamole-browser-remote-desktop-pilot'' (backlog/idle shares ups)'
+- at: 2026-12-25 09:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-stats-ttl-live-canonical-drift'' (backlog/idle shares
+    ttl)'
+- at: 2026-12-25 09:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares ttl)'
+- at: 2026-12-25 09:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (backlog/idle
+    shares shorter)'
+- at: 2026-12-25 09:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares ups)'
