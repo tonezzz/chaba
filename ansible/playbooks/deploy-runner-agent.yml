@@ -111,7 +111,9 @@
       ignore_errors: true
 
 - name: Converge runner-agent on always-on hosts
-  hosts: all:!macos:!disabled:!portable
+  # phones excluded: chaba-phone is unfrozen-only (Termux, no systemd) —
+  # same intermittent class as portable; runner-agent cannot run there.
+  hosts: all:!macos:!disabled:!portable:!phones
   gather_facts: true
   become: false
 

@@ -18,7 +18,7 @@
 # Artifacts: reports/ansible-benchmark/stale-checkouts/<inventory_host>.yml
 
 - name: Probe chaba exec checkouts for stale/dirty/diverged state
-  hosts: all:!disabled:!macos
+  hosts: all:!disabled:!macos:!phones
   gather_facts: false
   become: false
   strategy: free
@@ -107,7 +107,7 @@
           }}
 
 - name: Render stale-checkout report and optionally notify board-api
-  hosts: all:!disabled:!macos
+  hosts: all:!disabled:!macos:!phones
   gather_facts: false
   become: false
   vars:
