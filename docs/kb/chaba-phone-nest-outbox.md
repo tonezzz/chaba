@@ -67,6 +67,55 @@ On MagicOS/Android 15, from idc03 `~/platform-tools/adb`:
      queued items flush in order; `kill %1` mid-queue → restart →
      nothing lost (spool replays, idempotency keys dedupe).
 
+## App-side (chaba-phone APK) verify recipe (learned 2026-12-25 — attempt 5)
+
+The same spool/flush semantics live in the app's
+`dev.chaba.phone.agent.Outbox` (filesDir/outbox.jsonl, JSONL, same
+kinds/idem keys). Verify build: cherry-pick outbox commit onto current
+main — vc100 `0.9.100+0e8492d` on tony-omen worktree
+`~/chaba-phone-outbox-v98`, branch `verify/20261225-outbox-on-v98`
+(LOCAL ONLY — reproduce: `git worktree add` at main tip +
+`git cherry-pick 2495a27` + convert any NEW direct `post("/comment")`
+calls the cherry-pick orphaned — main's music-cmd verb needed
+`Outbox.enqueue(KIND_PHONE_CMD_RESULT, PATH_COMMENT)`; build with
+`JAVA_HOME=~/jdk-17.0.21.1+2 ./gradlew :app:assembleDebug` — system
+JDK 25 breaks Gradle 8.9).
+
+- Observe the spool without root: `adb shell run-as
+  dev.chaba.phone.debug cat files/outbox.jsonl` (debug build).
+- Beats are 5-min cadence and job-heartbeat COALESCES per path — a
+  long outage yields ONE queued beat, not many. Multi-kind ordering
+  proof needs spool injection while the app is STOPPED:
+  `am force-stop` then append Item lines
+  `{id,kind,path,payload,created_at,attempts,last_error}` via
+  `run-as ... sh -c 'cat >> files/outbox.jsonl'`, relaunch → init
+  restores → ordered flush. Injecting while RUNNING gets clobbered
+  by the next rewriteFile (no _sync adoption on the Android side).
+- App-side phone-cmd-result/location-ping are TAKEOVER-GATED
+  (PhoneCmdAgent only polls/execs when Termux :8000+:8022 both refuse)
+  — while nest-agent lives, only job-heartbeat queues autonomously.
+
+### Radio-cut caveats (MagicOS, learned the hard way 2026-12-25)
+
+- `cmd connectivity airplane-mode enable` set airplane_mode_on=1 but
+  WiFi STAYED UP (cellular off only) — NOT a reliable outage on this
+  device state. Verify `dumpsys wifi | grep "Wi-Fi is"` after enabling.
+- `svc wifi disable; svc data disable` from adb shell IS a real cut
+  (no rmnet iface exists; data_state=disconnected) — but connectivity
+  self-restored in ~1-3min BEFORE the armed `svc ... enable` fired
+  (mechanism unknown — possibly OS wifi auto-recovery). For a longer
+  window use `termux-wifi-enable false` + scheduled
+  `termux-wifi-enable true` on-device (proven 170s+ by attempt-4).
+- adb dies with the radios — ALWAYS arm a setsid self-restore script
+  at /data/local/tmp BEFORE cutting (`sleep N; svc wifi enable; svc
+  data enable`). Wireless debugging does NOT survive the flap: adbd
+  reverted to USB-only and the TLS port never came back — recovery
+  needs the physical Settings toggle again.
+- `am force-stop` puts the app in FLAG_STOPPED — WorkManager
+  keepalive will NOT resurrect it (stopped apps don't run jobs).
+  Only `am start`/install (adb shell) or a human tap revives it.
+  Plan kill-tests so the app can be relaunched in the same window.
+
 ## Caveats
 
 - Integration points used (live file read 2026-12-24): `from
