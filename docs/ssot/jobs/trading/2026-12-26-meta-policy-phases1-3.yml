@@ -1,0 +1,82 @@
+title: Meta-policy chess layer — phases 1-3 (frozen regime map, switching rules, portfolio sim + oracle bound)
+subtitle: OPS-2712 remainder — regime classifier registered, 5 switching rules scored in-sample, oracle bound emitted
+icon: flask
+
+card: trading-meta-policy-chess-layer-spec-gap
+date: 2026-12-26
+parent_card: trading-meta-policy-chess-layer
+report:
+  status: partial
+  completed_at: "2026-12-26"
+  dispatch: dispatch/20261226-025331-remainder-of-trading-meta-poli
+  summary: |
+    Phases 1-3 of the meta-policy card delivered on top of the
+    Phase-0 sleeve tapes (sleeve-tapes/):
+
+    PHASE 1 — frozen regime map. experiments/trading-strategy-eval/
+    regime_map.py emits ONE monthly label series
+    (risk-on/risk-off/chop/crisis) from existing features only:
+    SET month-end momentum (mom1/3/6/12, the regime6m convention),
+    63d annualized vol, 252d drawdown, and DFA Hurst h126/h252
+    (hurst.py, calibrated dfa estimator). Frozen decision tree
+    (meta-regime-map-v1): crisis on fast-crash legs or deep-DD+weak
+    tape; risk-off on mom6<=0; risk-on needs mom6>0 & mom12>0 &
+    h252>=0.50 & vol63<0.35; else chop. Thresholds set from regime
+    semantics + feature-tail inspection, NOT tuned on outcomes.
+    Artifacts: meta-policy/regime-map-v1-{monthly,daily}.csv +
+    .json/.md (264 month-ends 2005->2026: chop=93 risk-off=93
+    risk-on=60 crisis=18; 3/6 stress episodes fully cover expected
+    labels). Registered in strategy-registry.json as a bet.
+
+    PHASE 2 — five switching rules pre-registered in
+    strategy-registry.json (wave=meta-policy) BEFORE their scores
+    were read: meta-regime-gate-flat (a), meta-regime-gate-gold (b),
+    meta-dual-momentum (c, equity-vs-gold-vs-cash trailing-12m),
+    meta-vol-target (d, 12% ann target / 21d realized vol, cap 1.0),
+    meta-dd-breaker (e, -15% trip / -5% re-entry, daily). Trials
+    counter 1954 -> 1960 (+6 incl. the classifier).
+
+    PHASE 3 — portfolio sim + oracle bound.
+    experiments/trading-strategy-eval/meta_policy_sim.py combines
+    the six sleeve tapes into one NAV per policy on the SET trading
+    calendar (other sleeves ffilled, mark-only), monthly decision
+    grid (breaker daily), switching costs = cost_model_v2 per-name
+    net delta on equity arms + 15bp/side flat on gold/MAI + 5bp
+    sleeve-switch fee. Oracle = hindsight best arm per month
+    (perfect-play ceiling). Results 2007-01->2026-12:
+      always-sector-mom12  nav 7.38  CAGR 10.53%  Sharpe 0.772
+      meta-dual-momentum   nav 8.54  CAGR 11.34%  Sharpe 0.689  <- best rule CAGR
+      meta-vol-target      nav 4.66  CAGR  8.02%  Sharpe 0.792  <- best rule Sharpe
+      meta-regime-gate-gold nav 2.21 CAGR  4.05%
+      meta-dd-breaker      nav 2.86  CAGR  5.40%
+      meta-regime-gate-flat nav 1.07 CAGR  0.35%  (reject-leaning)
+      oracle               nav 15502 CAGR 62.12%  (ceiling, not a candidate)
+    Honest read: NO registered rule beats the always-hold incumbent
+    on Sharpe; dual-momentum adds ~116pp return at worse Sharpe/
+    maxDD. Oracle headroom vs best rule ~51pp CAGR — large but
+    unreachable causally; the gap IS the research question.
+    Per-policy tapes carry the regime column; stress_replay.py
+    oracle-bound emitted meta-policy-oracle-stress-2026-12-26.json
+    (contract PASS, 0 violations) — regime_flips 0-7 per episode,
+    no whipsaw; gate-flat and dd-breaker sit flat (net 0) through
+    every stress window.
+
+    EXPANSION (partial): survivor-correlation refreshed on the common
+    basis (monthly corr sector-mom12/LS 0.46, vs MAI ~0.19, vs gold
+    ~-0.04 — modest, switching headroom plausible); stress puzzles
+    done via the oracle-bound artifact; sector-mom12-ls already in
+    the oracle arm set. NOT done: CAND-1 breadth tilt (own card
+    trading-cand1-breadth-tilt-card), MAI proxy sleeve
+    (mai-ord100-flat forward ledger on tony-dell), cadence layering
+    (monthly grid only), additional sleeves.
+
+    PHASE 4 — paper promotion: NOT triggered. No causal rule beat
+    the incumbent on risk-adjusted in-sample metrics, so there is no
+    winner to promote; forward-OOS calendar time remains the binding
+    constraint regardless (program-ledger-2026-12-18). If a later
+    variant wins, the forward-ledger mechanism is the set-sector-
+    paper monthly job pattern.
+
+    Cost panel: data/cost-model-v2/cost_panel.pkl rebuilt in-worktree
+    (gitignored) via cost_model_v2.py — 290 syms, liquid-cohort median
+    15bps/side as calibrated.

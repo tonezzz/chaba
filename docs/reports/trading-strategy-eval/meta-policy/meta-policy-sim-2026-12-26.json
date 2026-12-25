@@ -1,0 +1,193 @@
+{
+ "schema_version": "meta-policy-sim/v1",
+ "card": "trading-meta-policy-chess-layer",
+ "generated_at": "2026-12-25T20:06:05+00:00",
+ "window": [
+  "2007-01-03",
+  "2026-12-23"
+ ],
+ "config": {
+  "sleeve_switch_bps": 5.0,
+  "non_equity_side_bps": 15.0,
+  "dual_mom_lookback_months": 12,
+  "vol_target_ann": 0.12,
+  "vol_window_days": 21,
+  "vol_cap": 1.0,
+  "breaker_trip_dd": -0.15,
+  "breaker_reenter_dd": -0.05,
+  "calendar": "sector-mom12 tape dates (SET trading days), other sleeves ffilled (mark-only)"
+ },
+ "policies": {
+  "always-sector-mom12": {
+   "nav_final": 7.3792,
+   "total_ret_pct": 637.92,
+   "cagr_pct": 10.53,
+   "sharpe_daily": 0.772,
+   "maxdd_pct": -33.72,
+   "total_cost_bps": 5.0,
+   "total_turnover_bps": 10000.0,
+   "regime_flips": 81,
+   "n_switches": 1
+  },
+  "always-gold-thb-bh": {
+   "nav_final": 5.5507,
+   "total_ret_pct": 455.07,
+   "cagr_pct": 8.96,
+   "sharpe_daily": 0.557,
+   "maxdd_pct": -34.07,
+   "total_cost_bps": 20.0,
+   "total_turnover_bps": 10000.0,
+   "regime_flips": 81,
+   "n_switches": 1
+  },
+  "ew3-sector-gold-cash": {
+   "nav_final": 3.9068,
+   "total_ret_pct": 290.68,
+   "cagr_pct": 7.06,
+   "sharpe_daily": 0.898,
+   "maxdd_pct": -13.16,
+   "total_cost_bps": 10.0,
+   "total_turnover_bps": 6666.7,
+   "regime_flips": 81,
+   "n_switches": 1
+  },
+  "meta-regime-gate-flat": {
+   "nav_final": 1.072,
+   "total_ret_pct": 7.2,
+   "cagr_pct": 0.35,
+   "sharpe_daily": 0.085,
+   "maxdd_pct": -26.3,
+   "total_cost_bps": 875.3,
+   "total_turnover_bps": 440000.0,
+   "regime_flips": 81,
+   "n_switches": 44
+  },
+  "meta-regime-gate-gold": {
+   "nav_final": 2.2087,
+   "total_ret_pct": 120.87,
+   "cagr_pct": 4.05,
+   "sharpe_daily": 0.362,
+   "maxdd_pct": -27.89,
+   "total_cost_bps": 2589.5,
+   "total_turnover_bps": 1620000.0,
+   "regime_flips": 81,
+   "n_switches": 148
+  },
+  "meta-dual-momentum": {
+   "nav_final": 8.5386,
+   "total_ret_pct": 753.86,
+   "cagr_pct": 11.34,
+   "sharpe_daily": 0.689,
+   "maxdd_pct": -39.51,
+   "total_cost_bps": 209.0,
+   "total_turnover_bps": 330000.0,
+   "regime_flips": 81,
+   "n_switches": 24
+  },
+  "meta-vol-target": {
+   "nav_final": 4.6642,
+   "total_ret_pct": 366.42,
+   "cagr_pct": 8.02,
+   "sharpe_daily": 0.792,
+   "maxdd_pct": -30.02,
+   "total_cost_bps": 416.8,
+   "total_turnover_bps": 279786.7,
+   "regime_flips": 81,
+   "n_switches": 140
+  },
+  "meta-dd-breaker": {
+   "nav_final": 2.8593,
+   "total_ret_pct": 185.93,
+   "cagr_pct": 5.4,
+   "sharpe_daily": 0.518,
+   "maxdd_pct": -36.38,
+   "total_cost_bps": 155.9,
+   "total_turnover_bps": 140000.0,
+   "regime_flips": 81,
+   "n_switches": 14
+  },
+  "oracle": {
+   "nav_final": 15502.1019,
+   "total_ret_pct": 1550110.19,
+   "cagr_pct": 62.12,
+   "sharpe_daily": 3.084,
+   "maxdd_pct": -11.39,
+   "total_cost_bps": 448.7,
+   "total_turnover_bps": 2270000.0,
+   "regime_flips": 81,
+   "n_switches": 144
+  }
+ },
+ "verdict": {
+  "best_rule_by_sharpe": "meta-vol-target",
+  "best_rule_by_cagr": "meta-dual-momentum",
+  "incumbent_always_sector_mom12": {
+   "sharpe_daily": 0.772,
+   "cagr_pct": 10.53,
+   "maxdd_pct": -33.72
+  },
+  "oracle": {
+   "cagr_pct": 62.12,
+   "sharpe_daily": 3.084
+  },
+  "headroom_cagr_pp_vs_best_rule": 50.78,
+  "note": "in-sample read only \u2014 no registered rule beats the always-sector-mom12 incumbent on Sharpe; meta-dual-momentum leads rules on CAGR. Phase-4 promotion gate is forward-OOS calendar time, not this sim."
+ },
+ "survivor_correlation_monthly": {
+  "window_month_ends": [
+   "2015-08-31",
+   "2026-12-23"
+  ],
+  "n_months": 54,
+  "corr": {
+   "sector-mom12": {
+    "sector-mom12": 1.0,
+    "sector-mom12-ls": 0.464,
+    "vi-quality-value": 0.415,
+    "mai-dual-mom": 0.19,
+    "mai-dual-mom-sma200": 0.214,
+    "gold-thb-bh": -0.037
+   },
+   "sector-mom12-ls": {
+    "sector-mom12": 0.464,
+    "sector-mom12-ls": 1.0,
+    "vi-quality-value": -0.239,
+    "mai-dual-mom": -0.169,
+    "mai-dual-mom-sma200": -0.156,
+    "gold-thb-bh": -0.085
+   },
+   "vi-quality-value": {
+    "sector-mom12": 0.415,
+    "sector-mom12-ls": -0.239,
+    "vi-quality-value": 1.0,
+    "mai-dual-mom": -0.101,
+    "mai-dual-mom-sma200": null,
+    "gold-thb-bh": 0.079
+   },
+   "mai-dual-mom": {
+    "sector-mom12": 0.19,
+    "sector-mom12-ls": -0.169,
+    "vi-quality-value": -0.101,
+    "mai-dual-mom": 1.0,
+    "mai-dual-mom-sma200": 0.976,
+    "gold-thb-bh": -0.132
+   },
+   "mai-dual-mom-sma200": {
+    "sector-mom12": 0.214,
+    "sector-mom12-ls": -0.156,
+    "vi-quality-value": null,
+    "mai-dual-mom": 0.976,
+    "mai-dual-mom-sma200": 1.0,
+    "gold-thb-bh": -0.097
+   },
+   "gold-thb-bh": {
+    "sector-mom12": -0.037,
+    "sector-mom12-ls": -0.085,
+    "vi-quality-value": 0.079,
+    "mai-dual-mom": -0.132,
+    "mai-dual-mom-sma200": -0.097,
+    "gold-thb-bh": 1.0
+   }
+  }
+ }
+}
