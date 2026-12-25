@@ -1,0 +1,75 @@
+id: trading-research-repo-create
+title: Create dedicated trading/research repository and assign host (owner directive 2026-12-22)
+column: backlog
+updated: 2026-12-26 04:49
+brief: 'Tony answered twice on lyapunov-follow-up-volatility-preserving-5245b1: create a new dedicated trading/research
+  repository in the infrastructure and assign cards to it on an appropriate host. The surrogate-null work (OPS-2629)
+  was implemented in chaba experiments/gold-thb-usd-causality/research/ because no such repo exists and dispatch
+  cannot create infra. Spec: pick host (idc02 was suggested), create bare repo + exec checkout, register in dispatch
+  repo map / ssot.jobs.yml if jobs will run there, seed with experiments/trading-strategy-eval + gold-thb-usd-causality
+  research scripts or document '
+priority: low
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- infra
+spec: 'Goal: stand up the dedicated trading/research repo Tony asked for. Host: choose appropriate (idc02 suggested
+  in parent card). Steps: (1) create bare git repo on chosen host (e.g. ~/CascadeProjects/trading-research or per
+  host convention), (2) create exec checkout + install-hooks role stamp, (3) register repo in dispatch_repos.py
+  / ssot repo map so cards can target it, (4) write README + pointer from chaba experiments/. Done-condition: a
+  dispatch card with repo=trading-research can clone/work/push on the assigned host; README documents layout and
+  relationship to chaba experiments/.'
+ref: SYS-3441
+comms:
+- at: 2026-12-26 04:49
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (doing/running
+    shares 5245b1, lyapunov, null, preserving, surrogate, thb)'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, git, parent)'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    checkout, git)'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (doing/idle shares asked, document,
+    exist)'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares checkout,
+    experiment, stand)'
+- at: 2026-12-26 04:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-forward-shadow-install'' (backlog/idle shares
+    experiment, infrastructure, install)'
+awaiting_action: true
