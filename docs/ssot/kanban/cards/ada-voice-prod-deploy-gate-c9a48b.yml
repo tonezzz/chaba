@@ -1,0 +1,126 @@
+id: ada-voice-prod-deploy-gate-c9a48b
+title: ada-voice prod deploy gate — notify-durability remainder (preflight carrier)
+column: backlog
+updated: 2026-12-25 11:22
+priority: medium
+tags:
+- deploy
+- ada-voice
+- ops
+spec: 'VERIFICATION-ONLY dispatch — this card exists to carry the deploy: {target: ada-voice-prod} gate (OPS-1116).
+  When it reaches review/done, deploy-preflight raises request deploy-ada-voice-prod-deploy-gate-c9a48b (approve/hold/abort);
+  on approve it runs the canonical ada-voice deploy script on idc03 itself (ff-merge origin/main, mass-delete/tool-lint/pytest
+  gates, /ws drain ADA_DRAIN_S=45, restart all 7 units, /api/health verify).
+
+
+  Your job is state verification, NOT deployment:
+
+  1. ssh idc03 ''cd ~/CascadeProjects/ada-voice && git log --oneline -1 && git status --short'' — record checkout
+  HEAD (expected c92da94 or later; origin/main was 95204b1 at filing).
+
+  2. git merge-base --is-ancestor acfcf6a origin/main && git merge-base --is-ancestor c92da94 origin/main — confirm
+  notify-durability L1-L4 + prime fix are merged.
+
+  3. Gates: python3 scripts/tool-lint.py (fast, always); .venv pytest ONLY if origin/main code changed since 95204b1
+  (last green: 2241p/8s/33sub on 95204b1 via /home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests/
+  -x -q).
+
+  4. ssh idc03: for u in ada-ha-tony ada-ai-kraut ada-tg-relay-kk ada-tg-relay-mn ada-kk ada-line-relay ada-tg-relay;
+  do systemctl --user show $u -p ActiveEnterTimestamp --value; done — if ALL are newer than 2026-12-25 10:23 the
+  deploy already ran; say so prominently (the gate request can then be held/aborted).
+
+  5. curl http://127.0.0.1:8002/api/health on idc03 — record active_sessions (the deploy script drains sessions
+  itself; just note it).
+
+
+  HARD RULES: do NOT run the canonical deploy script or any deploy-* script (dispatch-guard blocks it by design
+  — promotion needs the operator gate); do NOT systemctl restart/stop any prod unit; do NOT push. Deploy execution
+  belongs to deploy-preflight after Tony approves — your outcome doc + spec_coverage is the whole deliverable. Work
+  only inside your dispatch worktree; commit outcome doc there (no push — merge-sweep owns landing).'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  queued_at: 1798172528
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+deploy:
+  target: ada-voice-prod
+  note: 'Carries the deploy: gate for origin/main -> idc03 prod. Content: notify-durability L1-L4 acfcf6a + prime
+    silent-context c92da94 + docs to 95204b1. Remainder of spec-gap card ada-voice-notify-durability-across-gemin-c9a48b-spec-gap;
+    operator reserved the deploy twice (07:36, 10:42) but it has not exe'
+comms:
+- at: 2026-12-25 11:22
+  from: chaba
+  text: classified as free_lane (jevos conf 0.88)
+- at: 2026-12-25 11:22
+  from: chaba
+  text: lane_envelope not staged (foreign-repo) — fell back to executor=devin
+- at: 2026-12-25 11:22
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 11:22
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a-spec-gap-7b565a''
+    (backlog/queued shares c9a48b, durability, notify)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a48b'' (review/done
+    shares c9a48b, durability, notify)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a48b-spec-gap'' (doing/running
+    shares c9a48b, durability, notify)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-persona-split-leftovers'' (backlog/idle shares 8002, relay)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-fleet-python-tooling-standard'' (backlog/idle shares python,
+    venv)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares deployment, http,
+    reach)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares head, line, value)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-25 11:22
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-25, ansible=na: verification-only dispatch — deploy execution is owned
+    by deploy-preflight a by devin: stamp verified infra refs + ansible disposition at create'
+ref: OPS-3326
+awaiting_action: true
+spec_verified: '2026-12-25'
+ansible: 'na: verification-only dispatch — deploy execution is owned by deploy-preflight after Tony approves; no
+  ansible surface'
