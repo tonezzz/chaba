@@ -1,0 +1,112 @@
+id: ada-voice-land-zombie-session-reaper-deploy
+title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
+column: backlog
+updated: 2026-12-25 19:51
+priority: medium
+spec_verified: '2026-12-25'
+ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
+  approves (OPS-1116), no host/service config by the dispatch'
+tags:
+- ada-voice
+- deploy
+- ops
+- reliability
+spec: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane).
+
+
+  Context: card ada-voice-zombie-session-reaper-kill-ws-f21998 implemented the /ws idle-session reaper in ada-voice
+  — pwa_server.py _session_idle_reaper + _idle_reap_blocker + ADA_SESSION_IDLE_REAP_S (default 900, 0 disables),
+  realtime_provider.py _notify_queued_at, .env.example docs, 16 tests in tests/test_session_idle_reaper.py, job
+  trail docs/ssot/jobs/ada/2026-12-25-zombie-session-reaper.yml. The work is commit 051c228 on branch dispatch/20261225-193316-problem-half-dead-ws-sessions-,
+  stranded LOCAL-ONLY in con01''s ada-voice clone (con01 has no ada-voice push creds; dispatch-guard blocks session
+  pushes — same shape as the speaker-gate strand earlier today).
+
+
+  Delivery material, in order of preference:
+
+  1. PRIMARY: git am the attached patch — docs/ssot/kanban/attachments/ada-voice-zombie-session-reaper-kill-ws-f21998/reaper-051c228.patch.txt
+  (git format-patch of 051c228, parent = origin/main 6bddca1). It lands on chaba master via board-api attach; read
+  it from your chaba exec checkout (git -C ~/CascadeProjects/chaba fetch origin master && git -C ~/CascadeProjects/chaba
+  show origin/master:docs/ssot/kanban/attachments/ada-voice-zombie-session-reaper-kill-ws-f21998/reaper-051c228.patch.txt
+  > /tmp/reaper.patch) — if your chaba clone is stale, ssh idc03 cat ~/CascadeProjects/chaba-tony-dell/docs/ssot/kanban/attachments/ada-voice-zombie-session-reaper-kill-ws-f21998/reaper-051c228.patch.txt
+  works too.
+
+  2. FALLBACK: fetch the original branch — git -c core.sshCommand=ssh fetch con01:/home/tony/CascadeProjects/ada-voice
+  refs/heads/dispatch/20261225-193316-problem-half-dead-ws-sessions- then cherry-pick 051c228 (only if ssh con01
+  reaches from your host).
+
+
+  Your job:
+
+  1. In your ada-voice dispatch worktree (cut from origin/main): apply via `git am --3way /tmp/reaper.patch` (or
+  the fallback fetch+cherry-pick). If origin/main moved past 6bddca1 and the patch needs fuzz, sanity-check the
+  result: python3 -c "import ast; ast.parse(open(''pwa_server.py'').read())".
+
+  2. Verify scope: `git show --stat HEAD` lists pwa_server.py, backend/realtime_provider.py, .env.example, tests/test_session_idle_reaper.py,
+  docs/ssot/jobs/ada/2026-12-25-zombie-session-reaper.yml — nothing else.
+
+  3. Gates: `python3 scripts/tool-lint.py`; `.venv/bin/python -m pytest tests/test_session_idle_reaper.py -q` (expect
+  16 pass). Do NOT chase unrelated suite flakes — the full suite already ran on con01; note any failure honestly
+  in the outcome.
+
+  4. Write your dispatch outcome doc inside the ada-voice worktree per dispatch protocol (repo=ada-voice dispatches
+  carry the outcome doc on the session branch — it merges to ada-voice main). spec_coverage: patch-apply=done, gates=done,
+  deploy=not-done (the deploy: gate on THIS card fires at review — deploy-preflight owns it).
+
+
+  HARD RULES: do NOT run deploy-ada.sh or any deploy-* script (dispatch-guard blocks it by design — promotion needs
+  the operator gate); do NOT git push (close-out pushes your session branch — that IS the delivery); do NOT systemctl/restart
+  anything on idc03; do NOT edit other cards'' YAML. Work only inside your dispatch worktree.
+
+
+  Done-when: your session branch carries the reaper commit on top of origin/main; merge-sweep lands it on ada-voice
+  main; deploy-preflight raises the ada-voice-prod approve request when this card hits review.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+deploy:
+  target: ada-voice-prod
+  note: 'Carries the deploy: gate for the zombie-session-reaper landing (card ada-voice-zombie-session-reaper-kill-ws-f21998
+    remainder). On approve deploy-preflight runs ~/.local/bin/deploy-ada.sh on idc03: ff-merge origin/main (reaper
+    commit), mass-delete/tool-lint/pytest gates, /ws drain ADA_DRAIN_S=45, re'
+ref: OPS-3372
+comms:
+- at: 2026-12-25 19:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-zombie-session-reaper-kill-ws-f21998'' (doing/running
+    shares f21998, kill, reaper, reliability, zombie)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares env, fetch, import, scope, worktree, write)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares head, list, master,
+    unrelated)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-publish-main-guard'' (backlog/idle shares branch, fetch,
+    guard, head, main, origin)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares checkout, edit,
+    order, today, write, yaml)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares apply, else, list,
+    ran)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, fetch, format,
+    trail)'
