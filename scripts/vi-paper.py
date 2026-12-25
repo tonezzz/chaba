@@ -123,8 +123,9 @@ WORKERS = 6
 # an evidence-based promotion, not a guess.
 #   scorer  : vi-score.py scorer version feeding score/gate/IV
 #   sector_cap : max names per sector (None = uncapped); sectors come
-#             from a cached Yahoo quoteType fetch (sector is static
-#             enough for a ~1y TTL)
+#             from a cached Yahoo assetProfile fetch (sector is static
+#             enough for a ~1y TTL; quoteType stopped carrying
+#             sector/industry ~2026-12)
 SHADOW_VARIANTS = [
     {"id": "scorer-v2", "scorer": "v2", "sector_cap": None,
      "desc": "scorer v2 — cyclical penalty + moat fix + mid-cycle "
@@ -1200,7 +1201,7 @@ def cmd_selector(ledger: dict, arg: str | None) -> int:
 
 
 def fetch_sectors(viscore, syms: list[str], refresh: bool) -> dict:
-    """sym -> Yahoo quoteType sector, cached ~1y in data/vi-paper/
+    """sym -> Yahoo assetProfile sector, cached ~1y in data/vi-paper/
     sectors.json (sector is static; only fetched for sector-cap
     variants)."""
     cache = DATA_DIR / "sectors.json"
@@ -1218,24 +1219,31 @@ def fetch_sectors(viscore, syms: list[str], refresh: bool) -> dict:
             > SECTOR_TTL_DAYS
     except ValueError:
         pass
+    if fmap and all(v is None for v in fmap.values()):
+        # quoteType-era cache: Yahoo dropped sector/industry from
+        # quoteType (~2026-12) so the whole map is null — that's a dead
+        # cache, not "no data"; force a refetch under assetProfile.
+        stale = True
     if stale:
         fmap = {}
     y = viscore.Yahoo(refresh=False)
     missing = [s for s in syms if s not in fmap]
     for i, sym in enumerate(missing):
         sector = None
-        for host in ("query2", "query1"):
+        # query1 first: query2 401s on assetProfile (verified 2026-12-26);
+        # the loop still falls back if query1 fails.
+        for host in ("query1", "query2"):
             url = (f"https://{host}.finance.yahoo.com/v10/finance/"
                    f"quoteSummary/" + urllib.parse.quote(sym, safe="")
-                   + f"?modules=quoteType&crumb={y.crumb}")
+                   + f"?modules=assetProfile&crumb={y.crumb}")
             try:
                 d = y._get(url)
             except RuntimeError:
                 continue
             res = ((d.get("quoteSummary") or {}).get("result")
                    or [None])[0]
-            qt = (res or {}).get("quoteType") or {}
-            sector = qt.get("sector") or qt.get("industry")
+            ap = (res or {}).get("assetProfile") or {}
+            sector = ap.get("sector") or ap.get("industry")
             break
         fmap[sym] = sector
         time.sleep(viscore.REQUEST_SLEEP)
