@@ -1,0 +1,63 @@
+id: tfex-options-chain-collect
+title: TFEX SET50 options chain collector — daily snapshot + per-series history (extends fetch_tfex_s50.py)
+column: backlog
+updated: 2026-12-25 19:41
+brief: 'Follow-up to OPS-3357 (feasibility probe, done): the TFEX public API serves the full SET50 options chain
+  + per-series OHLCV free. Build the daily collector so vol-premium/VRP evals accumulate real history — every day
+  not collected is a day the ~2y rolling retention window loses forever.'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- options
+- data-collection
+spec: "Extend experiments/chirp-market-pilot/fetch_tfex_s50.py pattern (session cookies + x-client-uuid already
+  proven) into a daily job under experiments/trading-strategy-eval/ (or a tfex/ subdir — match repo layout).\n\nDAILY
+  JOB (after ~18:30 ICT close, persistent=true):\n1. GET /api/set/tfex/marketlist/TXI_O/options-trading -> save
+  raw JSON snapshot (full chain: all months/strikes/C/P, vol, OI, ATM, Greeks/IV if present in payload).\n2. GET
+  /api/set/tfex/series-search/active-series (instrument-type=options, underlying SET50) -> enumerate active S50
+  series symbols.\n3. For each active series: GET /api/set/tfex/series/{SYM}/historical-trading?fromDate=<last-collect>&toDate=today
+  -> append new rows.\n   - On first run, backfill each series to its listing (API floor ~2024-12-25 anyway).\n
+  \  - ALSO collect SET50 futures front-month continuous (existing s50_front_month.csv pattern) for the underlying
+  leg.\n4. Write dated JSONL/CSV under data/tfex/options/YYYY-MM-DD/ + update a manifest; skip-if-exists for idempotency
+  (same pattern as settrade_flow collector, KNB-3124).\n5. Register job in ssot.jobs.yml (host tony_dell like other
+  collectors, 17:45-18:45 ICT window, timeout ~10m, emit_run).\n\nGUARDRAILS: polite rate (the API 429s — reuse
+  fetch_tfex_s50.py retry/backoff); no auth needed beyond cookie+uuid; research-data only, no alerts/trading. Volume
+  check: chain snapshot is ONE call; per-series calls ~50-200/day — fine.\n\nDONE-WHEN: job declared in ssot.jobs.yml
+  + merged; first live run verified (files land, row counts sane vs chain OI); README note on retention floor (data
+  older than ~2y expires — collector IS the archive)."
+ref: OPS-3368
+comms:
+- at: 2026-12-25 19:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 19:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares backoff, retry)'
+- at: 2026-12-25 19:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    listing, match)'
+- at: 2026-12-25 19:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares fine, like)'
+- at: 2026-12-25 19:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares fine)'
+- at: 2026-12-25 19:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares dated)'
+- at: 2026-12-25 19:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares backfill, collector,
+    register, sery, symbol)'
+- at: 2026-12-25 19:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares beyond, extend, set50, symbol)'
+- at: 2026-12-25 19:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares backfill,
+    jsonl, merged)'
