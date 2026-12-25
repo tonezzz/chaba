@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: backlog
-updated: 2026-12-24 22:15
+updated: 2026-12-25 19:52
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -36,6 +36,15 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 19:52
+  from: chaba
+  text: classified as free_lane (kw:testable conf 1.00)
+- at: 2026-12-25 19:52
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-25 19:52
+  from: tony
+  text: queued for processing
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -52,10 +61,17 @@ requests:
   at: 2026-12-23 07:24
   from: backlog-spec-enrich
   answer: ★ Fix the tool failures within the ada-voice repository where tool calls and backend integrations reside.
-awaiting_action: true
 spec: 'Fix the tool failures within the ada-voice repository where tool calls and backend integrations reside, specifically
   addressing data size and connection errors causing Google Drive and media control tool failures. Host: tony-dell.
   Constraints: do not invent new paths or endpoints beyond what is established in the ada-voice backend. Testable
   done-condition: tool calls for Google Drive and media control successfully execute and pass retries without crashing
   due to data size or persistent connection errors in the ada-voice test suite.'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798203120
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
