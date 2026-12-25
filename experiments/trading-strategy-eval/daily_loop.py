@@ -838,6 +838,35 @@ def _radar_scan_groups() -> tuple[list[str], str] | None:
         return None
 
 
+def _vi_score_map() -> dict:
+    """{ticker: {'score', 'gate', 'date'}} — newest-wins merge across
+    committed docs/reports/vi-score-*.json scorecards (phase-0 full
+    runs + vi-score-incremental deltas). Missing/unreadable -> {}."""
+    out: dict[str, tuple] = {}
+    try:
+        rdir = REPO_ROOT / "docs" / "reports"
+        for p in sorted(rdir.glob("vi-score-*.json")):
+            m = re.search(r"(\d{4}-\d{2}-\d{2})", p.name)
+            d8 = m.group(1) if m else ""
+            try:
+                d = json.loads(p.read_text())
+            except Exception:
+                continue
+            for r in d.get("results") or []:
+                sym = str(r.get("symbol") or "")
+                if not sym:
+                    continue
+                tick = sym.split(".")[0]
+                cur = out.get(tick)
+                if cur and cur[0] >= d8:
+                    continue
+                out[tick] = (d8, {"score": r.get("score"),
+                                  "gate": bool(r.get("gate"))})
+    except Exception:
+        pass
+    return {t: v[1] for t, v in out.items()}
+
+
 # --- sector radar (card sector-potential-analysis-across-all-ton-2269f8,
 # Tony 2026-12-25): sector-mom12 top-tercile fine sectors x SET screen
 # buy-zone -> per-sector top picks with ladder+support bids. Advisory
@@ -923,6 +952,19 @@ def _tail_col(path: Path, col: str, n: int) -> list[float]:
         return []
 
 
+def _vi_tag(n: dict) -> str:
+    """Compact vi-score suffix for radar names: ' s72' or ' s61g'
+    (g = passed the score+MOS gate)."""
+    v = n.get("vi") or {}
+    s = v.get("score")
+    if s is None:
+        return ""
+    try:
+        return f" s{float(s):.0f}" + ("g" if v.get("gate") else "")
+    except Exception:
+        return ""
+
+
 def sector_potential_block(data_dir: Path, ledger: dict | None,
                            regime: dict | None = None) -> dict | None:
     """Sector radar block for the daily brief.
@@ -950,6 +992,7 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
         if not groups:
             return None
         data_dir = Path(data_dir)
+        vi_map = _vi_score_map()
         smap = {}
         with open(data_dir / "set_pit_sectors.csv", newline="") as f:
             for r in csv.DictReader(f):
@@ -977,7 +1020,8 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
                 "src": "screen",
                 "pos52": s.get("pos52"), "dist_sma": s.get("dist_sma"),
                 "bid_near": bid_near,
-                "bid_deep": round(min(bid_near, deep), 2)})
+                "bid_deep": round(min(bid_near, deep), 2),
+                "vi": vi_map.get(t)})
         # v2 (OPS-3314): VI-book names outside the screen universe get
         # quotes/zone from the set_pit_stocks panel — coverage for
         # TOA/MEGA/ICHI/OSP/AMATA/AP/TTB/PRM etc.
@@ -999,7 +1043,8 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
                 "t": t, "sector": sec, "px": px, "zone": st["zone"],
                 "src": blog, "pos52": st["pos52"],
                 "dist_sma": st["dist_sma"], "bid_near": bid_near,
-                "bid_deep": round(min(bid_near, deep), 2)})
+                "bid_deep": round(min(bid_near, deep), 2),
+                "vi": vi_map.get(t)})
             n_book += 1
         by_sec: dict[str, list] = {}
         for c in cands:
@@ -1971,7 +2016,7 @@ def brief_text(day: str, plans: list[dict], regime: dict,
                          f"{_pct(sector.get('regime6m'))}) — size small")
         for p in sector.get("picks") or []:
             names = " · ".join(
-                f"{n['t']}"
+                f"{n['t']}{_vi_tag(n)}"
                 + ("" if n.get("zone") == "BUY_ZONE"
                    and n.get("src") == "screen"
                    else "[" + "·".join(
