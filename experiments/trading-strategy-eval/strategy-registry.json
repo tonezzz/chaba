@@ -1,6 +1,6 @@
 {
  "schema_version": "strategy-registry/v1",
- "updated": "2026-12-25",
+ "updated": "2026-12-26",
  "program": "trading-strategy-evaluation-program",
  "canonical_review_brief": "Reports:Trading-Strategy-Evaluation-Program",
  "wave_1": [
@@ -1487,6 +1487,187 @@
     "foreign_sell and usd_x_foreign cells underpowered (n=8 or fewer episodes)",
     "prior DELTA avoidance simulations underperformed buy-hold; do not convert signal into all-in/all-out timing without a separate validated rule"
    ]
+  },
+  {
+   "wave": "meta-policy",
+   "registered": "2026-12-26",
+   "asset_class": "meta-policy/sleeve-switching",
+   "primary_horizon": "H1-month",
+   "id": "meta-regime-map-v1",
+   "name": "Meta-Policy Regime Map v1 (monthly classifier)",
+   "status": "candidate",
+   "status_reason": "Frozen monthly regime classifier for the meta-policy chess layer; itself a registered bet (counts as a trial). In-sample read: risk-on covers only ~25% of months \u2014 as a standalone gate it is too restrictive (see meta-regime-gate-flat result).",
+   "edge_hypothesis": "ONE monthly label series (risk-on/risk-off/chop/crisis) from existing features (SET 6m/12m momentum, DFA Hurst h252, 63d vol, 252d drawdown) gives switching rules a shared, frozen regime state; the classifier is itself a bet because label errors compound through every gated rule.",
+   "universe": {
+    "primary": "SET index (set.csv close) monthly features",
+    "consumers": "meta-regime-gate-flat, meta-regime-gate-gold"
+   },
+   "exact_rules": {
+    "source": "experiments/trading-strategy-eval/regime_map.py",
+    "rule": "crisis: mom1<=-0.10 | mom3<=-0.18 | (vol63>=0.40 & mom1<=-0.03) | (dd252<=-0.20 & mom3<=-0.05); elif mom6<=0 -> risk-off; elif mom12>0 & h252>=0.50 & vol63<0.35 -> risk-on; else chop",
+    "granularity": "monthly; label at month-end governs next month",
+    "thresholds": "set from regime semantics + feature-tail inspection, NOT tuned on outcomes"
+   },
+   "evidence": {
+    "artifacts": "docs/reports/trading-strategy-eval/meta-policy/regime-map-v1.json",
+    "labels": "264 month-ends 2005-01->2026-12: chop=93 risk-off=93 risk-on=60 crisis=18",
+    "episode_coverage": "3/6 stress episodes fully cover expected labels; covid-2020-crash stays crisis through Apr (vol leg), china-deval-2015 shows risk-off only (gradual slide, no fast crash)"
+   },
+   "execution_notes": [
+    "Daily regime column emitted for stress_replay whipsaw counting (regime_flips=81 over 2007->2026 on policy tapes).",
+    "Component bet: scored through the gate rules, not an independent return stream."
+   ]
+  },
+  {
+   "wave": "meta-policy",
+   "registered": "2026-12-26",
+   "asset_class": "meta-policy/sleeve-switching",
+   "primary_horizon": "H1-month",
+   "id": "meta-regime-gate-flat",
+   "name": "Meta-Policy Rule A \u2014 Regime Gate -> Book else Flat",
+   "status": "candidate",
+   "status_reason": "Scored in-sample 2026-12-26: nav 1.07 (+7.2%, CAGR 0.35%, Sharpe 0.085, maxDD -26.3%) vs always-sector-mom12 +638%/Sharpe 0.77 \u2014 the frozen risk-on label is too restrictive (~25% time in market) and the gate destroys value. Reject-leaning; kept registered for the trial ledger.",
+   "edge_hypothesis": "Hold the sector-mom12 book only when the frozen regime map says risk-on; flat otherwise. Tests whether the classifier adds timing value over the sleeve internal regime6m gate.",
+   "universe": {
+    "arms": [
+     "sector-mom12",
+     "cash"
+    ],
+    "regime": "meta-regime-map-v1"
+   },
+   "exact_rules": {
+    "mapping": "risk-on -> sector-mom12 (100%); risk-off/chop/crisis -> cash",
+    "decision": "month-end close, book earns next trading day",
+    "costs": "cost-v2 per-name liquidation+entry on equity arms + 5bp sleeve-switch fee"
+   },
+   "evidence": {
+    "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-regime-gate-flat.nav.csv",
+    "stress": "meta-policy-oracle-stress-2026-12-26.json (flat through all 6 episodes \u2014 classifier de-risks every stress window)"
+   },
+   "execution_notes": [
+    "44 switches, 875bps total switch cost. Double-gating: sleeve internal regime6m gate still applies inside risk-on months."
+   ]
+  },
+  {
+   "wave": "meta-policy",
+   "registered": "2026-12-26",
+   "asset_class": "meta-policy/sleeve-switching",
+   "primary_horizon": "H1-month",
+   "id": "meta-regime-gate-gold",
+   "name": "Meta-Policy Rule B \u2014 Regime Gate -> Book else Gold",
+   "status": "candidate",
+   "status_reason": "Scored in-sample 2026-12-26: nav 2.21 (+120.9%, CAGR 4.05%, Sharpe 0.362, maxDD -27.9%) \u2014 better than gate-flat but far below always-sector-mom12; 148 switches / 2589bps cost. Reject-leaning.",
+   "edge_hypothesis": "risk-on -> sector-mom12 book; chop/risk-off -> gold-thb-bh haven; crisis -> cash. Tests gold as the non-equity leg the dual-momentum sleeve family lacks.",
+   "universe": {
+    "arms": [
+     "sector-mom12",
+     "gold-thb-bh",
+     "cash"
+    ],
+    "regime": "meta-regime-map-v1"
+   },
+   "exact_rules": {
+    "mapping": "risk-on -> sector-mom12; chop/risk-off -> gold-thb-bh; crisis -> cash",
+    "decision": "month-end close",
+    "costs": "cost-v2 per-name on equity arm + 15bp/side flat on gold + 5bp sleeve-switch fee"
+   },
+   "evidence": {
+    "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-regime-gate-gold.nav.csv"
+   },
+   "execution_notes": [
+    "148 switches \u2014 chop<->gold churn is the cost driver; gold leg uses flat 15bp/side proxy (cost-v2 does not model XAU_THB)."
+   ]
+  },
+  {
+   "wave": "meta-policy",
+   "registered": "2026-12-26",
+   "asset_class": "meta-policy/sleeve-switching",
+   "primary_horizon": "H1-month",
+   "id": "meta-dual-momentum",
+   "name": "Meta-Policy Rule C \u2014 Dual Momentum (equity vs gold vs cash)",
+   "status": "candidate",
+   "status_reason": "Scored in-sample 2026-12-26: nav 8.54 (+753.9%, CAGR 11.34%, Sharpe 0.689, maxDD -39.5%) \u2014 best CAGR among the 5 registered rules and beats always-sector-mom12 on return (+116pp) but NOT on Sharpe (0.689 vs 0.772) or maxDD. Leading candidate; promotion still needs forward OOS.",
+   "edge_hypothesis": "Monthly dual momentum across sleeves: hold the leg (sector-mom12 equity book, gold-thb-bh, or cash) with the best trailing-12m return; cash when all <= 0. Classic dual-momentum applied to the unified sleeve tapes.",
+   "universe": {
+    "legs": [
+     "sector-mom12",
+     "gold-thb-bh",
+     "cash"
+    ],
+    "lookback": "12 month-ends"
+   },
+   "exact_rules": {
+    "signal": "argmax trailing-12m sleeve return at each month-end; require >0 else cash",
+    "decision": "month-end close",
+    "costs": "cost-v2 per-name + 15bp/side gold + 5bp sleeve-switch fee",
+    "tiebreak": "list order sector-mom12 > gold-thb-bh > cash"
+   },
+   "evidence": {
+    "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-dual-momentum.nav.csv",
+    "stress": "per-episode: +10.9% covid-2020-crash, +46.0% set-2024-25-political, -6.2% china-deval-2015"
+   },
+   "execution_notes": [
+    "Only 24 switches \u2014 momentum is sticky monthly; lowest switch-cost drag of the causal rules (209bps). Does not use the regime map (rule c is regime-free by spec)."
+   ]
+  },
+  {
+   "wave": "meta-policy",
+   "registered": "2026-12-26",
+   "asset_class": "meta-policy/sleeve-switching",
+   "primary_horizon": "H1-month",
+   "id": "meta-vol-target",
+   "name": "Meta-Policy Rule D \u2014 Vol-Targeting Overlay (scale by realized vol)",
+   "status": "candidate",
+   "status_reason": "Scored in-sample 2026-12-26: nav 4.66 (+366.4%, CAGR 8.02%, Sharpe 0.792, maxDD -30.0%) \u2014 improves Sharpe vs always-sector-mom12 (0.792 vs 0.772) and cuts maxDD ~4pp but gives up ~270pp of return; 140 monthly resizes / 417bps cost. Marginal candidate.",
+   "edge_hypothesis": "Scale sector-mom12 exposure by 12% target vol / 21d realized vol (cap 1.0, de-risk only) \u2014 harvest the book with a vol overlay instead of binary switching.",
+   "universe": {
+    "base": "sector-mom12",
+    "overlay": "vol-target"
+   },
+   "exact_rules": {
+    "scale": "w = min(1.0, 0.12 / vol21_ann) at each month-end; vol21 = std of trailing 21 trading-day sleeve returns x sqrt(252); missing vol -> full weight",
+    "decision": "month-end close",
+    "costs": "per-name net delta on resized book + 5bp fee per change"
+   },
+   "evidence": {
+    "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-vol-target.nav.csv"
+   },
+   "execution_notes": [
+    "Cap 1.0 = de-risk only, no leverage (mark-only convention). 140 switches are mostly small monthly resizes."
+   ]
+  },
+  {
+   "wave": "meta-policy",
+   "registered": "2026-12-26",
+   "asset_class": "meta-policy/sleeve-switching",
+   "primary_horizon": "H1-month",
+   "id": "meta-dd-breaker",
+   "name": "Meta-Policy Rule E \u2014 Drawdown Circuit-Breaker",
+   "status": "candidate",
+   "status_reason": "Scored in-sample 2026-12-26: nav 2.86 (+185.9%, CAGR 5.40%, Sharpe 0.518, maxDD -36.4%) \u2014 trips at -15% sleeve DD, re-enters at -5%; flat through every stress episode but gives back the recovery, worst rule after gate-flat. Reject-leaning.",
+   "edge_hypothesis": "De-risk sector-mom12 to cash when its own NAV drawdown hits -15% from peak; re-enter when DD recovers to -5% (hysteresis). Tests mechanical DD control vs regime signals.",
+   "universe": {
+    "base": "sector-mom12",
+    "trigger": "own-NAV drawdown"
+   },
+   "exact_rules": {
+    "trip": "daily close sleeve NAV DD <= -0.15 -> flat",
+    "reenter": "daily close DD >= -0.05 -> full position",
+    "decision": "daily evaluation (only meta-policy rule off the monthly grid)",
+    "costs": "full liquidation + re-entry per transition + 5bp fee"
+   },
+   "evidence": {
+    "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-dd-breaker.nav.csv",
+    "stress": "net 0.0 in 5/6 episodes (stays flat through crashes AND recoveries)"
+   },
+   "execution_notes": [
+    "14 transitions; the -5% re-entry band keeps it out through V-recoveries \u2014 same failure mode as the regime gate."
+   ]
   }
  ],
  "multiple_testing": {
@@ -1501,9 +1682,9 @@
    "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
   },
   "trials": {
-   "cumulative_scored_variants": 1954,
-   "last_census": "2026-12-23",
-   "last_increment": "chirp-matched-filter-suite retroactive registration (OPS-2829): +~750 scored cells estimated across experiments/chirp-market-pilot/out/*.json (pilot 14 + expand 30 + calendar/overnight robust ~50 + cost grid ~5 + event 6 + xau-leadlag 24 + asset scan 70 + intraday ~320 (106 series x ~3 tests) + crypto 29+~30 + pm25 12+36; allocation_backtest excluded \u2014 portfolio eval not hypothesis test). Count is an estimate, documented method; cumulative 1204->1954. DSR check on best surviving candidate (Tue-overnight Sharpe~1.46): DSR 0.55, fails.",
+   "cumulative_scored_variants": 1960,
+   "last_census": "2026-12-26",
+   "last_increment": "meta-policy chess layer phases 1-3 (OPS-2712, card trading-meta-policy-chess-layer-spec-gap): +6 scored variants = meta-regime-map-v1 classifier + 5 pre-registered switching rules (gate-flat, gate-gold, dual-momentum, vol-target, dd-breaker) scored once each by meta_policy_sim.py on the Phase-0 sleeve tapes; oracle bound is a ceiling not a trial; baselines (always-*, ew3) are references not trials. cumulative 1954->1960.",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment",
    "pending_pre_registrations": {
     "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants \u2014 increment happens per scored parameterization at scoring \u2014 trendline-god-family FULLY CONSUMED 2026-12-19 (phase-1 +32 canonical; phase-2 +35 = T3 canonical x3 + all declared sensitivities +32: decile cohort +8 basket, pre-2016 index +24); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation); donchian-overlay-ext +10 CONSUMED 2026-12-20 at re-land (ordinals 1195-1204 after phase-2 merge; all 10 reject); no pending pre-registrations remain"

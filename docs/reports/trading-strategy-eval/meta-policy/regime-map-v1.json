@@ -1,0 +1,134 @@
+{
+ "schema_version": "meta-regime-map/v1",
+ "regime_id": "meta-regime-map-v1",
+ "card": "trading-meta-policy-chess-layer",
+ "phase": 1,
+ "generated_at": "2026-12-25T20:01:29+00:00",
+ "frozen": true,
+ "rule": {
+  "text": "crisis: mom1<=-0.10 | mom3<=-0.18 | (vol63>=0.40 & mom1<=-0.03) | (dd252<=-0.20 & mom3<=-0.05); elif mom6<=0 -> risk-off; elif mom12>0 & h252>=0.50 & vol63<0.35 -> risk-on; else chop",
+  "params": {
+   "crisis_mom1": -0.1,
+   "crisis_mom3": -0.18,
+   "crisis_vol63": 0.4,
+   "crisis_vol_mom1": -0.03,
+   "crisis_dd252": -0.2,
+   "crisis_dd_mom3": -0.05,
+   "risk_on_h252": 0.5,
+   "risk_on_vol63": 0.35
+  },
+  "labels": [
+   "risk-on",
+   "risk-off",
+   "chop",
+   "crisis"
+  ],
+  "granularity": "monthly (label at month-end governs next month)",
+  "features": {
+   "mom1/3/6/12": "SET close compound return over trailing 1/3/6/12 month-end closes (raw price, regime6m convention)",
+   "vol63": "63d daily-return std x sqrt(252)",
+   "dd252": "close / 252-obs rolling max - 1",
+   "h126/h252": "DFA Hurst (hurst.py) on daily log returns; h_dfa calibrated estimator"
+  },
+  "threshold_provenance": "set from regime semantics + feature-tail inspection (2005+ month-end distribution), NOT tuned on strategy outcomes"
+ },
+ "label_counts": {
+  "chop": 93,
+  "risk-off": 93,
+  "risk-on": 60,
+  "crisis": 18
+ },
+ "window": [
+  "2005-01-31",
+  "2026-12-31"
+ ],
+ "n_month_ends": 264,
+ "episode_coverage": {
+  "covid-2020-crash": {
+   "expected": [
+    "crisis",
+    "risk-off"
+   ],
+   "observed": [
+    "crisis"
+   ],
+   "missing": [
+    "risk-off"
+   ],
+   "n_month_ends": 3
+  },
+  "bear-2022": {
+   "expected": [
+    "chop",
+    "risk-off"
+   ],
+   "observed": [
+    "chop",
+    "risk-off"
+   ],
+   "missing": [],
+   "n_month_ends": 11
+  },
+  "china-deval-2015": {
+   "expected": [
+    "chop",
+    "crisis",
+    "risk-off"
+   ],
+   "observed": [
+    "risk-off"
+   ],
+   "missing": [
+    "chop",
+    "crisis"
+   ],
+   "n_month_ends": 7
+  },
+  "set-2014-coup": {
+   "expected": [
+    "chop",
+    "risk-off",
+    "risk-on"
+   ],
+   "observed": [
+    "chop",
+    "crisis",
+    "risk-off"
+   ],
+   "missing": [
+    "risk-on"
+   ],
+   "n_month_ends": 9
+  },
+  "set-2020-covid": {
+   "expected": [
+    "crisis",
+    "risk-off"
+   ],
+   "observed": [
+    "crisis",
+    "risk-off"
+   ],
+   "missing": [],
+   "n_month_ends": 5
+  },
+  "set-2024-25-political": {
+   "expected": [
+    "chop",
+    "crisis",
+    "risk-off"
+   ],
+   "observed": [
+    "chop",
+    "crisis",
+    "risk-off"
+   ],
+   "missing": [],
+   "n_month_ends": 14
+  }
+ },
+ "files": {
+  "monthly": "regime-map-v1-monthly.csv",
+  "daily": "regime-map-v1-daily.csv"
+ }
+}
