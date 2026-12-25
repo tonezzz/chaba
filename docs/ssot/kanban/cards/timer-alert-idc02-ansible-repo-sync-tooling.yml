@@ -1,6 +1,6 @@
 id: timer-alert-idc02-ansible-repo-sync-tooling
 title: Timer ansible-repo-sync-tooling on idc02 failing
-column: backlog
+column: doing
 updated: 2026-12-25 08:23
 priority: high
 tags:
@@ -193,6 +193,9 @@ comms:
   from: chaba
   text: 'mn01 defers: lane_envelope dispatch is served only by the opencode lane pool (con01, idc02) — this host
     is not a member (no attempt burned)'
+- at: 2026-12-25 08:23
+  from: idc02
+  text: claimed
 spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host `idc02` which exited with an error
   code on 2026-12-10 at 06:54. The runner must inspect the systemd user journal on `idc02` using `journalctl --user
   -u ansible-repo-sync-tooling.service` and consult the CMS `timer-timeline-idc02` for context. The target host
@@ -200,7 +203,7 @@ spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host
   root cause of the exit-code failure in the journal and documenting the findings or resolving the underlying sync
   tooling issue.
 action:
-  status: queued
+  status: running
   type: dispatch
   queued_at: 1798161762
   lane: free_lane
@@ -242,15 +245,16 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   result: 'exit=0 er-alert-idc02-ansible-repo-sync-tooling-179800950.service - runner timer-alert-idc02-ansible-repo-sync-tooling
     staged read-only profile. | devin-task-timer-alert-idc02-ansible-repo-sync-tooling-179800950.service: Consumed
     35.528s CPU time.'
   last_failure: 'start failed: opencode executor: list indices must be integers or slices, not str'
   sweep:
     verify_hold: 2026-12-23 14:17
+  runner: idc02
 claim:
-  since: 2026-12-23 14:05
+  since: 2026-12-25 08:23
 review_kind: verify
 auto_close:
   by: merge-sweep
