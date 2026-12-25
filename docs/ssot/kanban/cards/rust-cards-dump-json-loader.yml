@@ -1,7 +1,7 @@
 id: rust-cards-dump-json-loader
 title: Rust cards-dump + JSON card loader for all board sweeps
 column: done
-updated: 2026-12-25 09:13
+updated: 2026-12-25 10:57
 brief: 'Every board sweep pays ~15s PyYAML tax parsing the same 1168 card files. Evidence (OPS-3139 expansion):
   Rust cards-dump produces a normalized JSON in 0.3s; Python json.load reads it in 0.2s vs 17.5s yaml.safe_load
   — ~50-80x per consumer, fleet-wide.'
@@ -129,6 +129,13 @@ comms:
     + --repo/--card-dir/--json; verified BYTE-IDENTICAL to board-invariants.py on live board (24 findings; ~37s
     -> ~3s). ref-dup-audit-rs --json at full Python-schema parity (167 dup groups identical). Python shims fail
     open to YAML; killswitches BOARD_INVARIANTS_SCAN=0 / '
+- at: 2026-12-25 10:57
+  from: devin
+  text: '2026-12-25 benchmark on tony-macbook (4075 cards incl archive): PyYAML safe_load_all=92.8s vs cards-dump=12.7s
+    (~7.3x raw parse; ~6-7x end-to-end with json.load). Two footguns found: (1) dist binaries default --repo to
+    chaba-tony-dell — on satellite checkouts they silently emit count:0 (verified); should warn on missing/empty
+    cards dir. (2) report-ledger-rs has no .rs source in repo — dist-only artifact, cannot audit/rebuild. Also sync-runner-tools
+    flags the ELF dist binaries as syntax-check fai'
 spec_verified: '2026-12-23'
 action:
   status: done
