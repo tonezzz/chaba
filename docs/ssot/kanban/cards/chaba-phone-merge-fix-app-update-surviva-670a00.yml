@@ -37,10 +37,6 @@ action:
 comms:
 - at: 2026-12-24 16:50
   from: chaba
-  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
-    queue:false to file unarmed
-- at: 2026-12-24 16:50
-  from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-24 16:50
@@ -825,6 +821,10 @@ comms:
     to vc76/72cfe03 persona build with NO survival fix. Re-based fix/app-update-survival-persona onto 72cfe03 ->
     edc29a3 (on dell via bundle), built vc79 (-PVERSION_OFFSET=4), adb install -r on locked phone SUCCESS, dumpsys
     isForeground=true types=0x40000000 — fix verified live, LEFT ins'
+- at: 2026-12-25 10:20
+  from: devin
+  text: 'raised request refs-changed-since-your-08-59-answer-ori-1c8117: Refs changed since your 08:59 answer: origin/main
+    moved to d815bc5 (sherpa wake-word) so e64f163 no longer FFs — I rebas'
 ref: OPS-3227
 ansible: 'na: chaba-phone repo merge + gradle build; device flash via adb — no ansible surface'
 claim:
@@ -880,6 +880,23 @@ requests:
     the fix, one landing)
   answer: FF origin persona-icon-menu-v2 to 9d720c5 + FF origin/main to e64f163 (recommended — phone's line keeps
     the fix, one landing)
+- id: refs-changed-since-your-08-59-answer-ori-1c8117
+  ask: 'Refs changed since your 08:59 answer: origin/main moved to d815bc5 (sherpa wake-word) so e64f163 no longer
+    FFs — I rebased to fix/app-update-survival-main @ e0291e3 (=d815bc5+5 fix commits, FF-able, vc71 APK built).
+    Phone had regressed to vc76 persona build WITHOUT the fix; I re-based the persona port onto new tip 72cfe03
+    -> fix/app-update-survival-persona @ edc29a3 (FF-able onto origin persona-v2, also lands 6 unpushed persona
+    commits) and already installed+verified it on the phone (vc79, isForeground types=0x40000000). This session
+    has no push authority again. Land both branches? Exact ref-update commands are in trail doc docs/ssot/jobs/infrastructure/2026-12-25-chaba-phone-updfix-merge-main.yml
+    rerun_20261225_100451 (run on tony-dell ~/CascadeProjects/chaba-phone).'
+  status: open
+  at: 2026-12-25 10:20
+  from: devin
+  options:
+  - Land both — FF origin/main to e0291e3 and origin persona-v2 to edc29a3 (recommended; commands in trail doc)
+  - Main only — FF origin/main to e0291e3; leave persona branch staged on dell
+  - Hold — review the rebased branches first
+  suggested: Land both — FF origin/main to e0291e3 and origin persona-v2 to edc29a3 (recommended; commands in trail
+    doc)
 review_kind: verify
 auto_close:
   by: merge-sweep
