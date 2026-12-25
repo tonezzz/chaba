@@ -1,6 +1,6 @@
 id: conformance-gated-apply-card-id-missing-1d21da
 title: 'conformance: gated-apply/card_id missing on crd-host-wallpaper + litellm-idc02-migration playbooks'
-column: doing
+column: backlog
 updated: 2026-12-26 00:31
 tags:
 - conformance
@@ -29,8 +29,8 @@ spec: 'Conformance sweep 2026-12-24 (card conformance-sweep-20261223) found two 
   clean; registry entries added.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798219630
+  status: queued
+  queued_at: 1798219883
   task_class: report_triage
   executor: claude
   executor_source: queue
@@ -41,11 +41,12 @@ action:
     zero_commit: 2026-12-25 10:02
     zero_commit_streak: 3
     verify_deferred: 2026-12-25 15:49
-  last_failure: 'exit=1 evin-task-20261225-212720-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
-    | devin-task-20261225-212720-conformance-sweep-2026-12-24-c.service: Consumed 4.654s CPU time over 7.482s wall
-    clock time, 265.5M memory peak.'
-  runner: tony-omen
-  task_id: 20261226-003102-conformance-sweep-2026-12-24-c
+  last_failure: 'exit=1 evin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
+    | devin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Consumed 3.393s CPU time over 3.962s wall
+    clock time, 304.4M memory peak.'
+  result: 'exit=1 evin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
+    | devin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Consumed 3.393s CPU time over 3.962s wall
+    clock time, 304.4M memory peak.'
 comms:
 - at: 2026-12-24 19:24
   from: chaba
@@ -780,6 +781,13 @@ comms:
     the old host (kkmac-* on idc03) must not keep canonical ; Playbook-embedded unit copies and ssot.jobs.yml rendered
     units drift silently — ; [conformance-gated-apply-card-id-missing-1d21da] primer injected 8 lesson(s): [c; "Gated-apply
     asserts should be `when: <apply_var> and not ans'
+- at: 2026-12-26 00:31
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-26 00:31
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 note: Filed from conformance-frontier verdicts ansible-playbooks-crd-host-wallpaper-yml.json + ansible-playbooks-litellm-idc02-migration-yml.json
   (verdict=drift).
 ref: KNB-3231
@@ -787,4 +795,4 @@ spec_verified: '2026-12-24'
 ansible: 'na: card edits playbook YAML governance gates; no host ansible run required'
 claim:
   since: 2026-12-26 00:29
-  session: 20261226-003102-conformance-sweep-2026-12-24-c
+awaiting_action: true
