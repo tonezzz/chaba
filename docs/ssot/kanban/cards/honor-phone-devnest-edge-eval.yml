@@ -29,12 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-22 20:16
-  from: devin
-  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''D=\$HOME/.local/bin/phone-watchdog.sh;echo
-    H:\$(sha256sum \$D|cut -c1-12) A:\$(systemctl --user is-active phone-watchdog.service);tail -4 \$HOME/.local/state/phone-watchdog.log
-    2>/dev/null|cut -c1-135;echo ST:\$(cat \$HOME/.local/state/phone-watchdog-status.json 2>/dev/null|cut -c1-220)''"
-    2>&1; echo RC:$?; true'
 - at: 2026-12-22 20:18
   from: chaba
   text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
@@ -1414,6 +1408,11 @@ comms:
   text: 'phone-cmd: exec echo ZWNobyBVVjokKGNvbW1hbmQgLXYgdXYpO2Z1c2VyIH4vLmNhY2hlL3V2Ly5sb2NrIDI+L2Rldi9udWxsO2VjaG8gRlJDOiQ/O3BzIC1lbyBwaWQscHBpZCxldGltZSxhcmdzfGdyZXAgIlt1XXZ4XHxbdV12IHJ1biJ8aGVhZCAtNQ==|ssh
     -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.75.102.88 ''base64 -d|bash''" 2>&1;echo
     RC:$?;true'
+- at: 2026-12-25 08:47
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec echo ZGYgLWggL2hvbWV8dGFpbCAtMTtkdSAtc2ggfi8ubnBtL19ucHggfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHViL2Jsb2JzIH4vLmNhY2hlL3V2ID`:\n/dev/nvme0n1p3
+    \ 418G  289G  111G  73% /home\n1.7G\t/home/tony/.npm/_npx\n5.6G\t/home/tony/.cache/huggingface/hub/blobs\n7.8G\t/home/tony/.cache/uv\nRC:0"
+  req: c2bb6b9d762946ed9060002ef3968a06
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
