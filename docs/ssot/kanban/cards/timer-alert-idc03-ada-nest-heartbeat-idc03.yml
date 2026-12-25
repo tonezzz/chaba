@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-nest-heartbeat-idc03
 title: Timer ada-nest-heartbeat-idc03 on idc03 unarmed — no next elapse
 column: backlog
-updated: 2026-12-25 19:13
+updated: 2026-12-25 19:23
 priority: high
 auto_done_when:
 - job_green:ada-nest-heartbeat-idc03@idc03
@@ -27,5 +27,18 @@ comms:
 - at: 2026-12-25 19:13
   from: tony
   text: moved done -> backlog
+- at: 2026-12-25 19:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-25 19:23
+  from: devin
+  text: '[still suspicious] `ada-nest-heartbeat-idc03.timer` on `idc03` is enabled+active but has NO next elapse
+    on either clock (active-elapsed / Trigger:n/a) — last trigger 12-25 18:59. Fix: `systemctl --user restart ada-nest-heartbeat-idc03.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
 action:
   status: done
+spec: The goal of this task is to fix the unarmed `ada-nest-heartbeat-idc03.timer` on host `idc03` by restarting
+  it via systemctl. The target host is `idc03` and the matching repository domain is `chaba`. Constraints include
+  running the specified restart command to allow jobs-units-converge to re-arm the timer on its next apply. The
+  testable done-condition is verified when `systemctl --user restart ada-nest-heartbeat-idc03.timer` successfully
+  executes on `idc03` and the timer shows a valid next elapse.

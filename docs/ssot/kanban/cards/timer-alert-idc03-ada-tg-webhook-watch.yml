@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-tg-webhook-watch
 title: Timer ada-tg-webhook-watch on idc03 failing
 column: backlog
-updated: 2026-12-25 19:13
+updated: 2026-12-25 19:23
 priority: high
 tags:
 - timer-alert
@@ -32,5 +32,18 @@ comms:
 - at: 2026-12-25 19:13
   from: tony
   text: moved done -> backlog
+- at: 2026-12-25 19:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-25 19:23
+  from: devin
+  text: '[still suspicious] `ada-tg-webhook-watch.timer` on `idc03` is enabled+active but has NO next elapse on
+    either clock (active-elapsed / Trigger:n/a) — last trigger 12-25 18:59. Fix: `systemctl --user restart ada-tg-webhook-watch.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
 action:
   status: done
+spec: The goal is to investigate the failure of the `ada-tg-webhook-watch.service` timer on `idc03` where the last
+  run resulted in an exit code. The target host is idc03 and the matching repository domain is chaba. Constraints
+  require inspecting the journal using `journalctl --user -u ada-tg-webhook-watch.service` on the host and reviewing
+  CMS `timer-timeline-idc03`. The testable done-condition is that the journal logs for the service are successfully
+  investigated and the root cause of the exit-code failure is documented.
