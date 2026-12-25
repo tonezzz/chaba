@@ -667,6 +667,10 @@ comms:
     this session launched without DISPATCH_GUARD_ALLOW so landing still needs operator or guard-allowed re-dispatch
     — request raised. Phone still unreachable ~12h (adb refused/offline, ssh :8022 timeout); re-armed verify watcher
     v2 on idc03 (24h, mDNS discovery) — auto-installs vc71, ch'
+- at: 2026-12-25 07:50
+  from: devin
+  text: 'raised request you-answered-land-it-ff-origin-main-to-e-e556db: You answered Land it (FF origin/main to
+    e64f163), but this dispatch session has no push authority — the guard escape nee'
 ref: OPS-3227
 ansible: 'na: chaba-phone repo merge + gradle build; device flash via adb — no ansible surface'
 claim:
@@ -685,6 +689,22 @@ requests:
   - Hold — review the diff first
   suggested: Land it — FF origin/main to e64f163 (branch is origin/main + 5 commits, no conflicts)
   answer: Land it — FF origin/main to e64f163 (branch is origin/main + 5 commits, no conflicts)
+- id: you-answered-land-it-ff-origin-main-to-e-e556db
+  ask: You answered Land it (FF origin/main to e64f163), but this dispatch session has no push authority — the guard
+    escape needs DISPATCH_GUARD_ALLOW=1 at launch plus an approved-push marker, and the answer-to-queue path does
+    not set it. Branch fix/app-update-survival-main @ e64f163 is ready on tony-dell:~/CascadeProjects/chaba-phone-updfix-main
+    (clean, origin/main+5, fast-forward). Exact ref-update commands are in docs/ssot/jobs/infrastructure/2026-12-25-chaba-phone-updfix-merge-main.yml
+    section blocked. How should the landing happen?
+  status: open
+  at: 2026-12-25 07:50
+  from: devin
+  options:
+  - Operator lands it — run the two ref updates on tony-dell from the trail doc (push branch, then FF main to e64f163)
+  - Re-dispatch with push authority — relaunch with DISPATCH_GUARD_ALLOW=1 and an approved-push marker; next session
+    executes the landing
+  - Leave staged — branch stays on tony-dell until a push-capable session picks it up
+  suggested: Operator lands it — run the two ref updates on tony-dell from the trail doc (push branch, then FF main
+    to e64f163)
 review_kind: verify
 auto_close:
   by: merge-sweep
