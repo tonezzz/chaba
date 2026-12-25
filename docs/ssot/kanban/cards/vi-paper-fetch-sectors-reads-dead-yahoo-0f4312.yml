@@ -1,7 +1,7 @@
 id: vi-paper-fetch-sectors-reads-dead-yahoo-0f4312
 title: vi-paper fetch_sectors reads dead Yahoo module — sector_cap shadows are silent no-ops
 column: doing
-updated: 2026-12-26 00:49
+updated: 2026-12-26 00:51
 priority: high
 tags:
 - trading
@@ -131,6 +131,13 @@ comms:
     Tony''s physical devices can''t be self-verified — veri; "The strict every-sample<100 queue axis fails on ~15-20min
     self-draining bursts ; "vi-th-pit-book selections artifact only needs TR bars for the ~40 historically-; The
     chaba-admin Events feed (scripts/ada/chaba_event.py -> ch'
+- at: 2026-12-26 00:51
+  from: devin
+  text: 'Done: fetch_sectors now uses modules=assetProfile (query1 first — query2 401s on it), parses result[0].assetProfile,
+    and treats an all-null sectors.json as stale so the dead quoteType-era cache self-invalidates. Verified live:
+    refetched all 79 listed syms -> 78/79 non-null sectors written (DIF.BK null, likely defunct). shadow_select
+    test confirms sector_cap=2 drops over-cap names with real sectors. Commits 47dc9a0 + outcome doc on dispatch
+    branch. Note: takes effect on tony-dell after merge + re'
 ref: OPS-3399
 ansible: 'na: repo script fix only (scripts/vi-paper.py + cache invalidation), no host/service provisioning'
 claim:
