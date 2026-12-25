@@ -1306,6 +1306,33 @@ sessions:
   - 'openchamber self-update floats @openchamber/web past the ExecStart pin — ocb_pane.yml contract drifts silently until ada-ocb-verify probes web_version+patch_present'
   handoff: this entry + card comms OPS-3344/OPS-3350 + commits 42ace491ec6, 09c57afaba3 on master
 
+- date: '2026-12-25'
+  session: devin-ops-sweep-memory-rust
+  focus: ops sweep continuation — memory pull-arm fixes, miss-miner job, fleet failure digs, Rust hotspot evaluation
+  source: continuation session — Tony chat-driven ("card and process them here", "anything to dig", "can rust help", "save what we learn")
+  done:
+  - 'MEM-3346 memory-l1l2-pull-arm-ranking -> review: L1 was coverage not ranking — added ollama/litellm/board_api ports to ssot.values.yml, report.yml L1 recall@1 0.0->0.5 live on dell (all 6 port cases hit L1 only); L2 got hyphen/underscore BM25 normalization, residual misses are lexical-vs-semantic (MDDB vector path covers). commit b6c7ff9deff'
+  - 'MEM-3347 golden-set-miss-miner -> review: recall-miss-miner.py + job memory-recall-miss-miner Sun 10:45 tony_dell; tracks union-misses in miss-history.jsonl, classifies stale-case/ranking-gap/corpus-gap, posts ONE comment on new standing card memory-golden-miss-watch (MEM-3349) only on signature change; timer installed, next run Sun 10:46. commit e4fefce7423'
+  - 'portfolio-pulse KeyError n_held fixed 43a8767cd9d: render/TG branches enumerated source strings but primary aihub feed returns settrade-aihub-streaming — now dispatch on accounts-shape; was also silently zeroing SET mkt value'
+  - 'chaba-phone fleet contamination fixed 44044758c41: phone joined `all` Dec 23, unfrozen-only Termux — added :!phones to deploy-runner-agent always-on play + audit-stale-checkouts + disk-remediate; ssh_enabled:false removes it from mesh contract (liveness owned by idc03 phone-watchdog); catalog plays intentionally keep it (ignore_unreachable = honest data)'
+  - 'runner-tools-converge timeout root-caused f69c2141b58: converge() ran 4 ansible passes even at zero drift — now greps check recap for changed=[1-9], skips apply/audit/re-audit when clean (~5min->~2-3min); timeout 15m->20m x7 hosts'
+  - 'KNB-3356 kanban-stats-rust-port-eval created+closed done: 13.8s spec predated cards-dump; real bug was card_json._binary() missing committed dist/ path — every board sweep paid ~19s PyYAML. Fix 2ddd3630676 (card_json) + b22b559c802 (report-ledger/board-invariants/ref-dup-audit siblings): kanban-stats --check 22.2s->5.96s. Port NOT justified — 0.7% of one core/15min below OPS-3139 hotspot gate'
+  - 'lesson-81cecb7d1672 filed: rust-board-scan-dist-binary-lookup (finder order env->PATH->dist->target)'
+  follow_up:
+  - 'memory-recall-miss-miner first real run Sun 10:46 — watch MEM-3349 for first signature-change comment (~late Jan for persistent flags)'
+  - 'recall-ledger-aggregate Sun 11:00 picks up new cite/query instrumentation (e1cb1887d7a) — citation_rate becomes real'
+  - 'ansible-runner-tool-guard flagged tony-omen drift failed=1 changed=1 — small real drift, cardable'
+  - 'runner-tools-converge next run ~20:05 verifies drift-gate (expect "check clean — skipping apply/audit" in journal)'
+  - 'aihub weekly quota at 100% (crit by design, expected_alert_exit) — resets weekly'
+  next_action: nothing awaiting Tony; scheduled proofs land Sun (ablation->miss-miner->ledger chain) + tonight picks-tracker 21:02 / research-wiki 21:33
+  kb_items:
+  - 'committed prebuilt Rust binaries live in rust/board-scan/dist/ — finder order env->PATH->dist->target; dist/ exists in every checkout on repo-sync, no build/tool-sync wait (lesson-81cecb7d1672)'
+  - 'branch on dict SHAPE not source-string enumeration — new feed sources crash silent-fallback branches (portfolio-pulse n_held); check "accounts" in dict'
+  - 'intermittent hosts (chaba-phone, frozen Termux) need :!phones on fleet plays AND ssh_enabled:false for contract gates; catalog plays keep them via ignore_unreachable'
+  - 'converge scripts: gate apply phases on check-mode recap changed=[1-9] — zero-drift runs should not pay mutation passes'
+  - 'git-safe-push loses races to kanban-commit bursts; tight fetch+rebase+push loop wins (used 4x tonight)'
+  handoff: this entry + card comms MEM-3346/MEM-3347/KNB-3356/MEM-3349 + commits b6c7ff9deff e4fefce7423 43a8767cd9d 44044758c41 f69c2141b58 2ddd3630676 b22b559c802 on master
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
