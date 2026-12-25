@@ -209,12 +209,24 @@
       failed_when: false
       check_mode: false
 
+    - name: Preflight — Downloads directory readable on kk-mac?
+      ansible.builtin.shell: |
+        set -euo pipefail
+        ls -1 "$HOME/Downloads" | wc -l | tr -d ' '
+      args:
+        executable: /bin/bash
+      register: kk_mac_downloads_count
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
     - name: Report kk-mac preflight state
       ansible.builtin.debug:
         msg: >-
           rclone={{ 'present' if kk_mac_rclone_stat.stat.exists else 'MISSING' }};
           gdrive={{ 'yes' if 'gdrive:' in (kk_mac_remotes.stdout | default('')) else 'no/unknown' }};
-          desktop_items={{ kk_mac_desktop_count.stdout | default('err') | trim }}.
+          desktop_items={{ kk_mac_desktop_count.stdout | default('err') | trim }};
+          downloads_items={{ kk_mac_downloads_count.stdout | default('err') | trim }}.
       check_mode: false
 
     - name: Ensure kk-mac backup directories exist
@@ -293,7 +305,7 @@
         mode: "0644"
         content: |
           [Unit]
-          Description=KK-Mac Desktop -> Google Drive daily backup (via SSH when kk-mac awake)
+          Description=KK-Mac Desktop + Downloads -> Google Drive daily backup (via SSH when kk-mac awake)
           After=default.target
 
           [Service]
@@ -310,7 +322,7 @@
         mode: "0644"
         content: |
           [Unit]
-          Description=Daily KK-Mac Desktop -> Google Drive backup (daytime wake-aware poll)
+          Description=Daily KK-Mac Desktop + Downloads -> Google Drive backup (daytime wake-aware poll)
 
           [Timer]
           OnCalendar=*-*-* 09,12,15,18,21:00:00

@@ -117,19 +117,6 @@
       failed_when: false
       when: unit is search('device-telemetry-prune')
 
-    - name: Profile - kk-external-backup mount/log check
-      ansible.builtin.shell: |
-        set -uo pipefail
-        mount | grep -F '/mnt/kk-exfat-ro' || true
-        echo "---"
-        tail -n 40 "$HOME/var/log/kk-external-backup.log" 2>&1 | tail -n 40
-      args:
-        executable: /bin/bash
-      register: profile_backup
-      changed_when: false
-      failed_when: false
-      when: unit is search('kk-external-backup')
-
     - name: Profile - aihub credit usage sweep state
       ansible.builtin.shell: |
         set -uo pipefail
@@ -205,15 +192,6 @@
               'detail': (profile_mddb.stdout_lines | default(['']) | last | default(''))[:200],
               'evidence': 'curl /healthz and /v1/search on 127.0.0.1:11026 (logs plane — device-telemetry)'
             }] if (profile_mddb is defined and not profile_mddb.skipped|default(false)) else []) +
-            ([{
-              'id':'backup_mount_log',
-              'ok': (
-                (profile_backup.stdout | default('')) is search('/mnt/kk-exfat-ro')
-                and (profile_backup.stdout | default('')) is not search('input/output error')
-              ),
-              'detail': (profile_backup.stdout_lines | default(['']) | last | default(''))[:200],
-              'evidence': 'mount + tail ~/var/log/kk-external-backup.log'
-            }] if (profile_backup is defined and not profile_backup.skipped|default(false)) else []) +
             ([{
               'id':'aihub_sweep_state',
               'ok': (profile_aihub.rc | default(1) | int) == 0 and (profile_aihub.stdout | default('')) is search('status='),
@@ -353,7 +331,6 @@
           {{
             'hardware' if (
               _failure_text is search('input/output error|I/O error|Input/output error|readdirent|read-only file system')
-              or (_profile_blob is search('backup_mount_log') and _profile_blob is search('"ok": false'))
             )
             else 'env-drift' if (
               _failure_text is search('ModuleNotFoundError|ImportError|No module named|command not found')
@@ -393,7 +370,6 @@
           {{
             'high' if (
               _failure_text is search('NameError:|ModuleNotFoundError|ImportError|input/output error|AssertionError:|SyntaxError:')
-              or (_profile_blob is search('backup_mount_log') and _profile_blob is search('input/output error'))
             )
             else 'medium' if (
               _failure_text is search('TimeoutError:|socket.timeout|timed out|504|Connection refused|No route to host|missing from tree')
