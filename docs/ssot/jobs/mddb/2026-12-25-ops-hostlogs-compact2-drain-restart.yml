@@ -1,0 +1,66 @@
+---
+title: "mddb-ops host-logs backlog — second compact executed, keys-file drain restarted (MEM-2967)"
+subtitle: >
+  2026-12-25 ~11:30-12:15 +07, card
+  ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (con01 dispatch).
+  Found the approved compact-then-drain plan had stalled: the 07:44
+  host-logs-drain.py keys-file drain was alive but the delete path had
+  re-collapsed as the DB regrew 6.53GB -> 13.1GB in ~17h (~0.4GB/h
+  delete churn). Measured ~0.7 docs/s on real deletes vs ~19-30/s
+  post-compact — at that rate the remaining ~390k keys needed ~6 days
+  against ~88k/day inflow. Stopped the drain and the wedged 09:30
+  prune-old-docs run, re-ran the declared compact lane (all gates
+  passed), restarted the drain on the 4.56GB DB — delete rate
+  recovered immediately.
+icon: database-search
+date: 2026-12-25
+card: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
+status: compacted-drain-verified-running
+owner: devin
+
+summary: |
+  Live state at session start: mddb-ops :11026 healthy but mddb.db had
+  regrown to 13.1GB; host-logs 479,313 docs (metaIndexCount 2.42M).
+  The drainkeys workaround from the 07:50 dispatch WAS running:
+  host-logs-drain.py delete (PID 3841591, since 07:44) feeding
+  /tmp/hl-expired-keys.jsonl (462,389 expired keys scanned read-only
+  from the 12-24 precompact snapshot by services/mddbd/cmd/drainkeys,
+  built in mddb-fork @ tony-dell — source still UNTRACKED there).
+  Progress 70k/462k sent, deleted=12,392 notFound=57,508. Sampled
+  probes: keys-file prefix already drained (notFound), tail region
+  still present — 100 real deletes took 143s (~0.7 docs/s). The
+  09:30 prune-old-docs.service run was wedged 2h+ (blocked on :11026
+  across the 10:34 restart; the /v1/export bulk path remains dead at
+  this scale — collectExportDocs materializes the whole collection).
+  Killed both, ran the compact lane, restarted the drain.
+
+verified_state:
+  pre_compact: "mddb.db=13,147,213,824B; host-logs 479,313 docs metaIdx 2,417,795; df avail 141.5GB; load ~7-9 on 4 cores; mddb-ops cpu ~88%"
+  drain_pre: "host-logs-drain.py delete PID 3841591 since 07:44, log ~/var/chaba/hl-drain-delete-20261225.log — 70k/462k sent @10:42 then stalled through the 10:34 mddb-ops restart; ~0.7 docs/s on real deletes (100 keys = 143.2s probe)"
+  wedged_timer: "prune-old-docs.service (09:30 timer, PID 4159690) activating 2h+, 6.4s CPU, one ESTABLISHED conn to :11026 — blocked in export path; stopped via systemctl --user stop (would have SIGTERM'd at 3h cap anyway)"
+  compact_run: "ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true -e mddb_compact_target=ops -e card_id=ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 — ok=55 changed=12 failed=0; gates: db=13,147,213,824B avail=141,506,015,232B est_live=6,532,018,176B docs_baseline=487,313; drain-gate passed after stopping host-logs-drain.py + prune-old-docs.py"
+  post_compact: "mddb.db 13,147,213,824 -> 4,559,540,224B (reclaim 8,587,673,600B); docs 486,559 -> 486,494 (no loss); write probe 0s; result reports/mddb-compact/mddb-compact-latest-ops.json (gitignored) + /home/tony/var/chaba/mddb-compact-latest-ops.json on idc03; rollback mddb.db.precompact-1798174042 (13.1GB) retained, older 28.6GB precompact pruned per keep-newest-1"
+  drain_post: "relaunched ~12:05 +07: same host-logs-drain.py delete command, log ~/var/chaba/hl-drain-delete-20261225-r2.log — blazed through drained prefix (~500 keys/s notFound lookups), real deletes resumed at ~12-19+/s cumulative and rising (deleted=7,650 by 120k sent @~7min); ETA for remaining ~340k keys ~3-5h continuous"
+  artifacts_preserved: "cp /tmp/hl-expired-keys.jsonl -> ~/var/chaba/hl-expired-keys-20261225.jsonl and /tmp/drainkeys -> ~/var/chaba/drainkeys-20261225 on idc03 (tmpfs-clean insurance; /tmp copies still in use by running drain)"
+
+root_cause_chain:
+  - "delete-path collapse tracks DB FILE bloat, not doc count: 6.53GB -> ~30/s, 13.1GB -> ~0.7/s, 28.6GB -> ~0.1/s — each compact buys a fast-drain window, then ~0.4GB/h delete churn re-bloats it"
+  - "metaIndexCount ~2.4M on host-logs is LOGICAL (~5 index entries/doc) — compact does not reduce it; it is not the bloat driver"
+  - "the cycle compact->drain->regrow->compact is self-reinforcing at ~88k docs/day inflow; a durable fix needs either the fork delete-path fix (card option 'fork/script fix' still open) or accepting periodic compacts"
+  - "host-logs-drain.py delete has NO checkpoint/resume — a restart re-sends all keys (idempotent; notFound lookups are cheap post-compact ~25/s per chunk)"
+
+followups:
+  - "verify drain completion: host-logs-drain log should end 'delete: done — sent 462389'; then host-logs documentCount should approach ~steady-state 264k (3d retention) and a FINAL compact will be needed to reclaim drain churn (est +several GB)"
+  - "after drain, nightly prune-old-docs.service should keep up — but only if export path survives at ~250-300k docs; if export still hangs, the keys-file drain shape (drainkeys scan -> host-logs-drain.py delete) is the working path and should be productized (drainkeys source is untracked in mddb-fork @ tony-dell — commit it or lose it)"
+  - "drainkeys scans a bbolt snapshot read-only; for future runs scan the LIVE mddb.db only while mddb-ops is stopped, or scan the newest precompact rollback (note: the 26.6GB snapshot it used was pruned by keep-newest-1 — keys file is now the only copy of that expired-set enumeration)"
+  - "churn math: ~0.4GB/h during active drain -> expect mddb.db ~8-12GB by drain end; size-gate (reclaim >=4GiB and >=30%) will likely trip again within days — weekly compact timer may be too sparse during backlog events"
+
+non_goals:
+  - "no collection drops, no fork changes, no retention policy changes"
+  - "did not touch mddb-cms or leader banks"
+  - "did not commit drainkeys source (lives in mddb-fork repo, different checkout)"
+
+verification:
+  - "ansible recap ok=55 changed=12 failed=0; result JSON status=compacted db 13147213824->4559540224"
+  - "curl http://100.102.134.91:11026/v1/health -> healthy; /v1/stats databaseSize=4559540224 host-logs documentCount falling"
+  - "drain process alive on idc03: pgrep -af 'host-logs-drain.py delete' ; tail ~/var/chaba/hl-drain-delete-20261225-r2.log"
