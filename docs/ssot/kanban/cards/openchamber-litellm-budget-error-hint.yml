@@ -1,0 +1,82 @@
+id: openchamber-litellm-budget-error-hint
+title: 'OpenChamber: make LiteLLM budget_exceeded errors self-explanatory (free ocb key hint)'
+column: backlog
+updated: 2026-12-25 15:52
+brief: LiteLLM 422 budget_exceeded surfaces in OpenChamber as a bare 'Budget has been exceeded! Key=ocb' — add a
+  reminder that ocb is the free/shared OpenChamber gateway key and how to fix it.
+priority: low
+tags:
+- openchamber,litellm,ux
+spec: "Tony ask (2026-12-25): \"what if we add a reminder of the free litellm key to the error message to help me
+  recall my memory quicker. How to make it more obvious?\"\n\nVerified findings:\n- LiteLLM proxy v1.112.2 on idc02
+  has NO budget_exceeded_error_message config (open upstream feature PR BerriAI/litellm#37000, unreleased). budget_exceeded_status_code
+  exists but only changes the HTTP code.\n- Budget errors return HTTP 422 type=budget_exceeded, message \"Budget
+  has been exceeded! Key=ocb (sk-...) Current cost: X, Max budget: Y\".\n- OpenChamber web v2.11.0 (@openchamber/web
+  on idc02): build/server/lib/event-stream/translate-v2.js toServerError() keeps only {name,type,message,status}
+  — it DROPS error.response.body and error.retryAfterMs that opencode's SessionError.Error schema carries.\n- The
+  UI already renders response bodies: packages/ui SessionErrorNotice/ErrorResponseDetails read error.response.body
+  via responseBodyOf() — so preserving `response` in toServerError is free UX.\n- SessionError type for this failure
+  is provider.quota (QuotaExceeded); response.body holds the LiteLLM JSON envelope.\n\nRecommended fix (small, reversible,
+  follows the existing models-status patch precedent in stacks/idc02/openchamber/):\n1. Extend the patch stack with
+  a patch to build/server/lib/event-stream/translate-v2.js (+ upstream packages/web/server/lib/event-stream/translate-v2.ts):\n
+  \  a. toServerError preserves `response` and `retryAfterMs`.\n   b. Detect LiteLLM budget errors — response.body
+  contains \"budget_exceeded\" or message matches /budget has been exceeded/i — and rewrite message to a self-explanatory
+  hint, e.g.: \"LiteLLM gateway budget exhausted for key `ocb` — the shared/free OpenChamber key. Raise the key
+  budget via litellm /key/update (contract: docs/ssot/infrastructure/ssot.llm-gateway.yml) or wait for the 30d reset.\"\n2.
+  Apply on idc02 via a sibling apply-*.sh (or fold into the existing patch flow), restart openchamber.service, verify
+  a translated session.error event carries the enriched message + response body.\n\nRejected alternatives:\n- Patching
+  bundled build/opencode-server/chunks/*.mjs (minified, brittle) — deeper but worse.\n- Waiting for LiteLLM upstream
+  budget_exceeded_error_message — unreleased.\n\nDone when: a LiteLLM budget_exceeded failure in OpenChamber shows
+  the ocb/free-key hint and the raw gateway body is expandable in the error notice."
+ref: OPS-3344
+comms:
+- at: 2026-12-25 15:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares preserve, preserving)'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares match, mjs, shared,
+    wait)'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares chunk, extend,
+    recall)'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-verify-probe-key-budget-ada-sec1286'' (backlog/idle shares
+    budget, exceeded)'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares extend, fold)'
+- at: 2026-12-25 15:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares ask, rejected)'
+awaiting_action: true
