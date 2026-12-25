@@ -1,7 +1,7 @@
 id: monitor-cards-auto-close-on-recovery-job-f2c6b8
 title: Monitor cards auto-close on recovery — job-health/timer-alert RECOVERED should self-close
-column: doing
-updated: 2026-12-25 20:02
+column: review
+updated: 2026-12-25 20:03
 priority: medium
 tags:
 - kanban
@@ -25,7 +25,7 @@ spec: 'Auto-monitor producers (job-health-sweep, backup-freshness-watch, timer-a
   in kanban-stats).'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798203718
   lane: free_lane
   lane_source: kw
@@ -69,6 +69,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: monitor-cards-auto-close-on-recovery-job-f2c6b8-17982
+  result: 'exit=0 -cards-auto-close-on-recovery-job-f2c6b8-17982.service - runner monitor-cards-auto-close-on-recovery-job-f2c6b8
+    staged read-only profile. | devin-task-monitor-cards-auto-close-on-recovery-job-f2c6b8-17982.service: Consumed
+    22.306s CPU time.'
+  verified: false
 comms:
 - at: 2026-12-25 20:01
   from: chaba
@@ -127,7 +131,14 @@ comms:
   from: chaba
   text: started devin-task-monitor-cards-auto-close-on-recovery-job-f2c6b8-17982 on con01 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-25 20:03
+  from: con01
+  text: 'finished (ok): exit=0 -cards-auto-close-on-recovery-job-f2c6b8-17982.service - runner monitor-cards-auto-close-on-recovery-job-f2c6b8
+    s'
+- at: 2026-12-25 20:03
+  from: chaba
+  text: 'staged profile closeout held: metric differs from the frozen executor identity'
 ref: KNB-3375
 claim:
   since: 2026-12-25 20:02
-  session: monitor-cards-auto-close-on-recovery-job-f2c6b8-17982
+review_kind: verify
