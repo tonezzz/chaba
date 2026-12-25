@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: doing
-updated: 2026-12-26 03:51
+updated: 2026-12-26 03:52
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -254,6 +254,10 @@ comms:
     (URLError/timeout + HTTP 502/503/504, 3 attempts backoff) on all docs/drive/photos REST calls; HomeAssistantClient._retry
     on httpx.TransportError for every actuation/state call incl. media_player + tv_action; _vcast_api/_yt_api route
     through the same retry.'
+- at: 2026-12-26 03:52
+  from: chaba
+  text: 'merge-sweep: devin-task-20261226-033535-fix-the-tool-failures-within-t no longer active on tony-omen but
+    card still says running — sweeping its branch'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -287,6 +291,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261226-033535-fix-the-tool-failures-within-t
+  sweep:
+    stale_running: 2026-12-26 03:52
 claim:
   since: 2026-12-26 03:34
   session: 20261226-033535-fix-the-tool-failures-within-t
