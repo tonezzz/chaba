@@ -95,9 +95,19 @@
         home = Path.home()
         repo = Path("{{ trading_catalog_repo }}")
 
+        active_gold_names = {
+            "ledger_oos.csv",
+            "ledger_oos-vol.csv",
+            "ledger_oos-sm2t15mh730.csv",
+        }
+        all_gold = sorted(glob.glob(str(home / "gold-eval/paper/ledger_*.csv")))
+        active_gold = [p for p in all_gold if os.path.basename(p) in active_gold_names]
+        legacy_gold = [p for p in all_gold if os.path.basename(p) not in active_gold_names]
+        missing_active = sorted(active_gold_names - {os.path.basename(p) for p in active_gold})
+
         groups = [
             ("set-eval/paper", sorted(glob.glob(str(home / "set-eval/paper/summary_*.json"))), max_weekly),
-            ("gold-eval/paper", sorted(glob.glob(str(home / "gold-eval/paper/ledger_*.csv"))), max_daily),
+            ("gold-eval/paper", active_gold, max_daily),
             ("gold-eval/forecast", sorted(glob.glob(str(home / "gold-eval/forecast/*.jsonl"))), max_daily),
             ("vi-reports/ledgers", sorted(glob.glob(str(repo / "docs/reports/vi-*-ledger.json"))), max_weekly),
         ]
@@ -110,10 +120,22 @@
             newest_age = min(a for _, a in ages)
             oldest_age = max(a for _, a in ages)
             stale = [(os.path.basename(p), a) for p, a in ages if a > max_age]
-            status = "OK" if not stale else f"STALE({len(stale)})"
+            extra_missing = missing_active if label == "gold-eval/paper" else []
+            if extra_missing:
+                status = f"MISSING({','.join(extra_missing)})"
+            elif not stale:
+                status = "OK"
+            else:
+                status = f"STALE({len(stale)})"
             print(f"{label}: count={len(paths)} newest={newest_age}d oldest={oldest_age}d max={max_age}d status={status}")
             for name, age in stale[:10]:
                 print(f"  STALE {label}/{name}: {age}d > {max_age}d")
+
+        if legacy_gold:
+            print(
+                f"gold-eval/paper-legacy-snapshots: count={len(legacy_gold)} "
+                "status=INFO (historical provenance, excluded from freshness alert)"
+            )
         PYEOF
       args:
         executable: /bin/bash
