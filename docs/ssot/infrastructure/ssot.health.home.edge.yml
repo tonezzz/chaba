@@ -1,0 +1,117 @@
+title: Chaba Health Checks (Home Profile — Edge)
+subtitle: Direct-origin edge actuator checks for public dedicated surfaces
+icon: cloud-upload
+description: Pinned-origin probes that verify idc02 caddy actually serves dedicated public surfaces and reaches their upstreams. These complement public Cloudflare Access checks; they intentionally bypass Cloudflare as actuator probes and document the origin-bypass exposure tracked by cf-access-origin-enforcement.
+services:
+- id: kanban-origin-root-redirect
+  name: kanban origin root redirect
+  type: http
+  url: 'https://kanban.surf-thailand.com/'
+  resolve_ip: 45.136.236.190
+  expected_status: 308
+  expected_location: 'https://kanban.surf-thailand.com/apps/board2/'
+  timeout: 10
+  category: edge
+  profiles:
+  - home
+  host: idc02
+  note: 'Direct-origin actuator for the dedicated kanban vhost. This deliberately
+    bypasses Cloudflare by pinning the public origin IP so a green public
+    Access redirect cannot hide a dead vhost/upstream. It also documents the
+    known origin-bypass exposure tracked by cf-access-origin-enforcement.'
+  verification:
+  - 'curl -sS --resolve kanban.surf-thailand.com:443:45.136.236.190 -o /dev/null -w "%{http_code} %{redirect_url}" https://kanban.surf-thailand.com/ — expect 308 /apps/board2/'
+  recovery_actions:
+  - 'Re-run: scripts/ansible-run.sh playbooks/caddy-converge.yml --limit idc02'
+  - 'Restart edge: ssh idc02 systemctl --user restart caddy-edge.service'
+
+- id: kanban-origin-board2
+  name: kanban origin board2 shell
+  type: http
+  url: 'https://kanban.surf-thailand.com/apps/board2/'
+  resolve_ip: 45.136.236.190
+  expected_status: 200
+  timeout: 10
+  category: edge
+  profiles:
+  - home
+  host: idc02
+  note: 'Direct-origin actuator proving idc02 caddy reaches the idc02 web origin for Board2.'
+  verification:
+  - 'curl -sS --resolve kanban.surf-thailand.com:443:45.136.236.190 -o /dev/null -w "%{http_code}" https://kanban.surf-thailand.com/apps/board2/ — expect 200'
+  recovery_actions:
+  - 'Check idc02 web origin: ssh idc02 systemctl --user status web.service'
+  - 'Re-run: scripts/ansible-run.sh playbooks/caddy-converge.yml --limit idc02'
+
+- id: kanban-origin-board-api-health
+  name: kanban origin board-api health
+  type: http
+  url: 'https://kanban.surf-thailand.com/apps/board-api/health'
+  resolve_ip: 45.136.236.190
+  expected_status: 200
+  timeout: 10
+  category: edge
+  profiles:
+  - home
+  host: idc02
+  note: 'Direct-origin actuator proving the dedicated kanban vhost reaches idc03 board-api through the edge-key injection path.'
+  verification:
+  - 'curl -sS --resolve kanban.surf-thailand.com:443:45.136.236.190 -o /dev/null -w "%{http_code}" https://kanban.surf-thailand.com/apps/board-api/health — expect 200'
+  recovery_actions:
+  - 'Check board-api: ssh idc03 systemctl --user status chaba-board-api.service'
+  - 'Re-run: scripts/ansible-run.sh playbooks/caddy-converge.yml --limit idc02'
+
+- id: map3d-origin-root-redirect
+  name: map3d origin root redirect
+  type: http
+  url: 'https://map3d.surf-thailand.com/'
+  resolve_ip: 45.136.236.190
+  expected_status: 308
+  expected_location: 'https://map3d.surf-thailand.com/apps/gev/'
+  timeout: 10
+  category: edge
+  profiles:
+  - home
+  host: idc02
+  note: 'Direct-origin actuator for the dedicated map3d vhost. Complements the public Access 302 check so root-route regressions are caught even before login.'
+  verification:
+  - 'curl -sS --resolve map3d.surf-thailand.com:443:45.136.236.190 -o /dev/null -w "%{http_code} %{redirect_url}" https://map3d.surf-thailand.com/ — expect 308 /apps/gev/'
+  recovery_actions:
+  - 'Re-run: scripts/ansible-run.sh playbooks/caddy-converge.yml --limit idc02'
+  - 'Restart edge: ssh idc02 systemctl --user restart caddy-edge.service'
+
+- id: map3d-origin-gev
+  name: map3d origin gev shell
+  type: http
+  url: 'https://map3d.surf-thailand.com/apps/gev/'
+  resolve_ip: 45.136.236.190
+  expected_status: 200
+  timeout: 10
+  category: edge
+  profiles:
+  - home
+  host: idc02
+  note: 'Direct-origin actuator proving idc02 caddy reaches the idc02 web origin for the GEV shell.'
+  verification:
+  - 'curl -sS --resolve map3d.surf-thailand.com:443:45.136.236.190 -o /dev/null -w "%{http_code}" https://map3d.surf-thailand.com/apps/gev/ — expect 200'
+  recovery_actions:
+  - 'Check idc02 web origin: ssh idc02 systemctl --user status web.service'
+  - 'Re-run: scripts/ansible-run.sh playbooks/caddy-converge.yml --limit idc02'
+
+- id: map3d-origin-gev-cmd-health
+  name: map3d origin gev-cmd health
+  type: http
+  url: 'https://map3d.surf-thailand.com/apps/gev-cmd/command/health'
+  resolve_ip: 45.136.236.190
+  expected_status: 200
+  timeout: 10
+  category: edge
+  profiles:
+  - home
+  host: idc02
+  note: 'Direct-origin actuator proving the dedicated map3d vhost reaches the GEV command/control upstream.'
+  verification:
+  - 'curl -sS --resolve map3d.surf-thailand.com:443:45.136.236.190 -o /dev/null -w "%{http_code}" https://map3d.surf-thailand.com/apps/gev-cmd/command/health — expect 200'
+  recovery_actions:
+  - 'Check gev command service and idc02 web origin logs'
+  - 'Re-run: scripts/ansible-run.sh playbooks/caddy-converge.yml --limit idc02'

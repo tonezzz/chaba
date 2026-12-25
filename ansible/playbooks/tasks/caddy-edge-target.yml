@@ -113,6 +113,42 @@
   when:
     - caddy_t_copy.changed or caddy_t_inode.stdout == 'DIFF'
 
+
+# Post-deploy smoke actuator. Static config validation and sha equality prove
+# only that Caddy READ the intended file; these probes prove the edge can
+# actually serve the vhost and reach the upstream after the reload/restart.
+# They are direct-origin probes (--resolve to the public bind IP), so they do
+# not require or bypass Cloudflare Access credentials; public Access checks
+# remain separate consumer probes in the health SSOT.
+- name: Run direct-origin smoke tests for {{ caddy_t.dest }}
+  ansible.builtin.shell: |
+    set -u
+    set -o pipefail
+    out=$(curl -sS -o /dev/null \
+      -w '%{http_code} %{redirect_url}' \
+      --resolve '{{ caddy_smoke.resolve }}' \
+      --connect-timeout 5 --max-time 15 \
+      '{{ caddy_smoke.url }}')
+    echo "$out"
+    code=$(printf '%s' "$out" | awk '{print $1}')
+    loc=$(printf '%s' "$out" | cut -d' ' -f2-)
+    if [ "$code" != '{{ caddy_smoke.expect_status }}' ]; then
+      echo "smoke failed: {{ caddy_smoke.name | default(caddy_smoke.url) }} status=$code expected={{ caddy_smoke.expect_status }}" >&2
+      exit 1
+    fi
+    if [ '{{ caddy_smoke.expect_location | default("") }}' != '' ] && \
+       [ "$loc" != '{{ caddy_smoke.expect_location | default("") }}' ]; then
+      echo "smoke failed: {{ caddy_smoke.name | default(caddy_smoke.url) }} location=$loc expected={{ caddy_smoke.expect_location | default('') }}" >&2
+      exit 1
+    fi
+  args:
+    executable: /bin/bash
+  loop: '{{ caddy_t.smoke_tests | default([]) }}'
+  loop_control:
+    loop_var: caddy_smoke
+    label: '{{ caddy_smoke.name | default(caddy_smoke.url) }}'
+  changed_when: false
+
 - name: Fail when container Caddyfile does not match deployed file
   ansible.builtin.fail:
     msg: >-

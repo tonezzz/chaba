@@ -779,21 +779,42 @@ async function execOnHealthHost(host, cmd) {
   throw lastError;
 }
 
+function shellQuote(value) {
+  return "'" + String(value).replace(/'/g, "'\"'\"'") + "'";
+}
+
 async function checkHTTPService(service) {
   const { execSync } = await import("child_process");
   const startTime = Date.now();
   const expectedStatus = service.expected_status || 200;
 
   try {
-    const response = execSync(
-      `curl -s -o /dev/null -w "%{http_code}" --max-time ${service.timeout || 5} "${service.url}"`,
-      {
-        encoding: "utf8",
-        stdio: "pipe",
-      }
-    );
+    const u = new URL(service.url);
+    const args = [
+      "curl",
+      "-sS",
+      "-o",
+      "/dev/null",
+      "-w",
+      "%{http_code} %{redirect_url}",
+      "--max-time",
+      String(service.timeout || 5),
+    ];
+    if (service.resolve_ip) {
+      const port = u.port || (u.protocol === "https:" ? "443" : "80");
+      args.push("--resolve", `${u.hostname}:${port}:${service.resolve_ip}`);
+    }
+    args.push(service.url);
+
+    const response = execSync(args.map(shellQuote).join(" "), {
+      encoding: "utf8",
+      stdio: "pipe",
+    });
     const responseTime = Date.now() - startTime;
-    const statusCode = parseInt(response.trim());
+    const trimmed = response.trim();
+    const firstSpace = trimmed.indexOf(" ");
+    const statusCode = parseInt(firstSpace === -1 ? trimmed : trimmed.slice(0, firstSpace), 10);
+    const redirectUrl = firstSpace === -1 ? "" : trimmed.slice(firstSpace + 1);
 
     // Status categorization based on expected status
     let status = "healthy";
@@ -814,6 +835,14 @@ async function checkHTTPService(service) {
     let error = null;
     if (status === "error") {
       error = `HTTP ${statusCode} (expected ${expectedStatus})`;
+    }
+    if (service.expected_location && redirectUrl !== service.expected_location) {
+      status = "error";
+      error = `redirect ${redirectUrl || "(none)"} (expected ${service.expected_location})`;
+    }
+    if (service.expected_location_contains && !redirectUrl.includes(service.expected_location_contains)) {
+      status = "error";
+      error = `redirect ${redirectUrl || "(none)"} (expected to contain ${service.expected_location_contains})`;
     }
 
     return {

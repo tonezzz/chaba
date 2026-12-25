@@ -50,6 +50,33 @@
         caddy_path: /etc/caddy/Caddyfile
         validate_mounts:
           - /home/tony/.config/containers/caddy/data:/data:ro
+        smoke_tests:
+          - name: kanban root redirect
+            url: https://kanban.surf-thailand.com/
+            resolve: kanban.surf-thailand.com:443:45.136.236.190
+            expect_status: '308'
+            expect_location: https://kanban.surf-thailand.com/apps/board2/
+          - name: kanban board2 shell
+            url: https://kanban.surf-thailand.com/apps/board2/
+            resolve: kanban.surf-thailand.com:443:45.136.236.190
+            expect_status: '200'
+          - name: kanban board-api health
+            url: https://kanban.surf-thailand.com/apps/board-api/health
+            resolve: kanban.surf-thailand.com:443:45.136.236.190
+            expect_status: '200'
+          - name: map3d root redirect
+            url: https://map3d.surf-thailand.com/
+            resolve: map3d.surf-thailand.com:443:45.136.236.190
+            expect_status: '308'
+            expect_location: https://map3d.surf-thailand.com/apps/gev/
+          - name: map3d gev shell
+            url: https://map3d.surf-thailand.com/apps/gev/
+            resolve: map3d.surf-thailand.com:443:45.136.236.190
+            expect_status: '200'
+          - name: map3d gev-cmd health
+            url: https://map3d.surf-thailand.com/apps/gev-cmd/command/health
+            resolve: map3d.surf-thailand.com:443:45.136.236.190
+            expect_status: '200'
       idc03:
         src: '{{ playbook_dir }}/../files/idc03/caddy/Caddyfile'
         dest: /home/tony/.config/caddy/Caddyfile
