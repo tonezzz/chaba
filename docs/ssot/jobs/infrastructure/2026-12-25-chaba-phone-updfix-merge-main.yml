@@ -7,7 +7,54 @@ ref: OPS-3125
 date: 2026-12-25
 dispatch: 20261225-002827-repo-github-com-tonezzz-chaba-
 host: idc02 (dispatch), tony-dell (canonical repo + merge), tony-omen (build), idc03 (adb)
-status: device-verify PASS on persona line; both fix branches ready on tony-dell for operator landing (push still needs operator — no DISPATCH_GUARD_ALLOW); origin/main moved to d815bc5, main-line branch rebased
+status: device-verify PASS on persona line; both fix branches ready on tony-dell for operator landing (push still needs operator — no DISPATCH_GUARD_ALLOW); origin/main moved to d815bc5, main-line branch rebased; phone advanced to vc82/7eecd85 (sibling persona-consolidation merge containing edc29a3), fix live types=0x40000000
+rerun_20261225_105703: |
+  Fifth dispatch (task 20261225-105703, idc02). Tony answered the
+  10:20 request at 10:42: "Land both — FF origin/main to e0291e3 and
+  origin persona-v2 to edc29a3". This session again has NO push
+  authority (devin proc env lacks DISPATCH_GUARD_ALLOW; guard escape
+  needs env-at-launch + $TASK_DIR/approved-push — neither agent-settable).
+
+  Re-verified live state (~11:00 +07):
+  - origin/main = d815bc5, origin persona-icon-menu-v2 = 0b3f671 —
+    unchanged since the 10:20 rebase; both staged branches still FF:
+      fix/app-update-survival-main    e0291e3 = d815bc5 + 5 fix commits
+      fix/app-update-survival-persona edc29a3 = 0b3f671 + 10 commits
+        (8 persona-line through 72cfe03 + keepalive 7078af4 + specialUse
+         edc29a3); merge-base --is-ancestor confirmed both.
+  - Landing commands (unchanged, run on tony-dell):
+      cd ~/CascadeProjects/chaba-phone &&
+      git push origin fix/app-update-survival-main:main &&
+      git push origin fix/app-update-survival-persona:dispatch/20261223-persona-icon-menu-v2
+    NOTE: second push also lands the 8 unpushed persona commits through
+    72cfe03 — already covered by Tony's "land both" answer.
+
+  PHONE STATE MOVED: device now runs vc82/0.9.77+7eecd85 (adb
+  100.92.65.6:43931 on idc03) — a sibling persona-consolidation dispatch
+  merged edc29a3 into omen's local persona-icon-menu-v2 (merge commit
+  7eecd85) and built on top (8f5cfb3 music-cmd, eaf8fe7 publish-floor,
+  6d3db8b music-pin; worktrees ~/chaba-phone-persona{,-consolidation}
+  actively dirty — DO NOT touch). dumpsys shows ChabaService
+  isForeground=true foregroundId=42 types=0x40000000 — the survival fix
+  is live on the consolidated line too. edc29a3 remains an ancestor of
+  omen's persona-v2 tip, so landing edc29a3 now does not block the
+  later full-line push (still FF).
+
+  Device-verify decision: did NOT adb install -r the vc79/edc29a3 APK —
+  it would downgrade the phone vc82->vc79 (loses sibling WIP features,
+  needs -d). DONE-WHEN's install-cleanliness was already proven twice on
+  this exact lineage (vc70->vc70 cold, vc76->vc79 ~10:20 today); fresh
+  dumpsys now confirms types=0x40000000 persists on the newest build.
+  APK retained: omen ~/chaba-phone-persona-fix/.../app-debug.apk
+  (vc79/0.9.75+edc29a3, clean tree @ edc29a3) and idc03
+  /tmp/chaba-phone-vc79-edc29a3.apk.
+
+  spec_coverage note for outcome doc: merge+build+device-verify done;
+  "push per repo convention" + "fix commits on canonical branch" remain
+  operator-gated (no dispatch session can push chaba-phone — not in
+  dispatch_repos, guard denies git push without launch-time
+  DISPATCH_GUARD_ALLOW). Same dead-end as board-webview delegation.
+
 rerun_20261225_100451: |
   Fourth dispatch (task 20261225-100451, idc02). TWO state changes since
   the 08:59 Tony answer ("FF persona-v2 to 9d720c5 + FF main to e64f163"):
