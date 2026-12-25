@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ansible-repo-sync-tooling
 title: Timer ansible-repo-sync-tooling on idc02 failing
 column: review
-updated: 2026-12-25 08:24
+updated: 2026-12-25 14:31
 priority: high
 tags:
 - timer-alert
@@ -214,6 +214,13 @@ comms:
 - at: 2026-12-25 08:24
   from: chaba
   text: 'staged profile closeout held: metric differs from the frozen executor identity'
+- at: 2026-12-25 14:31
+  from: devin
+  text: 'ROOT CAUSE CONFIRMED + FIX UP: the 08:24 free_lane dispatch was ops-readonly/report-class — it analyzed
+    but could not commit. Real fix is PR https://github.com/tonezzz/chaba/pull/454: excludes the whole `phones`
+    group (not just chaba-phone) from play 1 + audited_hosts, mirroring the tony-macbook precedent. Verified --list-hosts
+    = 6 hosts, chaba-phone/tony-macbook out; --limit chaba-phone still reaches it when unfrozen. Note: today''s
+    06:50 run already failed (pre-fix); next scheduled run tomorrow'
 spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host `idc02` which exited with an error
   code on 2026-12-10 at 06:54. The runner must inspect the systemd user journal on `idc02` using `journalctl --user
   -u ansible-repo-sync-tooling.service` and consult the CMS `timer-timeline-idc02` for context. The target host
