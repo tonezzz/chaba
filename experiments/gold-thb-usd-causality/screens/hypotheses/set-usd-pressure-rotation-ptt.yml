@@ -1,0 +1,33 @@
+# USD-pressure / gold-rotation regime screen — register idea
+# `set-usd-pressure-rotation` (card set-usd-pressure-rotation-explore,
+# OPS-3354).
+#
+# Hypothesis direction: adverse. Positive parser spread/t means returns
+# were weaker inside the regime, as hypothesized. Primary candidate PTT;
+# PTTGC/IVL/PTTEP are sensitivity comparisons, BDMS/CPALL controls,
+# DELTA reference. Gold rotation is a rumor leg under test, not an
+# assumed causal mechanism.
+#
+# Cheap-screen grade only. The output is intentionally multi-cell; use
+# the non-overlap cells + split replication + later frozen walk-forward
+# before any verdict. Foreign flow is monthly and conservatively lagged
+# (flow month t active in month t+2), so foreign/combined cells are
+# low-n diagnostics rather than decision evidence.
+
+id: set-usd-pressure-rotation-ptt
+family: set-usd-pressure-rotation
+idea: set-usd-pressure-rotation
+title: PTT-centered USD-pressure and rotation regime screen
+plugin: subprocess
+params:
+  command:
+    - "{lab}/.venv/bin/python"
+    - "{repo}/experiments/gold-thb-usd-causality/research/usd_pressure_rotation.py"
+    - "--data"
+    - "{data}"
+    - "--out"
+    - "{tmp}/usd_pressure_rotation.json"
+  parser: usd_pressure_rotation_json
+  output: "{tmp}/usd_pressure_rotation.json"
+  cwd: "{lab}"
+  timeout: 900

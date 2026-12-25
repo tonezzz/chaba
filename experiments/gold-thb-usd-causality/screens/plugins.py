@@ -737,12 +737,99 @@ def parse_event_news_study_json(arg):
     }
 
 
+
+def parse_usd_pressure_rotation_json(path):
+    """research/usd_pressure_rotation.py JSON -> per-regime screen cells.
+
+    The research script reports raw conditional diffs. This parser flips
+    their sign because the registered hypothesis is adverse: positive
+    `spread`/`t_stat` here means returns were weaker inside the regime,
+    as hypothesized. `raw_diff` retains the unflipped conditional diff.
+    """
+    try:
+        res = json.loads(Path(path).read_text())
+    except Exception as e:
+        return {"status": "error", "detail": f"bad json: {e}",
+                "cells": [], "summary": {}}
+    raw_cells = res.get("cells") or []
+    if not raw_cells:
+        return {"status": "unavailable",
+                "detail": "no cells in usd_pressure_rotation output",
+                "cells": [], "summary": {}}
+    cells = []
+    for c in raw_cells:
+        diff = c.get("nonoverlap_diff")
+        t_raw = c.get("nonoverlap_t_approx")
+        n_true = c.get("nonoverlap_n_true") or 0
+        outcome = c.get("outcome")
+        signal = c.get("signal")
+        split = c.get("split") or {}
+        # positive effect/t = support for adverse-regime hypothesis
+        effect = -diff if diff is not None else None
+        t_signed = -t_raw if t_raw is not None else None
+        informational = outcome == "expetro"
+        replicate = split.get("adverse_replicates")
+        survive = bool(
+            not informational and n_true >= 15 and effect is not None
+            and effect > 0 and t_signed is not None and t_signed >= 1.5
+            and replicate)
+        cells.append({
+            "test": f"{c.get('asset')}/{signal}/{outcome}/h{c.get('horizon')}",
+            "series": c.get("asset"),
+            "signal": signal,
+            "horizon": c.get("horizon"),
+            "outcome": outcome,
+            "n": n_true,
+            "hit_rate": c.get("nonoverlap_hit_true"),
+            "t_stat": round(t_signed, 3) if t_signed is not None else None,
+            "spread": round(effect, 6) if effect is not None else None,
+            "net_spread": None,
+            "raw_diff": diff,
+            "raw_t": t_raw,
+            "overlap_raw_diff": c.get("overlap_diff"),
+            "overlap_raw_t": c.get("overlap_t_approx"),
+            "mean_true": c.get("nonoverlap_mean_true"),
+            "mean_false": c.get("nonoverlap_mean_false"),
+            "per_year_consistency": None,
+            "replicate": replicate,
+            "survive": survive,
+            "multiple_testing_flag":
+                "set-usd-pressure-rotation family — multi-asset x "
+                "multi-regime x horizon x outcome exploratory cells; "
+                "nonoverlap t is low-power but phase-dependent; apply "
+                "BH-FDR q=0.10 and frozen walk-forward before claiming",
+        })
+    survivors = [c for c in cells if c.get("survive")]
+    primary = [c for c in cells
+               if c.get("series") == "PTT" and c.get("outcome") in ("abs", "exset")]
+    best = max(primary or cells, key=lambda c: c.get("t_stat") or -99,
+               default=None)
+    return {
+        "status": "ok",
+        "cells": cells,
+        "summary": {
+            "n_cells": len(cells),
+            "n_survivors": len(survivors),
+            "primary_ptt_best": ({k: best.get(k) for k in
+                                  ("test", "n", "t_stat", "spread",
+                                   "raw_diff", "replicate", "survive")}
+                                 if best else None),
+            "data_end": (res.get("meta") or {}).get("data_end"),
+            "foreign_flow": (res.get("meta") or {}).get("foreign_flow"),
+            "oil_diag": res.get("oil_diag"),
+            "errors": (res.get("meta") or {}).get("errors"),
+        },
+        "detail": "signed positive = adverse-regime support",
+    }
+
+
 SUBPROCESS_PARSERS = {
     "signal_screen_grid": parse_signal_screen_grid,
     "regime_calendar_grid": parse_regime_calendar_grid,
     "factor_test_stdout": parse_factor_test_stdout,
     "news_event_es_cells": parse_news_event_es_cells,
     "event_news_study_json": parse_event_news_study_json,
+    "usd_pressure_rotation_json": parse_usd_pressure_rotation_json,
 }
 
 
@@ -800,7 +887,10 @@ def plugin_subprocess(cfg, ctx):
         return {"status": "error",
                 "detail": f"unknown parser {parser_name!r}",
                 "cells": [], "summary": {}}
-    arg = p.get("output") or r.stdout
+    out_s = str(p.get("output") or "")
+    for k, v in repl.items():
+        out_s = out_s.replace(k, v)
+    arg = out_s or r.stdout
     try:
         res = parser(arg)
     except Exception as e:

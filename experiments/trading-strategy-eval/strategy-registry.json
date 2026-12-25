@@ -1440,6 +1440,53 @@
     "daily high/low touch != guaranteed queue fill (optimistic)",
     "no zone/regime conditioning yet (v2)"
    ]
+  },
+  {
+   "id": "set-usd-pressure-regime-filter",
+   "name": "SET USD-Pressure Regime Filter (feature candidate)",
+   "wave": null,
+   "status": "candidate",
+   "status_reason": "Registered as a regime-feature candidate only. Exploratory conditional-return evidence supports the adverse macro regime, but no stock-specific excess edge or net-of-cost trading rule has been demonstrated.",
+   "registered": "2026-12-25",
+   "asset_class": "thai-equities/macro-regime",
+   "primary_horizon": "H3-weeks-to-H3-months",
+   "edge_hypothesis": "Joint 21d USD/THB appreciation and lagged 21d DXY appreciation identifies a tightening foreign-flow/risk regime in which cyclical Thai large caps underperform their own unconditional forward-return distribution. The hypothesis is useful only if it adds incremental value beyond SET/sector momentum and survives placebo/FDR validation; the gold-rotation destination leg is currently unsupported.",
+   "universe": {
+    "primary": "liquid Thai large caps and sector baskets",
+    "exploratory_names": [
+     "PTT",
+     "PTTGC",
+     "IVL",
+     "PTTEP",
+     "DELTA"
+    ],
+    "controls": [
+     "BDMS",
+     "CPALL"
+    ],
+    "benchmarks": {
+     "set": "set.csv + siamchart current-year extension",
+     "petro_basket": "equal-weight PTT/PTTGC/PTTEP/IVL"
+    }
+   },
+   "exact_rules": {
+    "signal": "usd_pressure(d)=true when close_usdthb(d)/close_usdthb(d-21)>1 and close_dxy_lagged1d(d)/close_dxy_lagged1d(d-21)>1",
+    "use": "candidate risk-regime feature or exposure modifier; no standalone entry/exit rule is registered",
+    "foreign_flow_variant": "optional confirmation state: publication-lagged monthly foreign-flow fz12 < -1.5; too few episodes in first single-name screen",
+    "promotion_gate": "must improve a pre-specified paper book on frozen walk-forward/out-of-sample data net of costs, with incremental explanatory power after SET/sector beta and multiple-testing controls"
+   },
+   "evidence": {
+    "source": "OPS-3354 first exploration",
+    "report": "docs/reports/usd-pressure-rotation-ptt-2026-12-25.md",
+    "screen_run": "experiments/gold-thb-usd-causality/screens/runs/set-usd-pressure-rotation-ptt-20261225T121554Z.json",
+    "finding": "PTT h21 absolute diff -2.85pp (t=-2.71,n=39,split-replicating); PTTGC/IVL same direction. PTT excess vs SET weak/no replication and excess vs petro basket ~0, so evidence supports a broad regime rather than a PTT-specific edge. Gold rotation remains null."
+   },
+   "caveats": [
+    "105-cell exploratory screen; cheap-screen survivors are not placebo/FDR-validated",
+    "Yahoo adjusted single-name bars used in first pass; upgrade to split-audited siamchart panel before promotion",
+    "foreign_sell and usd_x_foreign cells underpowered (n=8 or fewer episodes)",
+    "prior DELTA avoidance simulations underperformed buy-hold; do not convert signal into all-in/all-out timing without a separate validated rule"
+   ]
   }
  ],
  "multiple_testing": {

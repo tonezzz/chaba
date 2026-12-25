@@ -71,7 +71,7 @@
 
 title: Idea Register — systematic evaluation pipeline
 version: 1
-updated: 2026-12-15
+updated: 2026-12-25
 
 stages:
   - captured         # recorded, not yet examined
@@ -691,6 +691,58 @@ ideas:
         invalidates: []
     revisit_after: '~24 months accrued daily flow rows (collector: research/fetch_set_investor_type.py) or a free historical daily source'
     updated: 2026-12-18
+  - id: set-usd-pressure-rotation
+    idea: Joint USD/THB + DXY appreciation marks an adverse macro/flow regime for liquid Thai large caps, with possible defensive rotation inside SET; the rumored gold destination remains unproven.
+    domain: set
+    source: chat
+    stage: screening
+    hypothesis: >-
+      When 21d USD/THB and lagged 21d DXY both rise, forward 21/63d
+      returns in liquid cyclical Thai large caps are weaker than outside
+      the regime. A stock-specific edge exists only if the effect survives
+      SET/sector-excess measurement, split replication, and placebo/FDR
+      controls. Gold rotation is a separate sub-hypothesis and is falsified
+      if it adds no consistent forward-return effect.
+    data_needs: [USD/THB daily, DXY daily, gold daily, SET daily, Thai large-cap daily adjusted prices, SET foreign-flow monthly archive, Brent/WTI daily, US10Y daily]
+    cards:
+      - report-delta-gold-usd-flow-eval
+      - report-delta-gold-usd-flow-backtest
+      - set-usd-pressure-rotation-explore
+    lessons: []
+    screens:
+      - experiments/gold-thb-usd-causality/screens/hypotheses/set-usd-pressure-rotation-ptt.yml
+    findings:
+      - at: 2026-12-25
+        ref: delta-gold-usd-rotation-backtest-2026-12-25
+        summary: >-
+          Initial DELTA/SET point-in-time backtest: USD-pressure (21d
+          USD/THB up + lagged DXY up) was a real adverse regime — DELTA
+          forward-21d diff -6.7pp overlapping and -8.3pp non-overlapping
+          (t~-2.0); SET diff -3.0pp non-overlap (t=-3.24). Gold-rotation
+          was not validated (+0.3pp DELTA overlapping, +3.2pp non-overlap,
+          insignificant). Naive avoidance sims underperformed buy-hold:
+          predictive significance did not convert into a good mechanical
+          all-in/all-out rule.
+        confirms: [joint USD/THB+DXY pressure as adverse risk regime for DELTA/SET]
+        contradicts: [gold rotation as standalone timing signal, naive USD-pressure all-in/all-out avoidance rules]
+        invalidates: []
+      - at: 2026-12-25
+        ref: docs/reports/usd-pressure-rotation-ptt-2026-12-25.md
+        summary: >-
+          PTT-centered exploratory screen (105 cells, Yahoo adjusted stock
+          bars plus lab SET/foreign-flow data): PTT forward-21d absolute
+          diff -2.85pp (t=-2.71, n=39, split-replicates); PTTGC -3.70pp
+          and IVL -3.39pp same direction. But PTT excess vs SET is only
+          -1.13pp (t=-1.40, no replication) and excess vs petro basket is
+          ~0 (t=-0.03); BDMS/CPALL controls show positive relative returns
+          in the same regime. Read as broad market/sector beta plus
+          defensive rotation, not a PTT-specific edge. Gold rotation still
+          null; foreign_sell has only n=8 episodes in this design.
+        confirms: [USD-pressure as broad adverse regime for Thai cyclical large caps, within-SET defensive rotation during USD-pressure]
+        contradicts: [PTT-specific edge beyond market/sector beta, gold rotation as validated destination/signal]
+        invalidates: []
+    revisit_after: strict validation with split-adjusted siamchart panel, residualized returns, and block/circular placebos
+    updated: 2026-12-25
   - id: set-pead
     idea: SET earnings-announcement surprise predicts 5-60d drift (post-earnings-announcement drift) — strongest anomaly prior in the literature, untested on SET.
     domain: set
@@ -1526,3 +1578,8 @@ experiment_counts:
     approx: true
     basis: "6 pre-registered hypotheses: S1 3 series x 2 horizons x 3 cells, S2 3 series x 2 horizons drift + zigzag validation, S3 2 CUSUM thresholds + B2a ref, S4 3 series x 2 horizons x 2 targets, S6 3 series x 2 targets; S5 descriptive; B=1000 placebo each"
     updated: 2026-12-19
+  set-usd-pressure-rotation:
+    tests: 130
+    approx: true
+    basis: "initial DELTA/SET backtest cells and strategy sims (exact grid not yet normalized) + PTT harness 105 exploratory cells across 7 assets x 4 regimes x 2 horizons x 3 outcomes"
+    updated: 2026-12-25
