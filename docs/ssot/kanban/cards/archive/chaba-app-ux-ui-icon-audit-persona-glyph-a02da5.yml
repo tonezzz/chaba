@@ -1,0 +1,558 @@
+id: chaba-app-ux-ui-icon-audit-persona-glyph-a02da5
+title: chaba-app UX/UI icon audit — persona glyphs, module grid, emoji cleanup
+column: done
+updated: 2026-12-26 04:24
+priority: low
+tags:
+- chaba-phone
+- ux
+- icons
+spec: 'Audit of app/src/main/java/dev/chaba/phone/ui + modules/Modules.kt on branch dispatch/20261223-persona-icon-menu
+  (8c27c58).
+
+
+  Findings:
+
+  1. DUPLICATE persona selection: PersonaRow icons (ChabaHome) AND three voice-* module tiles (voice-chaba/kaewta/ada-dev
+  in Modules.kt) both switch lane + open VoiceScreen. 4 tiles -> 1 screen. Recommend removing persona module tiles;
+  PersonaRow is the single selector.
+
+  2. Persona glyph collisions: CHABA and ADA_DEV both use Icons.Filled.Person; KAELWTA=Face, GUEST=Group, ADA_LAB=Science
+  — reads as user-type not identity, and Triage/Science reads ''experiment'' not ''card triage''. Recommend per-persona
+  monogram avatars (colored initial in circle) or distinct extended-set glyphs (Chaba=Apartment/Hub, Kaewta=Face,
+  Guest=Group, AdaDev=Terminal, AdaLab=FactCheck or ViewList for triage).
+
+  3. Half the module grid is dead: 11 tiles, only ~5 live — location/camera/screen/files/settings all render ModulePlaceholder
+  (''lands in vX''); settings has no screen at all. Recommend pruning to live modules or a collapsed ''Coming soon''
+  row.
+
+  4. NeedsYouScreen mixes Material icons with emoji/text glyphs: ''✔ verify'', ''❓ ask'', ''▶ queue it'' — inconsistent
+  icon language, emoji render varies by device. Replace with Icons.Filled.CheckCircle/HelpOutline/PlayArrow.
+
+  5. VoiceScreen primary controls are text-only buttons; a large mic FAB for PTT/start + colored link-status dot
+  would match platform conventions.
+
+  6. Launcher icon is generic adaptive icon — no Chaba mark yet (low priority).
+
+
+  Done-when: persona selection has one surface; persona icons are distinguishable at a glance; placeholder tiles
+  pruned or grouped; NeedsYouScreen uses Material icons consistently.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798091792
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261224-122904-audit-of-app-src-main-java-dev.service: Failed with result ''exit-code''.
+    | devin-task-20261224-122904-audit-of-app-src-main-java-dev.service: Consumed 3.960s CPU time over 4.836s wall
+    clock time, 296.9M memory peak.'
+  sweep:
+    stale_running: 2026-12-23 21:15
+    zero_commit: 2026-12-24 12:30
+    close_held: 2026-12-24 13:29
+    spec_cov_carded: chaba-app-ux-ui-icon-audit-persona-glyph-a02da5-spec-gap
+  runner: idc03
+  task_id: 20261224-125839-audit-of-app-src-main-java-dev
+  result: 20261224-125839-audit-of-app-src-main-java-dev finished (inactive) — see `devin-dispatch logs 20261224-125839-audit-of-app-src-main-java-dev`
+  verified: true
+comms:
+- at: 2026-12-23 16:21
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-23 16:21
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 16:21
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares ask, guest,
+    icon, kaewta, menu, person)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-vad-gate'' (backlog/idle shares device, mic, ptt)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap'' (doing/running shares
+    20261223, icon, menu, persona)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares hub, kaewta, persona)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-provision-guest-chaba-bac-8ebc3d'' (backlog/queued
+    shares guest, persona)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-store-forward'' (review/done shares device, location)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cleanup, filled)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares filled)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.13 > 0.8)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.70 > 1.5)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:22
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:22
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:22
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 16:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-23 16:31
+  from: devin
+  text: 'in-session (Devin, 2026-12-23): items 1-4 implemented on dispatch/20261223-persona-icon-menu @ 07116d5,
+    build green. Persona tiles removed (PersonaRow sole selector); monogram avatars C/K/G/D/T with per-persona hues;
+    grid live-only + Coming soon footer; NeedsYouScreen emoji/dingbats -> Material icons incl. verb->icon action
+    buttons. Remaining: item 5 mic FAB + status dot, item 6 launcher icon. APK on tony-dell:~/chaba-phone-persona-icons-07116d5.apk
+    — install still blocked on phone adbd.'
+- at: 2026-12-23 17:09
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 17:10
+  from: chaba
+  text: started devin-task-20261223-171047-audit-of-app-src-main-java-dev on tony-omen (dispatch executor=claude)
+- at: 2026-12-23 17:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support;
+    "chaba-phone was tailnet-down ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-phone-board-webview-module]
+    primer injected 8 lesson(s): [needs-you-stand; The live `~/CascadeProjects/ada-voice` checkout may sit on someone
+    else''s featur; [chaba-phone-persona-icon-menu-spec-gap] primer injected 8 lesson(s): [chaba-pho; [chaba-phone-telemetry-residual-port-or-descope]
+    primer injec'
+- at: 2026-12-23 17:11
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261223-171047-audit-of-app-src-main-java-dev.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-23 17:11
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-23 17:41'
+- at: 2026-12-23 18:25
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.06 > 1.0)'
+- at: 2026-12-23 18:47
+  from: devin
+  text: 'Self-update shipped (dispatch/20261223-persona-icon-menu-v2 @ baf2a57, vc18/0.9.2): Tools > App update
+    checks version.json + APK on idc03 tailnet static (caddy-edge :8447 -> stacks/web/public/chaba-phone/), sha256-verified
+    download, FileProvider install intent. Publish flow: drop APK + bump version.json in that dir. Installed on
+    phone via adb; version.json verified reachable over tailnet.'
+- at: 2026-12-23 19:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-23 21:12
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 21:14
+  from: chaba
+  text: started devin-task-20261223-211351-audit-of-app-src-main-java-dev on tony-omen (dispatch executor=claude)
+- at: 2026-12-23 21:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s):
+    [; [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; "chaba-phone was tailnet-down
+    ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished
+    (failed): exit=1 devi; [chaba-phone-board-webview-module] primer injected 8 lesson(s): [needs-you-stand; The
+    live `~/CascadeProjects/ada-voice` checkout may sit on so'
+- at: 2026-12-23 21:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-171047-audit-of-app-src-main-java-dev no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-23 21:14
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
+    provider/session error, needs investigation; fleet vitals @2026-12-23T07:38: 8 host(s) reported, stressed: tony-macbook
+    (column -> backlog)'
+- at: 2026-12-23 21:15
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-23 22:15'
+- at: 2026-12-23 21:15
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-23T07:38: 8 host(s) reported, stressed:
+    tony-macbook'
+- at: 2026-12-24 00:16
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-24 00:16
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 00:17
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.75 > 0.7)'
+- at: 2026-12-24 00:17
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 00:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.99 > 0.7)'
+- at: 2026-12-24 00:21
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 00:21
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 00:29
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.13 > 1.6)'
+- at: 2026-12-24 00:29
+  from: tony-omen
+  text: claimed
+- at: 2026-12-24 00:31
+  from: chaba
+  text: started devin-task-20261224-003115-audit-of-app-src-main-java-dev on tony-omen (dispatch executor=claude)
+- at: 2026-12-24 00:31
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s):
+    [; [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; "chaba-phone was tailnet-down
+    ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished
+    (failed): exit=1 devi; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s): [; [chaba-phone-board-webview-module]
+    primer injected 8 lesson(s'
+- at: 2026-12-24 00:32
+  from: tony-omen
+  text: 'finished (failed): exit=1 15-audit-of-app-src-main-java-dev.service: Failed with result ''exit-code''.
+    | devin-task-20261224-003115-audit-of- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-24 00:32
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-24 00:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-24 01:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 02:10
+  from: chaba
+  text: 'tony-omen defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-24 02:30
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-24 03:33
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-24 03:33
+  from: tony-omen
+  text: claimed
+- at: 2026-12-24 03:34
+  from: chaba
+  text: started devin-task-20261224-033442-audit-of-app-src-main-java-dev on tony-omen (dispatch executor=claude)
+- at: 2026-12-24 03:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s):
+    [; [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; "chaba-phone was tailnet-down
+    ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished
+    (failed): exit=1 15-a; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished (failed): exit=1 devi; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5]
+    primer inje'
+- at: 2026-12-24 03:35
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261224-033442-audit-of-app-src-main-java-dev.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-24 03:35
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-24 04:05'
+- at: 2026-12-24 06:36
+  from: chaba
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
+- at: 2026-12-24 06:36
+  from: local
+  text: 'pub alert: card fail: chaba-app-ux-ui-icon-audit-persona-glyph-a02da5 on idc03 — retry-cap auto re-arms
+    exhausted (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-f67703c89b2f433f]'
+- at: 2026-12-24 08:39
+  from: tony
+  text: retry requested
+- at: 2026-12-24 08:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.09 > 0.7)'
+- at: 2026-12-24 08:39
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.59 > 0.7)'
+- at: 2026-12-24 08:39
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 08:39
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 08:40
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 08:40
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 08:41
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 08:42
+  from: tony-omen
+  text: claimed
+- at: 2026-12-24 08:44
+  from: chaba
+  text: started devin-task-20261224-084422-audit-of-app-src-main-java-dev on tony-omen (dispatch executor=claude)
+- at: 2026-12-24 08:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s):
+    [; [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; "chaba-phone was tailnet-down
+    ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished
+    (failed): exit=1 15-a; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished (failed): exit=1 devi; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5]
+    finished (f'
+- at: 2026-12-24 08:44
+  from: chaba
+  text: 'merge-sweep: zero-commit x3 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-24T07:35: 8 host(s) reported, stressed:
+    tony-macbook (column -> backlog)'
+- at: 2026-12-24 08:45
+  from: chaba
+  text: 'merge-sweep: zero-commit x4 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-24T07:35: 8 host(s) reported, stressed:
+    tony-macbook'
+- at: 2026-12-24 08:45
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-24 09:15'
+- at: 2026-12-24 09:18
+  from: tony
+  text: retry requested
+- at: 2026-12-24 09:20
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.90 > 0.8)'
+- at: 2026-12-24 09:25
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.59 > 1.5)'
+- at: 2026-12-24 09:46
+  from: tony-omen
+  text: claimed
+- at: 2026-12-24 09:48
+  from: chaba
+  text: started devin-task-20261224-094744-audit-of-app-src-main-java-dev on tony-omen (dispatch executor=claude)
+- at: 2026-12-24 09:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s):
+    [; [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; "chaba-phone was tailnet-down
+    ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished
+    (failed): exit=1 15-a; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished (failed): exit=1 devi; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5]
+    finished (f'
+- at: 2026-12-24 09:49
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261224-094744-audit-of-app-src-main-java-dev.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-24 09:49
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-24 10:19'
+- at: 2026-12-24 10:02
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.97 > 1.2)'
+- at: 2026-12-24 10:04
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-24 10:12
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.80 > 1.6)'
+- at: 2026-12-24 10:20
+  from: tony-omen
+  text: claimed
+- at: 2026-12-24 10:21
+  from: chaba
+  text: started devin-task-20261224-102124-audit-of-app-src-main-java-dev on tony-omen (dispatch executor=claude)
+- at: 2026-12-24 10:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s):
+    [; [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; "chaba-phone was tailnet-down
+    ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished
+    (failed): exit=1 15-a; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished (failed): exit=1 devi; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5]
+    finished (f'
+- at: 2026-12-24 10:22
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261224-102124-audit-of-app-src-main-java-dev.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-24 10:22
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-24 11:22'
+- at: 2026-12-24 11:52
+  from: tony
+  text: retry requested
+- at: 2026-12-24 11:54
+  from: tony-omen
+  text: claimed
+- at: 2026-12-24 11:55
+  from: chaba
+  text: started devin-task-20261224-115535-audit-of-app-src-main-java-dev on tony-omen (dispatch executor=claude)
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s):
+    [; [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; "chaba-phone was tailnet-down
+    ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished
+    (failed): exit=1 15-a; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished (failed): exit=1 devi; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5]
+    finished (f'
+- at: 2026-12-24 11:56
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261224-115535-audit-of-app-src-main-java-dev.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-24 11:56
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-24 12:26'
+- at: 2026-12-24 12:17
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 12:27
+  from: tony-omen
+  text: claimed
+- at: 2026-12-24 12:29
+  from: chaba
+  text: started devin-task-20261224-122904-audit-of-app-src-main-java-dev on tony-omen (dispatch executor=claude)
+- at: 2026-12-24 12:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s):
+    [; [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; "chaba-phone was tailnet-down
+    ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished
+    (failed): exit=1 15-a; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished (failed): exit=1 devi; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5]
+    finished (f'
+- at: 2026-12-24 12:29
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261224-122904-audit-of-app-src-main-java-dev.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-24 12:29
+  from: chaba
+  text: 'merge-sweep: zero-commit x5 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-24T07:35: 8 host(s) reported, stressed:
+    tony-macbook'
+- at: 2026-12-24 12:30
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-24 13:30'
+- at: 2026-12-24 12:30
+  from: chaba
+  text: 'merge-sweep: zero-commit x6 consecutive — no delivered work — branch head == base tip — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-24T07:35: 8 host(s) reported, stressed:
+    tony-macbook'
+- at: 2026-12-24 12:56
+  from: tony
+  text: retry requested
+- at: 2026-12-24 12:57
+  from: idc03
+  text: claimed
+- at: 2026-12-24 12:57
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-24 12:58
+  from: chaba
+  text: started devin-task-20261224-125839-audit-of-app-src-main-java-dev on idc03 (dispatch executor=claude)
+- at: 2026-12-24 12:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] primer injected 8 lesson(s):
+    [; [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; "chaba-phone was tailnet-down
+    ~3h this dispatch (watchdog ssh_fail>4000s, adb ep; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished
+    (failed): exit=1 15-a; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5] finished (failed): exit=1 devi; [chaba-app-ux-ui-icon-audit-persona-glyph-a02da5]
+    finished (f'
+- at: 2026-12-24 12:59
+  from: devin
+  text: 'progress: inspected card trail and locating Android sources; prior failures were host/session exits before
+    commit, no code conflict found yet'
+- at: 2026-12-24 13:04
+  from: devin
+  text: 'progress: target branch already had AUD-3176 commit 07116d5 for module tiles/monograms/NeedsYou; found
+    VoiceScreen still had persona chips + text-only controls, patched locally as chaba-phone c06a904 and staged
+    a format-patch in this worktree; Gradle build blocked on idc03 (no JAVA_HOME/java)'
+- at: 2026-12-24 13:06
+  from: devin
+  text: 'DONE (patch-ready): target chaba-phone branch already had AUD-3176 commit 07116d5 for module tiles/monograms/placeholder
+    grouping/NeedsYou Material icons. Remaining gaps patched locally as chaba-phone c06a904: removed VoiceScreen
+    persona chips (PersonaRow is now the only selector), added start/stop icons, circular mic PTT, and link-status
+    dot. Deliverables in dispatch commit 8eb2bc56159: dispatch-outcome-20261224-125839-audit-of-app-src-main-java-dev.md
+    + docs/ssot/jobs/infrastructure/2026-12-24'
+- at: 2026-12-24 13:07
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-24 13:12
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-24 13:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261224-125839-audit-of-app-src-main-java-dev already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261224-125839-audit-of-app-src-main-java-dev.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-20261224-125839-audit-of-app-src-main-java-dev.md declares
+    not-done/partial: "6. Launcher icon")'
+- at: 2026-12-24 13:14
+  from: local
+  text: 'pub milestone: card verified: chaba-app-ux-ui-icon-audit-persona-glyph-a02da5 on idc03 — dispatch/20261224-125839-audit-of-app-src-main-java-dev
+    already in origin/master — verified — held in review (spec cover — dispatch/20261224-125839-audit-of-app-src-main-java-dev
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-202612 [evt-23abd4928beff705]'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261224-125839-audit-of-app-src-main-java-dev.md
+    declares not-done/partial: "6. Launcher icon")'
+- at: 2026-12-24 13:29
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as chaba-app-ux-ui-icon-audit-persona-glyph-a02da5-spec-gap
+    (1 item(s): 6. Launcher icon)'
+- at: 2026-12-24 19:20
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261224-125839-audit-of-app-src-main-java-dev — nothing to
+    verify'
+- at: 2026-12-24 19:20
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 19:20
+  from: chaba
+  text: session fierce-feet… hidden
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: AUD-3176
+claim:
+  since: 2026-12-24 12:57
+review_kind: verify

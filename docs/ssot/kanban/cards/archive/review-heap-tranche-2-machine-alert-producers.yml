@@ -1,0 +1,206 @@
+id: review-heap-tranche-2-machine-alert-producers
+title: 'Review-heap tranche 2: self-close/lane treatment for cms-auto, timer-alert, runner-auto, watchdog alert
+  producers'
+column: done
+updated: 2026-12-26 04:24
+brief: 'After kanban-review-heap-auto-triage (job-health cards, converge digests, disk lane), review still holds
+  ~55 machine-filed alert cards with no auto-close path: ~35 cms-auto-*-digest staleness cards, 6 runner-auto-*
+  bootstrap-check cards, 5 timer-alert-* cards, and watchdog alerts (board-api-wedge, mddb-cms-wedge, openchamber-wedge,
+  backup-auto-freshness, config-drift-audit, ops-kanban-commit-guard, ops-local-conflict-guard). Same disease, different
+  producers.'
+priority: medium
+program: chaba-ci
+tags:
+- kanban
+- automation
+- process-debt
+- board
+spec: 'Context (verified 2026-12-20): review column = 130 cards; job-health cluster (26) now self-closes via job_green/auto_done_when
+  and digests batch into converge-digest-fleet, but these producers still file plain review cards that never close
+  themselves: (1) cms-auto-*-digest / cms-auto-*-error (~35 cards, CMS automation staleness watcher — many currently
+  stale because mddb-cms :11027 is wedged; they need a recovery check, e.g. auto_done_when on the automation''s
+  next successful run or a ''staleness resolved'' producer close), (2) timer-alert-<host>-<timer> (timer-sentinel
+  failure cards — candidates for auto_done_when on the timer''s next green run envelope via job_green:<timer-job>@<host>
+  where the timer is a declared ssot.jobs.yml job), (3) runner-auto-<host> bootstrap-check failures (6 hosts — need
+  per-check auto-clear or a dedicated runner-health lane), (4) watchdog alert cards board-api-wedge-alert, mddb-cms-wedge-alert,
+  openchamber-wedge-alert, backup-auto-freshness, config-drift-audit, ops-kanban-commit-guard, ops-local-conflict-guard
+  (alert LOG cards — consider auto_done_when on the watchdog''s recovery signal or batching into one ops-alerts
+  digest card). Pattern to reuse: autonomy:t2 + auto_done_when bounded check exprs (job_green:<job>@<host>[:N] now
+  exists in kanban-act; add new check kinds only if a producer''s recovery signal isn''t expressible). DONE WHEN:
+  each named producer either stamps a working auto_done_when (or equivalent producer-side close) or its cards route
+  to a dedicated non-review lane; review column contains only cards needing human judgment.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797733701
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 iners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691220-093908-context-verified-2026-12-20-re.service:
+    Consumed 3min 40.546s CPU time over 14min 44.134s wall clock time, 2G memory peak, 802.7M memory swap peak.'
+  last_failure: 'exit=1  devin-task-20261220-092637-context-verified-2026-12-20-re.service: Failed with result ''exit-code''.
+    | devin-task-20261220-092637-context-verified-2026-12-20-re.service: Consumed 3.215s CPU time over 3.640s wall
+    clock time, 213M memory peak.'
+  runner: tony-dell
+  task_id: 25691220-093908-context-verified-2026-12-20-re
+  verified: true
+  sweep:
+    close_held: 2026-12-20 10:06
+    spec_cov_carded: review-heap-tranche-2-machine-alert-producers-spec-gap
+comms:
+- at: 2026-12-20 09:24
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-20 09:24
+  from: devin
+  text: auto-card from kanban-review-heap-auto-triage-spec-gap dispatch — residual machine-alert heap after tranche
+    1
+- at: 2026-12-20 09:24
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (backlog/queued shares
+    11027, act, autonomy, stamp, wedge, wedged)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-review-heap-auto-triage'' (review/done shares debt, heap,
+    machine, producer, self, themselve)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares batch, heap)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares bounded, side)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-review-heap-auto-triage-spec-gap'' (doing/running shares
+    context, heap)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares conflict,
+    side)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-local-conflict-guard'' (review/done shares conflict, guard)'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.03 > 0.7)'
+- at: 2026-12-20 09:25
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:25
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:25
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 09:25
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:26
+  from: chaba
+  text: started devin-task-20261220-092637-context-verified-2026-12-20-re on tony-omen (dispatch executor=claude)
+- at: 2026-12-20 09:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green
+    be; timer-alert cards keep re-queueing this same stale runner-agent redeploy spec; t; [dispatch-auto-re-arm-retry-capped-cards-734426]
+    primer injected 8 lesson(s): ti; board attention surface = `column:backlog` + open `requests:` only; watchers
+    tha; timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the real ; timer-alert cards re-queue
+    stale specs even after merge-sweep'
+- at: 2026-12-20 09:28
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261220-092637-context-verified-2026-12-20-re.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 09:28
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-20 09:58'
+- at: 2026-12-20 09:29
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:38
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 09:38
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-20 09:39
+  from: chaba
+  text: started devin-task-25691220-093908-context-verified-2026-12-20-re on tony-dell (dispatch executor=claude)
+- at: 2026-12-20 09:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green
+    be; timer-alert cards keep re-queueing this same stale runner-agent redeploy spec; t; [dispatch-auto-re-arm-retry-capped-cards-734426]
+    primer injected 8 lesson(s): ti; board attention surface = `column:backlog` + open `requests:` only; watchers
+    tha; timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the real ; timer-alert cards keep
+    re-queueing this same stale runner-age'
+- at: 2026-12-20 09:53
+  from: devin
+  text: 'attempt-2 progress: all named producers now self-close or stamp job_green — board-api/cms/openchamber wedge
+    watchdogs close their alert card on recovery (close_pending retry), kanban-commit reset_tick closes ops-kanban-commit-guard
+    on any clean tick, reconcile-local-conflicts closes ops-local-conflict-guard at zero conflicts, timer-sentinel
+    stamps autonomy:t2+job_green on declared-job timer cards. Live: stamped 5 timer-alert cards, closed board-api-wedge/openchamber-wedge/ops-kanban-commit-guard'
+- at: 2026-12-20 09:53
+  from: devin
+  text: 'DONE — dispatch/25691220-093908-context-verified-2026-12-20-re @ 2557955c00a (+ compaction snapshot f594155d).
+    All named producers self-close or stamp job_green: 3 wedge watchdogs + kanban-commit guard + reconcile guard
+    gained producer-side close; timer-sentinel stamps autonomy:t2+auto_done_when job_green for declared emit_run
+    jobs. Live: 5 timer-alert cards stamped, 3 recovered cards closed (board-api-wedge, openchamber-wedge, ops-kanban-commit-guard).
+    Remaining open cards verified real failure'
+- at: 2026-12-20 09:58
+  from: tony-dell
+  text: 'finished (ok): exit=0 iners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691220-093908-context-verified-202'
+- at: 2026-12-20 09:58
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 09:58
+  from: chaba
+  text: pushed dispatch/25691220-093908-context-verified-2026-12-20-re to origin
+- at: 2026-12-20 09:58
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 09:58
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 09:58
+  from: chaba
+  text: auto-merged 76da1fb2 (dispatch/25691220-093908-context-verified-2026-12-20-re) → origin/master
+- at: 2026-12-20 09:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-093908-context-verified-2026-12-20-re,
+    branch dispatch/25691220-093908-context-verified-2026-12-20-re'
+- at: 2026-12-20 10:06
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691220-093908-context-verified-2026-12-20-re.md
+    declares not-done/partial: "review column contains only cards needing human judgment")'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as review-heap-tranche-2-machine-alert-producers-spec-gap
+    (1 item(s): review column contains only cards needing human judgment)'
+- at: 2026-12-24 09:14
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691220-093908-context-verified-2026-12-20-re — nothing to
+    verify'
+- at: 2026-12-24 09:14
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:14
+  from: chaba
+  text: session nova-newspri… hidden on tony-dell
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: KNB-2839
+claim:
+  since: 2026-12-20 09:38
+review_kind: verify

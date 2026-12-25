@@ -1,0 +1,239 @@
+id: kanban-spec-freshness-scheduled-sweep
+title: spec-freshness scheduled sweep — verify+stamp live cards via spec-refs-verify
+column: done
+updated: 2026-12-26 04:24
+brief: The spec_freshness lint warns on every live card whose spec cites infra but lacks spec_verified — baseline
+  is now 401 (all 'missing', zero stale as of 2026-12-22). It regenerates faster than humans stamp. Wire the existing
+  scripts/spec-refs-verify.py into a scheduled sweep so verification is mechanical and stamps are auditable.
+priority: medium
+program: chaba-ci
+spec: 'Context: lint rule spec_freshness (docs/ssot/ssot.programs.yml config.lint) warns when a live-column card''s
+  spec/brief references live infra identifiers without a fresh spec_verified (90d). Full validator run 2026-12-22:
+  401 warnings, ALL ''missing'' — zero ''stale''. Done-column cards are exempt (PR #386). The verifier exists: scripts/spec-refs-verify.py
+  (PR #387) mechanically resolves hosts (ansible inventory + host_vars + HA SSOT), systemd units (docs/ssot declarations
+  + <job-id>.timer convention), HA entities, tailnet FQDNs; --live adds tailscale status; emits an evidence line.
+  The stamp door exists: /card-set spec_verified (PR #383) on any card, any column. Evidence-at-create exists: board-api
+  appends spec-refs verdict to comms on infra-citing creates (PR #390). Problem: cards still arrive faster than
+  anyone stamps, so the warn baseline grows — currently 401 and climbing.
+
+
+  Work:
+
+  1. Decide the owner shape — options: (a) a scheduled job (ssot.jobs.yml entry) that runs spec-refs-verify.py --all
+  over live columns weekly, posts a digest comms/comment per card or one board summary; (b) fold the sweep into
+  an existing digest job; (c) leave manual but add a weekly reminder card. Recommend (a) — declared job, SSOT-registered,
+  alerts via comms not a new card per card.
+
+  2. The sweep must NOT auto-stamp. Verification is mechanical but stamp is a judgment call (SYS-0004 precedent:
+  legit retired-host reference). Sweep output = per-card evidence comment ''spec-refs-verify YYYY-MM-DD: N refs,
+  X ok, Y stale, Z missing'' + a summary; humans/agents stamp after judging.
+
+  3. Stale/missing refs get flagged in the summary for triage, not silently stamped.
+
+  4. Add the job to docs/ssot/jobs/ops/ (or appropriate dir), register in generated/jobs.*.yml per convention, wire
+  the timer, verify one real run produces the evidence lines.
+
+
+  Done when: scheduled sweep runs on cadence, emits evidence for every live spec_freshness-flagged card, summary
+  lands somewhere reviewable (card comms or digest), zero auto-stamps, ssot-validate clean.'
+ref: KNB-2997
+comms:
+- at: 2026-12-22 12:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:07
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-22 12:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares inventory, retired,
+    stamped)'
+- at: 2026-12-22 12:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares cadence,
+    decide, recommend)'
+- at: 2026-12-22 12:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares land, problem)'
+- at: 2026-12-22 12:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares silently,
+    stamp)'
+- at: 2026-12-22 12:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares door, produce)'
+- at: 2026-12-22 12:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares clean, grow)'
+- at: 2026-12-22 12:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-reclaim-plan-86-248g-290g-42g-free-14bd39'' (backlog/idle
+    shares owner)'
+- at: 2026-12-22 12:08
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-22 12:08
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 12:09
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 12:10
+  from: chaba
+  text: started devin-task-20261222-121013-context-lint-rule-spec-freshne on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 12:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): board-api `/card` create warns when spec cites live infra without `spec_verified;
+    render-jobs.py --check is the ground truth for systemd/generated/: run it after ; "Stale ansible/systemd/*.service|timer
+    copies are a recurring drift class: once ; "ssot.jobs.yml `enabled:false` renders no units, but render-jobs.py
+    never delete; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; systemd/generated/
+    + docs/ssot/generated are committed render'
+- at: 2026-12-22 12:10
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-121013-context-lint-rule-spec-freshne.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 12:10
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-22 12:40'
+- at: 2026-12-22 12:10
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:10
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:11
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:11
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:11
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.80 > 0.7)'
+- at: 2026-12-22 12:11
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:21
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 12:21
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-22 12:22
+  from: chaba
+  text: started devin-task-25691222-122225-context-lint-rule-spec-freshne on tony-dell (dispatch executor=claude)
+- at: 2026-12-22 12:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kanban-spec-freshness-scheduled-sweep] primer injected 8 lesson(s): board-api
+    `; board-api `/card` create warns when spec cites live infra without `spec_verified; render-jobs.py --check
+    is the ground truth for systemd/generated/: run it after ; "Stale ansible/systemd/*.service|timer copies are
+    a recurring drift class: once ; "ssot.jobs.yml `enabled:false` renders no units, but render-jobs.py never delete;
+    ansible playbook conformance: check BOTH the declaring SSOT ('
+- at: 2026-12-22 12:22
+  from: devin
+  text: attempt 2 starting (attempt 1 died in 5s at startup — no work lost). Reading spec-refs-verify + jobs conventions
+    now.
+- at: 2026-12-22 12:40
+  from: devin
+  text: 'DONE (attempt 2). spec-refs-sweep job declared+rendered: scripts/ops/spec-refs-sweep.py runs spec-refs-verify
+    --live over the lint-flagged set on idc03 served checkout (Mon 06:30, emit_run, condition_path until script
+    syncs). Real run verified: 252 live cards, 58 flagged, 125 refs (124 ok/0 stale/1 missing), 58 evidence comments
+    + summary posted to new digest card spec-refs-sweep, 0 failures, zero auto-stamps. Bonus fix: mjs kanban_schema_lint
+    now exempts done-column (PR #386 only patched the wr'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'merge-sweep: devin-task-25691222-122225-context-lint-rule-spec-freshne no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'merge-sweep: merged 7efefbdc (dispatch/25691222-122225-context-lint-rule-spec-freshne from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691222-122225-context-lint-rule-spec-freshne.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-25691222-122225-context-lint-rule-spec-freshne.md
+    declares not-done/partial: "4. Add job to docs/ssot/jobs/, register in generated/jobs.*.", "Done when: scheduled
+    sweep runs on cadence, emits evidence f")'
+- at: 2026-12-22 12:42
+  from: local
+  text: 'pub milestone: card verified: kanban-spec-freshness-scheduled-sweep on idc03 — merged 7efefbdc (dispatch/25691222-122225-context-lint-rule-spec-freshne
+    from tony-dell) -> origin/master — verified — h — merged 7efefbdc (dispatch/25691222-122225-context-lint-rule-spec-freshne
+    from tony-dell) -> origin/master — verified — held in review (spec coverage incomplete  [evt-bc118d48f3f8aa2a]'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-122225-context-lint-rule-spec-freshne,
+    branch dispatch/25691222-122225-context-lint-rule-spec-freshne on tony-dell'
+- at: 2026-12-22 12:43
+  from: chaba
+  text: 'merge-sweep: dispatch/25691222-122225-context-lint-rule-spec-freshne already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691222-122225-context-lint-rule-spec-freshne.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-25691222-122225-context-lint-rule-spec-freshne.md declares
+    not-done/partial: "4. Add job to docs/ssot/jobs/, register in generated/jobs.*.", "Done when: scheduled sweep
+    runs on cadence, emits evidence f")'
+- at: 2026-12-22 12:43
+  from: local
+  text: 'pub milestone: card verified: kanban-spec-freshness-scheduled-sweep on idc03 — dispatch/25691222-122225-context-lint-rule-spec-freshne
+    already in origin/master — verified — held in review (spec cover — dispatch/25691222-122225-context-lint-rule-spec-freshne
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-256912 [evt-12f59aa08b77f22b]'
+- at: 2026-12-22 12:46
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 12:46
+  from: chaba
+  text: pushed dispatch/25691222-122225-context-lint-rule-spec-freshne to origin
+- at: 2026-12-22 12:46
+  from: chaba
+  text: dispatch/25691222-122225-context-lint-rule-spec-freshne already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691222-122225-context-lint-rule-spec-freshne.md
+    declares not-done/partial: "4. Add job to docs/ssot/jobs/, register in generated/jobs.*.", "Done when: scheduled
+    sweep runs on cadence, emits evidence f")'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as kanban-spec-freshness-scheduled-sweep-spec-gap
+    (2 item(s): 4. Add job to docs/ssot/jobs/, register in generated/jobs.*.yml, wire timer, verify one real run
+    produces evidence lines; Done when: scheduled sweep runs on cadence, emits evidence for every live spec_freshness-flagged
+    card, summary lands somewhere reviewable, zero auto-stamps, ssot-validate clean)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-spec-freshness-scheduled-sweep — auto-card kanban-spec-freshness-scheduled-sweep-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-24 09:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691222-122225-context-lint-rule-spec-freshne — nothing to
+    verify'
+- at: 2026-12-24 09:13
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:13
+  from: chaba
+  text: session enchanting-g… hidden on tony-dell
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797916232
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  result: 'exit=1 evin-task-20261222-121013-context-lint-rule-spec-freshne.service: Failed with result ''exit-code''.
+    | devin-task-20261222-121013-context-lint-rule-spec-freshne.service: Consumed 4.356s CPU time over 5.277s wall
+    clock time, 213.4M memory peak.'
+  last_failure: 'exit=1 evin-task-20261222-121013-context-lint-rule-spec-freshne.service: Failed with result ''exit-code''.
+    | devin-task-20261222-121013-context-lint-rule-spec-freshne.service: Consumed 4.356s CPU time over 5.277s wall
+    clock time, 213.4M memory peak.'
+  runner: tony-dell
+  task_id: 25691222-122225-context-lint-rule-spec-freshne
+  sweep:
+    stale_running: 2026-12-22 12:43
+    close_held: 2026-12-22 12:57
+    spec_cov_carded: kanban-spec-freshness-scheduled-sweep-spec-gap
+  verified: true
+claim:
+  since: 2026-12-22 12:21
+review_kind: verify

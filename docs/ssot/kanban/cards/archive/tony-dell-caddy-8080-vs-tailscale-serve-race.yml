@@ -1,0 +1,238 @@
+id: tony-dell-caddy-8080-vs-tailscale-serve-race
+title: tony-dell :8080 port conflict — tailscale-serve-8080 vs caddy wildcard bind, boot-order race
+column: done
+updated: 2026-12-26 04:24
+brief: 'Found during 2026-12-22 fleet reboot verify: tailscale-serve-8080.service (foreground tailscale serve proxy
+  -> 127.0.0.1:8080) binds 100.68.142.13:8080; caddy :8080 site block binds wildcard :8080. They cannot coexist
+  (verified EADDRINUSE both directions). Whoever binds first wins — this boot serve won at 09:49:13 before web.service
+  containers came up, caddy crash-looped ~15min until serve-8080 was stopped via ansible. Pre-reboot the reverse
+  was true: caddy held :8080 for ~1w2d while serve-8080 hit systemd start-limit — tailnet https :8080 has likely
+  been dead since ~2026-12-05. Unit is still '
+priority: high
+tags:
+- tony-dell
+- caddy
+- tailscale
+- boot-race
+- web-edge
+spec: 'Resolve the :8080 ownership conflict on tony-dell permanently. Options: (a) add `bind 127.0.0.1 <LAN-IP>`
+  (or interface-scoped equivalent) to the :8080 site block in stacks/web/Caddyfile so caddy never claims the tailnet
+  IP, then re-enable tailscale-serve-8080 — restores tailnet https :8080; LAN IP is DHCP-assigned (192.168.2.67
+  currently, noprefixroute) so prefer a durable bind strategy; (b) retire tailscale-serve-8080.service (systemctl
+  disable) if tailnet https :8080 has no consumers — it has been dead ~2 weeks anyway; verify consumer refs first
+  (dashboard JSONs, www/*.js, caddy configs per host-migration runbook); (c) leave as-is = recurring coin-flip outage
+  of the primary web edge every reboot — NOT recommended. Current live state: serve-8080 stopped (inactive, still
+  enabled), caddy active on *:8080, all endpoints 200. Done-when: one owner of tailnet-IP:8080 declared in SSOT,
+  unit state matches, post-reboot verify shows no EADDRINUSE crash-loop.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797908320
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-100831-resolve-the-8080-ownership-con
+  sweep:
+    stale_running: 2026-12-22 10:29
+    close_held: 2026-12-22 10:43
+    spec_cov_carded: tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-100831-resolve-the-8080-ownership-con/transcript.json
+    | devin-task-20261222-100831-resolve-the-8080-ownership-con.service: Consumed 1min 59.991s CPU time, 460.2M
+    memory peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-22 09:58
+  from: chaba
+  text: classified as free_lane (jevos conf 0.72)
+- at: 2026-12-22 09:58
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 09:58
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 09:58
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (doing/running shares
+    assigned, bind, boot, permanently, race, reboot)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares during, held, hit, port, serve)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 127,
+    200, currently, durable, proxy, reboot)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v39-overnight-outage-check'' (review/done shares
+    endpoint, outage, port, tailnet)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares migration,
+    serve, stack)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares endpoint, restore)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares enable, inactive)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-reboot-window-os-update-20261222'' (doing/running shares
+    127, reboot)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.39 > 0.7)'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.42 > 0.8)'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 10:07
+  from: con01
+  text: claimed
+- at: 2026-12-22 10:08
+  from: chaba
+  text: started devin-task-20261222-100831-resolve-the-8080-ownership-con on con01 (dispatch executor=devin)
+- at: 2026-12-22 10:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): Caddy forward_auth on tony-dell''s double-proxy edge (:443 serve -> :80 ->
+    :8080); `systemctl --user is-active` inactive ≠ disabled: check `is-enabled` too — a "st; idc02 caddy-edge Caddyfile
+    is GENERATED from docs/ssot/infrastructure/ssot.route; ssot "dual-active" claims need a tailnet-curl check,
+    not just `systemctl is-acti; QUADLET PORT CONFLICT: never PublishPort the tailnet IP for :8124 — tailscale se;
+    runbook docs/kb/edge-upstream-audit.md: edge-upstream audit —'
+- at: 2026-12-22 10:13
+  from: devin
+  text: 'investigating: no live https :8080 consumers found (node-red iframe fixed 11-08, imagen routes archived);
+    ssot.mysystem.home.yml already documents intended owner split = caddy bind 127.0.0.1:8080 + tailscale-serve
+    owns tailnet-IP:8080. The wildcard :8080 in stacks/web/Caddyfile is drift from the original rendered head (http://127.0.0.1:8080
+    { bind 127.0.0.1). Going with option (a): restore loopback bind in Caddyfile + renderer preamble, declare :8080
+    mount in ssot.routes.yml, re-enable tailscale'
+- at: 2026-12-22 10:21
+  from: devin
+  text: 'DONE (option a): restored documented owner split — web caddy :8080 site re-bound to http://127.0.0.1:8080
+    { bind 127.0.0.1 in stacks/web/Caddyfile + render-routes.py preamble; tailscale-serve-8080.service active+enabled
+    owns tailnet-IP:8080 https. SSOT declares it (ssot.security.tony-dell.yml :8080 note + ssot.routes.yml edge
+    notes; deliberately NOT a mounts: entry — foreground serve is invisible to serve status, watchdog would false-positive).
+    NEW render surface tony-omen-web keeps wildcard :80'
+- at: 2026-12-22 10:28
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-100831-resolve-the-8080-ownership-con no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 10:28
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-100831-resolve-the-8080-ownership-con/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 10:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 10:28
+  from: chaba
+  text: pushed dispatch/20261222-100831-resolve-the-8080-ownership-con to origin
+- at: 2026-12-22 10:28
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 10:28
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 10:28
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 10:28
+  from: chaba
+  text: auto-merged dde9c1ec (dispatch/20261222-100831-resolve-the-8080-ownership-con) → origin/master
+- at: 2026-12-22 10:28
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-100831-resolve-the-8080-ownership-con,
+    branch dispatch/20261222-100831-resolve-the-8080-ownership-con'
+- at: 2026-12-22 10:29
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-100831-resolve-the-8080-ownership-con already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-100831-resolve-the-8080-ownership-con.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-20261222-100831-resolve-the-8080-ownership-con.md declares
+    not-done/partial: "post-reboot verify shows no EADDRINUSE crash-loop")'
+- at: 2026-12-22 10:29
+  from: local
+  text: 'pub milestone: card verified: tony-dell-caddy-8080-vs-tailscale-serve-race on idc03 — dispatch/20261222-100831-resolve-the-8080-ownership-con
+    already in origin/master — verified — held in review (spec cover — dispatch/20261222-100831-resolve-the-8080-ownership-con
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-202612 [evt-3649f21bdd9239a9]'
+- at: 2026-12-22 10:29
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-100831-resolve-the-8080-ownership-con already in origin/master — marked
+    verified (exit_code=0; 17212 file(s) changed vs base) — held in review (spec coverage incomplete — dispatch-outcome-20261222-100831-resolve-the-8080-ownership-con.md
+    declares not-done/partial: "post-reboot verify shows no EADDRINUSE crash-loop")'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261222-100831-resolve-the-8080-ownership-con.md
+    declares not-done/partial: "post-reboot verify shows no EADDRINUSE crash-loop")'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap
+    (1 item(s): post-reboot verify shows no EADDRINUSE crash-loop)'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on tony-dell-caddy-8080-vs-tailscale-serve-race — auto-card tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 12:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 3 refs, 3 ok, 0 stale, 0 missing
+
+    card tony-dell-caddy-8080-vs-tailscale-serve-race (review, SYS-2984) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 3 refs, 3 ok, 0 stale, 0 missing
+
+    card tony-dell-caddy-8080-vs-tailscale-serve-race (review, SYS-2984) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-24 09:14
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261222-100831-resolve-the-8080-ownership-con — nothing to
+    verify'
+- at: 2026-12-24 09:14
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:14
+  from: chaba
+  text: session detailed-add… hidden on con01
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: SYS-2984
+claim:
+  since: 2026-12-22 10:07
+review_kind: verify

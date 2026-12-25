@@ -1,0 +1,361 @@
+id: fleet-tooling-catalog-v2-unify-runner-to-4bb113
+title: Fleet tooling catalog v2 — unify runner-tool pins + software-versions + uncataloged ~/.local/bin audit
+column: done
+updated: 2026-12-26 04:24
+priority: medium
+program: chaba-ci
+tags:
+- ansible
+- runner-tools
+- catalog
+- drift
+- fleet
+spec: 'CONTEXT (verified 2026-12-23 on tony-dell): the runner-tool layer already has a working control plane — scripts/devin/runner-tooling.manifest.json
+  pins sha256 for 7 dispatch tools; ansible/playbooks/deploy-runner-tools.yml converges them to ~/.local/bin (checksum-gated
+  + post-deploy hash assert); runner-tools-converge.timer (2h, per-host local scope + tony-dell fleet pass) heals
+  drift; sync-runner-tools.sh heals on every git-safe-pull tick; audit-runner-tools.yml + runner-drift-rearm.py
+  audit->card; verify-runner-tools-sync.yml (ansible-runner-tool-guard job) previews drift daily and already distinguishes
+  required-vs-leaf tools. Last converge 2026-12-23 12:13 rc=0 drift:false.
+
+
+  GAPS: (1) only 7 of ~114 ~/.local/bin entries on tony-dell are pinned — cast-*, chaba-*, deploy-*, backup scripts
+  etc. are deployed by other playbooks or by hand with no content pin and no drift audit; (2) three overlapping
+  catalogs: runner-tooling.manifest.json (sha pins), docs/ssot/infrastructure/ssot.software-versions.yml (5 versioned
+  tools: opencode_standalone, opencode_cli_npm, openchamber_web, devin_cli, devin_desktop), ssot.host-software.yml
+  (capability probes); (3) write paths are undeclared per tool (ansible copy | repo-sync hook | runner-agent _self_update
+  | manual); (4) ''in manifest'' != ''managed'' because leaf tools are deliberately unpinned.
+
+
+  WORK:
+
+  1. Generalize scripts/devin/runner-tooling.manifest.json into a fleet tooling catalog (rename or version-bump;
+  keep schemaVersion discipline). Proposed per-tool fields: {source, dest, sha256, hosts|scope, class: required|leaf|catalog-only,
+  delivery: ansible|repo-sync|self-update|manual, probe?, update_policy?}. Migrate the existing 7 entries unchanged
+  (same pins — do NOT recompute).
+
+  2. Add an UNCATALOGED-BINARY audit (report-only): probe lists ~/.local/bin per managed host, subtracts manifest
+  dests + known package-managed names (pip/npm/pipx/ansible/pipx globals), emits findings to runner-drift-rearm
+  or a report artifact for human classification (pin / declare leaf / remove). Must never auto-delete.
+
+  3. Reference (not duplicate) the 5 ssot.software-versions.yml tools in the catalog — single listing, keep their
+  probe/policy fields where they live; catalog holds the pointer.
+
+  4. Declare delivery: per tool and have audit-runner-tools.yml (or a sibling) verify installed bytes match the
+  declared path''s expectation; drift on a ''manual'' tool is report-only.
+
+  5. Update tests/board/test_runner_tooling_contract.py and any manifest consumers (sync-runner-tools.sh, runner-tools-converge.sh,
+  deploy/audit/verify playbooks, runner-fleet-health.py) for the v2 schema — backward-compatible read of v1 during
+  migration is fine.
+
+
+  CONSTRAINTS: ansible stays the actuator (no control-plane rewrite — assessed and rejected: drift is convergence/process,
+  not language). Do not change pin values. Leaf-tool semantics (update-only, never bootstrapped) must be preserved
+  — encode class explicitly. All probes stdlib bash/python3 (hosts have no yaml guarantee). Card mutations via board-api
+  only.
+
+
+  DONE WHEN: manifest v2 is the single catalog for managed ~/.local/bin tools; uncataloged-binary audit runs report-only
+  on the existing audit schedule; contract tests pass; one full converge+audit cycle shows drift:false.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798013700
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 re/devin-dispatch/tasks/20261223-141605-context-verified-2026-12-23-on/transcript.json | devin-task-20261223-141605-context-verified-2026-12-23-on.service:
+    Consumed 1min 43.691s CPU time over 33min 17.487s wall clock time, 1.1G memory peak.'
+  verified: true
+  sweep:
+    conflict_sig: 25dbce389d4d|scripts/devin/runner-tooling.manifest.json
+    zero_commit: 2026-12-23 15:15
+    stale_running: 2026-12-23 15:29
+    close_held: 2026-12-23 15:59
+    spec_cov_carded: fleet-tooling-catalog-v2-unify-runner-to-4bb113-spec-gap
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: con01
+  task_id: 20261223-152826-context-verified-2026-12-23-on
+comms:
+- at: 2026-12-23 13:40
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-23 13:40
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-23 13:40
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 13:40
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares etc, overlapping,
+    unify)'
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-host-software-alert'' (backlog/idle shares capability,
+    software)'
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares copy, deployed,
+    etc, rename, web)'
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, git, managed, sibling)'
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares declare, deployed, undeclared)'
+- at: 2026-12-23 13:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    listing, match, self)'
+- at: 2026-12-23 13:41
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-23 13:41
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:41
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:41
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.85 > 0.8)'
+- at: 2026-12-23 13:41
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:41
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:41
+  from: devin
+  text: 'scope addition from deeper exploration (2026-12-23): ~/.local/bin is written by MANY playbooks beyond deploy-runner-tools.yml
+    — session-capture.yml (chaba-session-capture helper), tony-dell-base.yml (dell-restic-*.sh, mcp-debug-h3-sync.sh,
+    nbapi, nlm*), converge-fleet-services.yml (fleet-converge.sh, mcp-health-ssh.sh), deploy-mcp-scripts.yml (mcp_dest_dir),
+    plus pip/npm installs. These are ansible-managed but unpinned and mostly without scheduled converge — the uncataloged-binary
+    audit should t'
+- at: 2026-12-23 13:41
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.75 > 0.7)'
+- at: 2026-12-23 13:48
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.72 > 1.5)'
+- at: 2026-12-23 13:52
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+- at: 2026-12-23 13:52
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 14:15
+  from: mn01
+  text: claimed
+- at: 2026-12-23 14:16
+  from: chaba
+  text: started devin-task-20261223-141605-context-verified-2026-12-23-on on mn01 (dispatch executor=devin)
+- at: 2026-12-23 14:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): Manifest-pinned tool playbooks (deploy-devin-dispatch*.yml) are cheap to fully
+    v; runner-agent `_self_update()` ignores the manifest pin (mtime-guard only) while ; runner-tooling.manifest.json
+    pins are merge-gate dependencies: any change to the; tony-dell has runner-agent-converge.timer (nightly checksum-gated
+    ansible redepl; "tony-dell runner-agent-converge.timer redeploys the pinned runner-agent fleet-w; Check `sha256sum`
+    of BOTH `~/.local/bin/runner-agent` and `<e'
+- at: 2026-12-23 14:36
+  from: devin
+  text: 'starting: found local-bin-deploys.manifest.json already catalogs ~52 non-pinned bin deploys — v2 catalog
+    will absorb it as the single manifest (tools pins + deploys + external ssot.software-versions refs + package-managed
+    filters). Building tooling_catalog.py loader + manifest v2 + audit/uncataloged pass next.'
+- at: 2026-12-23 14:49
+  from: devin
+  text: 'DONE (commit f40a459e05c + outcome doc 25dbce389d4 on dispatch branch). runner-tooling.manifest.json is
+    now schemaVersion 2 — the single ~/.local/bin catalog: 7 pins byte-identical + class/delivery/scope fields,
+    66 deploys absorbed from deleted local-bin-deploys.manifest.json, 5 external pointers into ssot.software-versions.yml,
+    package_managed filters. audit-runner-tools.yml audits the whole catalog + new UNCATALOGED pass (report-only,
+    never deletes); runner-drift-rearm.py splits actionable vs '
+- at: 2026-12-23 14:50
+  from: mn01
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261223-141605-context-verified-2026-12-23-on/transcript.json
+    | devin-task-20261223-1416'
+- at: 2026-12-23 14:50
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-23 14:50
+  from: chaba
+  text: pushed dispatch/20261223-141605-context-verified-2026-12-23-on to origin
+- at: 2026-12-23 14:50
+  from: chaba
+  text: 'auto-merge conflicts: scripts/devin/runner-tooling.manifest.json — card stays in review for manual resolution'
+- at: 2026-12-23 14:50
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-23 14:59
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-141605-context-verified-2026-12-23-on conflicts with origin/master: scripts/devin/runner-tooling.manifest.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-23 14:59
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261223-141605-context-verified-2026-12-23-on:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-23 15:02
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~119s left)'
+- at: 2026-12-23 15:10
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-23 15:10
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-23 15:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-141605-context-verified-2026-12-23-on already in origin/master — marked
+    verified (exit_code=0; 16 file(s) changed vs base) — held in review (multi-item spec but no dispatch-outcome
+    doc for 20261223-141605-context-verified-2026-12-23-on on origin — coverage unverifiable: "CONTEXT (verified
+    2026-12-23 on tony-dell)", "GAPS", "WORK", "CONSTRAINTS", "DONE WHEN")'
+- at: 2026-12-23 15:14
+  from: local
+  text: 'pub milestone: card verified: fleet-tooling-catalog-v2-unify-runner-to-4bb113 on idc03 — dispatch/20261223-141605-context-verified-2026-12-23-on
+    already in origin/master — verified — held in review (multi-item — dispatch/20261223-141605-context-verified-2026-12-23-on
+    already in origin/master — verified — held in review (multi-item spec but no dispatch-outcome doc for 20 [evt-d12e611839bb7359]'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 15:17
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 15:27
+  from: con01
+  text: claimed
+- at: 2026-12-23 15:28
+  from: chaba
+  text: started devin-task-20261223-152826-context-verified-2026-12-23-on on con01 (dispatch executor=devin)
+- at: 2026-12-23 15:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): Manifest-pinned tool playbooks (deploy-devin-dispatch*.yml) are cheap to fully
+    v; runner-agent `_self_update()` ignores the manifest pin (mtime-guard only) while ; runner-tooling.manifest.json
+    pins are merge-gate dependencies: any change to the; tony-dell has runner-agent-converge.timer (nightly checksum-gated
+    ansible redepl; "tony-dell runner-agent-converge.timer redeploys the pinned runner-agent fleet-w; Check `sha256sum`
+    of BOTH `~/.local/bin/runner-agent` and `<e'
+- at: 2026-12-23 15:29
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-141605-context-verified-2026-12-23-on no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-23 15:34
+  from: devin
+  text: 'attempt 2 DONE: prior run''s full v2 implementation (f40a459e05c on dispatch/20261223-141605) had merge-conflicted
+    on the manifest and never landed — master was still schemaVersion 1. Merged that branch here, resolved by keeping
+    master''s current pins + adding card_schema as v2 leaf (it post-dated the branch). Merge commit b1c6ff7811c
+    + outcome doc e160136aa1d on dispatch/20261223-152826. Tests: 61+54 pass; audit-context v2 OK; audit playbook
+    --check clean; live audit logic on con01 correctly flag'
+- at: 2026-12-23 15:44
+  from: chaba
+  text: 'merge-sweep: merged 550d9520 (dispatch/20261223-152826-context-verified-2026-12-23-on from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md
+    declares not-done/partial: "DONE WHEN: manifest v2 single catalog; uncataloged audit on ")'
+- at: 2026-12-23 15:44
+  from: local
+  text: 'pub milestone: card verified: fleet-tooling-catalog-v2-unify-runner-to-4bb113 on idc03 — merged 550d9520
+    (dispatch/20261223-152826-context-verified-2026-12-23-on from con01) -> origin/master — verified — held — merged
+    550d9520 (dispatch/20261223-152826-context-verified-2026-12-23-on from con01) -> origin/master — verified —
+    held in review (spec coverage incomplete — di [evt-03d2d634a8011114]'
+- at: 2026-12-23 15:44
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-152826-context-verified-2026-12-23-on already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md
+    declares not-done/partial: "DONE WHEN: manifest v2 single catalog; uncataloged audit on ")'
+- at: 2026-12-23 15:45
+  from: local
+  text: 'pub milestone: card verified: fleet-tooling-catalog-v2-unify-runner-to-4bb113 on idc03 — dispatch/20261223-152826-context-verified-2026-12-23-on
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261223-152826-context-verified-2026-12-23-on
+    already in origin/master (ancestor check — landed mid-sweep) — verified — held in review (spec coverage  [evt-bae3905dab94df38]'
+- at: 2026-12-23 15:45
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-152826-context-verified-2026-12-23-on,
+    branch dispatch/20261223-152826-context-verified-2026-12-23-on on con01'
+- at: 2026-12-23 15:45
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-23 15:45
+  from: chaba
+  text: pushed dispatch/20261223-152826-context-verified-2026-12-23-on to origin
+- at: 2026-12-23 15:45
+  from: chaba
+  text: dispatch/20261223-152826-context-verified-2026-12-23-on already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md
+    declares not-done/partial: "DONE WHEN: manifest v2 single catalog; uncataloged audit on ")'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as fleet-tooling-catalog-v2-unify-runner-to-4bb113-spec-gap
+    (1 item(s): DONE WHEN: manifest v2 single catalog; uncataloged audit on existing schedule; contract tests pass;
+    one full converge+audit cycle drift:false)'
+- at: 2026-12-24 09:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261223-152826-context-verified-2026-12-23-on — nothing to
+    verify'
+- at: 2026-12-24 09:13
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:13
+  from: chaba
+  text: session satisfying-s… hidden on con01
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: OPS-3151
+claim:
+  since: 2026-12-23 15:27
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261223-141605-context-verified-2026-12-23-on: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/devin/runner-tooling.manifest.json. Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261223-141605-context-verified-2026-12-23-on
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-23 14:59
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-23 queue (already queued)

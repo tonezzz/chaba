@@ -1,0 +1,196 @@
+id: speaker-profiles-live-write-race
+title: speaker_profiles.json out-of-band edits are overwritten by live service _save_enrolled
+column: done
+updated: 2026-12-26 04:24
+brief: '2026-12-23: kk+พรศิริ profiles were deleted via a separate SpeakerIdentifier process while ada-ha-tony held
+  its own in-memory copy. File stayed clean only because no auto-learn fired before a manual service restart; the
+  next _save_enrolled from the live process would have resurrected kk and dropped the โทนี่->tony merge. All profile
+  mutations must go through the running service (speaker_profiles tool, or a reload/signal path), or SpeakerIdentifier
+  needs mtime-check reload before save. Evidence: ~/.local/share/ada-voice/speaker_profiles.json on idc03; SpeakerIdentifier._load_enrolled
+  runs once '
+priority: high
+tags:
+- ada-voice
+- speaker-id
+- correctness
+spec: 'Fix options: (a) SIGHUP/endpoint triggers _load_enrolled() refresh, (b) _save_enrolled re-reads file and
+  merges/mtime-checks, (c) document ''never edit file directly'' + provide admin CLI that talks to the service.
+  Prefer (a) — smallest correct surface.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797981524
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261223-065102-fix-options-a-sighup-endpoint-
+  sweep:
+    stale_running: 2026-12-23 07:00
+    close_held: 2026-12-23 07:15
+    spec_cov_carded: speaker-profiles-live-write-race-spec-gap
+  verified: true
+comms:
+- at: 2026-12-23 06:18
+  from: chaba
+  text: classified as devin (fallback conf 0.21)
+- at: 2026-12-23 06:18
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 06:18
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares directly,
+    edit, mutation)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares race,
+    stayed)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-fleet-converge-broken'' (backlog/idle shares dropped)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares mutation)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-skill-gym-tools-for-clawbot-herm-2eef71'' (backlog/idle
+    shares learn)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vault-yml-multi-writer-conflict-secrets-c36908'' (backlog/idle
+    shares dropped)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''embed-pool-shim-dead-upstream-marks-neve-ba5d78'' (doing/running
+    shares directly, load)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.82 > 0.7)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.40 > 0.7)'
+- at: 2026-12-23 06:21
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-23 06:23
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:29
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.57 > 1.5)'
+- at: 2026-12-23 06:50
+  from: mn01
+  text: claimed
+- at: 2026-12-23 06:51
+  from: chaba
+  text: started devin-task-20261223-065102-fix-options-a-sighup-endpoint- on mn01 (dispatch)
+- at: 2026-12-23 06:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): Merging a fix ≠ deploying it: the smoke gate runs a *staged* copy in ~/.local/sh;
+    condition_path on the job unit is the clean pre-merge gate: service skips (not f; tony-dell `~/.local/share/devin/ada-audit-marker`
+    was ~15d stale; session-audit ; tony-macbook runner-agent.service PATH lacks ~/.local/bin → the dispatch_repos
+    u; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca; "Env-file edits need a
+    service restart to take effect; onesho'
+- at: 2026-12-23 06:54
+  from: devin
+  text: 'investigating: option (a) — SIGHUP + POST /api/speakers/reload -> SpeakerIdentifier.reload() in ada-voice;
+    shipping as integrations/ada-voice patch drops'
+- at: 2026-12-23 06:57
+  from: devin
+  text: 'done (option a): ada-voice Drop 32 staged in integrations/ada-voice — speaker_id.live-reload.patch (reload()
+    + SIGHUP->reload armed by get(), atomic os.replace save, drift warning, bool _load_enrolled), pwa_server.speaker-reload.patch
+    (POST /api/speakers/reload), test_speaker_id.live-reload.patch (6 new tests). Verified: patches apply clean
+    vs ada-voice origin/main @375d17f; unittest tests.test_speaker_id 40/40. Ops contract + job trail: integrations/ada-voice/README.md
+    Drop 32 + docs/ssot/jobs/'
+- at: 2026-12-23 07:00
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-065102-fix-options-a-sighup-endpoint- no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-23 07:00
+  from: chaba
+  text: 'merge-sweep: merged 1ae2e73f (dispatch/20261223-065102-fix-options-a-sighup-endpoint- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-065102-fix-options-a-sighup-endpoint-.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261223-065102-fix-options-a-sighup-endpoint-.md
+    declares not-done/partial: "(b) _save_enrolled re-reads file and merges/mtime-checks", "(c) document ''never
+    edit file directly'' + provide admin CLI ")'
+- at: 2026-12-23 07:00
+  from: local
+  text: 'pub milestone: card verified: speaker-profiles-live-write-race on idc03 — merged 1ae2e73f (dispatch/20261223-065102-fix-options-a-sighup-endpoint-
+    from mn01) -> origin/master — verified — held i — merged 1ae2e73f (dispatch/20261223-065102-fix-options-a-sighup-endpoint-
+    from mn01) -> origin/master — verified — held in review (spec coverage incomplete — dis [evt-7c83e4150e4ba42c]'
+- at: 2026-12-23 07:00
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-065102-fix-options-a-sighup-endpoint-,
+    branch dispatch/20261223-065102-fix-options-a-sighup-endpoint- on mn01'
+- at: 2026-12-23 07:01
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 07:01
+  from: chaba
+  text: pushed dispatch/20261223-065102-fix-options-a-sighup-endpoint- to origin
+- at: 2026-12-23 07:01
+  from: chaba
+  text: dispatch/20261223-065102-fix-options-a-sighup-endpoint- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-23 07:15
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261223-065102-fix-options-a-sighup-endpoint-.md
+    declares not-done/partial: "(b) _save_enrolled re-reads file and merges/mtime-checks", "(c) document ''never
+    edit file directly'' + provide admin CLI ")'
+- at: 2026-12-23 07:15
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as speaker-profiles-live-write-race-spec-gap
+    (2 item(s): (b) _save_enrolled re-reads file and merges/mtime-checks; (c) document ''never edit file directly''
+    + provide admin CLI that talks to the service)'
+- at: 2026-12-24 09:14
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261223-065102-fix-options-a-sighup-endpoint- — nothing to
+    verify'
+- at: 2026-12-24 09:14
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:14
+  from: chaba
+  text: session level-cardbo… hidden on mn01
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: OPS-3094
+claim:
+  since: 2026-12-23 06:50
+review_kind: verify

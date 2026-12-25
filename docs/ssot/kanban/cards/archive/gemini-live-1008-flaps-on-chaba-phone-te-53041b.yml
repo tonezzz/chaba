@@ -1,0 +1,209 @@
+id: gemini-live-1008-flaps-on-chaba-phone-te-53041b
+title: Gemini Live 1008 flaps on chaba-phone/Termux voice client — stalls, reconnects, notify timeouts
+column: done
+updated: 2026-12-26 04:24
+priority: high
+tags:
+- ada-voice
+- gemini-live
+- chaba-phone
+- reliability
+spec: 'Recurring Gemini Live websocket instability seen on the chaba-phone/Termux voice path (raw-PCM /ws client):
+
+
+  Evidence 2026-12-22:
+
+  - Session 6cd899932c (07:40-07:51 +07): Live stream aborted 1008 at 07:48:59, reconnected 07:49:05, closed on
+  client inactivity 07:51:05 — ~4min dead air mid-conversation.
+
+  - Session d31924678c (14:36-14:44 +07): repeated 1008 aborts + reconnects.
+
+  - Session 2284d9bf35 (~15:05-15:20 +07): provider reconnect at 15:18:36 (resumed=False); every chat_send completion
+  notify to /api/notify timed out because notify_or_defer retried while provider was not-connected — Ada never learned
+  jobs finished, re-sent duplicates, claimed phantom success.
+
+  - Termux spike notes: WS dropped at ~40-50s in several runs; reconnect required.
+
+
+  Impact: perceived lag, dropped turns, phantom tool-result claims, failed background-job notifications.
+
+
+  Investigate: (a) why Gemini closes with 1008 policy-violation on client-inactivity — is the Termux/PWA client
+  actually silent too long (VAD/keepalive), or does Gemini mis-detect inactivity while PCM keeps streaming? (b)
+  session resume — reconnects come back resumed=False, losing context; check if session resumption handle is supported/used.
+  (c) notify_or_defer should queue delivery across reconnects instead of dropping after caller timeout. (d) PWA
+  keepalive track already exists (phone-watchdog-v39 cards) — this card is the server/Gemini-side half.'
+note: Filed by Devin from journalctl ada-ha-tony session audits 2026-12-22. Complements phone-watchdog-v39-* keepalive
+  cards (client side) and KNB-3054 (notify-timeout half of the phantom-sent bug).
+ref: ADA-3057
+comms:
+- at: 2026-12-22 19:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-session-2284d9bf35-chat-send-p-2c2116'' (backlog/idle
+    shares 2284d9bf35, chat, phantom, send, sent, silent)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares investigate,
+    sent, timed)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares finished,
+    handle)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares handle,
+    instead)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, instead)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-report-distill-flaky-mdbl-timeouts'' (review/done shares reliability,
+    stall)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-prolonged-outage-alert'' (review/idle shares reliability,
+    termux)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-outbox-sweep-json-error-spam'' (review/done shares retried)'
+- at: 2026-12-23 10:53
+  from: chaba
+  text: classified as devin (fallback conf 0.35)
+- at: 2026-12-23 10:53
+  from: tony
+  text: queued for processing
+- at: 2026-12-23 10:53
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:53
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.20 > 0.7)'
+- at: 2026-12-23 10:53
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 10:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.36 > 0.7)'
+- at: 2026-12-23 10:54
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:54
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.72 > 1.5)'
+- at: 2026-12-23 10:54
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.16 > 0.8)'
+- at: 2026-12-23 11:05
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:21
+  from: mn01
+  text: claimed
+- at: 2026-12-23 11:22
+  from: chaba
+  text: started devin-task-20261223-112230-recurring-gemini-live-websocke on mn01 (dispatch)
+- at: 2026-12-23 11:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): The voice `devin` tool''s playbook path is dead code from the voice surface:
+    decl; timer-alert cards keep re-queueing this same stale runner-agent redeploy spec; t; [ada-memory-read-path-payload-budget-dist-08438c]
+    finished (failed): exit=1 4255; [job-run-wrapper-marks-successful-jobs-fa-98dc01] finished (failed): profile
+    adm; "A repo:chaba card whose touch points live in ada-voice resolves to design doc +; "adb tcpip :5555 does
+    NOT survive reboot on chaba-phone (no p'
+- at: 2026-12-23 11:23
+  from: devin
+  text: 'claimed — investigating. Card repo=chaba but touch points are ada-voice; following the design-doc + impl-card
+    precedent (speaker-quarantine pattern): verify code on the ada-voice checkout, check idc03 journals for the
+    1008/goAway evidence, then file self-contained impl card(s).'
+- at: 2026-12-23 11:31
+  from: devin
+  text: 'root cause found — the "flaps" are mostly NOT Gemini: (1) all 9x `provider stream ended: 1000` on 2026-12-22
+    were self-initiated context rotates (turn input >45k budget -> close()->reconnect resumed=False by design);
+    only 2 genuine Gemini 1008s all day, both on session 6cd899932c. (2) the 1008 `client inactivity` is the documented
+    120s no-client-message timeout — PWA audio archive proves the phone client sent only ~77s of PCM in a 12min
+    session (suspended/backgrounded). (3) notify loss = _pendin'
+- at: 2026-12-23 11:32
+  from: devin
+  text: 'DONE (design/analysis dispatch — touch points all in ada-voice). Findings: (a) 1008-inactivity = Gemini
+    documented 120s no-client-messages kill; client silence is real — pcm archive shows 6cd899932c sent ~77s audio
+    across 12min (suspended PWA). Termux streams silence continuously, never hit it. (b) resumption IS used+working
+    (resumed=True x2); resumed=False dominated by intentional context-rotate closes (1000) when a turn exceeds 45k
+    input tokens — rotate clears the handle by design, 9/11 ends t'
+- at: 2026-12-23 11:38
+  from: mn01
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261223-112230-recurring-gemini-live-websocke/transcript.json
+    | devin-task-20261223-1122'
+- at: 2026-12-23 11:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 11:38
+  from: chaba
+  text: pushed dispatch/20261223-112230-recurring-gemini-live-websocke to origin
+- at: 2026-12-23 11:38
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 11:38
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 11:38
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 11:38
+  from: chaba
+  text: auto-merged 3bcc98e7 (dispatch/20261223-112230-recurring-gemini-live-websocke) → origin/master
+- at: 2026-12-23 11:38
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-112230-recurring-gemini-live-websocke,
+    branch dispatch/20261223-112230-recurring-gemini-live-websocke'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261223-112230-recurring-gemini-live-websocke.md
+    declares not-done/partial: "(c) notify_or_defer should queue delivery across reconnects ")'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as gemini-live-1008-flaps-on-chaba-phone-te-53041b-spec-gap
+    (1 item(s): (c) notify_or_defer should queue delivery across reconnects instead of dropping after caller timeout)'
+- at: 2026-12-24 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (c0db9c3) [2026-12-23T04:49]
+    — maps to ADA-3057'
+- at: 2026-12-24 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (3bcc98e) [2026-12-23T04:41]
+    — maps to ADA-3057'
+- at: 2026-12-24 09:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261223-112230-recurring-gemini-live-websocke — nothing to
+    verify'
+- at: 2026-12-24 09:13
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:13
+  from: chaba
+  text: session developing-r… hidden on mn01
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797998007
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261223-112230-recurring-gemini-live-websocke
+  result: 'exit=0 re/devin-dispatch/tasks/20261223-112230-recurring-gemini-live-websocke/transcript.json | devin-task-20261223-112230-recurring-gemini-live-websocke.service:
+    Consumed 1min 655ms CPU time over 10min 26.150s wall clock time, 614.5M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-23 11:44
+    spec_cov_carded: gemini-live-1008-flaps-on-chaba-phone-te-53041b-spec-gap
+claim:
+  since: 2026-12-23 11:21
+review_kind: verify

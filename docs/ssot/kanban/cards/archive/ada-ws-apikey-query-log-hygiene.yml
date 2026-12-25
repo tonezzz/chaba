@@ -1,0 +1,247 @@
+id: ada-ws-apikey-query-log-hygiene
+title: Stop api_key appearing in uvicorn access logs on /ws connects
+column: done
+updated: 2026-12-26 04:24
+priority: medium
+tags:
+- ada-voice
+- security
+- logging
+spec: 'Found during ada-phone-websocket-error verification (2026-12-20): every /ws connect carries ?api_key=<key>&device_id=<id>
+  in the query string, and uvicorn access logs print the full request line — the member key material lands in journalctl
+  on idc03. Observed live: `WebSocket /ws?device_id=...&api_key=ada-...` [accepted].
+
+
+  Goal: member api keys must not sit in journal logs. Options (pick one): (a) prefer the HttpOnly session cookie
+  already minted by POST /api/auth/session for ws auth — websocket_caller already falls back to SESSION_COOKIE,
+  so app.js could drop api_key from the ws URL once a session cookie exists; (b) move api_key to a websocket subprotocol
+  or first-message auth; (c) shortest-term: configure uvicorn/logging to redact query strings on /ws lines.
+
+
+  Verify: connect a /ws session, then `journalctl --user -u ada-ha-tony` shows no api_key value. Do not break device-bound
+  key auth (enforce_device still needs device_id — that one is lower sensitivity but consider hashing in logs too).'
+ref: SEC-2888
+comms:
+- at: 2026-12-20 21:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-phone-websocket-error'' (doing/running shares error, security,
+    websocket)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, connect, request)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, security)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-jump-hazard-magnitude-tiers'' (backlog/idle shares term)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03-spec-gap'' (review/done shares goal)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares device, member,
+    user)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares device, member, sit)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, land)'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card ada-ws-apikey-query-log-hygiene (backlog, SEC-2888) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card ada-ws-apikey-query-log-hygiene (backlog, SEC-2888) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: classified as devin (fallback conf 0.47)
+- at: 2026-12-22 19:58
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.91 > 0.7)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.36 > 0.7)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.86 > 0.8)'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:09
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:13
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 20:21
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:23
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-22 20:26
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:46
+  from: mn01
+  text: claimed
+- at: 2026-12-22 20:47
+  from: chaba
+  text: started devin-task-20261222-204745-found-during-ada-phone-websock on mn01 (dispatch)
+- at: 2026-12-22 20:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): "Every /ws connect logs ?api_key= in the uvicorn access line — member keys
+    land ; [phone-watchdog-v34-deploy-verify] URGENT follow-up 2026-12-20 20:35 +07: Tony r; Dead OR keys can hide
+    as shadowed duplicate lines in another env file (mn01 ada-; Self-removing @reboot verifiers leave dead cron
+    lines: check whether the script ; The endpoint needs session auth: POST /auth/session {password:$OPENCHAMBER_UI_PA;
+    The wedge-watchdog''s own journal IS the verify dataset: `jour'
+- at: 2026-12-22 20:57
+  from: devin
+  text: 'investigating: option (a) session-cookie ws auth. Backend verified (ada-voice auth.py): websocket_caller
+    falls back to ada_session cookie, enforce_device reads device_id from ws query only (must stay). Clients in
+    chaba repo carrying api_key in ws URL: apps/ada/voice.js (hub), tony-dell/ada-ha/www ada-voice+chat cards (x3
+    copies), roster probeLane, webui-timing.py, chaba-phone ada-ws-spike.py. Plan: same-origin ws + session cookie
+    where edge proxies /apps/ha, api_key fallback preserved.'
+- at: 2026-12-22 21:07
+  from: devin
+  text: 'DONE option (a): all chaba-side ws clients now mint ada_session (POST /api/auth/session) and dial same-origin
+    ws WITHOUT api_key; api_key kept only as fallback for cross-origin/proxy-less edges. Files: apps/ada/voice.js,
+    ada-voice+chat cards (x3/x2 copies), roster probeLane, webui-timing.py, ada_result_review.py, ada-ws-spike.py.
+    Verified LIVE on idc03: cookie-only ws handshake = 101 through idc03 tailscale + idc02/tony-dell edges; journalctl
+    -u ada-ha-tony shows WebSocket /ws?device_id=... with'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-204745-found-during-ada-phone-websock no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-204745-found-during-ada-phone-websock,
+    branch dispatch/20261222-204745-found-during-ada-phone-websock on mn01'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-204745-found-during-ada-phone-websock already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-204745-found-during-ada-phone-websock.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-20261222-204745-found-during-ada-phone-websock.md declares
+    not-done/partial: "consider hashing device_id in logs too", "Residual: ada-webchat-card (ada-voice repo) + backend
+    log re")'
+- at: 2026-12-22 21:13
+  from: local
+  text: 'pub milestone: card verified: ada-ws-apikey-query-log-hygiene on idc03 — dispatch/20261222-204745-found-during-ada-phone-websock
+    already in origin/master — verified — held in review (spec cover — dispatch/20261222-204745-found-during-ada-phone-websock
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-202612 [evt-a163d5483b526a40]'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'merge-sweep: merged bbf41315 (dispatch/20261222-204745-found-during-ada-phone-websock from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-204745-found-during-ada-phone-websock.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261222-204745-found-during-ada-phone-websock.md
+    declares not-done/partial: "consider hashing device_id in logs too", "Residual: ada-webchat-card (ada-voice
+    repo) + backend log re")'
+- at: 2026-12-22 21:13
+  from: local
+  text: 'pub milestone: card verified: ada-ws-apikey-query-log-hygiene on idc03 — merged bbf41315 (dispatch/20261222-204745-found-during-ada-phone-websock
+    from mn01) -> origin/master — verified — held i — merged bbf41315 (dispatch/20261222-204745-found-during-ada-phone-websock
+    from mn01) -> origin/master — verified — held in review (spec coverage incomplete — dis [evt-7b8b48d343a706cb]'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 21:13
+  from: chaba
+  text: pushed dispatch/20261222-204745-found-during-ada-phone-websock to origin
+- at: 2026-12-22 21:13
+  from: chaba
+  text: dispatch/20261222-204745-found-during-ada-phone-websock already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 21:28
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261222-204745-found-during-ada-phone-websock.md
+    declares not-done/partial: "consider hashing device_id in logs too", "Residual: ada-webchat-card (ada-voice
+    repo) + backend log re")'
+- at: 2026-12-22 21:28
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-ws-apikey-query-log-hygiene-spec-gap
+    (2 item(s): consider hashing device_id in logs too; Residual: ada-webchat-card (ada-voice repo) + backend log
+    redaction)'
+- at: 2026-12-22 21:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on ada-ws-apikey-query-log-hygiene — auto-card ada-ws-apikey-query-log-hygiene-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-23 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (bbf4131) [2026-12-22T14:16]
+    — maps to SEC-2888'
+- at: 2026-12-23 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: CI Gate - master (bbf4131) [2026-12-22T14:15]
+    — maps to SEC-2888'
+- at: 2026-12-24 09:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261222-204745-found-during-ada-phone-websock — nothing to
+    verify'
+- at: 2026-12-24 09:13
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:13
+  from: chaba
+  text: session boiling-cycl… hidden on mn01
+- at: 2026-12-24 13:17
+  from: devin
+  text: '2026-12-24 devin inline-verify attempt: ada-voice.service is not-found/inactive on ALL of dell/omen/mn01/idc02/idc03
+    (system+user units checked; zero journal entries anywhere). The uvicorn /ws service this card cites appears
+    retired or migrated since 2026-12-20 — the live Ada surface on idc03 is now per-persona user units (ada-chaba/ada-kk/ada-ha-*
+    running). Verification of THIS card needs: where does the /ws websocket frontend run now, or is it dead? If
+    retired, close as obsolete rather than fi'
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797944294
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-204745-found-during-ada-phone-websock
+  sweep:
+    stale_running: 2026-12-22 21:13
+    close_held: 2026-12-22 21:28
+    spec_cov_carded: ada-ws-apikey-query-log-hygiene-spec-gap
+  verified: true
+claim:
+  since: 2026-12-22 20:46
+review_kind: verify

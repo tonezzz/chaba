@@ -1,0 +1,203 @@
+id: chaba-phone-agent-survives-app-update
+title: 'chaba-phone: ChabaService must auto-restart after app self-update (MY_PACKAGE_REPLACED)'
+column: done
+updated: 2026-12-26 04:24
+brief: App update kills the takeover agent — add MY_PACKAGE_REPLACED receiver so ChabaService restarts itself after
+  self-update.
+priority: medium
+tags:
+- chaba-phone
+- resilience
+- native-app
+spec: 'FOUND 2026-12-23 during OPS-3121 revive verify: `adb install -r` of a new APK kills ChabaService and it does
+  NOT come back — START_STICKY pending start sat callStart=false for >5min while the device was locked/cached (verified
+  via dumpsys activity services). The native agent exists to survive Termux death; it should also survive its own
+  app update. FIX (suggested): add a BroadcastReceiver for android.intent.action.MY_PACKAGE_REPLACED (exported=false
+  is fine — system delivery) that startForegroundService()s ChabaService, same pattern as BootReceiver.kt. Alternative/complement:
+  JobScheduler periodic keepalive or WorkManager. REPO: github.com/tonezzz/chaba-phone (dev checkout tony-omen:~/chaba-phone,
+  main@64c5b87). Remote recovery used this session if needed again: `am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity`
+  then `run-as dev.chaba.phone.debug am startservice --user 0 -n dev.chaba.phone.debug/dev.chaba.phone.ChabaService`.
+  DONE-WHEN: install -r a new debug APK over a running service on the locked phone and confirm PhoneCmdAgent answers
+  phone-cmd: status within ~2min without touching the phone.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797995621
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261223-103210-found-2026-12-23-during-ops-31
+  result: 'exit=0 share/devin-dispatch/tasks/20261223-103210-found-2026-12-23-during-ops-31/transcript.json | devin-task-20261223-103210-found-2026-12-23-during-ops-31.service:
+    Consumed 54.159s CPU time over 42min 34.990s wall clock time, 611.6M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-23 11:29
+    spec_cov_carded: chaba-phone-agent-survives-app-update-spec-gap
+comms:
+- at: 2026-12-23 10:13
+  from: chaba
+  text: classified as devin (fallback conf 0.15)
+- at: 2026-12-23 10:13
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 10:13
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares 5min,
+    false, user)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares device, touching,
+    user)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares periodic,
+    sat)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (review/done shares android, native)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    termux)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares activity)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares touching)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares fine)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.87 > 0.7)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:14
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 10:14
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.37 > 1.5)'
+- at: 2026-12-23 10:14
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:14
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.90 > 0.8)'
+- at: 2026-12-23 10:14
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.62 > 0.7)'
+- at: 2026-12-23 10:16
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.15 > 1.6)'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:21
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:31
+  from: mn01
+  text: claimed
+- at: 2026-12-23 10:32
+  from: chaba
+  text: started devin-task-20261223-103210-found-2026-12-23-during-ops-31 on mn01 (dispatch)
+- at: 2026-12-23 10:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): `adb shell am start` on chaba-phone can make subsequent adb calls in the same
+    ss; render-jobs `--install` + `condition_path` is the clean pre-merge pattern: timer; [phone-watchdog-v33-live-verify-deploy]
+    DONE — verdict NEGATIVE, v3.3 NOT deploy; "On MagicOS 9/FBE, EVERYTHING remote is unlock-gated: adbd TLS, Tailscale,
+    Termu; "adb tcpip :5555 does NOT survive reboot on chaba-phone (no persist.adb.tcp.port; Concurrent dispatches
+    can share the phone''s adb transport (to'
+- at: 2026-12-23 10:33
+  from: devin
+  text: dispatch started on mn01 — reading chaba-phone sources on tony-omen, will add MY_PACKAGE_REPLACED receiver
+    + build + live install -r verify
+- at: 2026-12-23 10:47
+  from: devin
+  text: 'verify progress: MY_PACKAGE_REPLACED receiver confirmed live — install -r on locked phone delivered broadcast
+    to BootReceiver, startForegroundService permitted via SYSTEM_ALERT_WINDOW exemption. Found follow-on wall (shared
+    with chaba-app-v0-2 card): ChabaService startForeground mic-type denied from background on ALL variants (full/mic/untyped)
+    — sibling commit 5b3a6d0 degrades cleanly but agents never start. Testing explicit typeless-FGS mask=0 next.'
+- at: 2026-12-23 11:14
+  from: devin
+  text: 'OUTCOME (dispatch 20261223-103210, mn01): SHIPPED chaba-phone 0df240e on omen main — BootReceiver now handles
+    MY_PACKAGE_REPLACED -> startForegroundService(ChabaService). VERIFIED live on locked phone: install -r delivered
+    the broadcast (Start proc for BootReceiver +0.7s) and the background FGS start was permitted via SYSTEM_ALERT_WINDOW.
+    NEW WALL found (shared w/ sibling card): API34 denies mic-type FGS from background on ALL startForeground variants
+    incl untyped (resolves manifest types); sibl'
+- at: 2026-12-23 11:21
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261223-103210-found-2026-12-23-during-ops-31/transcript.json
+    | devin-task-20261223-1'
+- at: 2026-12-23 11:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 11:21
+  from: chaba
+  text: 'session-end checkpoint 7b54763c: 2 leftover file(s) committed'
+- at: 2026-12-23 11:21
+  from: chaba
+  text: pushed dispatch/20261223-103210-found-2026-12-23-during-ops-31 to origin
+- at: 2026-12-23 11:21
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 11:21
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 11:21
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 11:21
+  from: chaba
+  text: auto-merged b0c22f67 (dispatch/20261223-103210-found-2026-12-23-during-ops-31) → origin/master
+- at: 2026-12-23 11:21
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-103210-found-2026-12-23-during-ops-31,
+    branch dispatch/20261223-103210-found-2026-12-23-during-ops-31'
+- at: 2026-12-23 11:28
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261223-103210-found-2026-12-23-during-ops-31.md
+    declares not-done/partial: "DONE-WHEN: install -r a new debug APK over a running service", "Alternative/complement:
+    JobScheduler periodic keepalive or W")'
+- at: 2026-12-23 11:28
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as chaba-phone-agent-survives-app-update-spec-gap
+    (2 item(s): DONE-WHEN: install -r a new debug APK over a running service on the locked phone and confirm PhoneCmdAgent
+    answers phone-cmd: status within ~2min without touching the phone; Alternative/complement: JobScheduler periodic
+    keepalive or WorkManager)'
+- at: 2026-12-24 09:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261223-103210-found-2026-12-23-during-ops-31 — nothing to
+    verify'
+- at: 2026-12-24 09:13
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:13
+  from: chaba
+  text: session popular-hele… hidden on mn01
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: OPS-3125
+claim:
+  since: 2026-12-23 10:31
+review_kind: verify

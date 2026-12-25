@@ -1,0 +1,214 @@
+id: opencode-lane-enable-opencode-lanes-1-on-16be2f
+title: 'opencode lane: enable OPENCODE_LANES=1 on a second runner host (ansible-assisted)'
+column: done
+updated: 2026-12-26 04:24
+priority: medium
+tags:
+- kanban
+- pipeline
+- opencode
+- ansible
+- rate-limit
+spec: 'Why: idc02 is the ONLY host with OPENCODE_LANES=1 (ssot.audit.hosts.yml ~2998, jev-lane.conf). All free_lane
+  cards serialize through one runner while the devin lane rate-limits (15 hits / ~80min fleet hold on 2026-12-19).
+  Governance card devin-lane-rate-limit-governance is in review but its done-condition needs free-lane capacity
+  to exist.
+
+
+  Candidate hosts (from ansible/playbooks/vars/nesttools-surfaces.yml comments):
+
+  - con01 — RECOMMENDED first: x86 linux runner, already has JEV_LANE=1 via runner-agent.service.d/jev-lane.conf
+  (OPS-2553, verified live 2026-12-19). Unknown: whether opencode binary + opencode.json exist.
+
+  - tony-omen — opencode installed but opencode.json has no mcp section AND opencode-models-sync fails hourly (OPS-1762,
+  known_failed). Needs OPS-1762 fixed first or lane will be degraded.
+
+  - mn01 — OPENCODE_LANES=0, no opencode.json at all; Pi-class host, verify resources before attempting.
+
+  - idc03 — no opencode config at all.
+
+
+  Mechanism (ansible-first, existing patterns): runner lane envs deploy as systemd drop-ins ~/.config/systemd/user/runner-agent.service.d/*.conf
+  (Environment=JEV_LANE=1 / OPENCODE_LANES=1) — same shape as ops-jev-lane-con01. Extend deploy-runner-agent.yml
+  or add a small playbook modeled on runner-cap.yml (dest: runner-agent.service.d/). ALSO: kanban-dispatch.service
+  may need the mirrored env where it claims (vps-lane.conf precedent on idc02). opencode.json mcp section managed
+  by deploy-nesttools-surfaces.yml (kind: section) — add host to that play''s hosts list if a config is wanted.
+
+
+  Steps per host: (1) verify opencode binary works (`opencode --version`, models-sync status); (2) --check --diff
+  preflight; (3) deploy opencode-lane.conf drop-in + daemon-reload; (4) verify by consumer proof — a real free_lane
+  card claims on that host (check /queue claim + runner journal), not just unit active; (5) declare-verify symmetry:
+  update ssot.audit.hosts.yml note + nesttools-surfaces.yml host list in the same job.
+
+
+  Done-condition: >=2 hosts fleet-wide serve executor=opencode; a queued free_lane card claims on the new host without
+  manual routing.'
+ref: KNB-2727
+comms:
+- at: 2026-12-19 18:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 18:55
+  from: tony
+  text: 'Tony decision 2026-12-19 (chat): proceed con01-first. Live-verified host state: con01 has opencode bin
+    + opencode.json + JEV_LANE=1 already — only needs the OPENCODE_LANES=1 drop-in. omen deferred pending OPS-1762
+    (models-sync broken); mn01 (4c/7GB Pi, no opencode.json) and idc03 (no config, hosts board-api) excluded.'
+- at: 2026-12-19 18:55
+  from: chaba
+  text: classified as devin (kw:compare conf 1.00)
+- at: 2026-12-19 18:55
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 18:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.49 > 0.7)'
+- at: 2026-12-19 18:55
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:56
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.21 > 1.5)'
+- at: 2026-12-19 18:56
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:03
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 19:07
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:14
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 23:27
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 23:27
+  from: chaba
+  text: started devin-task-25691219-232742-why-idc02-is-the-only-host-wit on tony-dell (dispatch)
+- at: 2026-12-19 23:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; [ops-jev-lane-con01] primer injected 8 lesson(s): jev-lane.conf lives at `~/.con; [devin-lane-rate-limit-governance]
+    mn01 defers: executor=opencode declared but t; [give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0] primer injected
+    8 lesson(s): s; The fleet devin rate-limit hold is live host state that flakes ~19 dispatch-lane; lane_envelope
+    stage/lane mismatch (S3 envelope staged on an S'
+- at: 2026-12-19 23:28
+  from: devin
+  text: 'dispatch picked up on tony-dell. Plan: con01-first per Tony decision — verify live state, ansible --check
+    --diff, deploy OPENCODE_LANES=1 drop-in, consumer-proof a free_lane claim, declare-verify SSOT updates.'
+- at: 2026-12-19 23:46
+  from: devin
+  text: 'recon done — deeper than the card assumed: staged lane_envelopes pin target_host=idc02 at queue time (dispatch_repos.STAGED_LANE_HOST)
+    + prepare_profile_dispatch hard-gates HOST==idc02 + con01 lane stage is S0 (per-host promotion ladder). Deploying
+    the OPENCODE_LANES=1 drop-in on con01 now via new playbooks/runner-lane.yml; consumer proof needs the staged-window
+    pool change + con01 S0->S3 promotion (follow-up cards).'
+- at: 2026-12-19 23:55
+  from: devin
+  text: 'DONE (partial — flag live, claims gated). con01 now carries OPENCODE_LANES=1 + OPENCODE_BIN via new ansible/playbooks/runner-lane.yml
+    (host_vars-driven drop-in manager, idempotent --check verified, unit env confirmed live, Result=success). BUT
+    the card''s premise was incomplete: the staged opencode window is pinned to idc02 at 4 layers — queue-staging
+    target_host=idc02 (dispatch_repos.STAGED_LANE_HOST), claim host-pin, prepare_profile_dispatch HOST!=idc02 hard
+    gate, and con01''s per-host lane stag'
+- at: 2026-12-19 23:59
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691219-232742-why-idc02-is-the-only-host-wit/transcript.json | devin-task-25691219-232742-why-idc02-is-the-only-'
+- at: 2026-12-19 23:59
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 23:59
+  from: chaba
+  text: pushed dispatch/25691219-232742-why-idc02-is-the-only-host-wit to origin
+- at: 2026-12-19 23:59
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 23:59
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 23:59
+  from: chaba
+  text: auto-merged 8c8d6430 (dispatch/25691219-232742-why-idc02-is-the-only-host-wit) → origin/master
+- at: 2026-12-19 23:59
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-232742-why-idc02-is-the-only-host-wit,
+    branch dispatch/25691219-232742-why-idc02-is-the-only-host-wit'
+- at: 2026-12-20 00:05
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691219-232742-why-idc02-is-the-only-host-wit.md
+    declares not-done/partial: "consumer proof — a real free_lane card claims on con01 (/que", "done-condition:
+    >=2 hosts fleet-wide serve executor=opencode")'
+- at: 2026-12-20 00:05
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+    (2 item(s): consumer proof — a real free_lane card claims on con01 (/queue claim + runner journal); done-condition:
+    >=2 hosts fleet-wide serve executor=opencode; queued free_lane card claims on new host without manual routing)'
+- at: 2026-12-24 09:14
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691219-232742-why-idc02-is-the-only-host-wit — nothing to
+    verify'
+- at: 2026-12-24 09:14
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:14
+  from: chaba
+  text: session well-force… hidden on tony-dell
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797681322
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-232742-why-idc02-is-the-only-host-wit
+  result: 'exit=0 5691219-232742-why-idc02-is-the-only-host-wit/transcript.json | devin-task-25691219-232742-why-idc02-is-the-only-host-wit.service:
+    Consumed 3min 12.893s CPU time over 27min 55.576s wall clock time, 1.5G memory peak, 537.1M memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-20 00:05
+    spec_cov_carded: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+claim:
+  since: 2026-12-19 23:27
+spec_verified: '2026-12-19'
+review_kind: verify

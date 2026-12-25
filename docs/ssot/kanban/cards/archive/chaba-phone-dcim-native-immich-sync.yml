@@ -1,0 +1,233 @@
+id: chaba-phone-dcim-native-immich-sync
+title: 'chaba-phone: native DCIM->Immich sync — retire dcim-sync-loop.sh rsync/ssh'
+column: done
+updated: 2026-12-26 04:24
+brief: 'OPS-3127 item 3: replace Termux dcim-sync-loop.sh (30min rsync /sdcard/DCIM -> con01:~/immich-import/android-honor
+  via phone->con01 ssh key) with a native MediaStore scan + direct Immich API upload. Removes the rsync hop AND
+  the con01 key from the phone.'
+priority: medium
+tags:
+- chaba-phone
+- termux-offload
+- immich
+- dcim
+spec: 'GOAL: photos/videos landing in /sdcard/DCIM on chaba-phone (Honor X5d) reach Immich without Termux, ssh,
+  or rsync.
+
+
+  CURRENT STATE (verified 2026-12-23, MDDB chaba-phone/device-state): Termux dcim-sync-loop.sh runs dcim-sync.sh
+  every 30min — rsync -a /sdcard/DCIM/ -> tony@con01.taila0626a.ts.net:/home/tony/immich-import/android-honor/ using
+  phone ~/.ssh/id_ed25519, then Immich external-library scan picks files up from /import.
+
+
+  NATIVE DESIGN (recommended):
+
+  - New DcimSyncAgent in dev.chaba.phone (chaba-phone repo): WorkManager periodic worker (~30min, network+not-low-battery
+  constraints — survives doze better than a service loop; alternatively a ChabaService coroutine gated on ConnectivityManager,
+  but WorkManager is the Android-correct answer for periodic upload).
+
+  - MediaStore query: Images + Video collections under DCIM/ (MediaStore handles scoped storage — no all-files permission
+  needed on API 33+; request READ_MEDIA_IMAGES/READ_MEDIA_VIDEO, fallback READ_EXTERNAL_STORAGE).
+
+  - State: SharedPreferences or small Room/JSON file tracking last-synced MediaStore _id + last_modified per file;
+  upload only new/changed.
+
+  - Upload: Immich REST API. Immich runs on con01 — tailnet http://100.72.146.39:2283 (also https://con01.taila0626a.ts.net)
+  and public edge https://photos.surf-thailand.com/api (oauth2-proxy skip-auth ^/api/ for app login, per ssot.routes.yml).
+  Auth = x-api-key header. CONFIRM the exact upload endpoint for the deployed Immich version first (v1-era POST
+  /api/assets multipart {assetData, deviceAssetId, deviceId, fileCreatedAt, fileModifiedAt, isFavorite, duration,
+  localDateTime}; newer versions may differ — check server version via authenticated /api/server/about). Use MediaStore
+  _id as deviceAssetId so Immich dedups re-uploads.
+
+  - CREDENTIAL: IMMICH_API_KEY exists in con01 ~/.config/secrets/immich.env (used by scripts/immich/slip-watch.py)
+  — fetch on a host with con01 access (idc03/tony-dell/con01; mn01 CANNOT ssh con01) and bake into omen ~/.gradle/gradle.properties
+  as IMMICH_API_KEY + IMMICH_BASE_URL, same pattern as ADA_API_KEY. Prefer a dedicated Immich API key/user for the
+  phone if minting is easy; shared key acceptable for pilot.
+
+  - After verified: kill Termux dcim-sync svc wrapper + remove `sup dcim-sync` from phone ~/start-all.sh (backup
+  first — see ~/start-all.sh.pre-offload-20261223 precedent), remove phone->con01 authorized_keys entry for dcim
+  (or leave, note in comms), update MDDB chaba-phone/device-state offload table.
+
+
+  COORDINATION: read MDDB chaba-phone/device-state + OPS-3127 comms first; claim before hands-on. Repo github.com/tonezzz/chaba-phone
+  — build on omen (JDK17 ~/tools/jdk-17*, SDK ~/Android/Sdk) or con01 (gradle assembleDebug verified there 2026-12-23).
+  SEQUENCE AFTER chaba-app-v0-2 and the unmerged dispatch branches (persona-icon-menu, store-forward, fix/fgs-typeless-mask0)
+  land on main to avoid ChabaService.kt/manifest collisions — this card should need ZERO ChabaService changes if
+  WorkManager is used (manifest + new files only). On-device verify: kill Termux dcim-sync, drop a test photo in
+  DCIM, confirm it appears in Immich library. Push dispatch/* branch only — merge to main is Tony''s call.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798007557
+  target_host: con01
+  lane: codemod
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261223-150338-goal-photos-videos-landing-in-
+  sweep:
+    stale_running: 2026-12-23 16:13
+    close_held: 2026-12-23 16:29
+  verified: true
+comms:
+- at: 2026-12-23 13:32
+  from: chaba
+  text: spec host pin — target_host=con01
+- at: 2026-12-23 13:32
+  from: chaba
+  text: classified as codemod (kw:retire conf 1.00)
+- at: 2026-12-23 13:32
+  from: devin
+  text: auto-filed from OPS-3127 offload audit (spec item 3 remainder)
+- at: 2026-12-23 13:32
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares auth, com, endpoint,
+    http, immich, library)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares icon, menu,
+    permission, persona, scoped)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares branch,
+    handle, landing, periodic)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares auth, com, endpoint,
+    http, login, photo)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap'' (backlog/queued shares
+    20261223, com, github, icon, menu, persona)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    authorized, proxy, secret, ssh, store)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (review/done shares android, endpoint,
+    honor, native, x5d)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 14:30
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-23 14:32
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 15:02
+  from: con01
+  text: claimed
+- at: 2026-12-23 15:03
+  from: chaba
+  text: started devin-task-20261223-150338-goal-photos-videos-landing-in- on con01 (dispatch)
+- at: 2026-12-23 15:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): "Immich upload path for native sync: x-api-key auth, key in con01 ~/.config/secr;
+    "ada-voice push guard is host-scoped: con01/mn01/idc03/kk-mac/tony-omen cannot p; [chaba-phone-telemetry-residual-port-or-descope]
+    primer injected 8 lesson(s): "a; [honor-phone-devnest-edge-eval] SINGLE-PLANE CONTROL for all chaba-phone session;
+    "mn01 has no github auth for private tonezzz/chaba-phone and no Android toolchai; chaba-phone canonical repo
+    is tony-dell `~/CascadeProjects/ch'
+- at: 2026-12-23 15:10
+  from: devin
+  text: 'claimed (con01 dispatch). State check: phone alive via dell->honor-phone ssh; github main @52632ca already
+    carries fgs-fix+identity-gate+record+ws-control; store-forward/persona-icon-menu/board-webview dispatch branches
+    still unmerged on dell/omen remotes. My diff will be manifest-permissions + new files only (WorkManager worker)
+    — minimal collision surface. Confirming Immich API shape next.'
+- at: 2026-12-23 15:42
+  from: devin
+  text: 'On-device verify update: v0.7.6 (0483a66) crashed at cold start — WorkManager already-initialized double-init
+    between Configuration.Provider lazy-init and WorkManagerInitializer. Fixed properly in 7f9e981: ChabaApp keeps
+    Configuration.Provider, WorkManagerInitializer removed via manifest tools:node=remove, DcimSyncInitializer.dependencies()=emptyList.
+    Also merged main (music module) into the branch — now vc16/0.7.8, installed on phone, cold-start verified clean
+    (pid alive, no crash). Branch push'
+- at: 2026-12-23 15:50
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.2870879263573146 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-23 16:00
+  from: devin
+  text: 'E2E VERIFIED on device: WorkManager worker scanned 5 DCIM files, uploaded all 5 to Immich (0 fail). dcim-verify-20261223.jpg
+    confirmed in library 15:58 ICT. Two on-device fixes landed on dispatch branch (MediaStore.Files _display_name
+    column + eager cursor drain). APK vc14/0.7.6 installed. Next: retire Termux dcim-sync + docs.'
+- at: 2026-12-23 16:05
+  from: devin
+  text: 'DONE. Termux dcim-sync-loop.sh RETIRED (svc killed, start-all.sh line removed w/ backup ~/start-all.sh.pre-dcim-retire-20261223,
+    zero procs). Native path live: WorkManager 30min -> MediaStore.Files -> Immich /api/assets, dedicated key chaba-phone-dcim,
+    vc14/0.7.6-debug installed+verified (5/5 DCIM files uploaded, test asset in library). Branch dispatch/20261223-dcim-immich-sync
+    @959e71c on tony-dell (github push guard-blocked; merge=Tony call). MDDB device-state updated; job doc docs/ssot/jobs/i'
+- at: 2026-12-23 16:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-150338-goal-photos-videos-landing-in- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-23 16:14
+  from: chaba
+  text: 'merge-sweep: merged fb79cfd7 (dispatch/20261223-150338-goal-photos-videos-landing-in- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-150338-goal-photos-videos-landing-in-.md)
+    — held in review (multi-item spec but dispatch-outcome-20261223-150338-goal-photos-videos-landing-in-.md has
+    no spec_coverage declaration — coverage unverified: "GOAL", "NATIVE DESIGN (recommended)", "COORDINATION")'
+- at: 2026-12-23 16:14
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-dcim-native-immich-sync on idc03 — merged fb79cfd7 (dispatch/20261223-150338-goal-photos-videos-landing-in-
+    from con01) -> origin/master — verified — held — merged fb79cfd7 (dispatch/20261223-150338-goal-photos-videos-landing-in-
+    from con01) -> origin/master — verified — held in review (multi-item spec but dispatch- [evt-f85be73c0b7afa2b]'
+- at: 2026-12-23 16:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-150338-goal-photos-videos-landing-in- already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-150338-goal-photos-videos-landing-in-.md)
+    — held in review (multi-item spec but dispatch-outcome-20261223-150338-goal-photos-videos-landing-in-.md has
+    no spec_coverage declaration — coverage unverified: "GOAL", "NATIVE DESIGN (recommended)", "COORDINATION")'
+- at: 2026-12-23 16:14
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-dcim-native-immich-sync on idc03 — dispatch/20261223-150338-goal-photos-videos-landing-in-
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261223-150338-goal-photos-videos-landing-in-
+    already in origin/master (ancestor check — landed mid-sweep) — verified — held in review (multi-item spe [evt-82bf307a9db086a5]'
+- at: 2026-12-23 16:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 16:16
+  from: chaba
+  text: pushed dispatch/20261223-150338-goal-photos-videos-landing-in- to origin
+- at: 2026-12-23 16:16
+  from: chaba
+  text: dispatch/20261223-150338-goal-photos-videos-landing-in- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-23 16:16
+  from: chaba
+  text: 'worktree kept: worktree remove: fatal: working trees containing submodules cannot be moved or removed'
+- at: 2026-12-23 16:28
+  from: chaba
+  text: 'merge-sweep: verified — held in review (multi-item spec but dispatch-outcome-20261223-150338-goal-photos-videos-landing-in-.md
+    has no spec_coverage declaration — coverage unverified: "GOAL", "NATIVE DESIGN (recommended)", "COORDINATION")'
+- at: 2026-12-24 14:00
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: OPS-3147
+claim:
+  since: 2026-12-23 15:02
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-24 14:00
+  note: verified — evidence checks green, closing itself

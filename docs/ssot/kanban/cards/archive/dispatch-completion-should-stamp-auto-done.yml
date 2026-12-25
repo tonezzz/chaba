@@ -1,0 +1,201 @@
+id: dispatch-completion-should-stamp-auto-done
+title: dispatch completion writes verified:true but no auto_done_when/autonomy — 55 cards stranded in review
+column: done
+updated: 2026-12-26 04:24
+tags:
+- process
+- kanban
+- dispatch
+- auto-close
+spec: 'Found 2026-12-24 inline sweep: 55 cards sit in column:review with action.status=done AND action.verified=true
+  but carry NO autonomy and NO auto_done_when — so kanban-act.py can never auto-close them and each needs a manual
+  verification pass. kanban-review-heap-auto-triage (done 2026-12-21) covered job-health/digest/disk-alert producers
+  but NOT the dispatch-completion path. WORK: (1) find where dispatch close-out writes action.verified (dispatch
+  runner / board-api /action or merge sweep); (2) when a dispatch completes verified, either stamp a default auto_done_when
+  expr matching the card spec evidence (git_merged / file_exists / service_active as appropriate) or stamp autonomy:t2
+  with the verification evidence so kanban-act closes it next tick; (3) backfill: one-time pass over the current
+  55-card heap — verify cheap ones inline (report-artifact-exists, log-evidence), comment evidence-needed on the
+  rest. Verification passes already done inline 2026-12-24: chrome-remote-desktop-dell-host-exits-clean, board-api-outbox-sweep-json-error-spam,
+  log-shipper-unit-description-keyword-selfmatch closed; ada-ws-apikey-query-log-hygiene blocked (ada-voice inactive
+  on dell+omen, needs live-service location), runner-tooling-catalog-gaps blocked (dispatch exit=0 but no manifest
+  commit), gemini-live-1008 + speaker-profiles + chaba-phone-* need deeper verification.'
+ref: KNB-3198
+comms:
+- at: 2026-12-24 09:10
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares act,
+    autonomy, stamp)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    keyword, selfmatch)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    clean, complete, git)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/idle shares inline,
+    manifest, tooling)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (review/done shares apikey, query)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene-spec-gap'' (review/done shares
+    apikey, query)'
+- at: 2026-12-24 09:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap'' (review/done
+    shares apikey, query)'
+- at: 2026-12-24 13:03
+  from: devin
+  text: 'card stamped: ansible=na: edits dispatch/board-api python closeout path, not repeatable host config; b
+    by devin: ansible-first disposition per OPS-3150 claimability warning'
+- at: 2026-12-24 13:03
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 13:03
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-24 13:03
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-24 13:03
+  from: devin
+  text: queued for processing
+- at: 2026-12-24 13:03
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.22 > 0.7)'
+- at: 2026-12-24 13:04
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 13:04
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-24 13:04
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.75 > 0.7)'
+- at: 2026-12-24 13:04
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 13:04
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.06 > 0.8)'
+- at: 2026-12-24 13:04
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 13:04
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 13:08
+  from: idc02
+  text: claimed
+- at: 2026-12-24 13:09
+  from: chaba
+  text: started devin-task-20261224-130926-found-2026-12-24-inline-sweep- on idc02 (dispatch executor=devin)
+- at: 2026-12-24 13:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): "job-health-sweep/job-run-distill stamp auto_done_when ONLY at card create
+    — the; [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s): "ka; runner-agent''s finish_profile_dispatch
+    is the authoritative verdict for profile-; [board-api-wedge-alert] auto-close (dispatch review-heap-tranche-2):
+    episode RES; [timer-alert-tony-dell-runner-tools-converge] 10xx wave evidence (runner-tooling; "merge-sweep
+    can false-positive a live dispatch as inactive a'
+- at: 2026-12-24 13:13
+  from: devin
+  text: hold refused — action.status=running has a live claim; let the session finish or stop it first
+- at: 2026-12-24 13:23
+  from: devin
+  text: 'progress: root cause found — NOT missing autonomy. Verified dispatch cards close via merge-sweep drain_verified
+    (no autonomy needed); the heap was held by spec_coverage_hold_reason because outcome_spec_coverage() only parsed
+    the spec_coverage: YAML key while ~90 outcome docs use a ## spec_coverage markdown heading. Fix landed in worktree:
+    parser now accepts both forms (2-pass, key wins, heading block ends at same-or-higher heading). Corpus check
+    vs origin/master: 0 regressions, 35 docs gained in'
+- at: 2026-12-24 13:30
+  from: devin
+  text: 'DONE (dispatch 20261224-130926, commit 152b4ea3c2a on dispatch/20261224-130926-found-2026-12-24-inline-sweep-).
+    Root cause: verified dispatch cards close via merge-sweep drain_verified — no autonomy/auto_done_when needed;
+    the heap was held by spec_coverage_hold_reason undeclared because outcome_spec_coverage() only parsed the spec_coverage:
+    YAML key while ~90 outcome docs use a ## spec_coverage markdown heading. Fix: parser accepts both forms (two-pass,
+    key wins, heading block ends at same-or-hi'
+- at: 2026-12-24 13:38
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261224-130926-found-2026-12-24-inline-sweep-/transcript.json
+    | devin-task-2'
+- at: 2026-12-24 13:38
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-24 13:38
+  from: chaba
+  text: pushed dispatch/20261224-130926-found-2026-12-24-inline-sweep- to origin
+- at: 2026-12-24 13:38
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-24 13:38
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-24 13:38
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-24 13:38
+  from: chaba
+  text: auto-merged 897361b4 (dispatch/20261224-130926-found-2026-12-24-inline-sweep-) → origin/master
+- at: 2026-12-24 13:38
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261224-130926-found-2026-12-24-inline-sweep-,
+    branch dispatch/20261224-130926-found-2026-12-24-inline-sweep-'
+- at: 2026-12-24 13:44
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ansible: 'na: edits dispatch/board-api python closeout path, not repeatable host config; backfill is one-off'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798092215
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261224-130926-found-2026-12-24-inline-sweep-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261224-130926-found-2026-12-24-inline-sweep-/transcript.json
+    | devin-task-20261224-130926-found-2026-12-24-inline-sweep-.service: Consumed 7min 27.166s CPU time, 443.6M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-24 13:08
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-24 13:44
+  note: verified — evidence checks green, closing itself

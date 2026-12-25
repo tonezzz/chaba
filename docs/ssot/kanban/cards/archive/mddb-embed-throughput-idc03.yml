@@ -1,0 +1,181 @@
+id: mddb-embed-throughput-idc03
+title: mddb-cms embed throughput collapse on idc03 — CPU-only ollama can't drain write queue
+column: done
+updated: 2026-12-26 04:24
+brief: 'mddb-cms on idc03 went write-dead 2026-12-19 ~17:30-20:10 ICT. Root cause: embed queue drain rate < arrival
+  rate. idc03 has no GPU; ollama nomic-embed-text (provider=ollama per /v1/vector-stats, model shows bge-m3) runs
+  on CPU at ~8s/embed under load-12. Queue hit 430/4000 in-memory, /v1/add handlers blocked 39min -> write timeouts.
+  6 watchdog auto-restarts exhausted daily cap; each restart cleared queue but re-wedged within ~48min. Manual restart
+  at 20:08 restored writes (canary 200/0.65s, queue depth 0).'
+priority: high
+program: chaba-ci
+tags:
+- mddb,embed,idc03
+spec: 'Goal: make mddb-cms embed path keep up on idc03 without recurring wedge/restart cycles. Investigate in order:
+  (1) point embed provider at gemini-ollama-proxy (running on idc03) or Gemini embeddings API — check how mddb-cms
+  picks provider/model (config/env on the unit) and whether a faster embedding backend is a config change; (2) if
+  staying on ollama, reduce contention (nice/CPUQuota on mddbd vs llama-server, or limit concurrent embed workers)
+  and measure drain rate vs arrival rate; (3) consider persisting embed queue or adding backpressure/429 instead
+  of 39-min blocking handlers; (4) assess whether docs written during wedge windows need re-embedding/reindex (queue
+  was volatile — embeddings for ~2h of writes may be missing; index_ready=false statsPending=true at restart). Verify:
+  sustained /v1/add p95 < 5s over 24h with queue depth <100, zero wedge-watchdog restarts. Files: scripts/mddb/cms-wedge-watchdog.py,
+  mddb-cms.service unit, stacks/*/mddb* config, docs/ssot service registry entries for mddb-cms.'
+ref: MEM-2751
+comms:
+- at: 2026-12-19 20:10
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:10
+  from: chaba
+  text: 'schema: program ''ops'' is not in docs/ssot/ssot.programs.yml — register it there or fix the slug (unregistered
+    programs mint phantom sections on program-grouped surfaces)'
+- at: 2026-12-19 20:10
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 20:10
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: live infra verified on idc03: vector-stats queue, unit
+    state, watchdog state, 8s embed probe, load 12, restart+canary confirmed'
+- at: 2026-12-19 20:10
+  from: chaba
+  text: 'schema: program ''ops'' is not in docs/ssot/ssot.programs.yml — register it there or fix the slug (unregistered
+    programs mint phantom sections on program-grouped surfaces)'
+- at: 2026-12-19 20:11
+  from: chaba
+  text: classified as devin (fallback conf 0.29)
+- at: 2026-12-19 20:11
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 20:11
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:11
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:12
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.03 > 0.7)'
+- at: 2026-12-19 20:12
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:12
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:14
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-19 20:40
+  from: devin
+  text: 'CORRECTED DIAGNOSIS (20:45 ICT, live log evidence) — embed path is NOT the bottleneck. mddb-cms embeds
+    via MDDB_EMBEDDING_API_URL=http://100.102.134.91:11436 (gemini-ollama-proxy, model bge-m3): probe latency 0.5-1.5s,
+    healthy. Real stall mechanism: (1) EVERY restart rebuilds all 20 vector indexes from stored vectors — 354,248
+    docs, 3m7s, reason=''no checkpoint'' (checkpoint never persists? worth checking); (2) ''database statistics
+    computed took=5m15s nextAfter=1h0m0s'' — HOURLY stats recompute ove'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 21:25
+  from: idc02
+  text: claimed
+- at: 2026-12-19 21:26
+  from: chaba
+  text: started devin-task-20261219-212613-goal-make-mddb-cms-embed-path- on idc02 (dispatch)
+- at: 2026-12-19 21:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-embed-throughput-idc03] CORRECTED DIAGNOSIS (20:45 ICT, live log evidence);
+    [ops-mddb-watchdog-write-probe] primer injected 8 lesson(s): mddb-vector-reindex; Manual nohup drains on idc03
+    (~/mddb-ops-drain-out-*) keep running for a day+ an; idc02''s kanban-dispatch.service was a linked unit running
+    a stale scripts/-only ; mddb /health provider circuits describe gemini-ollama-proxy :11435 — since the 2; [ops-ssot-sync-scope-fix]
+    primer injected 8 lesson(s): runboo'
+- at: 2026-12-19 21:35
+  from: devin
+  text: 'investigation update (~21:40 ICT): embed path itself is healthy — mddb-cms already proxies via embed-pool-shim
+    :11436 (gemini-ollama-proxy), bge-m3 @ ~880ms. Real bottleneck is host CPU saturation on idc03 (0% idle, mddbd
+    ~165%, 39GB DB driven by job-runs 553k docs/5.2M meta entries) + every restart costs ~73s startup + ~3min vector
+    rebuild + 5-6min stats walk + write catch-up storm. Service still wedged (watchdog cap 6/6 exhausted ~18:12).
+    Embedding gaps measured via /v1/stats vs /v1/vector-sta'
+- at: 2026-12-19 21:41
+  from: devin
+  text: 'FINAL (~21:55 ICT) — investigation complete, commits cc4d7dd + 620d504d on dispatch branch. VERDICT: embed
+    path is healthy — spec item (1) already satisfied (embed-pool-shim :11436, bge-m3 ~880ms). Real wedge mechanism:
+    idc03 host CPU saturation (0% idle, mddbd ~165%, 39GB DB driven by job-runs 553k docs/5.2M meta) + ~9min /v1/add
+    handlers vs 120s write timeout + restart cost (~3min vector rebuild since only chaba-glossary has quantization
+    checkpoints + 5-6min stats walk + catch-up storm). Embed'
+- at: 2026-12-19 21:47
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-212613-goal-make-mddb-cms-embed-path-/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 21:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 21:47
+  from: chaba
+  text: pushed dispatch/20261219-212613-goal-make-mddb-cms-embed-path- to origin
+- at: 2026-12-19 21:47
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 21:47
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 21:47
+  from: chaba
+  text: auto-merged 7e0ab512 (dispatch/20261219-212613-goal-make-mddb-cms-embed-path-) → origin/master
+- at: 2026-12-19 21:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-212613-goal-make-mddb-cms-embed-path-,
+    branch dispatch/20261219-212613-goal-make-mddb-cms-embed-path-'
+- at: 2026-12-19 21:50
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261219-212613-goal-make-mddb-cms-embed-path-.md
+    declares not-done/partial: "(3) consider persisting embed queue or adding backpressure/4", "Verify: sustained
+    /v1/add p95 < 5s over 24h with queue depth")'
+- at: 2026-12-19 21:50
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-embed-throughput-idc03-spec-gap
+    (2 item(s): (3) consider persisting embed queue or adding backpressure/429 instead of 39-min blocking handlers;
+    Verify: sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts)'
+- at: 2026-12-24 09:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261219-212613-goal-make-mddb-cms-embed-path- — nothing to
+    verify'
+- at: 2026-12-24 09:13
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:13
+  from: chaba
+  text: session vagabond-pul… hidden on idc02
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+spec_verified: '2026-12-19'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797685856
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-212613-goal-make-mddb-cms-embed-path-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-212613-goal-make-mddb-cms-embed-path-/transcript.json
+    | devin-task-20261219-212613-goal-make-mddb-cms-embed-path-.service: Consumed 3min 52.490s CPU time, 340.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-19 21:50
+    spec_cov_carded: mddb-embed-throughput-idc03-spec-gap
+claim:
+  since: 2026-12-19 21:25
+review_kind: verify

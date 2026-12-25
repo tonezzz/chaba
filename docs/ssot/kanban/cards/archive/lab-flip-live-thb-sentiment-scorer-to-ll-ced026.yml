@@ -1,0 +1,188 @@
+id: lab-flip-live-thb-sentiment-scorer-to-ll-ced026
+title: 'lab: flip live THB sentiment scorer to LLM (NEWS_SENTIMENT_SCORER=llm) — construct upgrade, backfill-independent'
+column: done
+updated: 2026-12-26 04:24
+priority: medium
+tags:
+- gold-thb-usd
+- sentiment
+- config
+spec: 'news_sentiment.py already supports NEWS_SENTIMENT_SCORER=llm (OpenAI-compatible /chat/completions via LiteLLM
+  gateway ''summary'' lane; verified 2026-12-13 per script header; lexicon fallback on failure). The live series
+  news_sentiment_thb.csv has ~0 corr with USD/THB returns on the lexicon construct — the LLM scorer is the designed
+  upgrade path and needs no backfill to start helping (accumulates from flip date). Change: set NEWS_SENTIMENT_SCORER=llm
+  in the lab job env (gold-thb-usd-lab / set-market-expansion whichever owns the daily news_sentiment run on tony-dell)
+  + confirm LITELLM_KEY_* resolves from ~/.config/secrets on that host. Cost check first: ~30 headlines x 3 assets/day
+  via summary lane — measure one day''s spend before committing. Keep lexicon CSV writing in parallel for comparison
+  (scorer column already distinguishes used=llm vs lexicon in output). Related: OPS-2742 (Colab bulk backfill —
+  corpus v1 was 97% GDELT full-text-match noise, v2 tightened query fetching now), OPS-2456 (context-only verdict
+  was on lexicon construct).'
+ref: OPS-2827
+comms:
+- at: 2026-12-20 08:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares backfill, colab, construct, lexicon, llm)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gmail-old-mail-triage-plan'' (review/done shares backfill, bulk,
+    noise)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares match,
+    resolve)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header, secret)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares related)'
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm)'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card lab-flip-live-thb-sentiment-scorer-to-ll-ced026 (backlog, OPS-2827) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card lab-flip-live-thb-sentiment-scorer-to-ll-ced026 (backlog, OPS-2827) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 19:58
+  from: devin
+  text: 'Live verification 2026-12-22: gateway 100.102.134.91:4000 healthy; default model=summary TIMES OUT at LLM_TIMEOUT=120s
+    on the real 30-headline THB prompt. Working alternates on same gateway+key: gemini-2.5-flash-lite (30 scores
+    in 4.0s), gemini-3.5-flash-lite (1.5s). RECOMMENDED env for gold-thb-usd-lab: NEWS_SENTIMENT_SCORER=llm + NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite.
+    Caveat: score_with_llm breaks on first timeout before trying other keys — model override avoids that. Lexicon
+    fallback'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: spec host pin — target_host=tony-dell
+- at: 2026-12-22 19:58
+  from: chaba
+  text: classified as devin (kw:backfill* conf 1.00)
+- at: 2026-12-22 19:58
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.10 > 0.7)'
+- at: 2026-12-22 20:26
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 22:41
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 22:42
+  from: chaba
+  text: started devin-task-25691222-224207-news-sentiment-py-already-supp on tony-dell (dispatch)
+- at: 2026-12-22 22:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): runner-agent resolves scripts/devnest/* from ~/CascadeProjects/chaba (the
+    exec c; Cheap quota pre-check before scheduling climbs: one `POST /v1/chat/completions` ; Job secrets pattern:
+    `env_file: ''%h/.config/secrets/litellm-chaba.env''` supplies; Probing via `litellm-chaba.env` `LITELLM_KEY`
+    works directly against `http://100; The litellm-chaba.env `LITELLM_URL` already ends in `/v1` — POST to `$LITELLM_UR;
+    `litellm_chat.py` already exists (scripts/ada) — OpenAI /chat'
+- at: 2026-12-22 22:47
+  from: devin
+  text: dispatch picked up on tony-dell. Confirmed gold-thb-usd-lab (06:30 daily) owns the news_sentiment.py run
+    — set-market-expansion does not call it. Secrets files present on host (litellm-chaba/litellm-keys/mddb-gemini/gemini-api-key.env
+    all carry the LLM_KEY_* vars the script reads). Running one live dry-run measurement (3 assets, real RSS+gateway
+    calls) for the cost check before editing ssot.jobs.yml.
+- at: 2026-12-22 22:58
+  from: devin
+  text: 'DONE + applied live. gold-thb-usd-lab (sole owner of the daily news_sentiment run; set-market-expansion
+    does not call it) now carries env NEWS_SENTIMENT_SCORER=llm + NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite
+    in ssot.jobs.yml + rendered unit, installed on tony-dell via render-jobs --install (identity verified; systemctl
+    show confirms both vars; next run 2026-12-23 06:30 +07). Cost gate passed: live one-day measurement scored all
+    3 assets used=llm in 1.3-5.7s/call, ~4k in/~240 out tokens/day '
+- at: 2026-12-22 23:05
+  from: tony-dell
+  text: 'finished (ok): exit=0 iners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691222-224207-news-sentiment-py-alr'
+- at: 2026-12-22 23:05
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 23:05
+  from: chaba
+  text: pushed dispatch/25691222-224207-news-sentiment-py-already-supp to origin
+- at: 2026-12-22 23:05
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 23:05
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 23:05
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 23:05
+  from: chaba
+  text: auto-merged f57d113a (dispatch/25691222-224207-news-sentiment-py-already-supp) → origin/master
+- at: 2026-12-22 23:05
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-224207-news-sentiment-py-already-supp,
+    branch dispatch/25691222-224207-news-sentiment-py-already-supp'
+- at: 2026-12-22 23:14
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691222-224207-news-sentiment-py-already-supp.md
+    declares not-done/partial: "Keep lexicon CSV writing in parallel for comparison (scorer ")'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as lab-flip-live-thb-sentiment-scorer-to-ll-ced026-spec-gap
+    (1 item(s): Keep lexicon CSV writing in parallel for comparison (scorer column already distinguishes used=llm
+    vs lexicon in output))'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on lab-flip-live-thb-sentiment-scorer-to-ll-ced026 — auto-card lab-flip-live-thb-sentiment-scorer-to-ll-ced026-spec-gap
+    failed (TimeoutError: timed out); card the remainder by hand'
+- at: 2026-12-24 09:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691222-224207-news-sentiment-py-already-supp — nothing to
+    verify'
+- at: 2026-12-24 09:13
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 09:13
+  from: chaba
+  text: session aloud-cayenn… hidden on tony-dell
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797944309
+  target_host: tony-dell
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691222-224207-news-sentiment-py-already-supp
+  result: 'exit=0 iners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691222-224207-news-sentiment-py-already-supp.service:
+    Consumed 7min 1.892s CPU time over 16min 33.680s wall clock time, 1.1G memory peak, 589.4M memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-22 23:15
+    spec_cov_carded: lab-flip-live-thb-sentiment-scorer-to-ll-ced026-spec-gap
+claim:
+  since: 2026-12-22 22:41
+review_kind: verify

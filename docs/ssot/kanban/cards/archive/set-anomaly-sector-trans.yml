@@ -1,0 +1,224 @@
+id: set-anomaly-sector-trans
+title: 'SET anomaly 2026-12-22: sector-momfit-cluster — 5 momentum-fit (mom6>0) gainers in sector TRANS across 2
+  runs since 2026-12-15'
+column: done
+updated: 2026-12-26 04:24
+brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
+  noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
+priority: low
+program: chaba-ci
+tags:
+- trading-strategy-eval
+- set
+- anomaly-scan
+- hypothesis
+spec: 'Recurring SET anomaly detected by set-anomaly-scan on 2026-12-22.
+
+  - sector-momfit-cluster: 5 momentum-fit (mom6>0) gainers in sector TRANS across 2 runs since 2026-12-15
+
+
+  Context (regime6m gate / dual-momentum): FLAT (SET mom6 -8.4%), dual-mom long=False
+
+
+  Today''s top gainers:
+
+  - THRE THAI REINSURANCE PUBLIC COMPANY LIMITED +28.6% sector=INSUR sec_rank=15/17 mom6=25.0 mom12=15.4 pheno=sector_laggard
+
+  - TFI THAI FUTURE INCORPORATION PUBLIC COMPANY LIMITED +25.0% sector=PKG sec_rank=None/17 mom6=25.0 mom12=0.0
+  pheno=sector_laggard
+
+  - STPI STP&I PUBLIC COMPANY LIMITED +4.7% sector=CONS sec_rank=1/17 mom6=-20.7 mom12=13.3 pheno=dead_cat
+
+  - VNG VANACHAI GROUP PUBLIC COMPANY LIMITED +3.5% sector=CONMAT sec_rank=12/17 mom6=-4.3 mom12=-1.1 pheno=dead_cat
+
+  - AMATA AMATA CORPORATION PUBLIC COMPANY LIMITED +3.2% sector=PROP sec_rank=11/17 mom6=-4.4 mom12=55.4 pheno=dead_cat
+
+  - SOLAR SOLARTRON PUBLIC COMPANY LIMITED +3.1% sector=CONS sec_rank=1/17 mom6=37.5 mom12=57.1 pheno=continuation
+
+  - RCL REGIONAL CONTAINER LINES PUBLIC COMPANY LIMITED +3.0% sector=TRANS sec_rank=16/17 mom6=28.5 mom12=51.1 pheno=sector_laggard
+
+  - BBL BANGKOK BANK PUBLIC COMPANY LIMITED +2.8% sector=BANK sec_rank=5/17 mom6=4.6 mom12=13.3 pheno=continuation
+
+  - PRM PRIMA MARINE PUBLIC COMPANY LIMITED +2.5% sector=TRANS sec_rank=16/17 mom6=3.4 mom12=42.6 pheno=sector_laggard
+
+  - BLAND BANGKOK LAND PUBLIC COMPANY LIMITED +2.2% sector=PROP sec_rank=11/17 mom6=6.8 mom12=6.8 pheno=sector_laggard
+
+
+  Full data: docs/reports/set-anomaly-scan-2026-12-22.{json,md}; run history in the JSON ''anomalies'' block.
+
+
+  Suggested eval: extend the OPS-2601 event-study machinery (research/set_daily_gainer_eval.py loaders) to this
+  recurring pattern — does the clustered sector or dominant phenotype carry forward-return edge net of 0.15%/leg?
+  If the pattern already has a verdict (e.g. dead-cat reversion REJECTED 2026-12-18, card dead-cat-gainer-reversion-v2),
+  say so and close.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797946466
+  runner: idc02
+  attempts: 1
+  task_id: 20261222-220431-recurring-set-anomaly-detected
+  sweep:
+    stale_running: 2026-12-22 22:14
+    close_held: 2026-12-22 22:29
+  verified: true
+ref: OPS-3070
+comms:
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'auto-card from set-anomaly-scan (trigger: sector-trans)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares bangkok, solar)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-shared-purged-wf-harness'' (backlog/idle shares block,
+    future, mom, mom6)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-anomaly-scan-tracker'' (backlog/idle shares gainer, hypothesi,
+    loser)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares none)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-runner-tools-drift'' (backlog/idle shares detected)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares limited)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares cluster)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares limited)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.42 > 0.7)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:35
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 20:35
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:42
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:45
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-22 20:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.27 > 1.6)'
+- at: 2026-12-22 21:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-22 22:03
+  from: idc02
+  text: claimed
+- at: 2026-12-22 22:04
+  from: chaba
+  text: started devin-task-20261222-220431-recurring-set-anomaly-detected on idc02 (dispatch executor=devin)
+- at: 2026-12-22 22:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Sector-momfit-cluster R1 events are regime-gated like everything else in this pr; Timer-alert cards citing
+    a single past run often mask a *recurring* failure — ch; [recurring-set-gainer-loser-anomaly-scan-823be4] primer
+    injected 8 lesson(s): Di; [set-anomaly-sector-bank] primer injected 8 lesson(s): [edge-exhaust-gate-4-tool;
+    "conformance-frontier.py record does not persist locally when'
+- at: 2026-12-22 22:07
+  from: devin
+  text: 'no-op-ish close: R1 sector-momfit-cluster already adjudicated by set-anomaly-sector-bank eval (docs/reports/set-sector-momfit-cluster-2026-12-22.*)
+    — verdict: no new tradeable edge, regime-gated FLAT. Added TRANS-specific addendum (commit 67ffddf7d58): TRANS
+    repeat-up sec fwd21 +1.79% n=55 is mid-pack vs all-sector +2.26%; first-time clusters -0.50%; today RCL/PRM
+    are sector_laggard at sec_rank 16/17, fail OPS-2601 top-tercile cell. Recommend close, no registry change. Outcome
+    doc: dispatch-outc'
+- at: 2026-12-22 22:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-220431-recurring-set-anomaly-detected no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 22:14
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-220431-recurring-set-anomaly-detected,
+    branch dispatch/20261222-220431-recurring-set-anomaly-detected on idc02'
+- at: 2026-12-22 22:14
+  from: chaba
+  text: 'merge-sweep: merged e58e340f (dispatch/20261222-220431-recurring-set-anomaly-detected from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-220431-recurring-set-anomaly-detected.md)
+    — held in review (multi-item spec but dispatch-outcome-20261222-220431-recurring-set-anomaly-detected.md has
+    no spec_coverage declaration — coverage unverified: "Context (regime6m gate / dual-momentum)", "Today''s top
+    gainers", "Full data", "Suggested eval")'
+- at: 2026-12-22 22:14
+  from: local
+  text: 'pub milestone: card verified: set-anomaly-sector-trans on idc03 — merged e58e340f (dispatch/20261222-220431-recurring-set-anomaly-detected
+    from idc02) -> origin/master — verified — held — merged e58e340f (dispatch/20261222-220431-recurring-set-anomaly-detected
+    from idc02) -> origin/master — verified — held in review (multi-item spec but dispatch- [evt-164707732df8aa4c]'
+- at: 2026-12-22 22:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-220431-recurring-set-anomaly-detected already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-220431-recurring-set-anomaly-detected.md) — held
+    in review (multi-item spec but dispatch-outcome-20261222-220431-recurring-set-anomaly-detected.md has no spec_coverage
+    declaration — coverage unverified: "Context (regime6m gate / dual-momentum)", "Today''s top gainers", "Full
+    data", "Suggested eval")'
+- at: 2026-12-22 22:14
+  from: local
+  text: 'pub milestone: card verified: set-anomaly-sector-trans on idc03 — dispatch/20261222-220431-recurring-set-anomaly-detected
+    already in origin/master — verified — held in review (multi-item — dispatch/20261222-220431-recurring-set-anomaly-detected
+    already in origin/master — verified — held in review (multi-item spec but dispatch-outcome-20261222-2204 [evt-d152051e4c5f60b8]'
+- at: 2026-12-22 22:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 22:17
+  from: chaba
+  text: pushed dispatch/20261222-220431-recurring-set-anomaly-detected to origin
+- at: 2026-12-22 22:17
+  from: chaba
+  text: dispatch/20261222-220431-recurring-set-anomaly-detected already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 22:29
+  from: chaba
+  text: 'merge-sweep: verified — held in review (multi-item spec but dispatch-outcome-20261222-220431-recurring-set-anomaly-detected.md
+    has no spec_coverage declaration — coverage unverified: "Context (regime6m gate / dual-momentum)", "Today''s
+    top gainers", "Full data", "Suggested eval")'
+- at: 2026-12-23 20:34
+  from: chaba
+  text: '[set-anomaly-scan 2026-12-23] still firing — sector-momfit-cluster: 8 momentum-fit (mom6>0) gainers in
+    sector TRANS across 3 runs since 2026-12-16. Report: docs/reports/set-anomaly-scan-2026-12-23.json'
+- at: 2026-12-24 14:01
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-26 04:24
+  from: tony
+  text: archived (1d in done, verified)
+claim:
+  since: 2026-12-22 22:03
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-24 14:01
+  note: verified — evidence checks green, closing itself
