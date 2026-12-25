@@ -1,7 +1,7 @@
 id: review-sweep-extend-probe-classes-beyond-686abe
 title: 'review-sweep: extend probe classes beyond disk-auto (timer-alert, job-health, backup, runner-auto)'
-column: doing
-updated: 2026-12-25 20:34
+column: backlog
+updated: 2026-12-25 20:36
 priority: high
 tags:
 - kanban
@@ -30,15 +30,19 @@ spec: 'review-sweep.py (scripts/ops/) currently auto-closes only disk-auto-* car
   needing human judgment; count-by-class comm posted to this card.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798203717
+  status: queued
+  queued_at: 1798205812
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: mn01
   repo: chaba
   attempts: 1
-  task_id: 20261225-203428-review-sweep-py-scripts-ops-cu
+  result: 'exit=1 ask-20261225-203428-review-sweep-py-scripts-ops-cu.service: Failed with result ''exit-code''.
+    | devin-task-20261225-203428-review-sweep-py-scripts-ops-cu.service: Consumed 4.815s CPU time over 1min 35.797s
+    wall clock time, 318.1M memory peak.'
+  last_failure: 'exit=1 ask-20261225-203428-review-sweep-py-scripts-ops-cu.service: Failed with result ''exit-code''.
+    | devin-task-20261225-203428-review-sweep-py-scripts-ops-cu.service: Consumed 4.815s CPU time over 1min 35.797s
+    wall clock time, 318.1M memory peak.'
 comms:
 - at: 2026-12-25 20:01
   from: chaba
@@ -155,7 +159,14 @@ comms:
     [backup-freshness-watch] RECOVERED: restic-mn01-sdb — wa; [backup-auto-freshness] [backup-freshness-watch] still-failing
     summary (3 repo(s; [backup-auto-freshness] [backup-freshness-watch] still-failing summary (4 repo(s; [backup-auto-freshness]
     [backup-freshness-watch] still-failin'
+- at: 2026-12-25 20:36
+  from: mn01
+  text: 'finished (failed): exit=1 ask-20261225-203428-review-sweep-py-scripts-ops-cu.service: Failed with result
+    ''exit-code''. | devin-task-20261225 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-25 20:36
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261225-203428-review-sweep-py-scripts-ops-cu (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
 ref: KNB-3374
 claim:
   since: 2026-12-25 20:33
-  session: 20261225-203428-review-sweep-py-scripts-ops-cu
