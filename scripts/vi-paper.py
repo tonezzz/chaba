@@ -126,6 +126,10 @@ WORKERS = 6
 #             from a cached Yahoo assetProfile fetch (sector is static
 #             enough for a ~1y TTL; quoteType stopped carrying
 #             sector/industry ~2026-12)
+#   sector_exclude : sector labels dropped from the selected book
+#             (None/[] = keep all); unknown sector -> KEEP, never
+#             exclude on missing data (same '?sym' convention as
+#             sector_cap: each unresolved name is its own bucket)
 SHADOW_VARIANTS = [
     {"id": "scorer-v2", "scorer": "v2", "sector_cap": None,
      "desc": "scorer v2 — cyclical penalty + moat fix + mid-cycle "
@@ -180,6 +184,21 @@ SHADOW_VARIANTS = [
      "projection": "rankvbt",
      "desc": "vi-backtest metric-level rank score (PIT pit:rank "
              "semantics) + shared MOS gate"},
+    # vi-paper-sector-exclude-shadow-variant / PIT evidence
+    # (docs/reports/edge-exhaust/vi-th-pit-book-sector-2026-12-26.md):
+    # on the pit leg of vi-th-pit-book-tr-2026-12-15 (same
+    # universe/window/TR prices) excluding {Consumer Cyclical,
+    # Real Estate} lifted v1abs -0.2% -> +12.6% total (+12.8pp),
+    # own-bench excess +10.4% -> +20.0%, Sharpe 0.09 -> 0.24, broad
+    # across 2023/2025/2026. Rank scorer REVERSED (-23pp) — v1-only
+    # evidence. Races mark-only like the other shadows; the live
+    # book is NOT gated on this single PIT window — promotion still
+    # needs the pre-registered PROMO_* bar on forward refreshes.
+    {"id": "v1-exccre", "scorer": "v1", "sector_cap": None,
+     "sector_exclude": ["Consumer Cyclical", "Real Estate"],
+     "desc": "live v1 + exclude Consumer Cyclical/Real Estate "
+             "(PIT ex-cc-re:v1abs +12.8pp total; rank reversed "
+             "-23pp — v1-only evidence, mark-only race)"},
 ]
 SECTOR_TTL_DAYS = 370
 
@@ -669,6 +688,24 @@ def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
         variant_view(variant, rows, bars_map=bars_map, vietc=vietc,
                      today=today, rank_panels=rank_panels),
         bars_map)
+    excl = set(variant.get("sector_exclude") or [])
+    if excl:
+        kept, dropped = [], []
+        for r in sel:                      # already score-descending
+            sec = sectors.get(r["sym"])
+            if sec is not None and sec in excl:
+                dropped.append(r["sym"])
+            else:
+                # unknown sector -> KEEP: never exclude on missing
+                # data (each unresolved name is its own '?sym' bucket,
+                # same convention as sector_cap)
+                kept.append(r)
+        sel = kept
+        rule = f"{rule}+sector-excl"
+        if dropped:
+            notes.append(
+                f"sector exclude {sorted(excl)}: dropped "
+                f"{len(dropped)} name(s): {', '.join(dropped)}")
     cap = variant.get("sector_cap")
     if cap:
         counts: dict[str, int] = {}
@@ -941,6 +978,7 @@ def live_select(spec: dict, rows: list[dict], bars_map: dict,
     shadow machinery (scorer view + sector cap + top-N) and maps the
     winning view rows back onto the scored rows for price/IV detail."""
     if (spec.get("scorer") == "v1" and not spec.get("sector_cap")
+            and not spec.get("sector_exclude")
             and not spec.get("top_n") and not spec.get("projection")):
         return select_portfolio(rows, bars_map)
     rule, sel_view, notes = shadow_select(spec, rows, bars_map,
@@ -1932,8 +1970,10 @@ def main() -> int:
     active_variants = [v for v in SHADOW_VARIANTS
                        if not _shadow_retired(ledger, v["id"])]
     sectors = None
-    if (any(v.get("sector_cap") for v in active_variants)
-            or live_spec.get("sector_cap")):
+    if (any(v.get("sector_cap") or v.get("sector_exclude")
+            for v in active_variants)
+            or live_spec.get("sector_cap")
+            or live_spec.get("sector_exclude")):
         sectors = fetch_sectors(
             viscore, sorted(r["sym"] for r in rows), args.refresh)
 
@@ -1997,6 +2037,7 @@ def main() -> int:
         shadow_out[v["id"]] = {
             "desc": v["desc"], "scorer": v["scorer"],
             "sector_cap": v.get("sector_cap"),
+            "sector_exclude": v.get("sector_exclude"),
             "projection": v.get("projection"),
             "pct_gate": v.get("pct_gate"),
             "top_n": v.get("top_n"), "rule": s_rule,
@@ -2188,7 +2229,8 @@ def cmd_seed_shadow(ledger: dict, viscore, vietc, args,
           f"/{len(need)}", flush=True)
 
     sectors = None
-    if any(v.get("sector_cap") for v in missing):
+    if any(v.get("sector_cap") or v.get("sector_exclude")
+           for v in missing):
         sectors = fetch_sectors(
             viscore, sorted(r["sym"] for r in rows), args.refresh)
 
