@@ -252,3 +252,20 @@ comms:
     | cms embed queue depth=0/4000 dropped=0. Signature of the 2026-12-14 incident: process alive but TCP accept
     queue full — every :11027 client times out while systemd shows active(running). The 2026-12-15 variant (MEM-2549):
     /health 200 while /v1/add wedged — the write canary e'
+- at: 2026-12-19 11:16
+  from: chaba
+  text: '[2026-12-19 11:16] RECOVERED — /health + write canary back to ok after 2 consecutive failure(s) (no restart
+    needed). | cms embed queue depth=8/4000 dropped=0'
+- at: 2026-12-19 11:20
+  from: chaba
+  text: '[2026-12-19 11:20] WEDGE SUSPECTED — mddb-cms.service probes failing 2 consecutive runs (write-canary curl
+    rc=28 curl: (28) Operation timed out after 10001 milliseconds with 0 bytes received (10.0s), ~4min at 2min cadence)
+    | cms embed queue depth=8/4000 dropped=0. Signature of the 2026-12-14 incident: process alive but TCP accept
+    queue full — every :11027 client times out while systemd shows active(running). The 2026-12-15 variant (MEM-2549):
+    /health 200 while /v1/add wedged — the write canary e'
+- at: 2026-12-19 11:22
+  from: chaba
+  text: '[2026-12-19 11:22] AUTO-RESTART — 3 consecutive probe failures (write-canary curl rc=28 curl: (28) Operation
+    timed out after 10019 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=7/4000 dropped=0).
+    Issued ''systemctl --user restart mddb-cms.service'' (restart ok; restart #1 today, cap 6). Polling /health
+    + write canary for 120s…'
