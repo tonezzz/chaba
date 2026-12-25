@@ -1285,6 +1285,27 @@ sessions:
   - 'grep-counting a redacted secret parameter name is a false positive — inspect the VALUE before concluding a redaction fix regressed'
   handoff: card KNB-3219 comms + this entry
 
+- date: '2026-12-25'
+  session: devin-ocb-budget-ux
+  focus: OpenChamber/LiteLLM — ocb $50 budget raise + self-explanatory budget_exceeded errors + patch-stack repair
+  source: continuation session — Tony chat-driven ("Budget has been exceeded!", "raise it and process ops-3240", "add a reminder of the free litellm key", "process the ops-3350 here", "finish&close")
+  done:
+  - 'OPS-3240 budget-watch-ocb closed: ocb LiteLLM key raised $10->$50/30d live on idc02, smoke call HTTP 200, card column done'
+  - 'ssot.llm-gateway.yml reconciled to live $50 (max_budget + prose); commit reached master'
+  - 'OPS-3344 shipped+done: openchamber-error-hints.patch rewrites translate-v2.js toServerError — preserves SessionError.response.body/retryAfterMs and prepends a LiteLLM budget hint naming the key (ocb = "shared/free OpenChamber gateway key" + raise/reset options + claude-agent bypass); applied live on @openchamber/web@2.11.0, verified via synthetic translateWireEvent + restart health 200'
+  - 'OPS-3350 shipped+done: openchamber-models-status.patch regenerated against pristine 2.11.0 tarball (same 5 files; modelsStatus uses readLocationCatalog plugin-wait); live had self-update drifted to 2.11.0 past the 2.8.0 pin — accepted 2.11.0 as new contract (ocb_pane.yml, openchamber-update.yml, live unit ExecStart, SSOT)'
+  - 'consumer proof: GET /api/openchamber/models/status?provider=litellm (session auth) returns live probe data — litellm models active/unavailable/error with details'
+  - 'durability: apply-error-hints-patch.sh added as ExecStartPost in openchamber-update.service before restart; both apply scripts idempotent; patches verified against pristine 2.8.0 AND 2.11.0'
+  follow_up:
+  - 'next openchamber-update.timer fire 2027-01-01 06:30 — first real test of the two-patch ExecStartPost chain after npm i -g @2.11.0 (should be a no-op version-wise now)'
+  next_action: nothing awaiting Tony; optionally run ansible/playbooks/ada-ocb-verify.yml to confirm the contract gate is green again
+  kb_items:
+  - 'OpenChamber session-error injection point is build/server/lib/event-stream/translate-v2.js toServerError — it was dropping SessionError.response.body/retryAfterMs that the UI already renders (SessionErrorNotice/ErrorResponseDetails via responseBodyOf)'
+  - 'LiteLLM budget_exceeded_error_message does not exist in proxy v1.112.2 — upstream PR BerriAI/litellm#37000 unreleased; patch the consumer, not the proxy'
+  - 'npm i -g restores pristine node_modules — every build/ patch needs stacks/idc02/openchamber/*.patch + apply-*.sh wired as openchamber-update.service ExecStartPost; dry-run patch against every pinned version before committing'
+  - 'openchamber self-update floats @openchamber/web past the ExecStart pin — ocb_pane.yml contract drifts silently until ada-ocb-verify probes web_version+patch_present'
+  handoff: this entry + card comms OPS-3344/OPS-3350 + commits 42ace491ec6, 09c57afaba3 on master
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
