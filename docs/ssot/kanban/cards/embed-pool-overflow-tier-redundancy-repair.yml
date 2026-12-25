@@ -1,7 +1,7 @@
 id: embed-pool-overflow-tier-redundancy-repair
 title: Repair embed-pool overflow-tier redundancy
-column: backlog
-updated: 2026-12-26 01:04
+column: doing
+updated: 2026-12-26 01:15
 priority: high
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/embed-pool-converge.yml
@@ -22,8 +22,10 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1798221715
+  runner: con01
+  attempts: 1
 ref: OPS-3224
 comms:
 - at: 2026-12-24 16:10
@@ -116,4 +118,8 @@ comms:
 - at: 2026-12-26 01:04
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-claim: {}
+- at: 2026-12-26 01:15
+  from: con01
+  text: claimed
+claim:
+  since: 2026-12-26 01:15
