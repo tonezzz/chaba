@@ -211,3 +211,17 @@ comms:
   from: chaba
   text: '[2026-12-18 10:37] POST-RESTART STILL FAILING — /health not back within 120s. Cooldown 1200s + daily cap
     6 bound further attempts; check journalctl --user -u mddb-cms.service on idc03.'
+- at: 2026-12-18 10:45
+  from: chaba
+  text: '[2026-12-18 10:45] still failing — 8 consecutive /health probes (http 503).'
+- at: 2026-12-18 10:53
+  from: chaba
+  text: '[2026-12-18 10:53] RECOVERED — /health back to 200 after 11 consecutive failure(s); 1 auto-restart(s) this
+    episode.'
+- at: 2026-12-18 11:17
+  from: chaba
+  text: '[2026-12-18 11:17] WEDGE SUSPECTED — mddb-cms.service /health failing 2 consecutive probes (curl rc=28
+    curl: (28) Operation timed out after 8003 milliseconds with 0 bytes received, ~4min at 2min cadence). Signature
+    of the 2026-12-14 incident: process alive but TCP accept queue full — every :11027 client times out while systemd
+    shows active(running). Auto-restart armed at 3 consecutive failures (gated: mddb-backup guard, 1200s cooldown,
+    6/day cap). Verify: ssh idc03 ''systemctl --user status mddb-'
