@@ -1,42 +1,167 @@
 id: timer-alert-tony-omen-cam-frame-refresh
-title: Timer cam-frame-refresh on tony-omen disabled
-column: done
-updated: 2026-12-14 04:23
+title: Timer cam-frame-refresh on tony-omen unarmed — no next elapse
+column: backlog
+updated: 2026-12-25 19:01
 priority: high
+auto_done_when:
+- job_green:cam-frame-refresh@tony_omen
+autonomy: t2
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`cam-frame-refresh.timer` on `tony-omen` is disabled but expected active (audit census / critical list).
-  Deliberate? If not: `systemctl --user enable --now cam-frame-refresh.timer`. See CMS `timer-timeline`.'
-ref: MED-1687
+note: '`cam-frame-refresh.timer` on `tony-omen` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-25 01:26. Fix: `systemctl --user restart cam-frame-refresh.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
+ref: MED-3256
 comms:
-- at: 2026-12-03 12:07
+- at: 2026-12-25 01:42
   from: devin
   text: card captured via board-api
-- at: 2026-12-03 12:17
+- at: 2026-12-25 01:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-ops-percussion'' (backlog/idle shares elapse,
+    unarmed)'
+- at: 2026-12-25 01:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares cam, frame,
+    refresh)'
+- at: 2026-12-25 01:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    unarmed)'
+- at: 2026-12-25 03:02
   from: devin
-  text: '[still suspicious] `cam-frame-refresh.timer` on `tony-omen` is disabled but expected active (audit census
-    / critical list). Deliberate? If not: `systemctl --user enable --now cam-frame-refresh.timer`. See CMS `timer-timeline`.'
-- at: 2026-12-03 19:23
-  from: backlog-spec-enrich
-  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-- at: 2026-12-05 13:48
-  from: devin
-  text: 'FALSE-POSITIVE close (2026-12-05 sweep): cam-frame-refresh VPS lane RETIRED — ssot.audit.hosts.yml: ''not-found
-    on dell; only a disabled unit file remains on omen''. Disabled is the declared end-state. Alert was stale-result
-    noise.'
-- at: 2026-12-05 13:48
-  from: devin
-  text: closed by devin
-- at: 2026-12-14 04:23
+  text: '[auto-resolved] last run result=success at 12-25 02:56 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 03:02
   from: tony
-  text: archived (8d in done, board over card cap)
-spec: The goal is to ensure `cam-frame-refresh.timer` on host `tony-omen` is enabled and active as required by the
-  audit census and critical list. The runner must log into `tony-omen`, check the status of `cam-frame-refresh.timer`,
-  and if disabled, execute `systemctl --user enable --now cam-frame-refresh.timer`. The constraint is to verify
-  whether the disabled state was deliberate per CMS `timer-timeline` before enabling. The testable done-condition
-  is that `systemctl --user is-active cam-frame-refresh.timer` and `systemctl --user is-enabled cam-frame-refresh.timer`
-  both return active/enabled states.
+  text: closed by tony
+- at: 2026-12-25 03:12
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 03:22
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 03:11 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 03:22
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 04:23
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 04:32
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 04:26 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 04:32
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 04:52
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 05:22
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 05:12 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 05:22
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 06:43
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 07:02
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 06:56 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 07:02
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 08:53
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 09:03
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 08:57 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 09:03
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 09:13
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 11:23
+  from: devin
+  text: '[still suspicious] `cam-frame-refresh.timer` on `tony-omen` is enabled+active but has NO next elapse on
+    either clock (active-elapsed / Trigger:n/a) — last trigger 12-25 11:12. Fix: `systemctl --user restart cam-frame-refresh.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-25 11:33
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 11:27 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 11:33
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 11:43
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 12:03
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 11:57 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 12:03
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 12:13
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 12:33
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 12:27 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 12:33
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 15:23
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 15:53
+  from: devin
+  text: '[still suspicious] `cam-frame-refresh.timer` on `tony-omen` is enabled+active but has NO next elapse on
+    either clock (active-elapsed / Trigger:n/a) — last trigger 12-25 15:42. Fix: `systemctl --user restart cam-frame-refresh.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-25 16:03
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 15:57 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 16:03
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 16:43
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 17:03
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 16:57 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 17:03
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 17:23
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 18:03
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 17:57 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 18:03
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 18:13
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-25 18:53
+  from: devin
+  text: '[still suspicious] `cam-frame-refresh.timer` on `tony-omen` is enabled+active but has NO next elapse on
+    either clock (active-elapsed / Trigger:n/a) — last trigger 12-25 18:42. Fix: `systemctl --user restart cam-frame-refresh.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-25 19:01
+  from: devin
+  text: 'retired from backlog: cam project paused — Tony restarting later (2026-12-25)'
 action:
-  status: done
+  status: idle
+retired:
+  at: 2026-12-25 19:01
+  by: devin
+  from_column: backlog
+  action_status: done
+  reason: cam project paused — Tony restarting later (2026-12-25)
+claim: {}
