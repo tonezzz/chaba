@@ -1,7 +1,7 @@
 id: settrade-aihub-portfolio-catalog
 title: SETtrade WMA portfolio catalog via AI Hub -> MDDB
 column: backlog
-updated: 2026-12-24 22:25
+updated: 2026-12-25 07:36
 brief: Extract Tony's SETtrade WMA realtime portfolio page through the AI Hub extension/page-dump bridge on tony-dell,
   catalog holdings, keep them updated on a schedule, and integrate the catalog into MDDB.
 priority: medium
@@ -77,5 +77,12 @@ comms:
   from: devin
   text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
     backfill (strict-flip)'
+- at: 2026-12-25 07:36
+  from: devin
+  text: '2026-12-25 ~07:35 +07 INCIDENT: feed failing since ~2026-12-24 12:47 +07. Root cause found: WMA tab redirected
+    to /pages/UnauthorizedAccess.html — SETtrade session expired, needs Tony re-login on tony-dell. eval_js returns
+    CSP unsafe-eval violation on that page (MAIN-world lane; userScripts lane appears unavailable in the running
+    extension — if StreamingPage.jsp still fails after re-login, debug chrome.userScripts lane or add CDP eval path).
+    Consumers degrade gracefully: portfolio overlay falls '
 spec_verified: '2026-12-23'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
