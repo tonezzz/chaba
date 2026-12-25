@@ -265,78 +265,23 @@ lanes:
       verifier fail after 2 attempts -> devin (multi-step) or manual
 
   jules:
-    label: Jules async GitHub lane — Google AI Pro executor
-    status: REMOVED/purged 2026-11-20 — lane deleted from runner-agent, dispatch_repos and board-api; jules.py + JULES_* gates + API keys (tony-omen, idc03) deleted. Previously read-only until 2026-12-31, session creation disabled account-wide (provider EOL); see OPS-0156
+    label: Jules async GitHub lane — REMOVED
+    status: >-
+      REMOVED/purged 2026-11-20 (provider EOL, OPS-0156): lane deleted
+      from runner-agent, dispatch_repos and board-api; jules.py +
+      JULES_* gates + API keys (tony-omen, idc03) deleted. A stale
+      action.executor/action.lane=jules pin fails closed — never
+      silently re-routes. Full pre-removal spec preserved in git
+      history and docs/reports/jules-pilot-*.md.
     plane: work
-    executor: >-
-      action.executor=jules (or action.lane=jules). runner-agent
-      start_jules_lane shells scripts/jules/jules.py create --auto-pr +
-      wait --approve under systemd-run; Jules clones the repo itself,
-      plans, patches, and opens a GitHub PR — NO local worktree and NO
-      push creds (Jules pushes via its GitHub app). Auth: JULES_API_KEY
-      in ~/.config/secrets/jules.env (Jules key, not a Gemini key).
-      Repo whitelist: JULES_REPO_MAP (chaba, ada-voice, sunsynk-card).
-      Daily cap: JULES_LANE_DAILY_CAP (default 20, of Pro's 100
-      tasks/day, counted via `jules.py usage` -> GET /sessions).
-    task_classes:
-      - "contained coding tasks spec'd as PR-ready prompts on whitelisted GitHub repos"
-      - "small-diff chores: doc writes, test additions, single-file changes"
-      - "NOT multi-step remote diagnosis or infra mutation (Jules sees only the GitHub repo)"
-    verifier: >-
-      session state COMPLETED + outputs[].pullRequest.url is the
-      artifact (finish_jules_lane). FAILED/timeout/no-PR -> verified=False
-      review with the session URL in comms; declared executor = fail
-      closed, never silent re-route. v1 merge path: human squash-merges
-      the PR, then closes; PR auto-merge (squash via gh/API after
-      verifier) is a follow-up opt-in.
-    target_host: >-
-      any runner with JULES_LANES=1 + jules.py + filled jules.env —
-      egress to jules.googleapis.com is the only hard need; push:<repo>
-      labels are NOT required for this lane
-    expected_cost: "$0 marginal — Google AI Pro quota (100 tasks/day,
-      15 concurrent, Gemini 3 Pro)"
-    expected_tokens: "n/a — task-count quota, not token metering"
-    evidence_artifact: >-
-      GitHub PR url in comms + taskdir session.json/create.json/
-      result.txt + docs/reports/jules-pilot-*.md (pilot OPS-1048)
-    escalation: >-
-      session FAILED/timeout or missing PR -> verified=False review,
-      human picks next lane (paid_frontier/devin); daily cap -> start
-      fails, card retries next claim; API outage -> start fails, card
-      retries — never the only path to a gate
-    measured: "pilot OPS-1048 2026-11-06: create->PR in ~5.5min on
-      tonezzz/chaba (docs/reports/jules-pilot-2026-11-06.md, PR #72)"
-
-  nlm_batch:
-    label: NotebookLM batch lane — Google AI Pro quota executor
-    status: live (OPS-1048 finding #3; wired 2026-11-07)
-    plane: work
-    executor: >-
-      action.executor=nlm_batch (or action.lane=nlm_batch). runner-agent
-      start_nlm_lane shells scripts/nlm/nlm_batch.py — create/reuse a
-      notebook, optional source add (text/file/url), one query, answer
-      -> artifact file in the task dir. Auth: nlm CLI profile
-      (~/.local/bin/nlm + ~/.notebooklm). Pro quota: 500 notebooks,
-      300 sources/nb, 500 chats/day, 20 audio/day. Optional action
-      fields: artifact (bare filename, default result.md), nlm_notebook,
-      nlm_source_file/text/url.
-    task_classes:
-      - "edu dossiers + lesson enrichment, report research, transcript digestion"
-      - "single-query doc Q&A over a provided source"
-      - "NOT repo writes, NOT infra mutation — output is a text artifact"
-    verifier: >-
-      declared artifact file exists + non-empty in the task dir; missing
-      -> verified=False review with run.log tail. No merge step (no git
-      work); card lands review for a human read.
-    target_host: >-
-      runners with NLM_LANES=1 + nlm authed (tony-omen today); pin with
-      action.target_host if needed
-    expected_cost: "$0 marginal — NotebookLM Pro subscription quota"
-    expected_tokens: "n/a — chat/source quota, not token metering"
-    evidence_artifact: "taskdir/<artifact> file + run.log + meta.json"
-    escalation: >-
-      auth expiry/quota window -> verified=False review, human reruns
-      or reroutes; never a silent devin fallback
+    executor: none — no lane, no client, no key
+    task_classes: []
+    verifier: n/a — tombstone only
+    target_host: n/a
+    expected_cost: n/a
+    expected_tokens: 0
+    evidence_artifact: n/a
+    escalation: n/a — terminal; removed lanes do not escalate
 
   nlm_batch:
     label: NotebookLM batch lane — Google AI Pro quota executor
