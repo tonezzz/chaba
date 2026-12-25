@@ -7232,6 +7232,40 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     17:45 ICT is after the 16:30 SET close and after set-intraday-collect;
     persistent=true catches missed days. Research data collection only —
     no alerts or trading action.'
+- id: tfex-options-collect
+  name: TFEX SET50 options chain + per-series history collector
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 18:40:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba && python3 experiments/trading-strategy-eval/collect_tfex_options.py >> %h/set-eval/tfex-options-collect.log 2>&1'
+  note: 'Card tfex-options-chain-collect (OPS-3368, follow-up to the
+    OPS-3357 feasibility probe docs/reports/set-options-feasibility-
+    2026-12-25.md) — forward accumulation of the TFEX public API
+    SET50 options complex for the Trading Strategy Evaluation Program
+    vol-premium/VRP evals. Daily: (1) raw full-chain snapshot
+    (/api/set/tfex/marketlist/TXI_O/options-trading — all months,
+    strikes, C/P, vol, OI, ATM, Greeks+IV) into
+    data/tfex/options/<date>/chain.json; (2) per-series EOD delta for
+    every enumerated SET50_OEC/OEP option series + SET50_FC futures
+    contract via series-search/series + historical-trading, merged
+    into per-series JSONL under data/tfex/options/{series,futures}/
+    (state.json watermarks; expired series fetch once then mark
+    complete — steady state ~166 calls/day, first run ~450 incl. the
+    ~276 still-enumerated expired option series); (3) SET50 futures
+    front-month continuous rebuilt max-volume-roll into
+    s50_front_month.csv. API retention is a ~2y ROLLING window (floor
+    ~2024-12-25) — this collector IS the archive. Session cookies +
+    x-client-uuid only, no auth; 429 backoff reused from
+    fetch_tfex_s50.py. Dated dir + manifest.json (written last) give
+    skip-if-exists idempotency; manifests with errors self-heal on
+    re-run. 18:40 ICT is after the ~18:30 data-finalization point and
+    inside the 17:45-18:45 collector window; persistent=true catches
+    missed days. First scheduled run does the ~2y backfill (~6min,
+    inside the 10m timeout). Research data collection only — no
+    alerts or trading action.'
 - id: trading-daily-brief
   name: SET daily pre-open brief — per-strategy plan records + consolidated publish
   host: tony_dell
