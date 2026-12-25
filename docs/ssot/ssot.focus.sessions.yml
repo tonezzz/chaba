@@ -1306,32 +1306,34 @@ sessions:
   - 'openchamber self-update floats @openchamber/web past the ExecStart pin — ocb_pane.yml contract drifts silently until ada-ocb-verify probes web_version+patch_present'
   handoff: this entry + card comms OPS-3344/OPS-3350 + commits 42ace491ec6, 09c57afaba3 on master
 
-- date: '2026-12-25'
-  session: devin-ops-sweep-memory-rust
-  focus: ops sweep continuation — memory pull-arm fixes, miss-miner job, fleet failure digs, Rust hotspot evaluation
-  source: continuation session — Tony chat-driven ("card and process them here", "anything to dig", "can rust help", "save what we learn")
+- date: '2026-12-13'
+  session: devin-ratelimit-governance-board-ops
+  focus: Fleet rate-limit governance (KNB-2301) shipped end-to-end + sustained board batch processing, timer-alert cleanup, failed-dispatch triage, session-memory spam fix
+  source: continuation session — Tony chat-driven ("next batch" cadence, closed 2026-12-25)
   done:
-  - 'MEM-3346 memory-l1l2-pull-arm-ranking -> review: L1 was coverage not ranking — added ollama/litellm/board_api ports to ssot.values.yml, report.yml L1 recall@1 0.0->0.5 live on dell (all 6 port cases hit L1 only); L2 got hyphen/underscore BM25 normalization, residual misses are lexical-vs-semantic (MDDB vector path covers). commit b6c7ff9deff'
-  - 'MEM-3347 golden-set-miss-miner -> review: recall-miss-miner.py + job memory-recall-miss-miner Sun 10:45 tony_dell; tracks union-misses in miss-history.jsonl, classifies stale-case/ranking-gap/corpus-gap, posts ONE comment on new standing card memory-golden-miss-watch (MEM-3349) only on signature change; timer installed, next run Sun 10:46. commit e4fefce7423'
-  - 'portfolio-pulse KeyError n_held fixed 43a8767cd9d: render/TG branches enumerated source strings but primary aihub feed returns settrade-aihub-streaming — now dispatch on accounts-shape; was also silently zeroing SET mkt value'
-  - 'chaba-phone fleet contamination fixed 44044758c41: phone joined `all` Dec 23, unfrozen-only Termux — added :!phones to deploy-runner-agent always-on play + audit-stale-checkouts + disk-remediate; ssh_enabled:false removes it from mesh contract (liveness owned by idc03 phone-watchdog); catalog plays intentionally keep it (ignore_unreachable = honest data)'
-  - 'runner-tools-converge timeout root-caused f69c2141b58: converge() ran 4 ansible passes even at zero drift — now greps check recap for changed=[1-9], skips apply/audit/re-audit when clean (~5min->~2-3min); timeout 15m->20m x7 hosts'
-  - 'KNB-3356 kanban-stats-rust-port-eval created+closed done: 13.8s spec predated cards-dump; real bug was card_json._binary() missing committed dist/ path — every board sweep paid ~19s PyYAML. Fix 2ddd3630676 (card_json) + b22b559c802 (report-ledger/board-invariants/ref-dup-audit siblings): kanban-stats --check 22.2s->5.96s. Port NOT justified — 0.7% of one core/15min below OPS-3139 hotspot gate'
-  - 'lesson-81cecb7d1672 filed: rust-board-scan-dist-binary-lookup (finder order env->PATH->dist->target)'
+  - 'KNB-2301 shipped: family-scoped rate-limit brake in runner-agent.py — cooldown attributed per executor family (unset+devin share pool; opencode/claude key by own name); claim_pass/verdict_pass filter per-card instead of freezing all lanes; held cards get visible ratelimit defer notes; legacy cooldown files degrade to all-lanes. Commit 1f23d5fad26, pin e06f4608b7c1, deployed all 7 hosts via deploy-runner-agent.yml; 7/7 fixture tests'
+  - 'S3-envelope question resolved as investigation: idc02 lane legitimately unpromoted at S2 (Oct rollback on real safety incidents, missing promotion evidence); S2 requires per-job independent_devin verifier = not free; hardcoded S3 pin stays as correct promotion target; OPENCODE_STAGED_STAGE env knob + docs added'
+  - 'usage-flow firefight during first fleet-wide devin 429 (13:39 Dec-13): 7 cards converted to opencode lane, 7 held idle; later corrected — opencode S2 lane can never execute branch-code-class work at any stage below S5 (branch_code deliberately disabled), so all convertibles re-pinned to devin with retry-then-card-set sequence'
+  - 'board batches: ~40 cards queued/closed across the session; doing drained 13->7; backlog reduced to genuine human-lane remainder'
+  - 'timer-alert cleanup: 13 closed healed (live-verified Result=success before close — sentinel auto-heals so closures are self-correcting), 16 evidence-enriched + queued with real diagnosis (IO-hang class: prune-old-docs burns 9s CPU in 3h wall — hanging on IO not slow; auth/config failures with per-card log evidence)'
+  - 'failed-dispatch triage: discovered /card-set routing fields frozen while status=failed (must do=retry THEN /card-set) AND wrong API shape silently no-ops (set:{} wrapper required) — 5 cards correctly re-pinned; recall-canary moved to review (work done, close-out exit-1 burned attempt cap)'
+  - 'session-memory spam fix (dbd11cde4bf): devin-session-end.sh appended on every SessionEnd with no dedup/noise filter — 83 dupes + 250 pure-noise of 334 entries; hook patched (dedup identical, skip bare no-checkpoint ends), memory file cleaned 50KB->265B; bonus: macbook deployed hook was 65 lines stale missing capture-pipeline integration — canonical installed'
+  - 'cards created: OPS-2338 classifier-staging-impossible-envelopes (high, queued), OPS-2339 opencode-lane-promotion-decision (high, decision-assist spec), OPS-3359 merge-sweep-zero-commit-false-negative (high, auto-queued at close)'
+  - 'KNB-2301 false-negative corrected: merge-sweep re-dispatched the shipped card, zero-commit logic marked it failed — closed done with evidence; third occurrence of the pattern -> OPS-3359'
   follow_up:
-  - 'memory-recall-miss-miner first real run Sun 10:46 — watch MEM-3349 for first signature-change comment (~late Jan for persistent flags)'
-  - 'recall-ledger-aggregate Sun 11:00 picks up new cite/query instrumentation (e1cb1887d7a) — citation_rate becomes real'
-  - 'ansible-runner-tool-guard flagged tony-omen drift failed=1 changed=1 — small real drift, cardable'
-  - 'runner-tools-converge next run ~20:05 verifies drift-gate (expect "check clean — skipping apply/audit" in journal)'
-  - 'aihub weekly quota at 100% (crit by design, expected_alert_exit) — resets weekly'
-  next_action: nothing awaiting Tony; scheduled proofs land Sun (ablation->miss-miner->ledger chain) + tonight picks-tracker 21:02 / research-wiki 21:33
+  - 'OPS-2338/OPS-3359 dispatches — watch whether classifier mis-stages them (the bug in action)'
+  - 'OPS-2339 lane-promotion decision — awaiting Tony one-word after analysis'
+  - 'handoff inbox entry: 3 small leftovers (work-vs-closeout split, fleet-shared brake, stale-hook fleet audit)'
+  - 'wt-ratelimit-gov worktree can be cleaned (merged+pushed)'
+  next_action: nothing awaiting Tony; fleet self-runs on family-scoped brake
   kb_items:
-  - 'committed prebuilt Rust binaries live in rust/board-scan/dist/ — finder order env->PATH->dist->target; dist/ exists in every checkout on repo-sync, no build/tool-sync wait (lesson-81cecb7d1672)'
-  - 'branch on dict SHAPE not source-string enumeration — new feed sources crash silent-fallback branches (portfolio-pulse n_held); check "accounts" in dict'
-  - 'intermittent hosts (chaba-phone, frozen Termux) need :!phones on fleet plays AND ssh_enabled:false for contract gates; catalog plays keep them via ignore_unreachable'
-  - 'converge scripts: gate apply phases on check-mode recap changed=[1-9] — zero-drift runs should not pay mutation passes'
-  - 'git-safe-push loses races to kanban-commit bursts; tight fetch+rebase+push loop wins (used 4x tonight)'
-  handoff: this entry + card comms MEM-3346/MEM-3347/KNB-3356/MEM-3349 + commits b6c7ff9deff e4fefce7423 43a8767cd9d 44044758c41 f69c2141b58 2ddd3630676 b22b559c802 on master
+  - 'board-api /card-set: routing fields frozen while status=failed — sequence is do=retry THEN /card-set; payload needs set:{} wrapper or silent no-op; ALWAYS re-verify empty responses to ground truth (write landed but not committed yet races)'
+  - 'queue-time classifier stamping S3 opencode envelopes on branch-code cards is worse than nothing: envelope pin overrides everything and the card is trapped unexecutable at any stage below S5'
+  - 'opencode lane has no free path for code changes — branch_code requires S5+disabled, S2 verification itself costs devin sessions; devin spend is structurally irreducible until lane promotion'
+  - 'timer-sentinel live-verifies before reopening — closing healed cards is self-correcting, closing still-failing cards is futile respawn'
+  - 'chronic timeout jobs are often IO-hangs not slowness: compare CPU time vs wall time in systemd logs (9s CPU in 3h wall = hanging fan-out, likely to dead idc01)'
+  - 'devin usage report: all fleet sessions were swe-2-flash free-tier ($0 invoiced) but ~100M tokens/day allowance burn is what trips rate limits; cache reads count'
+  handoff: focus-inbox 2026-12-25-193000-handoff-ratelimit-gov-leftovers.yml + this entry
 
 related_files:
 - docs/ssot/ssot.focus.current.yml

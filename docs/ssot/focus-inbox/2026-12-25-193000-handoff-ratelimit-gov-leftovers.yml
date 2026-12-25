@@ -1,0 +1,53 @@
+title: Rate-limit-governance session leftovers — small unfixed weakpoints
+subtitle: Parked at close of the Dec-13/23 dispatch-ops session; none blocking
+icon: inbox
+
+focus:
+  label: ratelimit-gov-session-leftovers
+  text: >-
+    Small items discovered during the rate-limit governance + board-batch
+    session (2026-12-13..23) that were analyzed but never carded/fixed.
+    None are urgent; each has a concrete next step. The big one
+    (merge-sweep zero-commit false-negative) was already carded as OPS-3359
+    at session close.
+  priority: low
+  status: draft
+  tags: [handoff, process, runner-agent, devin-lane]
+  missing_info:
+    - Whether item 3 (fleet stale-hook audit) is still real — ansible
+      session-capture.yml only verifies presence, so dell/omen/idc03 hook
+      copies may still be the pre-fix version.
+  safe_to_parallel:
+    value: true
+    reason: All three items are independent small fixes; no shared files.
+  subtasks:
+    - label: >-
+        work-vs-closeout failure split — runner can't tell 'the work failed'
+        from 'push/pytest gate after the work failed' (recall-canary did all
+        the work, exited 1 at close-out, burned attempt cap). Split verdict
+        would save sessions + manual triage. Candidate card.
+      status: not_started
+    - label: >-
+        fleet-shared rate-limit signal — each host burns a 429 to learn the
+        devin pool is throttled (macbook alone took 28 hits Dec-13). A shared
+        brake file/bus (one host's 429 arms all) would cut probe-burn.
+        Family-scoped brake (1f23d5fad26) already contains blast radius, so
+        this is refinement, not necessity. Candidate card.
+      status: not_started
+    - label: >-
+        fleet stale session-end-hook audit — macbook's deployed hook was 65
+        lines stale behind repo canonical before the Dec-23 fix; dell/omen/
+        idc03 may carry stale copies + their own uncleaned memory files
+        (spam entries pre-dating the dedup fix dbd11cde4bf). Offered to Tony
+        in-session, never answered. One ansible run + same cleanup script.
+      status: not_started
+
+ownership:
+  owner: tony
+  session: devin-ratelimit-governance-board-ops
+  locked: false
+  lock_reason: ""
+
+source:
+  session: devin-ratelimit-governance-board-ops
+  date: 2026-12-25
