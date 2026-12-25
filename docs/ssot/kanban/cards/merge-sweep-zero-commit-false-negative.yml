@@ -1,7 +1,7 @@
 id: merge-sweep-zero-commit-false-negative
 title: merge-sweep marks already-shipped cards failed when re-dispatch produces zero commits
 column: doing
-updated: 2026-12-25 19:50
+updated: 2026-12-25 19:53
 priority: high
 tags:
 - process
@@ -26,6 +26,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261225-192107-fix-the-verdict-logic-in-merge
+  sweep:
+    stale_running: 2026-12-25 19:53
 comms:
 - at: 2026-12-25 19:13
   from: chaba
@@ -107,6 +109,10 @@ comms:
     (b) card comms merge/ship reports — shas verified ancestor-or-patch-equivalent on base, dispatch/<branch> refs
     joined against merge-commit subjects on base, (c) prior verified close + reopen -> verify_hold in review (never
     fail). Evidence -> verified/auto-close; no evidence -> unc
+- at: 2026-12-25 19:53
+  from: chaba
+  text: 'merge-sweep: devin-task-20261225-192107-fix-the-verdict-logic-in-merge no longer active on con01 but card
+    still says running — sweeping its branch'
 note: 'Observed 3x in the 2026-12-13..23 window: a card whose work ALREADY landed on master gets re-dispatched (re-arm/queue
   churn), the re-run naturally produces zero commits because nothing is left to do, and merge-sweep''s zero-commit
   logic records ''verified gate failed — no delivered work'' + marks the card failed. Latest victim: devin-lane-rate-limit-governance
