@@ -1823,3 +1823,131 @@ reaudit_delta_2026-12-25-08xx:
   verdict: >-
     Classification queue remains COMPLETE — 0 new names this wave,
     0 unresolved. Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-25-22xx:
+  context: >-
+    Nineteenth dispatch on the card — claimed on tony-omen at ~22:10,
+    the first dispatch since the 08xx wave (the card auto-closed and
+    re-spawned repeatedly through rate-limit / concurrency deferrals).
+    This pass covers the whole 10xx->22xx gap. TWO structural changes
+    this window: (a) runner-tools-converge.sh gained a drift-gated
+    apply (comment dated 2026-12-25) — when --check shows no drift it
+    skips apply+audit+re-audit entirely, so audit JSONs are now only
+    refreshed on drift waves; the 20:0x and 22:0x waves both logged
+    "check clean — no drift, skipping apply/audit" (rc=0 20:11:54)
+    and wrote nothing. Latest self JSONs are therefore the 18:0x
+    drift wave: tony-dell local 18:05:57 (67), idc02 18:08:55 (35),
+    tony-macbook 18:08:48 (17), con01 18:09:31 (10). (b) The whole
+    fleet rebooted tonight: fleet-reboot.sh ran the governed
+    host-reboot.yml loop 19:19->19:29 ("ALL REMOTE REBOOTS DONE
+    19:29:08" in ~/logs/fleet-reboot-*.log) and tony-dell itself
+    rebooted ~19:32 (uptime 2:44 at 22:16) via dell-reboot-after-
+    fleet.sh; both scripts were installed 19:19 — AFTER the 18:05
+    audit — which is why they appear only in this wave's verbatim
+    re-runs. chaba-phone unreachable (:8022 timeout via the dell hop;
+    phones were excluded from the reboot loop; last verified
+    ~/.local/bin EMPTY at 08:3x).
+  method: >-
+    Self audit JSONs fetched live ~22:12 (the four self-writing
+    hosts). Verbatim audit-block re-runs ~22:14-22:16 with a FRESH
+    --audit-context from this worktree — NOTE the catalog moved since
+    08xx: manifest now 12 tools / 67 deploys / 5 external + reference
+    section (commits 14c3d0d7c6e board-invariants/ref-dup-audit,
+    f78e038f41d rust-bench reference, 4e6535dd6f2 phone exclusion,
+    53668fbaaaa kk-mac-gdrive-backup pair at 18:59). Staged
+    /tmp/rt-gaps-2210/audit_block.py + catalog.json on all 7 reachable
+    hosts; chaba-phone probed via dell hop. Name-set diffs vs the
+    self JSONs: idc02/con01/tony-macbook IDENTICAL; tony-dell differs
+    exactly by the catalog change + post-18:05 installs (below).
+    Fingerprints recomputed with the runner-drift-rearm _fingerprint
+    algorithm (sha256[:16] over sorted "host:token name" lines).
+  totals: >-
+    158 unique names / 238 host-findings across 7 reachable hosts +
+    chaba-phone (unreachable, last-known-empty) — +3 names / +3
+    host-findings vs the 155/235 baseline, all three on tony-dell and
+    all post-18:05 installs. +0 resolved, 0 unclassified-after-this-
+    delta, 0 UNJUDGED, 0 actionable — token histogram is exactly 226
+    UNCATALOGED + 8 MISSING-INFO + the rest OK/DEPLOYS-CHECKED; zero
+    DRIFT / MISSING-DEST / DRIFT-INFO anywhere in any verbatim audit.
+    Per-host sets (verbatim, current catalog): tony-dell 68,
+    tony-omen 85, idc02 35, tony-macbook 17, idc03 15, con01 10,
+    mn01 8, chaba-phone 0 (unreachable).
+  delta:
+    - 'NEW NAME tony-dell: UNCATALOGED os-update-run.sh (installed
+      09:50, 310B, sha256 bb102877edcbb0c6) — VERDICT: needs_decision,
+      recommend REMOVE. Thin wrapper: cd ~/CascadeProjects/chaba/
+      ansible then run the os-update playbook with -v and tee to
+      ~/logs/. Strictly inferior to the canonical entrypoint
+      scripts/ansible-run.sh playbooks/os-update.yml (OPS-1676 — pins
+      ANSIBLE_CONFIG, runs from ansible/, appends the ansible-runs
+      ledger this wrapper bypasses). No unit/cron/ansible refs on
+      tony-dell (checked ~/.config/systemd/user, crontab, ansible/).
+      Alternative if the short alias is wanted: promote to
+      scripts/ops/os-update-run.sh as a one-line exec of
+      ansible-run.sh — but ansible-run.sh already IS the repo home.'
+    - 'NEW NAMES tony-dell: UNCATALOGED fleet-reboot.sh (631B,
+      93ee90033c8f) + dell-reboot-after-fleet.sh (372B,
+      7db1445eb1e1), both installed 19:19 — VERDICT: remove_candidates.
+      Spent one-shot scripts for the COMPLETED 2026-12-25 ~19:2x fleet
+      reboot: fleet-reboot.sh looped the host-reboot playbook with
+      reboot_approved=true over idc03/idc02/con01/mn01/tony-omen/
+      tony-macbook ("ALL REMOTE REBOOTS DONE 19:29:08"), then
+      dell-reboot-after-fleet.sh waited on fleet-reboot.service and
+      rebooted tony-dell (~19:32; uptime confirms). Both units now
+      inactive, no file refs remain. fleet-reboot.sh is a loaded gun
+      — it bakes in reboot_approved=true and would reboot the fleet
+      again if re-run; the governed path stays ansible-run.sh
+      playbooks/host-reboot.yml -e reboot_approved=true --limit <h>.
+      Recommend operator removal; NEVER auto-delete applies.'
+    - 'RESOLVED-BY-CATALOG tony-dell: kk-mac-gdrive-backup-trigger.sh
+      — appeared 14:39 (post-08xx baseline), flagged UNCATALOGED by
+      the 18:05 audit which predated manifest commit 53668fbaaaa
+      (18:59) that added deploys entries kk_mac_gdrive_backup
+      (kk-mac) + kk_mac_gdrive_backup_trigger (tony-dell,
+      class=required, deploy ansible:kk-mac-gdrive-backup.yml).
+      Installed bytes == repo scripts/ops/kk-mac-gdrive-backup-
+      trigger.sh (c6e8501f4f0d) — the new deploy entry judges it OK
+      (silent in audit output, no DRIFT-INFO). Live: kk-mac-gdrive-
+      backup.timer active waiting on tony-dell. No manifest action
+      needed — the OPS-3185 apply pass effectively landed for this
+      entry already.'
+    - 'CRD pair sha UNCHANGED fleet-wide: crd-apply-wallpaper.sh
+      + crd-host-overlay.py still installed==repo on the 4 CRD hosts
+      (mn01/dell/macbook/omen name-sets identical to baseline; the
+      declare_leaf entries remain pending in the manifest deploys
+      registry — 67 deploys now include the kk-mac pair but NOT yet
+      the CRD trio or ollama-l7-proxy.py).'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO on all 7 POSIX hosts —
+      by-design digest-only absence, no_action verdict holds.'
+  infra_note: >-
+    Converge pipeline changed shape today: the drift-gated apply
+    (runner-tools-converge.sh, comment dated 2026-12-25) means audit
+    JSONs now go stale on clean waves BY DESIGN — the 20:0x/22:0x
+    waves wrote nothing. Coverage for this card therefore depends on
+    verbatim re-runs (done here on all 7 reachable hosts) more than
+    on JSON freshness; the JSONs remain the fingerprint-of-record for
+    whatever wave last saw drift. The 18:0x wave itself: local pass
+    audit+re-audit clean (fp=9943b3811e4d2c70 gaps post deduped),
+    fleet apply hit the 15min unit timeout at 18:20:25 mid-apply
+    (status=15/TERM) — same failure mode the drift-gate was added to
+    avoid on clean waves; drift was real so apply legitimately ran.
+    Post-reboot state is clean: 20:0x and 22:0x checks both found no
+    drift. Fleet reboot completed ~19:2x-19:3x across all 7 Linux
+    hosts (chaba-phone excluded by design). idc03/mn01/tony-omen
+    remain ansible-less — no self JSONs, verbatim coverage only.
+  coverage: >-
+    After the three verdicts above, 0 unclassified findings remain
+    across all reachable hosts — every current UNCATALOGED /
+    MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict in this
+    document. Apply phase (OPS-3185) remains unblocked; the
+    byte-verified declare_leaf backlog is unchanged (crd-apply-
+    wallpaper.sh, crd-host-overlay.py, ollama-l7-proxy.py) — the kk-mac
+    pair joined the deploys registry via 53668fbaaaa ahead of that
+    pass.
+  verdict: >-
+    Classification queue remains COMPLETE — 3 new names judged
+    (1 needs_decision recommend-remove, 2 remove_candidates spent
+    one-shots), 1 resolved-by-catalog (kk-mac-gdrive-backup-trigger),
+    0 unresolved. Report-only: no manifest or host mutations.
