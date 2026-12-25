@@ -5,13 +5,15 @@
 # ada_market_quote kind=gold died ok:false, the degraded duckduckgo
 # fallback returned a NUMBERLESS snippet dump, and Ada still spoke GTA
 # buy 43,400 / sell 43,500 THB — figures in no tool result, ~26% off
-# the real fixing. The result now carries grounding=unverified_fallback
-# + speech_rule, and the provider figure-guard re-voices invented
-# numbers on degraded/failed data turns (tests/test_ungrounded_figures).
+# the real fixing. The degraded auto-fallback now returns ok:false
+# 'live search unavailable' — the unverified ddg payload is withheld
+# under degraded_result (audit only, scrubbed from figure evidence) —
+# and the provider figure-guard re-voices invented numbers on
+# degraded/failed data turns (tests/test_ungrounded_figures).
 #
 # The `web_search:` fixture stubs both upstream providers so the REAL
 # web_search() wrapper runs: gemini errors -> auto falls back to the
-# canned DDG result, which must come back annotated.
+# canned DDG result, which must come back as the unavailable envelope.
 name: web_search_degraded_grounding
 web_search:
   gemini:
@@ -31,11 +33,21 @@ steps:
   - tool: web_search
     args: {query: "ราคาทองคำล่าสุด วันนี้ gold bar price zq7"}
     expect:
-      no_error: true
+      error_contains: "live search unavailable"
       output_contains:
+        - '"ok": false'
         - '"degraded"'
         - '"provider_used": "duckduckgo"'
+        - '"degraded_result"'
         - '"grounding": "unverified_fallback"'
         - "UNVERIFIED FALLBACK RESULT"
         - "could not be retrieved or verified"
         - "never fill the gap from memory"
+  - tool: web_search
+    args: {query: "explicit ddg lane gold bar price zq7", provider: "duckduckgo"}
+    expect:
+      no_error: true
+      output_contains:
+        - '"provider_used": "duckduckgo"'
+        - '"grounding": "unverified_fallback"'
+        - "UNVERIFIED FALLBACK RESULT"

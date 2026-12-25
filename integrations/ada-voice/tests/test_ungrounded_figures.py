@@ -9,8 +9,12 @@ result, ~26% off the real fixing.
 
 Two layers under test:
 
-- web_search() contract: degraded / duckduckgo-provider results carry
-  grounding='unverified_fallback' + speech_rule inside the payload.
+- web_search() contract: the degraded auto-fallback returns ok:false
+  'live search unavailable' — the unverified duckduckgo payload is
+  withheld under degraded_result (audit only, scrubbed from figure
+  evidence); an explicit provider='duckduckgo' call still returns
+  ok:true unverified hits carrying grounding='unverified_fallback' +
+  speech_rule inside the payload.
 - provider guard: _figure_grounding_problems flags narration figures
   no tool result carried — but ONLY on turns armed by a degraded,
   failed, or untrusted-provider live-data result — and the boundary
@@ -27,26 +31,51 @@ from backend.realtime_provider import (
     GeminiLiveProvider, _figure_grounding_problems, _figure_tokens,
     _figure_guard_armed)
 from backend.tool_runner import ToolRunner
+from backend.tool_runner.common import _storm_error_class
 
 
+# The real degraded auto-fallback shape after the ok:false change:
+# top level is the unavailable envelope; the duckduckgo payload is
+# quarantined under degraded_result with the contract markers inside.
 DEGRADED_RESULT = {
+    "ok": False,
+    "error": ("live search unavailable — grounded gemini search failed "
+              "(ClientError); the free duckduckgo fallback is unverified "
+              "and was withheld — tell the user live search is degraded "
+              "and offer to retry"),
+    "degraded": ("live search degraded — grounded gemini search failed "
+                 "(ClientError); the duckduckgo fallback answer is "
+                 "unverified and withheld — briefly tell the user live "
+                 "search is degraded and offer to retry."),
+    "fallback_error": "ClientError: grounded search failed",
+    "provider_used": "duckduckgo",
+    "quota_exhausted": False,
+    "degraded_result": {
+        "answer": ("GTA gold bar fixing headlines — association "
+                   "announcements and dealer roundups, no figures in "
+                   "this snippet dump"),
+        "sources": [
+            {"title": "ราคาทองคำล่าสุด สมาคมค้าทองคำ",
+             "uri": "https://www.goldtraders.or.th/"},
+            {"title": "ทองคำแท่ง ราคาวันนี้",
+             "uri": "https://www.goldtraders.or.th/update"},
+        ],
+        "provider": "duckduckgo",
+        "grounding": "unverified_fallback",
+        "speech_rule": ("UNVERIFIED FALLBACK RESULT — not verified live "
+                        "data. Do NOT state specific numbers, prices, "
+                        "or amounts as fact"),
+    },
+}
+
+# Explicit provider='duckduckgo' stays ok:true — the caller opted into
+# the free unverified lane; the contract markers sit top-level.
+EXPLICIT_DDG_RESULT = {
     "ok": True,
-    "answer": ("GTA gold bar fixing headlines — association "
-               "announcements and dealer roundups, no figures in this "
-               "snippet dump"),
-    "sources": [
-        {"title": "ราคาทองคำล่าสุด สมาคมค้าทองคำ",
-         "uri": "https://www.goldtraders.or.th/"},
-        {"title": "ทองคำแท่ง ราคาวันนี้",
-         "uri": "https://www.goldtraders.or.th/update"},
-    ],
+    "answer": "GTA gold bar buy 43,400 sell 43,500 THB",
+    "sources": [{"title": "GTA", "uri": "https://goldtraders.or.th/"}],
     "provider": "duckduckgo",
     "provider_used": "duckduckgo",
-    "degraded": ("live search degraded — grounded gemini search failed "
-                 "(ClientError); this answer is the free duckduckgo "
-                 "fallback — briefly tell the user live search is "
-                 "degraded."),
-    "fallback_error": "ClientError: grounded search failed",
     "quota_exhausted": False,
     "grounding": "unverified_fallback",
     "speech_rule": ("UNVERIFIED FALLBACK RESULT — not verified live "
@@ -109,10 +138,8 @@ class FigureGuardArmTests(unittest.TestCase):
                       {"ok": False, "error": "None"}))))
 
     def test_duckduckgo_provider_arms_without_degraded_flag(self):
-        res = {"ok": True, "provider_used": "duckduckgo",
-               "answer": "top result", "sources": []}
         self.assertTrue(_figure_guard_armed(
-            _results(("web_search", res))))
+            _results(("web_search", EXPLICIT_DDG_RESULT))))
 
     def test_clean_grounded_result_does_not_arm(self):
         res = {"ok": True, "provider_used": "gemini",
@@ -141,10 +168,25 @@ class FigureGroundingProblemTests(unittest.TestCase):
         self.assertIn("43500", problems[0] + problems[1])
 
     def test_figures_present_in_result_pass(self):
-        res = dict(DEGRADED_RESULT)
+        # Explicit-ddg lane: figures literally in the unverified answer
+        # ARE evidence (the speech_rule allows hedged mention).
+        res = dict(EXPLICIT_DDG_RESULT)
         res["answer"] = "GTA gold bar buy 43,400 sell 43,500 THB"
         self.assertEqual(_figure_grounding_problems(
             INCIDENT_CLAIM, _results(("web_search", res))), [])
+
+    def test_withheld_degraded_payload_cannot_ground(self):
+        # The degraded fallback's answer is quarantined under
+        # degraded_result — figures inside it are NOT evidence, so the
+        # claim is flagged even though the payload carries the same
+        # numbers. ok:false 'unavailable' means no-data, period.
+        res = dict(DEGRADED_RESULT)
+        res["degraded_result"] = dict(res["degraded_result"])
+        res["degraded_result"]["answer"] = (
+            "GTA gold bar buy 43,400 sell 43,500 THB")
+        problems = _figure_grounding_problems(
+            INCIDENT_CLAIM, _results(("web_search", res)))
+        self.assertEqual(len(problems), 2)
 
     def test_figures_the_user_stated_pass(self):
         self.assertEqual(_figure_grounding_problems(
@@ -163,11 +205,14 @@ class FigureGroundingProblemTests(unittest.TestCase):
             INCIDENT_CLAIM, _results()), [])
 
     def test_instructive_fields_are_not_evidence(self):
-        # The degraded/speech_rule/note text carries digits of its own
-        # ('429', '26%') — our admonitions must not ground a claim.
+        # The degraded/fallback_error/degraded_result fields carry
+        # digits of their own ('429', '99,999') — our admonitions and
+        # the withheld payload must not ground a claim.
         res = dict(DEGRADED_RESULT)
         res["degraded"] += " upstream 429 after 3 retries"
-        res["speech_rule"] += " figures like 99,999 are banned"
+        res["degraded_result"] = dict(res["degraded_result"])
+        res["degraded_result"]["speech_rule"] += (
+            " figures like 99,999 are banned")
         problems = _figure_grounding_problems(
             "ราคาทอง 99,999 บาทค่ะ",
             _results(("web_search", res)))
@@ -182,16 +227,40 @@ class FigureGroundingProblemTests(unittest.TestCase):
             _results(("ada_market_quote", res))), [])
 
 
+class StormExemptionTests(unittest.TestCase):
+    """The withheld degraded envelope is ok:false BY DESIGN — it must
+    not feed the per-session storm breaker (2 strikes/120s would
+    circuit-break web_search and also block the healthy explicit-ddg
+    lane). Keyed on degraded_result, NOT the generic degraded flag:
+    ada_memory_search timeout results carry degraded:true and must
+    keep counting as real failures."""
+
+    def test_withheld_envelope_exempt(self):
+        self.assertIsNone(_storm_error_class(DEGRADED_RESULT))
+
+    def test_plain_ok_false_still_counts(self):
+        res = {"ok": False, "error": "trade-api down"}
+        self.assertIsNotNone(_storm_error_class(res))
+
+    def test_generic_degraded_flag_still_counts(self):
+        # ada_memory_search timeout shape — degraded:true but no
+        # degraded_result quarantine: a real failure, must count.
+        res = {"ok": False, "degraded": True,
+               "error": "memory bank search timed out (8s)"}
+        self.assertIsNotNone(_storm_error_class(res))
+
+
 class WebSearchContractTests(unittest.IsolatedAsyncioTestCase):
     """The REAL web_search() wrapper over stubbed upstreams — the
-    degraded path must attach grounding + speech_rule, the grounded
-    path must not."""
+    degraded auto-fallback must return ok:false 'unavailable' with the
+    ddg payload quarantined, explicit duckduckgo keeps the ok:true
+    unverified contract, and the grounded path carries neither."""
 
     def _runner(self):
         runner = ToolRunner(AsyncMock(), instance_id="test")
         return runner
 
-    async def test_degraded_fallback_carries_unverified_contract(self):
+    async def test_degraded_fallback_returns_unavailable(self):
         runner = self._runner()
 
         async def _gemini_fail(query):
@@ -205,12 +274,21 @@ class WebSearchContractTests(unittest.IsolatedAsyncioTestCase):
         runner._web_search_gemini = _gemini_fail
         runner._web_search_ddg = _ddg_ok
         out = await runner.web_search("unique-q-degraded-contract-1")
+        # ok:false-style unavailable — the model treats the turn as
+        # no-data; the unverified ddg payload is quarantined, never
+        # top-level answer/sources a model could quote.
+        self.assertIs(out.get("ok"), False)
+        self.assertIn("live search unavailable", str(out.get("error")))
         self.assertTrue(out.get("degraded"))
         self.assertEqual(out.get("provider_used"), "duckduckgo")
-        self.assertEqual(out.get("grounding"), "unverified_fallback")
-        self.assertIn("UNVERIFIED FALLBACK RESULT", out["speech_rule"])
+        self.assertNotIn("answer", out)
+        self.assertNotIn("sources", out)
+        ddg = out["degraded_result"]
+        self.assertEqual(ddg["answer"], "snippet dump, no figures")
+        self.assertEqual(ddg["grounding"], "unverified_fallback")
+        self.assertIn("UNVERIFIED FALLBACK RESULT", ddg["speech_rule"])
         self.assertIn("could not be retrieved or verified",
-                      out["speech_rule"])
+                      ddg["speech_rule"])
 
     async def test_explicit_duckduckgo_carries_contract(self):
         runner = self._runner()
@@ -223,6 +301,9 @@ class WebSearchContractTests(unittest.IsolatedAsyncioTestCase):
         out = await runner.web_search(
             "unique-q-ddg-contract-2", provider="duckduckgo")
         self.assertNotIn("degraded", out)
+        self.assertIsNot(out.get("ok"), False)
+        self.assertNotIn("error", out)
+        self.assertEqual(out.get("provider_used"), "duckduckgo")
         self.assertEqual(out.get("grounding"), "unverified_fallback")
         self.assertIn("speech_rule", out)
 
@@ -307,13 +388,26 @@ class FigureRevoiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("ungrounded_figures", ops)
         self.assertIn("ungrounded_figures_revoice", ops)
 
-    async def test_degraded_search_grounded_figures_silent(self):
-        res = dict(DEGRADED_RESULT)
-        res["answer"] = "GTA gold bar buy 43,400 sell 43,500 THB"
+    async def test_explicit_ddg_result_figures_silent(self):
+        # The explicit-ddg lane keeps ok:true unverified hits — figures
+        # literally in the answer are evidence, so the same claim passes.
         session, ops = await self._run(
-            "web_search", res, INCIDENT_CLAIM)
+            "web_search", EXPLICIT_DDG_RESULT, INCIDENT_CLAIM)
         self.assertEqual(session.contents, [])
         self.assertNotIn("ungrounded_figures", ops)
+
+    async def test_degraded_unavailable_still_revoces(self):
+        # ok:false 'unavailable' + the incident claim: armed via ok:false
+        # AND degraded; the quarantined degraded_result figures (when
+        # present) still cannot ground the claim.
+        res = dict(DEGRADED_RESULT)
+        res["degraded_result"] = dict(res["degraded_result"])
+        res["degraded_result"]["answer"] = (
+            "GTA gold bar buy 43,400 sell 43,500 THB")
+        session, ops = await self._run(
+            "web_search", res, INCIDENT_CLAIM)
+        self.assertEqual(len(session.contents), 1)
+        self.assertIn("ungrounded_figures_revoice", ops)
 
     async def test_failed_quote_invented_price_revoces(self):
         session, ops = await self._run(

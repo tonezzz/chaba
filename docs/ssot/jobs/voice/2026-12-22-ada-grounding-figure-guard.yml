@@ -28,51 +28,77 @@ gap: >
 what_changed:
   chaba:
     - 'integrations/ada-voice/backend/tool_runner.web.figure-grounding.patch
-      (Drop 31a) — degraded or duckduckgo-provider web_search results
-      carry grounding="unverified_fallback" + speech_rule inside the
-      payload: no specific numbers/prices/amounts as fact; only figures
-      literally present in the result, hedged; live-figure asks get
-      "could not be retrieved or verified, retry?" — never remembered
-      numbers. Travels with the result so every lane sees it.'
+      (Drop 31a, revised 2026-12-22 by the -sp remainder dispatch) — the
+      degraded auto fallback (provider=auto, grounded gemini path failed
+      -> duckduckgo) now returns ok:false ''live search unavailable'':
+      the unverified ddg answer is withheld under degraded_result
+      (audit only; the degraded key keeps that subtree out of the
+      provider figure evidence so its figures can never ground speech)
+      and the model treats the turn as no-data — say live search is
+      degraded, offer to retry. Explicit provider=duckduckgo keeps
+      ok:true unverified hits carrying grounding=unverified_fallback +
+      speech_rule top-level. Degraded results are no longer cached
+      (early return before cache_put).'
+    - 'integrations/ada-voice/backend/tool_runner.common.figure-grounding.patch
+      (Drop 31a2, new) — _storm_error_class exempts the withheld
+      degraded_result envelope from storm-breaker accounting: ok:false
+      by design is a policy response, not a tool malfunction — 2
+      degraded searches in 120s would otherwise circuit-break
+      web_search AND block the healthy explicit provider=duckduckgo
+      lane. Keyed on degraded_result (unique to the envelope), NOT the
+      generic degraded flag — ada_memory_search timeout results carry
+      degraded:true and must keep counting.'
     - 'integrations/ada-voice/backend/tool_guide.figure-grounding.patch
-      (Drop 31b) — web_search tool_guide entry: degraded= /
-      provider_used=duckduckgo means unverified fallback; do NOT state
-      specific numbers the result does not literally contain.'
+      (Drop 31b) — web_search tool_guide entry documents both lanes:
+      ok:false unavailable under auto vs ok:true unverified
+      explicit-ddg with the no-invented-figures rule.'
     - 'integrations/ada-voice/backend/realtime_provider.figure-grounding.patch
       (Drop 31c) — DEFAULT_ADA_INSTRUCTIONS LIVE-FIGURE CLAIMS line;
-      _figure_grounding_problems turn-close guard armed only on
-      degraded/ok:false/duckduckgo results from live-data tools
+      web_search tool schema describes the ok:false unavailable
+      contract; _figure_grounding_problems turn-close guard armed only
+      on degraded/ok:false/duckduckgo results from live-data tools
       (web_search, ada_market_quote, weather_station, get_rk600_weather)
       — narration figures (>=10, decimals, %-suffixed; times/dates/years
       masked; Thai digits normalized) must appear in scrubbed tool
-      evidence or the user''s own words; violations emit
+      evidence or the user own words; violations emit
       ungrounded_figures ops event + _send_figure_correction forced
-      re-voice (phantom-claim-gate channel, one per boundary).'
+      re-voice (phantom-claim-gate channel, one per boundary);
+      _run_deep_research counts an ok:false web_search round as a
+      failed round instead of appending an empty finding.'
     - 'integrations/ada-voice/tests/scenario_engine.figure-grounding.patch
       (Drop 31d) — `web_search:` fixture stubs _web_search_gemini /
       _web_search_ddg per provider so the real wrapper runs degraded
       deterministically offline.'
+    - 'integrations/ada-voice/tests/test_web_search.figure-grounding.patch
+      (Drop 31e, new) — existing quota-fallback tests updated to the
+      ok:false contract (provider moved under degraded_result).'
     - 'integrations/ada-voice/tests/test_ungrounded_figures.py +
       tests/scenarios/web_search_degraded.yaml (full-file drops) —
-      25 unit tests incl. the incident claim verbatim + provider
-      re-voice wiring; offline scenario for the degraded contract.'
+      31 unit tests incl. the incident claim verbatim, the quarantined
+      degraded_result payload case, both provider lanes, the storm
+      exemption, and provider re-voice wiring; offline scenario covers
+      degraded->unavailable and explicit-ddg->ok:true.'
     - 'integrations/ada-voice/README.md — Drop 31 section (install +
-      verified notes).'
+      verified notes, revised for the ok:false contract).'
     - 'tests/ada/test_figure_grounding_drop.py — staged-artifact +
-      patch-state guard.'
+      patch-state guard (now covers all six patches).'
   ada-voice (staged, unmerged):
-    - 'backend/tool_runner/web.py, backend/tool_guide.yml,
-      backend/realtime_provider.py, tests/scenario_engine.py — pending
+    - 'backend/tool_runner/web.py, backend/tool_runner/common.py,
+      backend/tool_guide.yml, backend/realtime_provider.py,
+      tests/scenario_engine.py, tests/test_web_search.py — pending
       apply of the drop patches; two new test files pending copy.'
 
 verify: >
-  All four patches git apply --check clean vs ada-voice origin/main @
-  41e2e1a; patched scratch tree: pytest tests/test_ungrounded_figures.py
-  25/25, pytest tests/test_scenarios.py tests/test_provider_events.py
-  98/98, scripts/tool-lint.py clean. After upstream apply: tool-lint +
+  All six patches git apply --check clean vs ada-voice origin/main @
+  01c543a (re-verified by full materialization + pytest on a pristine
+  worktree); patched scratch tree: pytest tests/test_ungrounded_figures.py
+  + tests/test_web_search.py 45/45, pytest tests/test_scenarios.py
+  34/34, pytest tests/test_provider_events.py 64/64, scripts/tool-lint.py
+  clean (68 pre-existing warnings). After upstream apply: tool-lint +
   pytest, deploy-ada.sh idc02 staging first, then a live degraded-search
-  turn should emit ungrounded_figures + the spoken correction instead of
-  silent invented figures.
+  turn should return ok:false live-search-unavailable (model says
+  degraded + offers retry) instead of ok:true snippets it can talk
+  past.
 
 limitations: >
   Thai spelled-out number words (สี่หมื่นสามพัน) are not extracted —
@@ -82,3 +108,7 @@ limitations: >
   invention there is a different card). Single bare digits (<10) are
   excluded as counts/ordinals, so a fabricated single-digit figure on a
   degraded turn passes — accepted FP/FN trade-off vs re-voice storms.
+  The degraded fallback now costs the duckduckgo snippets entirely on
+  the auto lane — deliberate: an unverified answer is worse than
+  no-data for live-figure asks; explicit provider=duckduckgo remains
+  the opt-in unverified lane.

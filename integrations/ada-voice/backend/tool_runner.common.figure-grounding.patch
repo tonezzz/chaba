@@ -1,0 +1,24 @@
+diff --git a/backend/tool_runner/common.py b/backend/tool_runner/common.py
+index b265ec9..a565674 100644
+--- a/backend/tool_runner/common.py
++++ b/backend/tool_runner/common.py
+@@ -439,6 +439,19 @@ def _storm_error_class(outcome: Any) -> str | None:
+     elif isinstance(outcome, dict) and outcome.get("ok") is False:
+         if outcome.get("needs_confirm"):
+             return None
++        # web_search's degraded auto-fallback returns ok:false
++        # 'unavailable' BY DESIGN — the unverified duckduckgo payload
++        # is withheld under degraded_result (card
++        # ada-grounding-gap-degraded-web-search-invented-gold-price).
++        # That is a policy response to upstream degradation, not a tool
++        # malfunction: exempt it so a sustained gemini outage can't
++        # circuit-break web_search — an open breaker would also
++        # short-circuit the healthy explicit provider='duckduckgo' lane.
++        # Keyed on degraded_result (unique to this envelope), NOT the
++        # generic 'degraded' flag — ada_memory_search timeout results
++        # carry degraded:true and MUST keep counting.
++        if outcome.get("degraded_result") is not None:
++            return None
+         cls = str(outcome.get("error_type") or "")
+         msg = str(outcome.get("error") or outcome.get("err") or "")
+     else:
