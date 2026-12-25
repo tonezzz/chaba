@@ -1,0 +1,47 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "trading-meta-policy-chess-layer",
+  "strategy": "meta-dual-momentum",
+  "stage": 6,
+  "verdict": "marginal",
+  "retrofit": true,
+  "decision_rationale": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2 + 15bp/side gold + 5bp sleeve-switch): nav 8.539, CAGR 11.34% — the best CAGR of the monthly-grid rules and +0.81pp over the always-sector-mom12 incumbent (10.53%) — but Sharpe 0.689 vs incumbent 0.772 and maxDD -39.5% vs -33.7%, with 24 switches / 209bps. Trailing-12m sleeve momentum adds return but not risk-adjusted value in-sample; the edge is visible yet fragile (single window, cost-sensitive, below the DSR>=0.95 bar at trials.cumulative=1961). Marginal -> incubate-paper per program convention (forward OOS is the arbiter — same treatment as mai-dual-momentum DSR 0.13 and sector-mom12 DSR 0.21). Forward shadow is armed on the monthly grid via meta_policy_forward.py (install card OPS-3430); first oos decision lands 2026-12-31 close.",
+  "registry": {},
+  "metrics": {
+    "prior_stages": "batch-scored as one pre-registered trial inside meta_policy_sim.py (screen->book->stress evidence in a single run; no separate stage artifacts — retrofit)",
+    "cagr_pct": 11.34,
+    "sharpe_annualized": 0.689,
+    "maxdd_pct": -39.51,
+    "nav_final": 8.5386,
+    "n_switches": 24,
+    "total_cost_bps": 209.0,
+    "incumbent": {"id": "always-sector-mom12", "cagr_pct": 10.53, "sharpe_annualized": 0.772, "maxdd_pct": -33.72},
+    "cagr_excess_vs_incumbent_pp": 0.81,
+    "sharpe_vs_incumbent": -0.083,
+    "dsr": "below DSR>=0.95 bar at trials.cumulative=1961",
+    "caveats": [
+      "Sharpe and maxDD worse than incumbent — return edge only, not risk-adjusted",
+      "below DSR bar at current trial count; in-sample cannot promote",
+      "monthly decision grid only; forward marks accrue via set-sector-paper oos ledger"
+    ],
+    "window": ["2007-01-03", "2026-12-23"]
+  },
+  "reproduce_cmd": "python3 experiments/trading-strategy-eval/meta_policy_sim.py  # regenerates policies/meta-dual-momentum.nav.csv + meta-policy-sim-<date>.{json,md}; needs pandas, data/cost-model-v2/cost_panel.pkl, docs/reports/trading-strategy-eval/sleeve-tapes/",
+  "data_snapshot": {
+    "window": ["2007-01-03", "2026-12-23"],
+    "sources": [
+      "set_pit_stocks_tr panel + sleeve tapes (docs/reports/trading-strategy-eval/sleeve-tapes/)",
+      "cost_model_v2 per-name panel"
+    ]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-26",
+  "notes": "Retrofit: VERDICT artifact for meta-dual-momentum. Dir convention trading-meta-policy-chess-layer--<strategy> because the flat <card-id>/stage-<n>.json layout allows one artifact per stage per card and all six rules share the parent card. registry-apply writes status=incubate-paper + decision.outcome=incubate; stage-7 PAPER artifact follows once forward marks accrue.",
+  "evidence": [
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.md",
+    "docs/reports/trading-strategy-eval/meta-policy/policies/meta-dual-momentum.nav.csv",
+    "experiments/trading-strategy-eval/meta_policy_forward.py",
+    "dispatch-outcome-20261226-025331-remainder-of-trading-meta-poli.md"
+  ]
+}

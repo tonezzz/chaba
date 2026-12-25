@@ -1,0 +1,46 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "trading-meta-policy-chess-layer",
+  "strategy": "meta-regime-gate-flat",
+  "stage": 6,
+  "verdict": "dead",
+  "retrofit": true,
+  "decision_rationale": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2 per-name + 5bp sleeve-switch): nav 1.072, CAGR 0.35%, Sharpe 0.085, maxDD -26.3% vs the always-sector-mom12 incumbent CAGR 10.53% / Sharpe 0.772 / maxDD -33.7%. The frozen regime map (regime-map-v1) labels risk-on in only ~23% of months (60/264); gating the book flat outside risk-on destroys ~97% of incumbent return while still carrying a -26% drawdown — the classifier's regime state does not time the sleeve better than the sleeve's own internal regime6m gate. The oracle-bound stress artifact shows the rule flat (net 0) through every stress episode but missing every recovery. No compensating edge survives costs at this formulation; a different gate would be a new registered trial.",
+  "registry": {
+    "outcome": "reject",
+    "status_reason": "TRL stage-6 dead 2026-12-26 (card trading-meta-policy-chess-layer): in-sample CAGR 0.35%/Sharpe 0.085 vs incumbent 10.53%/0.772 — regime-gate-to-flat destroys return without cutting tail risk; formulation rejected."
+  },
+  "metrics": {
+    "prior_stages": "batch-scored as one pre-registered trial inside meta_policy_sim.py (screen->book->stress evidence in a single run; no separate stage artifacts — retrofit)",
+    "cagr_pct": 0.35,
+    "sharpe_annualized": 0.085,
+    "maxdd_pct": -26.3,
+    "nav_final": 1.072,
+    "n_switches": 44,
+    "total_cost_bps": 875.3,
+    "incumbent": {"id": "always-sector-mom12", "cagr_pct": 10.53, "sharpe_annualized": 0.772, "maxdd_pct": -33.72},
+    "regime_on_month_share": 0.23,
+    "dsr": "below DSR>=0.95 bar at trials.cumulative=1961 (annualized Sharpe 0.085 far under ~1.53)",
+    "window": ["2007-01-03", "2026-12-23"]
+  },
+  "reproduce_cmd": "python3 experiments/trading-strategy-eval/meta_policy_sim.py  # regenerates policies/meta-regime-gate-flat.nav.csv + meta-policy-sim-<date>.{json,md}; needs pandas, data/cost-model-v2/cost_panel.pkl, docs/reports/trading-strategy-eval/sleeve-tapes/",
+  "data_snapshot": {
+    "window": ["2007-01-03", "2026-12-23"],
+    "sources": [
+      "set_pit_stocks_tr panel + sleeve tapes (docs/reports/trading-strategy-eval/sleeve-tapes/)",
+      "meta-policy/regime-map-v1-{monthly,daily}.csv (frozen classifier)",
+      "cost_model_v2 per-name panel"
+    ]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-26",
+  "notes": "Retrofit: VERDICT artifact for meta-regime-gate-flat. The meta-policy wave registered 7 strategies 2026-12-26 and scored each once in a single portfolio sim (phases 1-3 of card trading-meta-policy-chess-layer); this artifact applies the stage-6 verdict to that committed evidence per PHASE 4 'same TRL gates'. Artifact dir uses the trading-meta-policy-chess-layer--<strategy> convention because the flat <card-id>/stage-<n>.json layout allows one artifact per stage per card and all six rules share the parent card.",
+  "evidence": [
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.md",
+    "docs/reports/trading-strategy-eval/meta-policy/policies/meta-regime-gate-flat.nav.csv",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-oracle-stress-2026-12-26.json",
+    "docs/reports/trading-strategy-eval/meta-policy/regime-map-v1.json",
+    "dispatch-outcome-20261226-025331-remainder-of-trading-meta-poli.md"
+  ]
+}

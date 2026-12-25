@@ -1,0 +1,54 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "trading-meta-policy-chess-layer",
+ "strategy": "meta-cadence-dual-mom",
+ "stage": 7,
+ "verdict": "marginal",
+ "retrofit": true,
+ "metrics": {
+  "paper_oos_days": 0,
+  "paper_excess_vs_bench": null,
+  "bench": {
+   "id": "always-sector-mom12",
+   "definition": "always-sector-mom12 shadow book — the control arm on the same forward ledger, same cost convention, same calendar; excess in pp of total return over the common marks window",
+   "marks": 0,
+   "first_mark": null,
+   "last_mark": null,
+   "ret_pct": null,
+   "cagr_pct": null,
+   "sharpe": null,
+   "maxdd_pct": null
+  },
+  "shadow_book": null,
+  "marks_status": "deferred (needs daily marks for MAI/gold arms + daily sector signals — forward marks are monthly only (OPS-3430 scope 2))",
+  "min_paper_days_required": 63,
+  "forward_runner": "experiments/trading-strategy-eval/meta_policy_forward.py",
+  "install_card": "trading-meta-policy-forward-shadow-install (OPS-3430)",
+  "window": null,
+  "marks": 0,
+  "ret_pct": null,
+  "cagr_pct": null,
+  "sharpe": null,
+  "maxdd_pct": null,
+  "total_cost_bps": null,
+  "status": "forward OOS accumulating — not a promotion candidate yet"
+ },
+ "reproduce_cmd": "python3 experiments/trading-strategy-eval/meta_policy_promotion.py --write  # refreshes this artifact from the forward shadow books; marks accrue via meta_policy_forward.py on tony-dell (OPS-3430)",
+ "data_snapshot": {
+  "window": [
+   "pending",
+   "pending"
+  ],
+  "sources": [
+   "meta-policy/forward/shadow-*.nav.csv (mark-only forward ledgers)"
+  ]
+ },
+ "cost_model_version": "flat-15bps-side",
+ "created": "2026-12-26",
+ "notes": "PAPER stage opened by meta_policy_promotion.py under card trading-meta-policy-chess-layer PHASE 4 'same TRL gates'. Dir convention trading-meta-policy-chess-layer--<strategy> because the flat <card-id>/stage-<n>.json layout allows one artifact per stage per card and all wave strategies share the parent card. verdict=pass only emits the LIVE promotion payload — promotion itself is Tony's human gate.",
+ "evidence": [
+  "experiments/trading-strategy-eval/meta_policy_forward.py",
+  "experiments/trading-strategy-eval/meta_policy_promotion.py",
+  "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-cadence-dual-mom/stage-6.json"
+ ]
+}

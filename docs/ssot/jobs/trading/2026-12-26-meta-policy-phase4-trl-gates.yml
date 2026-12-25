@@ -1,0 +1,75 @@
+title: Meta-policy chess layer — PHASE 4 TRL gates applied (stage-6 verdicts + stage-7 promotion evaluator)
+subtitle: OPS-3432 remainder — same TRL gates now wired end-to-end; only forward-OOS calendar time + OPS-3430 install remain
+icon: flask
+
+card: trading-meta-policy-chess-layer-spec-gap-spec-gap-spec-gap
+date: 2026-12-26
+parent_card: trading-meta-policy-chess-layer
+report:
+  status: partial
+  completed_at: "2026-12-26"
+  dispatch: dispatch/20261226-041552-remainder-of-trading-meta-poli
+  summary: |
+    Gen-3 remainder — the single uncovered item was PHASE 4
+    "paper promotion: winner gets forward ledger, same TRL gates".
+    This dispatch applied the TRL stage machine to the meta-policy
+    wave so the promotion path is mechanical when forward marks
+    mature.
+
+    STAGE-6 VERDICTS APPLIED (same TRL gates, in-sample evidence).
+    Six retrofit stage-6 VERDICT artifacts filed under
+    docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--<strategy>/
+    (per-strategy dirs because the flat <card-id>/stage-<n>.json
+    layout allows one artifact per stage per card and all six rules
+    share the parent card; artifact.card/strategy carry the real
+    ids). trl_stage.py registry-apply --write consumed each:
+      dead/reject: meta-regime-gate-flat (CAGR 0.35%/Sharpe 0.085),
+        meta-regime-gate-gold (4.05%/0.362, dominated by
+        always-gold-thb-bh), meta-dd-breaker (5.40%/0.518, flat
+        through recoveries — same failure mode as the regime gate).
+      marginal/incubate-paper: meta-dual-momentum (CAGR +0.81pp vs
+        incumbent, Sharpe/DD worse), meta-vol-target (Sharpe +0.02,
+        CAGR -2.5pp — defensive overlay), meta-cadence-dual-mom
+        (best in-sample Sharpe+CAGR, DSR-fail @N=1961, maxDD -47.5%,
+        ~9% book-days in non-promotable mai-proxy-ew research arm).
+    meta-regime-map-v1 left candidate — classifier component, not a
+    book (NON_BOOK in the evaluator).
+
+    STAGE-7 PROMOTION EVALUATOR BUILT.
+    experiments/trading-strategy-eval/meta_policy_promotion.py
+    consumes the forward shadow books (meta-policy/forward/
+    shadow-*.nav.csv written by meta_policy_forward.py) and drives
+    each incubate-paper strategy through the SAME TRL gates:
+    emits/refreshes stage-7.json carrying paper_oos_days +
+    paper_excess_vs_bench (bench = always-sector-mom12 shadow book,
+    the control arm on the same ledger/costs/calendar), runs
+    trl_stage.py gate, and on advance emits the trl_stage.py `next`
+    LIVE promotion payload to the forward dir — never posts it
+    (LIVE is Tony's human gate per trading-lifecycle.yml stage 8).
+    Stage-7 verdict=pass requires paper_oos_days>=63 AND
+    excess_vs_bench>0 AND live marks; else marginal (blocked, as
+    the gate intends). Stage-7 stub artifacts emitted for the three
+    marginal rules (paper_oos_days=0, marks pending); dead rules
+    skipped as terminal. Smoke-tested: empty forward dir -> all
+    blocked with correct gate reasons; synthetic 108-day ledger ->
+    meta-dual-momentum verdict=pass, advance=True, `next` payload
+    trl-meta-dual-momentum-s8-855f84 "TRL LIVE" emitted.
+
+    WHAT STILL BINDS (unchanged, by design):
+    - OPS-3430 install of meta_policy_forward.py on tony-dell
+      (monthly timer after set-sector-paper) + daily-marks
+      extension for the deferred rules — separate queued card.
+    - First oos decision 2026-12-31 close; >=63 paper days means
+      earliest gate-pass ~April 2027 — calendar time is the
+      binding constraint the spec itself names.
+    - meta-cadence-dual-mom additionally needs a promotable-arm
+      variant (exclude/gate mai-proxy-ew) — a NEW registered trial,
+      not covered by its marginal verdict.
+
+    Verify:
+      python3 scripts/trading/trl_stage.py gate \
+        docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-dual-momentum/stage-7.json
+      # -> advance:false (marginal, 0 days, excess pending) — correct
+      /tmp venv (pandas+pyyaml):
+        python experiments/trading-strategy-eval/meta_policy_promotion.py          # dry-run
+        python experiments/trading-strategy-eval/meta_policy_promotion.py --write   # refresh artifacts
