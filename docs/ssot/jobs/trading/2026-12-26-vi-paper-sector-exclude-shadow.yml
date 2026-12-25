@@ -95,6 +95,38 @@ decision:
     (push raced upstream once, rebased, pushed attempt 2/4) — now on
     origin/master. v1-exccre now tracks from 2026-12-26 instead of
     first appearing at the 2027-02-15 quarterly refresh.
+  forward_tracking: >
+    Verified end-to-end 2026-12-26 by spec-gap dispatch
+    vi-paper-sector-exclude-shadow-variant-v-fe9ce5-spec-gap (the
+    parent's declared not-done item was only the calendar-bound
+    done-when). State on origin/master ledger
+    (docs/reports/vi-paper-ledger.json): ledger['shadow']['v1-exccre']
+    = {nav0: 1,000,000, nav: 1,000,000, date: 2026-12-26, names:
+    [RCL.BK, TOP.BK, BBL.BK]}. Every consumer surface picks the
+    variant up generically — no per-variant wiring exists or is
+    needed: refresh() iterates SHADOW_VARIANTS and writes
+    period['shadow']['v1-exccre'] {period_ret, cum_ret, vs_live}
+    each quarterly run; promotion_review() iterates the same list
+    and emits v1-exccre with the identical schema/recommendation
+    logic as every other shadow (verified live: rec=keep-racing,
+    tracked_refreshes=0, eligible=false); vi-scoreboard.py shows it
+    as an 'accumulating' row; auto-promote + PROMO_NOTIFY_CARDS
+    fire on promote/retire exactly like the other variants.
+    TIMELINE: tracked refreshes count period entries carrying a
+    shadow obs — the seed writes ledger['shadow'] only, so the
+    first tracked period_ret lands at the 2027-02-15 quarterly
+    refresh (vi-paper-refresh on_calendar '*-02,05,08,11-15
+    05:30 Asia/Bangkok', tony_dell exec checkout) and captures the
+    ~7-week interim return of the seeded names. Thereafter one
+    tracked refresh per quarter: 2027-02-15 (1), 05-15 (2),
+    08-15 (3), 11-15 (4) -> earliest PROMO_MIN_REFRESHES=4
+    eligibility at the 2027-11-15 refresh. No mechanism
+    accelerates this — the weekly vi-paper-monitor deliberately
+    writes no ledger state and seed-shadow creates no period
+    entries; the wait is forward evidence by design. Standing
+    ownership: card vi-shadow-race-wait (OPS-3304, doing) carries
+    the shadow-race verdict; promotion/retirement events
+    auto-notify OPS-2409/DEV-2230 + Telegram.
   verification: >
     tests/test_vi_paper_sector_exclude.py — 8 tests, synthetic rows
     + bars, no network: registration, exclude-drops-known/
