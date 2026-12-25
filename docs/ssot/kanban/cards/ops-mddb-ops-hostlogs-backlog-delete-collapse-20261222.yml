@@ -2,7 +2,7 @@ id: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
 title: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
   drain'
 column: doing
-updated: 2026-12-25 12:04
+updated: 2026-12-25 12:12
 priority: high
 tags:
 - mddb
@@ -633,6 +633,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=1163s
     git=1b1344d78b1 host=con01 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-25 12:12
+  from: devin
+  text: 'DONE (dispatch con01): executed compact #2 + drain restart. mddb-ops mddb.db 13.15GB -> 4.56GB via declared
+    compact lane (ansible ok=55 failed=0, all gates passed, rollback mddb.db.precompact-1798174042 retained); wedged
+    09:30 prune-old-docs run stopped. Keys-file drain relaunched (host-logs-drain.py delete over /tmp/hl-expired-keys.jsonl,
+    462,389 keys) — verified recovering: ~19+/s and rising, host-logs 478,314 docs and falling, ETA ~3-5h for remaining
+    ~340k. Artifacts preserved off /tmp: ~/var'
 requests:
 - id: mddb-ops-host-logs-delete-path-is-collap-efac3c
   ask: mddb-ops host-logs delete path is collapsed (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs
