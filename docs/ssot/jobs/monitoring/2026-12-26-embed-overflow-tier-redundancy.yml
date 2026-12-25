@@ -1,0 +1,130 @@
+title: embed-pool overflow-tier redundancy repair — live verification + capacity reconciliation
+subtitle: card embed-pool-overflow-tier-redundancy-repair (OPS-3224, 2026-12-26) — per-leg diagnosis, con01 capacity-producer revival, opportunistic-leg watch semantics
+icon: timer
+
+incident:
+  summary: >
+    2026-12-24 hygiene sweep found embed-upstream-watch reporting
+    overflow-tier-thin: only idc02 able (~10.6s). Re-verified live
+    2026-12-26 ~01:20 +07 from idc03 (the producer host — loopback legs
+    127.0.0.1:11446/:11447/:11440 are only meaningful there).
+
+diagnosis:
+  legs:
+    - leg: idc02 http://100.123.163.11:11434
+      state: able
+      evidence: >
+        /api/embed probe 85ms (was ~10.6s on 12-24 — recovered on its
+        own; capacity record fresh, embed_ready=true, load/core 0.35).
+    - leg: con01 http://100.72.146.39:11434
+      state: able but marginal
+      evidence: >
+        Probe 5.5s then 13.9s across two runs — under the 16s pool
+        timeout but close; CPU-capped at 2 cores per ssot.embed-pool.yml.
+        Root-found drift: embed-pool-capacity-con01.timer was
+        "active (elapsed)", Trigger n/a, last fire 2026-12-22 09:23 —
+        an OnBootSec+OnUnitActiveSec-only monotonic timer that missed
+        its re-arm window goes permanently elapsed (systemd trap:
+        OnUnitActiveSec needs a service activation the timer observed).
+        Revived by `systemctl --user start embed-pool-capacity-con01.service`
+        (timer re-armed, NEXT=01:23:15) — MDDB capacity record fresh
+        (age 22s, embed_ready=true) verified via shim /health.
+    - leg: tony-dell http://127.0.0.1:11446 (idc03 ssh -L tunnel)
+      state: able ONLY while bge-m3 resident — warm-only leg
+      evidence: >
+        Tunnel unit tonydell-ollama-tunnel.service active; /api/version
+        200 in 21ms. Cold /api/embed on dell loopback = 29.0s — exceeds
+        the 16s EMBED_POOL_TIMEOUT_S, so a cold leg can never serve a
+        pool call. bge-m3 was loaded (qwen2.5:7b chat also resident,
+        MAX_LOADED_MODELS=2); warm embed through :11446 = 139ms.
+        Pinned bge-m3 with a 4h request keep_alive (env
+        OLLAMA_KEEP_ALIVE=30m capped observed expiry to ~30m) for the
+        verification window. Durable fix = warm-pin job (follow-up
+        card); omen's ollama-warm-bge.sh/.timer is the precedent.
+    - leg: kk-mac http://127.0.0.1:11447 (idc03 kkmac-admission-shim)
+      state: down — host off tailnet, admission gate working as designed
+      evidence: >
+        kkmac-admission-shim.service active; /health reports
+        eligible=false, reasons=[heartbeat_stale, disk_low],
+        heartbeat_age_s=18126 (last beat 2026-12-25T13:15:21Z),
+        disk_free_gb=14 (< 20GB floor). ping 100.108.217.17 100% loss,
+        ssh timeout — the Mac is off-net/asleep, not a shim fault.
+        embed_ready=false published correctly by the idc03 capacity
+        producer. Not remotely repairable; member device sleeps by
+        design (ssot.ollama-models.yml).
+    - leg: embed-nest-bridge http://100.102.134.91:11440
+      state: idle-by-design — zero workers
+      evidence: >
+        embed-nest-bridge.service active; /health worker_alive=false,
+        workers={}, uptime ~6h. The bridge's contract is an instant 503
+        when no worker was seen in WORKER_STALE_S=45s — workers are
+        opportunistic browser/PWA pages. A fast 503 is its normal idle
+        state, not an outage.
+
+decision:
+  summary: >
+    SSOT vs actual intended capacity reconciled: the nest bridge is
+    bonus capacity, not guaranteed redundancy. ssot.embed-pool.yml gains
+    pool.watch.opportunistic_defer_upstreams; embed-upstream-watch now
+    probes every defer leg but counts only guaranteed-redundancy legs
+    toward overflow-tier-down/thin. kk-mac stays a counted leg (it CAN
+    serve when the Mac is awake — its absence is real lost capacity,
+    correctly reported). tony-dell stays counted with the warm-only
+    caveat documented in its host note.
+  changes:
+    - id: embed-upstream-watch-script
+      detail: >
+        scripts/ops/embed-upstream-watch.py — opportunistic_defer_urls()
+        reads pool.watch.opportunistic_defer_upstreams from
+        ssot.embed-pool.yml (EMBED_WATCH_POOL_SSOT override, ""
+        disables, unreadable -> all legs counted = old behavior).
+        Counted legs drive findings; opportunistic legs are probed,
+        printed tagged, and excluded from the able-count. Finding text
+        now says "counted" and reports the excluded-leg count.
+    - id: ssot-embed-pool
+      detail: >
+        docs/ssot/infrastructure/ssot.embed-pool.yml — new pool.watch
+        block declaring :11440 opportunistic; tony-dell note records the
+        2026-12-26 cold-29s/warm-139ms measurement and the warm-pin
+        follow-up.
+    - id: tests
+      detail: >
+        tests/ops/test_embed_upstream_watch.py — new
+        OpportunisticDeferLeg class (4 tests): opp-down not counted,
+        opp-up does not mask real loss, all-opportunistic no finding,
+        real-SSOT parse check. 19 passed.
+    - id: ssot-jobs-note
+      detail: embed-upstream-watch job note updated for the new leg.
+
+verification:
+  - pytest tests/ops/test_embed_upstream_watch.py — 19 passed.
+  - >
+    New watch run ON idc03 from /tmp/euw (script+ssot copied):
+    "defer tier: 3/4 counted able (idc02=up(85ms);
+    con01=up(13988ms); kk-mac=DOWN(503); dell:11446=up(89ms);
+    nest-bridge=DOWN(503),opportunistic)" — 0 findings, rc=0.
+  - >
+    Producer ticks run the OLD script until this merges + idc03 repo-sync:
+    old count is 3/5 able (bridge still counted) — also 0 findings, so
+    the alert stays clear for the two-tick window either way.
+  - con01 capacity record verified fresh in shim /health capacity.records
+    (age 22s) after the manual service start re-armed the timer.
+
+followups:
+  - >
+    tony-dell bge-m3 warm-pin job (ollama-warm-bge equivalent for the
+    :11446 pool leg) — without it the dell leg is warm-only and will
+    read DOWN on most probes; filed as a spec'd card.
+  - >
+    Systemic trap: monotonic-only timers (OnBootSec+OnUnitActiveSec)
+    that miss their re-arm window go permanently "elapsed" — worth a
+    jobs-render audit or OnActiveSec floor if it recurs.
+  - >
+    kk-mac off tailnet since ~2026-12-25T13:15Z with disk_free 14GB —
+    physical wake/disk cleanup is a Tony-side action; admission gate
+    is correctly denying.
+rollback:
+  - >
+    Watch change is backward-compatible (missing/empty SSOT watch block
+    = all legs counted). Revert = git revert; SSOT watch block is inert
+    without the script change.

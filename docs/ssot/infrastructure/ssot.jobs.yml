@@ -1397,6 +1397,11 @@ jobs:
     each defer upstream gets a direct tiny /api/embed probe (parallel,
     16s timeout — race stats cannot judge legs that only run when
     primaries stall); 0 able -> high inbox, 1 able of >1 -> medium.
+    Defer legs listed in ssot.embed-pool.yml pool.watch.
+    opportunistic_defer_upstreams (embed-nest-bridge — an honest 503
+    with zero workers is its idle state) are probed and reported but
+    excluded from the able-count (card embed-pool-overflow-tier-
+    redundancy-repair, 2026-12-26).
     Findings -> deduped board-api /inbox 12h per
     condition, never Telegram; exit 0 on completed check (OPS-0581).
     State ~/.local/state/embed-upstream-watch.json. All thresholds env-
