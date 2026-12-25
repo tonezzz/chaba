@@ -1,7 +1,7 @@
 id: tfex-options-chain-collect
 title: TFEX SET50 options chain collector — daily snapshot + per-series history (extends fetch_tfex_s50.py)
 column: review
-updated: 2026-12-25 21:53
+updated: 2026-12-26 04:34
 brief: 'Follow-up to OPS-3357 (feasibility probe, done): the TFEX public API serves the full SET50 options chain
   + per-series OHLCV free. Build the daily collector so vol-premium/VRP evals accumulate real history — every day
   not collected is a day the ~2y rolling retention window loses forever.'
@@ -159,6 +159,13 @@ comms:
   from: chaba
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as tfex-options-chain-collect-spec-gap
     (1 item(s): job declared + merged)'
+- at: 2026-12-26 04:34
+  from: devin
+  text: 'spec-gap remainder (dispatch 25691226-043121) verified: job declared+merged done — ssot.jobs.yml tfex-options-collect
+    @18:40 ICT on master. INSTALL RISK for the review gate: unit not yet in ~/.config/systemd/user on tony-dell.
+    converge-check auto-apply (~07:17 ICT) will likely be BLOCKED — same jobs-units-converge run shows 5 wedged
+    monotonic timers needing systemd state=restarted re-arms (not whitelist-safe -> whole drift item digest-only).
+    If timer is not active before 18:40 ICT, run the jobs-'
 action:
   type: dispatch
   status: done
