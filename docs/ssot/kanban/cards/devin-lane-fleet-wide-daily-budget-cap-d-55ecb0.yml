@@ -1,0 +1,91 @@
+id: devin-lane-fleet-wide-daily-budget-cap-d-55ecb0
+title: 'Devin lane: fleet-wide daily budget + cap-denial backoff'
+column: backlog
+updated: 2026-12-25 14:08
+brief: 'Which limit actually bites (verified 2026-12-25 via /devin-lane status): the fleet semaphore, not per-host
+  budgets. effective_cap is decayed-pinned at 1 (static BOARD_API_DEVIN_CAP=3) by 8-11 rate-limit holds/day (~2h
+  fleet hold/day); throughput ~1 concurrent devin session. sessions_per_day=12 is per-host and only enforced in
+  kanban-dispatch — runner-agent (the main fleet claimer) has NO daily budget, so it is not the fleet constraint.
+  KANBAN_HOST_CAP/RUNNER_CAP sit above the semaphore and rarely bind. Two defects found: (a) cap denial returns
+  retry_after_s=0 so every dispatcher pass (~60s x s'
+priority: high
+tags:
+- devin-lane
+- dispatch
+- quota
+spec: 'Two changes in scripts/board/board-api.py /devin-lane + clients (kanban-dispatch.py, runner-agent.py).
+
+
+  A) CAP-DENIAL BACKOFF (kill the poll storm):
+
+  1. In _devin_lane_gate, reason ''cap'' currently returns retry 0 — return a jittered hint instead: retry_after_s
+  = BOARD_API_DEVIN_CAP_RETRY_S (default 60) + deterministic per-host offset in [0,30)s via the existing _devin_lane_stagger_offset
+  hash. Keep ''rate_limit_hold'' and ''stagger'' retry values unchanged (already real).
+
+  2. Clients honor the hint: kanban-dispatch devin_lane_gate_reason/devin_lane_slots and runner-agent devin_lane_acquire
+  cache (host -> not_before) the last cap denial and skip acquire/status calls until it passes; a granted acquire
+  or a brake-clear resets the cache. Status GETs get a floor debounce (~60s/host) since reconcile mutates state.
+
+  3. Stats hygiene: keep denied_cap counting but ALSO record denials per host-owner so the churn source is visible;
+  add claims_by_owner/claims_by_host day counters to identify the 39k/day anomaly (fast-fail churn vs key churn).
+  Do NOT change grant semantics.
+
+
+  B) FLEET-WIDE DAILY BUDGET (the ''total count'' Tony asked for):
+
+  4. New lane-state gate: BOARD_API_DEVIN_DAY_CAP (default 0 = off). On op=acquire NEW grants only (not refresh/presence),
+  if stats[today].claims + adopted >= cap -> deny reason ''day_cap'' with retry_after_s = seconds until next ICT
+  midnight (_ict_day boundary). Expose day_cap and day_used in status/check/acquire responses.
+
+  5. Recommended initial value: ~150/day (observed completed p95 is 84-124 on good days; claims churn inflates the
+  raw counter so budget on claims+adopted and revisit after the churn source is identified). Make it env-tunable;
+  document in ssot.devin-claims.yml doing_limit that the fleet day cap supersedes per-host sessions_per_day when
+  set, and that KANBAN_HOST_CAP/RUNNER_CAP remain as LOCAL resource ceilings (they protect host RAM/disk, not quota).
+
+  6. Keep fail-open contract: unreachable/404/error = no gate; day_cap unset = today''s behavior.
+
+
+  Tests (tests/board/ has lane tests — extend them): cap deny returns retry_after_s>0 and is host-deterministic;
+  client cache suppresses repeat acquire within the window; day_cap denies at boundary and retry lands on next ICT
+  day; refresh/presence never consume budget; stats counters per owner populate.
+
+
+  Done-condition: /devin-lane status shows day_cap/day_used; a simulated day_cap denial returns retry_after_s>0;
+  denied_cap/day drops by >90% vs the 12-24/12-25 baseline at equal claim demand.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+ref: OPS-3336
+comms:
+- at: 2026-12-25 14:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 14:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 14:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 14:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares 60s, ceiling,
+    condition, kill, refresh, sit)'
+- at: 2026-12-25 14:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares 60s, default, poll)'
+- at: 2026-12-25 14:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-pit-fundamentals'' (doing/idle shares boundary, inflate)'
+- at: 2026-12-25 14:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-pilot-20261220-dryrun2'' (backlog/failed shares floor,
+    pinned, sit, supersede)'
+- at: 2026-12-25 14:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares demand,
+    land, stat)'
+- at: 2026-12-25 14:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-phone-reachability'' (backlog/idle shares 404, unreachable)'
