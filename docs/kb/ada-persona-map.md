@@ -77,7 +77,35 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
 | **Telegram** | per-lane tg-relay units (main→:8002, kk, mn) — **no relay for :8008 yet** |
 | **Ada Hub / PWA public** | hub fronts Ada :8002, Kraut :8003, Kaewta :8007 + Navidrome/Immich tabs |
 
-## 4. Naming gotchas (read before debugging "wrong name")
+## 4. Client apps — where the persona tiles live
+
+**Chaba App** (`dev.chaba.phone`, Android, Compose):
+
+- **Canonical repo: `tony-omen:~/chaba-phone`** (git, remote
+  `dell/merge/multipath`; `app/src/main/java/dev/chaba/phone/`).
+  NOT in the chaba repo — don't look in `.dispatch-scratch/`.
+- ~15 git worktrees on omen (`~/chaba-phone-<name>`) carry active
+  dispatch branches (persona-icon-menu-v2, store-forward, outbox,
+  dcim, kws…). **Check `git -C ~/chaba-phone worktree list` + branch
+  dates before editing — main lags the newest worktrees.**
+- `.dispatch-scratch/chaba-phone/*.kt` flat copies in chaba checkouts
+  are **stale snapshots** — several are missing GUEST/ADA_LAB,
+  `homeRow`, `claimants`, `wsUrls` rotation. Never build from them.
+- `/tmp/*.kt` on tony-dell also holds a newer flat snapshot (5
+  personas + wsUrls) — staging area, not canonical.
+- Personas (newest code): CHABA→:8002 (**now answers as Ada** — tile
+  needs relabel), KAELWTA→:8007, GUEST→:8011, ADA_DEV→:8006,
+  ADA_LAB→:8006 (same lane, different key). **No :8008 household
+  tile** — Household Chaba is app-unreachable until one is added
+  (needs `ADA_API_KEY` for :8008 + enum entry + gradle property).
+- Voice icons today: colored circle + first letter per persona
+  (`personaAvatarColor` in ChabaHome.kt, duplicated as
+  `chatAvatarColor` in VoiceScreen.kt — same when-block twice,
+  drift risk). Assessment + improvement card: see kanban.
+
+**Ada Hub / PWA**: hub fronts :8002/:8003/:8007 — no :8008 tab yet.
+
+## 5. Naming gotchas (read before debugging "wrong name")
 
 - **Resolved 2026-12-24:** the old split had BOTH :8002 and :8008 named
   "Chaba". Now: **:8002 = Ada** (Tony's personal, `ADA_PWA_NAME=Ada`,
@@ -99,7 +127,7 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
   predates/lost those mounts. check-serve-config watchdog should flag;
   verify whether it runs on idc03.
 
-## 5. Memory model
+## 6. Memory model
 
 - **Banks**: 26 configured on the tony lane (`/api/health
   memory_banks.bank_count`). `person.tony` = `full: true` → every bank
@@ -123,7 +151,7 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
   `ada_persona`/`ada_resolve_action`→`ada_info` seat were OFF despite
   appearing included; full surface fixed that.
 
-## 6. Authority tiers
+## 7. Authority tiers
 
 | Tier | Who | Lane | Memory | Tools |
 |---|---|---|---|---|
