@@ -1,6 +1,6 @@
 id: settrade-fills-blotter-e-report-doc-endp-925304
 title: SETtrade fills blotter + e-report doc endpoint discovery
-column: doing
+column: backlog
 updated: 2026-12-26 02:02
 priority: medium
 tags:
@@ -23,15 +23,16 @@ spec: 'Follow-up to settrade-aihub-coverage-expansion (OPS-3333). Live probing 2
   pattern; verify by reading back non-empty deal data for a known trade date.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798225286
+  status: queued
+  queued_at: 1798225379
   task_class: summary
   executor: kk_mac_local
   repo: chaba
   attempts: 1
   last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
     the slot'
-  runner: idc03
+  result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
+    slot'
 comms:
 - at: 2026-12-25 22:59
   from: chaba
@@ -109,6 +110,13 @@ comms:
 - at: 2026-12-26 02:02
   from: chaba
   text: 'kk_mac_local declined (ineligible: heartbeat_stale,disk_low) — running the next lane'
+- at: 2026-12-26 02:02
+  from: idc03
+  text: 'finished (failed): start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-26 02:02
+  from: chaba
+  text: 'idc03 retry backoff: fail 2/3 — next claim not before 12-26 03:02'
 ref: KNB-3393
 claim:
   since: 2026-12-26 02:02
