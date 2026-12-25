@@ -446,17 +446,51 @@ function quotaEstimate() {
 }
 
 // Never throws — auto-queue is best-effort garnish on a successful connect.
+// Returns the submit result so the caller can gate the keep-alive cell.
 async function maybeAutoQueue() {
   try {
-    if (!autoQueueArmed()) { log('autoqueue', { status: 'disarmed' }); return; }
+    if (!autoQueueArmed()) { log('autoqueue', { status: 'disarmed' }); return null; }
     const quota = quotaEstimate();
     if (quota) log('autoqueue-quota', quota);
     const bootId = freshBootId();
-    if (!bootId) { log('autoqueue', { status: 'no-fresh-runtime' }); return; }
+    if (!bootId) { log('autoqueue', { status: 'no-fresh-runtime' }); return null; }
     const res = await submitQueueRequest(bootId);
     log('autoqueue', { boot_id: bootId.slice(0, 8), ...res });
+    return res;
   } catch (e) {
     log('autoqueue', { status: 'error', error: String(e).slice(0, 200) });
+    return null;
+  }
+}
+
+// Bounded keep-alive (weakpoint #7, 2026-12-25): after a queue start the
+// runtime has no executing cell — Colab idle-disconnects it and the next
+// demand tick pays ~7min reprovision + T4 capacity dice. Cell 3 of the
+// job-console notebook is a self-terminating warm window (~25min
+// post-drain, exits early on empty queue). Fire-and-forget: manualExecute
+// returns immediately; the cell manages its own lifetime on the kernel.
+async function runKeepAliveCell(page) {
+  try {
+    const idx = await page.evaluate(() => {
+      const cells = window.colab?.global?.notebook?.cells || [];
+      for (let i = cells.length - 1; i >= 0; i--) {
+        const c = cells[i];
+        if (c.executionCountStatus === undefined) continue;
+        const t = (c.cellContentsDiv?.innerText || '');
+        if (/keep-?alive|KEEPALIVE/i.test(t)) return i;
+      }
+      return -1;
+    });
+    if (idx < 0) { log('keepalive', { status: 'no-cell' }); return; }
+    const st = await page.evaluate((i) => {
+      const c = window.colab.global.notebook.cells[i];
+      const running = c.isRunning ? c.isRunning() : false;
+      if (!running) c.manualExecute();
+      return { idx: i, was_running: running };
+    }, idx);
+    log('keepalive', { status: 'fired', ...st });
+  } catch (e) {
+    log('keepalive', { status: 'error', error: String(e).slice(0, 160) });
   }
 }
 
@@ -667,7 +701,12 @@ async function main() {
     if (r1.ok) {
       log('SUCCESS', { attempt, tail: (r1.tail || '').slice(-200) });
       laneHealth('ok');
-      await maybeAutoQueue();
+      const aq = await maybeAutoQueue();
+      // Warm-window keep-alive only when a queue request actually went
+      // out — a refused/disarmed connect shouldn't pin the GPU.
+      if (aq && !['refused', 'error'].includes(aq.status)) {
+        await runKeepAliveCell(page);
+      }
       await browser.close();
       process.exit(0);
     }

@@ -15,6 +15,7 @@ OUT = HERE / 'ada-nest-job-console.ipynb'
 
 CELL1 = HERE / 'preflight-cell.py'
 CELL2 = HERE / 'queue-launcher-cell.py'
+CELL3 = HERE / 'keepalive-cell.py'
 
 MD_INTRO = """\
 # ada-nest job console — the ONE Colab notebook for queue work
@@ -79,6 +80,17 @@ carries `boot_id` — a bare PID on shared Drive is never a process handle,
 so a PID from another VM's stale record is never signaled).
 """
 
+MD_CELL3 = """\
+### Cell 3 — bounded keep-alive (warm window, auto-run by the connect lane)
+
+`colab-t4-connect` executes this once after a successful queue start.
+It keeps one cell executing so Colab doesn't idle-disconnect the runtime
+between queue drain and the next demand tick — the ~7min reprovision +
+T4 capacity dice it used to pay every cycle. Bounded: ~25min post-drain
+(~0.5 CCU on T4 per `ssot.colab-quota.yml`), 6h safety cap, exits early
+on an empty queue. Manual runs are safe — it self-terminates.
+"""
+
 
 def md(src):
     return {'cell_type': 'markdown', 'metadata': {}, 'source': src}
@@ -95,7 +107,8 @@ def code(path):
 def build():
     return {
         'cells': [md(MD_INTRO), md(MD_CELL1), code(CELL1),
-                  md(MD_CELL2), code(CELL2)],
+                  md(MD_CELL2), code(CELL2),
+                  md(MD_CELL3), code(CELL3)],
         'metadata': {
             'colab': {'provenance': []},
             'kernelspec': {'name': 'python3', 'display_name': 'Python 3'},
