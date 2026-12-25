@@ -1,0 +1,128 @@
+id: immich-public-edge-photos-spec-gap
+title: 'immich-public-edge-photos: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-25 22:07
+brief: 'Auto-carded by merge-sweep: dispatch 20261225-214939-goal-open-https-photos-surf-th covered only part of
+  immich-public-edge-photos''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of immich-public-edge-photos — spec_coverage gap declared by dispatch 20261225-214939-goal-open-https-photos-surf-th
+  (outcome doc dispatch-outcome-20261225-214939-goal-open-https-photos-surf-th.md).
+
+  Parent card: docs/ssot/kanban/cards/immich-public-edge-photos.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=immich-public-edge-photos sig=8e87d3031305818e run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Verify: unauth -> Google redirect; authed -> Immich loads; mobile app can add server
+
+
+  --- parent spec (context) ---
+
+  Goal: open https://photos.surf-thailand.com on a phone browser anywhere -> Immich web login -> library.
+
+
+  Verified state (2026-12-22):
+
+  - Immich v3.4.2 on con01: immich-server binds 127.0.0.1:2283 + tailnet 100.72.146.39:2283 (quadlets in stacks/con01/immich-*).
+  2529 assets; all BullMQ queues empty — no backlog.
+
+  - DNS: photos.surf-thailand.com NXDOMAIN/free; records declarative in ansible/inventory/cloudflare/dns-records.surf-thailand.yml,
+  converge via cloudflare-dns-converge.yml (gated -e cf_dns_apply=true -e card_id).
+
+  - Edge pattern: CF-proxied CNAME -> edge.surf-thailand.com (idc02 caddy-edge container) -> backend over tailnet.
+
+  - Sibling card kk-music-public-edge uses musics.surf-thailand.com for Navidrome/kk-viz and plans oauth2-proxy
+  + Google OAuth on idc02 — deploy ONE oauth2-proxy serving both hostnames.
+
+
+  Plan:
+
+  1. Same Google OAuth client as music card (or second client) — redirect URIs for both hostnames.
+
+  2. oauth2-proxy on idc02 edge host, Google provider, email allowlist (tony + kk).
+
+  3. DNS: photos.surf-thailand.com CNAME -> edge.surf-thailand.com proxied:true + gated converge.
+
+  4. Caddy edge route: photos.surf-thailand.com -> oauth2-proxy -> con01 tailnet :2283 (Immich). Immich websockets/album
+  thumbs need sane proxy headers; Immich has its own login as second layer.
+
+  5. Verify: unauth -> Google redirect; authed -> Immich loads; mobile app can add https://photos.surf-thailand.com
+  as server.
+
+
+  DONE WHEN: Tony/KK open the URL on mobile data (no tailnet) and reach Immich.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798211252
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-25 22:07
+  from: chaba
+  text: classified as devin (fallback conf 0.19)
+- at: 2026-12-25 22:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/queued shares anywhere, com, email,
+    google, hostname, http)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (review/done shares anywhere, com,
+    http, immich, library, music)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    bind, caddy, container, quadlet, serving)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, gen, oauth)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-phone-reachability'' (backlog/idle shares backend,
+    tailnet, url)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares caddy, cloudflare,
+    route)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares container, quadlet, stack)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares google,
+    http, route)'
+- at: 2026-12-25 22:07
+  from: chaba
+  text: auto-carded from immich-public-edge-photos's spec_coverage gap — dispatch 20261225-214939-goal-open-https-photos-surf-th
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261225-214939-goal-open-https-photos-surf-th.md)
+    carry the context
+ref: OPS-3390
+awaiting_action: true
