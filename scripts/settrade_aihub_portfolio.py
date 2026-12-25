@@ -291,21 +291,74 @@ def _enqueue_wait(aihub, cmd, timeout):
     return res
 
 
-def _eval(aihub, code, tag):
-    cid = f"settrade-aihub-{tag}-{int(time.time())}"
+def _read_state() -> dict:
+    try:
+        return json.loads(STATE_PATH.read_text())
+    except Exception:
+        return {}
+
+
+def _pin_tab(tab_id):
+    st = _read_state()
+    if tab_id:
+        st["tab_id"] = tab_id
+    else:
+        st.pop("tab_id", None)
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    STATE_PATH.write_text(json.dumps(st, indent=1, ensure_ascii=False))
+
+
+def _ensure_tab(aihub):
+    """Return a tab_id pinned to the SETtrade WMA page, creating at most
+    one tab per Chrome session.
+
+    The bridge matches commands to tabs by exact host+path. When the
+    SETtrade session expires the page redirects to
+    .../pages/UnauthorizedAccess.html, the match fails, and every
+    command spawned a fresh tab (2026-12-25: ~3 tabs per 30-min run).
+    Pinning tab_id in state.json and re-navigating it each run keeps a
+    single tab: stale ids self-heal via the url-based navigate, and a
+    dead session just lands back on UnauthorizedAccess in the same tab.
+    """
+    cid = f"settrade-aihub-nav-{int(time.time())}"
+    tid = _read_state().get("tab_id")
+    if tid:
+        res = _enqueue_wait(aihub, {
+            "id": cid, "action": "navigate",
+            "tab_id": tid, "url": PAGE_URL,
+        }, EVAL_TIMEOUT)
+        if res.get("ok"):
+            return tid
+        say(f"pinned tab {tid} gone ({res.get('error')}) — re-resolving")
+        _pin_tab(None)
     res = _enqueue_wait(aihub, {
-        "id": cid, "action": "eval_js", "url": PAGE_URL, "code": code,
+        "id": f"{cid}-new", "action": "navigate", "url": PAGE_URL,
     }, EVAL_TIMEOUT)
+    if res.get("ok") and res.get("tab_id"):
+        _pin_tab(res["tab_id"])
+        return res["tab_id"]
+    say(f"navigate failed: {res.get('error')}")
+    return None
+
+
+def _eval(aihub, code, tag, tab_id=None):
+    cid = f"settrade-aihub-{tag}-{int(time.time())}"
+    cmd = {"id": cid, "action": "eval_js", "url": PAGE_URL, "code": code}
+    if tab_id:
+        cmd["tab_id"] = tab_id
+    res = _enqueue_wait(aihub, cmd, EVAL_TIMEOUT)
     if not res.get("ok"):
         raise RuntimeError(f"eval_js failed: {res.get('error')}")
     return res.get("data") or {}
 
 
-def _click_portfolio(aihub):
+def _click_portfolio(aihub, tab_id=None):
     cid = f"settrade-aihub-click-{int(time.time())}"
-    res = _enqueue_wait(aihub, {
-        "id": cid, "action": "click", "url": PAGE_URL, "text": "Portfolio",
-    }, EVAL_TIMEOUT)
+    cmd = {"id": cid, "action": "click", "url": PAGE_URL,
+           "text": "Portfolio"}
+    if tab_id:
+        cmd["tab_id"] = tab_id
+    res = _enqueue_wait(aihub, cmd, EVAL_TIMEOUT)
     if not res.get("ok"):
         say(f"click Portfolio failed: {res.get('error')}")
     return res
@@ -318,11 +371,12 @@ def extract() -> dict:
         return json.loads(Path(MOCK_JSON).read_text())
 
     aihub = _aihub()
+    tab_id = _ensure_tab(aihub)
     last_err = None
     clicked = False
     for attempt in range(1, ATTEMPTS + 1):
         try:
-            data = _eval(aihub, EXTRACT_JS, f"eval{attempt}")
+            data = _eval(aihub, EXTRACT_JS, f"eval{attempt}", tab_id)
         except Exception as exc:
             last_err = exc
             say(f"eval attempt {attempt} failed: {exc}")
@@ -337,7 +391,7 @@ def extract() -> dict:
         say(f"eval attempt {attempt}: {last_err} — "
             f"{len(data.get('equityItems') or [])} rows")
         if not clicked:
-            _click_portfolio(aihub)
+            _click_portfolio(aihub, tab_id)
             clicked = True
             time.sleep(12)   # let the portfolio grid + store populate
         else:
@@ -688,7 +742,8 @@ def save_state(live: dict, catalog: dict, mddb: dict):
                   | {f"DERIV:{it.get('symbol') or it.get('underlying') or '?'}"
                      for it in (catalog.get("derivatives", {})
                                 .get("items") or [])})
-    st = {
+    st = _read_state()
+    st.update({
         "last_run": datetime.now(ICT).isoformat(),
         "last_ok": True,
         "generated_at": live.get("generated_at"),
@@ -697,7 +752,7 @@ def save_state(live: dict, catalog: dict, mddb: dict):
         "total_mkt_value_thb": live["total_mkt_value_thb"],
         "symbols": syms,
         "mddb": mddb,
-    }
+    })
     STATE_PATH.write_text(json.dumps(st, indent=1, ensure_ascii=False))
 
 

@@ -9308,6 +9308,12 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     gives live marks, off-hours last close. Requires AI Hub bridge +
     Chrome logged into SETtrade WMA on tony-dell; dead feed shows in
     ~/.local/state/settrade-aihub-portfolio/state.json last_ok=false.
+    Single-tab pinning (2026-12-25): the bridge matches tabs by exact
+    host+path, so an expired-session redirect to
+    pages/UnauthorizedAccess.html used to spawn a new tab per command
+    (~3/run). The job now persists tab_id in state.json, re-navigates
+    that one tab to the streaming page each run, and passes tab_id on
+    every command; stale ids self-heal through a url-based navigate.
     Off switch: ~/.config/settrade-aihub-portfolio.off. Env
     AIHUB_PAGE_URL, SETAHP_NO_MDDB, SETAHP_MOCK_JSON (replay).
     Install after merge + repo-sync: render-jobs.py --host tony_dell
