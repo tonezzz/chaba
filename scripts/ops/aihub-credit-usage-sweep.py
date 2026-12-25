@@ -43,6 +43,7 @@ from typing import Any, Dict, List, Optional, Tuple
 BRIDGE = "http://127.0.0.1:9876"
 DUMPS_DIR = "~/.local/ai-hub/page-dumps"
 COMMANDS_FILE = "~/.local/ai-hub/commands.json"
+CONFIG_FILE = "~/.local/ai-hub/config.json"
 STATE_FILE = "~/.local/state/aihub-sweep/latest.json"
 ALERTS_FILE = "~/.local/state/aihub-sweep/alerts.json"
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
@@ -69,17 +70,23 @@ TARGETS: List[Dict[str, str]] = [
         "slug": "gemini_rate_limits",
         "url": "https://aistudio.google.com/app/rate-limit"
         "?timeRange=last-28-days&project=gen-lang-client-0048587422",
+        # tab_match: reuse a tab that drifted off the exact path (login
+        # bounce, project switch) instead of spawning a new tab per run.
+        "tab_match": "aistudio.google.com/app/rate-limit",
     },
-    {"slug": "gcp_billing", "url": "https://console.cloud.google.com/billing"},
+    {"slug": "gcp_billing", "url": "https://console.cloud.google.com/billing",
+     "tab_match": "console.cloud.google.com/billing"},
     {
         "slug": "gcp_quotas",
         "url": "https://console.cloud.google.com/iam-admin/quotas/list"
         "?project=gen-lang-client-0694401188",
+        "tab_match": "console.cloud.google.com/iam-admin",
     },
     {
         "slug": "devin_usage",
         "url": "https://app.devin.ai/org/your-organization-d57d938b"
         "/settings/usage",
+        "tab_match": "app.devin.ai/org/",
     },
 ]
 
@@ -123,21 +130,33 @@ class Target:
                   timeout: int = 30) -> Tuple[int, Any]:
         body = json.dumps(payload).encode() if payload is not None else None
         if self.local:
+            headers = {"Content-Type": "application/json"}
+            tok = self._local_token()
+            if tok:
+                headers["Authorization"] = f"Bearer {tok}"
             req = urllib.request.Request(
-                BRIDGE + path, data=body, method=method,
-                headers={"Content-Type": "application/json"})
+                BRIDGE + path, data=body, method=method, headers=headers)
             try:
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     return r.status, json.loads(r.read() or b"{}")
             except Exception as e:
                 return 0, {"error": str(e)}
-        # remote: shell out to python3 on the target (curl may be absent)
+        # remote: shell out to python3 on the target (curl may be absent);
+        # the remote program reads auth_token from the deployed config.json
+        # itself so the secret never crosses the ssh channel.
         remote = (
-            "python3 -c 'import sys,json,urllib.request;"
+            "python3 -c 'import sys,json,os,urllib.request\n"
+            "tok=\"\"\n"
+            "try:\n"
+            "    tok=json.load(open(os.path.expanduser(\"" + CONFIG_FILE + "\"))).get(\"auth_token\") or \"\"\n"
+            "except Exception:\n"
+            "    pass\n"
+            "hdrs={\"Content-Type\":\"application/json\"}\n"
+            "if tok: hdrs[\"Authorization\"]=\"Bearer \"+tok\n"
             "req=urllib.request.Request(\"http://127.0.0.1:9876" + path + "\","
             "data=" + ("sys.stdin.buffer.read()" if body else "None") + ","
             "method=\"" + method + "\","
-            "headers={\"Content-Type\":\"application/json\"});"
+            "headers=hdrs)\n"
             "print(urllib.request.urlopen(req,timeout=30).read().decode())'"
         )
         rc, out = self.run(remote, stdin=body.decode() if body else None, timeout=timeout)
@@ -145,6 +164,16 @@ class Target:
             return (200 if rc == 0 else 0), json.loads(out or "{}")
         except Exception:
             return 0, {"error": out[:200] or f"ssh rc={rc}"}
+
+    def _local_token(self) -> str:
+        """auth_token from the local deployed bridge config ('' when the
+        bridge runs unauthenticated — producers then omit the field)."""
+        try:
+            cfg = json.loads(
+                Path(os.path.expanduser(CONFIG_FILE)).read_text())
+            return str(cfg.get("auth_token") or "")
+        except Exception:
+            return ""
 
     # --- bridge operations ----------------------------------------------
     def health(self) -> bool:
@@ -176,6 +205,14 @@ class Target:
             "path=os.path.expanduser('" + COMMANDS_FILE + "')\n"
             "try: d=json.load(open(path))\n"
             "except Exception: d={'commands':[]}\n"
+            "tok=None\n"
+            "try:\n"
+            "    tok=json.load(open(os.path.expanduser('" + CONFIG_FILE + "'))).get('auth_token')\n"
+            "except Exception:\n"
+            "    pass\n"
+            "if tok:\n"
+            "    for c in cmds:\n"
+            "        if isinstance(c,dict): c.setdefault('token',tok)\n"
             "have={c.get('id') for c in d.get('commands',[])}\n"
             "d['commands']=[c for c in d.get('commands',[]) if isinstance(c,dict)]\n"
             "d['commands'] += [c for c in cmds if c.get('id') not in have]\n"
@@ -652,6 +689,7 @@ def main() -> int:
         "action": "navigate_capture",
         "url": t["url"],
         "slug": t["slug"],
+        "tab_match": t["tab_match"],
         "queued_at": _iso(_now()),
     } for t in targets]
     our_ids = {c["id"] for c in commands}

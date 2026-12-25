@@ -14,10 +14,37 @@ Bridge host: **tony-dell**; helper: `scripts/ops/aihub-cmd.py`.
 | Page dumps | `~/.local/ai-hub/page-dumps/<ts>_<slug>.json` ({title,url,text,rows,captured_at}) |
 | Extension | unpacked from tony-dell `~/CascadeProjects/chaba/stacks/web/public/apps/ai-hub-extension` |
 | Config | `~/.local/ai-hub/config.json` (`allow_hosts`, hot-reloaded); codified copy in the repo |
+| Auth | `auth_token` in the **deployed** `config.json` only (0600, generated/preserved by `ansible/playbooks/aihub-bridge.yml` — never in the repo copy, which is served publicly) |
 
-The Chrome extension polls `GET /commands` every 60s, executes each command,
+The Chrome extension polls `GET /commands` every ~30s (chrome.alarms floor;
+was 60s) plus a debounced wake on tab loads, executes each command,
 and acks it (`POST /commands/ack`) with a result. Commands are consumed from
 the queue, so each runs once.
+
+## Hardening (card aihub-bridge-hardening, 2026-12-26)
+
+- **Queue TTL**: commands older than `COMMAND_TTL_MS` (default 30 min, env
+  override) are evicted by the bridge — on every `/commands` read and a
+  60s sweeper — so a dead extension can't grow `commands.json` without
+  bound. Queue is capped at `MAX_COMMANDS` (500). Evictions are logged and
+  counted in `GET /status` → `queue.evictedTotal`.
+- **Auth token**: when `auth_token` is set in the deployed config.json,
+  every bridge endpoint except `/health` requires
+  `Authorization: Bearer <token>` (or `?token=`). Queued commands must also
+  carry `token` — the bridge drops tokenless/foreign commands. Producers
+  (`aihub-cmd.py`, `aihub-credit-usage-sweep.py`, `capture_aihub_dump.py`,
+  `settrade_aihub_portfolio.py`) stamp it automatically from the deployed
+  config. The extension sends it from `chrome.storage.local.bridgeToken` —
+  **one-time setup**: open the AI Hub sidepanel → NotebookLM → Auth →
+  "Bridge token" and paste the value from
+  `~/.local/ai-hub/config.json` on tony-dell. With no token configured the
+  bridge runs open exactly as before (pre-hardening compat).
+- **tab_match**: commands carry a `tab_match` URL-substring fallback so a
+  tab that drifted off the exact path (login bounce, SPA redirect — e.g.
+  SETtrade's UnauthorizedAccess) is reused instead of spawning a new tab
+  per run. Adopted by the sweep targets, settrade job, and available as
+  `--tab-match` on `aihub-cmd.py capture|eval|cmd` and
+  `capture_aihub_dump.py`.
 
 ## Reaching a new site (both gates required)
 
