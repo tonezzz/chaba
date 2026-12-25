@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
 column: backlog
-updated: 2026-12-25 10:02
+updated: 2026-12-25 10:03
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -802,6 +802,12 @@ comms:
 - at: 2026-12-25 10:02
   from: chaba
   text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-25 10:03
+  from: chaba
+  text: 'merge-sweep: zero-commit x19 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-25T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook'
 action:
   type: dispatch
   status: failed
@@ -813,16 +819,16 @@ action:
   attempts: 2
   sweep:
     stale_running: 2026-12-19 17:34
-    zero_commit: 2026-12-25 00:30
-    zero_commit_streak: 18
-  last_failure: 'exit=1 evin-task-20261225-095634-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
-    | devin-task-20261225-095634-follow-ups-a-decide-if-sandbox.service: Consumed 4.385s CPU time over 4.547s wall
-    clock time, 274.1M memory peak.'
+    zero_commit: 2026-12-25 10:03
+    zero_commit_streak: 19
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   result: 'exit=1 evin-task-20261225-095634-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
     | devin-task-20261225-095634-follow-ups-a-decide-if-sandbox.service: Consumed 4.385s CPU time over 4.547s wall
     clock time, 274.1M memory peak.'
   runner: tony-omen
   task_id: 20261225-095634-follow-ups-a-decide-if-sandbox
+  verified: false
 claim:
   since: 2026-12-25 09:54
 spec_verified: '2026-12-19'
