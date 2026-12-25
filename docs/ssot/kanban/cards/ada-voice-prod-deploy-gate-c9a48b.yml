@@ -1,7 +1,7 @@
 id: ada-voice-prod-deploy-gate-c9a48b
 title: ada-voice prod deploy gate — notify-durability remainder (preflight carrier)
 column: doing
-updated: 2026-12-25 14:21
+updated: 2026-12-25 14:32
 priority: medium
 tags:
 - deploy
@@ -48,6 +48,8 @@ action:
   runner: tony-omen
   attempts: 1
   task_id: 20261225-142007-verification-only-dispatch-thi
+  sweep:
+    stale_running: 2026-12-25 14:32
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for origin/main -> idc03 prod. Content: notify-durability L1-L4 acfcf6a + prime
@@ -252,6 +254,10 @@ comms:
     delta since 95204b1 green). Units: 5/7 last started 2026-12-24 15:52-15:53 — BEFORE acfcf6a (16:01) — running
     stale code; only ada-kk (08:18) + ada-ha-tony (10:23:30) restarted today on c92da94. /api/health: ok, degraded:false,
     active_sessions:0. Recommend APPROVE on deplo'
+- at: 2026-12-25 14:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261225-142007-verification-only-dispatch-thi no longer active on tony-omen but
+    card still says running — sweeping its branch'
 ref: OPS-3326
 spec_verified: '2026-12-25'
 ansible: 'na: verification-only dispatch — deploy execution is owned by deploy-preflight after Tony approves; no
