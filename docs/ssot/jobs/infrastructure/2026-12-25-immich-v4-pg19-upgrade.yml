@@ -1,0 +1,88 @@
+id: 2026-12-25-immich-v4-pg19-upgrade
+title: "Immich con01 upgrade: v3.4.2 -> v4.0.1 + Postgres 14-vectorchord0.4.3 -> 19-vectorchord1.5.0"
+date: 2026-12-25
+host: con01
+status: verified-live — v4.0.1 + PG19 running healthy, all checks pass
+procedure: docs/kb/immich-upgrade-test.md
+catalog: docs/ssot/infrastructure/ssot.data-catalog.yml (asset immich-library)
+routes: docs/ssot/infrastructure/ssot.routes.yml (services.immich, oauth2-proxy-edge)
+secrets: docs/ssot/infrastructure/ssot.secrets.yml (immich-google-oauth, chaba-edge-oauth)
+deployed_images:
+  immich-server: ghcr.io/immich-app/immich-server:v4.0.1
+  immich-machine-learning: ghcr.io/immich-app/immich-machine-learning:v4.0.1
+  immich-postgres: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
+  immich-redis: docker.io/valkey/valkey:9
+quadlets_source_of_truth:
+  - stacks/con01/immich-server/immich-server.container
+  - stacks/con01/immich-machine-learning/immich-machine-learning.container
+  - stacks/con01/immich-postgres/immich-postgres.container
+  - stacks/con01/immich-redis/immich-redis.container
+  - stacks/con01/immich/immich.network
+host_units:
+  - ~/.config/systemd/user/immich-library.service (rclone gdrive:immich-library -> ~/immich-library, /data/library)
+  - ~/.config/systemd/user/immich-import.service (rclone gdrive:iphone-dcim-import -> ~/immich-import, /import)
+  - ~/.config/systemd/user/immich-server.service.d/10-import-ordering.conf
+  - ~/.config/systemd/user/immich-slip-watch.timer (10min)
+repo_commits:
+  - 9a9e270fa04 immich: upgrade con01 to v4.0.1 + add upgrade test procedure (2026-12-24)
+  - 3c426b5c2cd catalog: note immich v4.0.1 upgrade and mobile clients (2026-12-24)
+  - 0a48f67addc immich: upgrade con01 Postgres 14 -> 19 (vectorchord 1.5.0) (2026-12-25)
+related_cards:
+  - immich-public-edge-photos (backlog; public edge photos.surf-thailand.com deployed 2026-12-22 via oauth2-proxy :4182, /api bypass)
+  - chaba-phone-dcim-native-immich-sync (done; Honor native DCIM upload via POST /api/assets, key chaba-phone-dcim)
+  - phone-node-chaba (done; Honor phone as Chaba node)
+  - iphone-slip-ingest-immich (archived, OPS-1786; slip-watch /api/search/metadata + /api/assets/{id}/original)
+related_cards_note: No dedicated kanban card exists for the v4.0.1 / PG19 upgrade itself.
+
+why: |
+  v3.4.2 lacked the critical exiftool RCE-on-upload fix shipped in v3.4.3/v4.
+  v4.0.1 also fixes image-processing/plugin-upgrade bugs and brings better
+  external-library scanning, passkeys, HDR previews, and bulk tag editing.
+  PG19 upgrade follows the v4 migration recommendation (PG <18 deprecated in v5).
+  Kept MACHINE_LEARNING_MODEL_REVISION=v2; added /home/tony/immich-cache:/cache.
+
+change_run_1_2026_12_24: |
+  Backup: con01:/home/tony/.local/share/chaba-backups/immich-20261224-073929/
+  (quadlets + user units + container list + pg_dumpall.sql.gz 28M).
+  Updated server+ML quadlets to v4.0.1, added /cache bind mount, pulled images,
+  restarted immich-machine-learning then immich-server. Postgres/Valkey/mounts
+  untouched. v4 DB migrations succeeded; no fatal errors.
+  DB counts post: assets=2543, photos=2259, videos=284, libraries=1, users=1, albums=44.
+
+change_run_2_2026_12_25: |
+  Backup: con01:/home/tony/.local/share/chaba-backups/immich-pg19-20261225-100956/
+  (quadlets + network + container list + pg_dumpall.sql.gz 27M). Pre DB 168 MB,
+  data_checksums=on, 132G free.
+  Stopped immich-server; switched postgres quadlet to
+  ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade; in-place pg_upgrade
+  14 -> 19 completed ~60s, old cluster archived to /var/lib/postgresql/data/14.bak.
+  Immich recreated VectorChord extension and reindexed clip_index (2384 rows) +
+  face_index (547 rows); all migrations succeeded.
+  Switched postgres quadlet to stable 19-vectorchord1.5.0 (dropping -upgrade per
+  upstream warning), restarted postgres + server.
+  DB counts post: assets=2560, photos=2276, videos=284, libraries=1, users=1, albums=48
+  (growth from normal phone sync vs Dec 24; no loss).
+
+verification:
+  containers: all 4 active; server+ML v4.0.1, postgres 19-vectorchord1.5.0 healthy, valkey 9 healthy
+  pg_extensions: vchord|1.5.0, vector|0.8.1
+  api: local + tailnet 100.72.146.39:2283 /api/server/ping = 200; /api/server/version = 4.0.1 (featureLevel 5)
+  search_contract: POST /api/search/metadata returns assets.items + nextPage + nextCursor (slip-watch OK)
+  albums: GET /api/albums = 48
+  sessions: two mobile sessions report appVersion 4.0.1 (iPhone + Honor)
+  timers_mounts: immich-slip-watch.timer active; ~/immich-library and ~/immich-import mounted
+  logs: migrations succeeded, VectorChord reindex succeeded; only benign path-to-regexp legacy-route warning
+
+rollback: |
+  1. Run 2 (PG19): stop immich-server + immich-postgres; delete /var/lib/postgresql/data/19;
+     move contents of /var/lib/postgresql/data/14.bak back into /var/lib/postgresql/data;
+     restore postgres quadlet to 14-vectorchord0.4.3-pgvectors0.2.0 and restart; or
+     restore pg_dumpall.sql.gz from immich-pg19 backup into the old cluster.
+  2. Run 1 (v4): restore quadlets from immich-20261224-073929 backup, daemon-reload,
+     restart on v3.4.2 images; DB dump available in same dir.
+  3. Re-run docs/kb/immich-upgrade-test.md after any rollback.
+
+follow_ups:
+  - iPhone + Honor Immich apps must stay on v3/v4 (confirmed 4.0.1 sessions).
+  - Verify one real external-library scan of "iPhone DCIM import" (/import) and a
+    chaba-phone native /api/assets upload after the upgrade when convenient.
