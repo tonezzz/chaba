@@ -1,6 +1,6 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
-column: doing
+column: backlog
 updated: 2026-12-25 15:09
 priority: medium
 tags:
@@ -29,27 +29,24 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798185716
+  status: queued
+  queued_at: 1798186196
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 1
-  last_failure: 'exit=1 evin-task-20261225-145447-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
-    | devin-task-20261225-145447-evidence-2026-12-23-card-gemin.service: Consumed 4.429s CPU time over 7.486s wall
-    clock time, 249.1M memory peak.'
+  last_failure: 'exit=1 evin-task-20261225-150921-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
+    | devin-task-20261225-150921-evidence-2026-12-23-card-gemin.service: Consumed 3.431s CPU time over 4.401s wall
+    clock time, 168.5M memory peak.'
   sweep:
     stale_running: 2026-12-24 17:30
     zero_commit: 2026-12-25 10:03
     zero_commit_streak: 4
-  runner: tony-omen
-  task_id: 20261225-150921-evidence-2026-12-23-card-gemin
+  result: 'exit=1 evin-task-20261225-150921-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
+    | devin-task-20261225-150921-evidence-2026-12-23-card-gemin.service: Consumed 3.431s CPU time over 4.401s wall
+    clock time, 168.5M memory peak.'
 comms:
-- at: 2026-12-23 14:30
-  from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-23 14:31
   from: chaba
   text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
@@ -828,9 +825,12 @@ comms:
     primer injected 8 lesson(s): "; litellm router fallbacks recurse: bare model_name legs re-expand their own chain;
     "Paid-vs-free leg proof: raw paid group names (gemini-3.5-flash, no -free suffix; LiteLLM `resp_model` shows
     the actually-served deployment, no'
+- at: 2026-12-25 15:09
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261225-150921-evidence-2026-12-23-card-gemin.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
 ref: OPS-3134
 claim:
   since: 2026-12-25 15:07
-  session: 20261225-150921-evidence-2026-12-23-card-gemin
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/litellm-idc02-migration.yml
