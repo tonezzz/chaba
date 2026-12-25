@@ -123,6 +123,11 @@ class Case(unittest.TestCase):
         # tiers (meta.result, unit, journal, finish comms) are exercised
         # by removing/overwriting this file per test.
         (task / "exit_code").write_text("0\n")
+        # backdate beyond the KNB-3219 push-grace window: these fixtures
+        # simulate long-finished dispatches — a fresh exit_code mtime
+        # would (correctly) defer zero-deliverable verdicts one pass
+        backdated = time.time() - 2000
+        os.utime(task / "exit_code", (backdated, backdated))
         self.task_dir = task
 
         # cards dir + merge target map (module-level constants patched)
@@ -214,6 +219,38 @@ class Case(unittest.TestCase):
             ["git", "--git-dir", str(self.origin), "rev-parse",
              "master"], capture_output=True, text=True).stdout.strip()
         self.assertEqual(before, after)
+
+    def test_zero_commit_within_push_grace_defers_then_fails(self):
+        # KNB-3219 (OPS-3216 demo): a zero-deliverable verdict inside
+        # the push-grace window races the closeout push — failing here
+        # spawned a duplicate retry dispatch. First pass must defer
+        # quietly (no zero_commit stamp, no requeue); once the exit
+        # evidence ages past the grace the normal fail fires.
+        card = self.write_card()  # wt head == base — nothing new
+        fresh = time.time()
+        os.utime(self.task_dir / "exit_code", (fresh, fresh))
+        ms.sweep_card(card, {}, dry=False)
+        c = self.read_card()
+        a = c["action"]
+        self.assertFalse((a.get("sweep") or {}).get("zero_commit"),
+                         a.get("sweep"))
+        self.assertNotEqual(a.get("status"), "queued",
+                            "grace pass must not requeue")
+        self.assertTrue(any("push may still be in flight" in
+                            m.get("text", "") or "re-evaluating next pass"
+                            in m.get("text", "")
+                            for m in c.get("comms") or []),
+                        [m.get("text", "")[:80]
+                         for m in c.get("comms") or []])
+        # aged past the grace -> the same empty delivery fails normally
+        old = time.time() - 2000
+        os.utime(self.task_dir / "exit_code", (old, old))
+        ms.sweep_card(self.read_card(), {}, dry=False)
+        c = self.read_card()
+        a = c["action"]
+        self.assertTrue((a.get("sweep") or {}).get("zero_commit"),
+                        a.get("sweep"))
+        self.assertEqual(a.get("status"), "queued")
 
     def test_empty_session_on_moved_base_fails_and_stamps(self):
         # the exact 2026-10-25/26 burn (dispatch-empty-closeout-

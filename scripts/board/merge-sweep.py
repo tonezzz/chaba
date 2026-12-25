@@ -1318,6 +1318,25 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
         return {"hold": True,
                 "why": f"{prof_why}; unit: {why_a}"}
     if ok_b is False:
+        # push-grace deferral (KNB-3219 / OPS-3216 demo): exit_code's
+        # mtime ~ the finish moment. A zero-deliverable verdict inside
+        # the grace window races the closeout push — the branch commits
+        # exist in the runner worktree but haven't reached origin yet.
+        # Failing here stamped zero_commit + spawned a duplicate retry
+        # dispatch whose identical re-delivery then zero-diffed against
+        # the first push. Defer quietly instead: the next pass re-runs
+        # the gate once the push has landed (or a genuinely empty
+        # dispatch degrades to the normal fail one tick later — cheap).
+        em = probe.get("exit_mtime")
+        try:
+            age = time.time() - float(em) if em else None
+        except (TypeError, ValueError):
+            age = None
+        if age is not None and age < _zero_commit_push_grace_s():
+            return {"defer": True,
+                    "why": f"unit exited {int(age)}s ago, no delivered "
+                           "work visible yet — closeout push may still "
+                           "be in flight; re-evaluating next pass"}
         return {"fail": True, "zero_commit": True,
                 "why": f"no delivered work — {why_b}; unit: {why_a}; "
                        "retry hint: land a deliverable, or post "
@@ -1353,6 +1372,17 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
 # Auto-retry still fires per attempt, but the streak parks the card
 # with an investigation comm instead of silently burning the budget.
 ZERO_COMMIT_STREAK_CAP = 2
+
+
+# push-grace window (KNB-3219): how long after unit exit a
+# zero-deliverable verdict defers instead of failing — sized to one
+# sweep cadence so a racing closeout push lands before the verdict
+def _zero_commit_push_grace_s() -> int:
+    try:
+        return max(0, int(os.environ.get(
+            "MERGE_SWEEP_PUSH_GRACE_S", "900")))
+    except ValueError:
+        return 900
 
 
 def _zero_commit_streak_cap() -> int:
@@ -3300,7 +3330,13 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
     if m["ancestor"]:
         # head already in base — the runner's worktree can go too
         # (commits are provably on origin regardless of the gate verdict)
-        gc_runner_worktree(card, runner, probe, head, tid, dry)
+        # …EXCEPT under a defer verdict (KNB-3219): defer means 'the
+        # closeout push may still be in flight' — the worktree is where
+        # those unpushed commits live, so GC'ing it now can destroy the
+        # very evidence the next pass needs. Leave it; the re-evaluated
+        # verdict (or the runner's own closeout) cleans up.
+        if not g.get("defer"):
+            gc_runner_worktree(card, runner, probe, head, tid, dry)
         return stamp_gate_result(
             f"{probe.get('branch')} already in {base_ref}")
     # shadow-flagged heads don't re-attempt the doomed merge every pass —
