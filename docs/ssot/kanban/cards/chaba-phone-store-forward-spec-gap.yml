@@ -71,11 +71,6 @@ action:
   runner: con01
   task_id: 20261225-143613-remainder-of-chaba-phone-store
 comms:
-- at: 2026-12-24 16:09
-  from: devin
-  text: 'dispatch started (idc02). Plan: (1) verify nest_outbox.py state vs live ~/nest-agent.py — check if a sibling
-    dispatch already applied it; (2) attempt on-device VERIFY if chaba-phone is reachable (airplane-mode flush +
-    kill-mid-queue). Reading kb runbook + checking phone reachability first.'
 - at: 2026-12-24 16:22
   from: idc02
   text: 'finished (failed): exit=1 RE | devin-task-20261224-160845-remainder-of-chaba-phone-store.service: Failed
@@ -843,6 +838,10 @@ comms:
     proven — force-stop at 35/40 pending, spool retained all, relaunch flushed in order, nothing lost; (3) real
     ~9min WiFi outage via termux-wifi-enable (full cut, on-device self-restore) — mid-outage beat queued and flushed
     <30s post-restore; phone-cmd status+location trig'
+- at: 2026-12-25 16:19
+  from: chaba
+  text: 'raised request job-input-chaba-phone-store-forward-spec-gap-1798190359: Job needs your input: Re-enable
+    Wireless debugging on chaba-phone (Settings > Developer options > Wireless debugging ON)'
 ref: OPS-3145
 ansible: 'na: Android/Termux app code and verification; no repeatable host configuration'
 claim:
@@ -944,5 +943,19 @@ requests:
   - Other (explain)
   suggested: Done — wireless debugging toggled off/on, phone was unlocked
   answer: Done — wireless debugging toggled off/on, phone was unlocked
+- id: job-input-chaba-phone-store-forward-spec-gap-1798190359
+  ask: 'Job needs your input: Re-enable Wireless debugging on chaba-phone (Settings > Developer options > Wireless
+    debugging ON) so the app-side outbox verify can finish?'
+  status: open
+  at: 2026-12-25 16:19
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
+  suggested: answer
 review_kind: verify
 awaiting_action: true
