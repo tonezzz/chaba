@@ -48,113 +48,26 @@ persons:
               formality: casual, proactiveness: proactive}
     prefs_doc: person/tony/prefs
     tools:
-      # Per-persona tool profile (card tony-lane-tool-profile, 2026-10-13).
-      # USAGE-EVIDENCED, not kk-parity: same keep-list mechanism as
-      # persons.kk.tools, but the tony lane keeps the home-control /
-      # casting / ops surface its 7d function_call log proves it uses —
-      # copying kk's list verbatim would silently strip Chaba's home
-      # control. Measured 2026-10-13: ~51 emitted seat decls (aliases
-      # emit nothing) at ~0.5k tok each -> first-turn input ~28.9k full
-      # surface, ~27.8k on this 49-decl keep-list (OPS-0583).
+      # Per-persona tool profile (card tony-lane-tool-profile, 2026-10-13;
+      # flipped to full surface 2026-12-24 — see note at include: site).
+      # instance/env_file/host drive render-tool-profiles.py -> managed
+      # ADA_INCLUDED_TOOLS/ADA_EXCLUDED_TOOLS block in the lane env.
       instance: tony
       env_file: tony-ha/backend.env
       host: idc03
-      include:
-        # kk-parity core — memory / cms / comms / calendar / persona.
-        - ada_memory_search
-        - ada_remember
-        - ada_forget
-        - ada_session_recall
-        - cms_read
-        - cms_publish_page
-        - cms_edit
-        # conv_journal enabled 2026-10-23 (card conv-journal-manifest-gap):
-        # manifest entry added in ada-voice — LINE journal -> private
-        # kind=report CMS page recall.
-        - conv_journal
-        - chat_send
-        - calendar_read
-        - calendar_write
-        - plan_day
-        - tasks
-        - web_search
-        - ada_persona
-        - speaker_profiles
-        - voice_fx
-        - set_facial_expression
-        - ada_market_quote
-        - ada_render_video
-        - ada_render_image
-        - page_snapshot
-        - trip_calendar
-        - doc_read
-        - place_report
-        # map_embed (2026-10-27, card map-embed-tool): POI pins + route
-        # -> embed iframe / static image + open_url snippet for the trip
-        # pages this lane builds (southafrica family). Needs the ada-voice
-        # drop installed first + GOOGLE_MAPS_API_KEY in the lane env for
-        # interactive/Google-static output (keyless OSM path works without).
-        - map_embed
-        # wp_post (2026-10-14): LINE ask -> boards.surf-thailand.com post —
-        # the public member surface; tony keeps cms writers alongside for
-        # internal reports (unlike persons.kk where they were removed).
-        - wp_post
-        # cpt_post (2026-10-15, card line-cpt-writer-router): structured
-        # LINE saves -> chaba-boards CPT + meta (expense/contact/
-        # reminder/asset). Needs ada-voice drop 11 installed first —
-        # keep out of lanes that haven't applied it.
-        - cpt_post
-        # wp_read/wp_update (2026-10-27, card line-wp-site-manager P2+P3):
-        # read-only browse + confirm-gated update/publish on the boards
-        # site. wp_update is manifest policy:confirmed — dispatch enforces
-        # confirmed=true before it runs. Needs the tools.d drop applied.
-        - wp_read
-        - wp_update
-        # tony-lane additions — evidenced by ada-ha-tony function_call
-        # logs (7d: get_rk600_weather ~1507, cast_to_screen ~814) plus the
-        # admin/ops surface this lane's owner sessions exercise.
-        - get_rk600_weather
-        - get_home_state
-        - home_search
-        - control_entity
-        - ada_resolve_action
-        - ha_confidence
-        - cast_to_screen
-        - cctv_wall
-        - ada_camera_snapshot
-        - vcast_snapshot
-        # vcast_gesture kept (unlike persons.kk): the kk exclusion guards
-        # HER lane from reaching tony-dell's input-bridge — on Tony's own
-        # lane it is his own capability, and smoke-tier scenario
-        # tool_merge_display calls it hourly against ada-ha-tony.
-        - vcast_gesture
-        - tv_action
-        - gev_command
-        - docs
-        - drive
-        - kanban
-        - devin
-        - devin_read
-        - ada_device_acl
-        - ada_member_keys
-        - ada_enroll_speaker
-        - ada_ops
-        - percussion
-        - yt
-        - ada_look
-        - ada_track_device
-        # voice-status reads (2026-12-24, Tony ask — "ask for an update
-        # with voice"): all policy:read, all designed for exactly this.
-        # ada_fleet_jobs = the fleet-jobs-report verb (docs/kb/
-        # ada-report-verb-contract.md — one fast MDDB read of the page
-        # fleet-jobs-report.timer renders every 4h on idc03; stale/missing
-        # -> she says the timestamp, never recomputes on a voice turn).
-        # nest_status = DevNest/KK-Mac queue snapshot (the Live-status
-        # instruction already names it — the lane simply lacked the tool).
-        # host_status = live-first "what is <host> doing" via board-api.
-        - ada_fleet_jobs
-        - nest_status
-        - host_status
+      # FULL SURFACE (2026-12-24, Tony ask — "Ada for myself, every
+      # tool & memory bank"): no include: key -> ADA_INCLUDED_TOOLS is
+      # not rendered, so every declared tool is live except the
+      # exclude: list. Replaces the 2026-10-13 usage-evidenced
+      # keep-list, which had silently dead entries — alias names
+      # (wp_post/wp_read/wp_update/cpt_post/place_report -> wp seat,
+      # ada_persona/ada_resolve_action -> ada_info seat) never matched
+      # a declared seat, so the wp + ada_info surfaces were actually
+      # OFF on this lane despite appearing "included". Full surface
+      # also auto-admits future tools.d drops without list edits.
+      # Cost: ~72 decl seats vs ~52 -> roughly +10k first-turn tokens;
+      # acceptable on the owner lane. Memory banks were already full
+      # (person.tony = full:true in person_policies).
       exclude:
         # Deliberate drops (declared-surface complement). Both have live
         # fallbacks on this lane: get_home_state answers entity/domain

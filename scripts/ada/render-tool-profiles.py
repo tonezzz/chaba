@@ -169,8 +169,12 @@ def lint(profiles: dict[str, dict]) -> list[str]:
             hint = f" (alias of {seat} — list the declared seat)" if seat else ""
             where = "include" if n in inc else "exclude"
             warns.append(f"{inst}: {where} name '{n}' is not a declared tool{hint}")
-        for n in sorted(declared - inc - exc):
-            warns.append(f"{inst}: declared tool '{n}' in neither include nor exclude")
+        # Full-surface profiles (no include: key) intentionally leave
+        # every non-excluded tool undeclared-in-lists — skip the
+        # neither-list warnings for them (2026-12-24, tony lane).
+        if inc:
+            for n in sorted(declared - inc - exc):
+                warns.append(f"{inst}: declared tool '{n}' in neither include nor exclude")
     return warns
 
 

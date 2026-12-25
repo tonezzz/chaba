@@ -76,6 +76,7 @@ edges:
       #   serve. See jobs/mcp-tools/2026-12-06-ada-dev-lane-repoint.
       /apps/ha/ada-ha: http://127.0.0.1:8006      # ada-ha-ada backend (Ada lab lane, added 2026-10-23)
       /apps/ha/ada-kk: http://127.0.0.1:8007      # ada-kk backend (Kaewta — KK member node, 2026-10-09)
+      /apps/ha/ada-chaba: http://127.0.0.1:8008   # ada-chaba backend (household/ops brain — added 2026-12-24)
       /apps/ha/ada-guest: http://127.0.0.1:8011   # ada-guest backend (Chaba guest lane, CHABA_MEMORY=1, 2026-12-24 — OPS-3126)
       /apps/roster-shim: http://127.0.0.1:8796    # roster lane shim — /<lane>/ws per agent (devin, nest); card roster-devin-nest-shims, 2026-11-24
       # :8447 mount = vcast display front (2026-10-17): whole port proxies to
@@ -164,6 +165,7 @@ services:
   ada-dev:        {host: tony-omen, listen: "100.75.102.88:8005", tailnet: "http://100.75.102.88:8005", note: "migrated idc03->omen 2026-11-18 SYS-0151; idc03 twin retired 2026-11-27 OPS-1511; tailnet-IP bind, no serve mount"}
   ada-kk:         {host: idc03, listen: "127.0.0.1:8007", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-kk"}
   ada-guest:      {host: idc03, listen: "127.0.0.1:8011", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-guest", note: "Chaba guest lane CHABA_MEMORY=1 — OPS-3126, 2026-12-24"}
+  ada-chaba:      {host: idc03, listen: "127.0.0.1:8008", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-chaba", note: "household/ops brain (LINE @chaba + groups) — PWA mount added 2026-12-24 so Tony can reach it separately from his personal Ada lane :8002"}
   ada-ha-ada:     {host: idc03, listen: "127.0.0.1:8006", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-ha"}
   roster-shim:    {host: idc03, listen: "127.0.0.1:8796", tailnet: "https://idc03.taila0626a.ts.net/apps/roster-shim", note: "ada-lane ws shim for roster devin+nest contacts — stacks/services/roster-shim, card roster-devin-nest-shims"}
   ada-pi-pwa:     {host: idc03, listen: "127.0.0.1:8002", tailnet: "https://idc03.taila0626a.ts.net/", status: "PWA surface alias served by ada-ha-tony; separate :8001 service removed 2026-11-17"}
@@ -231,6 +233,7 @@ routes:
   - {id: ada-michael,      kind: proxy,  path: /apps/ha/ada-michael/*, upstream: "https://idc03.taila0626a.ts.net", upstream_host: idc03.taila0626a.ts.net, ws: /ws, owner: ada-voice}
   - {id: ada-kk,           kind: proxy,  path: /apps/ha/ada-kk/*,      upstream: "https://idc03.taila0626a.ts.net", upstream_host: idc03.taila0626a.ts.net, ws: /ws, owner: ada-voice, verify: {get: "/", expect: 200}, note: "Kaewta persona lane — added 2026-12-22 for ada-hub native voice (was idc03-only; edges were 404)"}
   - {id: ada-guest,        kind: proxy,  path: /apps/ha/ada-guest/*,   upstream: "https://idc03.taila0626a.ts.net", upstream_host: idc03.taila0626a.ts.net, ws: /ws, owner: ada-voice, note: "Chaba guest lane (CHABA_MEMORY=1) — chaba-phone Guest persona, OPS-3126, 2026-12-24"}
+  - {id: ada-chaba,        kind: proxy,  path: /apps/ha/ada-chaba/*,   upstream: "https://idc03.taila0626a.ts.net", upstream_host: idc03.taila0626a.ts.net, ws: /ws, owner: ada-voice, verify: {get: "/", expect: 200}, note: "household/ops brain — tailnet serve mount + PWA added 2026-12-24 (Tony's separate access to Chaba-for-household)"}
   - {id: ada-ha-tony-legacy,  kind: alias, path: /apps/ada_ha_tony*,   target: "/apps/ha/ada-tony{uri}", owner: ada-voice}
   - {id: ada-ha-michael-legacy, kind: alias, path: /apps/ada_ha_michael*, target: "/apps/ha/ada-michael{uri}", owner: ada-voice}
   - {id: ada-ha-legacy,    kind: alias,  path: /apps/ada_ha*,          target: "/apps/ha/ada{uri}", owner: ada-voice}
