@@ -81,7 +81,24 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-25, ansible=na: decision card — options span fork code change (mddb-fork),
     ansible cadence c by devin: stamp ansible disposition + spec_verified after live verification on idc03'
+- at: 2026-12-25 07:36
+  from: devin
+  text: 'raised request mddb-ops-re-bloats-20-30g-day-despite-co-01300f: mddb-ops re-bloats ~20-30G/day despite
+    compaction (8.6G->28.6G in 46h; already 12G again). Which approach?'
 awaiting_action: true
 spec_verified: '2026-12-25'
 ansible: 'na: decision card — options span fork code change (mddb-fork), ansible cadence change (mddb-ops-maintenance.yml),
   and retention policy (ssot.mddb-retention.yml); needs Tony''s pick before any playbook applies'
+requests:
+- id: mddb-ops-re-bloats-20-30g-day-despite-co-01300f
+  ask: mddb-ops re-bloats ~20-30G/day despite compaction (8.6G->28.6G in 46h; already 12G again). Which approach?
+  status: open
+  at: 2026-12-25 07:36
+  from: devin
+  options:
+  - Raise ops compact cadence to daily/size-triggered (e.g. compact when file >15G) — cheap, more downtime windows
+  - Fork fix in mddbd — reduce meta-index writes on delete path or freelist reuse — root cause, slowest
+  - Shorten host-logs retention 3d->1d or cut shipper verbosity — shrinks live set + churn at source
+  - Rotate host-logs collection weekly (drop+recreate) — instant reclaim, loses <7d logs
+  suggested: Raise ops compact cadence to daily/size-triggered (e.g. compact when file >15G) — cheap, more downtime
+    windows
