@@ -8,10 +8,12 @@ re-checks eligibility, writes the comms line, moves the file to
 cards/archive/ (non-recursive glob keeps it off the board, in git) and
 commits both sides of the move. This script never edits card files.
 
-Card cap (Tony 2026-11-09): when the board still holds more than --cap
-cards (default 600) after the verified pass, the oldest done cards older
-than --days are archived too, verified or not ({do: archive, cap: true}),
-until the board is back under the cap. Only column=done is ever touched,
+Card cap (Tony 2026-11-09; verified-only since 2026-12-25): when the
+board still holds more than --cap cards (default 600) after the verified
+pass, the oldest VERIFIED done cards older than --days are archived too
+({do: archive, cap: true}), until the board is back under the cap —
+unverified done cards are never cap-archived, so an over-cap board may
+stay over cap. Only column=done is ever touched,
 cards with unanswered requests are skipped, and archive is reversible
 (do=unarchive; files stay in git under cards/archive/).
 
@@ -179,10 +181,12 @@ def plan(days: float, cap: int, cap_days: float | None = None,
             verified.append(entry)
             verified_ids.add(c["id"])
     over = total - len(verified) - cap
+    # Cap pass is verified-only too (Tony 2026-12-25): over-cap boards stay
+    # over cap rather than silently archiving unverified done work.
     capped = [dict(c, min_days=eff_cap_days, cap=True)
               for c in aged
               if c["id"] not in verified_ids
-              and not c["open_req"] and not c["exempt"]
+              and c["verified"] and not c["open_req"] and not c["exempt"]
               and c["age_days"] >= eff_cap_days]
     return total, verified, capped[:max(over, 0)]
 
