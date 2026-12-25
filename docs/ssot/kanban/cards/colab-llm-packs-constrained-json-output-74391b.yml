@@ -1,0 +1,50 @@
+id: colab-llm-packs-constrained-json-output-74391b
+title: 'colab-llm-packs: constrained JSON output (outlines/xgrammar) to kill parse-failure class'
+column: backlog
+updated: 2026-12-25 10:54
+priority: medium
+tags:
+- colab
+- llm-packs
+- structured-output
+spec: 'Context: thb-news-sentiment-llm lost 108/278 articles (39%) on 2026-12-25 because Qwen3-8B emits "+1" which
+  strict json.loads rejects — parse_scores tolerated it post-hoc (commit 7b3a3eb) but the failure class remains
+  for any LLM pack that asks for structured output. Ask: evaluate + adopt constrained decoding for colab pack LLM
+  calls — outlines or xgrammar JSON-schema mode (or guidance/llguidance) so the model can only emit schema-valid
+  JSON. Candidates: run_sentiment.py pattern (batched headline scoring), any future eval-*/sentiment pack. Done
+  when: at least one pack uses constrained generation and a benchmark shows 0 parse failures vs the tolerant-parser
+  baseline; document pattern in docs/kb/colab-mcp-jobs.md for reuse. Note: Rust rewrite would NOT fix this — it
+  is a generation-side guarantee, not a parsing-speed issue.'
+ref: OPS-3324
+comms:
+- at: 2026-12-25 10:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-25 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares headline, scoring, sentiment, side)'
+- at: 2026-12-25 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares colab, llm, qwen3)'
+- at: 2026-12-25 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-app-trading-module'' (backlog/idle shares ask, outline)'
+- at: 2026-12-25 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rust-cli-arsenal-runner-ux'' (backlog/idle shares adopt, rust)'
+- at: 2026-12-25 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares generation)'
+- at: 2026-12-25 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares 108)'
+- at: 2026-12-25 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares hoc)'
