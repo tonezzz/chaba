@@ -1,7 +1,7 @@
 id: immich-public-edge-photos
 title: Public HTTPS endpoint for Immich photos (photos.surf-thailand.com)
 column: doing
-updated: 2026-12-25 21:49
+updated: 2026-12-25 21:52
 brief: Expose Immich on con01 to the public internet at https://photos.surf-thailand.com so Tony/KK can reach the
   photo library from anywhere without Tailscale. Sibling of kk-music-public-edge (musics.surf-thailand.com) — same
   edge pattern, shares the oauth2-proxy deployment.
@@ -311,6 +311,13 @@ comms:
     persona /api/health endpoints send NO CORS headers — any htt; "free_lane''s compiled default model (litellm/agent-local)
     is disabled:true in op; "idc02 public edge (ansible/files/idc02/caddy/Caddyfile) is hand-managed per-app; "mn01
     has no github auth for private tonezzz/chaba-phone and '
+- at: 2026-12-25 21:52
+  from: devin
+  text: 'no-op: edge already deployed+verified 2026-12-22 (merged 54f79ea0011+b2c58660637). Re-verified live 2026-12-25:
+    DNS->CF ok, / ->302 Google OAuth (client 517766007004-...scdom, correct redirect_uri), /api/server/ping 200
+    pong + /api/server/version v4.0.1 through oauth2-proxy :4182 -> con01:2283 post Immich v4 upgrade. musics.*
+    shares same deployment (302 ok). Remaining DONE WHEN is human: Tony/KK Google sign-in + phone-on-mobile-data
+    test. Outcome doc: dispatch-outcome-20261225-214939-goal-open-h'
 requests:
 - id: auth-gate-for-photos-surf-thailand-com-i-abc7e5
   ask: 'Auth gate for photos.surf-thailand.com: Immich has its own login already. Gate with the same oauth2-proxy/Google
@@ -337,3 +344,4 @@ action:
 claim:
   since: 2026-12-25 21:49
   session: 20261225-214939-goal-open-https-photos-surf-th
+awaiting_action: true
