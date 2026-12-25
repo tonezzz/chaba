@@ -1,0 +1,148 @@
+id: ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap
+title: 'ada-voice-speaker-gate-ambient-audio-bef-e5a1d0: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-25 17:04
+brief: 'Auto-carded by merge-sweep: dispatch 20261225-162146-problem-ada-answers-background covered only part of
+  ada-voice-speaker-gate-ambient-audio-bef-e5a1d0''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-voice-speaker-gate-ambient-audio-bef-e5a1d0 — spec_coverage gap declared by dispatch 20261225-162146-problem-ada-answers-background
+  (outcome doc dispatch-outcome-20261225-162146-problem-ada-answers-background.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-voice-speaker-gate-ambient-audio-bef-e5a1d0.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=ada-voice-speaker-gate-ambient-audio-bef-e5a1d0 sig=5c94f6d43c5c12cd run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Deploy per repo AGENTS.md: tool-lint + pytest green, deploy-ada.sh on idc03
+
+  - Roll out shadow first, watch a day, then enforce per-lane
+
+
+  --- parent spec (context) ---
+
+  Problem: Ada answers background audio (TV, other people, ambient Thai speech) as if it were a user turn. Verified
+  2026-12-25 on ada-ha :8006 session 4be937c9e0 — continuous ''identify ambiguous'' events every ~2s while assistant
+  responses fired every 8-14s with tool calls (market_quote, plan_day, hotmail_mail) that looked user-initiated
+  but were Gemini VAD turns on non-user audio.
+
+
+  Current state (verified in code):
+
+  - pwa_server.py browser_to_provider ~L1748-1755: EVERY client PCM frame is forwarded to provider.send_audio()
+  unconditionally — the only client-side gate is phone webrtcvad (voiced-or-not), which TV/other speech passes.
+
+  - speaker_session.feed(pcm16) runs in parallel (~L1779) for identification only — its result NEVER gates what
+  Gemini hears. It already classifies media voices (is_media() used by stall-watchdog ~L2304) and ambiguous/low-confidence
+  speakers.
+
+  - Server-side turn suppression is impossible post-hoc: by the time input transcription arrives, Gemini already
+  generated audio.
+
+
+  Goal: ambient/non-user audio must not produce user turns. Two candidate designs — pick after reading code, or
+  implement the cheaper one:
+
+
+  A) PRE-GATE (preferred if latency acceptable): hold PCM in a short buffer; feed speaker_session first; forward
+  to Gemini only when (i) identification resolves to an enrolled/accepted speaker above threshold, (ii) a media
+  profile is NOT matched and identity is still unresolved after N ms (guest path — must not break unrecognized humans),
+  or (iii) a known-speaker session is already established and voice matches. Media-profile match => drop frames
+  entirely. Tune N (~800-1500ms) against first-word latency.
+
+
+  B) TURN-GATE (fallback): keep forwarding audio, but when a user turn completes, check speaker_session''s identification
+  for that turn window; if media/foreign-below-threshold, suppress the response audio before provider_to_browser
+  forwards it to the client and inject a silent correction note instead. Cheaper to implement, but wastes a billed
+  Gemini turn per phantom trigger and adds TTS latency to legit turns while ID catches up.
+
+
+  Hard requirements:
+
+  - Guests and unenrolled speakers must still work (voice or degrade gracefully) — a gate that only passes enrolled
+  voices breaks the guest lane.
+
+  - TTS-echo bleed already suppressed via prov_active/audio_draining (~L1762-1779) — do not regress it.
+
+  - Config flags: ADA_SPEAKER_GATE=off|shadow|enforce (shadow = log decisions only, first deploy).
+
+  - Metrics: log gate decisions (pass/drop/media/timeout) per session; surface a counter in /api/health or session
+  stats for verification.
+
+
+  Tests (tests/, provider-events/mock style): media-profile audio produces no forwarded frames in enforce mode;
+  unknown speaker passes after timeout; enrolled speaker passes immediately; shadow mode forwards everything and
+  logs. Deploy per repo AGENTS.md: tool-lint + pytest green, then deploy-ada.sh on idc03. Roll out shadow first,
+  watch a day, then enforce per-lane via env.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798193064
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-25 17:04
+  from: chaba
+  text: classified as devin (fallback conf 0.09)
+- at: 2026-12-25 17:04
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''no_confidence'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-speaker-gate-ambient-audio-bef-e5a1d0'' (review/done
+    shares ambient, audio, bef, e5a1d0, phantom, speaker)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-porcupine-wake-word-decision'' (backlog/idle shares
+    server, vad, word)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-gate-threshold-tune'' (doing/idle shares fallback, threshold,
+    tune)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-vad-gate'' (backlog/idle shares vad, word)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    complete, parent)'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: auto-carded from ada-voice-speaker-gate-ambient-audio-bef-e5a1d0's spec_coverage gap — dispatch 20261225-162146-problem-ada-answers-background
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261225-162146-problem-ada-answers-background.md)
+    carry the context
+ref: OPS-3345
+awaiting_action: true
