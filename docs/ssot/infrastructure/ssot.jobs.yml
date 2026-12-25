@@ -4082,45 +4082,55 @@ jobs:
     failed run leaves the last meta in place and report-watch marks the
     node stale/error.'
 - id: nest-queue-watch
-  name: Nest queue watch — TG notify on pack claim/done/fail
+  name: Nest queue watch — batched notify on pack claim/done/fail
   host: idc03
   dispatch: systemd
   emit_run: true
   every: 15m  # slowed from 1m 2026-11-09 (ops-1244a): ada-nest queue dormant 10+d; OFF switch unchanged
   timeout: 60s
   env:
-    BOARD_NOTIFY_CHANNEL: tg
-    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+    BOARD_NOTIFY_CHANNEL: file
+    BOARD_NOTIFY_FILE: '%h/.local/state/nest-queue-watch.jsonl'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-queue-watch.py
   note: 'Tony ask 2026-10-23 — watch ada-nest Colab queue movement for a
     while. One-shot poller: reads gdrive:ada-nest/queue heartbeat +
     newest `log-*.txt` (current runner) or `run-*.out.log` (legacy)
     via `ssh idc02 rclone` (idc02 holds the gdrive remote; idc03 has
     none), notifies on pack prep/run/DONE/FAIL/drain/lease events
-    through the TG relay /send on idc03 loopback :8911
-    (board_notify tg channel), plus a >4min mid-job heartbeat-stall
-    alert. Targets the ada-ha TG group (-5410424865 via
-    BOARD_NOTIFY_TG_CHAT_ID — /send otherwise defaults to Tony''s DM).
+    through board_notify, plus a >4min mid-job heartbeat-stall
+    alert. BATCHED since 2026-12-19 (card ops-tg-research-digest,
+    tg-channels-control-surface decision 2): BOARD_NOTIFY_CHANNEL=file
+    writes ~/.local/state/nest-queue-watch.jsonl and the comms digest
+    "Ops event watch" section rolls it up twice daily — no more live
+    posts to the ada-ha TG group. Rollback: set env back to
+    BOARD_NOTIFY_CHANNEL=tg + BOARD_NOTIFY_TG_CHAT_ID=''-5410424865''.
     OFF SWITCH: `touch ~/.config/nest-queue-watch.off` on idc03
     (every tick exits silently), rm to resume — or pull this job entry.'
 - id: kanban-notify
-  name: Kanban watch — TG notify on card state changes
+  name: Kanban watch — batched notify on card state changes
   host: idc03
   dispatch: systemd
   emit_run: true
   every: 5m
   timeout: 90s
   env:
-    BOARD_NOTIFY_CHANNEL: tg
-    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+    BOARD_NOTIFY_CHANNEL: file
+    BOARD_NOTIFY_FILE: '%h/.local/state/kanban-notify.jsonl'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/kanban-notify.py
   note: 'Tony ask 2026-10-24 — same idea as nest-queue-watch but for the
     kanban: git-diff the served checkout''s cards dir since the last
     processed SHA, report per-card state changes (column moves, new
-    cards, +comms, requests added/answered) to the ada-ha TG group via
-    board_notify tg. Runs on idc03 (writer host — its git log carries
+    cards, +comms, requests added/answered) through board_notify.
+    Runs on idc03 (writer host — its git log carries
     all card mutations, board-api and file-write alike). First tick
-    records position without replaying history. OFF SWITCH:
+    records position without replaying history. BATCHED since
+    2026-12-19 (card ops-tg-research-digest,
+    tg-channels-control-surface decision 2): BOARD_NOTIFY_CHANNEL=file
+    writes ~/.local/state/kanban-notify.jsonl and the comms digest
+    "Ops event watch" section rolls it up twice daily — no more live
+    posts to the ada-ha TG group. Rollback: set env back to
+    BOARD_NOTIFY_CHANNEL=tg + BOARD_NOTIFY_TG_CHAT_ID=''-5410424865''.
+    OFF SWITCH:
     `touch ~/.config/kanban-notify.off` (each tick exits silently).'
 - id: mail-ci-cardify
   name: CI-failure mail -> kanban card comms (both mailboxes)
@@ -8342,27 +8352,35 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     are never printed. State at ~/.local/state/telegram-webhook-watch.json;
     repeated identical alerts are throttled to 6h. Canonical idc03 (OPS-2274 dedup 2026-12-13) — dormant tony_omen entry removed — monitors the idc03 ada-tg-relay webhook; a second watcher would double-alert.'
 - id: devin-dispatch-tg-watch
-  name: Devin dispatch watch — TG notify on job-ledger state changes
+  name: Devin dispatch watch — batched notify on job-ledger state changes
   host: idc03
   dispatch: systemd
   emit_run: true
   every: 5m
   timeout: 60s
   env:
-    BOARD_NOTIFY_CHANNEL: tg
-    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+    BOARD_NOTIFY_CHANNEL: file
+    BOARD_NOTIFY_FILE: '%h/.local/state/devin-dispatch-tg-watch.jsonl'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/devin-dispatch-tg-watch.py
   note: 'Card implement-and-track-devin-telegram-repor-fc0dc7 (DEV-0368)
     — Tony picked the chaba lane 2026-10-26: board_notify tg, nest-queue
     pattern, group targeting. One-shot poller: reads the shared dispatch
     job ledger (job/* + answer/* docs in MDDB ada-ha-bank-devin-handoff,
     written by devin-dispatch/devin-dispatch-watch/job-run on every
-    runner host) and pushes one TG message per new state — started /
-    done / FAILED / needs input / answered — to the ada-ha group via the
-    relay /send on idc03 loopback :8911. Runs on idc03 because the relay
-    is loopback-only and the MDDB leader lives there; one watcher covers
-    the whole fleet. First tick primes silently (no history replay);
+    runner host) and records one message per new state — started /
+    done / FAILED / needs input / answered — through board_notify.
+    Runs on idc03 because the relay is loopback-only and the MDDB leader
+    lives there; one watcher covers the whole fleet. First tick primes
+    silently (no history replay);
     DEVIN_TG_WATCH_CATCHUP_MIN=<n> re-admits recent docs on that tick.
+    BATCHED since 2026-12-19 (card ops-tg-research-digest,
+    tg-channels-control-surface decision 2): BOARD_NOTIFY_CHANNEL=file
+    writes ~/.local/state/devin-dispatch-tg-watch.jsonl and the comms
+    digest "Ops event watch" section rolls it up twice daily — no more
+    live posts to the ada-ha TG group (dispatch FAILED alerts still
+    reach Tony via devin-dispatch-watch''s HA iPhone push). Rollback:
+    set env back to BOARD_NOTIFY_CHANNEL=tg +
+    BOARD_NOTIFY_TG_CHAT_ID=''-5410424865''.
     OFF SWITCH: `touch ~/.config/devin-dispatch-tg-watch.off` (each tick
     exits silently), rm to resume — or pull this job entry. Canonical idc03 (OPS-2274 dedup 2026-12-13) — dormant tony_omen entry removed — local seen-state would double-TG every dispatch event.'
 - id: memory-recall-ablation
