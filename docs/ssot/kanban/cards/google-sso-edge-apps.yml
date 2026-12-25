@@ -1,7 +1,7 @@
 id: google-sso-edge-apps
 title: Google SSO edge apps — kanban + map3d + all gated CF apps
 column: backlog
-updated: 2026-12-25 10:51
+updated: 2026-12-25 11:09
 brief: 'Tony 2026-12-24 selected: add Google sign-in alongside existing CF Access OTP for all gated apps; create
   dedicated public app surfaces kanban.surf-thailand.com first and map3d.surf-thailand.com second.'
 priority: high
@@ -162,6 +162,10 @@ comms:
   from: chaba
   text: 'answer-sweep: ''failed — Tony reports https://kanban.surf-thailand.com/ show'' resolves please-do-the-final-human-browser-verifi-577b6e
     — no board action (option ''failed'' action=none)'
+- at: 2026-12-25 11:09
+  from: devin
+  text: 'raised request tony-reported-kanban-surf-thailand-com-a-c2e7a1: Tony reported kanban.surf-thailand.com
+    as ''this site can''t be reached''. Our curl probes from dell/idc02/idc03/con01/mn01'
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/caddy-converge.yml
 requests:
@@ -183,3 +187,20 @@ requests:
   answer: failed — Tony reports https://kanban.surf-thailand.com/ shows "this site can't be reached" before successful
     verification; exact browser error code/device still needed
   executed: 2026-12-25 none
+- id: tony-reported-kanban-surf-thailand-com-a-c2e7a1
+  ask: 'Tony reported kanban.surf-thailand.com as ''this site can''t be reached''. Our curl probes from dell/idc02/idc03/con01/mn01
+    now all reach Cloudflare Access correctly, so we need the exact browser failure to avoid guessing: which device/browser,
+    what exact Chrome error code (for example ERR_NAME_NOT_RESOLVED, ERR_CONNECTION_RESET, ERR_QUIC_PROTOCOL_ERROR,
+    ERR_TIMED_OUT, SSL/certificate error), and does https://map3d.surf-thailand.com/ behave the same? If it works
+    now, say works-now.'
+  status: open
+  at: 2026-12-25 11:09
+  from: devin
+  options:
+  - id: works-now
+    label: It works now in the same browser
+    action: none
+  - id: error-details
+    label: Still fails; exact error/device details in reply
+    action: none
+  suggested: error-details
