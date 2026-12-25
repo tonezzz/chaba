@@ -99,9 +99,36 @@ def structural() -> dict:
     except Exception:
         pass
     out["hard_limit"] = hard
+    rc, txt = sh(["systemctl", "--user", "is-active",
+                  "chaba-render-memory.timer"], timeout=15)
+    out["timer"] = {"active": txt.strip() == "active", "state": txt.strip()}
+    # render-memory runs --if-stale every 15min: outputs only advance
+    # when inputs change, so file mtime alone is NOT a freshness signal
+    # (quiet inputs -> legitimately old file -> false STALE, seen
+    # 2026-12-24). Real staleness = the render pipeline itself is
+    # behind: timer inactive, last service run failed, or no run in
+    # >45min (3 missed cycles of margin on the 15min cadence).
+    rc2, props = sh(["systemctl", "--user", "show",
+                     "chaba-render-memory.service",
+                     "-p", "Result", "-p", "ExecMainStartTimestamp",
+                     "--timestamp=unix"], timeout=15)
+    svc = {}
+    for line in props.splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            svc[k.strip()] = v.strip()
+    out["render_service"] = svc
+    try:
+        svc_age = now - float(svc.get("ExecMainStartTimestamp", "@0")[1:])
+    except (ValueError, IndexError):
+        svc_age = float("inf")
+    pipeline_fresh = (out["timer"]["active"]
+                      and svc.get("Result") == "success"
+                      and svc_age < 45 * 60)
+    out["pipeline_fresh"] = pipeline_fresh
     if out["context"].get("exists"):
         out["context"]["over_hard"] = out["context"]["chars"] > hard
-        out["context"]["stale"] = out["context"]["age_s"] > 2 * 3600
+        out["context"]["stale"] = not pipeline_fresh
     rep_ok = False
     if out["report"].get("exists"):
         try:
@@ -112,9 +139,6 @@ def structural() -> dict:
         except (OSError, ValueError) as e:
             out["report"]["parse_error"] = str(e)[:120]
     out["report"]["clean"] = rep_ok if out["report"].get("exists") else False
-    rc, txt = sh(["systemctl", "--user", "is-active",
-                  "chaba-render-memory.timer"], timeout=15)
-    out["timer"] = {"active": txt.strip() == "active", "state": txt.strip()}
     return out
 
 
