@@ -1,8 +1,8 @@
 id: openchamber-models-status-patch-rot-2-11
 title: models.status patch stale on @openchamber/web 2.11.0 — feature absent live; update timer pins 2.8.0 (downgrade
   risk)
-column: backlog
-updated: 2026-12-25 17:36
+column: done
+updated: 2026-12-25 18:18
 brief: Live @openchamber/web drifted to 2.11.0 (self-update float); openchamber-models-status.patch no longer applies,
   so /api/openchamber/models/status is absent. ExecStart still pins 2.8.0 — next monthly fire downgrades.
 priority: medium
@@ -101,4 +101,17 @@ comms:
   from: chaba
   text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
     — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 18:18
+  from: devin
+  text: 'DONE 2026-12-25 (OPS-3350): version policy = bump to 2.11.0 (live had self-updated there; downgrade would
+    have lost 3 minors). Regenerated openchamber-models-status.patch against pristine @openchamber/web@2.11.0 tarball
+    — same 5 files, modelsStatus now uses readLocationCatalog (plugin-activation wait) instead of raw client calls.
+    Applied live on idc02, node --check all 5 files OK, openchamber.service restarted (health 200). Verified consumer
+    proof: GET /api/openchamber/models/status?provider=lit'
+- at: 2026-12-25 18:18
+  from: devin
+  text: moved backlog -> done
 spec_verified: '2026-12-25'
+action:
+  status: done
+claim: {}
