@@ -848,6 +848,204 @@ class Case(unittest.TestCase):
         self.assertTrue(any("already in" in m.get("text", "")
                             for m in c.get("comms") or []), c["comms"])
 
+    # ------------------- landed-work rescue
+    # merge-sweep-zero-commit-false-negative (OPS-3359, the
+    # devin-lane-rate-limit-governance burn): a card whose deliverable
+    # ALREADY reached master — prior dispatch merge, out-of-band
+    # squash/PR, verified close + reopen — gets re-dispatched; the new
+    # session correctly produces zero commits and 'no delivered work'
+    # must NOT fire. landed_evidence() proves the landing from git +
+    # card comms before the zero-commit verdict.
+
+    def _push_master(self, path: str, content: str, msg: str) -> str:
+        """Commit on served/master, push, return the new tip sha."""
+        commit(self.served, path, content, msg)
+        r = git(self.served, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        return git(self.served, "rev-parse", "HEAD").stdout.strip()
+
+    def test_landed_comms_sha_verifies_empty_redispatch(self):
+        # the card's comms already report a merge whose sha is on
+        # master — the re-dispatch's empty branch is 'work already
+        # landed', verified + auto-closed, never a zero-commit fail.
+        landed = self._push_master("landed1.py", "x=1\n", "prior work")
+        tip = self._push_master("other.py", "y=2\n", "later work")
+        card = self.write_card(comms=[
+            {"at": "2026-12-20 10:00", "from": "chaba",
+             "text": f"merge-sweep: merged {landed} (dispatch/"
+                     "20200101-000000-prior-task from con01) -> "
+                     "origin/master — marked verified (exit_code=0) "
+                     "— auto-closed"}])
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertIs(a.get("verified"), True)
+        self.assertEqual(a.get("status"), "done")
+        self.assertEqual(c.get("column"), "done")  # auto-closed
+        sw = a.get("sweep") or {}
+        self.assertFalse(sw.get("zero_commit"), sw)
+        self.assertTrue(any("already landed" in m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+        self.assertFalse(any("verified gate failed" in m.get("text", "")
+                             for m in c.get("comms") or []), c["comms"])
+
+    def test_landed_prior_branch_merge_subject(self):
+        # no sha in comms — but a prior attempt's dispatch/<tid> branch
+        # is named by a merge commit on master: the tid->branch join
+        # proves the landing.
+        r = git(self.runner_repo, "checkout", "-qb",
+                "dispatch/20200101-000000-prior", "origin/master")
+        assert r.returncode == 0, r.stderr
+        commit(self.runner_repo, "prior.py", "x=1\n", "prior work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                "dispatch/20200101-000000-prior")
+        assert r.returncode == 0, r.stderr
+        # merge it into master the way close_out does — local branch
+        # ref -> "Merge branch 'dispatch/...'" subject on base
+        r = git(self.served, "fetch", "-q", "origin")
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "branch", "dispatch/20200101-000000-prior",
+                "origin/dispatch/20200101-000000-prior")
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "merge", "--no-ff", "--no-edit",
+                "dispatch/20200101-000000-prior")
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        card = self.write_card(comms=[
+            {"at": "2026-12-19 10:00", "from": "chaba",
+             "text": "started devin-task-20200101-000000-prior on "
+                     "con01 (dispatch executor=devin)"}])
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertIs(c["action"].get("verified"), True)
+        self.assertEqual(c.get("column"), "done")
+        self.assertFalse((c["action"].get("sweep") or {})
+                         .get("zero_commit"))
+
+    def test_landed_comms_sha_patch_equivalent(self):
+        # squash/rebase close-out: the comms-reported sha is NOT an
+        # ancestor of master but its patch is (cherry-picked under a
+        # different sha) — _sha_on_base's bounded cherry probe lands it.
+        r = git(self.runner_repo, "checkout", "-qb", "side",
+                "origin/master")
+        assert r.returncode == 0, r.stderr
+        commit(self.runner_repo, "squashed.py", "x=1\n", "squashed work")
+        side_sha = git(self.runner_repo, "rev-parse",
+                       "HEAD").stdout.strip()
+        r = git(self.runner_repo, "push", "-q", "origin", "side")
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "fetch", "-q", "origin", "side")
+        assert r.returncode == 0, r.stderr
+        # land the same patch on master under a different sha — the
+        # amend is REQUIRED, not cosmetic: a cherry-pick inside the
+        # same second reproduces author+committer+timestamp and yields
+        # the IDENTICAL sha, collapsing the patch-equivalence case
+        # into plain ancestry (message doesn't feed patch-id)
+        r = git(self.served, "cherry-pick", side_sha)
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "commit", "--amend", "-qm",
+                "squashed landing")
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        card = self.write_card(comms=[
+            {"at": "2026-12-20 10:00", "from": "devin",
+             "text": "KNB-0000 MERGED (squash) PR #999 -> "
+                     f"{side_sha} (CI green)"}])
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertIs(c["action"].get("verified"), True)
+        self.assertEqual(c.get("column"), "done")
+        self.assertFalse((c["action"].get("sweep") or {})
+                         .get("zero_commit"))
+
+    def test_landed_comms_sha_not_on_base_still_fails(self):
+        # negative: a comms 'merged <sha>' report whose sha resolves
+        # but is NOT on master and NOT patch-equivalent — the lie
+        # doesn't excuse the empty run.
+        r = git(self.runner_repo, "checkout", "-qb", "ghost",
+                "origin/master")
+        assert r.returncode == 0, r.stderr
+        commit(self.runner_repo, "ghost.py", "x=1\n", "never landed")
+        ghost_sha = git(self.runner_repo, "rev-parse",
+                        "HEAD").stdout.strip()
+        r = git(self.runner_repo, "push", "-q", "origin", "ghost")
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "fetch", "-q", "origin", "ghost")
+        assert r.returncode == 0, r.stderr
+        card = self.write_card(comms=[
+            {"at": "2026-12-20 10:00", "from": "chaba",
+             "text": f"merge-sweep: merged {ghost_sha} (dispatch/"
+                     "20200101-000000-ghost from con01) -> origin/"
+                     "master — marked verified — auto-closed"}])
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertIs(a.get("verified"), False)
+        self.assertEqual(a.get("status"), "queued")
+        self.assertTrue((a.get("sweep") or {}).get("zero_commit"), a)
+
+    def test_prior_verified_close_holds_in_review(self):
+        # heuristic (c): auto_close by a verified closer + recorded
+        # reopen + empty re-dispatch -> HOLD for a human (review),
+        # never a zero-commit fail/retry.
+        card = self.write_card(
+            auto_close={"by": "merge-sweep", "at": "2026-12-20 10:00",
+                        "note": "verified — evidence checks green"},
+            comms=[
+                {"at": "2026-12-20 10:00", "from": "chaba",
+                 "text": "merge-sweep: verified — auto-closed "
+                         "(column -> done)"},
+                {"at": "2026-12-21 09:00", "from": "tony",
+                 "text": "moved done -> backlog: reopened for "
+                         "follow-up"}])
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertIsNot(a.get("verified"), True)
+        self.assertNotEqual(a.get("status"), "queued")
+        self.assertNotEqual(a.get("status"), "failed")
+        sw = a.get("sweep") or {}
+        self.assertFalse(sw.get("zero_commit"), sw)
+        self.assertTrue(sw.get("verify_hold"), sw)
+        self.assertEqual(c.get("column"), "review")
+        self.assertTrue(any("presumed already on master" in
+                            m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+
+    def test_landed_evidence_cherry_unit(self):
+        # unit-level: session head's commits all patch-equivalent
+        # upstream (git cherry all '-') — landed_evidence proves it
+        # even though the branch was never merged under its own sha.
+        r = git(self.runner_repo, "checkout", "-qb", "side2",
+                "origin/master")
+        assert r.returncode == 0, r.stderr
+        commit(self.runner_repo, "patch.py", "x=1\n", "patch work")
+        side_sha = git(self.runner_repo, "rev-parse",
+                       "HEAD").stdout.strip()
+        r = git(self.runner_repo, "push", "-q", "origin", "side2")
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "fetch", "-q", "origin", "side2")
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "cherry-pick", side_sha)
+        assert r.returncode == 0, r.stderr
+        # same-second cherry-picks reproduce the identical sha —
+        # amend so the landed commit is a DIFFERENT sha carrying the
+        # same patch (the whole point of the cherry probe)
+        r = git(self.served, "commit", "--amend", "-qm",
+                "landed patch")
+        assert r.returncode == 0, r.stderr
+        r = git(self.served, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        base_tip = git(self.served, "rev-parse",
+                       "origin/master").stdout.strip()
+        detail = ms.landed_evidence(
+            {"comms": []}, self.served, side_sha, "origin/master",
+            base_tip, {"ancestor": False, "unmerged": 1}, "tid-x")
+        self.assertTrue(detail, "expected cherry all-upstream proof")
+        self.assertIn("patch-equivalent", detail)
+
     def test_verified_card_drains_to_done(self):
         # kanban-review-auto-close: a verified review card closes
         # itself — no git work needed (verified implies merged).

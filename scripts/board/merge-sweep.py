@@ -1180,6 +1180,225 @@ def produced_work(repo: Path, head: str, base_tip: str,
     return False, "no changed files vs base and no outcome doc"
 
 
+# ------------------------------------------- landed-work rescue
+# merge-sweep-zero-commit-false-negative (the 2026-12-13..23
+# devin-lane-rate-limit-governance burn, OPS-3359): a card whose
+# deliverable ALREADY reached master — a prior dispatch's merge, an
+# out-of-band PR/squash close-out, or a verified close that was later
+# reopened — gets re-dispatched; the new session correctly produces
+# zero commits (nothing is left to do) and the gate's 'no delivered
+# work' verdict burns retries and parks the card failed. Before that
+# verdict, landed_evidence() accepts three cheap proofs the
+# deliverable is on base already:
+#
+#   (a) git cherry: every commit on the session head is patch-
+#       equivalent upstream — the content landed under different
+#       shas (squash/rebase close-outs);
+#   (b) card comms: a merge/ship report naming a sha that is an
+#       ancestor of base (or patch-equivalent for a bounded
+#       single-side commit), or a dispatch/<branch> ref named by a
+#       merge commit on base;
+#   (c) card state: auto_close by a verified closer + a recorded
+#       reopen — the WEAKEST signal, held for a human (review) rather
+#       than verified: a reopen can mean new scope the empty run
+#       never attempted.
+#
+# KNB-3219 covered the mirror image — a zero-deliverable verdict
+# racing the CURRENT attempt's closeout push. This rescue covers the
+# complementary case where the work landed in a PRIOR dispatch (or
+# out-of-band) and the re-run had nothing left to deliver.
+
+# comms line that reports work reaching master — direction matters:
+# "merged X -> origin/master" / "X already in origin/master" /
+# "auto-merged" / "landed" / "shipped" / "squash". merge-sweep's own
+# diagnostic lines can carry 'merge-sweep:' but never these landing
+# verbs in the deliverable sense, so they don't qualify.
+_LAND_REPORT_RE = re.compile(
+    r"\bmerged\b|\bauto-?merged\b|\balready in\b|\blanded\b|"
+    r"\bshipped\b|\bsquash", re.I)
+# sha-ish token immediately after a landing keyword — keyword-
+# adjacency keeps base-tip/head shas quoted in unrelated notes from
+# counting as delivery evidence.
+_SHA_AFTER_RE = re.compile(
+    r"(?:merged|auto-?merged|commit|shipped|squash|landed|->|→|"
+    r"already in)\s*[('`\"#]*\s*([0-9a-f]{7,40})", re.I)
+# merge-commit subjects on base that name what they brought in:
+# "Merge branch 'dispatch/<x>' into HEAD" / "Merge commit '<sha>'"
+_LANDED_MERGE_SUBJ_RE = re.compile(
+    r"^Merge (?:branch '([^']+)'|commit '([0-9a-f]{40})')")
+_LANDED_REFS_CACHE: dict = {}
+# auto_close.by values that only get stamped after evidence-gated
+# closes (merge-sweep's verified stamp requires head_on_origin;
+# verify-closeout runs the card's own check contract; kanban-act's
+# mark_done requires auto_done_when green)
+_PRIOR_CLOSE_BY = frozenset(
+    {"merge-sweep", "verify-closeout", "kanban-act"})
+
+
+def _landed_merge_refs(repo: Path, base_tip: str) -> set:
+    """Branch names + commit shas named by merge commits reachable
+    from base_tip — the durable 'this dispatch landed' index, since
+    merged dispatch branches are usually GC'd from origin afterwards.
+    One bounded `git log --merges` scan per (repo, tip), cached."""
+    key = (str(repo), base_tip)
+    if key in _LANDED_REFS_CACHE:
+        return _LANDED_REFS_CACHE[key]
+    refs = set()
+    out = sh(["git", "-C", str(repo), "log", "--merges",
+              "--format=%s", "--max-count=4000", base_tip],
+             timeout=90).stdout or ""
+    for subj in out.splitlines():
+        mm = _LANDED_MERGE_SUBJ_RE.search(subj)
+        if mm:
+            refs.add(mm.group(1) or mm.group(2))
+    _LANDED_REFS_CACHE[key] = refs
+    return refs
+
+
+def _sha_on_base(repo: Path, tok: str, base_tip: str) -> str:
+    """Full sha when comms token `tok` resolves to a commit whose
+    content is on base_tip — direct ancestry, or patch-equivalence
+    for a bounded unmerged side (squash/rebase reports name the
+    pre-merge sha). '' otherwise."""
+    r = sh(["git", "-C", str(repo), "rev-parse", "--verify", "--quiet",
+            f"{tok}^{{commit}}"], timeout=20)
+    sha = (r.stdout or "").strip()
+    # a hex-looking REF name can resolve to an unrelated commit —
+    # require the abbrev to prefix the resolved sha
+    if r.returncode != 0 or not sha \
+            or not sha.lower().startswith(tok.lower()):
+        return ""
+    if sh(["git", "-C", str(repo), "merge-base", "--is-ancestor",
+           sha, base_tip], timeout=30).returncode == 0:
+        return sha
+    # not an ancestor — maybe squash-merged under a different sha:
+    # only worth a cherry probe when the commit sits on a short
+    # divergent side (a squash commit has ~1 commit outside base;
+    # an old branch tip can have thousands — skip those)
+    n = sh(["git", "-C", str(repo), "rev-list", "--count",
+            f"{base_tip}..{sha}"], timeout=30)
+    try:
+        cnt = int((n.stdout or "").strip() or 0)
+    except ValueError:
+        return ""
+    if not (0 < cnt <= 30):
+        return ""
+    ch = sh(["git", "-C", str(repo), "cherry", base_tip, sha],
+            timeout=60)
+    lines = [ln for ln in (ch.stdout or "").splitlines() if ln.strip()]
+    if lines and all(ln.startswith("-") for ln in lines):
+        return sha
+    return ""
+
+
+def _prior_verified_close(card: dict) -> str:
+    """Hold-detail for heuristic (c): the card was auto-closed by a
+    verified closer and deliberately reopened since — a re-dispatch
+    of already-shipped work. '' when no such history exists."""
+    if not reopened_after_close(card):
+        return ""
+    ac = card.get("auto_close")
+    by = str(ac.get("by") or "") if isinstance(ac, dict) else ""
+    if by in _PRIOR_CLOSE_BY:
+        return (f"card was auto-closed ({by} "
+                f"{(ac or {}).get('at') or ''}) then reopened — this "
+                "re-dispatch produced nothing; the earlier verified "
+                "deliverable is presumed already on master — confirm "
+                "by hand")
+    # comms-only proof — auto_close predates the field or was lost
+    # to a union merge: a verified-flavoured close line followed by
+    # a reopen marker
+    comms = [m for m in (card.get("comms") or []) if isinstance(m, dict)]
+    verified_at = ""
+    for m in comms:
+        t = str(m.get("text") or "")
+        if _CLOSE_RE.search(t) and re.search(
+                r"verified|merged|checks green", t, re.I):
+            verified_at = str(m.get("at") or "") or verified_at
+    if not verified_at:
+        return ""
+    for m in comms:
+        if str(m.get("at") or "") <= verified_at:
+            continue
+        if _REOPEN_RE.search(str(m.get("text") or "")):
+            return ("card comms record a verified close then a "
+                    "reopen — this re-dispatch produced nothing; the "
+                    "earlier deliverable is presumed already on "
+                    "master — confirm by hand")
+    return ""
+
+
+def landed_evidence(card: dict, repo: Path, head: str, base_ref: str,
+                    base_tip: str, m: dict, tid: str) -> str:
+    """'' or a detail proving the card's deliverable already reached
+    base — consulted ONLY when produced_work found an empty branch,
+    before the 'no delivered work' verdict. Objective git/comms
+    evidence verifies the attempt; the prior-close signal is kept
+    separate (_prior_verified_close -> hold, not verify)."""
+    # (a) the session head's own commits are all patch-equivalent
+    # upstream — content landed under different shas. Bounded like
+    # _sha_on_base: a landed-via-squash head carries ~1 commit
+    # outside base; patch-id'ing thousands is not 'cheap'
+    if not m.get("ancestor") \
+            and 0 < int(m.get("unmerged") or 0) <= 30:
+        out = sh(["git", "-C", str(repo), "cherry", base_tip, head],
+                 timeout=60).stdout or ""
+        lines = [ln for ln in out.splitlines() if ln.strip()]
+        if lines and all(ln.startswith("-") for ln in lines):
+            return (f"git cherry: all {len(lines)} commit(s) outside "
+                    f"{base_ref} on {str(head)[:12]} are "
+                    "patch-equivalent upstream — content already "
+                    "landed")
+    # (b) card comms — merge/ship reports naming shas or dispatch
+    # branches that resolve onto base
+    comms = [cm for cm in (card.get("comms") or [])
+             if isinstance(cm, dict)]
+    sha_cands: list = []
+    branch_cands: list = []
+    tids = set()
+    for cm in comms:
+        text = str(cm.get("text") or "")
+        for t in TASK_ID_RE.findall(text):
+            tids.add(t)
+        if not _LAND_REPORT_RE.search(text):
+            continue
+        for tok in _SHA_AFTER_RE.findall(text):
+            # all-digit tokens are dates/tids, not shas; require a-f
+            if re.search(r"[a-fA-F]", tok) and tok not in sha_cands:
+                sha_cands.append(tok)
+        for b in _BRANCH_RE.findall(text):
+            b = b.rstrip(".,;:)]}'\"")
+            if b and b not in branch_cands:
+                branch_cands.append(b)
+        if len(sha_cands) >= 12 and len(branch_cands) >= 8:
+            break
+    for t in tids:
+        b = f"dispatch/{t}"
+        if b not in branch_cands:
+            branch_cands.append(b)
+    cur = str(tid or "")
+    branch_cands = [b for b in branch_cands
+                    if b != f"dispatch/{cur}"][:12]
+    for tok in sha_cands[:12]:
+        sha = _sha_on_base(repo, tok, base_tip)
+        if sha:
+            return (f"card comms report {sha[:12]} on {base_ref} — "
+                    "the deliverable already landed")
+    if branch_cands:
+        landed_refs = _landed_merge_refs(repo, base_tip)
+        for b in branch_cands:
+            if b in landed_refs:
+                return (f"a merge commit on {base_ref} names {b} — "
+                        "work already landed")
+            for rev in (f"origin/{b}", b):
+                tip = dr._rev_parse(repo, rev)
+                if tip and tip in landed_refs:
+                    return (f"{rev} resolves to {tip[:12]}, named by "
+                            f"a merge commit on {base_ref} — work "
+                            "already landed")
+    return ""
+
+
 def profile_run_gate(probe: dict, card: dict) -> tuple:
     """(state, detail) for executor=opencode:profile-run sessions —
     'verified' when the runner closeout's artifact proof is complete,
@@ -1286,7 +1505,8 @@ def auto_done_ok(card: dict, by_id: dict) -> tuple:
 
 
 def verify_gate(card: dict, probe: dict, repo: Path, head: str,
-                base_tip: str, m: dict, tid: str, by_id: dict) -> dict:
+                base_tip: str, m: dict, tid: str, by_id: dict,
+                base_ref: str = "") -> dict:
     """The (a) exit / (b) deliverable / (c) auto_done_when conjunction.
     Returns {"verify"|"fail"|"hold"|"defer": True, "why": ...}."""
     prof_state, prof_why = profile_run_gate(probe, card)
@@ -1296,14 +1516,31 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
         # deliverable — the commit delta is irrelevant by construction
         ok_b, why_b = True, prof_why
     elif ok_b is False:
-        # a provably-empty delivery still verifies when the session
-        # declared the no-op in card comms — the marker IS the
-        # deliverable. ok_b None ('can't reconstruct the diff') is NOT
-        # rescued: an unaccountable merged head wants a human, not a
+        # landed-work rescue (merge-sweep-zero-commit-false-negative):
+        # an empty branch is not 'no delivered work' when the
+        # deliverable already reached base — prior dispatch merge,
+        # out-of-band squash/PR, or patch-equivalent commits. Checked
+        # BEFORE the no-op marker: objective evidence beats a
         # self-declared excuse.
-        noop = noop_reason(card)
-        if noop:
-            ok_b, why_b = True, f"no-op declared — {noop}"
+        landed = landed_evidence(card, repo, head, base_ref, base_tip,
+                                 m, tid)
+        if landed:
+            ok_b, why_b = True, landed
+        else:
+            # a provably-empty delivery still verifies when the session
+            # declared the no-op in card comms — the marker IS the
+            # deliverable. ok_b None ('can't reconstruct the diff') is
+            # NOT rescued: an unaccountable merged head wants a human,
+            # not a self-declared excuse.
+            noop = noop_reason(card)
+            if noop:
+                ok_b, why_b = True, f"no-op declared — {noop}"
+            else:
+                # weakest signal — prior verified close + reopen:
+                # hold for a human (review), never fail/retry
+                prior = _prior_verified_close(card)
+                if prior:
+                    return {"hold": True, "why": prior}
     ok_a, why_a = unit_exit(probe, card)
     if prof_state == "pending" and ok_b is False:
         # zero commits is EXPECTED for a profile-run (the artifact
@@ -3234,7 +3471,7 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
     # comms flag; auto_done_when gaps defer to kanban-act.
     base_tip = dr._rev_parse(repo, base_ref)
     g = verify_gate(card, probe, repo, head, base_tip, m, tid,
-                    by_id or {cid: card})
+                    by_id or {cid: card}, base_ref=base_ref)
     if g.get("fail"):
         # salvage guard (ops-dispatch-zero-commit-retry): a zero-commit
         # verdict must not auto-retry over verify-pending partial work.
