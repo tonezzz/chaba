@@ -1,0 +1,51 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "trading-meta-policy-chess-layer",
+  "strategy": "meta-cadence-dual-mom",
+  "stage": 6,
+  "verdict": "marginal",
+  "retrofit": true,
+  "decision_rationale": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26 rescore with cadence layering + mai-proxy-ew arm, window 2007-01-03 -> 2026-12-23, cost-model-v2 + flat-arm + sleeve-switch costs): nav 16.165, CAGR 14.95%, Sharpe 0.869 — the FIRST registered rule to beat the always-sector-mom12 incumbent on BOTH Sharpe (0.772) and CAGR (10.53%) — but with the worst drawdown of any book (maxDD -47.5% vs -33.7%), 111 switches / ~1031bps, below the DSR>=0.95 bar at trials.cumulative=1961, and ~9% of book-days held in mai-proxy-ew — a research/mark-only arm carrying the god-mai-executable-proxy NO-ADEQUATE-PROXY caveat and flagged non-promotable in the registry. Edge visible but fragile on three axes (multiple-testing, tail risk, non-promotable arm): marginal -> incubate-paper with caveats, forward OOS is the arbiter. Two forward blockers: (1) the rule needs DAILY marks (deferred — OPS-3430 scope 2); (2) promotion additionally requires a promotable-arm variant excluding or gating mai-proxy-ew — scoring that variant is a NEW trial under the register-before-score rule, not covered by this verdict.",
+  "registry": {},
+  "metrics": {
+    "prior_stages": "batch-scored as one pre-registered trial inside meta_policy_sim.py (screen->book->stress evidence in a single run; no separate stage artifacts — retrofit)",
+    "cagr_pct": 14.95,
+    "sharpe_annualized": 0.869,
+    "maxdd_pct": -47.49,
+    "nav_final": 16.1649,
+    "n_switches": 111,
+    "total_cost_bps": 1030.8,
+    "incumbent": {"id": "always-sector-mom12", "cagr_pct": 10.53, "sharpe_annualized": 0.772, "maxdd_pct": -33.72},
+    "cagr_excess_vs_incumbent_pp": 4.42,
+    "sharpe_vs_incumbent": 0.097,
+    "oracle_ceiling": {"cagr_pct": 64.33, "note": "hindsight-best arm per month incl. mai-proxy-ew; headroom vs best rule ~49pp CAGR"},
+    "dsr": "below DSR>=0.95 bar at trials.cumulative=1961",
+    "caveats": [
+      "maxDD -47.5% is the worst of all books — return comes with deeper tail risk",
+      "~9% of book-days in mai-proxy-ew (research/mark-only arm, NO-ADEQUATE-PROXY) — non-promotable; promotable variant is a new trial",
+      "below DSR bar at current trial count; in-sample cannot promote",
+      "needs daily marks for forward shadow — deferred until OPS-3430 daily-grid extension lands"
+    ],
+    "window": ["2007-01-03", "2026-12-23"]
+  },
+  "reproduce_cmd": "python3 experiments/trading-strategy-eval/meta_policy_sim.py  # regenerates policies/meta-cadence-dual-mom.nav.csv + arm-calendars.json + meta-policy-sim-<date>.{json,md}; needs pandas, data/cost-model-v2/cost_panel.pkl, docs/reports/trading-strategy-eval/sleeve-tapes/ incl. mai-proxy-ew",
+  "data_snapshot": {
+    "window": ["2007-01-03", "2026-12-23"],
+    "sources": [
+      "set_pit_stocks_tr panel + sleeve tapes (docs/reports/trading-strategy-eval/sleeve-tapes/)",
+      "meta-policy/arm-calendars.json (per-arm native decision cadences)",
+      "cost_model_v2 per-name panel"
+    ]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-26",
+  "notes": "Retrofit: VERDICT artifact for meta-cadence-dual-mom (trial 1961, EXPANSION cadence layering). Dir convention trading-meta-policy-chess-layer--<strategy> because the flat <card-id>/stage-<n>.json layout allows one artifact per stage per card and all six rules share the parent card. registry-apply writes status=incubate-paper + decision.outcome=incubate-marginal; PAPER stage opens but marks are deferred on the daily-grid extension (OPS-3430 scope 2).",
+  "evidence": [
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.md",
+    "docs/reports/trading-strategy-eval/meta-policy/arm-calendars.json",
+    "docs/reports/trading-strategy-eval/meta-policy/policies/meta-cadence-dual-mom.nav.csv",
+    "docs/reports/trading-strategy-eval/sleeve-tapes/mai-proxy-ew/scorecard.json",
+    "dispatch-outcome-20261226-034057-remainder-of-trading-meta-poli.md"
+  ]
+}

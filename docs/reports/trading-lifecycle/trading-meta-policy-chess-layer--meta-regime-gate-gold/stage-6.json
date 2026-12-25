@@ -1,0 +1,45 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "trading-meta-policy-chess-layer",
+  "strategy": "meta-regime-gate-gold",
+  "stage": 6,
+  "verdict": "dead",
+  "retrofit": true,
+  "decision_rationale": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2 + 15bp/side gold + 5bp sleeve-switch): nav 2.209, CAGR 4.05%, Sharpe 0.362, maxDD -27.9%, 148 switches / 2589bps cost. The rule is dominated by BOTH of its own legs: always-gold-thb-bh earns CAGR 8.96% / Sharpe 0.557 and the sector-mom12 incumbent earns 10.53% / 0.772 — month-end switching into and out of gold pays the flat-arm cost plus sleeve-switch fee on every transition and still ends below gold buy-and-hold. The regime map's chop/risk-off -> gold mapping adds a timing layer that subtracts value versus holding the haven continuously. Reject: dominated formulation; gold-as-regime-hedge would need a different (daily or signal-gated) construction registered as a new trial.",
+  "registry": {
+    "outcome": "reject",
+    "status_reason": "TRL stage-6 dead 2026-12-26 (card trading-meta-policy-chess-layer): in-sample CAGR 4.05%/Sharpe 0.362 dominated by always-gold-thb-bh (8.96%/0.557) and the sector-mom12 incumbent (10.53%/0.772); 148 switches cost 2589bps. Formulation rejected."
+  },
+  "metrics": {
+    "prior_stages": "batch-scored as one pre-registered trial inside meta_policy_sim.py (screen->book->stress evidence in a single run; no separate stage artifacts — retrofit)",
+    "cagr_pct": 4.05,
+    "sharpe_annualized": 0.362,
+    "maxdd_pct": -27.89,
+    "nav_final": 2.2087,
+    "n_switches": 148,
+    "total_cost_bps": 2589.5,
+    "incumbent": {"id": "always-sector-mom12", "cagr_pct": 10.53, "sharpe_annualized": 0.772, "maxdd_pct": -33.72},
+    "dominated_by": {"always-gold-thb-bh": {"cagr_pct": 8.96, "sharpe_annualized": 0.557}},
+    "dsr": "below DSR>=0.95 bar at trials.cumulative=1961",
+    "window": ["2007-01-03", "2026-12-23"]
+  },
+  "reproduce_cmd": "python3 experiments/trading-strategy-eval/meta_policy_sim.py  # regenerates policies/meta-regime-gate-gold.nav.csv + meta-policy-sim-<date>.{json,md}; needs pandas, data/cost-model-v2/cost_panel.pkl, docs/reports/trading-strategy-eval/sleeve-tapes/",
+  "data_snapshot": {
+    "window": ["2007-01-03", "2026-12-23"],
+    "sources": [
+      "set_pit_stocks_tr panel + sleeve tapes (docs/reports/trading-strategy-eval/sleeve-tapes/)",
+      "meta-policy/regime-map-v1-{monthly,daily}.csv (frozen classifier)",
+      "cost_model_v2 per-name panel"
+    ]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-26",
+  "notes": "Retrofit: VERDICT artifact for meta-regime-gate-gold. Dir convention trading-meta-policy-chess-layer--<strategy> because the flat <card-id>/stage-<n>.json layout allows one artifact per stage per card and all six rules share the parent card.",
+  "evidence": [
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.md",
+    "docs/reports/trading-strategy-eval/meta-policy/policies/meta-regime-gate-gold.nav.csv",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-oracle-stress-2026-12-26.json",
+    "dispatch-outcome-20261226-025331-remainder-of-trading-meta-poli.md"
+  ]
+}

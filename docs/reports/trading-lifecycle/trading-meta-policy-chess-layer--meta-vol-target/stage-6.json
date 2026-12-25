@@ -1,0 +1,48 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "trading-meta-policy-chess-layer",
+  "strategy": "meta-vol-target",
+  "stage": 6,
+  "verdict": "marginal",
+  "retrofit": true,
+  "decision_rationale": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2): nav 4.664, CAGR 8.02%, Sharpe 0.792 — the only monthly-grid rule edging the incumbent on Sharpe (0.772) — with maxDD -30.0% vs -33.7%, but it gives up ~2.5pp of CAGR (8.02% vs 10.53%) and runs 140 resize events / 417bps. Profile is a defensive overlay: slightly better risk-adjusted return and shallower drawdown at a real return cost, with vol-estimate noise as the fragility. Marginal -> incubate-paper with reduced scope: the rule needs DAILY sleeve marks to shadow forward (deferred — the sector paper ledger is monthly; daily-grid extension is OPS-3430 scope item 2), so its stage-7 PAPER clock cannot start until that lands. If the daily shadow later shows the Sharpe edge survives costs, promotion still needs the >=63 paper-OOS-day gate.",
+  "registry": {},
+  "metrics": {
+    "prior_stages": "batch-scored as one pre-registered trial inside meta_policy_sim.py (screen->book->stress evidence in a single run; no separate stage artifacts — retrofit)",
+    "cagr_pct": 8.02,
+    "sharpe_annualized": 0.792,
+    "maxdd_pct": -30.02,
+    "nav_final": 4.6642,
+    "n_resize_events": 140,
+    "total_cost_bps": 416.8,
+    "incumbent": {"id": "always-sector-mom12", "cagr_pct": 10.53, "sharpe_annualized": 0.772, "maxdd_pct": -33.72},
+    "sharpe_vs_incumbent": 0.02,
+    "cagr_vs_incumbent_pp": -2.51,
+    "maxdd_vs_incumbent_pp": 3.7,
+    "dsr": "below DSR>=0.95 bar at trials.cumulative=1961",
+    "caveats": [
+      "CAGR ~2.5pp below incumbent — defensive overlay profile, not a return engine",
+      "needs daily marks for forward shadow — deferred until OPS-3430 daily-grid extension lands",
+      "below DSR bar at current trial count; in-sample cannot promote"
+    ],
+    "window": ["2007-01-03", "2026-12-23"]
+  },
+  "reproduce_cmd": "python3 experiments/trading-strategy-eval/meta_policy_sim.py  # regenerates policies/meta-vol-target.nav.csv + meta-policy-sim-<date>.{json,md}; needs pandas, data/cost-model-v2/cost_panel.pkl, docs/reports/trading-strategy-eval/sleeve-tapes/",
+  "data_snapshot": {
+    "window": ["2007-01-03", "2026-12-23"],
+    "sources": [
+      "set_pit_stocks_tr panel + sleeve tapes (docs/reports/trading-strategy-eval/sleeve-tapes/)",
+      "cost_model_v2 per-name panel"
+    ]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-26",
+  "notes": "Retrofit: VERDICT artifact for meta-vol-target. Dir convention trading-meta-policy-chess-layer--<strategy> because the flat <card-id>/stage-<n>.json layout allows one artifact per stage per card and all six rules share the parent card. registry-apply writes status=incubate-paper + decision.outcome=incubate-marginal; PAPER stage opens but marks are deferred on the daily-grid extension (OPS-3430 scope 2).",
+  "evidence": [
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.md",
+    "docs/reports/trading-strategy-eval/meta-policy/policies/meta-vol-target.nav.csv",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-oracle-stress-2026-12-26.json",
+    "dispatch-outcome-20261226-025331-remainder-of-trading-meta-poli.md"
+  ]
+}

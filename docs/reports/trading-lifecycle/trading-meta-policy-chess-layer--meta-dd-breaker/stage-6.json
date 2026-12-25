@@ -1,0 +1,44 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "trading-meta-policy-chess-layer",
+  "strategy": "meta-dd-breaker",
+  "stage": 6,
+  "verdict": "dead",
+  "retrofit": true,
+  "decision_rationale": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2 + 5bp sleeve-switch; the only daily-grid rule): nav 2.859, CAGR 5.40%, Sharpe 0.518, maxDD -36.4%, 14 transitions / 156bps. The -15% trip / -5% re-entry band keeps the book flat through every stress episode (net 0 in 5/6 oracle-bound episodes) but ALSO flat through the V-shaped recoveries — the same failure mode as the regime gate: mechanical de-risking without a recovery signal gives back the rebound. Dominated by the always-sector-mom12 incumbent on CAGR (5.40% vs 10.53%), Sharpe (0.518 vs 0.772) and maxDD (-36.4% vs -33.7%). Registry status_reason already read 'Reject-leaning'; the committed evidence confirms it. A breaker layered ON TOP of an incumbent book (rather than as a standalone selector) is a different formulation and would be a new registered trial.",
+  "registry": {
+    "outcome": "reject",
+    "status_reason": "TRL stage-6 dead 2026-12-26 (card trading-meta-policy-chess-layer): in-sample CAGR 5.40%/Sharpe 0.518/maxDD -36.4% vs incumbent 10.53%/0.772/-33.7% — breaker stays flat through recoveries (same failure mode as regime gate); dominated on every metric. Formulation rejected."
+  },
+  "metrics": {
+    "prior_stages": "batch-scored as one pre-registered trial inside meta_policy_sim.py (screen->book->stress evidence in a single run; no separate stage artifacts — retrofit)",
+    "cagr_pct": 5.4,
+    "sharpe_annualized": 0.518,
+    "maxdd_pct": -36.38,
+    "nav_final": 2.8593,
+    "n_transitions": 14,
+    "total_cost_bps": 155.9,
+    "incumbent": {"id": "always-sector-mom12", "cagr_pct": 10.53, "sharpe_annualized": 0.772, "maxdd_pct": -33.72},
+    "stress_episodes_flat": "5/6 net 0.0 (flat through crashes AND recoveries)",
+    "dsr": "below DSR>=0.95 bar at trials.cumulative=1961",
+    "window": ["2007-01-03", "2026-12-23"]
+  },
+  "reproduce_cmd": "python3 experiments/trading-strategy-eval/meta_policy_sim.py  # regenerates policies/meta-dd-breaker.nav.csv + meta-policy-sim-<date>.{json,md}; needs pandas, data/cost-model-v2/cost_panel.pkl, docs/reports/trading-strategy-eval/sleeve-tapes/",
+  "data_snapshot": {
+    "window": ["2007-01-03", "2026-12-23"],
+    "sources": [
+      "set_pit_stocks_tr panel + sleeve tapes (docs/reports/trading-strategy-eval/sleeve-tapes/)",
+      "cost_model_v2 per-name panel"
+    ]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-26",
+  "notes": "Retrofit: VERDICT artifact for meta-dd-breaker — the only daily-grid rule in the wave. Dir convention trading-meta-policy-chess-layer--<strategy> because the flat <card-id>/stage-<n>.json layout allows one artifact per stage per card and all six rules share the parent card.",
+  "evidence": [
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.md",
+    "docs/reports/trading-strategy-eval/meta-policy/policies/meta-dd-breaker.nav.csv",
+    "docs/reports/trading-strategy-eval/meta-policy/meta-policy-oracle-stress-2026-12-26.json",
+    "dispatch-outcome-20261226-025331-remainder-of-trading-meta-poli.md"
+  ]
+}

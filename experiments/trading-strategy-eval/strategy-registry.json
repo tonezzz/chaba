@@ -1525,8 +1525,8 @@
    "primary_horizon": "H1-month",
    "id": "meta-regime-gate-flat",
    "name": "Meta-Policy Rule A \u2014 Regime Gate -> Book else Flat",
-   "status": "candidate",
-   "status_reason": "Scored in-sample 2026-12-26: nav 1.07 (+7.2%, CAGR 0.35%, Sharpe 0.085, maxDD -26.3%) vs always-sector-mom12 +638%/Sharpe 0.77 \u2014 the frozen risk-on label is too restrictive (~25% time in market) and the gate destroys value. Reject-leaning; kept registered for the trial ledger.",
+   "status": "dead",
+   "status_reason": "TRL stage-6 dead 2026-12-26 (card trading-meta-policy-chess-layer): in-sample CAGR 0.35%/Sharpe 0.085 vs incumbent 10.53%/0.772 \u2014 regime-gate-to-flat destroys return without cutting tail risk; formulation rejected.",
    "edge_hypothesis": "Hold the sector-mom12 book only when the frozen regime map says risk-on; flat otherwise. Tests whether the classifier adds timing value over the sleeve internal regime6m gate.",
    "universe": {
     "arms": [
@@ -1543,11 +1543,22 @@
    "evidence": {
     "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
     "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-regime-gate-flat.nav.csv",
-    "stress": "meta-policy-oracle-stress-2026-12-26.json (flat through all 6 episodes \u2014 classifier de-risks every stress window)"
+    "stress": "meta-policy-oracle-stress-2026-12-26.json (flat through all 6 episodes \u2014 classifier de-risks every stress window)",
+    "trl_artifact": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-regime-gate-flat/stage-6.json"
    },
    "execution_notes": [
-    "44 switches, 875bps total switch cost. Double-gating: sleeve internal regime6m gate still applies inside risk-on months."
-   ]
+    "44 switches, 875bps total switch cost. Double-gating: sleeve internal regime6m gate still applies inside risk-on months.",
+    "TRL stage-6 verdict dead (2026-12-26, card trading-meta-policy-chess-layer): docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-regime-gate-flat/stage-6.json"
+   ],
+   "decision": {
+    "date": "2026-12-26",
+    "outcome": "reject",
+    "card": "trading-meta-policy-chess-layer",
+    "evidence": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-regime-gate-flat/stage-6.json",
+    "trl_stage": 6,
+    "verdict": "dead",
+    "note": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2 per-name + 5bp sleeve-switch): nav 1.072, CAGR 0.35%, Sharpe 0.085, maxDD -26.3% vs the always-sector-mom12 incumbent CAGR 10.53% / Sharpe 0.772 / maxDD -33.7%. The frozen regime map (regime-map-v1) labels risk-on in only ~23% of months (60/264); gating the book flat outside risk-on destroys ~97% of incumbent return while still carrying a -26% drawdown \u2014 the classifier's regime state does not time the sleeve better than the sleeve's own internal regime6m gate. The or"
+   }
   },
   {
    "wave": "meta-policy",
@@ -1556,8 +1567,8 @@
    "primary_horizon": "H1-month",
    "id": "meta-regime-gate-gold",
    "name": "Meta-Policy Rule B \u2014 Regime Gate -> Book else Gold",
-   "status": "candidate",
-   "status_reason": "Scored in-sample 2026-12-26: nav 2.21 (+120.9%, CAGR 4.05%, Sharpe 0.362, maxDD -27.9%) \u2014 better than gate-flat but far below always-sector-mom12; 148 switches / 2589bps cost. Reject-leaning.",
+   "status": "dead",
+   "status_reason": "TRL stage-6 dead 2026-12-26 (card trading-meta-policy-chess-layer): in-sample CAGR 4.05%/Sharpe 0.362 dominated by always-gold-thb-bh (8.96%/0.557) and the sector-mom12 incumbent (10.53%/0.772); 148 switches cost 2589bps. Formulation rejected.",
    "edge_hypothesis": "risk-on -> sector-mom12 book; chop/risk-off -> gold-thb-bh haven; crisis -> cash. Tests gold as the non-equity leg the dual-momentum sleeve family lacks.",
    "universe": {
     "arms": [
@@ -1574,11 +1585,22 @@
    },
    "evidence": {
     "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
-    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-regime-gate-gold.nav.csv"
+    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-regime-gate-gold.nav.csv",
+    "trl_artifact": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-regime-gate-gold/stage-6.json"
    },
    "execution_notes": [
-    "148 switches \u2014 chop<->gold churn is the cost driver; gold leg uses flat 15bp/side proxy (cost-v2 does not model XAU_THB)."
-   ]
+    "148 switches \u2014 chop<->gold churn is the cost driver; gold leg uses flat 15bp/side proxy (cost-v2 does not model XAU_THB).",
+    "TRL stage-6 verdict dead (2026-12-26, card trading-meta-policy-chess-layer): docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-regime-gate-gold/stage-6.json"
+   ],
+   "decision": {
+    "date": "2026-12-26",
+    "outcome": "reject",
+    "card": "trading-meta-policy-chess-layer",
+    "evidence": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-regime-gate-gold/stage-6.json",
+    "trl_stage": 6,
+    "verdict": "dead",
+    "note": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2 + 15bp/side gold + 5bp sleeve-switch): nav 2.209, CAGR 4.05%, Sharpe 0.362, maxDD -27.9%, 148 switches / 2589bps cost. The rule is dominated by BOTH of its own legs: always-gold-thb-bh earns CAGR 8.96% / Sharpe 0.557 and the sector-mom12 incumbent earns 10.53% / 0.772 \u2014 month-end switching into and out of gold pays the flat-arm cost plus sleeve-switch fee on every transition and still ends below gold buy-and-hold. The regime map's chop/risk-off -> gold mapping adds a"
+   }
   },
   {
    "wave": "meta-policy",
@@ -1587,7 +1609,7 @@
    "primary_horizon": "H1-month",
    "id": "meta-dual-momentum",
    "name": "Meta-Policy Rule C \u2014 Dual Momentum (equity vs gold vs cash)",
-   "status": "candidate",
+   "status": "incubate-paper",
    "status_reason": "Scored in-sample 2026-12-26: nav 8.54 (+753.9%, CAGR 11.34%, Sharpe 0.689, maxDD -39.5%) \u2014 best CAGR among the 5 registered rules and beats always-sector-mom12 on return (+116pp) but NOT on Sharpe (0.689 vs 0.772) or maxDD. Leading candidate; promotion still needs forward OOS.",
    "edge_hypothesis": "Monthly dual momentum across sleeves: hold the leg (sector-mom12 equity book, gold-thb-bh, or cash) with the best trailing-12m return; cash when all <= 0. Classic dual-momentum applied to the unified sleeve tapes.",
    "universe": {
@@ -1607,11 +1629,22 @@
    "evidence": {
     "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
     "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-dual-momentum.nav.csv",
-    "stress": "per-episode: +10.9% covid-2020-crash, +46.0% set-2024-25-political, -6.2% china-deval-2015"
+    "stress": "per-episode: +10.9% covid-2020-crash, +46.0% set-2024-25-political, -6.2% china-deval-2015",
+    "trl_artifact": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-dual-momentum/stage-6.json"
    },
    "execution_notes": [
-    "Only 24 switches \u2014 momentum is sticky monthly; lowest switch-cost drag of the causal rules (209bps). Does not use the regime map (rule c is regime-free by spec)."
-   ]
+    "Only 24 switches \u2014 momentum is sticky monthly; lowest switch-cost drag of the causal rules (209bps). Does not use the regime map (rule c is regime-free by spec).",
+    "TRL stage-6 verdict marginal (2026-12-26, card trading-meta-policy-chess-layer): docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-dual-momentum/stage-6.json"
+   ],
+   "decision": {
+    "date": "2026-12-26",
+    "outcome": "incubate-marginal",
+    "card": "trading-meta-policy-chess-layer",
+    "evidence": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-dual-momentum/stage-6.json",
+    "trl_stage": 6,
+    "verdict": "marginal",
+    "note": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2 + 15bp/side gold + 5bp sleeve-switch): nav 8.539, CAGR 11.34% \u2014 the best CAGR of the monthly-grid rules and +0.81pp over the always-sector-mom12 incumbent (10.53%) \u2014 but Sharpe 0.689 vs incumbent 0.772 and maxDD -39.5% vs -33.7%, with 24 switches / 209bps. Trailing-12m sleeve momentum adds return but not risk-adjusted value in-sample; the edge is visible yet fragile (single window, cost-sensitive, below the DSR>=0.95 bar at trials.cumulative=1961). Marginal -> incuba"
+   }
   },
   {
    "wave": "meta-policy",
@@ -1620,7 +1653,7 @@
    "primary_horizon": "H1-month",
    "id": "meta-vol-target",
    "name": "Meta-Policy Rule D \u2014 Vol-Targeting Overlay (scale by realized vol)",
-   "status": "candidate",
+   "status": "incubate-paper",
    "status_reason": "Scored in-sample 2026-12-26: nav 4.66 (+366.4%, CAGR 8.02%, Sharpe 0.792, maxDD -30.0%) \u2014 improves Sharpe vs always-sector-mom12 (0.792 vs 0.772) and cuts maxDD ~4pp but gives up ~270pp of return; 140 monthly resizes / 417bps cost. Marginal candidate.",
    "edge_hypothesis": "Scale sector-mom12 exposure by 12% target vol / 21d realized vol (cap 1.0, de-risk only) \u2014 harvest the book with a vol overlay instead of binary switching.",
    "universe": {
@@ -1634,11 +1667,22 @@
    },
    "evidence": {
     "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
-    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-vol-target.nav.csv"
+    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-vol-target.nav.csv",
+    "trl_artifact": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-vol-target/stage-6.json"
    },
    "execution_notes": [
-    "Cap 1.0 = de-risk only, no leverage (mark-only convention). 140 switches are mostly small monthly resizes."
-   ]
+    "Cap 1.0 = de-risk only, no leverage (mark-only convention). 140 switches are mostly small monthly resizes.",
+    "TRL stage-6 verdict marginal (2026-12-26, card trading-meta-policy-chess-layer): docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-vol-target/stage-6.json"
+   ],
+   "decision": {
+    "date": "2026-12-26",
+    "outcome": "incubate-marginal",
+    "card": "trading-meta-policy-chess-layer",
+    "evidence": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-vol-target/stage-6.json",
+    "trl_stage": 6,
+    "verdict": "marginal",
+    "note": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2): nav 4.664, CAGR 8.02%, Sharpe 0.792 \u2014 the only monthly-grid rule edging the incumbent on Sharpe (0.772) \u2014 with maxDD -30.0% vs -33.7%, but it gives up ~2.5pp of CAGR (8.02% vs 10.53%) and runs 140 resize events / 417bps. Profile is a defensive overlay: slightly better risk-adjusted return and shallower drawdown at a real return cost, with vol-estimate noise as the fragility. Marginal -> incubate-paper with reduced scope: the rule needs DAILY sleeve marks to shadow "
+   }
   },
   {
    "wave": "meta-policy",
@@ -1647,8 +1691,8 @@
    "primary_horizon": "H1-month",
    "id": "meta-dd-breaker",
    "name": "Meta-Policy Rule E \u2014 Drawdown Circuit-Breaker",
-   "status": "candidate",
-   "status_reason": "Scored in-sample 2026-12-26: nav 2.86 (+185.9%, CAGR 5.40%, Sharpe 0.518, maxDD -36.4%) \u2014 trips at -15% sleeve DD, re-enters at -5%; flat through every stress episode but gives back the recovery, worst rule after gate-flat. Reject-leaning.",
+   "status": "dead",
+   "status_reason": "TRL stage-6 dead 2026-12-26 (card trading-meta-policy-chess-layer): in-sample CAGR 5.40%/Sharpe 0.518/maxDD -36.4% vs incumbent 10.53%/0.772/-33.7% \u2014 breaker stays flat through recoveries (same failure mode as regime gate); dominated on every metric. Formulation rejected.",
    "edge_hypothesis": "De-risk sector-mom12 to cash when its own NAV drawdown hits -15% from peak; re-enter when DD recovers to -5% (hysteresis). Tests mechanical DD control vs regime signals.",
    "universe": {
     "base": "sector-mom12",
@@ -1663,11 +1707,22 @@
    "evidence": {
     "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
     "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-dd-breaker.nav.csv",
-    "stress": "net 0.0 in 5/6 episodes (stays flat through crashes AND recoveries)"
+    "stress": "net 0.0 in 5/6 episodes (stays flat through crashes AND recoveries)",
+    "trl_artifact": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-dd-breaker/stage-6.json"
    },
    "execution_notes": [
-    "14 transitions; the -5% re-entry band keeps it out through V-recoveries \u2014 same failure mode as the regime gate."
-   ]
+    "14 transitions; the -5% re-entry band keeps it out through V-recoveries \u2014 same failure mode as the regime gate.",
+    "TRL stage-6 verdict dead (2026-12-26, card trading-meta-policy-chess-layer): docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-dd-breaker/stage-6.json"
+   ],
+   "decision": {
+    "date": "2026-12-26",
+    "outcome": "reject",
+    "card": "trading-meta-policy-chess-layer",
+    "evidence": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-dd-breaker/stage-6.json",
+    "trl_stage": 6,
+    "verdict": "dead",
+    "note": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26, window 2007-01-03 -> 2026-12-23, cost-model-v2 + 5bp sleeve-switch; the only daily-grid rule): nav 2.859, CAGR 5.40%, Sharpe 0.518, maxDD -36.4%, 14 transitions / 156bps. The -15% trip / -5% re-entry band keeps the book flat through every stress episode (net 0 in 5/6 oracle-bound episodes) but ALSO flat through the V-shaped recoveries \u2014 the same failure mode as the regime gate: mechanical de-risking without a recovery signal gives back the rebound. Dominated by the always-sector-mom12 incumbent on CAGR (5.40% vs "
+   }
   },
   {
    "wave": "meta-policy",
@@ -1676,7 +1731,7 @@
    "primary_horizon": "H1-daily-signal",
    "id": "meta-cadence-dual-mom",
    "name": "Meta-Policy Rule F \u2014 Cadence-Layered Dual Momentum",
-   "status": "candidate",
+   "status": "incubate-paper",
    "status_reason": "Pre-registered 2026-12-26 (EXPANSION cadence layering) BEFORE first score; scored once by meta_policy_sim.py \u2014 see meta-policy-sim report for the in-sample read. Promotion still needs forward OOS.",
    "edge_hypothesis": "Cadence layering: each sleeve arm's momentum signal refreshes only at its native decision cadence (VI quarterly, sector-mom12/-ls monthly, MAI family + gold daily), so fast sleeves react daily while slow books keep their stale-but-honest opinion. Daily tournament picks the arm with the best positive latest trailing-12m signal; cash when all <= 0.",
    "universe": {
@@ -1709,12 +1764,23 @@
    },
    "evidence": {
     "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
-    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-cadence-dual-mom.nav.csv"
+    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-cadence-dual-mom.nav.csv",
+    "trl_artifact": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-cadence-dual-mom/stage-6.json"
    },
    "execution_notes": [
     "mai-proxy-ew is a research/mark-only arm (EW-199 MAI basket thin \u2014 god-mai-executable-proxy verdict); included in the tournament for information, flagged non-promotable.",
-    "VI arm unavailable before 2022-06 (tape start) \u2014 sd.available gates it; signals warm up one cadence period after each arm's tape start."
-   ]
+    "VI arm unavailable before 2022-06 (tape start) \u2014 sd.available gates it; signals warm up one cadence period after each arm's tape start.",
+    "TRL stage-6 verdict marginal (2026-12-26, card trading-meta-policy-chess-layer): docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-cadence-dual-mom/stage-6.json"
+   ],
+   "decision": {
+    "date": "2026-12-26",
+    "outcome": "incubate-marginal",
+    "card": "trading-meta-policy-chess-layer",
+    "evidence": "docs/reports/trading-lifecycle/trading-meta-policy-chess-layer--meta-cadence-dual-mom/stage-6.json",
+    "trl_stage": 6,
+    "verdict": "marginal",
+    "note": "In-sample verdict on the single pre-registered trial (meta-policy-sim-2026-12-26 rescore with cadence layering + mai-proxy-ew arm, window 2007-01-03 -> 2026-12-23, cost-model-v2 + flat-arm + sleeve-switch costs): nav 16.165, CAGR 14.95%, Sharpe 0.869 \u2014 the FIRST registered rule to beat the always-sector-mom12 incumbent on BOTH Sharpe (0.772) and CAGR (10.53%) \u2014 but with the worst drawdown of any book (maxDD -47.5% vs -33.7%), 111 switches / ~1031bps, below the DSR>=0.95 bar at trials.cumulative=1961, and ~9% of book-days held in mai-proxy-ew \u2014 a research/mark-only arm carrying the god-mai-exec"
+   }
   }
  ],
  "multiple_testing": {
