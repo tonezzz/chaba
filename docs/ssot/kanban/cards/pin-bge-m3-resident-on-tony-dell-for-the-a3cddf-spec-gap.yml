@@ -1,0 +1,113 @@
+id: pin-bge-m3-resident-on-tony-dell-for-the-a3cddf-spec-gap
+title: 'pin-bge-m3-resident-on-tony-dell-for-the-a3cddf: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-26 03:08
+brief: 'Auto-carded by merge-sweep: dispatch 20261226-025058-follow-up-from-embed-pool-over covered only part of
+  pin-bge-m3-resident-on-tony-dell-for-the-a3cddf''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of pin-bge-m3-resident-on-tony-dell-for-the-a3cddf — spec_coverage gap declared by dispatch 20261226-025058-follow-up-from-embed-pool-over
+  (outcome doc dispatch-outcome-20261226-025058-follow-up-from-embed-pool-over.md).
+
+  Parent card: docs/ssot/kanban/cards/pin-bge-m3-resident-on-tony-dell-for-the-a3cddf.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=pin-bge-m3-resident-on-tony-dell-for-the-a3cddf sig=cbb6916b0671d474 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Install via governed path (jobs-units-converge jobs_units_apply=true from tony-dell controller, or omen-style
+  playbook)
+
+  - Verify: bge-m3 resident >1h; embed via idc03 :11446 <16s; embed-upstream-watch defer probe consistently up
+
+
+  --- parent spec (context) ---
+
+  Follow-up from embed-pool-overflow-tier-redundancy-repair (OPS-3224). tony-dell is a declared embed-pool overflow
+  upstream via the idc03 ssh -L tunnel http://127.0.0.1:11446, but its leg is warm-only: cold /api/embed measured
+  29.0s on 2026-12-26, exceeding the pool 16s EMBED_POOL_TIMEOUT_S (ssot.embed-pool.yml tony-dell note). OLLAMA_KEEP_ALIVE=30m
+  env means bge-m3 unloads after 30min idle and defer legs only run during primary stalls — so the leg is usually
+  cold exactly when needed.
+
+
+  Task: give dell the omen precedent — scripts/ops or ansible/files equivalent of ansible/files/tony-omen/local-bin/ollama-warm-bge.sh
+  + ollama-warm-bge.{service,timer} (request-level keep_alive pin, re-armed every ~10min, ExecStartPost on ollama.service).
+  Declare it in docs/ssot/infrastructure/ssot.jobs.yml (job id e.g. embed-pool-warm-bge-tony-dell or follow the
+  jobs-render path used by other dell jobs) and install via the governed path (ansible/playbooks/jobs-units-converge.yml
+  jobs_units_apply=true from the tony-dell controller, or the playbook pattern tony-omen-user-services.yml used
+  for omen). Constraints: MAX_LOADED_MODELS=2 on dell — bge-m3 pin + qwen2.5:7b chat must coexist; pin bge-m3 only
+  (request-level keep_alive, NOT env -1 which would pin chat models too — see 2026-12-08 tei-cuda-leg-vram-budget
+  lesson). Verify: bge-m3 resident in /api/ps for >1h; embed through idc03 :11446 <16s; embed-upstream-watch defer
+  probe for 127.0.0.1:11446 consistently up. Trail doc under docs/ssot/jobs/infrastructure/ or monitoring/.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798229298
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-26 03:08
+  from: chaba
+  text: classified as devin (fallback conf 0.11)
+- at: 2026-12-26 03:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pin-bge-m3-resident-on-tony-dell-for-the-a3cddf'' (review/done
+    shares 11446, a3cddf, bge, leg, pin, pool)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares env, merged, monitoring, pool, stall)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, them, trail)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares controller,
+    task)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lesson-polish-run'' (backlog/queued shares armed, lesson)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares 30min,
+    full, measured, timeout)'
+- at: 2026-12-26 03:08
+  from: chaba
+  text: auto-carded from pin-bge-m3-resident-on-tony-dell-for-the-a3cddf's spec_coverage gap — dispatch 20261226-025058-follow-up-from-embed-pool-over
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261226-025058-follow-up-from-embed-pool-over.md)
+    carry the context
+ref: OPS-3406
+awaiting_action: true
