@@ -1,7 +1,7 @@
 id: ada-voice-prod-deploy-gate-c9a48b
 title: ada-voice prod deploy gate — notify-durability remainder (preflight carrier)
 column: done
-updated: 2026-12-25 19:23
+updated: 2026-12-25 19:30
 priority: medium
 tags:
 - deploy
@@ -59,7 +59,7 @@ deploy:
   note: 'Carries the deploy: gate for origin/main -> idc03 prod. Content: notify-durability L1-L4 acfcf6a + prime
     silent-context c92da94 + docs to 95204b1. Remainder of spec-gap card ada-voice-notify-durability-across-gemin-c9a48b-spec-gap;
     operator reserved the deploy twice (07:36, 10:42) but it has not exe'
-  status: preflight
+  status: deployed
   preflight:
     at: 2026-12-25 14:36
     merge_sha: null
@@ -75,6 +75,12 @@ deploy:
     - 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-142007-verification-only-dispatch-thi,
       bra'
   request_id: deploy-ada-voice-prod-deploy-gate-c9a48b
+  deployed_at: 2026-12-25 19:30
+  deploy_rc: 0
+  verify:
+    ok: true
+    status: 200
+    body_head: '{"ok":true,"conversation_memory":{"summary_cached":false,"summary_ts":0.0,"recall_running":false,"gemini":{"keys_configured":1,"exhausted_key_models":0,"reset_at":"2026-12-26T15:00:00+07:00","simulate'
 comms:
 - at: 2026-12-25 11:22
   from: chaba
@@ -416,6 +422,13 @@ comms:
 - at: 2026-12-25 19:23
   from: chaba
   text: 'deploy gate: approved — running ~/.local/bin/deploy-ada.sh on idc03'
+- at: 2026-12-25 19:30
+  from: chaba
+  text: "deploy gate: DEPLOYED — rc=0 verify=True\n  Enable tracemalloc to get traceback where the object was allocated.\n
+    \ See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.\n\n--
+    Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2264 passed, 73 warnings, 33 subtests
+    passed in 344.78s (0:05:44)\n[deploy] drain: no live ws sessions\n[deploy] restarting: ada-ha-tony ada-ai-kraut
+    ada-tg-relay-kk ada-tg-relay-mn ada-kk ada-line-relay ada-tg-relay"
 ref: OPS-3326
 spec_verified: '2026-12-25'
 ansible: 'na: verification-only dispatch — deploy execution is owned by deploy-preflight after Tony approves; no
