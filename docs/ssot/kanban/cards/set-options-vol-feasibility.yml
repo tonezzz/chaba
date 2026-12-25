@@ -1,7 +1,7 @@
 id: set-options-vol-feasibility
 title: SET options/volatility feasibility probe — can we get options data for vol-premium eval?
 column: backlog
-updated: 2026-12-25 19:37
+updated: 2026-12-25 19:40
 brief: 'Tony 2026-12-25: options/volatility is the one factor family never touched (vol risk premium, skew, put-write).
   Before any eval, probe whether SET50 index options data is obtainable at all — history depth, latency, credential
   requirements. Feasibility memo only; no strategy eval in this card.'
@@ -121,6 +121,13 @@ comms:
   text: 'INLINE: processing in Devin session on tony-macbook (dispatch fleet saturated — VI workstream holds slots).
     Probe is session-sized; findings + memo to follow. Dispatch may verify-close rather than redo — check comms
     first.'
+- at: 2026-12-25 19:40
+  from: devin
+  text: 'DONE inline (Devin session, tony-macbook). Verdict: COLLECT-FORWARD — TFEX public API verified live 2026-12-25:
+    (1) /api/set/tfex/marketlist/TXI_O/options-trading returns full SET50 options chain (~190KB: all months/strikes/C/P,
+    vol, OI, ATM); (2) /api/set/tfex/series/{SYM}/historical-trading gives per-series OHLCV for options AND futures,
+    retention ~2y rolling (floor 2024-12-25, measured: S50Z25 full life, S50Z24 only 3 rows, S50M24 empty); (3)
+    series-search endpoints enumerate active series — '
 action:
   type: dispatch
   status: queued
