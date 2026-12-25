@@ -1,0 +1,351 @@
+---
+# kk-mac-gdrive-backup.yml — retire legacy kk-external-backup on tony-macbook
+# and deploy daily wake-aware kk-mac Desktop -> Google Drive backup.
+#
+# Card: OPS-3328 (kk-mac-desktop-gdrive-backup).
+# Replaces: ansible/playbooks/kk-external-backup.yml (OPS-1554, closed Dec 8).
+#
+# Architecture:
+#   * Play 1 (tony-macbook): retire kk-external-backup.{timer,service} and
+#     ~/.local/bin/kk-external-backup.sh. gdrive:KK-External-Backup/current is
+#     untouched. Optional -e kk_external_retire_sudoers=true -K removes
+#     /etc/sudoers.d/ansible-kk-mount and empty /mnt/kk-exfat-ro.
+#   * Play 2 (kk-mac): deploy ~/.local/bin/kk-mac-gdrive-backup.sh (rclone copy
+#     --update ~/Desktop -> gdrive:KK-Mac-Backup/Desktop; NEVER sync).
+#   * Play 3 (tony-dell): deploy ~/.local/bin/kk-mac-gdrive-backup-trigger.sh
+#     and daytime wake-aware timer kk-mac-gdrive-backup.{service,timer} so
+#     SSH's existing macOS TCC Desktop grant is reused and uploads go straight
+#     from kk-mac to Google Drive.
+#
+# Usage (from ansible/ on tony-dell):
+#   ansible-playbook -i inventory/hosts.yml playbooks/kk-mac-gdrive-backup.yml \
+#     --check --diff --limit tony-macbook,kk-mac,tony-dell \
+#     -e kk_external_retire_apply=true -e kk_mac_backup_apply=true
+#   ansible-playbook -i inventory/hosts.yml playbooks/kk-mac-gdrive-backup.yml \
+#     --limit tony-macbook,kk-mac,tony-dell \
+#     -e kk_external_retire_apply=true -e kk_mac_backup_apply=true
+#
+# One-time sudoers cleanup on tony-macbook (interactive sudo prompt):
+#   ansible-playbook -i inventory/hosts.yml playbooks/kk-mac-gdrive-backup.yml \
+#     --limit tony-macbook -e kk_external_retire_sudoers=true -K
+
+- name: Retire legacy kk-external-backup on tony-macbook
+  hosts: tony-macbook
+  gather_facts: true
+  become: false
+  tags: [retire_legacy]
+
+  vars:
+    kk_external_retire_apply: false
+    kk_external_retire_sudoers: false
+    kk_legacy_systemd_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    kk_legacy_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-external-backup.sh"
+    kk_legacy_sudoers: /etc/sudoers.d/ansible-kk-mount
+    kk_legacy_mountpoint: /mnt/kk-exfat-ro
+
+  tasks:
+    - name: Refuse unscoped runs (tony-macbook)
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-macbook'
+          - (ansible_limit | default('')) | length > 0
+        fail_msg: "Always pass --limit when running kk-mac-gdrive-backup.yml."
+      check_mode: false
+
+    - name: Preflight — stat legacy kk-external-backup files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ kk_legacy_systemd_dir }}/kk-external-backup.timer"
+        - "{{ kk_legacy_systemd_dir }}/kk-external-backup.service"
+        - "{{ kk_legacy_bin }}"
+        - "{{ kk_legacy_sudoers }}"
+      register: kk_legacy_stats
+      check_mode: false
+
+    - name: Report legacy file state on tony-macbook
+      ansible.builtin.debug:
+        msg: >-
+          timer={{ 'present' if kk_legacy_stats.results[0].stat.exists else 'absent' }};
+          service={{ 'present' if kk_legacy_stats.results[1].stat.exists else 'absent' }};
+          script={{ 'present' if kk_legacy_stats.results[2].stat.exists else 'absent' }};
+          sudoers={{ 'present' if kk_legacy_stats.results[3].stat.exists else 'absent' }}.
+      check_mode: false
+
+    - name: Disable and stop kk-external-backup.timer
+      ansible.builtin.command:
+        argv: [systemctl, --user, disable, --now, kk-external-backup.timer]
+      when:
+        - not ansible_check_mode
+        - kk_external_retire_apply | bool
+        - kk_legacy_stats.results[0].stat.exists
+      changed_when: true
+      failed_when: false
+
+    - name: Stop and clear failed state on kk-external-backup.service
+      ansible.builtin.command:
+        argv: [systemctl, --user, stop, kk-external-backup.service]
+      when:
+        - not ansible_check_mode
+        - kk_external_retire_apply | bool
+        - kk_legacy_stats.results[1].stat.exists
+      changed_when: false
+      failed_when: false
+
+    - name: Reset failed state on kk-external-backup.service
+      ansible.builtin.command:
+        argv: [systemctl, --user, reset-failed, kk-external-backup.service]
+      when:
+        - not ansible_check_mode
+        - kk_external_retire_apply | bool
+        - kk_legacy_stats.results[1].stat.exists
+      changed_when: false
+      failed_when: false
+
+    - name: Remove legacy kk-external-backup units
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ kk_legacy_systemd_dir }}/kk-external-backup.timer"
+        - "{{ kk_legacy_systemd_dir }}/kk-external-backup.service"
+      when: kk_external_retire_apply | bool
+      register: kk_legacy_units_removed
+
+    - name: Remove legacy kk-external-backup.sh script
+      ansible.builtin.file:
+        path: "{{ kk_legacy_bin }}"
+        state: absent
+      when: kk_external_retire_apply | bool
+
+    - name: Reload user systemd daemon after legacy unit removal
+      ansible.builtin.command:
+        argv: [systemctl, --user, daemon-reload]
+      when:
+        - not ansible_check_mode
+        - kk_external_retire_apply | bool
+        - kk_legacy_units_removed is changed
+      changed_when: true
+
+    - name: Remove /etc/sudoers.d/ansible-kk-mount (one-time -K)
+      ansible.builtin.file:
+        path: "{{ kk_legacy_sudoers }}"
+        state: absent
+      become: true
+      when: kk_external_retire_sudoers | bool
+
+    - name: Check if /mnt/kk-exfat-ro is mounted
+      ansible.builtin.command:
+        argv: [findmnt, -rn, "{{ kk_legacy_mountpoint }}"]
+      register: kk_legacy_findmnt
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: kk_external_retire_sudoers | bool
+
+    - name: Stat /mnt/kk-exfat-ro mountpoint
+      ansible.builtin.stat:
+        path: "{{ kk_legacy_mountpoint }}"
+      register: kk_legacy_mp_stat
+      check_mode: false
+      when: kk_external_retire_sudoers | bool
+
+    - name: Remove empty unmounted /mnt/kk-exfat-ro directory (one-time -K)
+      ansible.builtin.command:
+        argv: [rmdir, "{{ kk_legacy_mountpoint }}"]
+      become: true
+      when:
+        - not ansible_check_mode
+        - kk_external_retire_sudoers | bool
+        - kk_legacy_mp_stat.stat.exists | default(false)
+        - (kk_legacy_findmnt.rc | default(0)) != 0
+      changed_when: true
+      failed_when: false
+
+- name: Deploy kk-mac Desktop -> Google Drive backup worker (kk-mac)
+  hosts: kk-mac
+  gather_facts: true
+  become: false
+  tags: [kk_mac]
+
+  vars:
+    kk_mac_backup_apply: false
+    kk_mac_script_src: "{{ playbook_dir }}/../../scripts/ops/kk-mac-gdrive-backup.sh"
+    kk_mac_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-mac-gdrive-backup.sh"
+    kk_mac_rclone: /opt/homebrew/bin/rclone
+
+  tasks:
+    - name: Refuse unscoped runs (kk-mac)
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'kk-mac'
+          - (ansible_limit | default('')) | length > 0
+        fail_msg: "Always pass --limit when running kk-mac-gdrive-backup.yml."
+      check_mode: false
+
+    - name: Preflight — rclone binary present on kk-mac?
+      ansible.builtin.stat:
+        path: "{{ kk_mac_rclone }}"
+      register: kk_mac_rclone_stat
+      check_mode: false
+
+    - name: Preflight — gdrive remote configured on kk-mac?
+      ansible.builtin.command:
+        argv: ["{{ kk_mac_rclone }}", listremotes]
+      register: kk_mac_remotes
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: kk_mac_rclone_stat.stat.exists
+
+    - name: Preflight — Desktop directory readable on kk-mac?
+      ansible.builtin.shell: |
+        set -euo pipefail
+        ls -1 "$HOME/Desktop" | wc -l | tr -d ' '
+      args:
+        executable: /bin/bash
+      register: kk_mac_desktop_count
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report kk-mac preflight state
+      ansible.builtin.debug:
+        msg: >-
+          rclone={{ 'present' if kk_mac_rclone_stat.stat.exists else 'MISSING' }};
+          gdrive={{ 'yes' if 'gdrive:' in (kk_mac_remotes.stdout | default('')) else 'no/unknown' }};
+          desktop_items={{ kk_mac_desktop_count.stdout | default('err') | trim }}.
+      check_mode: false
+
+    - name: Ensure kk-mac backup directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ ansible_facts.env.HOME }}/.local/bin"
+        - "{{ ansible_facts.env.HOME }}/var/log"
+        - "{{ ansible_facts.env.HOME }}/.cache/kk-mac-gdrive-backup"
+      when: kk_mac_backup_apply | bool
+
+    - name: Install kk-mac-gdrive-backup.sh on kk-mac
+      ansible.builtin.copy:
+        src: "{{ kk_mac_script_src }}"
+        dest: "{{ kk_mac_bin }}"
+        mode: "0755"
+      when: kk_mac_backup_apply | bool
+
+- name: Deploy wake-aware daily kk-mac backup trigger (tony-dell)
+  hosts: tony-dell
+  connection: local
+  gather_facts: true
+  become: false
+  tags: [scheduler]
+
+  vars:
+    kk_mac_backup_apply: false
+    kk_mac_trigger_src: "{{ playbook_dir }}/../../scripts/ops/kk-mac-gdrive-backup-trigger.sh"
+    kk_mac_trigger_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-mac-gdrive-backup-trigger.sh"
+    kk_mac_systemd_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+
+  tasks:
+    - name: Refuse unscoped runs (tony-dell)
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-dell'
+          - (ansible_limit | default('')) | length > 0
+        fail_msg: "Always pass --limit when running kk-mac-gdrive-backup.yml."
+      check_mode: false
+
+    - name: Preflight — stat kk-mac-gdrive-backup.timer on tony-dell
+      ansible.builtin.stat:
+        path: "{{ kk_mac_systemd_dir }}/kk-mac-gdrive-backup.timer"
+      register: kk_mac_timer_stat
+      check_mode: false
+
+    - name: Report scheduler preflight state on tony-dell
+      ansible.builtin.debug:
+        msg: "kk-mac-gdrive-backup.timer={{ 'present' if kk_mac_timer_stat.stat.exists else 'absent' }}."
+      check_mode: false
+
+    - name: Ensure tony-dell trigger directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ ansible_facts.env.HOME }}/.local/bin"
+        - "{{ kk_mac_systemd_dir }}"
+        - "{{ ansible_facts.env.HOME }}/.local/state/kk-mac-gdrive-backup"
+        - "{{ ansible_facts.env.HOME }}/var/log"
+      when: kk_mac_backup_apply | bool
+
+    - name: Install kk-mac-gdrive-backup-trigger.sh on tony-dell
+      ansible.builtin.copy:
+        src: "{{ kk_mac_trigger_src }}"
+        dest: "{{ kk_mac_trigger_bin }}"
+        mode: "0755"
+      when: kk_mac_backup_apply | bool
+
+    - name: Install kk-mac-gdrive-backup.service on tony-dell
+      ansible.builtin.copy:
+        dest: "{{ kk_mac_systemd_dir }}/kk-mac-gdrive-backup.service"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=KK-Mac Desktop -> Google Drive daily backup (via SSH when kk-mac awake)
+          After=default.target
+
+          [Service]
+          Type=oneshot
+          ExecStart=%h/.local/bin/kk-mac-gdrive-backup-trigger.sh
+          Nice=10
+          TimeoutStartSec=0
+      when: kk_mac_backup_apply | bool
+      register: kk_mac_service_unit
+
+    - name: Install kk-mac-gdrive-backup.timer on tony-dell
+      ansible.builtin.copy:
+        dest: "{{ kk_mac_systemd_dir }}/kk-mac-gdrive-backup.timer"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Daily KK-Mac Desktop -> Google Drive backup (daytime wake-aware poll)
+
+          [Timer]
+          OnCalendar=*-*-* 09,12,15,18,21:00:00
+          RandomizedDelaySec=600
+          Persistent=true
+          Unit=kk-mac-gdrive-backup.service
+
+          [Install]
+          WantedBy=timers.target
+      when: kk_mac_backup_apply | bool
+      register: kk_mac_timer_unit
+
+    - name: Reload user systemd daemon when kk-mac backup units change
+      ansible.builtin.command:
+        argv: [systemctl, --user, daemon-reload]
+      when:
+        - not ansible_check_mode
+        - kk_mac_backup_apply | bool
+        - (kk_mac_service_unit is changed) or (kk_mac_timer_unit is changed)
+      changed_when: true
+
+    - name: Check whether kk-mac-gdrive-backup.timer is enabled
+      ansible.builtin.command:
+        argv: [systemctl, --user, is-enabled, kk-mac-gdrive-backup.timer]
+      register: kk_mac_timer_enabled
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: kk_mac_backup_apply | bool
+
+    - name: Enable and start kk-mac-gdrive-backup.timer
+      ansible.builtin.command:
+        argv: [systemctl, --user, enable, --now, kk-mac-gdrive-backup.timer]
+      when:
+        - not ansible_check_mode
+        - kk_mac_backup_apply | bool
+        - (kk_mac_timer_enabled.stdout | default('') | trim) != 'enabled'
+      changed_when: true
