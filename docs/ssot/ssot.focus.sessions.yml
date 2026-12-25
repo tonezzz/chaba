@@ -1221,6 +1221,27 @@ sessions:
   - 'merge-sweep verify_hold is sticky — later verified evidence does not re-evaluate (KNB-3219)'
   handoff: focus-inbox 2026-12-25-105833-handoff-crd-fleet-fix-review-heap-self-close-chain.yml
 
+- date: '2026-12-25'
+  session: devin-chaba-phone-persona-consolidation
+  focus: chaba-phone persona lane consolidation — merge v2 dispatch work with origin/main, JVM test suite, release to fleet
+  source: continuation session — Tony chat-driven ("process it all here and run the test procedure, add more tests")
+  done:
+  - 'semantic merge origin/main into dispatch/20261225-persona-consolidation: kept voice_armed/STOP_VOICE lifecycle, ported UpdateAgent + earpiece pref + specialUse FGS + task-removed hangup; 7 conflicted files resolved by union'
+  - '5-lane persona set live: ada(:8002)/house(:8008)/kaewta(:8007)/guest(:8011)/ada_lab(:8006); ADA_DEV folded into ADA_LAB; chaba/ada_dev prefs migrate via LEGACY_IDS; avatarColor single-sourced on Persona enum'
+  - 'module tiles relabeled to canonical personaIds (voice-ada/house/kaewta/ada-lab) — stale chaba/ada_dev ids were riding LEGACY_IDS; ModulesTest now guards the bug class'
+  - '48 JVM tests green + assembleDebug; TESTING.md F-section rewritten TC-F1..F6; merged to main @ 9a1e2cb on origin+dell+omen; publish-apk.sh released vc98 0.9.98+9a1e2cb to idc03 channel'
+  - 'all 5 lane keys hash-verified vs idc03 key stores — HOUSE=ada-chaba.env ADA_API_KEY, GUEST=device-scoped chaba-phone entry; lesson verify-baked-api-keys-hash-compare filed (lesson-d79c3edec3f8); persona-map.md §4 updated (f4e52c6)'
+  follow_up:
+  - 'phone consumer proof: install vc98 via Tools > App update, exercise each lane tile + claim gate'
+  - 'PersonaChatScreen dead code cleanup (origin ChabaHome no longer calls it)'
+  - 'LINE_NAME_TH ada:เอด้า still open on ada-persona-split-leftovers'
+  next_action: Tony updates phone + spot-checks Ada/Chaba tiles
+  kb_items:
+  - 'voice_armed vs voice_wanted was a semantic fork across branches — same Tony directive implemented twice; merge by keeping newer main model and porting unique features, not picking a side'
+  - 'manifest auto-merge silently dropped my-side permissions once — always diff merged manifest vs both parents for permission/service-type losses'
+  - 'module personaId is a second routing table — any persona rename must update Modules.kt tiles AND Personas.kt or tiles silently ride LEGACY_IDS to the wrong lane'
+  handoff: card ada-persona-split-leftovers comms
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
