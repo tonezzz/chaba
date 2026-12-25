@@ -73,6 +73,8 @@ NO_MDDB = os.environ.get("SETAHP_NO_MDDB") == "1"
 MOCK_JSON = os.environ.get("SETAHP_MOCK_JSON")
 EVAL_TIMEOUT = int(os.environ.get("SETAHP_EVAL_TIMEOUT", "300"))
 ATTEMPTS = int(os.environ.get("SETAHP_ATTEMPTS", "3"))
+ALERT_AFTER = int(os.environ.get("SETAHP_ALERT_AFTER", "3"))
+ALERT_REPEAT_S = int(os.environ.get("SETAHP_ALERT_REPEAT_S", "14400"))
 
 ICT = timezone(timedelta(hours=7))
 
@@ -736,6 +738,31 @@ def mddb_push(live: dict, catalog: dict) -> dict:
 
 # ---- state -----------------------------------------------------------------
 
+def market_open(now=None):
+    """SET session approx: Mon-Fri 10:00-16:30 ICT. SET holidays are not
+    modeled — a holiday outage can false-positive one alert."""
+    now = now or datetime.now(ICT)
+    if now.weekday() >= 5:
+        return False
+    mins = now.hour * 60 + now.minute
+    return 10 * 60 <= mins <= 16 * 60 + 30
+
+
+def _send_alert(text: str) -> bool:
+    """TG via the shared gold-bot sender (ChabaGold group), relay
+    fallback. Best-effort — returns True only on a confirmed send."""
+    try:
+        sys.path.insert(0, str(REPO / "experiments" / "gold-thb-usd-causality" / "live"))
+        import tg_send
+        resp = tg_send.send_gold_bot(text)
+        if resp is None:
+            resp = tg_send.send_relay(8919, text, project_id="portfolio")
+        return bool(resp and resp.get("ok"))
+    except Exception as exc:
+        say(f"alert send failed: {exc}")
+        return False
+
+
 def save_state(live: dict, catalog: dict, mddb: dict):
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     syms = sorted({p["ticker"] for p in catalog.get("positions") or []}
@@ -752,6 +779,8 @@ def save_state(live: dict, catalog: dict, mddb: dict):
         "total_mkt_value_thb": live["total_mkt_value_thb"],
         "symbols": syms,
         "mddb": mddb,
+        "fail_streak": 0,
+        "alerted_at": None,
     })
     STATE_PATH.write_text(json.dumps(st, indent=1, ensure_ascii=False))
 
@@ -762,12 +791,37 @@ def fail_state(exc: Exception):
         st = json.loads(STATE_PATH.read_text())
     except Exception:
         st = {}
+    now = datetime.now(ICT)
+    streak = int(st.get("fail_streak") or 0) + 1
     st.update({
-        "last_run": datetime.now(ICT).isoformat(),
+        "last_run": now.isoformat(),
         "last_ok": False,
         "last_error": str(exc)[:400],
+        "fail_streak": streak,
     })
     STATE_PATH.write_text(json.dumps(st, indent=1, ensure_ascii=False))
+    # Market-hours-gated dead-feed alert: >=ALERT_AFTER consecutive
+    # failures while SET is open, repeat at most every ALERT_REPEAT_S.
+    # Off-hours/holiday failures stay quiet (stale data is expected).
+    if streak >= ALERT_AFTER and market_open(now):
+        last_alert = st.get("alerted_at")
+        try:
+            age = (now - datetime.fromisoformat(str(last_alert))
+                   ).total_seconds() if last_alert else None
+        except Exception:
+            age = None
+        if age is None or age > ALERT_REPEAT_S:
+            last_good = st.get("generated_at") or "never"
+            text = (
+                f"[settrade-feed] WMA portfolio extract failing "
+                f"({streak} runs) — last good {last_good}. "
+                f"Error: {str(exc)[:160]}. If the SETtrade session "
+                f"expired, re-login on tony-dell.")
+            if _send_alert(text):
+                st["alerted_at"] = now.isoformat()
+                STATE_PATH.write_text(
+                    json.dumps(st, indent=1, ensure_ascii=False))
+                say(f"alert sent (streak={streak})")
 
 
 def main() -> int:
