@@ -178,10 +178,16 @@ def _rust_bin():
     found = shutil.which("board-invariants-rs")
     if found:
         return found
-    target = REPO / "rust" / "board-scan" / "target"
+    target = REPO / "rust" / "board-scan"
+    # dist/ holds the committed prebuilt binaries (also installed to
+    # ~/.local/bin by sync-runner-tools) — present in every checkout the
+    # moment repo-sync lands, no cargo build needed.
+    dist_bin = target / "dist" / "board-invariants-rs"
+    if dist_bin.exists():
+        return str(dist_bin)
     for profile in ("release", "debug"):
-        for cand in sorted(target.glob(f"*/{profile}/board-invariants-rs")) + [
-                target / profile / "board-invariants-rs"]:
+        for cand in sorted(target.glob(f"target/*/{profile}/board-invariants-rs")) + [
+                target / "target" / profile / "board-invariants-rs"]:
             if cand.exists():
                 return str(cand)
     return None

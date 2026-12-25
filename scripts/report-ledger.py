@@ -350,10 +350,16 @@ def _rust_bin() -> str | None:
     found = shutil.which("report-ledger-rs")
     if found:
         return found
-    target = REPO / "rust" / "board-scan" / "target"
+    target = REPO / "rust" / "board-scan"
+    # dist/ holds the committed prebuilt binaries (also installed to
+    # ~/.local/bin by sync-runner-tools) — present in every checkout the
+    # moment repo-sync lands, no cargo build needed.
+    dist_bin = target / "dist" / "report-ledger-rs"
+    if dist_bin.exists():
+        return str(dist_bin)
     for profile in ("release", "debug"):
-        for cand in sorted(target.glob(f"*/{profile}/report-ledger-rs")) + [
-                target / profile / "report-ledger-rs"]:
+        for cand in sorted(target.glob(f"target/*/{profile}/report-ledger-rs")) + [
+                target / "target" / profile / "report-ledger-rs"]:
             if cand.exists():
                 return str(cand)
     return None
