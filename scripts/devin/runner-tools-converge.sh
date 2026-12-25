@@ -21,7 +21,10 @@
 #     additionally converges every REACHABLE managed host, so ansible-less
 #     hosts still get drift repaired nightly. Reachability is probed with
 #     `ansible -m ping` first — an off-net portable host is skipped, not
-#     failed. This is the fleet-wide check the card keeps on tony-dell;
+#     failed. phones are excluded from the probe entirely (chaba-phone's
+#     Termux sshd only answers while unfrozen; when it did answer it added
+#     a slow WAN leg that pushed the 15m unit budget over — 2026-12-25
+#     timeout). This is the fleet-wide check the card keeps on tony-dell;
 #     the read-only drift view also lives in the ansible-runner-tool-guard
 #     job (verify-runner-tools-sync.yml, 07:10 on tony-dell).
 #
@@ -198,7 +201,7 @@ converge "$LOCAL_HOST" local || rc=1
 # Fleet pass — controller only, and only for hosts that answer ansible
 # ping right now. Self is excluded (the local pass just covered it).
 if [ "$LOCAL_HOST" = "tony-dell" ] || [ "${RUNNER_CONVERGE_FLEET:-0}" = "1" ]; then
-  reachable="$(ANSIBLE_BECOME=false ansible 'all:!macos:!disabled' -m ping \
+  reachable="$(ANSIBLE_BECOME=false ansible 'all:!macos:!disabled:!phones' -m ping \
     2>"$WORK/ping.err" | awk '/ \| SUCCESS/{print $1}' | sort -u)"
   fleet_hosts="$(printf '%s\n' "$reachable" | grep -v '^$' | grep -vx "$LOCAL_HOST" | paste -sd: -)"
   if [ -z "$fleet_hosts" ]; then
