@@ -24,6 +24,11 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts" / "lib"))
+try:
+    from card_json import load_cards
+except ImportError:
+    load_cards = None
 CARD_ARCHIVE = Path(os.environ.get(
     "KANBAN_ARCHIVE_DIR", REPO / "docs/ssot/kanban/cards/archive"))
 LESSON_ADD = REPO / "scripts" / "lesson-add.py"
@@ -36,13 +41,18 @@ def archived_since(days: float) -> list[dict]:
     out = []
     if not CARD_ARCHIVE.is_dir():
         return out
-    for p in sorted(CARD_ARCHIVE.glob("*.yml")):
-        try:
-            c = yaml.safe_load(p.read_text()) or {}
-        except Exception:
-            continue
-        if not isinstance(c, dict):
-            continue
+    if load_cards is not None:
+        pairs = load_cards(CARD_ARCHIVE)
+    else:
+        pairs = []
+        for p in sorted(CARD_ARCHIVE.glob("*.yml")):
+            try:
+                c = yaml.safe_load(p.read_text()) or {}
+            except Exception:
+                continue
+            if isinstance(c, dict):
+                pairs.append((p, c))
+    for p, c in pairs:
         upd = str(c.get("updated") or "")
         try:
             when = dt.datetime.strptime(upd, "%Y-%m-%d %H:%M")
