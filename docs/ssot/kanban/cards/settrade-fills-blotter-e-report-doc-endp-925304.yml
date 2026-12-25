@@ -1,7 +1,7 @@
 id: settrade-fills-blotter-e-report-doc-endp-925304
 title: SETtrade fills blotter + e-report doc endpoint discovery
 column: backlog
-updated: 2026-12-26 06:05
+updated: 2026-12-26 06:14
 priority: medium
 tags:
 - settrade
@@ -190,6 +190,13 @@ comms:
 - at: 2026-12-26 05:58
   from: chaba
   text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-26 06:14
+  from: devin
+  text: 'progress: endpoint surface exhausted live — FIS equity has NO deal-summary by-order/by-deal (404), no orders-history
+    lister (orders/history requires extOrderNo+tradeDate, per-order only), seos deal endpoints 403 invalid-front/404,
+    seosd 401, epayment-fis transactions = deposit/withdraw only. Only fill path = /orders -> /orders/{orderNoFis}/deals.
+    ALSO found live bug: job apiGet sets x.timeout on sync XHR -> InvalidAccessError, ALL apigw REST capture dead
+    since OPS-3333 merge (rest_status shows i'
 ref: KNB-3393
 claim:
   since: 2026-12-26 05:58
