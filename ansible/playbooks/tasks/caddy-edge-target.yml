@@ -65,12 +65,17 @@
   changed_when: false
 
 - name: Validate new Caddyfile in throwaway container
-  ansible.builtin.command: >-
+  ansible.builtin.shell: >-
     {{ caddy_t.runtime }} run --rm --network none
-    -v {{ caddy_t.dest }}:{{ caddy_t.caddy_path | default('/etc/caddy/Caddyfile') }}:ro
+    -v '{{ caddy_t.dest }}:{{ caddy_t.caddy_path | default('/etc/caddy/Caddyfile') }}:ro'
+    {% for m in caddy_t.validate_mounts | default([]) -%}
+    -v '{{ m }}'
+    {% endfor -%}
     {{ caddy_t.image }}
     caddy validate --config {{ caddy_t.caddy_path | default('/etc/caddy/Caddyfile') }}
     --adapter caddyfile
+  args:
+    executable: /bin/bash
   when:
     - caddy_t_copy.changed or caddy_t_inode.stdout == 'DIFF'
   changed_when: false
