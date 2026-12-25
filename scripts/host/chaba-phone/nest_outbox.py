@@ -110,6 +110,7 @@ class Outbox:
         self._wake = threading.Event()
         self._backoff = BASE_BACKOFF_S
         self.items = self._load()
+        self._tombstones = set()
         self.last_error = None
         self.last_flush_at = 0
 
@@ -137,7 +138,33 @@ class Outbox:
             f.flush()
             os.fsync(f.fileno())
 
+    def _sync(self):
+        """Adopt on-disk items this process doesn't know about — lines
+        appended by a second Outbox instance or by hand. Without this,
+        the next _rewrite() would silently drop them (single-instance
+        assumption). Tombstoned ids — items this process already
+        flushed, evicted or coalesced away — are never re-adopted."""
+        disk = [it for it in self._load()
+                if isinstance(it, dict) and it.get("id")]
+        if not disk:
+            return
+        known = {it.get("id") for it in self.items}
+        extra = [it for it in disk
+                 if it["id"] not in known
+                 and it["id"] not in self._tombstones]
+        if extra:
+            self.items = sorted(self.items + extra,
+                                key=lambda it: it.get("created_at") or 0)
+
+    def _drop(self, item):
+        """Tombstone an id this process removed, so _sync never
+        resurrects its stale spool line."""
+        self._tombstones.add(item.get("id"))
+        if len(self._tombstones) > 2000:
+            self._tombstones = set(list(self._tombstones)[-1000:])
+
     def _rewrite(self):
+        self._sync()          # never clobber foreign appends
         tmp = self.path + ".tmp"
         with open(tmp, "w") as f:
             for it in self.items:
@@ -160,6 +187,10 @@ class Outbox:
         }
         with self._lock:
             if coalesce:
+                dropped = [q for q in self.items
+                           if q["kind"] == kind and q["path"] == path]
+                for q in dropped:
+                    self._drop(q)
                 self.items = [q for q in self.items
                               if not (q["kind"] == kind
                                       and q["path"] == path)]
@@ -183,6 +214,7 @@ class Outbox:
                     victim = (prio, q)
             if victim is None:
                 break                     # only phone-cmd-results left
+            self._drop(victim[1])
             self.items.remove(victim[1])
             dropped = True
         if dropped:
@@ -195,6 +227,8 @@ class Outbox:
             return BASE_BACKOFF_S * 10    # recheck in ~5min
         if not _net_up():
             return self._bump_backoff()
+        with self._lock:
+            self._sync()                # adopt foreign appends first
         rotations = 0
         max_rot = max(1, len(self.items))
         while True:
@@ -212,6 +246,7 @@ class Outbox:
             ok, retryable, status = _post(item["path"], body)
             with self._lock:
                 if ok:
+                    self._drop(item)
                     if self.items and self.items[0]["id"] == item["id"]:
                         self.items.pop(0)
                     self._backoff = BASE_BACKOFF_S

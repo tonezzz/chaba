@@ -1,0 +1,108 @@
+id: 2026-12-25-chaba-phone-store-forward-spec-gap-r4
+title: "chaba-phone — spec-gap attempt 4: Termux verify closed live; vc75 outbox build published to update channel"
+card: chaba-phone-store-forward-spec-gap
+parent_card: chaba-phone-store-forward
+ref: OPS-3130
+date: 2026-12-25
+dispatch: 20261225-090203-remainder-of-chaba-phone-store (attempt 4; attempt 1 idc02 exit=1, attempt 2 mn01 exit=1 airplane lockout, attempt 3 tony-dell merged nest-agent port)
+host: con01 (dispatch), idc03 (board-api/adb jump/channel host), tony-omen (chaba-phone build), chaba-phone (device — AWAKE)
+status: partial — Termux-side verify DONE with live evidence; app-side verify staged (vc75 published) awaiting install path decision
+
+what_this_dispatch_did: |
+  1. Re-verified item 1 (nest-agent port): commits 9b5b5642d8e /
+     b22db2e51eb / 0a35bd3e59e confirmed ancestors of origin/master;
+     scripts/host/chaba-phone/{nest-agent.py,nest_outbox.py} canonical
+     copies present. On-device: ~/nest_outbox.py + patched
+     ~/nest-agent.py live since 2026-12-24, outbox.stats() surfaces in
+     `phone-cmd: status` output (verified live 09:19).
+  2. Phone state: AWAKE — Tony's answer "Phone awake — re-queue card
+     for verify dispatch" (08:19) confirmed. ssh :8022 OK via idc03,
+     uptime 1d23h (NO reboot — unlock sufficed; earlier FBE-lock
+     diagnosis was deep-sleep, not reboot). watchdog v3.12 ssh=ok,
+     app heartbeat fresh (0.9.72+cae6776, the persona-icon-menu-v2
+     build — NO outbox code; outbox exists only on stale branches).
+  3. Termux-side verify CLOSED with live evidence:
+     - ~/outbox.jsonl drained to 0 — the heartbeat queued during the
+       real ~1h airplane outage on 2026-12-24 flushed on reconnect
+       (the pending observation from attempt 3).
+     - Live path proven continuously: every cmd result + heartbeat
+       enqueues -> spools -> flushes -> /comment|/job right now
+       (status phone-cmd at 09:19 returned outbox{depth:0,
+       last_flush_at:1798165174}).
+     - Controlled wifi-outage test 09:26-09:29: termux-wifi-enable
+       false -> 25s -> verify-enqueue.py appended a board-event
+       (id 71506066442e4807919cd00d9974aac6, depth=1 logged) ->
+       120s offline -> termux-wifi-enable true -> spool drained.
+       CAVEAT found+fixed: the test item was injected via a second
+       Outbox() instance — the running agent's in-memory items don't
+       see file-appends, so its next _rewrite() wiped the foreign line
+       before flush (nest_outbox was single-instance-safe only).
+  4b. nest_outbox multi-instance fix (found BY the caveat): added
+     _sync() — every _rewrite/_flush_pass now adopts on-disk items
+     unknown to memory (sorted by created_at) and _drop() tombstones
+     ids this process removed (flush-pop/coalesce/cap) so they never
+     resurrect. Deployed to ~/nest_outbox.py on-device (backup
+     .bak-20261225), nest-agent respawned via svc.sh (PID 22816).
+     Controlled test re-run ~09:31-09:33: foreign board-event
+     enqueued mid-outage -> adopted -> flushed -> comm landed on
+     chaba-phone-store-forward-spec-gap at 09:33. Airtight.
+  4c. Kill-mid-queue test ~09:50 (wifi-outage primitive again):
+     termux-wifi-enable false -> 2 board-events appended via second
+     Outbox instance (depth 3 incl. heartbeat) -> kill -9 on the
+     REAL agent pid (~/nest-agent.pid=31796; first attempt killed
+     the svc.sh wrapper by pgrep-substring accident — lesson) ->
+     svc.sh auto-respawned agent as PID 32198 -> wifi restored
+     09:50:46 -> spool drained to 0, both markers landed on card
+     09:51 IN ORDER. Nothing lost: file-spool + _load on boot +
+     ordered flush proven end-to-end under SIGKILL.
+     (First pass at 09:45 also flushed 3 markers in order but the
+     kill hit the wrapper, not the agent — v2 is the real proof.)
+  4. App-side verify STAGED: cherry-picked outbox 732b546 onto
+     fix/app-update-survival-persona tip 9d720c5 (vc74 — the current
+     production line = installed cae6776 + WorkManager keepalive +
+     specialUse FGS) on tony-omen ~/chaba-phone-outbox-current,
+     branch verify/20261225-outbox-on-persona. Resolved HeartbeatAgent
+     conflict identically to d75d9a9 (WS-first sendBeat kept, HTTP
+     fallback -> Outbox.enqueue) + fixed the same auto-merge leftover
+     in PhoneCmdAgent.execPushed (direct post("/comment") ->
+     Outbox.enqueue KIND_PHONE_CMD_RESULT). assembleDebug OK ->
+     app-debug.apk vc75 versionName 0.9.75+6def495, 12MB, sha256
+     49ea9f35... Published to the self-update channel:
+     idc03 ~/CascadeProjects/chaba-tony-dell/stacks/web/public/
+     chaba-phone/{chaba-phone-0.9.75-6def495.apk,version.json} —
+     verified HTTP 200 + sha256 match (AppUpdate verifies).
+  5. Board request raised (chaba-phone-outbox-verify-needs-the-phon-
+     9326cb): (A) wireless debugging ON -> full remote verify via adb
+     [recommended]; (B) tap Install v0.9.75 in app -> wifi-toggle
+     outage + second-update kill test [approximation].
+
+verified_dead_ends: |
+  - adb: ep=none — wireless debugging OFF (full 1-65535 scan from
+    idc03: only 8000 phoneapp, 8022 sshd, 39805 unknown-non-TLS).
+    Port 39805 is NOT adb-tls (adb connect fails from idc03 AND
+    tony-dell/LAN). Wireless debugging is unlock-gated and currently
+    off — only physical Settings toggle re-arms it.
+  - /system/bin/{cmd connectivity airplane-mode, svc wifi} from
+    Termux: RC=255 permission denied. /system/bin/am force-stop:
+    SecurityException FORCE_STOP_PACKAGES. termux-am socket dead.
+  - termux-wifi-enable false|true WORKS (Termux:API WifiEnable) —
+    the only remote radio cut available; ~5s blip self-restored,
+    170s outage self-restored cleanly.
+
+phone_return_runbook: |
+  When install path lands (either request option):
+  A) wireless debugging ON -> idc03 `adb connect <ep>` (watchdog
+     port-scan finds it, or scan 30000-50000), `adb install -r
+     chaba-phone-0.9.75-6def495.apk` (vc75>vc72 clean upgrade), then:
+     arm setsid self-restore /data/local/tmp/r.sh BEFORE
+     `cmd connectivity airplane-mode enable` (settings-put/broadcast
+     are NO-OPs on MagicOS 9 — recipe in 2026-12-24 trail yml),
+     phone-cmd status+location via honor-phone-devnest-edge-eval
+     comms, disable, watch ordered flush (DeviceOps.statusJson shows
+     outbox stats), `am force-stop dev.chaba.phone.debug` mid-queue
+     -> relaunch -> nothing lost.
+  B) channel tap -> same but outage via termux-wifi-enable false/true
+     (no mobile data on device — functionally equivalent to airplane
+     for IP connectivity; document approximation) and kill-test via
+     second published build + tap (MY_PACKAGE_REPLACED ->
+     BootReceiver restarts ChabaService -> outbox must survive).
