@@ -177,6 +177,16 @@ converge() {
     > "$WORK/$tag-check.txt" 2>&1 || {
       say "$tag: check failed — see $WORK/$tag-check.txt"; return 1; }
 
+  # Drift-gated apply (2026-12-25): the common case is zero drift — skip
+  # apply+audit+re-audit entirely. Before this, every 2h run paid 3 extra
+  # fleet-wide ansible passes and a real drift window (omen changed=1)
+  # pushed the unit into its 15m timeout mid-apply.
+  if ! grep -qE 'changed=[1-9]' "$WORK/$tag-check.txt"; then
+    say "$tag ($limit): check clean — no drift, skipping apply/audit"
+    return 0
+  fi
+  say "$tag ($limit): drift detected — apply"
+
   say "$tag ($limit): apply"
   ansible-playbook playbooks/deploy-runner-tools.yml --limit "$limit" "${conn[@]}" \
     > "$WORK/$tag-apply.txt" 2>&1 || {
