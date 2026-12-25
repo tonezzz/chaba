@@ -1,7 +1,7 @@
 id: settrade-fills-blotter-e-report-doc-endp-925304
 title: SETtrade fills blotter + e-report doc endpoint discovery
 column: backlog
-updated: 2026-12-26 06:14
+updated: 2026-12-26 06:20
 priority: medium
 tags:
 - settrade
@@ -197,6 +197,13 @@ comms:
     seosd 401, epayment-fis transactions = deposit/withdraw only. Only fill path = /orders -> /orders/{orderNoFis}/deals.
     ALSO found live bug: job apiGet sets x.timeout on sync XHR -> InvalidAccessError, ALL apigw REST capture dead
     since OPS-3333 merge (rest_status shows i'
+- at: 2026-12-26 06:20
+  from: devin
+  text: 'done (commit 7cdcc4d8694): (a) fills WIRED — settrade_aihub_portfolio.py now GETs /orders/{orderNoFis}/deals
+    for every matched>0 order each 30-min cycle, normalizes to the settrade-sync fills.jsonl schema, dedups via
+    state.json, appends to ~/set-eval/settrade-sync/fills.jsonl — the same file settrade_email_sync consumes, so
+    mailbox parsing is replaced by broker REST with zero consumer changes. fills/latest doc added to live JSON +
+    MDDB; matched orders awaiting deals surface in pending_orders. (b'
 ref: KNB-3393
 claim:
   since: 2026-12-26 05:58
