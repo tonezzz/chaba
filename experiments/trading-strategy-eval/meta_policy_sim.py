@@ -29,6 +29,15 @@ Move set (spec, small + pre-registered — each rule is ONE trial):
                           sector-mom12, evaluated DAILY: flat when the
                           sleeve NAV drawdown <= -15% from its running
                           peak; re-enter when DD recovers to >= -5%.
+  meta-cadence-dual-mom   (f) EXPANSION cadence layering: dual
+                          momentum tournament where each arm's signal
+                          refreshes ONLY at its native decision
+                          cadence — vi-quality-value quarterly,
+                          sector-mom12/-ls monthly, mai-*/gold daily
+                          (gold has no internal book). Daily at close
+                          hold the arm with the best positive
+                          trailing-12m signal (sampled at its own
+                          cadence, ffilled); cash when all <= 0.
 
 Baselines (not trials — reference only): always-sector-mom12,
 always-gold-thb-bh, ew3 (equal-weight sector-mom12/gold/cash,
@@ -100,10 +109,31 @@ BREAKER_TRIP = -0.15           # sleeve NAV DD -> flat
 BREAKER_REENTER = -0.05        # DD recovered to -> re-enter
 
 EQUITY_ARMS = {"sector-mom12", "sector-mom12-ls", "vi-quality-value"}
-FLAT_ARMS = {"gold-thb-bh", "mai-dual-mom", "mai-dual-mom-sma200"}
+FLAT_ARMS = {"gold-thb-bh", "mai-dual-mom", "mai-dual-mom-sma200",
+             "mai-proxy-ew"}
 ALL_SLEEVES = ["sector-mom12", "sector-mom12-ls", "vi-quality-value",
-               "mai-dual-mom", "mai-dual-mom-sma200", "gold-thb-bh"]
+               "mai-dual-mom", "mai-dual-mom-sma200", "gold-thb-bh",
+               "mai-proxy-ew"]
 CASH = "cash"
+
+# Native decision cadence of each sleeve's internal book (EXPANSION
+# cadence layering): the meta-policy may switch daily, but an arm's
+# momentum signal only refreshes when its own book re-decides.
+#   QE = quarter-ends (VI selections are quarterly)
+#   ME = month-ends  (sector-mom12 / LS monthly decisions)
+#   D  = every day   (MAI dual-mom signal is daily; gold/cash legs
+#                    have no internal book so their signal is a pure
+#                    price series — daily refresh)
+ARM_CADENCE = {
+    "vi-quality-value": "QE",
+    "sector-mom12": "ME",
+    "sector-mom12-ls": "ME",
+    "mai-dual-mom": "D",
+    "mai-dual-mom-sma200": "D",
+    "mai-proxy-ew": "D",
+    "gold-thb-bh": "D",
+}
+CADENCE_LOOKBACK = {"ME": DUAL_MOM_LOOKBACK, "QE": 4, "D": 252}
 
 
 def _load(name: str, path: Path):
@@ -302,6 +332,46 @@ def main():
     sm_nav = sd.nav["sector-mom12"]
     sm_dd = sm_nav / sm_nav.cummax() - 1.0
 
+    # ---- cadence-layered signals (EXPANSION) -------------------
+    # Each arm's trailing-12m signal sampled ONLY at its native
+    # decision cadence, then ffilled to the daily calendar. Arms with
+    # stale signals keep their last native-cadence opinion — that IS
+    # the layering: VI opines quarterly, sector monthly, MAI/gold daily.
+    qe_dates = [d for d in me_list if d.month in (3, 6, 9, 12)]
+    cal_pos = {d: i for i, d in enumerate(cal)}
+    cad_sig = {}
+    arm_calendars = {}
+    for arm, cad in ARM_CADENCE.items():
+        lb = CADENCE_LOOKBACK[cad]
+        if cad == "D":
+            s = sd.nav[arm].pct_change(lb)
+            sig_dates = cal
+        elif cad == "ME":
+            s = sd.nav[arm].reindex(me_list).pct_change(lb) \
+                .reindex(cal, method="ffill")
+            sig_dates = me_list
+        else:  # QE
+            s = sd.nav[arm].reindex(qe_dates).pct_change(lb) \
+                .reindex(cal, method="ffill")
+            sig_dates = qe_dates
+        s = s.reindex(cal)
+        cad_sig[arm] = s.to_numpy(dtype=float)
+        fv = s.first_valid_index()
+        arm_calendars[arm] = {
+            "cadence": cad,
+            "lookback_periods": lb,
+            "lookback_span": ("12m" if cad != "D" else "252 trading days"),
+            "n_decision_dates": int(len(sig_dates)),
+            "first_signal_date": (str(fv.date())
+                                  if fv is not None else None),
+        }
+    (out / "arm-calendars.json").write_text(json.dumps(
+        {"schema_version": "meta-policy-arm-calendars/v1",
+         "card": "trading-meta-policy-chess-layer",
+         "note": "native decision cadence per sleeve arm; signals "
+                 "refresh only on these dates (meta-cadence-dual-mom)",
+         "arms": arm_calendars}, indent=1) + "\n")
+
     def label_at(d):
         return regime_monthly["regime"].get(d, "unknown")
 
@@ -358,6 +428,19 @@ def main():
     def pol_breaker_me(d):
         return None  # daily hook owns transitions
 
+    def pol_cadence_dual_mom_day(d, book):
+        """Cadence-layered dual momentum: daily re-pick among arms
+        whose latest native-cadence trailing-12m signal is positive;
+        each arm's signal only refreshes on its own decision dates."""
+        i = cal_pos[d]
+        best, best_s = CASH, 0.0
+        for arm in ARM_CADENCE:
+            s = cad_sig[arm][i]
+            if np.isfinite(s) and s > best_s \
+                    and sd.available(arm, d):
+                best, best_s = arm, float(s)
+        return book_of(best)
+
     # oracle: hindsight best arm per month
     oracle_state = {"book": {}}
 
@@ -397,6 +480,8 @@ def main():
         "meta-dual-momentum": (pol_dual_mom, None),
         "meta-vol-target": (pol_vol_target, None),
         "meta-dd-breaker": (pol_breaker_me, pol_breaker_day),
+        "meta-cadence-dual-mom": (lambda d: None,
+                                  pol_cadence_dual_mom_day),
         "oracle": (pol_oracle_me, None),
     }
 
@@ -420,12 +505,22 @@ def main():
     # promotion still needs forward OOS per the program ledger)
     rules = ["meta-regime-gate-flat", "meta-regime-gate-gold",
              "meta-dual-momentum", "meta-vol-target",
-             "meta-dd-breaker"]
+             "meta-dd-breaker", "meta-cadence-dual-mom"]
     best_sharpe_rule = max(rules, key=lambda n:
                            stats[n]["sharpe_daily"] or -9)
     best_cagr_rule = max(rules, key=lambda n: stats[n]["cagr_pct"]
                          or -9)
     incumbent = stats["always-sector-mom12"]
+    sharpe_beats = [n for n in rules
+                    if (stats[n].get("sharpe_daily") or -9)
+                    > (incumbent["sharpe_daily"] or -9)]
+    if sharpe_beats:
+        read = ("in-sample: " + ", ".join(sharpe_beats)
+                + " beat the always-sector-mom12 incumbent on "
+                  "Sharpe")
+    else:
+        read = ("in-sample: no registered rule beats the "
+                "always-sector-mom12 incumbent on Sharpe")
     verdict = {
         "best_rule_by_sharpe": best_sharpe_rule,
         "best_rule_by_cagr": best_cagr_rule,
@@ -438,11 +533,13 @@ def main():
         "headroom_cagr_pp_vs_best_rule": round(
             stats["oracle"]["cagr_pct"]
             - stats[best_cagr_rule]["cagr_pct"], 2),
-        "note": ("in-sample read only — no registered rule beats the "
-                 "always-sector-mom12 incumbent on Sharpe; "
-                 "meta-dual-momentum leads rules on CAGR. Phase-4 "
-                 "promotion gate is forward-OOS calendar time, not "
-                 "this sim."),
+        "rules_beat_incumbent_on_sharpe": sharpe_beats,
+        "note": (read + f"; {best_cagr_rule} leads rules on CAGR "
+                 f"({stats[best_cagr_rule]['cagr_pct']}% vs "
+                 f"incumbent {incumbent['cagr_pct']}%). Phase-4 "
+                 "promotion gate is forward-OOS calendar time plus "
+                 "the DSR trial-count bar — this sim is selection "
+                 "evidence only, not a promotion."),
     }
 
     report = {
@@ -462,6 +559,9 @@ def main():
             "breaker_reenter_dd": BREAKER_REENTER,
             "calendar": "sector-mom12 tape dates (SET trading days), "
                         "other sleeves ffilled (mark-only)",
+            "arm_cadence": ARM_CADENCE,
+            "cadence_lookback": {k: str(v) for k, v in
+                                 CADENCE_LOOKBACK.items()},
         },
         "policies": stats,
         "verdict": verdict,
@@ -526,8 +626,8 @@ def write_report_md(report: dict, out: Path):
     lines = [
         "# Meta-policy sim — pre-registered switching rules + oracle",
         "",
-        f"Card `trading-meta-policy-chess-layer` phases 2-3 "
-        f"({report['generated_at'][:10]}). Window "
+        f"Card `trading-meta-policy-chess-layer` phases 2-3 + "
+        f"expansion ({report['generated_at'][:10]}). Window "
         f"{report['window'][0]} -> {report['window'][1]} on the "
         "Phase-0 sleeve tapes.",
         "",

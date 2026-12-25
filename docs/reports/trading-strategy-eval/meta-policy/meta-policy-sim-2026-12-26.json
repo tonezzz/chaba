@@ -1,7 +1,7 @@
 {
  "schema_version": "meta-policy-sim/v1",
  "card": "trading-meta-policy-chess-layer",
- "generated_at": "2026-12-25T20:06:05+00:00",
+ "generated_at": "2026-12-25T20:55:44+00:00",
  "window": [
   "2007-01-03",
   "2026-12-23"
@@ -15,7 +15,21 @@
   "vol_cap": 1.0,
   "breaker_trip_dd": -0.15,
   "breaker_reenter_dd": -0.05,
-  "calendar": "sector-mom12 tape dates (SET trading days), other sleeves ffilled (mark-only)"
+  "calendar": "sector-mom12 tape dates (SET trading days), other sleeves ffilled (mark-only)",
+  "arm_cadence": {
+   "vi-quality-value": "QE",
+   "sector-mom12": "ME",
+   "sector-mom12-ls": "ME",
+   "mai-dual-mom": "D",
+   "mai-dual-mom-sma200": "D",
+   "mai-proxy-ew": "D",
+   "gold-thb-bh": "D"
+  },
+  "cadence_lookback": {
+   "ME": "12",
+   "QE": "4",
+   "D": "252"
+  }
  },
  "policies": {
   "always-sector-mom12": {
@@ -106,32 +120,47 @@
    "regime_flips": 81,
    "n_switches": 14
   },
-  "oracle": {
-   "nav_final": 15502.1019,
-   "total_ret_pct": 1550110.19,
-   "cagr_pct": 62.12,
-   "sharpe_daily": 3.084,
-   "maxdd_pct": -11.39,
-   "total_cost_bps": 448.7,
-   "total_turnover_bps": 2270000.0,
+  "meta-cadence-dual-mom": {
+   "nav_final": 16.1649,
+   "total_ret_pct": 1516.49,
+   "cagr_pct": 14.95,
+   "sharpe_daily": 0.869,
+   "maxdd_pct": -47.49,
+   "total_cost_bps": 1030.8,
+   "total_turnover_bps": 1950000.0,
    "regime_flips": 81,
-   "n_switches": 144
+   "n_switches": 111
+  },
+  "oracle": {
+   "nav_final": 20322.2577,
+   "total_ret_pct": 2032125.77,
+   "cagr_pct": 64.33,
+   "sharpe_daily": 3.145,
+   "maxdd_pct": -11.39,
+   "total_cost_bps": 448.6,
+   "total_turnover_bps": 2330000.0,
+   "regime_flips": 81,
+   "n_switches": 147
   }
  },
  "verdict": {
-  "best_rule_by_sharpe": "meta-vol-target",
-  "best_rule_by_cagr": "meta-dual-momentum",
+  "best_rule_by_sharpe": "meta-cadence-dual-mom",
+  "best_rule_by_cagr": "meta-cadence-dual-mom",
   "incumbent_always_sector_mom12": {
    "sharpe_daily": 0.772,
    "cagr_pct": 10.53,
    "maxdd_pct": -33.72
   },
   "oracle": {
-   "cagr_pct": 62.12,
-   "sharpe_daily": 3.084
+   "cagr_pct": 64.33,
+   "sharpe_daily": 3.145
   },
-  "headroom_cagr_pp_vs_best_rule": 50.78,
-  "note": "in-sample read only \u2014 no registered rule beats the always-sector-mom12 incumbent on Sharpe; meta-dual-momentum leads rules on CAGR. Phase-4 promotion gate is forward-OOS calendar time, not this sim."
+  "headroom_cagr_pp_vs_best_rule": 49.38,
+  "rules_beat_incumbent_on_sharpe": [
+   "meta-vol-target",
+   "meta-cadence-dual-mom"
+  ],
+  "note": "in-sample: meta-vol-target, meta-cadence-dual-mom beat the always-sector-mom12 incumbent on Sharpe; meta-cadence-dual-mom leads rules on CAGR (14.95% vs incumbent 10.53%). Phase-4 promotion gate is forward-OOS calendar time plus the DSR trial-count bar \u2014 this sim is selection evidence only, not a promotion."
  },
  "survivor_correlation_monthly": {
   "window_month_ends": [
@@ -146,7 +175,8 @@
     "vi-quality-value": 0.415,
     "mai-dual-mom": 0.19,
     "mai-dual-mom-sma200": 0.214,
-    "gold-thb-bh": -0.037
+    "gold-thb-bh": -0.037,
+    "mai-proxy-ew": 0.233
    },
    "sector-mom12-ls": {
     "sector-mom12": 0.464,
@@ -154,7 +184,8 @@
     "vi-quality-value": -0.239,
     "mai-dual-mom": -0.169,
     "mai-dual-mom-sma200": -0.156,
-    "gold-thb-bh": -0.085
+    "gold-thb-bh": -0.085,
+    "mai-proxy-ew": -0.138
    },
    "vi-quality-value": {
     "sector-mom12": 0.415,
@@ -162,7 +193,8 @@
     "vi-quality-value": 1.0,
     "mai-dual-mom": -0.101,
     "mai-dual-mom-sma200": null,
-    "gold-thb-bh": 0.079
+    "gold-thb-bh": 0.079,
+    "mai-proxy-ew": -0.12
    },
    "mai-dual-mom": {
     "sector-mom12": 0.19,
@@ -170,7 +202,8 @@
     "vi-quality-value": -0.101,
     "mai-dual-mom": 1.0,
     "mai-dual-mom-sma200": 0.976,
-    "gold-thb-bh": -0.132
+    "gold-thb-bh": -0.132,
+    "mai-proxy-ew": 0.902
    },
    "mai-dual-mom-sma200": {
     "sector-mom12": 0.214,
@@ -178,7 +211,8 @@
     "vi-quality-value": null,
     "mai-dual-mom": 0.976,
     "mai-dual-mom-sma200": 1.0,
-    "gold-thb-bh": -0.097
+    "gold-thb-bh": -0.097,
+    "mai-proxy-ew": 0.903
    },
    "gold-thb-bh": {
     "sector-mom12": -0.037,
@@ -186,7 +220,17 @@
     "vi-quality-value": 0.079,
     "mai-dual-mom": -0.132,
     "mai-dual-mom-sma200": -0.097,
-    "gold-thb-bh": 1.0
+    "gold-thb-bh": 1.0,
+    "mai-proxy-ew": -0.104
+   },
+   "mai-proxy-ew": {
+    "sector-mom12": 0.233,
+    "sector-mom12-ls": -0.138,
+    "vi-quality-value": -0.12,
+    "mai-dual-mom": 0.902,
+    "mai-dual-mom-sma200": 0.903,
+    "gold-thb-bh": -0.104,
+    "mai-proxy-ew": 1.0
    }
   }
  }

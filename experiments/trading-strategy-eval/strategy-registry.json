@@ -1668,6 +1668,53 @@
    "execution_notes": [
     "14 transitions; the -5% re-entry band keeps it out through V-recoveries \u2014 same failure mode as the regime gate."
    ]
+  },
+  {
+   "wave": "meta-policy",
+   "registered": "2026-12-26",
+   "asset_class": "meta-policy/sleeve-switching",
+   "primary_horizon": "H1-daily-signal",
+   "id": "meta-cadence-dual-mom",
+   "name": "Meta-Policy Rule F \u2014 Cadence-Layered Dual Momentum",
+   "status": "candidate",
+   "status_reason": "Pre-registered 2026-12-26 (EXPANSION cadence layering) BEFORE first score; scored once by meta_policy_sim.py \u2014 see meta-policy-sim report for the in-sample read. Promotion still needs forward OOS.",
+   "edge_hypothesis": "Cadence layering: each sleeve arm's momentum signal refreshes only at its native decision cadence (VI quarterly, sector-mom12/-ls monthly, MAI family + gold daily), so fast sleeves react daily while slow books keep their stale-but-honest opinion. Daily tournament picks the arm with the best positive latest trailing-12m signal; cash when all <= 0.",
+   "universe": {
+    "arms": [
+     "vi-quality-value",
+     "sector-mom12",
+     "sector-mom12-ls",
+     "mai-dual-mom",
+     "mai-dual-mom-sma200",
+     "mai-proxy-ew",
+     "gold-thb-bh",
+     "cash"
+    ],
+    "signal_cadence": {
+     "vi-quality-value": "quarter-end",
+     "sector-mom12": "month-end",
+     "sector-mom12-ls": "month-end",
+     "mai-dual-mom": "daily",
+     "mai-dual-mom-sma200": "daily",
+     "mai-proxy-ew": "daily (research arm \u2014 see caveat)",
+     "gold-thb-bh": "daily (no internal book)"
+    },
+    "lookback": "trailing-12m per arm at its own cadence (12 ME / 4 QE / 252d)"
+   },
+   "exact_rules": {
+    "signal": "argmax latest native-cadence trailing-12m arm return; require >0 else cash",
+    "decision": "daily at close (signals ffilled between native decision dates)",
+    "costs": "cost-v2 per-name on equity arms + 15bp/side flat arms + 5bp sleeve-switch fee",
+    "arm_calendars_artifact": "docs/reports/trading-strategy-eval/meta-policy/arm-calendars.json"
+   },
+   "evidence": {
+    "sim": "docs/reports/trading-strategy-eval/meta-policy/meta-policy-sim-2026-12-26.json",
+    "policy_tape": "docs/reports/trading-strategy-eval/meta-policy/policies/meta-cadence-dual-mom.nav.csv"
+   },
+   "execution_notes": [
+    "mai-proxy-ew is a research/mark-only arm (EW-199 MAI basket thin \u2014 god-mai-executable-proxy verdict); included in the tournament for information, flagged non-promotable.",
+    "VI arm unavailable before 2022-06 (tape start) \u2014 sd.available gates it; signals warm up one cadence period after each arm's tape start."
+   ]
   }
  ],
  "multiple_testing": {
@@ -1682,9 +1729,9 @@
    "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
   },
   "trials": {
-   "cumulative_scored_variants": 1960,
+   "cumulative_scored_variants": 1961,
    "last_census": "2026-12-26",
-   "last_increment": "meta-policy chess layer phases 1-3 (OPS-2712, card trading-meta-policy-chess-layer-spec-gap): +6 scored variants = meta-regime-map-v1 classifier + 5 pre-registered switching rules (gate-flat, gate-gold, dual-momentum, vol-target, dd-breaker) scored once each by meta_policy_sim.py on the Phase-0 sleeve tapes; oracle bound is a ceiling not a trial; baselines (always-*, ew3) are references not trials. cumulative 1954->1960.",
+   "last_increment": "meta-policy chess layer EXPANSION cadence layering (OPS-2712 gen-2, card trading-meta-policy-chess-layer-spec-gap-spec-gap): +1 scored variant = meta-cadence-dual-mom pre-registered switching rule scored once by meta_policy_sim.py; score written back same dispatch (meta-policy-sim-2026-12-26: best rule by Sharpe+CAGR in-sample, below DSR bar, maxDD -47.5%). mai-proxy-ew sleeve tape added to the oracle arm set (oracle is a ceiling, not a trial). cumulative 1960->1961.",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment",
    "pending_pre_registrations": {
     "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants \u2014 increment happens per scored parameterization at scoring \u2014 trendline-god-family FULLY CONSUMED 2026-12-19 (phase-1 +32 canonical; phase-2 +35 = T3 canonical x3 + all declared sensitivities +32: decile cohort +8 basket, pre-2016 index +24); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation); donchian-overlay-ext +10 CONSUMED 2026-12-20 at re-land (ordinals 1195-1204 after phase-2 merge; all 10 reject); no pending pre-registrations remain"

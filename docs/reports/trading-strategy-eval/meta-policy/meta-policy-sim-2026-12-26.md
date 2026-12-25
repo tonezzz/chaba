@@ -1,6 +1,6 @@
 # Meta-policy sim — pre-registered switching rules + oracle
 
-Card `trading-meta-policy-chess-layer` phases 2-3 (2026-12-25). Window 2007-01-03 -> 2026-12-23 on the Phase-0 sleeve tapes.
+Card `trading-meta-policy-chess-layer` phases 2-3 + expansion (2026-12-25). Window 2007-01-03 -> 2026-12-23 on the Phase-0 sleeve tapes.
 
 ## Policies
 
@@ -14,24 +14,26 @@ Card `trading-meta-policy-chess-layer` phases 2-3 (2026-12-25). Window 2007-01-0
 | meta-dual-momentum | 8.5386 | 753.86 | 11.34 | 0.689 | -39.51 | 209.0 | 24 | 81 |
 | meta-vol-target | 4.6642 | 366.42 | 8.02 | 0.792 | -30.02 | 416.8 | 140 | 81 |
 | meta-dd-breaker | 2.8593 | 185.93 | 5.4 | 0.518 | -36.38 | 155.9 | 14 | 81 |
-| oracle | 15502.1019 | 1550110.19 | 62.12 | 3.084 | -11.39 | 448.7 | 144 | 81 |
+| meta-cadence-dual-mom | 16.1649 | 1516.49 | 14.95 | 0.869 | -47.49 | 1030.8 | 111 | 81 |
+| oracle | 20322.2577 | 2032125.77 | 64.33 | 3.145 | -11.39 | 448.6 | 147 | 81 |
 
 ## Verdict (in-sample)
 
-- best rule by Sharpe: `meta-vol-target`; by CAGR: `meta-dual-momentum`
+- best rule by Sharpe: `meta-cadence-dual-mom`; by CAGR: `meta-cadence-dual-mom`
 - incumbent always-sector-mom12: Sharpe 0.772, CAGR 10.53%, maxDD -33.72%
-- oracle ceiling: CAGR 62.12% — headroom vs best rule 50.78pp
-- note: in-sample read only — no registered rule beats the always-sector-mom12 incumbent on Sharpe; meta-dual-momentum leads rules on CAGR. Phase-4 promotion gate is forward-OOS calendar time, not this sim.
+- oracle ceiling: CAGR 64.33% — headroom vs best rule 49.38pp
+- note: in-sample: meta-vol-target, meta-cadence-dual-mom beat the always-sector-mom12 incumbent on Sharpe; meta-cadence-dual-mom leads rules on CAGR (14.95% vs incumbent 10.53%). Phase-4 promotion gate is forward-OOS calendar time plus the DSR trial-count bar — this sim is selection evidence only, not a promotion.
 
 ## Survivor correlation (monthly, common window)
 
 n_months=54
 
-| sleeve |sector-mom12|sector-mom12-ls|vi-quality-value|mai-dual-mom|mai-dual-mom-sma200|gold-thb-bh|
-|---|---|---|---|---|---|---|
-| sector-mom12 | 1.0 | 0.464 | 0.415 | 0.19 | 0.214 | -0.037 |
-| sector-mom12-ls | 0.464 | 1.0 | -0.239 | -0.169 | -0.156 | -0.085 |
-| vi-quality-value | 0.415 | -0.239 | 1.0 | -0.101 |  | 0.079 |
-| mai-dual-mom | 0.19 | -0.169 | -0.101 | 1.0 | 0.976 | -0.132 |
-| mai-dual-mom-sma200 | 0.214 | -0.156 |  | 0.976 | 1.0 | -0.097 |
-| gold-thb-bh | -0.037 | -0.085 | 0.079 | -0.132 | -0.097 | 1.0 |
+| sleeve |sector-mom12|sector-mom12-ls|vi-quality-value|mai-dual-mom|mai-dual-mom-sma200|gold-thb-bh|mai-proxy-ew|
+|---|---|---|---|---|---|---|---|
+| sector-mom12 | 1.0 | 0.464 | 0.415 | 0.19 | 0.214 | -0.037 | 0.233 |
+| sector-mom12-ls | 0.464 | 1.0 | -0.239 | -0.169 | -0.156 | -0.085 | -0.138 |
+| vi-quality-value | 0.415 | -0.239 | 1.0 | -0.101 |  | 0.079 | -0.12 |
+| mai-dual-mom | 0.19 | -0.169 | -0.101 | 1.0 | 0.976 | -0.132 | 0.902 |
+| mai-dual-mom-sma200 | 0.214 | -0.156 |  | 0.976 | 1.0 | -0.097 | 0.903 |
+| gold-thb-bh | -0.037 | -0.085 | 0.079 | -0.132 | -0.097 | 1.0 | -0.104 |
+| mai-proxy-ew | 0.233 | -0.138 | -0.12 | 0.902 | 0.903 | -0.104 | 1.0 |
