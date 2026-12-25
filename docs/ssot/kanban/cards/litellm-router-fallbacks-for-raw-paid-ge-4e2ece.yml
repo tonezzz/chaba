@@ -1,7 +1,7 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
 column: backlog
-updated: 2026-12-25 14:58
+updated: 2026-12-25 15:01
 priority: medium
 tags:
 - ops
@@ -29,13 +29,13 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798181539
+  status: queued
+  queued_at: 1798185716
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261225-145447-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261225-145447-evidence-2026-12-23-card-gemin.service: Consumed 4.429s CPU time over 7.486s wall
     clock time, 249.1M memory peak.'
@@ -43,15 +43,7 @@ action:
     stale_running: 2026-12-24 17:30
     zero_commit: 2026-12-25 10:03
     zero_commit_streak: 4
-  result: 'exit=1 evin-task-20261225-145447-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
-    | devin-task-20261225-145447-evidence-2026-12-23-card-gemin.service: Consumed 4.429s CPU time over 7.486s wall
-    clock time, 249.1M memory peak.'
-  runner: tony-omen
-  task_id: 20261225-145447-evidence-2026-12-23-card-gemin
 comms:
-- at: 2026-12-23 11:57
-  from: chaba
-  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-23 12:27'
 - at: 2026-12-23 12:01
   from: chaba
   text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
@@ -827,6 +819,9 @@ comms:
 - at: 2026-12-25 14:58
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-25 15:58'
+- at: 2026-12-25 15:01
+  from: tony
+  text: retry requested
 ref: OPS-3134
 claim:
   since: 2026-12-25 14:52
