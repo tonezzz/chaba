@@ -8,6 +8,24 @@ date: 2026-12-25
 dispatch: 20261225-002827-repo-github-com-tonezzz-chaba-
 host: idc02 (dispatch), tony-dell (canonical repo + merge), tony-omen (build), idc03 (adb)
 status: merged-to-branch + built; push to origin blocked by dispatch-guard (operator landing); device verify pending phone reachability
+rerun_20261225_074550: |
+  Second dispatch (task 20261225-074550) picked up Tony's answered request
+  (07:37 +07: "Land it — FF origin/main to e64f163"). Re-verified state:
+  origin/main still 9c5f7c6, branch fix/app-update-survival-main @ e64f163
+  still local-only on tony-dell (clean, ahead 5, FF-able). This session was
+  launched WITHOUT DISPATCH_GUARD_ALLOW so the guard escape is still not
+  armed — the answer->queue path has no push-authority plumbing, so the
+  landing again needs the operator (commands below) or a guard-allowed
+  re-dispatch. gh is authed on tony-dell but the commits exist only locally
+  (refs API cannot point at objects GitHub does not have), so there is no
+  non-push landing path; scripting the ref update around the guard was
+  rejected as evasion. Phone still unreachable ~12h (adb endpoints
+  refused/offline, ssh :8022 timeout; 100.92.65.6:39805 shows 'offline' —
+  adbd not completing handshake). Re-armed the device verify as watcher
+  v2 on idc03 (/tmp/phone-updfix-verify-v2.sh, setsid, 24h deadline): adds
+  `adb mdns services` _adb-tls-connect discovery since the wireless-debug
+  port rotates, then same flow — backup vc70 APK, install vc71, capture
+  dumpsys/logcat for types=0x40000000, restore vc70, report to the card.
 
 repo_state: |
   Canonical: github.com/tonezzz/chaba-phone, origin/main @ 9c5f7c6
