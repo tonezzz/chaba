@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-26 01:25
+updated: 2026-12-26 02:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,21 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 01:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-wp-news-digest-rec-e13
-- at: 2026-12-21 02:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
-    vs labeled corpus (runs on idc03, targets idc03:8017)) — timer-no-next-elapse — journal: 60 attempt(s), 60 success(es),
-    consec-fail=0'
-  req: jhs-idc03-jev-lane-probe-new-e21
-- at: 2026-12-21 02:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: scenario-runner-drift-check (Ada scenario-runner deployed drift
-    check (idc03)) — timer-no-next-elapse — journal: 59 attempt(s), 59 success(es), consec-fail=0'
-  req: jhs-idc03-scenario-runner-drift-check-new-e3
 - at: 2026-12-21 02:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: chaba-cached-videos — was failing (consecutive-failures:26), now
@@ -1060,5 +1045,24 @@ comms:
     — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
     drift)'
   req: jhs-idc03-unit:mddb-embed-verify-gated-new-e0
+- at: 2026-12-26 02:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-education-report (Education consolidated maintenance report
+    (audit+drift+due+trend)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''subprocess.TimeoutExpired: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'',
+    ''log'', ''-1'', ''--format=%cs'', ''--'', ''tests/colab/test_runtime_reg'''
+  req: jhs-idc03-chaba-education-report-new-e4
+- at: 2026-12-26 02:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: digest-engine-fleet-health (Fleet-health digest — daily what-broke/what-recovered
+    -> email + TG (digest-engine source fleet-health)) — zero-successes:1 attempt(s), 0 success(es) in journal window
+    — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "digest-engine-fleet-health",
+    "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb'''
+  req: jhs-idc03-digest-engine-fleet-health-new-e0
+- at: 2026-12-26 02:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
+    — journal: 39 attempt(s), 39 success(es), consec-fail=0'
+  req: jhs-idc03-wp-news-digest-new-e17
 action:
   status: done
