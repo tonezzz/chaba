@@ -2,7 +2,7 @@ id: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
 title: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
   drain'
 column: doing
-updated: 2026-12-25 11:29
+updated: 2026-12-25 11:44
 priority: high
 tags:
 - mddb
@@ -622,6 +622,13 @@ comms:
     timed out" from idc03 itself proves the failure is m; [job-auto-health-con01] 2026-12-18 verify: mass failures
     this morning traced to ; [ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222] EVIDENCE 2026-12-22 ~16; [ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222]
     prim'
+- at: 2026-12-25 11:44
+  from: devin
+  text: 'verify 2026-12-25 ~11:55 +07 (con01): drain IS running — host-logs-drain.py delete PID 3841591 on idc03
+    since 07:44 over drainkeys keys file /tmp/hl-expired-keys.jsonl (462,389 expired keys scanned from precompact
+    snapshot). Progress 70k/462k sent, deleted=12,392 notFound=57,508. BUT delete path re-collapsed as DB regrew:
+    mddb.db 6.53GB(post-compact)->13.1GB (+0.4GB/h churn), host-logs 479,313 docs metaIdx 2.42M; measured 100 real
+    deletes = 143s (~0.7 docs/s vs ~30/s at 6.5GB). At this rate rema'
 requests:
 - id: mddb-ops-host-logs-delete-path-is-collap-efac3c
   ask: mddb-ops host-logs delete path is collapsed (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs
@@ -669,3 +676,4 @@ claim:
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/mddb-ops-maintenance.yml
 review_kind: verify
+awaiting_action: true
