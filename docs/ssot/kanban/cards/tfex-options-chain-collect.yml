@@ -1,7 +1,7 @@
 id: tfex-options-chain-collect
 title: TFEX SET50 options chain collector — daily snapshot + per-series history (extends fetch_tfex_s50.py)
 column: doing
-updated: 2026-12-25 21:30
+updated: 2026-12-25 21:41
 brief: 'Follow-up to OPS-3357 (feasibility probe, done): the TFEX public API serves the full SET50 options chain
   + per-series OHLCV free. Build the daily collector so vol-premium/VRP evals accumulate real history — every day
   not collected is a day the ~2y rolling retention window loses forever.'
@@ -121,6 +121,13 @@ comms:
   text: 'progress: collect_tfex_options.py written + smoke-tested (chain snapshot 160 contracts/4mo w/ Greeks+IV,
     per-series delta, front-month rebuild, skip-if-exists verified). Job registered in ssot.jobs.yml (tfex-options-collect,
     tony_dell 18:40 ICT) + units rendered. Full ~450-series backfill verification run in progress.'
+- at: 2026-12-25 21:41
+  from: devin
+  text: 'DONE (dispatch 25691225-212258, branch dispatch/25691225-212258-extend-experiments-chirp-marke, commits
+    6da9b81172e + 0df009cec65). Delivered: experiments/trading-strategy-eval/collect_tfex_options.py (stdlib; chain
+    snapshot w/ Greeks+IV, per-series deltas for all enumerated SET50_OEC/OEP+SET50_FC incl. once-only expired-series
+    backfill, futures front-month rebuild, dated dir+manifest skip-if-exists); job tfex-options-collect registered
+    tony_dell 18:40 ICT persistent 10m emit_run + rendered unit'
 action:
   type: dispatch
   status: running
