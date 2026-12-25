@@ -1,7 +1,7 @@
 id: merge-sweep-zero-commit-false-negative
 title: merge-sweep marks already-shipped cards failed when re-dispatch produces zero commits
 column: doing
-updated: 2026-12-25 19:22
+updated: 2026-12-25 19:36
 priority: high
 tags:
 - process
@@ -95,6 +95,11 @@ comms:
     merge-sweep: zero-commit retry; [board2-needs-you-parity] merge-sweep: zero-commit retry 2/2 — verified gate
     fai; [chaba-bge-education-shadow-times-out-dai-e44272] merge-sweep: zero-commit retry; [chaba-phone-find-a-non-foreground-keepal-8426bb]
     merge-sweep'
+- at: 2026-12-25 19:36
+  from: devin
+  text: 'investigating: zero-commit verdict lives in verify_gate/produced_work (merge-sweep.py ~L1152-1344); planning
+    landed_evidence() rescue — git cherry all-upstream, comms merge-sha/branch-on-base, prior verified-close+reopen
+    hold — plus regression tests'
 note: 'Observed 3x in the 2026-12-13..23 window: a card whose work ALREADY landed on master gets re-dispatched (re-arm/queue
   churn), the re-run naturally produces zero commits because nothing is left to do, and merge-sweep''s zero-commit
   logic records ''verified gate failed — no delivered work'' + marks the card failed. Latest victim: devin-lane-rate-limit-governance
