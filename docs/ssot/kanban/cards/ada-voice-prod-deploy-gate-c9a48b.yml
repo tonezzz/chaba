@@ -1,7 +1,7 @@
 id: ada-voice-prod-deploy-gate-c9a48b
 title: ada-voice prod deploy gate — notify-durability remainder (preflight carrier)
-column: doing
-updated: 2026-12-25 19:09
+column: review
+updated: 2026-12-25 19:14
 priority: medium
 tags:
 - deploy
@@ -40,7 +40,7 @@ spec: 'VERIFICATION-ONLY dispatch — this card exists to carry the deploy: {tar
 action:
   type: dispatch
   repo: ada-voice
-  status: running
+  status: done
   queued_at: 1798184409
   lane: free_lane
   lane_source: jevos
@@ -49,11 +49,11 @@ action:
   sweep:
     stale_running: 2026-12-25 14:32
     merge_err: 2026-12-25 14:33
-  result: 'exit=0 al/share/devin-dispatch/tasks/20261225-142007-verification-only-dispatch-thi/transcript.json |
-    devin-task-20261225-142007-verification-only-dispatch-thi.service: Consumed 49.945s CPU time over 1min 11.377s
-    wall clock time, 1.3G memory peak.'
+  result: 'exit=0 .title=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691225-190428-verification-only-dispatch-thi.service:
+    Consumed 3min 279ms CPU time over 5min 12.286s wall clock time, 2G memory peak, 375.7M memory swap peak.'
   runner: tony-dell
   task_id: 25691225-190428-verification-only-dispatch-thi
+  verified: true
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for origin/main -> idc03 prod. Content: notify-durability L1-L4 acfcf6a + prime
@@ -390,13 +390,32 @@ comms:
     confirmed, tool-lint clean, pytest 2259p/5s/33sub green, all 7 units restarted 19:01-19:02 +07 (>10:23 threshold),
     :8002 health ok active_sessions=0. Gate request deploy-ada-voice-prod-deploy-gate-c9a48b should be HELD/ABORTED
     — approving would redeploy. Outcome doc committed in worktree: dispatch-outcome-25691225-190428-verification-only-dispatch-thi.md'
+- at: 2026-12-25 19:14
+  from: tony-dell
+  text: 'finished (ok): exit=0 .title=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691225-190428-verification-only'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-25 19:14
+  from: chaba
+  text: pushed dispatch/25691225-190428-verification-only-dispatch-thi to origin
+- at: 2026-12-25 19:14
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 281.1s)
+- at: 2026-12-25 19:14
+  from: chaba
+  text: auto-merged 6bddca1c (dispatch/25691225-190428-verification-only-dispatch-thi) → origin/main
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691225-190428-verification-only-dispatch-thi,
+    branch dispatch/25691225-190428-verification-only-dispatch-thi'
 ref: OPS-3326
 spec_verified: '2026-12-25'
 ansible: 'na: verification-only dispatch — deploy execution is owned by deploy-preflight after Tony approves; no
   ansible surface'
 claim:
   since: 2026-12-25 19:03
-  session: 25691225-190428-verification-only-dispatch-thi
 review_kind: verify
 requests:
 - id: deploy-ada-voice-prod-deploy-gate-c9a48b
