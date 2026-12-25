@@ -1,0 +1,71 @@
+id: merge-sweep-zero-commit-false-negative
+title: merge-sweep marks already-shipped cards failed when re-dispatch produces zero commits
+column: backlog
+updated: 2026-12-25 19:13
+priority: high
+tags:
+- process
+- merge-sweep
+- dispatch
+spec: 'Fix the verdict logic in merge-sweep (scripts/board/ or wherever zero-commit detection lives — check merge_sweep*.py):
+  before concluding ''no delivered work'', check whether the card''s deliverable already exists on master. Cheap
+  heuristics, any of: (1) the card''s branch/worktree diff vs origin/master is empty BECAUSE the commits are already
+  in master''s history (git merge-base / cherry — commits present upstream), (2) the card comms already reference
+  a merge commit that exists on master, (3) the dispatch was a RE-dispatch of a card previously closed/verified.
+  In any of those cases the verdict should be ''work already landed'' -> close or move to review, NOT failed. Regression
+  test: simulate a card whose branch commits are already merged; merge-sweep must not write a zero-commit failure.
+  Related but distinct: KNB-3219 fixed premature verdicts racing the closeout push (2026-12-25, commit 7a8759aebc8)
+  — this card is the complementary case where the work landed in a PRIOR dispatch, not the current one.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798200780
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-25 19:13
+  from: chaba
+  text: classified as devin (fallback conf 0.35)
+- at: 2026-12-25 19:13
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 19:13
+  from: chaba
+  text: 'note truncated at 500 chars (194 dropped) — long spec/done-conditions text belongs in spec:'
+- at: 2026-12-25 19:13
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-25 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (doing/idle shares prior, upstream)'
+- at: 2026-12-25 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares case, logic)'
+- at: 2026-12-25 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares detection, produce)'
+- at: 2026-12-25 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/queued shares move,
+    simulate)'
+- at: 2026-12-25 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares related)'
+- at: 2026-12-25 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/queued shares negative)'
+- at: 2026-12-25 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares reference)'
+- at: 2026-12-25 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares cheap,
+    git, push)'
+note: 'Observed 3x in the 2026-12-13..23 window: a card whose work ALREADY landed on master gets re-dispatched (re-arm/queue
+  churn), the re-run naturally produces zero commits because nothing is left to do, and merge-sweep''s zero-commit
+  logic records ''verified gate failed — no delivered work'' + marks the card failed. Latest victim: devin-lane-rate-limit-governance
+  — implemented in commit 1f23d5fad26, deployed fleet-wide, then merge-sweep re-dispatched it, got zero commits,
+  and failed it; required ma...'
+ref: OPS-3359
