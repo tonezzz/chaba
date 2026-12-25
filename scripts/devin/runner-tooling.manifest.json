@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updated": "2026-12-23",
+  "updated": "2026-12-25",
   "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
@@ -1158,5 +1158,17 @@
       ".volta/",
       ".local/share/mise"
     ]
+  },
+  "reference": {
+    "rust_drift_rearm_bench": {
+      "source": "scripts/devin/rust-bench/drift_rearm.rs",
+      "class": "catalog-only",
+      "delivery": [
+        "manual"
+      ],
+      "scope": "bench",
+      "update_policy": "none",
+      "note": "BEN-3291/3293 spike: Rust port of runner-drift-rearm dry-run path; ~90x startup/~10x RSS vs python on small inputs, byte-identical output. Reference artifact — not deployed, not synced. See scripts/devin/rust-bench/README.md."
+    }
   }
 }
