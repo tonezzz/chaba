@@ -128,6 +128,19 @@ class DoArchiveTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.mod.do_archive(_card(column="review"), "devin", min_days=0)
 
+    def test_accepts_date_only_and_iso8601_timestamps(self):
+        date_only = (dt.datetime.now() - dt.timedelta(days=10)).strftime(
+            "%Y-%m-%d")
+        self.assertIn("archived", self.mod.do_archive(
+            _card(updated=date_only), "devin"))
+        iso_ts = (dt.datetime.now(dt.timezone.utc)
+                  - dt.timedelta(days=10)).isoformat().replace("+00:00", "Z")
+        self.assertIn("archived", self.mod.do_archive(
+            _card(updated=iso_ts), "devin"))
+        card_created = _card(updated="")
+        card_created["created"] = date_only
+        self.assertIn("archived", self.mod.do_archive(card_created, "devin"))
+
 
 class RetireTest(unittest.TestCase):
     @classmethod
@@ -260,6 +273,65 @@ class SweepPlanTest(unittest.TestCase):
             self.assertEqual(body["min_days"], 2.0)
             self.assertEqual(body["do"], "archive")
             self.assertNotIn("cap", body)
+
+    def test_scan_parses_date_only_iso_and_skips_invalid(self):
+        with tempfile.TemporaryDirectory() as td:
+            def put(cid, **kw):
+                c = _card(**kw)
+                c["id"] = cid
+                Path(td, f"{cid}.yml").write_text(yaml.safe_dump(c))
+            date_only = (dt.datetime.now() - dt.timedelta(days=10)).strftime(
+                "%Y-%m-%d")
+            iso_ts = (dt.datetime.now(dt.timezone.utc)
+                      - dt.timedelta(days=9)).isoformat().replace("+00:00", "Z")
+            put("d-only", updated=date_only)
+            put("iso", updated=iso_ts)
+            put("bad", updated="not-a-date")
+            mod = self._sweep(td)
+            try:
+                total, aged, bad = mod._scan_all(7.0)
+            finally:
+                os.environ.pop("KANBAN_CARD_DIR", None)
+            self.assertEqual(total, 3)
+            self.assertEqual(bad, 1)
+            self.assertEqual([c["id"] for c in aged], ["d-only", "iso"])
+
+    def test_cap_days_and_auto_days_floors(self):
+        with tempfile.TemporaryDirectory() as td:
+            def put(cid, **kw):
+                extra = {k: kw.pop(k) for k in
+                         ("tags", "archive_exempt", "requests") if k in kw}
+                c = _card(**kw)
+                c.update(extra)
+                c["id"] = cid
+                Path(td, f"{cid}.yml").write_text(yaml.safe_dump(c))
+            ago = lambda d: (dt.datetime.now() - dt.timedelta(days=d)
+                             ).strftime("%Y-%m-%d %H:%M")
+            put("timer-alert-old", verified=True, updated=ago(3))
+            put("job-auto-old", verified=True, updated=ago(2.5))
+            put("cms-auto-fresh", verified=True, updated=ago(1))
+            put("norm-v-2d", verified=True, updated=ago(2.2))
+            put("norm-u-2d", verified=False, updated=ago(2.1))
+            put("norm-u-fresh", verified=False, updated=ago(0.5))
+            put("open-req", verified=False, updated=ago(3),
+                requests=[{"id": "r1", "ask": "?"}])
+            put("exempt", verified=False, updated=ago(4), archive_exempt=True)
+            mod = self._sweep(td)
+            try:
+                total, verified, capped = mod.plan(
+                    7.0, 4, cap_days=1.0, auto_days=2.0)
+            finally:
+                os.environ.pop("KANBAN_CARD_DIR", None)
+            self.assertEqual(total, 8)
+            self.assertEqual([c["id"] for c in verified],
+                             ["timer-alert-old", "job-auto-old"])
+            self.assertTrue(all(c["min_days"] == 2.0 and not c["cap"]
+                                for c in verified))
+            # over = 8 - 2 - 4 = 2 -> picks oldest remaining >= 1.0d (norm-v-2d, norm-u-2d)
+            self.assertEqual([c["id"] for c in capped],
+                             ["norm-v-2d", "norm-u-2d"])
+            self.assertTrue(all(c["min_days"] == 1.0 and c["cap"]
+                                for c in capped))
 
 
 class ArchiveMoveTest(unittest.TestCase):

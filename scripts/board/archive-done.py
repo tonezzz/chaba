@@ -52,6 +52,7 @@ CARD_DIR = Path(os.environ.get(
     "KANBAN_CARD_DIR", REPO / "docs/ssot/kanban/cards"))
 API = os.environ.get("BOARD_API", "http://127.0.0.1:8787")
 TZ = dt.timezone(dt.timedelta(hours=7))  # board-api now() stamp
+AUTO_CARD_PREFIXES = ("timer-alert-", "job-auto-", "cms-auto-")
 
 
 def _exempt(c: dict) -> bool:
@@ -61,11 +62,42 @@ def _exempt(c: dict) -> bool:
             or bool(c.get("archive_exempt")))
 
 
-def scan(days: float) -> tuple[int, list[dict]]:
-    """(total board cards, aged done cards oldest-first). Eligibility
-    mirrors board-api do_archive so dry-run matches what the door accepts."""
-    cutoff = dt.datetime.now() - dt.timedelta(days=days)
-    total, out = 0, []
+def _parse_updated(card: dict, path: Path | None = None) -> tuple[dt.datetime | None, str]:
+    """Parse card updated timestamp (falling back to created when updated is
+    empty). Accepts '%Y-%m-%d %H:%M', '%Y-%m-%d', and ISO-8601 normalized to
+    UTC+7 naive wall time so dry-run stays aligned with board-api do_archive."""
+    raw = str(card.get("updated") or "").strip()
+    if not raw:
+        raw = str(card.get("created") or "").strip()
+    if not raw:
+        return None, raw
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return dt.datetime.strptime(raw, fmt), raw
+        except ValueError:
+            pass
+    try:
+        iso = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+        when = dt.datetime.fromisoformat(iso)
+    except ValueError:
+        return None, raw
+    if when.tzinfo is not None:
+        when = when.astimezone(TZ).replace(tzinfo=None)
+    return when, raw
+
+
+def _is_auto_card(cid: str) -> bool:
+    return cid.startswith(AUTO_CARD_PREFIXES)
+
+
+def _scan_all(days: float, cap_days: float | None = None,
+              auto_days: float | None = None) -> tuple[int, list[dict], int]:
+    """(total board cards, eligible done cards oldest-first, unparseable count)."""
+    now = dt.datetime.now()
+    eff_cap_days = days if cap_days is None else cap_days
+    eff_auto_days = days if auto_days is None else auto_days
+    min_floor = min(days, eff_cap_days, eff_auto_days)
+    total, bad_dates, out = 0, 0, []
     for p in sorted(CARD_DIR.glob("*.yml")):
         try:
             c = yaml.safe_load(p.read_text()) or {}
@@ -76,30 +108,55 @@ def scan(days: float) -> tuple[int, list[dict]]:
         total += 1
         if c.get("column") != "done":
             continue
-        upd = str(c.get("updated") or "")
-        try:
-            when = dt.datetime.strptime(upd, "%Y-%m-%d %H:%M")
-        except ValueError:
+        when, upd = _parse_updated(c, p)
+        if when is None:
+            bad_dates += 1
             continue
-        if when >= cutoff:
+        age_days = (now - when).total_seconds() / 86400.0
+        if age_days < min_floor:
             continue
         open_req = any(not r.get("answer") for r in (c.get("requests") or [])
                        if isinstance(r, dict))
         out.append({"id": c.get("id") or p.stem, "file": p.name,
-                    "updated": upd, "open_req": open_req,
+                    "updated": upd, "when": when, "age_days": age_days,
+                    "open_req": open_req,
                     "exempt": _exempt(c),
                     "verified": bool((_act(c)).get("verified")),
                     "title": str(c.get("title") or "")[:70]})
-    out.sort(key=lambda c: c["updated"])
+    out.sort(key=lambda c: c["when"])
+    return total, out, bad_dates
+
+
+def scan(days: float, cap_days: float | None = None,
+         auto_days: float | None = None) -> tuple[int, list[dict]]:
+    """(total board cards, aged done cards oldest-first). Eligibility
+    mirrors board-api do_archive so dry-run matches what the door accepts."""
+    total, out, _ = _scan_all(days, cap_days=cap_days, auto_days=auto_days)
     return total, out
 
 
-def plan(days: float, cap: int) -> tuple[int, list[dict], list[dict]]:
-    total, aged = scan(days)
-    verified = [c for c in aged if c["verified"] and not c["exempt"]]
+def plan(days: float, cap: int, cap_days: float | None = None,
+         auto_days: float | None = None) -> tuple[int, list[dict], list[dict]]:
+    eff_cap_days = days if cap_days is None else cap_days
+    eff_auto_days = days if auto_days is None else auto_days
+    total, aged, _ = _scan_all(days, cap_days=eff_cap_days,
+                               auto_days=eff_auto_days)
+    verified = []
+    verified_ids = set()
+    for c in aged:
+        if not c["verified"] or c["exempt"]:
+            continue
+        floor = eff_auto_days if _is_auto_card(c["id"]) else days
+        if c["age_days"] >= floor:
+            entry = dict(c, min_days=floor, cap=False)
+            verified.append(entry)
+            verified_ids.add(c["id"])
     over = total - len(verified) - cap
-    capped = [c for c in aged
-              if not c["verified"] and not c["open_req"] and not c["exempt"]]
+    capped = [dict(c, min_days=eff_cap_days, cap=True)
+              for c in aged
+              if c["id"] not in verified_ids
+              and not c["open_req"] and not c["exempt"]
+              and c["age_days"] >= eff_cap_days]
     return total, verified, capped[:max(over, 0)]
 
 
@@ -127,16 +184,26 @@ def main() -> int:
                     help="age threshold (default 7)")
     ap.add_argument("--cap", type=int, default=600,
                     help="board card cap; 0 disables (default 600)")
+    ap.add_argument("--cap-days", type=float, default=1.0,
+                    help="age floor for cap pass (default 1.0d)")
+    ap.add_argument("--auto-days", type=float, default=2.0,
+                    help="age floor for auto-alert done cards (default 2.0d)")
     args = ap.parse_args()
 
-    total, verified, capped = plan(args.days, args.cap or 10**9)
+    total, _, bad_dates = _scan_all(args.days, cap_days=args.cap_days,
+                                    auto_days=args.auto_days)
+    _, verified, capped = plan(args.days, args.cap or 10**9,
+                               cap_days=args.cap_days,
+                               auto_days=args.auto_days)
     print(f"board: {total} cards, cap {args.cap or 'off'}")
+    if bad_dates:
+        print(f"unparseable done timestamps skipped: {bad_dates}")
     print(f"{len(verified)} verified candidate(s) (done+verified, "
-          f">{args.days}d)")
-    print(f"{len(capped)} cap candidate(s) (oldest done, >{args.days}d, "
+          f">{args.days}d normal / >{args.auto_days}d auto)")
+    print(f"{len(capped)} cap candidate(s) (oldest done, >{args.cap_days}d, "
           f"no open requests, not archive-exempt)")
     for c in verified + capped:
-        tag = "verified" if c["verified"] else "cap"
+        tag = "cap" if c.get("cap", not c["verified"]) else "verified"
         print(f"  [{tag:<8}] {c['id']:<40} {c['updated']}  {c['title']}")
     left = total - len(verified) - len(capped)
     if args.cap and left > args.cap:
@@ -149,7 +216,8 @@ def main() -> int:
     ok = fail = 0
     for c in verified + capped:
         try:
-            res = archive(c["id"], cap=not c["verified"], days=args.days)
+            res = archive(c["id"], cap=c.get("cap", not c["verified"]),
+                          days=c.get("min_days", args.days))
             print(f"  archived {c['id']}: {res.get('message') or res}")
             ok += 1
         except Exception as e:

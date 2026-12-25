@@ -2612,6 +2612,28 @@ def _archive_exempt(card: dict) -> bool:
             or bool(card.get("archive_exempt")))
 
 
+def _parse_archive_timestamp(raw: str) -> datetime:
+    """Parse board-api archive timestamps: '%Y-%m-%d %H:%M', '%Y-%m-%d', or
+    ISO-8601 (normalized to UTC+7 naive wall time to match board-api now())."""
+    s = str(raw or "").strip()
+    if not s:
+        raise ValueError(f"unparseable updated: {raw!r}")
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(s, fmt)
+        except ValueError:
+            pass
+    try:
+        iso = s[:-1] + "+00:00" if s.endswith("Z") else s
+        parsed = datetime.fromisoformat(iso)
+    except ValueError:
+        raise ValueError(f"unparseable updated: {raw!r}")
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone(timedelta(hours=7))).replace(
+            tzinfo=None)
+    return parsed
+
+
 def do_archive(card: dict, frm: str, cap: bool = False,
                min_days: float | None = None) -> str:
     """Eligibility gate for /action do=archive — the file move itself is
@@ -2639,19 +2661,18 @@ def do_archive(card: dict, frm: str, cap: bool = False,
     if cap and any(not r.get("answer") for r in (card.get("requests") or [])
                    if isinstance(r, dict)):
         raise ValueError("cap archive skips cards with unanswered requests")
-    upd = str(card.get("updated") or "")
-    try:
-        dt = datetime.strptime(upd, "%Y-%m-%d %H:%M")
-    except Exception:
-        raise ValueError(f"unparseable updated: {upd!r}")
-    age = (datetime.now() - dt).days
+    upd = str(card.get("updated") or "").strip()
+    if not upd:
+        upd = str(card.get("created") or "").strip()
+    dt = _parse_archive_timestamp(upd)
+    age = (datetime.now() - dt).total_seconds() / 86400.0
     floor = ARCHIVE_MIN_DAYS if min_days is None else float(min_days)
     if age < floor:
         raise ValueError(
-            f"too fresh: updated {upd} ({age}d < {floor}d)")
-    comms_add(card, frm, f"archived ({age}d in done, "
+            f"too fresh: updated {upd} ({age:.1f}d < {floor}d)")
+    comms_add(card, frm, f"archived ({int(age)}d in done, "
                          f"{'verified' if verified else 'board over card cap'})")
-    return f"archived ({age}d in done)"
+    return f"archived ({int(age)}d in done)"
 
 
 def do_retire(card: dict, frm: str, reason: str) -> str:
