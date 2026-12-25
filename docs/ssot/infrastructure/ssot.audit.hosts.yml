@@ -240,9 +240,10 @@ hosts:
           apply-models-status-patch.sh / apply-error-hints-patch.sh via
           openchamber-update.service ExecStartPost; card
           ocb-models-status-patch-durability (OPS-0022). 2026-11-26
-          (OPS-1424, Tony decision B): accepted live @openchamber/web@2.8.0
+          (OPS-1424, Tony decision B): accepted live @openchamber/web@2.11.0
           + @opencode/cli@2.4.2 on idc02; patch updated for 2.8.x and
-          re-applied via governed flow. Earlier 2.7.3 pin (2026-11-20)
+          re-applied via governed flow, regenerated for 2.11.0 2026-12-25
+          (OPS-3350). Earlier 2.7.3 pin (2026-11-20)
           mitigated 2.7.0-2.7.2 TDZ crash-loop; 2.8.x soak accepted.
           Debug: `journalctl --user -u
           openchamber.service`, `openchamber logs -p 3000`,
@@ -3025,7 +3026,7 @@ hosts:
       - {name: openchamber.service, type: service, scope: user,
          note: "OpenChamber ada-ocb pane — migrated tony-dell -> idc02 2026-11-18
           (card openchamber-migrate-tony-dell-to-idc02). Same recipe as dell:
-          node24 (~/.local/node24/bin/node) running @openchamber/web@2.8.0 +
+          node24 (~/.local/node24/bin/node) running @openchamber/web@2.11.0 +
           @opencode/cli@2.4.3 installed under ~/.local/node prefix, binds
           127.0.0.1:3000, managed opencode child per session. CLI pin moved
           2.3.2 -> 2.4.1 on 2026-11-24 (Tony decision, card ocb-cli-pin-drift)
@@ -3033,17 +3034,18 @@ hosts:
           floated to 2.4.3 via the monthly timer, then ExecStart pinned
           @opencode/cli@2.4.3 on 2026-12-01 (DEV-1567) — unit backup
           openchamber-update.service.bak-20261201, pane healthy.
-          Carries a
-          hand-patch adding models.status action +
+          Carries managed
+          patches — models.status action +
           /api/openchamber/models/status (LiteLLM gateway liveness probe;
-          needs LITELLM_URL/LITELLM_KEY from litellm-ada.env) — durable
+          needs LITELLM_URL/LITELLM_KEY from litellm-ocb.env) and the
+          translate-v2.js error-hints patch (OPS-3344) — durable
           re-application via openchamber-update.service ExecStartPost,
-          patch in stacks/idc02/openchamber/ (card
-          ocb-models-status-patch-durability, refreshed for 2.8.x 2026-11-26).
-          startup.env
+          patches in stacks/idc02/openchamber/ (card
+          ocb-models-status-patch-durability; models-status regenerated
+          for 2.11.0 2026-12-25, OPS-3350). startup.env
           mode 600 (OPENCHAMBER_UI_PASSWORD, OPENCHAMBER_FRAME_ANCESTORS,
           OPENCODE_BINARY=~/.local/node/bin/opencode); drop-in
-          10-litellm-env.conf loads %h/.config/secrets/litellm-ada.env.
+          10-litellm-env.conf loads %h/.config/secrets/litellm-ocb.env.
           Public edge ada-ocb.surf-thailand.com now proxies to local :3000
           (was dell tailscale :8443). claude-agent lane pending interactive
           `claude auth login` on this host. Verified 2026-11-26 by
@@ -3065,12 +3067,15 @@ hosts:
           live 2026-12-25). No '-' prefix on purpose: if a patch stops
           applying on a new upstream version the unit FAILS instead of
           silently dropping the feature (and the restart is skipped,
-          leaving the old process serving). DRIFT 2026-12-25: live
-          @openchamber/web is 2.11.0 (self-update float) while ExecStart
-          pins 2.8.0 — next timer fire downgrades; models-status patch
-          does NOT apply on 2.11.0 (stale since the 2.11.0 install,
-          feature currently absent live), error-hints patch verified
-          against both 2.8.0 and 2.11.0. ExecStart pins web@2.8.0 AND
+          leaving the old process serving). Version policy resolved
+          2026-12-25 (OPS-3350): live had floated to @openchamber/web@2.11.0
+          via self-update while ExecStart pinned 2.8.0 — pin bumped to
+          2.11.0 (ocb_pane.yml + this unit + openchamber-update.yml
+          defaults) rather than letting the timer downgrade; the
+          models-status patch was regenerated against pristine 2.11.0
+          (uses readLocationCatalog plugin-wait) and re-applied live,
+          error-hints patch verified against both 2.8.0 and 2.11.0.
+          ExecStart pins web@2.11.0 AND
           @opencode/cli@2.4.3 — the cli float accepted under OPS-1424
           decision B ended 2026-12-01 (DEV-1567) when the installed
           2.4.3 was pinned into the unit; declared pin in ocb_pane.yml

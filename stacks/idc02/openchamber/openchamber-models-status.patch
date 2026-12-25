@@ -1,7 +1,7 @@
---- a/build/server/runtime.js	2026-11-26 15:33:51.136104417 +0700
-+++ b/build/server/runtime.js	2026-11-26 15:34:44.608248114 +0700
-@@ -1503,6 +1503,8 @@
-         sessionLead.registerRoutes(app, options.express, options.agentToolRuntime.authorizeRequest);
+--- a/build/server/runtime.js
++++ b/build/server/runtime.js
+@@ -1458,6 +1458,8 @@
+             callbacks.registerRoutes(app, options.express, options.agentToolRuntime.authorizeRequest);
      },
      express,
 +    // Resolved lazily: the control service is created later in this module.
@@ -9,31 +9,32 @@
  });
  const tunnelWiringRuntime = createTunnelWiringRuntime({
      crypto,
---- a/build/server/lib/server-frame/bootstrap-runtime.js	2026-11-26 15:33:51.920135848 +0700
-+++ b/build/server/lib/server-frame/bootstrap-runtime.js	2026-11-26 15:35:08.391201572 +0700
-@@ -96,6 +96,7 @@
-             getCachedZenModels,
-             desktopUpdater,
+--- a/build/server/lib/server-frame/bootstrap-runtime.js
++++ b/build/server/lib/server-frame/bootstrap-runtime.js
+@@ -150,6 +150,7 @@
              getOpenCodeCompatibility,
+             gracefulShutdown,
+             isHubCaller,
 +            controlService: dependencies.controlService,
          });
          registerExternalBridgeRoutes?.(app);
          return {
---- a/build/server/lib/openchamber-control/service.js	2026-11-26 15:33:52.705167320 +0700
-+++ b/build/server/lib/openchamber-control/service.js	2026-11-26 15:35:58.039191958 +0700
-@@ -31,6 +31,8 @@
- const WAIT_POLL_INTERVAL_MS = 500;
- const CONTROL_ACTIONS = new Set(OPENCHAMBER_ALL_ACTIONS);
- const PREFERENCE_BY_RANK = { 2: 'favorite', 1: 'recent' };
+--- a/build/server/lib/openchamber-control/service.js
++++ b/build/server/lib/openchamber-control/service.js
+@@ -17,6 +17,7 @@
+ import { createTerminalReadAction } from './terminal-read.js';
+ import { dispatchWait } from './waits.js';
+ import { createModelSearch, modelPreferences } from './model-search.js';
++import { readLocationCatalog } from '../opencode/location-plugins.js';
+ import { createRemoteChildren, NOT_REMOTE } from './remote-children.js';
+ import { HOLDER_AGENT_ACTIONS, TARGETED_AGENT_ACTIONS, SCHEDULER_ACTIONS } from '../nodes/agent-actions.js';
+ import { createWaitingOn } from './waiting-on.js';
+@@ -45,6 +46,26 @@
+     'schedule.delete',
+     'schedule.toggle',
+ ]);
 +const MODELS_STATUS_PROVIDER_ID = 'litellm';
 +const MODELS_STATUS_PROBE_TIMEOUT_MS = 10_000;
- const SCHEDULE_TASK_ID_ACTIONS = new Set([
-     'schedule.update',
-     'schedule.run',
-@@ -103,6 +105,24 @@
-         schedule.timezone = timezone;
-     return schedule;
- };
 +// Live liveness of one gateway model: a minimal completion answers whether
 +// the upstream provider served the model, without spending a real generation.
 +const probeGatewayModel = async ({ url, apiKey, modelID, timeoutMs = MODELS_STATUS_PROBE_TIMEOUT_MS }) => {
@@ -52,19 +53,16 @@
 +        return { status: 'error', detail: error instanceof Error ? error.message : String(error) };
 +    }
 +};
- const assertWorktreeIsolation = (input, targetSessionId) => {
-     for (const field of ['runInWorktree', 'cleanupWorktree']) {
-         if (input[field] !== undefined && !isBoolean(input[field])) {
-@@ -436,6 +456,50 @@
-             next: offset + limit < matching.length ? offset + limit : null,
-         };
-     };
+ const normalizeWaitTimeoutMs = (value) => {
+     const seconds = value === undefined || value === null ? DEFAULT_WAIT_TIMEOUT_SECONDS : Number(value);
+     if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > MAX_WAIT_TIMEOUT_SECONDS) {
+@@ -166,6 +187,47 @@
+     const readUsage = loadQuota ? createUsageReadAction({ readSettings: readSettingsFromDiskMigrated, loadQuota }) : null;
+     const readTerminal = createTerminalReadAction({ readSettings: readSettingsFromDiskMigrated, getTerminalRuntime });
+     const searchModels = createModelSearch({ getClient, readSettings: readSettingsFromDiskMigrated });
 +    const modelsStatus = async (input, contextDirectory) => {
 +        const client = await getClient(asNonEmptyString(input.directory) || asNonEmptyString(contextDirectory) || '');
-+        const [catalog, providerList] = await Promise.all([
-+            client.model.list(),
-+            client.provider.list(),
-+        ]);
++        const [catalog, providerList] = await readLocationCatalog(client);
 +        const providerNames = new Map(providerList.data.map((provider) => [provider.id, provider.name]));
 +        const providerFilter = asNonEmptyString(input.provider)?.toLowerCase();
 +        const gateway = {
@@ -106,37 +104,37 @@
      const activeSessions = async (client) => {
          const statuses = await client.session.active();
          if (!isRecord(statuses)) {
-@@ -1112,6 +1176,8 @@
-                 return models();
+@@ -893,6 +955,8 @@
+                 return modelPreferences(await readSettingsFromDiskMigrated());
              if (action === 'models.search')
                  return searchModels(input, contextDirectory);
 +            if (action === 'models.status')
-+                return await modelsStatus(input, contextDirectory);
++                return modelsStatus(input, contextDirectory);
              if (action === 'schedule.status')
                  return scheduledTaskService.status();
              if (action.startsWith('schedule.')) {
---- a/build/server/lib/openchamber-control/actions.js	2026-11-26 15:33:53.520199995 +0700
-+++ b/build/server/lib/openchamber-control/actions.js	2026-11-26 15:34:24.017422628 +0700
-@@ -2,6 +2,7 @@
-     { action: 'projects.list', title: 'List session destinations', description: 'Projects and Chats; use an id as projectId for session.create. No parameters' },
-     { action: 'models.list', title: 'Show model preferences', description: 'Default, favorite and recent models; no parameters' },
+--- a/build/server/lib/openchamber-control/actions.js
++++ b/build/server/lib/openchamber-control/actions.js
+@@ -8,6 +8,7 @@
+     { action: 'projects.list', title: 'List session destinations', description: 'Projects and Chats on the target machine, by default the one running this agent' },
+     { action: 'models.list', title: 'Show model preferences', description: 'Default, favorite and recent models on the target machine, by default the one running this agent' },
      { action: 'models.search', title: 'Search models', description: 'The model catalog, favorites and recent models first; optional query, provider, all, limit, offset' },
 +    { action: 'models.status', title: 'Model status', description: 'Live availability of models through the LiteLLM gateway: which answer and which are unavailable; optional provider. An unavailable model is an upstream outage or quota exhaustion, not a catalog state' },
-     { action: 'session.list', title: 'List sessions', description: 'Newest top-level sessions here; each has inWork (in the sidebar\'s In work) and doneSuggested (its last turn looks finished). Filters inWork, busy (running now), mine (sessions you created with ownWork, with their status), query (title words); inWork, busy and mine span every project unless scoped and return all matches. Optional limit, all, children, withStatus (status as in session.status)' },
-     { action: 'session.archive', title: 'Archive a session', description: 'Archive sessionId, a session you created with ownWork, once you used its result. Restoring one is the user\'s' },
-     { action: 'session.markDone', title: 'Mark a session done', description: 'Take sessionId (default: this session) out of In work, as the Done button does. Only on the user\'s word; a later message puts it back' },
---- a/build/server/lib/self-update/openchamber-routes.js	2026-11-26 15:33:54.335232670 +0700
-+++ b/build/server/lib/self-update/openchamber-routes.js	2026-11-26 15:34:24.018422668 +0700
-@@ -41,7 +41,7 @@
+     { action: 'machines.list', title: 'List machines', description: 'This computer and any other machine you may use: name, reach, free agent slots, inclusion in auto machine selection, and whether it has this project (its folders as directory keys). One with refusesAgents takes no work from you. No parameters' },
+     { action: 'session.list', title: 'List sessions', description: 'Newest top-level sessions on this agent\'s machine or the explicit target. mine:true lists the children you created with ownWork across every machine unless target is explicit. Each row has inWork and doneSuggested; leads have lead:true. Filters: inWork, busy, leads, mine, query (title words); inWork, busy, leads and mine span every project unless scoped. Optional limit, all, children, withStatus' },
+     { action: 'session.archive', title: 'Archive a session', description: "Archive sessionId, a session you created with ownWork. If you send it work again, it returns from the archive and resumes reporting to you" },
+--- a/build/server/lib/self-update/openchamber-routes.js
++++ b/build/server/lib/self-update/openchamber-routes.js
+@@ -48,7 +48,7 @@
      '',
  ].join('\r\n');
  export const registerOpenChamberRoutes = (app, dependencies) => {
--    const { fs, os, path, process, server, cliEntry = webPackagePaths.cliEntry, openchamberDataDir, modelsDevApiUrl, modelsMetadataCacheTtl, readSettingsFromDiskMigrated: _readSettingsFromDiskMigrated, fetchFreeZenModels, getCachedZenModels, desktopUpdater, getOpenCodeCompatibility, } = dependencies;
-+    const { fs, os, path, process, server, cliEntry = webPackagePaths.cliEntry, openchamberDataDir, modelsDevApiUrl, modelsMetadataCacheTtl, readSettingsFromDiskMigrated: _readSettingsFromDiskMigrated, fetchFreeZenModels, getCachedZenModels, desktopUpdater, getOpenCodeCompatibility, controlService, } = dependencies;
-     let desktopRestartError = null;
-     const readOpenCodeShortfall = async (version) => {
-         const { fetchRequiredOpenCodeVersion } = await import('../package-manager.js');
-@@ -475,6 +475,21 @@
+-    const { fs, os, path, process, server, cliEntry = webPackagePaths.cliEntry, openchamberDataDir, modelsDevApiUrl, modelsMetadataCacheTtl, readSettingsFromDiskMigrated: _readSettingsFromDiskMigrated, fetchFreeZenModels, getCachedZenModels, desktopUpdater, getOpenCodeCompatibility, gracefulShutdown, isHubCaller, } = dependencies;
++    const { fs, os, path, process, server, cliEntry = webPackagePaths.cliEntry, openchamberDataDir, modelsDevApiUrl, modelsMetadataCacheTtl, readSettingsFromDiskMigrated: _readSettingsFromDiskMigrated, fetchFreeZenModels, getCachedZenModels, desktopUpdater, getOpenCodeCompatibility, gracefulShutdown, isHubCaller, controlService, } = dependencies;
+     const refuseHubInEnterprise = async (req, res) => {
+         if (!await isHubCaller(req).catch(() => false))
+             return { hub: false, refused: false };
+@@ -542,6 +542,21 @@
              res.status(statusCode).json({ error: 'Failed to retrieve model metadata' });
          }
      });

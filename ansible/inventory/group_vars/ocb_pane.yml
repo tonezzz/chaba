@@ -3,10 +3,14 @@
 # verify asserts these strings are present in that SSOT file, so a stale pin
 # here fails loudly instead of silently passing against outdated expectations.
 
-ocb_web_version: "2.8.0"
+ocb_web_version: "2.11.0"
 # Accepted 2026-11-26 (Tony decision B, OPS-1424): live idc02 ran 2.8.0/2.4.2
 # with models.status patch missing. Contract updated to match accepted live
 # versions; patch durability re-verified for 2.8.x before host apply.
+# 2026-12-25 (OPS-3350): live floated to 2.11.0 via openchamber self-update
+# while pins still said 2.8.0 — accepted 2.11.0 as the new contract (bump
+# rather than downgrade on the next monthly timer fire); models-status patch
+# regenerated against pristine 2.11.0 and re-applied live.
 # 2026-12-01 (DEV-1567): cli floated to 2.4.3 via the monthly timer, then
 # openchamber-update.service ExecStart was pinned @opencode/cli@2.4.3 so
 # declared pin, host unit, and installed version agree — float ended.
