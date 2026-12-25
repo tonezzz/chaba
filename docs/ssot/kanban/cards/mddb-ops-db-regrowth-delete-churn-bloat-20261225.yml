@@ -1,7 +1,7 @@
 id: mddb-ops-db-regrowth-delete-churn-bloat-20261225
 title: mddb-ops DB regrows ~20-30G/day under delete churn — weekly compact can't keep up (+52G/wk fleet warn)
 column: backlog
-updated: 2026-12-25 07:36
+updated: 2026-12-25 07:50
 brief: 'Post-compaction regrowth measured: 8.6G->38G in ~46h (pre-fix), 8.6G->28.6G in ~46h (post-fix, needed 2nd
   manual compact 12-24 18:41), now 12G and climbing again within hours. Delete-batch churn + metaIndexCount ~4.6M
   on host-logs scatters bbolt freelist pages; file never shrinks between compactions. Fleet growth warn: ops +52G/wk.
@@ -85,7 +85,13 @@ comms:
   from: devin
   text: 'raised request mddb-ops-re-bloats-20-30g-day-despite-co-01300f: mddb-ops re-bloats ~20-30G/day despite
     compaction (8.6G->28.6G in 46h; already 12G again). Which approach?'
-awaiting_action: true
+- at: 2026-12-25 07:50
+  from: devin
+  text: 'RELATED EVIDENCE 2026-12-25: delete-batch latency on mddb-ops is ~193s per 500-doc call (~2.6 docs/s) even
+    on the compacted 12G DB — vs ~23 docs/s verified 2026-12-06. Two contributing suspects: (1) GOMEMLIMIT=1300MiB
+    still set on the mddb-ops quadlet though the cgroup limit is now 16.77GB — stale env from the 2G era, GC thrash
+    on big index ops; (2) per-doc delete cost scales with metaIndexCount (~9 entries/doc on host-logs) + FTS index.
+    This strengthens option (a) fork fix — but a cheap first p'
 spec_verified: '2026-12-25'
 ansible: 'na: decision card — options span fork code change (mddb-fork), ansible cadence change (mddb-ops-maintenance.yml),
   and retention policy (ssot.mddb-retention.yml); needs Tony''s pick before any playbook applies'
