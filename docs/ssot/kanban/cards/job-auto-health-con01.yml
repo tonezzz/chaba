@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-25 14:46
+updated: 2026-12-25 15:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,11 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-13 04:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-con01-takeout-nest-pack-worker-rec-e17
 - at: 2026-12-13 08:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (timer-no-next-elapse), now green.'
@@ -1155,5 +1150,9 @@ comms:
     started doc-mirror.service at 14:37 — it''s ACTIVATING and working through a curl-per-document catch-up (3 days
     backlog, each curl --max-time 300 --retry 2). Once it completes, OnUnitActiveSec re-arms +60min from the new
     activation — self-heals. ROOT FIX still needed: ssot.jobs.'
+- at: 2026-12-25 15:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (timer-no-next-elapse), now green.'
+  req: jhs-con01-doc-mirror-rec-e32
 action:
   status: done
