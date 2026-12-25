@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
 column: review
-updated: 2026-12-26 03:19
+updated: 2026-12-26 03:35
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -20,10 +20,6 @@ help: 'Manual check: curl -m8 http://100.102.134.91:11027/health. Remediate: ssh
   mddb-cms.service'' (bbolt replay + vector rebuild ~1-3min).'
 ref: OPS-2368
 comms:
-- at: 2026-12-18 11:21
-  from: chaba
-  text: '[2026-12-18 11:21] POST-RESTART OK — /health back to 200 within 120s of the restart. bbolt replay + vector
-    rebuild window (~1-3min) is expected; episode closes on the next ok probe.'
 - at: 2026-12-19 10:22
   from: chaba
   text: '[2026-12-19 10:22] WEDGE SUSPECTED — mddb-cms.service probes failing 2 consecutive runs (write-canary curl
@@ -943,6 +939,10 @@ comms:
 - at: 2026-12-26 03:19
   from: chaba
   text: '[2026-12-26 03:19] still failing — 8 consecutive probe runs (/health curl rc=28 curl: (28) Operation timed
+    out after 8002 milliseconds with 0 bytes received; write-canary curl rc=28).'
+- at: 2026-12-26 03:35
+  from: chaba
+  text: '[2026-12-26 03:35] still failing — 16 consecutive probe runs (/health curl rc=28 curl: (28) Operation timed
     out after 8002 milliseconds with 0 bytes received; write-canary curl rc=28).'
 action:
   status: done

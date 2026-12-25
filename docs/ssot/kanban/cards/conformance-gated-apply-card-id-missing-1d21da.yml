@@ -1,7 +1,7 @@
 id: conformance-gated-apply-card-id-missing-1d21da
 title: 'conformance: gated-apply/card_id missing on crd-host-wallpaper + litellm-idc02-migration playbooks'
-column: doing
-updated: 2026-12-26 03:34
+column: backlog
+updated: 2026-12-26 03:35
 tags:
 - conformance
 - ansible
@@ -29,7 +29,7 @@ spec: 'Conformance sweep 2026-12-24 (card conformance-sweep-20261223) found two 
   clean; registry entries added.'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798219883
   task_class: report_triage
   executor: claude
@@ -41,23 +41,15 @@ action:
     zero_commit: 2026-12-25 10:02
     zero_commit_streak: 3
     verify_deferred: 2026-12-25 15:49
-  last_failure: 'exit=1 evin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
-    | devin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Consumed 3.393s CPU time over 3.962s wall
-    clock time, 304.4M memory peak.'
-  result: 'exit=1 evin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
-    | devin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Consumed 3.393s CPU time over 3.962s wall
-    clock time, 304.4M memory peak.'
+  last_failure: 'exit=1 evin-task-20261226-033419-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
+    | devin-task-20261226-033419-conformance-sweep-2026-12-24-c.service: Consumed 3.399s CPU time over 3.977s wall
+    clock time, 260.4M memory peak.'
+  result: 'exit=1 evin-task-20261226-033419-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
+    | devin-task-20261226-033419-conformance-sweep-2026-12-24-c.service: Consumed 3.399s CPU time over 3.977s wall
+    clock time, 260.4M memory peak.'
   runner: tony-omen
   task_id: 20261226-033419-conformance-sweep-2026-12-24-c
 comms:
-- at: 2026-12-24 19:24
-  from: chaba
-  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
-    queue:false to file unarmed
-- at: 2026-12-24 19:24
-  from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-24 19:24
   from: chaba
   text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
@@ -813,6 +805,14 @@ comms:
     the old host (kkmac-* on idc03) must not keep canonical ; Playbook-embedded unit copies and ssot.jobs.yml rendered
     units drift silently — ; [conformance-gated-apply-card-id-missing-1d21da] primer injected 8 lesson(s): [c; "Gated-apply
     asserts should be `when: <apply_var> and not ans'
+- at: 2026-12-26 03:35
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261226-033419-conformance-sweep-2026-12-24-c.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-26 03:35
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-26 04:05'
 note: Filed from conformance-frontier verdicts ansible-playbooks-crd-host-wallpaper-yml.json + ansible-playbooks-litellm-idc02-migration-yml.json
   (verdict=drift).
 ref: KNB-3231
@@ -820,4 +820,3 @@ spec_verified: '2026-12-24'
 ansible: 'na: card edits playbook YAML governance gates; no host ansible run required'
 claim:
   since: 2026-12-26 03:33
-  session: 20261226-033419-conformance-sweep-2026-12-24-c
