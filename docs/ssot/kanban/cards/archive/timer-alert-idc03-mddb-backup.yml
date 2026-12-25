@@ -1,0 +1,615 @@
+id: timer-alert-idc03-mddb-backup
+title: Timer mddb-backup on idc03 failing
+column: done
+updated: 2026-12-25 19:43
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (11-11 02:36) of `mddb-backup.service` on `idc03` result=exit-code — investigate journal: `journalctl
+  --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+ref: MEM-0014
+comms:
+- at: 2026-11-11 20:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-11 20:53
+  from: devin
+  text: '[still suspicious] Last run (11-11 02:36) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-11 23:13
+  from: devin
+  text: '[still suspicious] Last run (11-11 02:36) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-11 23:50
+  from: devin
+  text: 'Still failing: this morning run exited status=125 under the old script. New generalized backup script deployed
+    21:42 (covers 4 instances, poll-for-native + fallback). Root cause of 125 not yet confirmed - will trigger a
+    manual run after disk cleanup and watch tonight 02:30 timer.'
+- at: 2026-11-12 00:41
+  from: devin
+  text: 'Root cause of latest failure found and fixed: deployed script had local name=... out=$BK/$name.db on one
+    line - under set -u the $name ref in out= is unbound -> instant exit. Split into two locals; manual run 2026-11-12
+    00:03-00:35 completed all 4 native backups cleanly (service exit 0). Note: the 02:30 status=125 was the older
+    script build failing differently; todays filecopy still landed. Watch tomorrows 02:30 run.'
+- at: 2026-11-12 00:41
+  from: tony
+  text: closed by tony
+- at: 2026-11-14 14:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:08
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:06
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:15
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:36
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:38
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:05
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 17:16
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:03
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:06
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:17
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:02
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:07
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 08:21
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-19 08:21
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-19 03:37) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 08:31
+  from: devin
+  text: '[still suspicious] Last run (11-19 03:37) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 17:03
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:53
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:20
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (gemini-3.5-flash-lite) — review before queueing
+- at: 2026-11-19 20:03
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 02:40
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-20 02:40
+  from: tony
+  text: closed by tony
+- at: 2026-11-20 04:01
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-20 04:01
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-20 03:48) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-20 04:10
+  from: devin
+  text: '[still suspicious] Last run (11-20 03:48) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-20 18:51
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 04:10
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-21 04:10
+  from: tony
+  text: closed by tony
+- at: 2026-11-21 05:01
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-21 05:01
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-21 04:36) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-21 05:11
+  from: devin
+  text: '[still suspicious] Last run (11-21 04:36) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-21 17:45
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-22 04:01
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 04:01
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 04:11
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 04:11
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 03:58) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 04:21
+  from: devin
+  text: '[still suspicious] Last run (11-22 03:58) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-23 02:42
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-23 02:42
+  from: tony
+  text: closed by tony
+- at: 2026-11-23 04:42
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-23 04:42
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-23 04:26) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-23 04:52
+  from: devin
+  text: '[still suspicious] Last run (11-23 04:26) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-23 14:08
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:19
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:02
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:05
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 20:03
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-23 20:03
+  from: tony
+  text: closed by tony
+- at: 2026-11-24 00:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 07:54
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-24 07:55
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-24 04:28) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-24 08:03
+  from: devin
+  text: '[still suspicious] Last run (11-24 04:28) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-24 08:11
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:13
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:22
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:31
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:39
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 11:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:03
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 17:02
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 02:44
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-25 02:44
+  from: tony
+  text: closed by tony
+- at: 2026-11-25 07:44
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:51
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:51
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:58
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:27
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:38
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:48
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:48
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:49
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:49
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:55
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:32
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 03:56
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-04 03:56:08: SKIP mddb-ops — low headroom: 57G free < required 104G (2x expected
+    52G, floor 15G)'
+- at: 2026-12-04 04:10
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-04 04:10:22: run finished with failures: mddb-ops:headroom-fallback (timer 20261204-0230)'
+- at: 2026-12-04 04:18
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-04 04:18
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-04 04:10) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-04 04:27
+  from: devin
+  text: '[still suspicious] Last run (12-04 04:10) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 02:47
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-05 02:47
+  from: tony
+  text: closed by tony
+- at: 2026-12-06 03:08
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-06 03:08
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-06 02:45) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 03:18
+  from: devin
+  text: '[still suspicious] Last run (12-06 02:45) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 08:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-06 08:01:12: SKIP mddb — low headroom: 6G free < required 24G (2x expected 12G,
+    floor 15G)'
+- at: 2026-12-06 08:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-06 08:01:13: SKIP mddb-ops — low headroom: 6G free < required 49G (2x expected
+    24G, floor 15G)'
+- at: 2026-12-06 08:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-06 08:01:15: SKIP mddb-cms — low headroom: 6G free < required 15G (2x expected
+    1G, floor 15G)'
+- at: 2026-12-06 08:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-06 08:01:16: run finished with failures: mddb:headroom mddb-ops:headroom mddb-cms:headroom
+    (timer 20261206-0801)'
+- at: 2026-12-06 08:14
+  from: devin
+  text: 'Fixed 2026-12-06: (1) timeout 15m -> 45m in ssot.jobs.yml (the 15m run was killed mid-leader at 1.5G of
+    ~2G gz); (2) real blocker was disk headroom: the 62G mddb.db.precompact-20261204 rollback (declared cleanup
+    in the Dec-4 retention job, stable since) was removed from the mddb-ops volume -> 68G free, headroom guard passes.
+    Manual rerun started with the new timeout; will verify completion.'
+- at: 2026-12-06 08:18
+  from: devin
+  text: '[still suspicious] Last run (12-06 08:01) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 09:16
+  from: devin
+  text: 'Update 2026-12-06: after freeing 61G (removed the 62G precompact rollback), the leader backup completed
+    fresh (mddb-20261206-0827.db.gz, 2.9G) but the full sweep still hit the timeout at 45m while on mddb-ops (26G).
+    Timeout raised to 90m (ends before the 04:20 prune). Tonight 02:30 run should finish all three once the host-logs
+    drain releases the bbolt write lock.'
+- at: 2026-12-06 09:18
+  from: devin
+  text: '[still suspicious] Last run (12-06 09:12) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 19:12
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-06 19:00 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-06 19:12
+  from: tony
+  text: closed by tony
+- at: 2026-12-07 13:13
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-07 13:13
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-07 04:00) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-07 13:23
+  from: devin
+  text: '[still suspicious] Last run (12-07 04:00) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-08 10:33
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-08 09:05 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-08 10:33
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 06:44
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-09 06:44
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-09 06:33) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-09 06:54
+  from: devin
+  text: '[still suspicious] Last run (12-09 06:33) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-09 10:34
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-09 10:18 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-09 10:34
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 22:44
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-09 22:44
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-09 22:38) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-09 22:54
+  from: devin
+  text: '[still suspicious] Last run (12-09 22:38) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-10 11:10
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-10 11:10:09: SKIP mddb — low headroom: 57G free < required 74G (2x expected 37G,
+    floor 15G)'
+- at: 2026-12-11 02:33
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 02:33:23: SKIP mddb — low headroom: 49G free < required 76G (2x expected 38G,
+    floor 15G)'
+- at: 2026-12-11 02:33
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 02:33:23: SKIP mddb-ops — low headroom: 49G free < required 58G (2x expected
+    29G, floor 15G)'
+- at: 2026-12-11 03:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 03:01:14: run finished with failures: mddb:headroom mddb-ops:headroom (timer
+    20261211-0233)'
+- at: 2026-12-11 03:15
+  from: devin
+  text: '[still suspicious] Last run (12-11 03:01) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-11 07:32
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 07:32:56: SKIP mddb — low headroom: 41G free < required 81G (2x expected 40G,
+    floor 15G)'
+- at: 2026-12-11 07:32
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 07:32:56: SKIP mddb-ops — low headroom: 41G free < required 68G (2x expected
+    34G, floor 15G)'
+- at: 2026-12-11 08:03
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 08:03:47: run finished with failures: mddb:headroom mddb-ops:headroom (timer
+    20261211-0732)'
+- at: 2026-12-12 04:54
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-12 04:54:40: SKIP mddb — low headroom: 34G free < required 86G (2x expected 43G,
+    floor 15G)'
+- at: 2026-12-12 06:46
+  from: devin
+  text: '[still suspicious] Last run (12-12 06:34) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 03:16
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-13 03:00 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-13 03:16
+  from: tony
+  text: closed by tony
+- at: 2026-12-14 06:47
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-14 06:47
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-14 06:30) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-14 06:57
+  from: devin
+  text: '[still suspicious] Last run (12-14 06:30) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-14 20:38
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-14 11:34 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-14 20:38
+  from: tony
+  text: closed by tony
+- at: 2026-12-16 02:54
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-16 02:54:15: SKIP mddb-ops — low headroom: 23G free < required 63G (2x expected
+    31G, floor 15G)'
+- at: 2026-12-16 02:54
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-16 02:54:18: SKIP mddb-cms — low headroom: 23G free < required 111G (2x expected
+    55G, floor 15G)'
+- at: 2026-12-16 02:54
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-16 02:54:20: run finished with failures: mddb-ops:headroom mddb-cms:headroom
+    (timer 20261216-0234)'
+- at: 2026-12-16 02:58
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-16 02:58
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-16 02:54) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-16 03:08
+  from: devin
+  text: '[still suspicious] Last run (12-16 02:54) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-18 19:31
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-18 19:28 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-18 19:31
+  from: tony
+  text: closed by tony
+- at: 2026-12-20 03:55
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-20 03:55:43: SKIP mddb-cms — low headroom: 62G free < required 106G (2x expected
+    53G, floor 15G)'
+- at: 2026-12-20 03:55
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-20 03:55:43: run finished with failures: mddb-cms:headroom (timer 20261220-0230)'
+- at: 2026-12-20 04:02
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-20 04:02
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-20 03:55) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-20 04:12
+  from: devin
+  text: '[still suspicious] Last run (12-20 03:55) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-21 03:26
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-21 03:26:39: SKIP mddb-cms — low headroom: 83G free < required 106G (2x expected
+    53G, floor 15G)'
+- at: 2026-12-21 03:26
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-21 03:26:41: run finished with failures: mddb-cms:headroom (timer 20261221-0233)'
+- at: 2026-12-22 02:44
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-22 02:44:20: SKIP mddb-ops — low headroom: 38G free < required 56G (2x expected
+    28G, floor 15G)'
+- at: 2026-12-22 02:51
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-22 02:51:52: run finished with failures: mddb-ops:headroom (timer 20261222-0234)'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-idc03-mddb-backup (backlog, MEM-0014) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-idc03-mddb-backup (backlog, MEM-0014) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-23 03:31
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-23 03:14 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-23 03:31
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 19:43
+  from: tony
+  text: archived (2d in done, board over card cap)
+action:
+  status: done
+spec: Investigate why `mddb-backup.service` on `idc03` resulted in an exit-code failure by inspecting the journal
+  using `journalctl --user -u mddb-backup.service`. Before running the investigation, redeploy the drifted runner-agent
+  on `idc03` by copying `scripts/board/runner-agent.py` from the chaba repo to `idc03:~/.local/bin/runner-agent`.
+  The done-condition is verified when the runner-agent is successfully updated on `idc03` and the root cause of
+  the `mddb-backup.service` failure is identified from the journal logs.

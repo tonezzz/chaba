@@ -1,68 +1,55 @@
 id: timer-alert-tony-omen-opencode-models-sync
 title: Timer opencode-models-sync on tony-omen failing
 column: done
-updated: 2026-12-14 04:23
+updated: 2026-12-25 19:43
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-03 17:49) of `opencode-models-sync.service` on `tony-omen` result=exit-code — investigate journal:
+note: 'Last run (12-18 19:49) of `opencode-models-sync.service` on `tony-omen` result=exit-code — investigate journal:
   `journalctl --user -u opencode-models-sync.service` on the host. See CMS `timer-timeline-tony-omen`.'
-ref: OPS-1708
+ref: OPS-0143
 comms:
-- at: 2026-12-03 18:07
+- at: 2026-12-18 20:01
   from: devin
   text: card captured via board-api
-- at: 2026-12-03 18:17
+- at: 2026-12-18 20:11
   from: devin
-  text: '[still suspicious] Last run (12-03 17:49) of `opencode-models-sync.service` on `tony-omen` result=exit-code
+  text: '[still suspicious] Last run (12-18 19:49) of `opencode-models-sync.service` on `tony-omen` result=exit-code
     — investigate journal: `journalctl --user -u opencode-models-sync.service` on the host. See CMS `timer-timeline-tony-omen`.'
-- at: 2026-12-03 19:23
+- at: 2026-12-19 13:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-- at: 2026-12-05 10:36
+- at: 2026-12-19 19:01
   from: devin
-  text: '### Card evidence: `opencode-models-sync.service` on `tony-omen`
-
-    - **Status:** failed
-
-    - **Classification:** config-drift (medium confidence)
-
-    - **Summary:** Dec 05 09:49:01 tony-omen systemd[2328]: Failed to start opencode-models-sync.service - OpenCode
-    models sync — provider map + profile allowlist drift check (job:opencode-models-sync, rendered from ssot.jobs.yml
-    — do not edit).
-
-    - **Checks:** 2/4 ok
-
-
-    | Check | Result | Detail |
-
-    |---|---|---|
-
-    | `systemd_status` | fail | rc=3 |
-
-    | `journal_tail` |'
-- at: 2026-12-05 13:58
-  from: chaba
-  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=2 dur=10s git=72730a7f3bb
-    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
-- at: 2026-12-05 14:02
-  from: devin
-  text: 'FIXED + VERIFIED 2026-12-05 13:58 ICT: omen''s ~/.config/opencode/opencode.json lost its providers.litellm
-    block in the 2026-12-02 migration (v1 provider.litellm -> v2 providers.litellm). Restored the block verbatim
-    from omen''s own opencode-serve config (backup opencode.json.bak-litellm-block-20261205-135751); sync re-run
-    Result=success, map_written clean. Closing.'
-- at: 2026-12-05 14:02
-  from: devin
-  text: closed by devin
-- at: 2026-12-14 04:23
+  text: '[auto-resolved] last run result=success at 12-19 18:57 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-19 19:01
   from: tony
-  text: archived (8d in done, board over card cap)
-spec: Investigate the failure of the `opencode-models-sync.service` timer on the `tony-omen` host, which exited
-  with an error code during its last run on 12-03 17:49. Access the host `tony-omen` and run `journalctl --user
-  -u opencode-models-sync.service` to inspect the logs, identify the root cause of the failure, and resolve the
-  underlying issue. The done-condition is verified when `opencode-models-sync.service` successfully executes without
-  error and reports a clean run status in the system journal.
+  text: closed by tony
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-22 21:01
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-23 10:01
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-23 09:53 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-23 10:01
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 19:43
+  from: tony
+  text: archived (2d in done, board over card cap)
+spec: The goal is to investigate and resolve the failing systemd user service `opencode-models-sync.service` on
+  host `tony-omen`, as flagged by a timer alert. Target host is `tony-omen`, and the repo domain for fleet operations,
+  host services, and systemd timers is `chaba`. Constraints are to inspect the journal via `journalctl --user -u
+  opencode-models-sync.service` on the host, check CMS `timer-timeline-tony-omen`, and fix the underlying failure.
+  The verifiable done-condition is that the service runs successfully without exiting with an error code and the
+  timer alert is cleared.
 action:
   status: done
+spec_verified: '2026-12-19'
