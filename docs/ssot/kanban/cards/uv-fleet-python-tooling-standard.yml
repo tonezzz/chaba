@@ -1,0 +1,79 @@
+id: uv-fleet-python-tooling-standard
+title: Evaluate uv as the fleet Python tooling standard (replace pipx/pip-venv patterns)
+column: backlog
+updated: 2026-12-25 08:54
+brief: Survey uv/pipx/pip usage fleet-wide and recommend whether uv becomes the Python tooling standard.
+priority: low
+ansible: 'na: evaluation/research card — survey is read-only; any migration gets its own card'
+tags:
+- rust
+- python
+- tooling
+- uv
+- deps
+spec: 'From BEN-3293. uv (astral-sh, Rust) is already partially adopted: ~/.local/bin/uv v0.13.7 on tony-dell, lib-bench.yml
+  uses uv venv/pip, disk-remediate + emergency-brake run uv cache clean. pipx 1.8.0 also present. Playbooks still
+  create python3 -m venv + pip install in several places (deploy-doc-archive, search-index-converge, bench-edu-manage,
+  gemini-context-cache-proof).
+
+
+  EVALUATION QUESTIONS:
+
+  1. Which hosts have uv vs pipx vs bare pip — fleet survey (probe via audit playbook or ssh loop).
+
+  2. Does uv tool install cover the pipx use-cases we actually have (which tools are pipx-installed per host)?
+
+  3. venv creation: uv venv is ~10-100x faster than python3 -m venv + pip bootstrap — quantify on one playbook path
+  (search-index-converge bank-harvest venv is a good candidate).
+
+  4. Lockfile story: do any of our pip-installed service dirs have requirements.txt that could become uv.lock for
+  reproducibility?
+
+
+  DELIVERABLE: recommendation — adopt-uv-fleetwide / adopt-selectively / stay-pipx — with per-host gap list. If
+  adopt: follow-up card for playbook migration.
+
+
+  DONE WHEN: survey + recommendation posted in comms; migration card filed if warranted.'
+ref: OPS-3296
+comms:
+- at: 2026-12-25 08:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (review/done
+    shares cache, emergency, venv)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares actually, case, quantify)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rust-cli-arsenal-runner-ux'' (backlog/idle shares adopt, rust,
+    tooling)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares emergency, wide)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares cover,
+    recommend)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares have, recommendation)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares good, our)'
