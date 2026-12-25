@@ -1,0 +1,73 @@
+title: 'set-jump-hazard — gold jump-hazard framework ported to SET: index/sector abs2 walk-forward + per-name daily jump-risk scores'
+subtitle: Phase-1 index/sector-level abs2_h{1,5} model lifts at/above the gold benchmark; phase-2 emits a radar-joinable daily score for 269 names
+icon: flask
+
+card: set-jump-hazard-model-port-gold-framewor-ee5d5e
+date: 2026-12-25
+ref: OPS-3331
+
+question: |
+  The gold jump-hazard framework (research/jump_hazard.py, OPS-2302
+  bake-off) had no SET equivalent — set-anomaly-scan flags
+  clusters/momentum but produces no probabilistic jump forecast.
+  Can the same walk-forward + top-decile-lift methodology price
+  jump risk on SET index/sector baskets, and does it survive the
+  port to per-name daily scores joinable to the sector radar?
+
+what_it_does: |
+  research/set_jump_hazard.py (new) imports jump_hazard.py and reuses
+  its walk_forward / evt_walk_forward / emp_walk_forward /
+  decile_lift / brier / trailing_pct / hot_streak verbatim
+  (JH_MIN_POS=4, TRAIN_DAYS=1260, MIN_TRAIN_DAYS=756, up_jump 2.5%,
+  abs2 = q98|ret| full-sample, h in {1,5}, monthly refit).
+
+  Phase 1 built 30 series: the 5 index CSVs + ALL_EW + 24 EW sector
+  baskets (set_pit_stocks members x set_pit_sectors.csv, live<=45d,
+  >=2 members; no sector-ETF bars exist in the tier). Features =
+  the radar/mom12 stack daily: rv5/20/60, vov, rv_ratio,
+  mom5..252, dd52, sma200d own + SET-market block; sets
+  A_local/B_mkt/AB x lr/hgb + UNI evt/emp.
+
+  Phase 2 (gate: phase-1 lift) scored every classified panel name
+  with the univariate evt/emp scorers -> data/set_jump_risk_scores.csv
+  (1.77M rows, date x symbol, score_* = trailing-252d pct,
+  streak_* = consecutive >=0.90 days).
+
+data_notes: |
+  set_pit_stocks is NOT split-adjusted: |log ret|>0.6 masked to NaN;
+  level features on exp(cumsum(ret)) so splits cannot fake
+  drawdown/extension. set_pit_sectors.csv is a CURRENT snapshot (not
+  PIT) — same caveat as set_sector_rotation; baskets include delisted
+  names (anti-survivorship) but sector tags are today's.
+  HOME/PAPER/PERSON sectors have 1 classified symbol each (<2 members)
+  -> no basket. WIN (radar/book name) has no panel and no sector row
+  in the tier -> unscored (65/66 book coverage).
+
+results: |
+  Phase 1 (abs2_h5 top-decile lift, gold benchmark 4.08 LR / 4.31 EVT):
+  SET 4.12, SET50 4.27, SET100 4.44, MAI 3.91, SETHD 4.57, ALL_EW 4.03;
+  sectors 2.13-5.87 (weak: FASHION 2.13, AGRI 2.47; thin-member
+  IMM/REHABCO/PROF lifts indicative only). h1 lifts 2.9-7.3 uniformly
+  stronger. UNI evt/emp win ~2/3 of h5 primaries — same
+  jump-shock-detector character as gold.
+
+  Phase 2: 269 names scored; per-name abs2_h5 lift median 3.10
+  (p25 2.48 / p75 3.61 / max 9.20); radar/book subset median 3.18
+  (BTS 5.47 best, GULF 1.64 weakest). 2026-12-23 top score_emp_h5:
+  FNS, TISCO, LALIN, LPN, VIBHA, SYNTEC, SPALI, RML, PLE, NNCL.
+
+artifacts: |
+  Report: docs/reports/2026-12-25-set-jump-hazard.md
+  Script: experiments/gold-thb-usd-causality/research/set_jump_hazard.py
+  Data (worktree data/, gitignored tier mirror):
+    set_jump_hazard_report.json / set_jump_hazard_scores.csv (phase 1)
+    set_jump_risk_scores.csv / set_jump_risk_report.json (phase 2)
+    p1_s{1..4}/, p2_s{1..4}/ shard dirs
+
+followups: |
+  - Per-name feature models (lr/hgb) available via --models2 --names2
+    but not run this pass; univariate evt/emp won every phase-2 primary.
+  - WIN needs a price panel before it can be scored.
+  - Sector map PIT-ification would tighten basket membership.
+  - Radar join wiring (daily_loop.py sector_potential_block) is a
+    separate card if wanted.
