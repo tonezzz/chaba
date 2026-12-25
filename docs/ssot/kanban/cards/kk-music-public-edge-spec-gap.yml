@@ -1,0 +1,140 @@
+id: kk-music-public-edge-spec-gap
+title: 'kk-music-public-edge: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-26 03:37
+brief: 'Auto-carded by merge-sweep: dispatch 20261226-031805-goal-kk-opens-https-photos-sur covered only part of
+  kk-music-public-edge''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of kk-music-public-edge — spec_coverage gap declared by dispatch 20261226-031805-goal-kk-opens-https-photos-sur
+  (outcome doc dispatch-outcome-20261226-031805-goal-kk-opens-https-photos-sur.md).
+
+  Parent card: docs/ssot/kanban/cards/kk-music-public-edge.yml — read its spec and comms for full context; deliver
+  ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=kk-music-public-edge sig=dda1d1202ea54ea9 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Verify: unauth -> Google redirect; authed -> Navidrome; Tempo adds server; viz reachable
+
+
+  --- parent spec (context) ---
+
+  Goal: KK opens https://photos.surf-thailand.com on her phone browser anywhere -> Google login -> Navidrome web
+  player / Tempo-compatible Subsonic API / viz player.
+
+
+  Verified state (2026-12-22):
+
+  - DNS: surf-thailand.com on Cloudflare, declarative records in ansible/inventory/cloudflare/dns-records.surf-thailand.yml,
+  converged via cloudflare-dns-converge.yml (gated: -e cf_dns_apply=true -e card_id). photos.surf-thailand.com is
+  FREE (NXDOMAIN).
+
+  - Edge pattern: CF-proxied CNAME -> edge.surf-thailand.com (idc02 45.136.236.190, caddy-edge container) -> backend
+  over tailnet.
+
+  - Backends on tony-dell bind 0.0.0.0: navidrome :4533 (subsonic+web UI), kk-viz :8322 (embeds navidrome auth token
+  in page - MUST sit behind auth gate), rclone-serve :8321.
+
+  - Authelia TOTP pilot exists (card done) but Tony asked for GOOGLE login specifically.
+
+  - No Google OAuth client exists in ~/.config/secrets - needs Google Cloud console OAuth client (web application
+  type, authorized redirect to the oauth2-proxy callback URL).
+
+
+  Plan:
+
+  1. Tony creates Google OAuth client (console.cloud.google.com -> APIs & Services -> Credentials -> OAuth client
+  ID, Web application). Redirect URI: https://photos.surf-thailand.com/oauth2/callback. Deliver client_id+secret
+  -> ~/.config/secrets/ on edge host.
+
+  2. Deploy oauth2-proxy (podman quadlet per host-hygiene rules) on idc02 edge host, Google provider, email allowlist
+  (tony + kk gmail addresses - confirm exact emails).
+
+  3. DNS: add photos.surf-thailand.com CNAME -> edge.surf-thailand.com proxied:true to dns-records.surf-thailand.yml
+  + gated converge apply.
+
+  4. Caddy edge route: photos.surf-thailand.com -> oauth2-proxy -> tony-dell.taila0626a.ts.net:4533 (Navidrome).
+  Optional: /viz path -> :8322 or second hostname for viz player.
+
+  5. Navidrome considerations: set ND_BASEURL if subpath used (prefer root-of-host); ensure trusted proxies/XFF
+  so client IPs log correctly; keep subsonic auth as second layer.
+
+  6. Verify: curl -I unauthenticated -> redirect to Google; authed session -> Navidrome loads; Tempo adds https://photos.surf-thailand.com
+  as server; viz player reachable.
+
+  DONE WHEN: KK can open the URL on mobile data (no tailnet) and reach login -> music.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798231067
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-26 03:37
+  from: chaba
+  text: classified as devin (fallback conf 0.24)
+- at: 2026-12-26 03:37
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (review/done shares 4533, 8322, anywhere,
+    auth, com, email)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, confirm,
+    console, credential, gen, oauth)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (review/done shares anywhere, auth,
+    com, http, music, oauth2)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/queued shares auth, config, exact,
+    redirect, token)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares cloud,
+    email, gmail, layer, load)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-phone-reachability'' (backlog/idle shares backend,
+    tailnet, url)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares caddy, cloudflare,
+    route)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    gated, net, parent)'
+- at: 2026-12-26 03:37
+  from: chaba
+  text: auto-carded from kk-music-public-edge's spec_coverage gap — dispatch 20261226-031805-goal-kk-opens-https-photos-sur
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261226-031805-goal-kk-opens-https-photos-sur.md)
+    carry the context
+ref: OPS-3414
+awaiting_action: true
