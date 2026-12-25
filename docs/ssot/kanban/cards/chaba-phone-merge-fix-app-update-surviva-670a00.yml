@@ -1,7 +1,7 @@
 id: chaba-phone-merge-fix-app-update-surviva-670a00
 title: 'chaba-phone: merge fix/app-update-survival (specialUse FGS + WorkManager keepalive) into canonical main'
 column: doing
-updated: 2026-12-25 08:42
+updated: 2026-12-25 08:49
 brief: Verified-live branch holding the OPS-3125 app-update survival fix is unmerged — the Honor phone currently
   RUNS this build (vc70/0.9.70+77bd33f) but the next build from canonical main regresses.
 priority: medium
@@ -751,6 +751,10 @@ comms:
     landing pending per Tony''s 08:19 answer), phone still adb-unreachable (watcher v2 armed on idc03 until ~07:50
     tomorrow). NEW GAP found: persona-icon-menu-v2 @cae6776 (the line the phone actually builds from) does NOT contain
     the survival fix — next persona-line build would regress. P'
+- at: 2026-12-25 08:49
+  from: devin
+  text: 'raised request operator-landing-still-pending-origin-ma-4832c5: Operator landing still pending (origin/main
+    = 9c5f7c6, ~40min after your Land-it answer). I also found+fixed a second ga'
 ref: OPS-3227
 ansible: 'na: chaba-phone repo merge + gradle build; device flash via adb — no ansible surface'
 claim:
@@ -788,6 +792,22 @@ requests:
     to e64f163)
   answer: Operator lands it — run the two ref updates on tony-dell from the trail doc (push branch, then FF main
     to e64f163)
+- id: operator-landing-still-pending-origin-ma-4832c5
+  ask: 'Operator landing still pending (origin/main = 9c5f7c6, ~40min after your Land-it answer). I also found+fixed
+    a second gap: persona-icon-menu-v2 @cae6776 — the line the phone actually builds from — had NO survival fix;
+    next persona-line build would regress. Prepared fix/app-update-survival-persona @9d720c5 on tony-dell (=cae6776+keepalive+specialUse,
+    builds vc74, manifest verified, files byte-identical to verified 77bd33f state). How should the persona-line
+    fix land?'
+  status: open
+  at: 2026-12-25 08:49
+  from: devin
+  options:
+  - FF origin persona-icon-menu-v2 to 9d720c5 + FF origin/main to e64f163 (recommended — phone's line keeps the
+    fix, one landing)
+  - Push fix/app-update-survival-persona as branch + FF origin/main to e64f163 (persona-v2 stays at cae6776)
+  - Main-line only — skip persona port for now
+  suggested: FF origin persona-icon-menu-v2 to 9d720c5 + FF origin/main to e64f163 (recommended — phone's line keeps
+    the fix, one landing)
 review_kind: verify
 auto_close:
   by: merge-sweep
