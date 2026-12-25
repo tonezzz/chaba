@@ -1,7 +1,7 @@
 id: merge-sweep-zero-commit-false-negative
 title: merge-sweep marks already-shipped cards failed when re-dispatch produces zero commits
 column: done
-updated: 2026-12-25 19:53
+updated: 2026-12-25 20:01
 priority: high
 tags:
 - process
@@ -128,6 +128,9 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-192107-fix-the-verdict-logic-in-merge,
     branch dispatch/20261225-192107-fix-the-verdict-logic-in-merge on con01'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: ran under executor=devin provider=devin
 note: 'Observed 3x in the 2026-12-13..23 window: a card whose work ALREADY landed on master gets re-dispatched (re-arm/queue
   churn), the re-run naturally produces zero commits because nothing is left to do, and merge-sweep''s zero-commit
   logic records ''verified gate failed — no delivered work'' + marks the card failed. Latest victim: devin-lane-rate-limit-governance
