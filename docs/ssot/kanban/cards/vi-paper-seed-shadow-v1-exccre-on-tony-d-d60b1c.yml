@@ -1,0 +1,89 @@
+id: vi-paper-seed-shadow-v1-exccre-on-tony-d-d60b1c
+title: 'vi-paper: seed-shadow v1-exccre on tony-dell exec checkout (post-merge)'
+column: backlog
+updated: 2026-12-26 03:10
+priority: medium
+tags:
+- trading
+- vi-paper
+- vi-th
+spec: 'Post-merge step for card vi-paper-sector-exclude-shadow-variant-v-fe9ce5 (dispatch branch dispatch/20261226-030332-pit-evidence-card-vi-th-book-s).
+  After the merge lands on origin/master and tony-dell chaba-repo-sync pulls it (verify: grep -n v1-exccre ~/CascadeProjects/chaba/scripts/vi-paper.py),
+  run ON tony-dell in the exec checkout ~/CascadeProjects/chaba: (1) python3 scripts/vi-paper.py seed-shadow — seeds
+  ledger[shadow][v1-exccre] mark-only (no live rebalance, no period entry, no report); fetch_sectors fires and self-invalidates
+  the all-null quoteType-era sectors.json cache (~80 names, a few minutes polite pacing). (2) bash scripts/vi-paper-commit.sh
+  — pathspec-commits docs/reports/vi-paper-* including the ledger delta and pushes via git-safe-push.sh (CHABA_ROLE_COMMIT_OK
+  exec-role escape is inside the script). Verify: python3 -c "import json;print(json.load(open(\"docs/reports/vi-paper-ledger.json\"))[\"shadow\"].get(\"v1-exccre\"))"
+  shows non-empty names + nav=nav0. Idempotent — exits clean if already seeded. Without this, v1-exccre only starts
+  tracking at the 2027-02-15 quarterly refresh (~7 weeks lost race time + one fewer comparison quarter at first
+  PROMO_MIN_REFRESHES eligibility). Runbook: docs/ssot/jobs/trading/2026-12-26-vi-paper-sector-exclude-shadow.yml.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798229414
+  target_host: tony-dell
+  lane: devin
+  lane_source: jevos
+comms:
+- at: 2026-12-26 03:10
+  from: chaba
+  text: spec host pin — target_host=tony-dell
+- at: 2026-12-26 03:10
+  from: chaba
+  text: classified as devin (jevos conf 0.64)
+- at: 2026-12-26 03:10
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-26 03:10
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-paper-sector-exclude-shadow-variant-v-fe9ce5'' (doing/running
+    shares exccre, exclude, fe9ce5, paper, shadow, variant)'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-turnover-target'' (doing/idle shares min, quarter, rebalance,
+    shadow, variant)'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/queued shares minute, period)'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares minute, week)'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares checkout,
+    git, pull, push, runbook, safe)'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-publish-main-guard'' (backlog/idle shares branch, fetch,
+    non, origin, self)'
+- at: 2026-12-26 03:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares clean, ledger,
+    paper, tracking, variant)'
+ref: OPS-3407
+awaiting_action: true
