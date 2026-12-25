@@ -1,0 +1,179 @@
+commit ee805062d2e470ec6ea6a3d8b1efecd29bfe4abe
+Author:     Devin Fleet <devin-fleet@chaba.local>
+AuthorDate: Fri Dec 25 09:48:55 2026 +0700
+Commit:     Devin Fleet <devin-fleet@chaba.local>
+CommitDate: Fri Dec 25 09:48:55 2026 +0700
+
+    edge: restrict dedicated app origins to Cloudflare
+    
+    kanban and map3d are intended to be Cloudflare-Access-only surfaces,
+    but the public Caddy listener also answered direct origin connections
+    when the hostname and edge IP were known. Restrict those two vhosts to
+    published Cloudflare egress ranges so unauthenticated direct-origin
+    requests receive 403 while normal proxied traffic continues through
+    Access. Record the expected guard behavior in SSOT health/routes.
+    
+    Generated with [Devin](https://devin.ai)
+    
+    Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ ansible/files/idc02/caddy/Caddyfile               | 87 ++++++++++++++---------
+ docs/ssot/infrastructure/ssot.health.home.web.yml |  2 +
+ docs/ssot/infrastructure/ssot.routes.yml          |  4 +-
+ 3 files changed, 57 insertions(+), 36 deletions(-)
+
+diff --git a/ansible/files/idc02/caddy/Caddyfile b/ansible/files/idc02/caddy/Caddyfile
+index 481814b0ca4..ec7ebdc0794 100644
+--- a/ansible/files/idc02/caddy/Caddyfile
++++ b/ansible/files/idc02/caddy/Caddyfile
+@@ -1,3 +1,12 @@
++# Cloudflare egress ranges (https://www.cloudflare.com/ips/ — snapshot
++# 2026-12-25). Import inside a route block for dedicated CF-Access hosts whose
++# origin must not be reachable directly by knowing 45.136.236.190. Keep in
++# sync when Cloudflare publishes range changes.
++(cf-access-edge-only) {
++	@not_cf_edge not remote_ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
++	respond @not_cf_edge "forbidden: cloudflare edge only" 403
++}
++
+ # idc02 public edge — tailnet backends (2026-10-04)
+ # Auth: CF Access (chaba-team.cloudflareaccess.com) gates tony-ha.surf-thailand.com
+ # at the edge — no Caddy-layer auth needed. basicauth removed 2026-10-04.
+@@ -632,32 +641,36 @@ kanban.surf-thailand.com {
+ 	bind 45.136.236.190
+ 	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+ 
+-	# board-api writes must keep the public-edge vouch path exactly as on
+-	# tony-ha: the edge secret lets board-api attribute writes as edge:<cf-email>.
+-	handle /apps/board-api {
+-		redir * /apps/board-api/ 308
+-	}
+-	handle_path /apps/board-api/* {
+-		reverse_proxy https://idc03.taila0626a.ts.net:10000 {
+-			header_up Host idc03.taila0626a.ts.net
+-			header_up X-Board-Edge-Key {$BOARD_EDGE_KEY}
++	route {
++		import cf-access-edge-only
++
++		# board-api writes must keep the public-edge vouch path exactly as on
++		# tony-ha: the edge secret lets board-api attribute writes as edge:<cf-email>.
++		handle /apps/board-api {
++			redir * /apps/board-api/ 308
++		}
++		handle_path /apps/board-api/* {
++			reverse_proxy https://idc03.taila0626a.ts.net:10000 {
++				header_up Host idc03.taila0626a.ts.net
++				header_up X-Board-Edge-Key {$BOARD_EDGE_KEY}
++			}
+ 		}
+-	}
+ 
+-	# Rendered board statics (board2 plus the compatibility board/gantt/diagram
+-	# paths) are mirrored on the local idc02 web origin.
+-	handle /apps/board* {
+-		reverse_proxy http://127.0.0.1:8099 {
+-			header_up Host idc02-web-origin
++		# Rendered board statics (board2 plus the compatibility board/gantt/diagram
++		# paths) are mirrored on the local idc02 web origin.
++		handle /apps/board* {
++			reverse_proxy http://127.0.0.1:8099 {
++				header_up Host idc02-web-origin
++			}
+ 		}
+-	}
+ 
+-	@root path /
+-	handle @root {
+-		redir * /apps/board2/ 308
+-	}
+-	handle {
+-		respond 404
++		@root path /
++		handle @root {
++			redir * /apps/board2/ 308
++		}
++		handle {
++			respond 404
++		}
+ 	}
+ }
+ 
+@@ -668,21 +681,25 @@ map3d.surf-thailand.com {
+ 	bind 45.136.236.190
+ 	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+ 
+-	# Proxy the existing /apps/gev* route family unchanged through the idc02
+-	# web origin; that origin owns the exact strip/proxy/static/websocket split
+-	# for gev, gev/api, gev-cmd, gev-live and gev/token.
+-	handle /apps/gev* {
+-		reverse_proxy http://127.0.0.1:8099 {
+-			header_up Host idc02-web-origin
++	route {
++		import cf-access-edge-only
++
++		# Proxy the existing /apps/gev* route family unchanged through the idc02
++		# web origin; that origin owns the exact strip/proxy/static/websocket split
++		# for gev, gev/api, gev-cmd, gev-live and gev/token.
++		handle /apps/gev* {
++			reverse_proxy http://127.0.0.1:8099 {
++				header_up Host idc02-web-origin
++			}
+ 		}
+-	}
+ 
+-	@root path /
+-	handle @root {
+-		redir * /apps/gev/ 308
+-	}
+-	handle {
+-		respond 404
++		@root path /
++		handle @root {
++			redir * /apps/gev/ 308
++		}
++		handle {
++			respond 404
++		}
+ 	}
+ }
+ 
+diff --git a/docs/ssot/infrastructure/ssot.health.home.web.yml b/docs/ssot/infrastructure/ssot.health.home.web.yml
+index 463f902ed12..ca36927316a 100644
+--- a/docs/ssot/infrastructure/ssot.health.home.web.yml
++++ b/docs/ssot/infrastructure/ssot.health.home.web.yml
+@@ -210,6 +210,7 @@ services:
+   verification:
+   - 'curl -sI https://kanban.surf-thailand.com/ — expect 302 to Access'
+   - 'curl -sI https://kanban.surf-thailand.com/apps/board2/ — expect 302 to Access'
++  - 'curl --resolve kanban.surf-thailand.com:443:45.136.236.190 -sI https://kanban.surf-thailand.com/ — expect 403 direct-origin guard'
+   recovery_actions:
+   - 'DNS/Access: CF dashboard -> kanban.surf-thailand.com CNAME + Access app'
+   - 'Restart edge: ssh idc02 systemctl --user restart caddy-edge.service'
+@@ -231,6 +232,7 @@ services:
+   verification:
+   - 'curl -sI https://map3d.surf-thailand.com/ — expect 302 to Access'
+   - 'curl -sI https://map3d.surf-thailand.com/apps/gev/ — expect 302 to Access'
++  - 'curl --resolve map3d.surf-thailand.com:443:45.136.236.190 -sI https://map3d.surf-thailand.com/ — expect 403 direct-origin guard'
+   recovery_actions:
+   - 'DNS/Access: CF dashboard -> map3d.surf-thailand.com CNAME + Access app'
+   - 'Restart edge: ssh idc02 systemctl --user restart caddy-edge.service'
+diff --git a/docs/ssot/infrastructure/ssot.routes.yml b/docs/ssot/infrastructure/ssot.routes.yml
+index 8da806dffa5..1b48ccb5b7d 100644
+--- a/docs/ssot/infrastructure/ssot.routes.yml
++++ b/docs/ssot/infrastructure/ssot.routes.yml
+@@ -149,12 +149,14 @@ edges:
+   #   / -> 308 /apps/board2/ (root redirect because generated board2 assets are
+   #   relative to /apps/board2/); /apps/board* -> idc02 web origin :8099;
+   #   /apps/board-api/* -> idc03:10000 with X-Board-Edge-Key exactly like the
+-  #   tony-ha public edge so writes attribute as edge:<cf-email>.
++  #   tony-ha public edge so writes attribute as edge:<cf-email>. The vhost
++  #   accepts only Cloudflare egress source IPs; direct origin clients get 403.
+   # map3d.surf-thailand.com edge (idc02 caddy, added 2026-12-24 — second-wave
+   #   domain in the same card): dedicated GEV/3D-map surface behind CF Access.
+   #   / -> 308 /apps/gev/; /apps/gev* proxies unchanged to the idc02 web origin,
+   #   which owns the exact gev/api/gev-cmd/gev-live websocket/gev/token split.
+   #   Whole-host CF Access is mandatory because token/cmd/api are control routes.
++  #   Same Cloudflare-egress-only direct-origin guard as kanban.
+ services:
+   # fabric exports — where an app actually listens (bind 127.0.0.1 unless
+   # noted); `tailnet` = canonical address other edges proxy to.
