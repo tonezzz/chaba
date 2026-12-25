@@ -1,7 +1,7 @@
 id: rust-tooling-exploration-catalog
 title: Rust tooling exploration — catalog direction, candidates, next spikes
 column: backlog
-updated: 2026-12-25 08:49
+updated: 2026-12-25 08:57
 priority: low
 tags:
 - rust
@@ -127,7 +127,13 @@ comms:
     read + paced HTTP to MDDB (620 dups capped = rate-limited ingest), NOT parsing. VERDICT: log-shipper is I/O-bound
     → Rust/Vector/logsender port would gain ~nothing on CPU; only benefit would be dependency-immunity, which doesn''t
     apply (python3 already required fleet-wide). TIER-2 GO/NO'
-awaiting_action: true
+- at: 2026-12-25 08:57
+  from: devin
+  text: 'PROGRESS 2026-12-25: (a) spike landed — scripts/devin/rust-bench/{drift_rearm.rs,audit-sample.txt,README.md}
+    + new manifest top-level `reference` section (catalog-only, never deployed — verified deploy-runner-tools.yml
+    loops only `tools`, so reference section is inert to all consumers; contract tests 21+81subtests green). PR
+    https://github.com/tonezzz/chaba/pull/439 — ci-gate+syntax+tooling-contracts all pass, awaiting required review
+    (triggered /devin review). (b) DONE — log-shipper is I/O-boun'
 spec_verified: '2026-12-25'
 ansible: 'na: research/exploration card — no live-infra mutation; next actions are read-only profiling plus a future
   repo commit via normal card flow'
