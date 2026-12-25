@@ -69,9 +69,13 @@ def load_all_cards() -> list[dict]:
     return cards
 
 
-def run_sweep(mod, cards: list[dict], result_queue: multiprocessing.Queue):
+def run_sweep(name: str, rel_path: str, cards: list[dict],
+              result_queue: multiprocessing.Queue):
+    # args must be picklable — Python 3.14 defaults to forkserver, so a
+    # module object can't cross the Process boundary. The child loads
+    # the sweep module itself; only plain card data is pickled.
     try:
-        # pass the cards dictionary
+        mod = load_module(name, rel_path)
         rc = mod.main(cards=cards)
         result_queue.put(("ok", rc))
     except Exception as e:
@@ -93,7 +97,8 @@ def main() -> int:
             mod = load_module(name, rel_path)
             q = multiprocessing.Queue()
 
-            p = multiprocessing.Process(target=run_sweep, args=(mod, cards, q))
+            p = multiprocessing.Process(
+                target=run_sweep, args=(name, rel_path, cards, q))
             p.start()
             p.join(timeout=180)  # 3 minutes timeout per check
 
