@@ -1,7 +1,7 @@
 id: aihub-bridge-hardening
 title: AI Hub bridge hardening — queue TTL, auth token, poll latency, tab_match adoption
-column: doing
-updated: 2026-12-26 04:23
+column: review
+updated: 2026-12-26 04:30
 brief: 'Follow-ups from the 2026-12-25 SETtrade tab-spam incident. The command channel works but has gaps: (1) commands.json
   grows unboundedly if the extension is dead — add TTL/eviction in page-dump-bridge.mjs; (2) no auth — any local
   process can enqueue eval_js into allowlisted pages, add a shared token in config.json; (3) extension polls commands
@@ -330,9 +330,13 @@ comms:
     compat), 30s alarm + tab-load wake, tab_match adopted by sweep/settrade/aihub-cmd/capture_aihub_dump. Verified
     live under node v22 (401/200 matrix, evictions, _seen_at) + 15 pytest. Deploy needs: merge -> repo-sync -> aihub-bridge.yml
     (preserves/generates auth_token) -> ext reload 0.4.9 -> one-time sidepanel token entry. Outcome: dispatch-outcome-20261226-041712-goal-harden-the-ai-hub-bridge-.'
+- at: 2026-12-26 04:30
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261226-041712-goal-harden-the-ai-hub-bridge-/transcript.json
+    | devin-task-2'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798202831
   lane: free_lane
   lane_source: kw
@@ -341,6 +345,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261226-041712-goal-harden-the-ai-hub-bridge-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261226-041712-goal-harden-the-ai-hub-bridge-/transcript.json
+    | devin-task-20261226-041712-goal-harden-the-ai-hub-bridge-.service: Consumed 2min 14.862s CPU time, 802.3M
+    memory peak, 0B memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-26 04:16
-  session: 20261226-041712-goal-harden-the-ai-hub-bridge-
+review_kind: verify
