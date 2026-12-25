@@ -1,0 +1,9 @@
+[Unit]
+Description=mddb-cms /v1/add verify-bar gated re-measure (OPS-3224 gate -> 24h measure + board post) (job:mddb-embed-verify-gated, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/embed-verify-gated-post.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-embed-verify-gated --host idc03 --unit %n
+Environment="BOARD_API=http://127.0.0.1:8787"

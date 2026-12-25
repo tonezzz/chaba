@@ -1,0 +1,134 @@
+---
+title: "mddb-embed verify — OPS-3224 queued per Tony answer; armed transient timer found dead (user@1000 restart 19:19); gated daily job declared + installed on idc03"
+subtitle: >
+  2026-12-26 ~01:00-01:10 +07: dispatch
+  25691226-005808-remainder-of-mddb-embed-throug. Twelfth pass at the
+  2-item spec-gap remainder. Found: (a) the verify window armed by
+  recheck-11 (fire 2026-12-26 10:00, measuring 12-25 10:00 -> 12-26
+  10:00) is already triple-FAIL — 26 queue>=100 samples (peak 200,
+  post-restart burst 20:08->21:04 + 23:45 blip), all-probe p95=5.5s,
+  and ONE watchdog restart at 19:54; (b) the transient
+  mddb-embed-verify-24h.timer itself is GONE — user@1000.service on
+  idc03 restarted 2026-12-25 19:19:48 +07 (all user services bounced;
+  mddb-cms ExecMainStart 19:54:56, watchdog logged 'restart
+  mddb-cms.service: restart ok'), and transient units do not survive
+  a user-manager restart; (c) Tony's 12-25 11:15 answer
+  (OPS-3224-first) was recorded but never executed — OPS-3224 sat
+  backlog/idle with the stale 12-24 hold. Executed it: do=queue ->
+  'queued — kanban-dispatch will claim it'. Replaced the fragile
+  transient re-arm loop with a declared persistent job
+  (mddb-embed-verify-gated, ssot.jobs.yml, daily 10:00 +07,
+  Persistent=true) driving new script
+  scripts/mddb/embed-verify-gated-post.py — it gates the trailing-24h
+  measurement on OPS-3224 reaching done + 24h settle, so the verify
+  only fires when the window can honestly pass; while gated it
+  re-arms a transient daily (cap 14) as bootstrap until the declared
+  unit owns cadence (automatic handoff, no double cadence); stops
+  silently once the spec-gap card is done.
+icon: database-check
+status: ops-3224-queued-gated-job-installed-verify-awaits-pool-repair
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window_measured: "2026-12-25 10:00 -> 2026-12-26 ~01:05 +07 (~15h elapsed of required 24h) — FAIL banked on all three axes"
+
+method: |
+  python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+  "2026-12-25 10:00" --json (449 probes, 449 queue samples);
+  journalctl --user -u mddb-cms-wedge-watchdog.service restart lines;
+  systemctl --user show mddb-cms.service ExecMainStartTimestamp;
+  systemctl status user@1000.service (Active since 2026-12-25
+  19:19:48 +07 — the transient-timer killer); journalctl --user
+  mddb-embed-verify-24h* (stop/start 10:44:11-12 on 12-25, then
+  silence); embed-upstream-watch defer-tier probes; board-api
+  GET /card/embed-pool-overflow-tier-redundancy-repair + POST /action
+  do=queue; scripts/render-jobs.py --host idc03 --ids
+  mddb-embed-verify-gated; scp units -> idc03 ~/.config/systemd/user/
+  + daemon-reload + enable --now.
+
+results:
+  armed_window_verdict:
+    command: "verify-add-bar --since 2026-12-25 10:00"
+    probes: "449 total, 10 fail; ok p50=0.7 p95=3.9 max=9.6; all-probe p95=5.5s"
+    queue: "n=449 p50=4 p95=104 max=200 violations(>=100)=26"
+    watchdog_restarts: 1
+    detail: "restart 19:54:56 ('restart mddb-cms.service: restart ok') — inside window; queue bursts 20:08->21:04 (peak 200, post-restart catch-up) and 23:45->23:47 (104)"
+    verdict: "FAIL — all three axes; window was foregone-FAIL before the timer even died"
+  transient_timer_autopsy:
+    armed: "recheck-11 systemd-run --on-calendar=2026-12-26 10:00 --collect, confirmed armed 12-25 10:44:12"
+    died: "user@1000.service restarted 2026-12-25 19:19:48 +07 (5h39m uptime at check); transient units under /run/user/1000/systemd/transient/ are not persistent — timer gone from list-timers, no unit file, no fire"
+    collateral: "mddb-cms.service (user unit) bounced with the manager — ExecMainStart 19:54:56; watchdog counted it as restart #2 of 12-25 (restarts_today=2: 04:16 + 19:54)"
+  writegate_item3_reconfirmed:
+    endpoint: "http://100.102.134.91:11027/v1/health"
+    writeAdmission: "{inflight:1, limit:16, refused:5} — live on the writegate image; refused counter reset by the 19:54 restart"
+    status: "done — backpressure/429 path proven across two restart cycles now"
+  embed_pool_state_0105:
+    defer_tier: "2/5 able (100.123.163.11:11434 up ~120-190ms; 100.72.146.39:11434 up 0.5-5.5s; 127.0.0.1:11447 DOWN 503; 127.0.0.1:11446 DOWN timeout; 100.102.134.91:11440 DOWN 503) — overflow-tier-thin persists, exactly OPS-3224's spec"
+    primary: "1 primary upstream checked, 0 findings — primary healthy; the thinness is redundancy/capacity"
+    queue_now: "depth=0 at 00:59, watchdog last_status=ok, consec_fail=0 — quiet right now, bursts recur ~hourly when pool thin"
+  ops_3224_dispatch:
+    before: "column=backlog, action.status=idle, 'put on hold' comm 12-24 16:11, queued_at stale — Tony's 11:15 answer never executed ('answer recorded but no active action')"
+    action: "POST /action do=queue from=devin -> 'queued — kanban-dispatch will claim it' (verified:true)"
+    state_after: "action.status=queued — in the dispatch queue; kanban-dispatch drains every ~2min on idc03"
+
+window_decision: |
+  Re-arming another bare transient timer would repeat the loop that
+  already burned ~11 dispatches AND just demonstrated its fragility
+  (silent death on user-manager restart). Instead: declared persistent
+  job mddb-embed-verify-gated in ssot.jobs.yml (daily 10:00 +07,
+  Persistent=true — catches up after downtime, survives manager
+  restarts, declared-or-dead compliant), rendered via
+  scripts/render-jobs.py --host idc03 --ids mddb-embed-verify-gated,
+  installed on idc03 ~/.config/systemd/user/ + enable --now (NEXT
+  2026-12-26 10:03:09 +07 verified in list-timers). New script
+  scripts/mddb/embed-verify-gated-post.py gates on
+  embed-pool-overflow-tier-redundancy-repair column=done AND
+  card.updated >=24h old (settle — the trailing-24h window must sit
+  fully post-repair), then delegates to verify-add-bar-post.py
+  unchanged. While gated it re-arms a date-suffixed transient daily
+  (arm cap 14 -> then measures anyway); once the persistent unit is
+  active it never re-arms a transient (verified live: 'cadence handed
+  off'). Fetch failure = fail-open to measure; target card done =
+  silent exit (no daily comment spam after close).
+
+bootstrap_transient: |
+  systemd-run --user --on-calendar="2026-12-26 10:00:00"
+  --unit=mddb-embed-verify-24h --collect
+  /usr/bin/python3 /home/tony/.local/bin/embed-verify-gated-post.py
+  armed as bridge (script copy md5 dacc6605e10a0e7d15f8a6225c8bd665
+  == repo). At 10:00 it gate-checks; with the persistent unit active
+  it will NOT re-arm — the transient chain ends itself. The persistent
+  unit's ExecStart uses the exec-checkout repo path
+  (%h/CascadeProjects/chaba/scripts/mddb/embed-verify-gated-post.py),
+  which repo-sync delivers post-merge — first persistent fire 10:03
+  today is ~9h out, far beyond merge+15min-sync; worst case is one
+  failed oneshot that self-corrects tomorrow.
+
+verify_item_status: >
+  not-yet-provable — the bar has never had a clean 24h window because
+  the queue axis tracks embed-pool capacity (OPS-3224), which was on
+  hold until this dispatch queued it per Tony's explicit answer. The
+  verify mechanism is now durable + correctly sequenced: daily gated
+  measurement fires only after pool repair lands + settles, posts the
+  verdict, and re-queues the card. Item (3) stays done
+  (writeAdmission live). Honest spec_coverage: item (3) done, verify
+  item partial — mechanism delivered, measurement pending the
+  OPS-3224 gate by design.
+
+risks:
+  - "OPS-3224 dispatch may itself stall (fleet caps/rate limits all week) — the gate holds verify until it lands; arm cap 14 (~2 weeks) then measures anyway so a stalled repair surfaces as FAIL verdicts, not silence"
+  - "pool repair may close done via 'SSOT corrected with capacity decision' while bursts persist — gate opens, measurement FAILs honestly, card re-queues and the next dispatch sees reality"
+  - "another user@1000 restart would kill today's transient bootstrap but NOT the persistent unit (declared units reload on manager start) — the durable path is now the persistent one"
+  - "persistent unit first fire 10:03 today precedes exec-checkout script delivery only if merge+sync stall >9h — improbable; one failed oneshot self-corrects"
+  - "idc03 reboot orphans nothing now — Persistent=true catches up the daily check"
+
+related:
+  - docs/ssot/jobs/mddb/2026-12-25-mddb-embed-verify-window-recheck-11.yml (prior recheck — armed the now-dead transient timer + raised the OPS-3224 request Tony answered)
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h-auto-remeasure.yml (original transient-timer mechanism)
+  - docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml (item 3 writegate decision)
+  - docs/ssot/jobs/mddb/2026-12-20-writegate-deploy-executed.yml (writegate deploy)
+  - docs/ssot/infrastructure/ssot.jobs.yml#mddb-embed-verify-gated (declaration)
