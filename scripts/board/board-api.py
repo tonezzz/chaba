@@ -2634,6 +2634,37 @@ def _parse_archive_timestamp(raw: str) -> datetime:
     return parsed
 
 
+_DONE_TRANSITION_RE = re.compile(
+    r"->\s*done\b|closed by\b|->\s*archive\b")
+
+
+def _done_since(card: dict) -> datetime:
+    """When the card last entered done — the timestamp of the newest
+    terminal-transition comm ('-> done', 'closed by', '-> archive'),
+    falling back to updated/created.
+
+    `updated` is stamped on EVERY card write including producer comms
+    (job-health summaries, duplicate-detector notes), which kept all
+    ~1k done cards artificially <7d old and starved archive-done.py of
+    candidates (found 2026-12-25: 0 done cards older than 7d)."""
+    latest = None
+    for m in card.get("comms") or []:
+        if not isinstance(m, dict):
+            continue
+        if not _DONE_TRANSITION_RE.search(str(m.get("text") or "")):
+            continue
+        try:
+            at = _parse_archive_timestamp(str(m.get("at") or ""))
+        except ValueError:
+            continue
+        if latest is None or at > latest:
+            latest = at
+    if latest is not None:
+        return latest
+    return _parse_archive_timestamp(
+        str(card.get("updated") or card.get("created") or ""))
+
+
 def do_archive(card: dict, frm: str, cap: bool = False,
                min_days: float | None = None) -> str:
     """Eligibility gate for /action do=archive — the file move itself is
@@ -2661,15 +2692,13 @@ def do_archive(card: dict, frm: str, cap: bool = False,
     if cap and any(not r.get("answer") for r in (card.get("requests") or [])
                    if isinstance(r, dict)):
         raise ValueError("cap archive skips cards with unanswered requests")
-    upd = str(card.get("updated") or "").strip()
-    if not upd:
-        upd = str(card.get("created") or "").strip()
-    dt = _parse_archive_timestamp(upd)
-    age = (datetime.now() - dt).total_seconds() / 86400.0
+    done_dt = _done_since(card)
+    age = (datetime.now() - done_dt).total_seconds() / 86400.0
     floor = ARCHIVE_MIN_DAYS if min_days is None else float(min_days)
     if age < floor:
         raise ValueError(
-            f"too fresh: updated {upd} ({age:.1f}d < {floor}d)")
+            f"too fresh: in done since {done_dt:%Y-%m-%d %H:%M} "
+            f"({age:.1f}d < {floor}d)")
     comms_add(card, frm, f"archived ({int(age)}d in done, "
                          f"{'verified' if verified else 'board over card cap'})")
     return f"archived ({int(age)}d in done)"

@@ -34,6 +34,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
@@ -53,6 +54,29 @@ CARD_DIR = Path(os.environ.get(
 API = os.environ.get("BOARD_API", "http://127.0.0.1:8787")
 TZ = dt.timezone(dt.timedelta(hours=7))  # board-api now() stamp
 AUTO_CARD_PREFIXES = ("timer-alert-", "job-auto-", "cms-auto-")
+
+# Terminal-transition comms — mirrors board-api _DONE_TRANSITION_RE.
+_DONE_TRANSITION_RE = re.compile(
+    r"->\s*done\b|closed by\b|->\s*archive\b")
+
+
+def _last_done_transition(card: dict):
+    """Timestamp of the newest '-> done'/'closed by'/'-> archive' comm,
+    else None. `updated` is stamped on every write incl. producer comms,
+    which kept all done cards artificially fresh and starved this sweep
+    (0 candidates on 2026-12-25 despite 1249 cards) — age must key on
+    when the card actually entered done, matching board-api
+    _done_since."""
+    latest = None
+    for m in card.get("comms") or []:
+        if not isinstance(m, dict):
+            continue
+        if not _DONE_TRANSITION_RE.search(str(m.get("text") or "")):
+            continue
+        when, _ = _parse_updated({"updated": str(m.get("at") or "")})
+        if when is not None and (latest is None or when > latest):
+            latest = when
+    return latest
 
 
 def _exempt(c: dict) -> bool:
@@ -112,6 +136,9 @@ def _scan_all(days: float, cap_days: float | None = None,
         if when is None:
             bad_dates += 1
             continue
+        done_when = _last_done_transition(c)
+        if done_when is not None:
+            when = done_when
         age_days = (now - when).total_seconds() / 86400.0
         if age_days < min_floor:
             continue
