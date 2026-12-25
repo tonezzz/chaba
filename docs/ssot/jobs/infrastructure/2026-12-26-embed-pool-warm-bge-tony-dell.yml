@@ -1,0 +1,105 @@
+id: jobs/infrastructure/2026-12-26-embed-pool-warm-bge-tony-dell
+title: bge-m3 warm-pin job for tony-dell embed-pool defer leg
+card: pin-bge-m3-resident-on-tony-dell-for-the-a3cddf
+ref: OPS-3402 (follow-up OPS-3224 embed-pool-overflow-tier-redundancy-repair)
+date: 2026-12-26
+host: tony-omen (dispatch worktree), tony-dell (target — read-only verify + one-shot script run)
+session: devin-dispatch 20261226-025058-follow-up-from-embed-pool-over
+status: declared + rendered — unit install lands post-merge via jobs-units-converge auto-apply
+
+summary: >-
+  tony-dell is a declared embed-pool overflow upstream (idc03 ssh -L
+  tunnel http://127.0.0.1:11446 -> dell ollama :11434) but its leg was
+  warm-only: cold /api/embed measured 29.0s on 2026-12-26, over the
+  pool's 16s EMBED_POOL_TIMEOUT_S, and OLLAMA_KEEP_ALIVE=30m unloads
+  bge-m3 after 30min idle while defer legs only run during primary
+  stalls — the leg was cold exactly when needed. Dell now gets the
+  tony-omen precedent as a declared ssot.jobs.yml job:
+  embed-pool-warm-bge-tony-dell (every 10m) runs
+  scripts/ops/ollama-warm-bge.sh, a repo copy of omen's
+  ~/.local/bin/ollama-warm-bge.sh that POSTs /api/embed with
+  request-level keep_alive:-1 so ONLY bge-m3 stays pinned.
+
+why_request_level_pin: >-
+  Same constraint as omen (card tei-cuda-leg-vram-budget, 2026-12-08):
+  Ollama has no per-model keep_alive and env OLLAMA_KEEP_ALIVE=-1 would
+  pin every loaded model forever — under OLLAMA_MAX_LOADED_MODELS=2 on
+  dell that means bge-m3 + qwen2.5:7b-instruct chat must coexist and an
+  env -1 risks pinning chat/vision residents too. Verified live on
+  dell ollama 0.40.8: keep_alive:-1 moves /api/ps expires_at to
+  ~year 2319 (indefinite); a subsequent default request slides expiry
+  back to now+30m (env), which is why the 10m re-arm (< 30m) is
+  required, not optional.
+
+no_execstartpost: >-
+  Omen's setup also hooks ExecStartPost via a user drop-in on
+  ollama.service. Dell's ollama is a SYSTEM unit
+  (/etc/systemd/system/ollama.service, User=ollama) — unreachable from
+  tony user units, and a root-owned drop-in would need a new managed
+  surface. The rendered timer's OnBootSec=1min + 10m re-arm bounds the
+  post-restart cold window; deemed sufficient for a defer leg.
+
+changes:
+  - scripts/ops/ollama-warm-bge.sh — repo copy of the omen warmer;
+    OLLAMA_WARM_API / OLLAMA_WARM_MODEL env overrides; embed model name
+    sent without :latest tag (matches omen behaviour on 0.40.x).
+  - docs/ssot/infrastructure/ssot.jobs.yml — job embed-pool-warm-bge-tony-dell
+    (host tony_dell, dispatch systemd, every 10m, timeout 3m,
+    condition_path on the script, emit_run true).
+  - systemd/generated/tony_dell/embed-pool-warm-bge-tony-dell.{service,timer}
+    — rendered manifests (OnBootSec=1min, OnUnitActiveSec=10min,
+    Persistent=true, TimeoutStartSec=180, ExecStopPost job-emit).
+  - docs/ssot/generated/jobs.tony_dell.yml — catalog regenerated
+    (187 jobs).
+
+verification:
+  script_dry_run: >-
+    Piped scripts/ops/ollama-warm-bge.sh to `ssh tony-dell bash -s`
+    pre-merge: rc=0, journal shows "bge-m3:latest pinned
+    (keep_alive=-1) after 10s" (logger -> journal on dell).
+  keep_alive_semantics: >-
+    Live probes on dell :11434 — keep_alive:"10h" moved expires_at
+    06:53 -> 12:55; keep_alive:-1 moved it to 2319 (indefinite);
+    confirms per-request pin works on ollama 0.40.8 and only bge-m3 is
+    affected (qwen2.5:7b expiry untouched at +30m env).
+  warm_latency: >-
+    Warm /api/embed on dell loopback measured 1.7-10.9s across probes
+    (CPU host, bge-m3 mostly in RAM — size_vram ~92MB of 1.29GB) —
+    under the 16s pool timeout; cold load remains ~29s which is the
+    gap this job closes.
+  render_gates: >-
+    render-jobs.py --check: OK 581 jobs, 8 hosts;
+    jobs-render-drift.py --repo-only: 7 ok, 0 warn, 0 fail.
+  pending_install: >-
+    Units install post-merge: jobs-units-converge.yml consumes the
+    COMMITTED manifests in the dell exec checkout
+    (~/CascadeProjects/chaba) — the dispatch branch cannot install
+    before merge. converge-check auto-apply (COPY ungated + ACTIVATE
+    jobs_units_apply=true) lands and enables the timer on its next
+    pass after chaba-repo-sync pulls master; manual equivalent:
+    scripts/ansible-run.sh playbooks/jobs-units-converge.yml
+    --limit tony_dell -e jobs_units_apply=true from the tony-dell
+    controller.
+  post_install_verify: >-
+    bge-m3 resident in /api/ps >1h; embed through idc03 :11446 <16s;
+    embed-upstream-watch defer probe for 127.0.0.1:11446 consistently
+    up (watch runs every 15min on idc03).
+
+rollback: >-
+  git-revert the ssot.jobs.yml entry + manifests, re-run
+  render-jobs.py --host tony_dell, re-converge; or on dell:
+  `systemctl --user disable --now embed-pool-warm-bge-tony-dell.timer`
+  and remove the two unit files + script. The pin itself expires on
+  its own (keep_alive slides to +30m on the next default request).
+
+lessons:
+  - 'keep_alive:-1 IS honored on ollama 0.40.8 (/api/ps expires_at ->
+    year 2319); an unchanged expires_at after a -1 probe means a later
+    default request already slid it back — that is the documented
+    re-pin cadence, not a failure.'
+  - 'dell ollama is a SYSTEM unit (User=ollama) — omen''s
+    ExecStartPost-via-user-drop-in pattern does not port; OnBootSec +
+    periodic re-arm is the equivalent.'
+  - 'embed-pool-capacity producers probe /api/embed every 2min WITHOUT
+    keep_alive — they are what slides the pin expiry; timer interval
+    must stay below OLLAMA_KEEP_ALIVE env (10m < 30m on dell).'
