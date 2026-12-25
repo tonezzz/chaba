@@ -1,7 +1,7 @@
 id: tfex-options-chain-collect
 title: TFEX SET50 options chain collector — daily snapshot + per-series history (extends fetch_tfex_s50.py)
-column: backlog
-updated: 2026-12-25 21:10
+column: doing
+updated: 2026-12-25 21:22
 brief: 'Follow-up to OPS-3357 (feasibility probe, done): the TFEX public API serves the full SET50 options chain
   + per-series OHLCV free. Build the daily collector so vol-premium/VRP evals accumulate real history — every day
   not collected is a day the ~2y rolling retention window loses forever.'
@@ -103,11 +103,18 @@ comms:
 - at: 2026-12-25 21:10
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 21:22
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798202466
   target_host: tony-dell
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-25 21:22
