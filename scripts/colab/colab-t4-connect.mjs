@@ -33,15 +33,18 @@
 //                     marker ada-nest/queue/auto-queue.enabled (create or
 //                     delete that file to toggle — no redeploy needed)
 //   COLAB_GPU_TYPE    '' (default) = leave the notebook's configured
-//                     runtime type untouched (today: T4). 'L4' (etc.)
-//                     makes the script open Runtime → Change runtime
-//                     type and pick that accelerator BEFORE connecting,
-//                     once per process. UNTESTED live (added
-//                     2026-12-12 for the tela/L4 spike) — every step is
-//                     logged as a 'gpu-type' state event; a miss falls
-//                     back to whatever type the UI already had, and the
-//                     pack needs.gpu_gb floor + cell-1 GPU check still
-//                     gate what actually runs.
+//                     runtime type untouched (today: T4). 'L4', 'A100',
+//                     'G4', 'H100', 'CPU', 'TPU-V6E1', 'TPU-V5E1' make
+//                     the script open Runtime → Change runtime type and
+//                     pick that accelerator BEFORE connecting, once per
+//                     process. Radio DOM verified 2026-12-25; every step
+//                     is logged as a 'gpu-type' state event; a miss
+//                     falls back to whatever type the UI already had,
+//                     and the pack needs.gpu_gb floor + cell-1 GPU
+//                     check still gate what actually runs.
+//   COLAB_HIGH_RAM    '1'/'true' also flips the dialog's High-RAM
+//                     md-switch before saving (A100 40->80GB SKU,
+//                     T4/L4 bigger system RAM — see ssot.colab-quota).
 //   NEST_REMOTE       default gdrive:ada-nest (rclone remote:subdir)
 //   AUTOQUEUE_ACK_S   default 90   (wait for the watcher ack)
 //
@@ -457,15 +460,30 @@ async function maybeAutoQueue() {
   }
 }
 
-// --- runtime-type selection (COLAB_GPU_TYPE) ------------------------------
-// Best-effort UI automation for Runtime → Change runtime type → pick the
-// requested accelerator, run once before the connect loop. Every branch
-// logs a 'gpu-type' event; ANY failure leaves the notebook's existing
-// runtime type in place — never blocks the connect path. UNTESTED live:
-// Colab's dialog DOM drifts; verify on the first supervised L4 boot.
+// --- runtime-type selection (COLAB_GPU_TYPE / COLAB_HIGH_RAM) -------------
+// Runtime → Change runtime type → the dialog is shadow DOM:
+// colab-runtime-attributes-selector hosts mwc-radio[name=accelerator]
+// (values "GPU,T4"/"GPU,L4"/"GPU,A100"/"GPU,G4"/"GPU,H100"/"TPU,V6E1"/
+// "TPU,V5E1"/"CPU") plus an md-switch for High-RAM. Playwright CSS
+// pierces open shadow roots, so plain descendant selectors reach them.
+// Verified against the live dialog DOM 2026-12-25. Runs once before the
+// connect loop; every branch logs a 'gpu-type' event and ANY failure
+// leaves the existing runtime type untouched — never blocks connect.
+const RUNTIME_TYPE_VALUES = {
+  // CPU's radio carries value="" (verified live 2026-12-25) — the empty
+  // string IS the selector, not a missing attribute.
+  CPU: '', T4: 'GPU,T4', L4: 'GPU,L4', A100: 'GPU,A100',
+  G4: 'GPU,G4', H100: 'GPU,H100',
+  'TPU-V6E1': 'TPU,V6E1', 'TPU-V5E1': 'TPU,V5E1',
+  V6E1: 'TPU,V6E1', V5E1: 'TPU,V5E1',
+};
+const WANT_HIGH_RAM = /^(1|true|yes)$/i.test(process.env.COLAB_HIGH_RAM || '');
+
 async function maybeSetRuntimeType(page) {
   if (!GPU_TYPE) return;
   const step = (s, extra = {}) => log('gpu-type', { want: GPU_TYPE, step: s, ...extra });
+  const value = RUNTIME_TYPE_VALUES[GPU_TYPE.trim().toUpperCase().replace(/[\s_]+/g, '-')];
+  if (value === undefined) { step('bad-gpu-type'); return; }
   try {
     const k = await pageState(page);
     if (/connected|idle|busy/.test(k.kernel)) {
@@ -488,43 +506,73 @@ async function maybeSetRuntimeType(page) {
     }
     await item.click({ timeout: 5000 });
     await sleep(3000);
-    step('dialog-open');
 
-    // The accelerator control is a dropdown inside the dialog. Try the
-    // labelled trigger first, then any combobox/select in the dialog.
-    const dlg = page.locator(
-      'md-dialog[open], colab-dialog, [role="dialog"]').last();
-    const triggers = [
-      dlg.getByText(/Hardware accelerator|ตัวเร่ง|Accelerator/i).first(),
-      dlg.locator('[role="combobox"], md-select, colab-select, select').first(),
-    ];
-    let opened = false;
-    for (const t of triggers) {
-      try {
-        if (await t.count() && await t.isVisible()) {
-          await t.click({ timeout: 4000 });
-          opened = true;
-          break;
-        }
-      } catch (_) { /* next trigger */ }
-    }
-    if (!opened) { step('no-accelerator-control'); await page.keyboard.press('Escape'); return; }
-    await sleep(1500);
-
-    // Pick the option whose label names the requested GPU (L4, A100, …).
-    const want = new RegExp(`\\b${GPU_TYPE}\\b`, 'i');
-    const opt = page.locator(
-      '.goog-menuitem:visible, [role="option"]:visible, [role="menuitem"]:visible, li:visible',
-      { hasText: want }).first();
-    if (!(await opt.count())) {
-      step('option-not-found');
+    // Accelerator radios — log what's actually offered (entitlement map)
+    // before picking, so a disabled/absent shape is diagnosable.
+    const radios = page.locator('mwc-radio[name="accelerator"]');
+    const nRadios = await radios.count();
+    if (!nRadios) {
       await page.keyboard.press('Escape');
+      step('no-accelerator-radios');
       return;
     }
-    await opt.click({ timeout: 5000 });
-    await sleep(1200);
-    step('option-picked');
+    const offered = await radios.evaluateAll(els => els.map(e => ({
+      value: e.getAttribute('value'),
+      checked: !!(e.checked || e.hasAttribute('checked')),
+      disabled: !!(e.disabled || e.hasAttribute('disabled') ||
+                    e.getAttribute('aria-disabled') === 'true'),
+    })));
+    step('dialog-open', { offered: offered.map(o => o.value) });
 
+    const want = offered.find(o => o.value === value);
+    if (!want) {
+      await page.keyboard.press('Escape');
+      step('shape-not-offered', { offered: offered.map(o => o.value) });
+      return;
+    }
+    if (want.disabled) {
+      await page.keyboard.press('Escape');
+      step('shape-disabled', { offered: offered.map(o => o.value) });
+      return;
+    }
+    if (!want.checked) {
+      await page.locator(
+        `mwc-radio[name="accelerator"][value="${value}"]`).first()
+        .click({ timeout: 5000 });
+      await sleep(800);
+    }
+    step('shape-picked', { value, high_ram: WANT_HIGH_RAM || null });
+
+    // High-RAM md-switch — only touched when COLAB_HIGH_RAM is set; we
+    // never force it OFF (a std shape on a high-ram default is fine).
+    // The toggleable element is the shadow <input role="switch"> —
+    // clicking the md-switch host does not flip state (verified live).
+    if (WANT_HIGH_RAM) {
+      const sw = page.locator(
+        'colab-runtime-attributes-selector md-switch').first();
+      if (await sw.count()) {
+        const on = await sw.evaluate(e =>
+          !!(e.selected || e.checked ||
+             e.shadowRoot?.querySelector('input')?.checked));
+        if (!on) {
+          const inner = page.locator(
+            'colab-runtime-attributes-selector md-switch input[role="switch"]').first();
+          if (await inner.count()) {
+            await inner.click({ timeout: 4000 }).catch(() => {});
+          } else {
+            await sw.click({ timeout: 4000 }).catch(() => {});
+          }
+          await sleep(500);
+          step('high-ram-toggled');
+        } else {
+          step('high-ram-already-on');
+        }
+      } else {
+        step('no-high-ram-switch');
+      }
+    }
+
+    const dlg = page.locator('md-dialog[open], [role="dialog"]').last();
     const save = dlg.getByText(/บันทึก|Save|Confirm/i).first();
     if (await save.count()) {
       await save.click({ timeout: 5000 });
