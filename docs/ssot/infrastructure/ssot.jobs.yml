@@ -5201,6 +5201,25 @@ jobs:
     day, after overnight render-memory cycles. Install via render-jobs
     --host tony_dell --ids memory-access-probe --install after merge +
     repo-sync on tony-dell.'
+- id: memory-recall-miss-miner
+  name: Recall golden-set miss miner (persistent misses -> watch card)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 10:45:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba/recall-miss-miner.py'
+  exec: >-
+    /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/recall-miss-miner.py
+  note: 'MEM-3347. Reads ablation-latest.json (memory-recall-ablation,
+    Sun 10:30 on tony_dell), tracks union-misses across runs in
+    ~/.local/share/chaba/recall/miss-history.jsonl, classifies
+    stale-case/ranking-gap/corpus-gap, posts ONE board-api comment on
+    card memory-golden-miss-watch only when the persistent-miss
+    signature changes. Daily miss-report-<date>.md lands in the state
+    dir. Runs 10:45 after the 10m-timeout ablation completes.'
 - id: recall-ledger-aggregate
   name: Fleet recall-ledger aggregation (fetch per-host ledgers -> fleet metrics)
   host: tony_dell

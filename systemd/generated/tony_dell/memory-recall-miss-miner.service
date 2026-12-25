@@ -1,0 +1,10 @@
+[Unit]
+Description=Recall golden-set miss miner (persistent misses -> watch card) (job:memory-recall-miss-miner, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/chaba/recall-miss-miner.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/recall-miss-miner.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job memory-recall-miss-miner --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
