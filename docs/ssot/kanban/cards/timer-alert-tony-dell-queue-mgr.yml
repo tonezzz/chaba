@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-queue-mgr
 title: Timer queue-mgr on tony-dell unarmed — no next elapse
-column: backlog
-updated: 2026-12-25 08:52
+column: done
+updated: 2026-12-25 19:48
 priority: high
 auto_done_when:
 - job_green:queue-mgr@tony_dell
@@ -11,8 +11,8 @@ tags:
 - auto
 - by:timer-sentinel
 note: '`queue-mgr.timer` on `tony-dell` is enabled+active but has NO next elapse on either clock (active-elapsed
-  / Trigger:n/a) — last trigger 12-25 04:11. Fix: `systemctl --user restart queue-mgr.timer` on the host
-  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-dell`.'
+  / Trigger:n/a) — last trigger 12-25 04:11. Fix: `systemctl --user restart queue-mgr.timer` on the host (jobs-units-converge
+  re-arms these on its next apply). See CMS `timer-timeline-tony-dell`.'
 ref: OPS-3274
 comms:
 - at: 2026-12-25 04:23
@@ -20,20 +20,20 @@ comms:
   text: card captured via board-api
 - at: 2026-12-25 04:23
   from: chaba
-  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-takeout-nest-pack-worker'' (backlog/idle
-    shares elapse, unarmed)'
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-takeout-nest-pack-worker'' (backlog/idle shares
+    elapse, unarmed)'
 - at: 2026-12-25 04:23
   from: chaba
-  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-kk-mac-model-status'' (backlog/idle
-    shares elapse, unarmed)'
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-kk-mac-model-status'' (backlog/idle shares
+    elapse, unarmed)'
 - at: 2026-12-25 04:23
   from: chaba
-  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-ops-percussion'' (backlog/done
-    shares elapse, unarmed)'
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-ops-percussion'' (backlog/done shares elapse,
+    unarmed)'
 - at: 2026-12-25 04:23
   from: chaba
-  text: 'possible duplicate/overlap: live card ''timer-alert-tony-omen-update-cam-frame'' (backlog/done
-    shares elapse, unarmed)'
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-omen-update-cam-frame'' (backlog/done shares elapse,
+    unarmed)'
 - at: 2026-12-25 04:32
   from: devin
   text: '[auto-resolved] last run result=success at 12-25 04:26 — closing (timer-sentinel KNB-0577)'
@@ -54,17 +54,21 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-25 08:52
   from: devin
-  text: '[still suspicious] `queue-mgr.timer` on `tony-dell` is enabled+active but has NO next elapse
-    on either clock (active-elapsed / Trigger:n/a) — last trigger 12-25 08:41. Fix: `systemctl --user
-    restart queue-mgr.timer` on the host (jobs-units-converge re-arms these on its next apply). See CMS
-    `timer-timeline-tony-dell`.'
+  text: '[still suspicious] `queue-mgr.timer` on `tony-dell` is enabled+active but has NO next elapse on either
+    clock (active-elapsed / Trigger:n/a) — last trigger 12-25 08:41. Fix: `systemctl --user restart queue-mgr.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-dell`.'
 - at: 2026-12-25 13:21
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-25 19:48
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-25 19:39 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-25 19:48
+  from: tony
+  text: closed by tony
 action:
   status: done
-spec: 'Goal: Re-arm the stalled queue-mgr timer on tony-dell to restore its next elapse time. Host: tony-dell.
-  Repo: chaba. Constraints: Execute the fix via systemctl --user restart queue-mgr.timer as referenced
-  in the card notes, allowing jobs-units-converge to re-arm on its next apply. Testable done-condition:
-  systemctl --user show queue-mgr.timer --property=NextElapseUSecActive returns a valid non-zero future
-  timestamp and the timer shows an active next trigger.'
+spec: 'Goal: Re-arm the stalled queue-mgr timer on tony-dell to restore its next elapse time. Host: tony-dell. Repo:
+  chaba. Constraints: Execute the fix via systemctl --user restart queue-mgr.timer as referenced in the card notes,
+  allowing jobs-units-converge to re-arm on its next apply. Testable done-condition: systemctl --user show queue-mgr.timer
+  --property=NextElapseUSecActive returns a valid non-zero future timestamp and the timer shows an active next trigger.'
