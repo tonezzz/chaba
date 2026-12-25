@@ -1,7 +1,7 @@
 id: conformance-gated-apply-card-id-missing-1d21da
 title: 'conformance: gated-apply/card_id missing on crd-host-wallpaper + litellm-idc02-migration playbooks'
-column: backlog
-updated: 2026-12-26 03:12
+column: doing
+updated: 2026-12-26 03:33
 tags:
 - conformance
 - ansible
@@ -29,13 +29,13 @@ spec: 'Conformance sweep 2026-12-24 (card conformance-sweep-20261223) found two 
   clean; registry entries added.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798219883
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-25 00:30
     zero_commit: 2026-12-25 10:02
@@ -47,6 +47,7 @@ action:
   result: 'exit=1 evin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
     | devin-task-20261226-003102-conformance-sweep-2026-12-24-c.service: Consumed 3.393s CPU time over 3.962s wall
     clock time, 304.4M memory peak.'
+  runner: tony-omen
 comms:
 - at: 2026-12-24 19:24
   from: chaba
@@ -800,10 +801,17 @@ comms:
 - at: 2026-12-26 03:12
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-26 03:33
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-26 03:33
+  from: tony-omen
+  text: claimed
 note: Filed from conformance-frontier verdicts ansible-playbooks-crd-host-wallpaper-yml.json + ansible-playbooks-litellm-idc02-migration-yml.json
   (verdict=drift).
 ref: KNB-3231
 spec_verified: '2026-12-24'
 ansible: 'na: card edits playbook YAML governance gates; no host ansible run required'
 claim:
-  since: 2026-12-26 00:29
+  since: 2026-12-26 03:33
