@@ -1,7 +1,7 @@
 id: aihub-bridge-hardening
 title: AI Hub bridge hardening — queue TTL, auth token, poll latency, tab_match adoption
 column: doing
-updated: 2026-12-26 04:17
+updated: 2026-12-26 04:23
 brief: 'Follow-ups from the 2026-12-25 SETtrade tab-spam incident. The command channel works but has gaps: (1) commands.json
   grows unboundedly if the extension is dead — add TTL/eviction in page-dump-bridge.mjs; (2) no auth — any local
   process can enqueue eval_js into allowlisted pages, add a shared token in config.json; (3) extension polls commands
@@ -324,6 +324,12 @@ comms:
     fires every 2h per host; each host''s runner-drift-r; The merge test gate is a FIXED subset (dispatch_repos.py
     REPO_TESTS[''chaba'']) — ; `condition_path` + render-jobs --install on the job host is the clean pre-merge ;
     "Fleet-pass recovery changes audit coverage silently: once to'
+- at: 2026-12-26 04:23
+  from: devin
+  text: 'done (code): queue TTL+cap+token-evict sweeper, auth_token gate on all endpoints but /health (open-mode
+    compat), 30s alarm + tab-load wake, tab_match adopted by sweep/settrade/aihub-cmd/capture_aihub_dump. Verified
+    live under node v22 (401/200 matrix, evictions, _seen_at) + 15 pytest. Deploy needs: merge -> repo-sync -> aihub-bridge.yml
+    (preserves/generates auth_token) -> ext reload 0.4.9 -> one-time sidepanel token entry. Outcome: dispatch-outcome-20261226-041712-goal-harden-the-ai-hub-bridge-.'
 action:
   type: dispatch
   status: running
