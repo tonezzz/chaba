@@ -1,0 +1,51 @@
+id: kk-mac-desktop-gdrive-backup
+title: Retire kk-external-backup & deploy daily kk-mac Desktop -> Google Drive backup
+column: doing
+updated: 2026-12-25 12:13
+priority: high
+tags:
+- backup
+- gdrive
+- kk-mac
+- tony-macbook
+- ansible
+spec: 1. Retire legacy kk-external-backup.{timer,service} + script on tony-macbook (keep gdrive:KK-External-Backup/current
+  untouched). 2. Deploy kk-mac Desktop -> gdrive:KK-Mac-Backup/Desktop rclone copy --update job + wake-aware daily
+  trigger timer on tony-dell. 3. Start initial upload and verify.
+ref: OPS-3328
+comms:
+- at: 2026-12-25 12:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 12:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 12:13
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 12:13
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 12:13
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 12:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''disk-remediate-hf-v1-refs-aware-cache-prune'' (review/idle shares
+    aware)'
+- at: 2026-12-25 12:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-repos-conf-drift-ada-pi-legacy-827316'' (backlog/idle
+    shares legacy)'
+- at: 2026-12-25 12:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares untouched)'
+- at: 2026-12-25 12:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares drive, wake)'
+awaiting_action: true
