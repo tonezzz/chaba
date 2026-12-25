@@ -54,8 +54,9 @@ def build(snap, prev_values):
         L.append(f"{f} — {baht(d.get('value'))}"
                  f"{delta(d.get('value') or 0, pv.get('fund:' + f))}")
     for s in snap.get("securities") or []:
-        live_tag = "·live" if s.get("live_marks") else ""
-        L.append(f"{s.get('broker', 'Broker')} SET{live_tag} — "
+        mark_tag = ("·live" if s.get("live_marks")
+                    else "·sync" if s.get("mark_src") else "")
+        L.append(f"{s.get('broker', 'Broker')} SET{mark_tag} — "
                  f"{baht(s.get('value_thb'))}"
                  f"{delta(s.get('value_thb') or 0, pv.get('sec:' + str(s.get('acct'))))}")
     nc = snap.get("net_cash_thb")
