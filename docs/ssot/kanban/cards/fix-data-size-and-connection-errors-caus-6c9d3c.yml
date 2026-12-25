@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
-column: review
-updated: 2026-12-26 04:30
+column: backlog
+updated: 2026-12-26 06:56
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -283,6 +283,9 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: moved doing -> review — run reported done with no live claim — the verified gate
     owns the close decision'
+- at: 2026-12-26 06:56
+  from: tony
+  text: queued for processing
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -307,22 +310,18 @@ spec: 'Fix the tool failures within the ada-voice repository where tool calls an
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798203120
+  status: queued
+  queued_at: 1798242988
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: tony-omen
   repo: chaba
-  attempts: 1
-  task_id: 20261226-033535-fix-the-tool-failures-within-t
+  attempts: 0
   sweep:
     stale_running: 2026-12-26 03:52
-  verified: true
 claim:
   since: 2026-12-26 03:34
 auto_close:
   by: merge-sweep
   at: 2026-12-26 03:52
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261226-033535-fix-the-tool-failures-within-t.md
-awaiting_action: true
