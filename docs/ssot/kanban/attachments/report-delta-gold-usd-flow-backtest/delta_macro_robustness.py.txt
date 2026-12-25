@@ -1,0 +1,19 @@
+import importlib.util,sys,pandas as pd,json
+sys.path.insert(0,'/home/tony/CascadeProjects/chaba')
+spec=importlib.util.spec_from_file_location('bt','/tmp/delta_macro_backtest.py')
+bt=importlib.util.module_from_spec(spec); spec.loader.exec_module(bt)
+data=bt.load_all()
+for k in list(data): data[k]=data[k].loc[:bt.END]
+out={}
+for asset in ['DELTA','SET']:
+ df=bt.prep(asset,data)
+ rows=[]
+ for period,mask in [('2017-2021',df.index<'2022-01-01'),('2022-2026',df.index>='2022-01-01')]:
+  z=df.loc[mask]
+  for sig in ['usd_pressure','gold_rotation']:
+   for outcome in ['fwd5','fwd21']:
+    x=bt.cstats(z,sig,outcome)
+    if x: rows.append({'period':period,**x})
+ out[asset]=rows
+print(json.dumps(out,indent=2))
+open('/tmp/delta_macro_backtest_out/split_robustness.json','w').write(json.dumps(out,indent=2))

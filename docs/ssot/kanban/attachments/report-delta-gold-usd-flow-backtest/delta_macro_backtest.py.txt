@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Exploratory point-in-time backtest for the DELTA gold/USD rotation rumor.
+
+Data: Yahoo daily bars (10y) + chaba's monthly SET foreign-flow archive.
+Decision at close t earns t+1..t+h returns. Long-only trading tests use
+0.15% cost per position transition. Not a production model.
+"""
+import json, math, sys
+from pathlib import Path
+from datetime import datetime, timezone
+import urllib.request
+import numpy as np
+import pandas as pd
+
+OUTDIR=Path('/tmp/delta_macro_backtest_out'); OUTDIR.mkdir(exist_ok=True)
+END='2026-12-24'  # avoid using possibly incomplete current-day bar
+COST=0.0015
+UA={'User-Agent':'Mozilla/5.0'}
+
+def yahoo(sym, rng='10y'):
+    url=f'https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range={rng}&interval=1d&events=history'
+    req=urllib.request.Request(url,headers=UA)
+    with urllib.request.urlopen(req,timeout=20) as resp:
+        js=json.loads(resp.read().decode())['chart']
+    if js.get('error'): raise RuntimeError(js['error'])
+    res=js['result'][0]
+    ts=res.get('timestamp') or []
+    q=res['indicators']['quote'][0]
+    adj=(res['indicators'].get('adjclose') or [{}])[0].get('adjclose')
+    close=adj if adj and any(x is not None for x in adj) else q['close']
+    rows=[]
+    for t,c in zip(ts,close):
+        if c is not None:
+            rows.append((pd.Timestamp(datetime.fromtimestamp(t,timezone.utc).date()),float(c)))
+    s=pd.Series(dict(rows)).sort_index()
+    s=s[~s.index.duplicated(keep='last')]
+    return s
+
+def load_all():
+    syms={'DELTA':'DELTA.BK','HANA':'HANA.BK','KCE':'KCE.BK','AOT':'AOT.BK','KBANK':'KBANK.BK','SET':'^SET.BK',
+          'USDTHB':'THB=X','DXY':'DX-Y.NYB','GOLD':'GC=F','US10Y':'^TNX'}
+    out={}
+    for k,s in syms.items():
+        if k=='SET':
+            continue
+        out[k]=yahoo(s)
+        print(k,len(out[k]),out[k].index[0].date(),out[k].index[-1].date(),out[k].iloc[-1])
+    # Yahoo's ^SET.BK daily history is unreliable in this environment; use the
+    # experiment's curated SET index archive instead (currently through 2026-12-11).
+    setcsv=Path('experiments/gold-thb-usd-causality/data/set.csv')
+    z=pd.read_csv(setcsv,parse_dates=['date']).set_index('date')['close'].astype(float).sort_index()
+    # Append current-year SET rows from the siamchart year archive when present
+    # (/tmp/set-archive-year.zip); this removes the few-week stale tail without
+    # depending on Yahoo's unreliable ^SET.BK daily history.
+    yp=Path('/tmp/set-archive-year.zip')
+    if yp.exists():
+        import zipfile,csv,io
+        rows=[]
+        with zipfile.ZipFile(yp) as zz:
+            for n in zz.namelist():
+                with zz.open(n) as fh:
+                    for row in csv.reader(io.TextIOWrapper(fh,encoding='utf-8')):
+                        if len(row)>=6 and row[0]=='SET':
+                            rows.append((pd.Timestamp(f"{row[1][:4]}-{row[1][4:6]}-{row[1][6:8]}"),float(row[5])))
+        if rows:
+            z2=pd.Series(dict(rows)).sort_index()
+            z=pd.concat([z,z2]).sort_index()
+            z=z[~z.index.duplicated(keep='last')]
+    out['SET']=z
+    print('SET',len(z),z.index[0].date(),z.index[-1].date(),z.iloc[-1],'localcsv+siamchart')
+    return out
+
+def prep(asset, data):
+    px=data[asset].copy()
+    idx=px.index
+    df=pd.DataFrame({'px':px},index=idx)
+    for k in ['SET','USDTHB','DXY','GOLD','US10Y']:
+        if k==asset: continue
+        # Point-in-time guard: US/global marks dated t are not known at the
+        # Thai close on t (they print later in the US day). Lag non-SET macro
+        # series one trading day before joining them onto Thai decision dates.
+        ser=data[k] if k=='SET' else data[k].shift(1)
+        df[k.lower()]=ser.reindex(idx,method='ffill')
+    # if asset is SET, still need set column for uniform names
+    if 'set' not in df: df['set']=data['SET'].reindex(idx,method='ffill')
+    for k in ['px','set','usdthb','dxy','gold','us10y']:
+        if k in df:
+            df[k+'_r5']=df[k].pct_change(5)
+            df[k+'_r21']=df[k].pct_change(21)
+            df[k+'_r63']=df[k].pct_change(63)
+    df['usd_pressure']=(df['usdthb_r21']>0)&(df['dxy_r21']>0)
+    df['gold_rotation']=(df['gold_r21']>0)&(df['set_r21']<0)
+    df['gold_outperform']=(df['gold_r21']-df['set_r21'])>0
+    df['risk_combo']=df['usd_pressure']|df['gold_rotation']
+    # forward returns, decision at close t
+    for h in [5,21,63]:
+        df[f'fwd{h}']=df['px'].shift(-h)/df['px']-1
+        df[f'set_fwd{h}']=df['set'].shift(-h)/df['set']-1
+        df[f'rel_fwd{h}']=df[f'fwd{h}']-df[f'set_fwd{h}']
+    return df.dropna(subset=['usdthb_r21','dxy_r21','gold_r21','set_r21','fwd21'])
+
+def cstats(df, sig, outcome):
+    x=df[[sig,outcome]].dropna()
+    a=x.loc[x[sig],outcome]; b=x.loc[~x[sig],outcome]
+    if len(a)<5 or len(b)<5: return None
+    diff=a.mean()-b.mean()
+    se=math.sqrt(a.var()/len(a)+b.var()/len(b)) if len(a)>1 and len(b)>1 else np.nan
+    return {'signal':sig,'outcome':outcome,'n_true':len(a),'n_false':len(b),
+            'mean_true':float(a.mean()),'mean_false':float(b.mean()),
+            'median_true':float(a.median()),'median_false':float(b.median()),
+            'hit_true':float((a>0).mean()),'hit_false':float((b>0).mean()),
+            'diff':float(diff),'t_approx':float(diff/se) if se and se>0 else None}
+
+def metrics(pos, rets, cost=COST):
+    pos=pos.astype(float).fillna(0.0)
+    # position after close t earns return t+1; input rets indexed at day t as close_t/close_t-1
+    held=pos.shift(1).fillna(0.0)
+    trans=held.diff().fillna(held).ne(0).astype(float)
+    day=held*rets - COST*trans
+    eq=(1+day.fillna(0)).cumprod()
+    yrs=max((eq.index[-1]-eq.index[0]).days/365.25,0.01)
+    tot=eq.iloc[-1]-1
+    cagr=(1+tot)**(1/yrs)-1 if tot>-1 else -1
+    sd=day.std()
+    sharpe=day.mean()/sd*np.sqrt(252) if sd and sd>0 else np.nan
+    dd=(eq/eq.cummax()-1).min()
+    return {'total_return':round(float(tot),3),'cagr':round(float(cagr),3),'sharpe':round(float(sharpe),2),
+            'maxdd':round(float(dd),3),'turnovers':int(trans.sum()),'exposure':round(float(held.mean()),2)},eq
+
+def backtests(df):
+    rets=df['px'].pct_change().fillna(0)
+    out={}
+    curves={}
+    positions={
+        'buy_hold':pd.Series(1.0,index=df.index),
+        'avoid_usd_pressure':(~df['usd_pressure']).astype(float),
+        'avoid_gold_rotation':(~df['gold_rotation']).astype(float),
+        'avoid_either_regime':(~df['risk_combo']).astype(float),
+        'diag_only_usd_pressure':df['usd_pressure'].astype(float),
+        'diag_only_gold_rotation':df['gold_rotation'].astype(float),
+    }
+    for name,pos in positions.items():
+        m,eq=metrics(pos,rets)
+        out[name]=m; curves[name]=eq
+    return out,curves
+
+def flow_eval(df, flowcsv):
+    f=pd.read_csv(flowcsv,parse_dates=['date'])
+    f['month']=f['date'].dt.to_period('M')
+    f['foreign_net_mb']=f['set_buy_mbath']-f['set_sell_mbath']
+    # month-end observed target prices
+    px=df['px'].resample('ME').last()
+    ret1=px.shift(-1)/px-1
+    rows=[]
+    for lag in [1,2]:
+        sig=f.set_index('month')['foreign_net_mb'].shift(lag-1)  # lag1 = previous month's net
+        # align: for month m, signal from m-lag
+        sig.index=sig.index+lag
+        z=pd.DataFrame({'ret_next_m':ret1})
+        z.index=z.index.to_period('M')
+        z['flow_net_mb']=sig.reindex(z.index)
+        z=z.dropna()
+        pos=z.loc[z.flow_net_mb>0,'ret_next_m']; neg=z.loc[z.flow_net_mb<=0,'ret_next_m']
+        if len(pos)>3 and len(neg)>3:
+            diff=pos.mean()-neg.mean(); se=math.sqrt(pos.var()/len(pos)+neg.var()/len(neg))
+            rows.append({'lag_months':lag,'n':len(z),'n_posflow':len(pos),'n_negflow':len(neg),
+                         'mean_nextm_after_posflow':float(pos.mean()),'mean_nextm_after_negflow':float(neg.mean()),
+                         'diff':float(diff),'t_approx':float(diff/se) if se else None,
+                         'corr_flow_nextret':float(z['flow_net_mb'].corr(z['ret_next_m']))})
+    return rows
+
+def fmtpct(x): return f'{x*100:.1f}%'
+
+def main():
+    data=load_all()
+    # trim to end date for completed data
+    for k in list(data): data[k]=data[k].loc[:END]
+    result={'end':END,'generated':datetime.now().isoformat(),'assets':{},'conditional':{},'backtests':{},'flow':{},'notes':[]}
+    md=[]
+    md.append(f'# DELTA macro-rotation exploratory backtest\n')
+    md.append(f'Data through {END}; Yahoo daily bars; decision at close, next-period returns; long-only cost {COST*100:.2f}% per transition.\n')
+    for asset in ['DELTA','HANA','KCE','AOT','KBANK','SET']:
+        df=prep(asset,data)
+        result['assets'][asset]={'rows':len(df),'start':str(df.index[0].date()),'end':str(df.index[-1].date())}
+        cond=[]
+        for sig in ['usd_pressure','gold_rotation','gold_outperform']:
+            for outcome in ['fwd5','fwd21','rel_fwd21']:
+                x=cstats(df,sig,outcome)
+                if x: cond.append(x)
+        result['conditional'][asset]=cond
+        bt,curves=backtests(df)
+        result['backtests'][asset]=bt
+        try:
+            result['flow'][asset]=flow_eval(df,'experiments/gold-thb-usd-causality/data/set-foreign-trade.csv')
+        except Exception as e:
+            result['flow'][asset]={'error':str(e)}
+    # concise markdown tables
+    md.append('## Conditional forward 21d returns\n')
+    md.append('|asset|regime|mean when true|mean when false|diff|t approx|n true|')
+    md.append('|---|---:|---:|---:|---:|---:|---:|')
+    for asset in ['DELTA','HANA','KCE','AOT','KBANK','SET']:
+        for x in result['conditional'][asset]:
+            if x['outcome']=='fwd21' and x['signal'] in ['usd_pressure','gold_rotation']:
+                md.append(f"|{asset}|{x['signal']}|{fmtpct(x['mean_true'])}|{fmtpct(x['mean_false'])}|{fmtpct(x['diff'])}|{x['t_approx']:.2f}|{x['n_true']}|")
+    md.append('\n## Trading backtests — key diagnostics\n')
+    md.append('|asset|strategy|total|CAGR|Sharpe|maxDD|turnovers|exposure|')
+    md.append('|---|---|---:|---:|---:|---:|---:|---:|')
+    for asset in ['DELTA','HANA','KCE','AOT','KBANK','SET']:
+        for name in ['buy_hold','avoid_usd_pressure','avoid_gold_rotation','avoid_either_regime','diag_only_usd_pressure','diag_only_gold_rotation']:
+            m=result['backtests'][asset][name]
+            md.append(f"|{asset}|{name}|{fmtpct(m['total_return'])}|{fmtpct(m['cagr'])}|{m['sharpe']:.2f}|{fmtpct(m['maxdd'])}|{m['turnovers']}|{m['exposure']:.0%}|")
+    md.append('\n## Foreign-flow monthly test\n')
+    md.append('|asset|lag|mean next month after positive flow|after negative flow|diff|t approx|corr|n|')
+    md.append('|---|---:|---:|---:|---:|---:|---:|---:|')
+    for asset in ['DELTA','HANA','KCE','AOT','KBANK','SET']:
+        rows=result['flow'].get(asset) or []
+        if isinstance(rows,list):
+            for x in rows:
+                md.append(f"|{asset}|{x['lag_months']}|{fmtpct(x['mean_nextm_after_posflow'])}|{fmtpct(x['mean_nextm_after_negflow'])}|{fmtpct(x['diff'])}|{x['t_approx']:.2f}|{x['corr_flow_nextret']:.2f}|{x['n']}|")
+    (OUTDIR/'result.json').write_text(json.dumps(result,indent=2,default=str))
+    (OUTDIR/'report.md').write_text('\n'.join(md))
+    print('\n'.join(md[:120]))
+    print('WROTE',OUTDIR/'result.json',OUTDIR/'report.md')
+if __name__=='__main__': main()
