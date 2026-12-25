@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: doing
-updated: 2026-12-26 03:38
+updated: 2026-12-26 03:51
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -247,6 +247,13 @@ comms:
   text: 'investigating: ada-voice worktree ada-voice-wt @ origin/main c5b6c39. Plan: retry transient transport errors
     in doc_archive_client (drive/docs) + HA client actuation/state calls; add offset/max_chars windowing to drive
     get so oversized results page instead of dead-ending.'
+- at: 2026-12-26 03:51
+  from: devin
+  text: 'done in ada-voice @ 28ef5da on branch dispatch/20261226-033535-fix-data-size-connection-errors (nested
+    worktree ada-voice-wt, gitlink committed on the chaba dispatch branch). Fixes: (1) transport-error retry — doc_archive_client.urlopen_retry
+    (URLError/timeout + HTTP 502/503/504, 3 attempts backoff) on all docs/drive/photos REST calls; HomeAssistantClient._retry
+    on httpx.TransportError for every actuation/state call incl. media_player + tv_action; _vcast_api/_yt_api route
+    through the same retry.'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
