@@ -898,6 +898,12 @@ async function commandTab(cmd) {
     if (p.error) return p;
     const all = await chrome.tabs.query({});
     tab = all.find((t) => tabMatchesUrl(t.url, p.target));
+    // Fallback: cmd.tab_match is a URL substring — catches tabs that
+    // drifted off the exact path (e.g. SETtrade's UnauthorizedAccess
+    // redirect) so commands reuse them instead of spawning new tabs.
+    if (!tab && cmd.tab_match) {
+      tab = all.find((t) => t.url && t.url.includes(cmd.tab_match));
+    }
     const settleMs = Math.max(0, Math.min(cmd.settle_ms != null ? cmd.settle_ms : 1000, 15000));
     if (!tab) {
       try {
@@ -943,6 +949,9 @@ async function navigateOnly(cmd) {
   }
   const all = await chrome.tabs.query({});
   let tab = cmd.new_tab ? null : all.find((t) => tabMatchesUrl(t.url, p.target));
+  if (!tab && !cmd.new_tab && cmd.tab_match) {
+    tab = all.find((t) => t.url && t.url.includes(cmd.tab_match));
+  }
   if (tab) {
     await chrome.tabs.update(tab.id, { url: cmd.url, active: !!cmd.active });
   } else {
@@ -1081,12 +1090,95 @@ async function runEvalJs(cmd) {
   return { ok: true, url: tab.url, tabId: tab.id, data: out.data === undefined ? null : out.data };
 }
 
+// list_tabs — inventory of every tab (id, url, title, active). Optional
+// cmd.match filters by URL substring, cmd.limit caps the list. Answers
+// "which tabs match X" without any page injection.
+async function listTabs(cmd) {
+  const all = await chrome.tabs.query({});
+  let tabs = all.map((t) => ({
+    id: t.id,
+    windowId: t.windowId,
+    active: !!t.active,
+    pinned: !!t.pinned,
+    url: String(t.url || "").slice(0, 300),
+    title: String(t.title || "").slice(0, 160),
+  }));
+  if (cmd && cmd.match) {
+    tabs = tabs.filter((t) => t.url.includes(cmd.match));
+  }
+  const total = tabs.length;
+  const limit = cmd && cmd.limit ? Math.max(1, Number(cmd.limit) || 200) : 200;
+  return { ok: true, data: { total, returned: Math.min(total, limit), tabs: tabs.slice(0, limit) } };
+}
+
+// close_tabs — close every tab whose URL contains cmd.match. Guards:
+// match is required (no "close everything" footgun), only web-ish URLs
+// are eligible (never chrome://, edge://, extension or devtools pages),
+// cmd.keep_tab_id / cmd.keep_match spare specific tabs, cmd.dry_run
+// reports what would close without touching anything.
+async function closeTabs(cmd) {
+  const match = cmd && cmd.match;
+  if (!match || typeof match !== "string") {
+    return { ok: false, error: "match (url substring) required" };
+  }
+  const all = await chrome.tabs.query({});
+  const eligible = (u) => /^(https?|ftp|file):/i.test(String(u || ""));
+  const matched = all.filter((t) => eligible(t.url) && t.url.includes(match));
+  const keep = new Set();
+  if (cmd.keep_tab_id != null && cmd.keep_tab_id !== "") {
+    keep.add(Number(cmd.keep_tab_id));
+  }
+  if (cmd.keep_match) {
+    for (const t of all) {
+      if (t.url && t.url.includes(cmd.keep_match)) keep.add(t.id);
+    }
+  }
+  const victims = matched.filter((t) => !keep.has(t.id));
+  const describe = (t) => ({
+    id: t.id,
+    url: String(t.url).slice(0, 200),
+    title: String(t.title || "").slice(0, 120),
+    active: !!t.active,
+  });
+  if (cmd.dry_run) {
+    return {
+      ok: true,
+      data: {
+        dry_run: true,
+        matched: matched.length,
+        kept: matched.length - victims.length,
+        would_close: victims.length,
+        tabs: victims.slice(0, 100).map(describe),
+      },
+    };
+  }
+  let closed = 0;
+  const errors = [];
+  for (const t of victims) {
+    try {
+      await chrome.tabs.remove(t.id);
+      closed++;
+    } catch (e) {
+      errors.push(`${t.id}: ${String((e && e.message) || e).slice(0, 120)}`);
+    }
+  }
+  return {
+    ok: errors.length === 0,
+    closed,
+    requested: victims.length,
+    errors: errors.slice(0, 10),
+    data: { closed_ids: victims.map((t) => t.id) },
+  };
+}
+
 const COMMAND_ACTIONS = {
   navigate_capture: (cmd) => navigateAndCapture(cmd.url, cmd.slug),
   navigate: (cmd) => navigateOnly(cmd),
   eval_js: (cmd) => runEvalJs(cmd),
   click: (cmd) => runPageCommand(cmd),
   fill: (cmd) => runPageCommand(cmd),
+  list_tabs: (cmd) => listTabs(cmd),
+  close_tabs: (cmd) => closeTabs(cmd),
 };
 
 let commandBusy = false;
