@@ -1,7 +1,7 @@
 id: ada-voice-prod-deploy-gate-c9a48b
 title: ada-voice prod deploy gate — notify-durability remainder (preflight carrier)
-column: backlog
-updated: 2026-12-25 14:05
+column: doing
+updated: 2026-12-25 14:18
 priority: medium
 tags:
 - deploy
@@ -40,11 +40,13 @@ spec: 'VERIFICATION-ONLY dispatch — this card exists to carry the deploy: {tar
 action:
   type: dispatch
   repo: ada-voice
-  status: queued
+  status: running
   queued_at: 1798172528
   lane: free_lane
   lane_source: jevos
   executor: devin
+  runner: tony-omen
+  attempts: 1
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for origin/main -> idc03 prod. Content: notify-durability L1-L4 acfcf6a + prime
@@ -225,7 +227,12 @@ comms:
 - at: 2026-12-25 14:05
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 14:18
+  from: tony-omen
+  text: claimed
 ref: OPS-3326
 spec_verified: '2026-12-25'
 ansible: 'na: verification-only dispatch — deploy execution is owned by deploy-preflight after Tony approves; no
   ansible surface'
+claim:
+  since: 2026-12-25 14:18
