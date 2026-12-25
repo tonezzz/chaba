@@ -37,6 +37,7 @@ OUT_DIR = fl.LEDGER_DIR
 REPORT_MD = OUT_DIR / "report.md"
 REPORT_JSON = OUT_DIR / "report.json"
 TG_STATE = OUT_DIR / "tg_state.json"
+DATA_DIR = HERE.parent / "data"
 CMS_SLUG = "market-theory-benchmark"
 CMS_TITLE = "Market theory benchmark — forecast vs reality"
 BOARD_API = "https://idc03.taila0626a.ts.net:10000/report"
@@ -550,11 +551,12 @@ def build_lanes(preds, ress):
     return lanes
 
 
-def render_md(agg, theories):
+def render_md(agg, theories, preds=None):
     L = [f"# {CMS_TITLE}", "",
          f"Generated {agg['generated']} by forecast_report.py "
          "(OPS-2434). Source ledger: `~/gold-eval/forecast/` "
          "(JSONL canonical + Postgres mirror).", ""]
+    L += _ladder_md(gold_ladder(preds))
     # scoreboard
     H_ORDER = {h: i for i, h in enumerate(
         ("12h", "1d", "3d", "5d", "10d", "21d", "63d"))}
@@ -733,6 +735,150 @@ def _verdict(ensx, ext):
     return "NEUTRAL"
 
 
+# --- today's gold ladder (suggestion report block) ---
+# Resolves the champion theory's emitted rung offsets to absolute
+# THB/BG prices for a pilot clip, alongside the jump-hazard
+# expectation. USD/BG = XAU(USD/oz) * 0.4729 (eval_steps convention);
+# THB/BG = USD/BG * USDTHB.
+GOLD_THEORY = "gold-jump-hazard-regime"
+GOLD_CLIP_BG = 5.0
+XAU_USD_PER_BG = 0.4729
+
+
+def _csv_last_row(path):
+    try:
+        lines = Path(path).read_text().strip().splitlines()
+        return lines[-1].split(",") if lines else None
+    except Exception:
+        return None
+
+
+def gold_market():
+    """-> (xau_usd, usdthb, thb_per_bg) from latest daily closes."""
+    try:
+        x = _csv_last_row(DATA_DIR / "xau_usd.csv")
+        f = _csv_last_row(DATA_DIR / "usd_thb.csv")
+        if not x or not f:
+            return None
+        xau, fx = float(x[1]), float(f[1])
+        return xau, fx, xau * XAU_USD_PER_BG * fx
+    except Exception:
+        return None
+
+
+def gold_hazard_latest():
+    """Latest jump_hazard_thb_abs2.csv row -> jump-expectation dict."""
+    import csv as _csv
+    try:
+        with open(DATA_DIR / "jump_hazard_thb_abs2.csv") as fh:
+            rows = list(_csv.DictReader(fh))
+        if not rows:
+            return {}
+        r = rows[-1]
+        out = {"date": r.get("date")}
+        for k in ("p_thb_abs2_h1", "p_thb_abs2_h5", "score_h1",
+                  "score_h5", "score_ensx_h5", "streak_h5"):
+            try:
+                out[k] = float(r[k])
+            except Exception:
+                pass
+        return out
+    except Exception:
+        return {}
+
+
+def gold_ladder(preds):
+    """Champion theory's latest THB-leg suggestion resolved to absolute
+    THB/BG rungs sized on a GOLD_CLIP_BG pilot clip."""
+    mkt = gold_market()
+    hz = gold_hazard_latest()
+    cands = [p for p in (preds or [])
+             if (p.get("theory_id") or "") == GOLD_THEORY]
+    thb = [p for p in cands
+           if (p.get("forecast") or {}).get("leg") == "thb"
+           or p.get("asset") == "XAU_THB_BG"]
+    pred = (thb or cands or [None])[-1]
+    f = (pred or {}).get("forecast") or {}
+    px = mkt[2] if mkt else None
+    rungs = []
+    for lv in f.get("levels") or []:
+        try:
+            off = float(lv.get("offset_pct"))
+            w = float(lv.get("weight") or 0)
+        except Exception:
+            continue
+        rungs.append({
+            "side": lv.get("side"), "offset_pct": off, "weight": w,
+            "px_thb_bg": px * (1 + off / 100) if px else None,
+            "bg": GOLD_CLIP_BG * w,
+        })
+    return {"market": mkt, "hazard": hz,
+            "action": f.get("action") or ("NO_PRED" if not pred else "?"),
+            "regime": f.get("regime"),
+            "pred_ts": (pred or {}).get("created_ts"),
+            "levels": rungs}
+
+
+def _ladder_tg(lad):
+    """Compact GOLD-LADDER line for the desk digest."""
+    hz = lad["hazard"]
+    jmp = ""
+    if hz.get("p_thb_abs2_h5") is not None:
+        jmp = (f"jmp5 {hz['p_thb_abs2_h5'] * 100:.0f}%"
+               f" scr{hz.get('score_h5', 0):.2f}")
+    px = lad["market"][2] if lad["market"] else None
+    sides = {}
+    for r in lad["levels"]:
+        sides.setdefault(r["side"], []).append(r)
+    seg = []
+    for side in ("buy", "sell"):
+        rs = sides.get(side)
+        if not rs or px is None:
+            continue
+        pxs = "/".join(f"{r['px_thb_bg']:,.0f}" for r in rs)
+        bgs = "/".join(f"{r['bg']:.1f}" for r in rs)
+        seg.append(f"{side} {pxs} ({bgs}BG)")
+    body = " ".join(seg) if seg else (f"px ฿{px:,.0f}" if px else "")
+    return (f"GOLD-LADDER {lad['action']} {body} {jmp}".rstrip())
+
+
+def _ladder_md(lad):
+    """Markdown section for report.md / CMS page."""
+    mkt, hz = lad["market"], lad["hazard"]
+    if not mkt and not hz:
+        return []
+    L = ["## Today's gold ladder", ""]
+    if mkt:
+        xau, fx, px = mkt
+        L.append(f"Mark: XAU ${xau:,.2f} × USD/THB {fx:,.2f} "
+                 f"→ **฿{px:,.0f}/BG** (USD/BG ${xau * XAU_USD_PER_BG:,.0f}). "
+                 f"Champion `{GOLD_THEORY}` latest suggestion: "
+                 f"**{lad['action']}** (regime `{lad['regime'] or '-'}`, "
+                 f"pred {str(lad['pred_ts'] or '-')[:10]}), "
+                 f"rungs sized on a {GOLD_CLIP_BG:.0f} BG pilot clip.")
+        L.append("")
+    if lad["levels"]:
+        L += ["| side | offset | ฿/BG | BG | THB |",
+              "|---|---|---|---|---|"]
+        for r in lad["levels"]:
+            if r["px_thb_bg"] is None:
+                continue
+            L.append(f"| {r['side']} | {r['offset_pct']:+.1f}% "
+                     f"| {r['px_thb_bg']:,.0f} | {r['bg']:.1f} "
+                     f"| {r['px_thb_bg'] * r['bg']:,.0f} |")
+        L.append("")
+    if hz:
+        L.append("Jump expectation (THB leg, "
+                 f"{hz.get('date', '?')}): "
+                 f"P(|move|>2%/5d)={hz.get('p_thb_abs2_h5', 0) * 100:.1f}%, "
+                 f"P(|move|>2%/1d)={hz.get('p_thb_abs2_h1', 0) * 100:.1f}%, "
+                 f"score_h5={hz.get('score_h5', 0):.2f}, "
+                 f"ensx_h5={hz.get('score_ensx_h5', 0):.2f}, "
+                 f"streak_h5={hz.get('streak_h5', 0):.0f}.")
+        L.append("")
+    return L
+
+
 def render_tg(agg, theories, preds=None):
     """Daily desk digest (BEN-2588): regime verdicts + today's advisor
     actions + trail/set-trail state + benchmark line — the 'what do I
@@ -792,6 +938,11 @@ def render_tg(agg, theories, preds=None):
         lines.append("GOLD " + " | ".join(gold_bits))
     if trail_bits:
         lines.append("trails " + " | ".join(trail_bits))
+
+    # --- today's gold ladder: champion rungs resolved + jump risk ---
+    lad = gold_ladder(preds)
+    if lad["market"] or lad["hazard"]:
+        lines.append(_ladder_tg(lad))
 
     # --- today's advisor actions (gold regime theories) ---
     today_ict = now.date().isoformat()
@@ -945,7 +1096,7 @@ def main():
     theories = fl._load_theories()
     agg = build_aggregate(preds, ress)
     agg["lanes"] = build_lanes(preds, ress)
-    md = render_md(agg, theories)
+    md = render_md(agg, theories, preds)
     REPORT_MD.write_text(md)
     REPORT_JSON.write_text(json.dumps(agg, indent=2, default=str))
     tg = render_tg(agg, theories, preds)
