@@ -836,6 +836,41 @@ jobs:
     pickup, no unit reinstall needed.
     Install after merge: scripts/ansible-run.sh
     playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true.
+- id: mddb-embed-verify-gated
+  name: mddb-cms /v1/add verify-bar gated re-measure (OPS-3224 gate -> 24h measure + board post)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 10:00:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/embed-verify-gated-post.py
+  env:
+    BOARD_API: http://127.0.0.1:8787
+  note: >-
+    Card mddb-embed-throughput-idc03-spec-gap verify item ("sustained
+    /v1/add p95 < 5s over 24h, queue depth < 100, zero wedge-watchdog
+    restarts"). Tony's 2026-12-25 answer (request
+    verify-item-...-159ed7) ordered OPS-3224 embed-pool repair FIRST,
+    then re-arm verify — the queue axis tracks embed-pool provider
+    capacity, so measuring while the pool is thin banks foregone-FAIL
+    bursts and burns a dispatch cycle per re-arm (~11 cycles before
+    this job). The script gates on card
+    embed-pool-overflow-tier-redundancy-repair reaching column=done and
+    settling GATE_SETTLE_H=24h (trailing-24h window must sit fully
+    post-repair), then hands off to verify-add-bar-post.py which posts
+    the [verify-bar] verdict to the spec-gap card and re-queues it.
+    While gated it re-arms a date-suffixed transient timer daily
+    (GATE_MAX_ARMS=14 cap then measures anyway); once THIS persistent
+    unit is active the script never re-arms a transient, so the
+    transient bootstrap chain hands off cleanly. Stops silently once
+    the target card is done. Declared (not transient) because transient
+    timers died silently on the 2026-12-25 19:19 user@1000 manager
+    restart. Env overrides: BOARD_API, GATE_CARD, TARGET_CARD,
+    GATE_SETTLE_H, GATE_MAX_ARMS, STATE_DIR. Trail doc
+    docs/ssot/jobs/mddb/2026-12-26-mddb-embed-verify-gated-job.yml.
+    Install after merge: scripts/ansible-run.sh
+    playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true.
 - id: mddb-ops-compact
   name: MDDB ops-bank weekly compaction — bbolt byte reclaim (MEM-1868)
   host: tony_dell
