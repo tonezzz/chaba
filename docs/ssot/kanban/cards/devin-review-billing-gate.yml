@@ -1,0 +1,54 @@
+id: devin-review-billing-gate
+title: Devin Review blocked by expired trial / zero balance
+column: backlog
+updated: 2026-12-25 10:19
+brief: 'PR review automation is currently unavailable: Devin Review API returns 402 trial_expired_no_balance, so
+  PRs requiring approval cannot use the documented Devin Review gate.'
+priority: high
+program: chaba-ci
+tags:
+- billing
+- devin-review
+- github
+- ops
+spec: 'Discovered 2026-12-25 during PR #446 closeout for google-sso-edge-apps. `/devin review` produced only a Starting
+  Devin Review comment; the Devin API then returned HTTP 402 with reason trial_expired_no_balance and detail "Organization
+  is not eligible to run Devin Review". GitHub ruleset master-pr-ci-gate requires one approving review plus ci-gate,
+  although Tony (user 12311839) is an always-bypass actor. Decision needed: (1) top up/restore Devin balance so
+  automated reviews resume; (2) explicitly accept owner/manual review+merge while balance is zero; or (3) change
+  the documented review gate/ruleset. This is a spend/billing decision, so do not silently bypass. Evidence endpoint:
+  GET/POST /v3/organizations/org-c8ce7b5913bc4035be1ef6a850b6fb24/pr-reviews for https://github.com/tonezzz/chaba/pull/446.
+  Related existing signal: aihub-credit-usage-sweep has repeatedly warned low Devin balance.'
+ref: OPS-3322
+comms:
+- at: 2026-12-25 10:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 10:19
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 10:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-merge-fix-app-update-surviva-670a00-spec-gap'' (backlog/queued
+    shares com, github, tonezzz)'
+- at: 2026-12-25 10:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''claude-api-access-turned-off-credit-bala-0fe27a'' (backlog/idle
+    shares balance, credit, low)'
+- at: 2026-12-25 10:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''google-sso-edge-apps'' (backlog/idle shares com, google, sso)'
+- at: 2026-12-25 10:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares related, user)'
+- at: 2026-12-25 10:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, user)'
+- at: 2026-12-25 10:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares produced, require)'
+- at: 2026-12-25 10:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares bypass)'
