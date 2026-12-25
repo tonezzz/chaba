@@ -1,0 +1,114 @@
+id: ada-voice-zombie-session-reaper-kill-ws-f21998-spec-gap
+title: 'ada-voice-zombie-session-reaper-kill-ws-f21998: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-26 03:07
+brief: 'Auto-carded by merge-sweep: dispatch 25691226-023750-problem-half-dead-ws-sessions- covered only part of
+  ada-voice-zombie-session-reaper-kill-ws-f21998''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-voice-zombie-session-reaper-kill-ws-f21998 — spec_coverage gap declared by dispatch 25691226-023750-problem-half-dead-ws-sessions-
+  (outcome doc dispatch-outcome-25691226-023750-problem-half-dead-ws-sessions-.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-voice-zombie-session-reaper-kill-ws-f21998.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=ada-voice-zombie-session-reaper-kill-ws-f21998 sig=70ab0247b12807e5 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Deploy per AGENTS.md (tool-lint + pytest + deploy-ada.sh idc03)
+
+
+  --- parent spec (context) ---
+
+  Problem: half-dead /ws sessions linger for hours. Verified 2026-12-25 on ada-ha-ada: sessions e5f114d911 and 47802e7762
+  stayed ''connected'' with zero live audio while their deferred-notify path spammed "send_client_content'' on NoneType"
+  every ~15s for hours — only cleared by a service restart.
+
+
+  Add a reaper in pwa_server.py session loop (near stall_watchdog ~L2290): track per-session last-activity monotonic
+  (any client PCM frame, any provider audio/event). If a session shows no client audio AND no provider output for
+  >N minutes (suggest ADA_SESSION_IDLE_REAP_S=900 default, 0 disables), AND it is not in an armed/pending state,
+  close the websocket cleanly (code 1000/1001) so provider_to_browser/browser_to_provider teardown runs (pending-notify
+  drain, conversation log_event ''session_reaped'').
+
+
+  Must NOT reap: sessions with pending user turns, active tool calls, or a recent notify in flight — check speech_state/provider
+  turn flags before closing. Distinguish ''user stepped away but may return'' from ''corpse'': the reaper is for
+  sessions where BOTH directions are silent; a user silently listening still receives provider audio only when she
+  speaks, so also require no inbound client frames for the window.
+
+
+  Tests: fake session idle past threshold gets closed; session with recent PCM survives; pending-turn session survives.
+  Deploy per AGENTS.md (tool-lint + pytest + deploy-ada.sh idc03).'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798229258
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-26 03:07
+  from: chaba
+  text: classified as devin (fallback conf 0.22)
+- at: 2026-12-26 03:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-zombie-session-reaper-kill-ws-f21998'' (review/done shares
+    audio, direction, f21998, kill, reaper, zombie)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares deferred, merged, require, stall, while, window)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-speaker-gate-ambient-audio-bef-e5a1d0'' (review/done
+    shares audio, speech, turn)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares hour, minute, window)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-land-zombie-session-reaper-deploy'' (backlog/idle shares
+    reaper, zombie)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap'' (backlog/queued
+    shares audio, problem)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, gen)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-visualizer-wip'' (backlog/idle shares audio, track)'
+- at: 2026-12-26 03:07
+  from: chaba
+  text: auto-carded from ada-voice-zombie-session-reaper-kill-ws-f21998's spec_coverage gap — dispatch 25691226-023750-problem-half-dead-ws-sessions-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691226-023750-problem-half-dead-ws-sessions-.md)
+    carry the context
+ref: OPS-3405
+awaiting_action: true
