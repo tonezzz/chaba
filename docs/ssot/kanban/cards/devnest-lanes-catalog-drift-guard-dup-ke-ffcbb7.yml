@@ -1,0 +1,59 @@
+id: devnest-lanes-catalog-drift-guard-dup-ke-ffcbb7
+title: devnest-lanes catalog drift guard — dup keys + retired-lane spec lint
+column: backlog
+updated: 2026-12-25 09:32
+brief: The lane catalog silently carried a duplicated nlm_batch entry and a full dead spec under the removed jules
+  lane — YAML dup keys are ignored by PyYAML and nothing linted retired lanes. Add a contract test so this cannot
+  recur.
+priority: low
+program: chaba-ci
+spec: 'Extend tests/board/test_runner_tooling_contract.py (or a sibling test) to guard docs/ssot/infrastructure/ssot.devnest-lanes.yml:
+  (1) fail on duplicate keys anywhere in the lanes: map — PyYAML silently keeps the last occurrence, so load with
+  a loader that raises on dup keys (or compare a line-scan of lane ids vs the parsed map); (2) for every lane whose
+  status matches the retired regex (removed|retired|deprecated|disabled|dead — same RETIRE_RE), assert executor
+  is none-ish and task_classes is empty/absent, so a tombstone cannot smuggle a live spec; (3) optionally assert
+  every lane id in dispatch_repos LANE_MODELS/LANE_EXECUTORS/EXECUTORS resolves to a catalog lane or an explicit
+  non-catalog executor. Born 2026-12-25 from commit 6a77a304540 (manual dedupe + jules tombstone).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798165927
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-25 09:32
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-25 09:32
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 09:32
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-25 09:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares anywhere, sibling)'
+- at: 2026-12-25 09:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''stale-test-control-pane-board2'' (backlog/idle shares assert, removed)'
+- at: 2026-12-25 09:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares anywhere)'
+- at: 2026-12-25 09:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares deprecated)'
+- at: 2026-12-25 09:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares raise)'
+- at: 2026-12-25 09:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-nlm-queue-watch'' (backlog/done shares nlm)'
+- at: 2026-12-25 09:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares carried)'
+- at: 2026-12-25 09:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares line, yaml)'
+note: filed by devin session — lane catalog review
+ref: OPS-3312
