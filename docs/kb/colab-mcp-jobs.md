@@ -443,11 +443,21 @@ publishes three Drive files:
 |---|---|---|
 | `queue/pack-costs.json` | runner, once per queue snapshot | per-unit `{kind,scope,est_s,gpu_gb}` — est_s from `est_s`/`timeout_s`/`DEFAULT_EST_S=1800`, gpu from `needs.gpu_gb` (packs) or top-level `gpu_gb` (JOBS) |
 | `queue/quota-events/<yyyymmdd>-<worker>.json` | runner, per terminal unit | `{events:[{name,kind,result,run_s,wall_s,gpu_gb,ts}]}` appended to the worker-day file — per-worker filenames avoid cross-writer races |
-| `queue/quota-status.json` | runner, at startup + after every event | month `gpu_min_actual`/`vm_min_actual` rollups + `pending_*` estimate of the un-drained queue |
+| `queue/quota-status.json` | runner, at startup + after every event | month `gpu_min_actual`/`vm_min_actual` rollups + `pending_*` estimate of the un-drained queue + `est_ccu_*` priced at the boot's detected accelerator |
+| `queue/serve-usage/serve-<host>-<yyyymm>.json` | colab-serve-heartbeat.sh sidecar | cumulative `gpu_s` of sidecar-alive time ≈ accelerator-connected serve minutes — the serve lane's CCU burn, tracked separately from batch units |
 
 `gpu_min` counts `run_s` of gpu-declared units; `vm_min` counts wall
 time of everything — CCU burn tracks GPU-minutes, wall-clock tracks VM
-rental. `mcp-colab` reads both files in `colab_queue_start` BEFORE the
+rental. Since 2026-12-25 the ledger also prices spend in CCUs: the
+runner detects its accelerator via `nvidia-smi` (`accel`, `ram_gb` in
+CAPS), maps it to `docs/ssot/infrastructure/ssot.colab-quota.yml`'s
+community-measured rate card (`ccu_per_gpu_hour`, `rate_key`), and
+writes `est_ccu_actual`/`est_ccu_pending`/`monthly_ccu` into
+quota-status plus per-unit `est_ccu` in pack-costs.json. Unpriced
+shapes (TPU, CPU) report `est_ccu: null` — never silently wrong. The
+serve lane's continuous burn lives in serve-usage/*.json; add ~10% to
+est_ccu for uncounted session overhead (connect, idle gaps,
+reprovision) when projecting monthly spend. `mcp-colab` reads both files in `colab_queue_start` BEFORE the
 request is published: every call returns a `quota[YYYY-MM]: …` estimate
 line, and with `COLAB_QUOTA_ENFORCE=1` + `COLAB_MONTHLY_GPU_MIN=<min>`
 an over-budget projection is REFUSED (`override_quota=True` bypasses

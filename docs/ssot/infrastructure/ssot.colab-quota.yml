@@ -1,0 +1,117 @@
+title: Colab Quota & Compute-Unit Rate Card
+subtitle: CCU spend model for the Colab lane — rates, plan allotment, ledger semantics
+icon: gauge
+
+# Colab lane spend model (weakpoint #2, 2026-12-25)
+#
+# Google does NOT publish an official per-shape CCU rate card — rates
+# below are community-measured burn rates. Treat as estimates, not
+# billing truth; the authoritative number is the account's own
+# "compute units remaining" shown in the Colab UI / PayAsYouGo page.
+# Rates drift with demand and region — re-measure before major shape
+# commitments (procedure below).
+
+plan:
+  name: Google AI Pro (Colab benefit)
+  monthly_ccu: 200            # observed account allotment 2026-12-25
+  expiry: compute units expire 90 days after grant (Colab pricing page)
+  concurrency: 1 GPU runtime at a time — shape trials serialize with
+    the batch/serve lanes; every A100/L4 experiment pauses the lane
+  note: >-
+    CPU runtimes and short sessions still count against session
+    limits but burn CCU only while an accelerator is connected.
+    Idle connected runtimes DO drain — the serve lane's keep-alive
+    cell makes it the dominant continuous consumer.
+
+rate_card_ccu_per_gpu_hour:
+  # shape -> [ccu/hr estimate, confidence, source, measured]
+  T4:
+    rate: 1.19
+    confidence: medium
+    source: mccormickml.com Colab GPU pricing study
+    measured: "2026-03-10, southern California"
+    range_observed: [1.07, 1.76]   # late-2026 community telemetry
+  T4-highram:
+    rate: 1.9                     # ESTIMATE — no public measurement;
+    confidence: low                # high-RAM tiers bill above std on
+    source: inference from A100 40->80GB delta (~1.4x)   # every shape
+    measured: null
+  L4:
+    rate: 1.71
+    confidence: medium
+    source: mccormickml.com Colab GPU pricing study
+    measured: "2026-03-10"
+    range_observed: [1.54, 4.80]
+  A100-40:
+    rate: 5.40
+    confidence: medium
+    source: mccormickml.com — Colab's "A100" std tier is the 40GB SKU
+    measured: "2026-03-10"
+    range_observed: [5.30, 11.50]
+  A100-80:
+    rate: 7.52
+    confidence: medium
+    source: mccormickml.com — selected via the High-RAM slider
+    measured: "2026-03-10"
+    range_observed: [6.77, 13.10]
+  G4:
+    rate: 8.71
+    confidence: medium
+    source: mccormickml.com (RTX PRO 6000)
+    measured: "2026-03-10"
+  H100:
+    rate: null                    # not entitled on this account
+    confidence: n/a
+    source: runtime-type dialog shows H100 disabled (verified 2026-12-25)
+  TPU-v5e/v6e:
+    rate: null                    # TPU burn rates not publicly measured;
+    confidence: n/a                # radios enabled but untested
+
+shape_detection:
+  # queue-runner.py stamps CAPS.accel from `nvidia-smi --query-gpu=name`
+  # at boot; quota events + quota-status.json carry it. TPU runtimes
+  # have no nvidia-smi -> accel 'none' (rate lookup falls back to T4
+  # conservative estimate is WRONG for TPU — treated as unpriced).
+  mapping:
+    - {match: "T4", rate_key: T4}
+    - {match: "L4", rate_key: L4}
+    - {match: "A100", rate_key: "A100-80 if ram_gb > 60 else A100-40"}
+    - {match: "RTX PRO 6000|G4", rate_key: G4}
+    - {match: "H100", rate_key: H100}
+    - {match: "TPU|none", rate_key: null}
+  high_ram_inference: >-
+    Colab's High-RAM toggle changes the SKU (A100 40GB->80GB shows in
+    the GPU name; T4 high-RAM keeps "Tesla T4" but raises system RAM).
+    ram_gb > 20 on a T4/L4 => high-RAM tier -> use <shape>-highram rate.
+
+ledger_semantics:
+  gpu_min: >-
+    run_s of gpu-declaring units (needs.gpu_gb>0) — the budget figure.
+    Under-counts session overhead: runtime connect, idle gaps between
+    units, and reprovision time are NOT in any unit's wall_s.
+  vm_min: >-
+    wall_s of all units incl. prep — context figure.
+  est_ccu: gpu_min/60 * rate_card[shape] — the number to compare
+    against monthly_ccu. Pending units priced from pack-costs.json
+    est_s at the CURRENT boot's shape (shape is lane-global, not
+    per-pack — a shape-aware lane is future work).
+  uncovered: >-
+    The serve lane (colab-serve-heartbeat.sh) burns CCU continuously
+    while alive — tracked separately in queue/serve-usage.json, NOT
+    in quota-status.json's gpu_min (different writer, different host).
+    Batch session overhead between units is also uncounted — add ~10%
+    to est_ccu for a conservative monthly projection.
+
+re_measure_procedure:
+  - "Connect the desired shape manually (Runtime -> Change runtime type)"
+  - "Read burn rate live: Colab sidebar 'Resources' / RAM-disk panel shows units/hr"
+  - "Or compute: (units_before - units_after) / connected_hours"
+  - "Update rate_card_ccu_per_gpu_hour with measured value + date"
+  - "Card it if a shape becomes routine (per-pack shape is unbuilt)"
+
+consumers:
+  - queue-runner.py        # writes est_ccu_* into quota-status.json,
+                           # est_ccu per entry in pack-costs.json
+  - colab-serve-heartbeat.sh  # accumulates serve gpu_s -> serve-usage.json
+  - colab-lane-doctor.sh   # quota-status check surfaces est_ccu
+  - mcp-colab colab_queue_start  # reads quota-status.json pre-flight

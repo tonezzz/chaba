@@ -166,7 +166,7 @@ try: print(int(time.time()-float(json.load(sys.stdin).get("ts") or 0)))
 except Exception: print(-1)' 2>/dev/null)
     qts=${qts:--1}
     if [ "$qts" -ge 0 ] && [ "$qts" -lt 7200 ]; then
-      emit PASS quota-status "fresh (${qts}s old): $(printf '%s' "$qs" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(f"{d.get(\"gpu_min_actual\",0)} GPU-min actual, {d.get(\"pending_units\",0)} pending")' 2>/dev/null)"
+      emit PASS quota-status "fresh (${qts}s old): $(printf '%s' "$qs" | python3 -c 'import json,sys; d=json.load(sys.stdin); ccu=d.get("est_ccu_actual"); m=d.get("monthly_ccu"); print(f"{d.get(\"gpu_min_actual\",0)} GPU-min actual" + (f", ~{ccu} CCU est" if ccu is not None else "") + (f" of {m}/mo" if m else "") + f", {d.get(\"pending_units\",0)} pending")' 2>/dev/null)"
     else
       emit WARN quota-status "stale/absent ts (${qts}s) — runner may predate quota ledger"
     fi

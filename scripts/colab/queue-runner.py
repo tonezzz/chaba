@@ -343,17 +343,20 @@ def wait_prep(prep):
     return rc
 
 def caps():
-    c = {'gpu_gb': 0.0, 'disk_gb': 0.0, 'egress_only_ok': True, 'ram_gb': 0.0}
+    c = {'gpu_gb': 0.0, 'disk_gb': 0.0, 'egress_only_ok': True, 'ram_gb': 0.0,
+         'accel': 'none'}
     try:
         c['ram_gb'] = round(os.sysconf('SC_PHYS_PAGES')
                             * os.sysconf('SC_PAGE_SIZE') / 1e9, 1)
     except Exception:
         pass
     try:
-        r = subprocess.run(['nvidia-smi', '--query-gpu=memory.total',
+        r = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total',
                             '--format=csv,noheader,nounits'],
                            capture_output=True, text=True, timeout=10)
-        c['gpu_gb'] = float(r.stdout.strip().split()[0]) / 1024
+        parts = [p.strip() for p in r.stdout.strip().split(',', 1)]
+        c['accel'] = parts[0] or 'none'
+        c['gpu_gb'] = float(parts[1]) / 1024 if len(parts) > 1 else 0.0
     except Exception:
         pass
     try:
@@ -482,6 +485,48 @@ QUOTA_STATUS = f'{Q}/quota-status.json'
 PACK_COSTS = f'{Q}/pack-costs.json'
 DEFAULT_EST_S = 1800                     # unknown unit -> 30min estimate
 
+# CCU rate card (weakpoint #2, 2026-12-25) — ccu per connected GPU-hour,
+# community-measured; Google publishes no official card. MUST mirror
+# docs/ssot/infrastructure/ssot.colab-quota.yml rate_card_ccu_per_gpu_hour.
+ACCEL_RATES = {
+    'T4': 1.19, 'T4-highram': 1.9,      # highram = estimate (SSOT: low conf)
+    'L4': 1.71,
+    'A100-40': 5.40, 'A100-80': 7.52,
+    'G4': 8.71, 'H100': None,           # H100 not entitled on this account
+}
+
+def _rate_key():
+    """Map CAPS.accel (nvidia-smi name) + ram_gb to a rate-card key.
+    A100's 40/80GB SKUs are distinct burn rates; T4 high-RAM is inferred
+    from system RAM (>20GB — std T4 shows ~13.6GB). Returns None for
+    unpriced shapes (TPU, CPU, unknown) — est_ccu stays null, never
+    silently wrong."""
+    a = (CAPS.get('accel') or '').lower()
+    ram = float(CAPS.get('ram_gb') or 0)
+    if 'a100' in a:
+        return 'A100-80' if ('80' in a or ram > 60) else 'A100-40'
+    if 'l4' in a:
+        return 'L4'
+    if 't4' in a:
+        return 'T4-highram' if ram > 20 else 'T4'
+    if 'rtx pro' in a or '6000' in a:
+        return 'G4'
+    if 'h100' in a:
+        return 'H100'
+    return None
+
+RATE_KEY = _rate_key()
+CCU_RATE = ACCEL_RATES.get(RATE_KEY)     # ccu/gpu-hour or None
+
+def _monthly_ccu():
+    try:
+        return float(os.environ.get('COLAB_MONTHLY_CCU', '200') or 0)
+    except ValueError:
+        return 0.0
+
+def _est_ccu(gpu_s):
+    return round(gpu_s / 3600 * CCU_RATE, 2) if CCU_RATE else None
+
 def _gpu_gb_of(job):
     """Declared GPU floor/usage hint: packs via needs.gpu_gb, manifest
     jobs via optional top-level gpu_gb (JOBS.py warmup/assessment set it;
@@ -533,12 +578,19 @@ def publish_pack_costs(queue):
         os.makedirs(QUOTA_EVENTS, exist_ok=True)
         entries = {}
         for j in queue:
+            est = _est_s_of(j)
+            gpu_like = (_gpu_gb_of(j) > 0
+                        or not (j.get('est_s') or j.get('timeout_s')))
             entries[j['name']] = {
                 'kind': 'pack' if j.get('_pack') else 'job',
                 'scope': j.get('scope'),
-                'est_s': _est_s_of(j),
+                'est_s': est,
                 'timeout_s': int(j.get('timeout_s') or 0) or None,
                 'gpu_gb': _gpu_gb_of(j),
+                # priced at THIS boot's shape — shape is lane-global,
+                # so a pending queue repriced on an A100 boot shows the
+                # A100 cost of the same work
+                'est_ccu': _est_ccu(est if gpu_like else 0),
             }
         _atomic_write(PACK_COSTS, {
             'ts': time.time(), 'boot_id': BOOT_ID, 'worker': WORKER,
@@ -555,7 +607,8 @@ def quota_record(name, kind, run_s, wall_s, gpu_gb, result):
         day = time.strftime('%Y%m%d')
         path = f'{QUOTA_EVENTS}/{day}-{WORKER}.json'
         doc = {'day': day, 'worker': WORKER, 'boot_id': BOOT_ID,
-               'month': time.strftime('%Y-%m'), 'events': []}
+               'month': time.strftime('%Y-%m'), 'accel': CAPS.get('accel'),
+               'ram_gb': CAPS.get('ram_gb'), 'events': []}
         try:
             old = json.loads(open(path).read())
             if isinstance(old.get('events'), list):
@@ -623,13 +676,18 @@ def quota_refresh_status(queue):
         _atomic_write(QUOTA_STATUS, {
             'ts': time.time(), 'month': time.strftime('%Y-%m'),
             'boot_id': BOOT_ID, 'worker': WORKER,
+            'accel': CAPS.get('accel'), 'ram_gb': CAPS.get('ram_gb'),
+            'rate_key': RATE_KEY, 'ccu_per_gpu_hour': CCU_RATE,
             'gpu_min_actual': round(gpu_min, 1),
             'vm_min_actual': round(vm_min, 1),
+            'est_ccu_actual': _est_ccu(gpu_min * 60),
+            'est_ccu_pending': _est_ccu(pending_gpu_s),
             'events': nev,
             'pending_gpu_min': round(pending_gpu_s / 60, 1),
             'pending_vm_min': round(pending_vm_s / 60, 1),
             'pending_units': pending_n,
             'pending_unknown_est': pending_unknown,
+            'monthly_ccu': _monthly_ccu() or None,
             'budget_gpu_min': _quota_budget(),
             'enforce': _quota_enforce()})
     except OSError:
