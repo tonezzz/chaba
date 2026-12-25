@@ -1,7 +1,7 @@
 id: chaba-phone-merge-fix-app-update-surviva-670a00
 title: 'chaba-phone: merge fix/app-update-survival (specialUse FGS + WorkManager keepalive) into canonical main'
-column: doing
-updated: 2026-12-25 10:20
+column: review
+updated: 2026-12-25 10:27
 brief: Verified-live branch holding the OPS-3125 app-update survival fix is unmerged — the Honor phone currently
   RUNS this build (vc70/0.9.70+77bd33f) but the next build from canonical main regresses.
 priority: medium
@@ -22,7 +22,7 @@ spec: 'REPO: github.com/tonezzz/chaba-phone, dev checkout tony-omen:~/chaba-phon
   after update).'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798164584
   lane: devin
   lane_source: fallback
@@ -34,39 +34,11 @@ action:
     spec_cov_carded: chaba-phone-merge-fix-app-update-surviva-670a00-spec-gap
   runner: idc02
   task_id: 20261225-100451-repo-github-com-tonezzz-chaba-
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261225-100451-repo-github-com-tonezzz-chaba-/transcript.json
+    | devin-task-20261225-100451-repo-github-com-tonezzz-chaba-.service: Consumed 5min 4.291s CPU time, 528.7M memory
+    peak, 0B memory swap peak.'
+  verified: true
 comms:
-- at: 2026-12-24 16:50
-  from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
-- at: 2026-12-24 16:50
-  from: chaba
-  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
-    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-24 16:50
-  from: chaba
-  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
-    via /card-set'
-- at: 2026-12-24 16:50
-  from: chaba
-  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
-    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
-    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
-- at: 2026-12-24 16:50
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap-spec-gap'' (doing/running
-    shares 20261223, menu, persona)'
-- at: 2026-12-24 16:50
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
-    shares convention, github)'
-- at: 2026-12-24 16:50
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
-    shares onto)'
-- at: 2026-12-24 16:50
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares trail)'
 - at: 2026-12-24 16:50
   from: chaba
   text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
@@ -825,11 +797,37 @@ comms:
   from: devin
   text: 'raised request refs-changed-since-your-08-59-answer-ori-1c8117: Refs changed since your 08:59 answer: origin/main
     moved to d815bc5 (sherpa wake-word) so e64f163 no longer FFs — I rebas'
+- at: 2026-12-25 10:27
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261225-100451-repo-github-com-tonezzz-chaba-/transcript.json
+    | devin-task-'
+- at: 2026-12-25 10:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-25 10:27
+  from: chaba
+  text: pushed dispatch/20261225-100451-repo-github-com-tonezzz-chaba- to origin
+- at: 2026-12-25 10:27
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-25 10:27
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-25 10:27
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-25 10:27
+  from: chaba
+  text: auto-merged a9d5f0a2 (dispatch/20261225-100451-repo-github-com-tonezzz-chaba-) → origin/master
+- at: 2026-12-25 10:27
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-100451-repo-github-com-tonezzz-chaba-,
+    branch dispatch/20261225-100451-repo-github-com-tonezzz-chaba-'
 ref: OPS-3227
 ansible: 'na: chaba-phone repo merge + gradle build; device flash via adb — no ansible surface'
 claim:
   since: 2026-12-25 10:03
-  session: 20261225-100451-repo-github-com-tonezzz-chaba-
 requests:
 - id: fix-app-update-survival-cherry-picked-on-d7d9c0
   ask: fix/app-update-survival cherry-picked onto chaba-phone origin/main as branch fix/app-update-survival-main
