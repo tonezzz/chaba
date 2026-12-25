@@ -1,7 +1,7 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
-column: doing
-updated: 2026-12-26 03:33
+column: backlog
+updated: 2026-12-26 03:35
 priority: medium
 tags:
 - ops
@@ -29,31 +29,25 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798219878
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  last_failure: 'exit=1 evin-task-20261226-002931-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
-    | devin-task-20261226-002931-evidence-2026-12-23-card-gemin.service: Consumed 3.692s CPU time over 4.160s wall
-    clock time, 307.2M memory peak.'
+  last_failure: 'exit=1 59-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''. | devin-task-20261226-033259-evidence-2026-12-23-card-gemin.service:
+    Consumed 4.998s CPU time over 4.987s wall clock time, 278.5M memory peak, 2.2M memory swap peak.'
   sweep:
     stale_running: 2026-12-24 17:30
     zero_commit: 2026-12-25 17:49
     zero_commit_streak: 5
     verify_deferred: 2026-12-25 15:49
-  result: 'exit=1 evin-task-20261226-002931-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
-    | devin-task-20261226-002931-evidence-2026-12-23-card-gemin.service: Consumed 3.692s CPU time over 4.160s wall
-    clock time, 307.2M memory peak.'
+  result: 'exit=1 59-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''. | devin-task-20261226-033259-evidence-2026-12-23-card-gemin.service:
+    Consumed 4.998s CPU time over 4.987s wall clock time, 278.5M memory peak, 2.2M memory swap peak.'
   runner: tony-omen
   task_id: 20261226-033259-evidence-2026-12-23-card-gemin
 comms:
-- at: 2026-12-24 08:38
-  from: chaba
-  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
 - at: 2026-12-24 08:38
   from: chaba
   text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
@@ -824,9 +818,13 @@ comms:
     primer injected 8 lesson(s): "; litellm router fallbacks recurse: bare model_name legs re-expand their own chain;
     "Paid-vs-free leg proof: raw paid group names (gemini-3.5-flash, no -free suffix; LiteLLM `resp_model` shows
     the actually-served deployment, no'
+- at: 2026-12-26 03:35
+  from: tony-omen
+  text: 'finished (failed): exit=1 59-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
+    | devin-task-20261226-033259-evidence- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
 ref: OPS-3134
 claim:
   since: 2026-12-26 03:31
-  session: 20261226-033259-evidence-2026-12-23-card-gemin
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/litellm-idc02-migration.yml
