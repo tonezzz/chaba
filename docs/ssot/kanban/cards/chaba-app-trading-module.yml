@@ -1,0 +1,113 @@
+id: chaba-app-trading-module
+title: 'chaba-app: Trading module — icon + reports hub covering all trading report surfaces'
+column: backlog
+updated: 2026-12-25 09:24
+brief: 'Tony ask 2026-12-25: add trading into Chaba App — design icon + outline of reports covering all trading
+  reports in the system.'
+priority: medium
+tags:
+- chaba-phone,trading,reports
+spec: 'FEATURE: new ''trading'' module in Chaba App (github.com/tonezzz/chaba-phone, Modules.kt registry + one screen).
+  Repo checkout on tony-dell: ~/CascadeProjects/chaba-phone.
+
+
+  ICON (recommended): Icons.Filled.CandlestickChart — material-icons-extended is already a dependency (app/build.gradle.kts:109),
+  candlesticks read ''trading'' instantly, and it is the only finance glyph in the grid so no collision (per icon-audit
+  card chaba-app-ux-ui-icon-audit-persona-glyph-a02da5 findings). Fallbacks: Icons.Filled.ShowChart (line chart),
+  Icons.Filled.TrendingUp (too generic/growth-coded), Icons.Filled.SsidChart. If a custom mark is wanted later:
+  two-tone green/red candlestick monogram matching the persona-row style.
+
+
+  MODULE: ChabaModule("trading", "Trading", "reports & books", Icons.Filled.CandlestickChart, "live") + TradingScreen.
+  Cheapest correct v1 follows the established board-webview-module pattern (card chaba-phone-board-webview-module):
+  tile opens a WebView of a new /apps/trading/ hub page on the web stack, which aggregates the surfaces below. Native
+  Compose screen consuming board-api JSON is the v2 option.
+
+
+  REPORT OUTLINE — hub page sections (every recurring trading report surface in ssot.jobs.yml):
+
+  1. TODAY — ada-market-report CMS market-report page (06:45 snapshot + <!-- market:research --> broker block),
+  wiki-market-news-digest, portfolio-morning-digest TG 07:00, portfolio-morning-advice -> Education:Portfolio-Morning-Review.
+
+  2. PORTFOLIO — My-Portfolio wiki page (30m upsert), portfolio-pulse daily unified positions+signals (docs/reports/portfolio-pulse-<date>),
+  settrade-aihub-portfolio live SET book (30m, settrade-portfolio MDDB collection), portfolio-cash-harvest, kasset-my-page
+  (My-Funds-Portfolio), gold-my-page, TTB e-statement positions (tns-estatement-positions monthly), eToro catalog/bars.
+
+  3. SET DESK — trading-daily-brief 08:45 pre-open plan records + ChabaGold TG, trading-daily-reconcile 17:30 marks/closures/scoreboard
+  + shadow books, trading-shadow-alerts 07:45, set-paper-trade + set-ord100-paper + set-factor-paper daily ledgers,
+  set-sector-paper + set-timing-overlay-paper monthly, set-lowvol-paper daily, set-intraday-collect + midday/pre-close
+  track marks.
+
+  4. SIGNALS — set-anomaly-scan daily (mover patterns -> auto-cards), set-flow-daily investor-type flows, set50-review-watch
+  index roster diff, set50-factsheet-collect daily panel, set-market-expansion, market-calls-score -> Market-Calls-Scorecard,
+  picks-tracker daily basket vs SET.
+
+  5. VI RESEARCH — vi-score-incremental-weekly, vi-flags reports, vi-paper-refresh quarterly + vi-paper-monitor
+  weekly, vi-us-paper-refresh weekly shadow book, vi-scoreboard-weekly rollup, vi-eval-refresh monthly, vi-fundamentals-pit-quarterly.
+
+  6. MACRO & FLOWS — gold-thb-usd-lab daily causality rescore, gold-forecast-eval daily benchmark, gold-watch/gold-tg-report
+  30min card, global-index-bars daily, cot-collector weekly COT, news-sentiment-eval weekly.
+
+  7. NEWS & EVENTS — market-research-ingest broker PDFs, news-event-feeds/study/rescore, contract-intel daily, news-sentiment
+  overlay.
+
+  8. ARCHIVE & PROGRAM — report-ledger filtered to trading artifacts (GET /report-ledger on board-api already exists;
+  apps/report-ledger page is the precedent), docs/reports trading corpus (trading-strategy-eval, trading-lifecycle
+  stage-map.json from trading-lifecycle-sweep weekly, research-wiki-digest Research-* P&L/verdict pages, trading-eval
+  benchmark wiki refresh).
+
+
+  DONE-WHEN: ''trading'' tile on Chaba App home grid opens the hub; every section above reachable in <=2 taps; icon
+  matches module-grid conventions; no secrets/keys in the app (all reads via board-api/MDDB public surfaces).'
+ref: OPS-3311
+comms:
+- at: 2026-12-25 09:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_fomc'' (verdict/NULL owned by lab-event-calendar-analysis)'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''portfolio-pulse-unified-venues-suggestions'' (backlog/idle shares
+    etoro, portfolio, position, pulse, style, unified)'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares advice, morning,
+    outline, portfolio, system)'
+- at: 2026-12-25 09:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares artifact, ask,
+    design, feed, lifecycle, scoreboard)'
+awaiting_action: true
