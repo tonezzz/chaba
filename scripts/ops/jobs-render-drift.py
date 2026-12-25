@@ -129,6 +129,30 @@ print(json.dumps({"units": out, "timers": states}))
 # all mean the timer will never fire.
 _ENABLED_OK = ("enabled", "static", "indirect", "generated", "alias")
 
+# Pinned env invariants (card tg-watcher-batch-flip-reverted, 2026-12-25).
+# ssot.jobs.yml env blocks are plain manifest data: a stale-branch merge
+# can silently revert a decided flip — d679f5f8147 resolved the file to
+# the pre-flip side 11min after 41efd42b8da landed the tg->file batching,
+# and every existing check passed for 6 days because manifest, render,
+# and installed units all agreed on the WRONG value. Render-drift only
+# proves consistency, so decided env pins are asserted here: the
+# rendered <job>.service must carry each pinned Environment= line or the
+# gate FAILs. To change a pin, change the decision AND this table.
+PINNED_UNIT_ENV = {
+    "kanban-notify": {
+        "BOARD_NOTIFY_CHANNEL": "file",
+        "BOARD_NOTIFY_FILE": "%h/.local/state/kanban-notify.jsonl",
+    },
+    "nest-queue-watch": {
+        "BOARD_NOTIFY_CHANNEL": "file",
+        "BOARD_NOTIFY_FILE": "%h/.local/state/nest-queue-watch.jsonl",
+    },
+    "devin-dispatch-tg-watch": {
+        "BOARD_NOTIFY_CHANNEL": "file",
+        "BOARD_NOTIFY_FILE": "%h/.local/state/devin-dispatch-tg-watch.jsonl",
+    },
+}
+
 
 def _load_render_jobs():
     spec = importlib.util.spec_from_file_location(
@@ -180,6 +204,25 @@ def check_repo(findings):
         for name, body in rj.render_host(man, host).items():
             expected[f"{host}/{name}"] = body
     _diff_dir(expected, GENERATED_DIR, "generated-units", findings)
+
+    # pinned env invariants — decided env that must survive manifest
+    # merges (see PINNED_UNIT_ENV). Checks the RENDER, not just the
+    # committed dir, so it fires before a bad manifest can be committed.
+    hosts_by_id = {j.get("id"): j.get("host") for j in man["jobs"]}
+    for job_id, pins in PINNED_UNIT_ENV.items():
+        host = hosts_by_id.get(job_id)
+        body = expected.get(f"{host}/{job_id}.service", "")
+        for key, val in pins.items():
+            line = f'Environment="{key}={val}"'
+            if line in body:
+                _finding(findings, "OK", "env-pin", f"{host}/{job_id}.service",
+                         f"{key}={val}")
+            else:
+                _finding(findings, "FAIL", "env-pin",
+                         f"{host}/{job_id}.service",
+                         f"pinned env missing: {line} — decided env "
+                         "regressed in ssot.jobs.yml (update the decision "
+                         "and PINNED_UNIT_ENV together)")
 
     # committed docs/ssot/generated/jobs.<host>.yml vs render-jobs-catalog
     with tempfile.TemporaryDirectory() as td:
