@@ -1,7 +1,7 @@
 id: lyapunov-follow-up-volatility-preserving-5245b1
 title: 'Lyapunov follow-up: volatility-preserving surrogate null (AAFT/GARCH) for edge-exhaust returns'
 column: doing
-updated: 2026-12-26 04:35
+updated: 2026-12-26 04:49
 brief: 'signal-geom-lyapunov (OPS-2580) found a NULL for deterministic chaos on SET/MAI/XAU-THB daily returns, but
   phase-randomized surrogates cannot distinguish chaos from volatility clustering — obs lambda sits ~10% above surr
   median and D2 ~5-15% below, significant in many windows. Optional loophole-closer: rerun lyapunov_screen.py with
@@ -338,6 +338,13 @@ comms:
     was to create one); dispatch rails forbid pushing/infra changes, so I am implementing the AAFT+GARCH(1,1) surrogate
     null + validation inside the chaba worktree next to lyapunov_screen.py (experiments/gold-thb-usd-causality/research/)
     — will flag repo-home gap in outcome.'
+- at: 2026-12-26 04:49
+  from: devin
+  text: 'DONE (dispatch a32bfb64e79): volatility-preserving surrogate null implemented + run. Script experiments/gold-thb-usd-causality/research/lyapunov_vol_surrogate.py
+    with 4 nulls (aaft, garch(1,1) resid-bootstrap, ewma resid-bootstrap, signflip |r|-preserving); selftest 9/9
+    PASS; report docs/reports/edge-exhaust/lyapunov-vol-surrogate-2026-12-26.{md,json}. RESULT: obs lambda inside
+    every surrogate band at median level — vol clustering fully explains the phase-null excess; chaos stays dead.
+    Caveat: d'
 requests:
 - id: the-card-requests-a-volatility-d1a33d
   ask: The card requests a volatility-preserving surrogate null (AAFT/GARCH) follow-up for edge-exhaust returns
