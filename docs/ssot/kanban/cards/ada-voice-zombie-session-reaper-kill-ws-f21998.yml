@@ -1,7 +1,7 @@
 id: ada-voice-zombie-session-reaper-kill-ws-f21998
 title: 'ada-voice: zombie-session reaper — kill /ws sessions with no audio either direction'
-column: doing
-updated: 2026-12-26 02:45
+column: review
+updated: 2026-12-26 02:52
 priority: medium
 tags:
 - ada-voice
@@ -28,20 +28,22 @@ spec: 'Problem: half-dead /ws sessions linger for hours. Verified 2026-12-25 on 
   Deploy per AGENTS.md (tool-lint + pytest + deploy-ada.sh idc03).'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798203685
   lane: devin
   lane_source: fallback
   repo: chaba
   attempts: 2
-  result: 'exit=1 | devin-task-20261225-193316-problem-half-dead-ws-sessions-.service: Failed with result ''exit-code''.
-    | devin-task-20261225-193316-problem-half-dead-ws-sessions-.service: Consumed 9min 24.201s CPU time, 1.4G memory
-    peak, 0B memory swap peak.'
+  result: 'exit=0 pencontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691226-023750-problem-half-dead-ws-sessions-.service:
+    Consumed 3min 7.812s CPU time over 8min 2.232s wall clock time, 2G memory peak, 1.1G memory swap peak.'
   last_failure: 'exit=1 | devin-task-20261225-193316-problem-half-dead-ws-sessions-.service: Failed with result
     ''exit-code''. | devin-task-20261225-193316-problem-half-dead-ws-sessions-.service: Consumed 9min 24.201s CPU
     time, 1.4G memory peak, 0B memory swap peak.'
   runner: tony-dell
   task_id: 25691226-023750-problem-half-dead-ws-sessions-
+  verified: true
+  sweep:
+    stale_running: 2026-12-26 02:52
 comms:
 - at: 2026-12-25 15:19
   from: chaba
@@ -353,9 +355,39 @@ comms:
     (worktree ./ada-voice-wt; branch ref persists in ~/CascadeProjects/ada-voice). Reviewed merged code in context:
     reaper sibling to stall_watchdog, client_frame_at/provider_event_at monotonic stamps, _idle_reap_blocker guards
     pending turns/tools/fre'
+- at: 2026-12-26 02:52
+  from: tony-dell
+  text: 'finished (ok): exit=0 pencontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691226-023750-problem-half-de'
+- at: 2026-12-26 02:52
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-26 02:52
+  from: chaba
+  text: pushed dispatch/25691226-023750-problem-half-dead-ws-sessions- to origin
+- at: 2026-12-26 02:52
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-26 02:52
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-26 02:52
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-26 02:52
+  from: chaba
+  text: auto-merged 7f3c2921 (dispatch/25691226-023750-problem-half-dead-ws-sessions-) → origin/master
+- at: 2026-12-26 02:52
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691226-023750-problem-half-dead-ws-sessions-,
+    branch dispatch/25691226-023750-problem-half-dead-ws-sessions-'
+- at: 2026-12-26 02:52
+  from: chaba
+  text: 'merge-sweep: devin-task-25691226-023750-problem-half-dead-ws-sessions- no longer active on tony-dell but
+    card still says running — sweeping its branch'
 ref: ADA-3342
 spec_verified: '2026-12-25'
 ansible: 'na: ada-voice python code change only, no host/service config'
 claim:
   since: 2026-12-26 02:37
-  session: 25691226-023750-problem-half-dead-ws-sessions-
+review_kind: verify
