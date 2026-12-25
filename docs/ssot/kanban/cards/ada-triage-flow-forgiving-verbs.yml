@@ -1,0 +1,47 @@
+id: ada-triage-flow-forgiving-verbs
+title: 'Ada kanban triage: model fumbles two-step triage_choice — accept loose follow-ups'
+column: doing
+updated: 2026-12-25 18:48
+priority: high
+tags:
+- ada-voice
+- voice-ux
+- tool-design
+spec: 'Observed live 2026-12-25 18:40 ada-dev session: triage serves a card + menu correctly, but the model then
+  (1) invents nonexistent action triage_menu, (2) hallucinates card ids instead of using the served one, (3) abandons
+  the board flow. The triage/triage_choice two-step coupling — exact choice ids like queue:<card-id> — is a repeated
+  model failure point. Fix: after triage starts a session, accept loose natural follow-ups (queue it, skip, next,
+  read, stop, ask) resolved against the ACTIVE triage card server-side, so the model never needs exact ids. Verify:
+  unit tests for loose-verb resolution + live voice smoke.'
+note: Filed by devin after log-level diagnosis of Tony's ada-dev session — infra verified healthy (board-api 200s
+  throughout), failure is tool-design friction.
+ref: ADA-3352
+comms:
+- at: 2026-12-25 18:48
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 18:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares resolved)'
+- at: 2026-12-25 18:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares dev, serve)'
+- at: 2026-12-25 18:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares ask, smoke)'
+- at: 2026-12-25 18:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-persona-split-leftovers'' (backlog/idle shares serve, ups)'
+- at: 2026-12-25 18:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares exact, ups)'
+- at: 2026-12-25 18:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares serve,
+    side)'
+- at: 2026-12-25 18:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-app-trading-module'' (review/idle shares ask, design)'
+- at: 2026-12-25 18:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares design, like)'
