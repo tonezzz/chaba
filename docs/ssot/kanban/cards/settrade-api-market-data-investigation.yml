@@ -1,7 +1,7 @@
 id: settrade-api-market-data-investigation
 title: Settrade API investigation — odd-lot + intraday market data access
 column: backlog
-updated: 2026-12-25 09:50
+updated: 2026-12-25 15:05
 tags:
 - trading
 - set
@@ -53,3 +53,10 @@ comms:
     set.or.th/smartmarketplace (SET-assigned credentials — likely needs email request to infoproducts@set.or.th).
     Verified live: endpoints respond (400 without key, no Incapsula). ALSO found on settrade.com public API (warmed-session
     access works): /api/set/biglot (daily block trades/symbol'
+- at: 2026-12-25 15:05
+  from: devin
+  text: 'Credentials received + stored at ~/.config/secrets/set-marketplace.env (SET_API_KEY 16ch, SET_API_SECRET
+    44ch). VERIFICATION FAILED: all marketplace.set.or.th endpoints return ''api key doesn''t found'' with header
+    api-key (correct per spec PDF). Likely cause: these are the SMART Marketplace APP credentials — spec step 3
+    says you must log into smartmarketplace and CREATE an API key there; the generated key is probably a different
+    value than the app id. OR the key needs product entitlement/propagati'
