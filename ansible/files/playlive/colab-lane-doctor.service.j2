@@ -1,0 +1,12 @@
+[Unit]
+Description=Colab lane doctor — prereq health probe (read-only)
+# Runs scripts/colab/colab-lane-doctor.sh once per timer fire: keyring,
+# CDP endpoint, notebook tabs, Drive auto-queue marker, oauth-consent
+# grants, quota-status freshness, lane-health ledger. Read-only probes;
+# results land in the journal + state file. Fleet visibility comes from
+# the ssot.health entries (colab-lane-timer / colab-serve-tunnel).
+
+[Service]
+Type=oneshot
+ExecStart=%h/CascadeProjects/chaba/scripts/colab/colab-lane-doctor.sh --json
+Nice=10

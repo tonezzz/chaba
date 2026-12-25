@@ -1,0 +1,14 @@
+[Unit]
+Description=Colab lane doctor timer — daily prereq probe
+# The lane scripts write lane-health records per run, but prereq drift
+# (keyring locked, CDP dead, sign-in tab parked, quota ledger stale)
+# only shows up when someone runs the doctor. Daily is enough — the
+# arbiter's own retries surface hard failures within ~20min anyway.
+
+[Timer]
+OnCalendar=*-*-* 06,18:00:00
+Persistent=true
+Unit=colab-lane-doctor.service
+
+[Install]
+WantedBy=timers.target

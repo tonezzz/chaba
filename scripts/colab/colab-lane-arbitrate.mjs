@@ -196,6 +196,52 @@ function lslRows(path) {
     .filter(r => r.mt);
 }
 
+// Requires-gate (2026-12-25): demand counted any fresh pack dir — a
+// pack gated on unmet `requires:` preempted serve for up to 72h while
+// being permanently unrunnable (the runner skips it, the arbiter can't
+// see that). Evaluate pack.yml requires: against done markers; an
+// unreadable pack.yml fails OPEN (still counts as demand) so a transient
+// rclone miss can't hide real work. `needs:` caps describe the runtime,
+// not the pack — not evaluable host-side; the runner owns those.
+// Gated packs stay eligible: markers persist and packscan re-evaluates
+// every tick, so demand appears the moment deps complete.
+const LAST_GATED = [];
+function packRequires(name) {
+  const yml = rclone(['cat', `${NEST_REMOTE}/packs/${name}/pack.yml`]);
+  if (!yml) return null;
+  const reqs = [];
+  let inReq = false;
+  for (const line of yml.split('\n')) {
+    if (/^requires\s*:/.test(line)) {
+      const inline = line.replace(/^requires\s*:\s*/, '').trim();
+      if (inline.startsWith('[')) {
+        for (const m of inline.matchAll(/['"]?([A-Za-z0-9_.-]+)['"]?/g)) reqs.push(m[1]);
+      } else if (inline && inline !== '|' && inline !== '>') {
+        reqs.push(inline.replace(/^['"]|['"],?$/g, ''));
+      }
+      inReq = true;
+      continue;
+    }
+    if (!inReq) continue;
+    const item = line.match(/^\s+-\s+(.+)$/);
+    if (item) {
+      reqs.push(item[1].trim().replace(/^['"]|['"]$/g, '').split(/\s+#/)[0]);
+      continue;
+    }
+    if (/^\S/.test(line) && line.trim()) break;
+  }
+  return reqs.filter(Boolean);
+}
+function requiresMet(name) {
+  const reqs = packRequires(name);
+  if (reqs === null) return true;
+  for (const req of reqs) {
+    const done = rclone(['lsf', `${NEST_REMOTE}/packs/${req}/done`, '--files-only']);
+    if (!(done && done.includes('done'))) return false;
+  }
+  return true;
+}
+
 function batchDemand() {
   const reasons = [];
   const now = Date.now();
@@ -211,6 +257,7 @@ function batchDemand() {
       rclone(['deletefile', `${NEST_REMOTE}/queue/demand/${row.name}`]);
       continue;
     }
+    if (!requiresMet(pack)) { LAST_GATED.push(`demand:${pack}`); continue; }
     reasons.push(`demand:${pack}`);
   }
   const acked = new Set(
@@ -246,6 +293,7 @@ function packDemand() {
     if (done && done.includes('done')) continue;
     const inputs = rclone(['lsf', `${NEST_REMOTE}/packs/${name}/inputs`, '--files-only']);
     if (!inputs || !inputs.trim()) continue;
+    if (!requiresMet(name)) { LAST_GATED.push(`packscan:${name}`); continue; }
     reasons.push(`packscan:${name}`);
   }
   return reasons;
@@ -388,7 +436,7 @@ async function main() {
   // kernel window where the VM still holds the GPU.
   const serving = sig.http || (sig.fresh && sig.alive === true);
   const serveRecent = !!sig.fresh;
-  log('state', { serving, serveRecent, http: sig.http, demand });
+  log('state', { serving, serveRecent, http: sig.http, demand, gated: LAST_GATED });
 
   if (demand.length) {
     if ((serving || serveRecent) && PREEMPT) {

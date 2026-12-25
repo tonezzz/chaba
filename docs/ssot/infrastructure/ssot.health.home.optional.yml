@@ -41,3 +41,18 @@ services:
       - home
     note: "Camera panel moved to tony-omen:8091 in the phase-5 LAN cohort; tony-dell:8090 is cast-shots."
     host: tony_omen
+  - id: colab-serve-tunnel
+    name: Colab Serve Tunnel (:11448)
+    type: http
+    url: http://100.102.134.91:11448/api/tags
+    expected_status: 200
+    timeout: 10
+    category: optional
+    profiles:
+      - home
+    note: "Intermittent BY DESIGN — DOWN is normal while batch demand owns the single T4 session or no idle-fill demand exists; the colab-lane arbiter revives it automatically. Only investigate if down >24h or lane-health/serve.json shows auth-expired. Chain: idc03 upstream-fwd-11448 -> ollama-l7-proxy :11449 -> colabtun :11434 -> Colab VM ollama"
+    recovery_actions:
+      - "Check arbiter state: journalctl --user -u colab-lane.service on tony-macbook"
+      - "Lane health record: rclone cat gdrive:ada-nest/queue/lane-health/serve.json"
+      - "idc03 chain: systemctl status upstream-fwd-11448.socket ollama-l7-proxy.service"
+    host: idc03

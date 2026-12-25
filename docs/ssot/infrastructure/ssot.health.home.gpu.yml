@@ -72,3 +72,19 @@ services:
       means the GPU is free). Relays fall back to local whisper when
       this is down. stacks/tony-omen/ada-whisper"
     host: tony_omen
+  - id: colab-lane-timer
+    name: Colab Lane Arbiter Timer
+    type: systemd
+    service: colab-lane.timer
+    expected_state: active
+    timeout: 5
+    category: gpu
+    profiles:
+      - home
+    note: "Colab T4 lane arbiter on tony-macbook — arbitrates the single concurrent GPU session between batch queue and serve-worker idle-fill every 20min (scripts/colab/colab-lane-arbitrate.mjs). User unit; prereq probe: colab-lane-doctor.timer (2x daily). Lane runbook: docs/kb/colab-mcp-jobs.md"
+    recovery_actions:
+      - "On tony-macbook: systemctl --user status colab-lane.timer"
+      - "Manual tick: systemctl --user start colab-lane.service; logs: journalctl --user -u colab-lane.service -n 100"
+      - "Doctor: systemctl --user start colab-lane-doctor.service && journalctl --user -u colab-lane-doctor.service"
+      - "Lane-health ledger: rclone lsf gdrive:ada-nest/queue/lane-health/"
+    host: tony_macbook
