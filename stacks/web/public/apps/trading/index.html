@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Trading Hub · Chaba</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #131c31;
+      --card: #1e293b;
+      --card-hover: #26354d;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --ok-bg: #064e3b;
+      --warn: #fbbf24;
+      --warn-bg: #78350f;
+      --open: #f59e0b;
+      --produced: #38bdf8;
+      --produced-bg: #0c4a6e;
+      --delivered: #34d399;
+      --stale: #f87171;
+      --stale-bg: #7f1d1d;
+      --doing: #a78bfa;
+      --doing-bg: #3b0764;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Sticky header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px 8px;
+    }
+    .hdr-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #17253d;
+      border: 1px solid #2b4263;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .hdr-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hdr-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+    .icon-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn:active { background: var(--card-hover); }
+
+    .search-wrap {
+      position: relative;
+      margin-bottom: 8px;
+    }
+    #q {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 8px 34px 8px 11px;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    #q:focus { border-color: var(--accent); }
+    #q-clear {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      font-size: 1rem;
+      padding: 4px 6px;
+      cursor: pointer;
+      display: none;
+    }
+    #q-clear.show { display: block; }
+
+    /* Section pill bar */
+    .pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .pills::-webkit-scrollbar { display: none; }
+    .pill-btn {
+      flex: 0 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .pill-btn.active {
+      background: #0c4a6e;
+      border-color: var(--accent);
+      color: #f0f9ff;
+    }
+
+    main {
+      padding: 12px;
+      max-width: 980px;
+      margin: 0 auto;
+      padding-bottom: 36px;
+    }
+
+    /* Live KPI strip */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 10px;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .kpi:hover { border-color: #475569; }
+    .kpi-label {
+      font-size: 0.66rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-val {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+    .kpi-sub {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .c-ok { color: var(--ok); }
+    .c-open { color: var(--open); }
+    .c-prod { color: var(--produced); }
+    .c-stale { color: var(--stale); }
+    .c-doing { color: var(--doing); }
+
+    .api-warn {
+      display: none;
+      background: var(--warn-bg);
+      color: #fef3c7;
+      border: 1px solid #b45309;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.75rem;
+      margin-bottom: 10px;
+    }
+    .api-warn.show { display: block; }
+
+    /* Sections */
+    .sec {
+      margin-bottom: 16px;
+    }
+    .sec.hidden { display: none; }
+    .sec-hdr {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 0 2px 8px;
+    }
+    .sec-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      margin: 0;
+    }
+    .sec-meta {
+      font-size: 0.7rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 8px;
+    }
+    .item {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 11px;
+      color: inherit;
+      text-decoration: none;
+      transition: background 0.12s, border-color 0.12s;
+      min-height: 74px;
+    }
+    .item:hover {
+      background: var(--card-hover);
+      border-color: #4b6587;
+      text-decoration: none;
+    }
+    .item.hidden { display: none; }
+    .item-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .item-name {
+      font-weight: 600;
+      font-size: 0.88rem;
+      color: #f1f5f9;
+      word-break: break-word;
+    }
+    .item-cadence {
+      flex: 0 0 auto;
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 1px 6px;
+      white-space: nowrap;
+    }
+    .item-desc {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .item-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 7px;
+    }
+    .tag {
+      font-size: 0.65rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #0f172a;
+      color: #93c5fd;
+      border: 1px solid #1e3a5f;
+      white-space: nowrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge.ok, .badge.delivered { background: var(--ok-bg); color: var(--ok); }
+    .badge.open, .badge.untracked, .badge.declared, .badge.unprobed { background: var(--warn-bg); color: var(--warn); }
+    .badge.produced, .badge.review { background: var(--produced-bg); color: var(--produced); }
+    .badge.stale, .badge.missing, .badge.unreachable { background: var(--stale-bg); color: var(--stale); }
+    .badge.doing { background: var(--doing-bg); color: var(--doing); }
+
+    /* Live Archive sub-panels */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-top: 10px;
+      overflow: hidden;
+    }
+    .panel-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border);
+      background: #172033;
+    }
+    .panel-title {
+      font-weight: 700;
+      font-size: 0.82rem;
+    }
+    .filter-row {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .fbtn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.69rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .fbtn.active {
+      border-color: var(--accent);
+      color: #f0f9ff;
+      background: #0c4a6e;
+    }
+    .list {
+      divide-color: var(--border);
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+      font-size: 0.78rem;
+    }
+    .row:last-child { border-bottom: 0; }
+    .row-main { min-width: 0; flex: 1; }
+    .row-title { color: var(--text); word-break: break-word; }
+    .row-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.69rem;
+      color: var(--muted);
+      margin-top: 2px;
+      word-break: break-all;
+    }
+    .row-right {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      font-size: 0.69rem;
+      color: var(--muted);
+    }
+    .empty {
+      padding: 12px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-align: center;
+    }
+    .empty-global {
+      display: none;
+      padding: 22px 12px;
+      text-align: center;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+    .empty-global.show { display: block; }
+    @media (max-width: 480px) {
+      .grid { grid-template-columns: 1fr; }
+      .kpis { gap: 6px; }
+      .kpi { padding: 8px; }
+      .kpi-val { font-size: 0.96rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hdr-row">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <line x1="7" y1="3" x2="7" y2="21" stroke="#34d399" stroke-width="2"/>
+            <rect x="4.5" y="7" width="5" height="9" rx="1" fill="#34d399"/>
+            <line x1="17" y1="4" x2="17" y2="21" stroke="#f87171" stroke-width="2"/>
+            <rect x="14.5" y="8" width="5" height="8" rx="1" fill="#f87171"/>
+          </svg>
+        </span>
+        <div>
+          <h1>Trading Hub</h1>
+          <div class="hdr-sub" id="status-line">loading live feeds…</div>
+        </div>
+      </div>
+      <div class="hdr-actions">
+        <button class="icon-btn" id="btn-refresh" type="button" title="Refresh live data">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <input id="q" type="search" placeholder="Search reports, jobs, stores, or cards…" autocomplete="off" />
+      <button id="q-clear" type="button" aria-label="Clear search">×</button>
+    </div>
+
+    <nav class="pills" id="section-pills" aria-label="Report sections"></nav>
+  </header>
+
+  <main>
+    <div class="kpis">
+      <div class="kpi" id="kpi-ledger" title="Jump to Trading Report Ledger">
+        <div class="kpi-label">Report Ledger</div>
+        <div class="kpi-val" id="k-ledger-val">–</div>
+        <div class="kpi-sub" id="k-ledger-sub">open / prod / deliv</div>
+      </div>
+      <div class="kpi" id="kpi-stores" title="Jump to Trading Data Stores">
+        <div class="kpi-label">Data Stores</div>
+        <div class="kpi-val" id="k-stores-val">–</div>
+        <div class="kpi-sub" id="k-stores-sub">ok / stale / miss</div>
+      </div>
+      <div class="kpi" id="kpi-cards" title="Jump to Active Trading Cards">
+        <div class="kpi-label">Active Cards</div>
+        <div class="kpi-val" id="k-cards-val">–</div>
+        <div class="kpi-sub" id="k-cards-sub">doing / review</div>
+      </div>
+    </div>
+
+    <div class="api-warn" id="api-warn"></div>
+    <div id="sections-root"></div>
+    <div class="empty-global" id="empty-global">No report surfaces match your search.</div>
+  </main>
+
+<script>
+const WIKI = "https://wiki.h3.gizmo-thailand.com/index.php/";
+const GH_REPORTS = "https://github.com/tonezzz/chaba/tree/master/docs/reports";
+const GH_BLOB = "https://github.com/tonezzz/chaba/blob/master/";
+const CMS_MARKET = "/apps/ha/ada-tony/cms/#/market-report";
+
+const TRADING_KWS = [
+  "trading", "trade", "set-", "set_", "set50", "set100", "settrade",
+  "vi-", "vi_", "gold", "portfolio", "market", "kasset", "etoro", "cot",
+  "picks", "anomaly", "flow", "macro", "sentiment", "contract",
+  "research-", "lifecycle", "trl-", "ylg", "ttb", "estatement",
+  "dividend", "fomc", "bot-", "pead", "ord100", "lowvol", "factor-paper",
+  "sector-paper", "timing-overlay", "shadow-alerts", "news-event",
+  "margin", "equity", "funds"
+];
+
+const SECTIONS = [
+  {
+    id: "today",
+    label: "Today",
+    title: "1. Today",
+    meta: "Morning snapshots & digests",
+    items: [
+      {
+        id: "ada-market-report",
+        name: "ada-market-report",
+        cadence: "06:45",
+        desc: "Daily CMS market-report snapshot + broker research block (<!-- market:research -->).",
+        href: CMS_MARKET,
+        tags: ["CMS", "snapshot"],
+      },
+      {
+        id: "wiki-market-news-digest",
+        name: "wiki-market-news-digest",
+        cadence: "daily",
+        desc: "Compiled market news digest pages published under the News: wiki namespace.",
+        href: WIKI + "Special:PrefixIndex/News:",
+        tags: ["Wiki", "news"],
+      },
+      {
+        id: "portfolio-morning-digest",
+        name: "portfolio-morning-digest",
+        cadence: "07:00 TG",
+        desc: "Morning Telegram portfolio brief paired with wiki review notes.",
+        href: WIKI + "Education:Portfolio-Morning-Review",
+        tags: ["TG", "morning"],
+      },
+      {
+        id: "portfolio-morning-advice",
+        name: "portfolio-morning-advice",
+        cadence: "daily",
+        desc: "Per-asset snapshot & advice lines -> Education:Portfolio-Morning-Review.",
+        href: WIKI + "Education:Portfolio-Morning-Review",
+        tags: ["Wiki", "advisory"],
+      },
+      {
+        id: "gold-morning-review",
+        name: "gold-morning-review",
+        cadence: "daily",
+        desc: "Daily gold morning review lesson & benchmark context.",
+        href: WIKI + "Education:Gold-Morning-Review",
+        tags: ["Wiki", "gold"],
+        stores: ["gold-position-json"],
+      },
+    ],
+  },
+  {
+    id: "portfolio",
+    label: "Portfolio",
+    title: "2. Portfolio",
+    meta: "Live books, cash, funds, gold & brokers",
+    items: [
+      {
+        id: "my-portfolio",
+        name: "My-Portfolio",
+        cadence: "30m upsert",
+        desc: "Master portfolio wiki page with advisory overlay (watch_state, flow z, margin).",
+        href: WIKI + "Education:My-Portfolio",
+        tags: ["Wiki", "master"],
+        stores: ["my-portfolio-state", "cash-summary"],
+      },
+      {
+        id: "portfolio-pulse",
+        name: "portfolio-pulse",
+        cadence: "daily",
+        desc: "Unified positions + signals report (docs/reports/portfolio-pulse-<date>).",
+        href: GH_REPORTS,
+        dynamicArtifactPrefix: "docs/reports/portfolio-pulse-",
+        tags: ["docs/reports", "unified"],
+      },
+      {
+        id: "settrade-aihub-portfolio",
+        name: "settrade-aihub-portfolio",
+        cadence: "30m",
+        desc: "Live SET book synced into the settrade-portfolio MDDB collection.",
+        href: "/apps/report-ledger/",
+        tags: ["MDDB", "SET"],
+      },
+      {
+        id: "portfolio-cash-harvest",
+        name: "portfolio-cash-harvest",
+        cadence: "scheduled",
+        desc: "Cash balances and bank transaction harvest feeding My-Portfolio.",
+        href: "/apps/report-ledger/",
+        tags: ["cash", "data-assets"],
+        stores: ["cash-summary", "bank-txns-db"],
+      },
+      {
+        id: "kasset-my-page",
+        name: "kasset-my-page",
+        cadence: "auto",
+        desc: "My-Funds-Portfolio wiki page — KAsset NAV harvest, holdings & recon.",
+        href: WIKI + "Education:My-Funds-Portfolio",
+        tags: ["Wiki", "funds"],
+        stores: ["kasset-summary", "kasset-ledger"],
+      },
+      {
+        id: "gold-my-page",
+        name: "gold-my-page",
+        cadence: "adaptive",
+        desc: "My-Gold-Portfolio wiki page — YLG ledger, physical & gold book state.",
+        href: WIKI + "Education:My-Gold-Portfolio",
+        tags: ["Wiki", "gold"],
+        stores: ["my-gold-state", "gold-position-json", "ylg-ledger"],
+      },
+      {
+        id: "tns-estatement-positions",
+        name: "tns-estatement-positions",
+        cadence: "monthly",
+        desc: "TTB e-statement positions parsed into portfolio/cash tracking.",
+        href: "/apps/report-ledger/",
+        tags: ["TTB", "statement"],
+        stores: ["cash-summary"],
+      },
+      {
+        id: "etoro-catalog",
+        name: "eToro catalog / bars",
+        cadence: "periodic",
+        desc: "eToro instrument catalog & price bars feeding portfolio-pulse and scans.",
+        href: GH_REPORTS,
+        tags: ["eToro", "bars"],
+      },
+    ],
+  },
+  {
+    id: "set-desk",
+    label: "SET Desk",
+    title: "3. SET Desk",
+    meta: "Briefs, reconciles, paper books & intraday",
+    items: [
+      {
+        id: "trading-daily-brief",
+        name: "trading-daily-brief",
+        cadence: "08:45",
+        desc: "Pre-open SET plan records + ChabaGold Telegram brief.",
+        href: GH_REPORTS,
+        tags: ["pre-open", "TG"],
+      },
+      {
+        id: "trading-daily-reconcile",
+        name: "trading-daily-reconcile",
+        cadence: "17:30",
+        desc: "End-of-day marks, closures, scoreboard, and shadow book reconciliation.",
+        href: GH_REPORTS,
+        tags: ["EOD", "scoreboard"],
+      },
+      {
+        id: "trading-shadow-alerts",
+        name: "trading-shadow-alerts",
+        cadence: "07:45",
+        desc: "Early shadow-book alert checks prior to SET session open.",
+        href: "/apps/board2/",
+        tags: ["alerts", "shadow"],
+      },
+      {
+        id: "set-paper-daily",
+        name: "Daily Paper Books",
+        cadence: "daily",
+        desc: "set-paper-trade, set-ord100-paper, set-factor-paper & set-lowvol-paper daily ledgers.",
+        href: GH_REPORTS,
+        tags: ["paper", "ledgers"],
+      },
+      {
+        id: "set-paper-monthly",
+        name: "Monthly Paper Books",
+        cadence: "monthly",
+        desc: "set-sector-paper and set-timing-overlay-paper monthly rebalance ledgers.",
+        href: GH_REPORTS,
+        tags: ["paper", "monthly"],
+      },
+      {
+        id: "set-intraday-collect",
+        name: "set-intraday-collect",
+        cadence: "intraday",
+        desc: "Intraday bar capture + midday and pre-close track marks.",
+        href: "/apps/report-ledger/",
+        tags: ["intraday", "marks"],
+      },
+    ],
+  },
+  {
+    id: "signals",
+    label: "Signals",
+    title: "4. Signals",
+    meta: "Scans, flows, index roster & scorecards",
+    items: [
+      {
+        id: "set-anomaly-scan",
+        name: "set-anomaly-scan",
+        cadence: "daily",
+        desc: "SET mover pattern scanner — files auto-cards onto board2.",
+        href: "/apps/board2/",
+        dynamicArtifactPrefix: "docs/reports/set-anomaly-scan-",
+        tags: ["board2", "scanner"],
+      },
+      {
+        id: "set-flow-daily",
+        name: "set-flow-daily",
+        cadence: "daily",
+        desc: "SET investor-type net flows (foreign, institutional, prop, retail).",
+        href: GH_REPORTS,
+        tags: ["flows", "SET"],
+      },
+      {
+        id: "set50-review-watch",
+        name: "set50-review-watch",
+        cadence: "scheduled",
+        desc: "SET50/SET100 index constituent review & roster diff watch.",
+        href: GH_REPORTS,
+        tags: ["SET50", "roster"],
+      },
+      {
+        id: "set50-factsheet-collect",
+        name: "set50-factsheet-collect",
+        cadence: "daily",
+        desc: "Daily SET50 factsheet panel collection.",
+        href: "/apps/report-ledger/",
+        tags: ["SET50", "panel"],
+      },
+      {
+        id: "set-market-expansion",
+        name: "set-market-expansion",
+        cadence: "periodic",
+        desc: "Universe expansion checks beyond core SET50/SET100 screens.",
+        href: GH_REPORTS,
+        tags: ["universe", "SET"],
+      },
+      {
+        id: "market-calls-score",
+        name: "market-calls-score",
+        cadence: "daily/wk",
+        desc: "Scores daily Market-Outlook CALL| blocks -> Education:Market-Calls-Scorecard.",
+        href: WIKI + "Education:Market-Calls-Scorecard",
+        tags: ["Wiki", "scorecard"],
+      },
+      {
+        id: "picks-tracker",
+        name: "picks-tracker",
+        cadence: "daily",
+        desc: "Tracked picks basket performance vs SET benchmark.",
+        href: GH_REPORTS,
+        tags: ["picks", "benchmark"],
+      },
+    ],
+  },
+  {
+    id: "vi-research",
+    label: "VI Research",
+    title: "5. VI Research",
+    meta: "Scores, flags, PIT fundamentals & shadow books",
+    items: [
+      {
+        id: "vi-score-incremental-weekly",
+        name: "vi-score-incremental-weekly",
+        cadence: "weekly",
+        desc: "Incremental value-investing score recomputation and updates.",
+        href: GH_REPORTS,
+        tags: ["VI", "scoring"],
+      },
+      {
+        id: "vi-flags",
+        name: "vi-flags",
+        cadence: "periodic",
+        desc: "VI quality/red-flag screening reports across tracked equities.",
+        href: GH_REPORTS,
+        tags: ["VI", "flags"],
+      },
+      {
+        id: "vi-paper-books",
+        name: "vi-paper-refresh & monitor",
+        cadence: "qtr / wk",
+        desc: "Quarterly VI paper rebalance + weekly vi-paper-monitor tracking.",
+        href: GH_REPORTS,
+        tags: ["VI", "paper"],
+      },
+      {
+        id: "vi-us-paper-refresh",
+        name: "vi-us-paper-refresh",
+        cadence: "weekly",
+        desc: "Weekly US VI shadow book refresh.",
+        href: GH_REPORTS,
+        tags: ["VI", "US"],
+      },
+      {
+        id: "vi-scoreboard-weekly",
+        name: "vi-scoreboard-weekly",
+        cadence: "weekly",
+        desc: "Weekly VI performance rollup & scoreboard.",
+        href: GH_REPORTS,
+        tags: ["VI", "scoreboard"],
+      },
+      {
+        id: "vi-eval-refresh",
+        name: "vi-eval-refresh",
+        cadence: "monthly",
+        desc: "Monthly VI factor/cache/evaluation refresh.",
+        href: GH_REPORTS,
+        tags: ["VI", "eval"],
+      },
+      {
+        id: "vi-fundamentals-pit-quarterly",
+        name: "vi-fundamentals-pit-quarterly",
+        cadence: "quarterly",
+        desc: "Point-in-time (PIT) fundamentals snapshot to avoid look-ahead bias.",
+        href: GH_REPORTS,
+        tags: ["VI", "PIT"],
+      },
+    ],
+  },
+  {
+    id: "macro-flows",
+    label: "Macro & Flows",
+    title: "6. Macro & Flows",
+    meta: "Gold, FX, global indices, COT & sentiment",
+    items: [
+      {
+        id: "gold-thb-usd-lab",
+        name: "gold-thb-usd-lab",
+        cadence: "daily",
+        desc: "Daily gold / THB / USD causality rescore and regime checks.",
+        href: GH_REPORTS,
+        tags: ["gold", "FX"],
+      },
+      {
+        id: "gold-forecast-eval",
+        name: "gold-forecast-eval",
+        cadence: "daily",
+        desc: "Daily benchmark evaluation of gold forecast accuracy.",
+        href: GH_REPORTS,
+        tags: ["gold", "eval"],
+        stores: ["gold-forecast-store"],
+      },
+      {
+        id: "gold-watch",
+        name: "gold-watch / gold-tg-report",
+        cadence: "30m",
+        desc: "Live gold watch state & 30-min Telegram report card.",
+        href: WIKI + "Education:My-Gold-Portfolio",
+        tags: ["gold", "TG"],
+        stores: ["gold-watch-state", "gold-tg-report-state"],
+      },
+      {
+        id: "global-index-bars",
+        name: "global-index-bars",
+        cadence: "daily",
+        desc: "Daily global benchmark index bar ingestion.",
+        href: "/apps/report-ledger/",
+        tags: ["macro", "indices"],
+      },
+      {
+        id: "cot-collector",
+        name: "cot-collector",
+        cadence: "weekly",
+        desc: "Weekly CFTC Commitment of Traders positioning collector.",
+        href: GH_REPORTS,
+        tags: ["macro", "COT"],
+      },
+      {
+        id: "news-sentiment-eval",
+        name: "news-sentiment-eval",
+        cadence: "weekly",
+        desc: "Weekly evaluation of news sentiment signal calibration.",
+        href: GH_REPORTS,
+        tags: ["sentiment", "eval"],
+      },
+    ],
+  },
+  {
+    id: "news-events",
+    label: "News & Events",
+    title: "7. News & Events",
+    meta: "Broker PDFs, event studies, contracts & sentiment",
+    items: [
+      {
+        id: "market-research-ingest",
+        name: "market-research-ingest",
+        cadence: "periodic",
+        desc: "Ingests broker research PDFs feeding the CMS market-report block.",
+        href: CMS_MARKET,
+        tags: ["PDFs", "brokers"],
+      },
+      {
+        id: "news-event-pipeline",
+        name: "news-event-feeds / study / rescore",
+        cadence: "recurring",
+        desc: "Event-window news feeds, impact study, and rescoring loop.",
+        href: GH_REPORTS,
+        tags: ["events", "study"],
+      },
+      {
+        id: "contract-intel",
+        name: "contract-intel",
+        cadence: "daily",
+        desc: "Daily corporate contract & filing intelligence tracker.",
+        href: GH_REPORTS,
+        tags: ["filings", "intel"],
+      },
+      {
+        id: "news-sentiment-overlay",
+        name: "news-sentiment overlay",
+        cadence: "daily",
+        desc: "Sentiment overlay merged across daily market & event scans.",
+        href: WIKI + "Special:PrefixIndex/News:",
+        tags: ["sentiment", "overlay"],
+      },
+    ],
+  },
+  {
+    id: "archive",
+    label: "Archive",
+    title: "8. Archive & Program",
+    meta: "Ledger, lifecycle map, corpus & live board feeds",
+    hasLivePanels: true,
+    items: [
+      {
+        id: "report-ledger-full",
+        name: "Report Ledger & Data Assets",
+        cadence: "live",
+        desc: "Full board-api report-request ledger and store catalog view.",
+        href: "/apps/report-ledger/",
+        tags: ["board-api", "full"],
+      },
+      {
+        id: "board2",
+        name: "Kanban Board (board2)",
+        cadence: "live",
+        desc: "Interactive Kanban board for all trading, signal, and ops cards.",
+        href: "/apps/board2/",
+        tags: ["board2", "cards"],
+      },
+      {
+        id: "trading-lifecycle-map",
+        name: "trading-lifecycle stage-map.json",
+        cadence: "weekly",
+        desc: "Stage map produced by trading-lifecycle-sweep (docs/reports/trading-lifecycle/).",
+        href: GH_BLOB + "docs/reports/trading-lifecycle/stage-map.json",
+        tags: ["TRL", "JSON"],
+      },
+      {
+        id: "docs-reports-corpus",
+        name: "docs/reports Trading Corpus",
+        cadence: "git",
+        desc: "trading-strategy-eval, backtests, audits, and dated markdown/JSON reports.",
+        href: GH_REPORTS,
+        tags: ["GitHub", "corpus"],
+      },
+      {
+        id: "research-wiki-digest",
+        name: "research-wiki-digest (Research-*)",
+        cadence: "recurring",
+        desc: "Research-* P&L and verdict pages on MediaWiki.",
+        href: WIKI + "Special:PrefixIndex/Education:Research-",
+        tags: ["Wiki", "verdicts"],
+      },
+      {
+        id: "trading-eval-wiki",
+        name: "trading-eval Benchmark Wiki",
+        cadence: "recurring",
+        desc: "Education:Index rollup for trading-eval benchmarks & lessons.",
+        href: WIKI + "Education:Index",
+        tags: ["Wiki", "index"],
+      },
+    ],
+  },
+];
+
+const state = {
+  activeSection: "all",
+  query: "",
+  ledgerFilter: "all",
+  ledgerRows: [],
+  storeRows: [],
+  storeMap: {},
+  cardRows: [],
+};
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function isTradingBlob(obj) {
+  const blob = JSON.stringify(obj || {}).toLowerCase();
+  return TRADING_KWS.some(k => blob.includes(k));
+}
+
+function fmtAge(hours) {
+  if (hours == null || Number.isNaN(hours)) return "–";
+  if (hours < 1) return Math.max(0, Math.round(hours * 60)) + "m";
+  if (hours < 48) return hours.toFixed(1) + "h";
+  return Math.round(hours / 24) + "d";
+}
+
+function safeArtifactHref(link) {
+  if (!link) return null;
+  if (/^https?:\/\//i.test(link)) return link;
+  const clean = String(link).replace(/^\/+/, "");
+  return GH_BLOB + clean.split("/").map(encodeURIComponent).join("/");
+}
+
+function buildNav() {
+  const nav = document.getElementById("section-pills");
+  nav.innerHTML = "";
+  const pills = [{ id: "all", label: "All" }, ...SECTIONS.map(s => ({ id: s.id, label: s.label }))];
+  for (const p of pills) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pill-btn" + (state.activeSection === p.id ? " active" : "");
+    b.dataset.sec = p.id;
+    b.textContent = p.label;
+    b.addEventListener("click", () => {
+      state.activeSection = p.id;
+      document.querySelectorAll(".pill-btn").forEach(x =>
+        x.classList.toggle("active", x.dataset.sec === p.id));
+      applyFilters();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    nav.appendChild(b);
+  }
+}
+
+function renderStaticSections() {
+  const root = document.getElementById("sections-root");
+  root.innerHTML = "";
+  for (const sec of SECTIONS) {
+    const el = document.createElement("section");
+    el.className = "sec";
+    el.id = "sec-" + sec.id;
+    el.dataset.sec = sec.id;
+
+    let html = `
+      <div class="sec-hdr">
+        <h2 class="sec-title">${esc(sec.title)}</h2>
+        <span class="sec-meta">${esc(sec.meta)}</span>
+      </div>
+      <div class="grid">`;
+
+    for (const item of sec.items) {
+      const searchText = [sec.title, item.id, item.name, item.desc, item.cadence, ...(item.tags || []), ...(item.stores || [])].join(" ").toLowerCase();
+      html += `
+        <a class="item" data-item-id="${esc(item.id)}" data-search="${esc(searchText)}" href="${esc(item.href)}">
+          <div>
+            <div class="item-top">
+              <span class="item-name">${esc(item.name)}</span>
+              <span class="item-cadence">${esc(item.cadence)}</span>
+            </div>
+            <div class="item-desc">${esc(item.desc)}</div>
+          </div>
+          <div class="item-foot" id="foot-${esc(item.id)}">
+            ${(item.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")}
+          </div>
+        </a>`;
+    }
+    html += `</div>`;
+
+    if (sec.hasLivePanels) {
+      html += `
+        <div class="panel" id="panel-cards">
+          <div class="panel-hdr">
+            <span class="panel-title">Active Trading Cards (doing &amp; review)</span>
+            <span class="sec-meta" id="cards-meta">loading…</span>
+          </div>
+          <div class="list" id="cards-list"><div class="empty">loading…</div></div>
+        </div>
+
+        <div class="panel" id="panel-ledger">
+          <div class="panel-hdr">
+            <span class="panel-title">Trading Report Ledger</span>
+            <div class="filter-row" id="ledger-filters">
+              <button type="button" class="fbtn active" data-f="all">All</button>
+              <button type="button" class="fbtn" data-f="open">Open</button>
+              <button type="button" class="fbtn" data-f="produced">Produced</button>
+              <button type="button" class="fbtn" data-f="delivered">Delivered</button>
+            </div>
+          </div>
+          <div class="list" id="ledger-list"><div class="empty">loading…</div></div>
+        </div>
+
+        <div class="panel" id="panel-stores">
+          <div class="panel-hdr">
+            <span class="panel-title">Trading Data Stores</span>
+            <span class="sec-meta" id="stores-meta">loading…</span>
+          </div>
+          <div class="list" id="stores-list"><div class="empty">loading…</div></div>
+        </div>`;
+    }
+
+    el.innerHTML = html;
+    root.appendChild(el);
+  }
+
+  document.querySelectorAll("#ledger-filters .fbtn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.ledgerFilter = btn.dataset.f;
+      document.querySelectorAll("#ledger-filters .fbtn").forEach(x =>
+        x.classList.toggle("active", x === btn));
+      renderLedgerPanel();
+    });
+  });
+}
+
+function hydrateStoreBadges() {
+  for (const sec of SECTIONS) {
+    for (const item of sec.items) {
+      const foot = document.getElementById("foot-" + item.id);
+      if (!foot) continue;
+      // Remove previously injected live badges
+      foot.querySelectorAll(".live-badge").forEach(n => n.remove());
+
+      if (item.stores) {
+        for (const sid of item.stores) {
+          const s = state.storeMap[sid];
+          if (!s) continue;
+          const b = document.createElement("span");
+          b.className = `badge live-badge ${s.status || "untracked"}`;
+          const age = s.last_write?.age_hours != null ? ` ${fmtAge(s.last_write.age_hours)}` : "";
+          b.textContent = `${sid}: ${s.status || "?"}${age}`;
+          foot.appendChild(b);
+        }
+      }
+
+      if (item.dynamicArtifactPrefix && state.ledgerRows.length) {
+        const hit = state.ledgerRows
+          .filter(r => r.artifact_link && r.artifact_link.startsWith(item.dynamicArtifactPrefix))
+          .sort((a, b) => String(b.artifact_link).localeCompare(String(a.artifact_link)))[0];
+        if (hit) {
+          const cardEl = document.querySelector(`[data-item-id="${item.id}"]`);
+          const href = safeArtifactHref(hit.artifact_link);
+          if (cardEl && href) cardEl.setAttribute("href", href);
+          const b = document.createElement("span");
+          b.className = "badge live-badge ok";
+          const fname = hit.artifact_link.split("/").pop();
+          b.textContent = `latest: ${fname}`;
+          foot.appendChild(b);
+        }
+      }
+    }
+  }
+}
+
+function renderCardsPanel() {
+  const list = document.getElementById("cards-list");
+  const meta = document.getElementById("cards-meta");
+  if (!list) return;
+  const q = state.query;
+  const rows = state.cardRows.filter(c => {
+    if (!q) return true;
+    return [c.id, c.title, c.column, c.priority, ...(c.tags || [])].join(" ").toLowerCase().includes(q);
+  });
+  meta.textContent = `${rows.length} shown`;
+  if (!rows.length) {
+    list.innerHTML = `<div class="empty">${state.cardRows.length ? "No active trading cards match search." : "No active trading cards right now."}</div>`;
+    return;
+  }
+  list.innerHTML = rows.map(c => {
+    const col = c.column || "doing";
+    const href = `/apps/board2/#card=${encodeURIComponent(c.id)}`;
+    return `<div class="row">
+      <div class="row-main">
+        <a class="row-title" href="${href}">${esc(c.title || c.id)}</a>
+        <div class="row-meta">${esc(c.id)}${c.priority ? " · " + esc(c.priority) : ""}${c.updated ? " · " + esc(c.updated) : ""}</div>
+      </div>
+      <div class="row-right"><span class="badge ${esc(col)}">${esc(col)}</span></div>
+    </div>`;
+  }).join("");
+}
+
+function renderLedgerPanel() {
+  const list = document.getElementById("ledger-list");
+  if (!list) return;
+  const q = state.query;
+  const rows = state.ledgerRows.filter(r => {
+    if (state.ledgerFilter !== "all" && r.status !== state.ledgerFilter) return false;
+    if (!q) return true;
+    return [r.request_id, r.ask, r.artifact_link, r.status].join(" ").toLowerCase().includes(q);
+  }).sort((a, b) => {
+    const rank = s => s === "open" ? 0 : s === "produced" ? 1 : 2;
+    const dr = rank(a.status) - rank(b.status);
+    if (dr !== 0) return dr;
+    return (b.age_days ?? 0) - (a.age_days ?? 0);
+  });
+
+  if (!rows.length) {
+    list.innerHTML = `<div class="empty">No trading ledger rows match filter.</div>`;
+    return;
+  }
+  list.innerHTML = rows.slice(0, 120).map(r => {
+    const title = (r.ask || r.request_id || "").slice(0, 130);
+    const artHref = safeArtifactHref(r.artifact_link);
+    const artHtml = r.artifact_link
+      ? `<a href="${esc(artHref)}">${esc(r.artifact_link)}</a>`
+      : `<span>no artifact</span>`;
+    return `<div class="row">
+      <div class="row-main">
+        <div class="row-title">${esc(title)}</div>
+        <div class="row-meta">${esc(r.request_id)} · ${artHtml}</div>
+      </div>
+      <div class="row-right">
+        <span class="badge ${esc(r.status)}">${esc(r.status)}</span>
+        <span>${r.age_days ?? "–"}d</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderStoresPanel() {
+  const list = document.getElementById("stores-list");
+  const meta = document.getElementById("stores-meta");
+  if (!list) return;
+  const q = state.query;
+  const rows = state.storeRows.filter(s => {
+    if (!q) return true;
+    return [s.id, s.host, s.path, s.endpoint, s.schema_hint, ...(s.consumers || [])].join(" ").toLowerCase().includes(q);
+  }).sort((a, b) => {
+    const bad = x => (x.stale || x.status === "missing" || x.status === "unreachable" || x.status === "stale") ? 0 : 1;
+    const db = bad(a) - bad(b);
+    if (db !== 0) return db;
+    return (a.last_write?.age_hours ?? 1e9) - (b.last_write?.age_hours ?? 1e9);
+  });
+  meta.textContent = `${rows.length} stores`;
+  if (!rows.length) {
+    list.innerHTML = `<div class="empty">No trading stores match search.</div>`;
+    return;
+  }
+  list.innerHTML = rows.slice(0, 120).map(s => {
+    const where = [s.host, s.path || s.endpoint].filter(Boolean).join(" · ");
+    const age = fmtAge(s.last_write?.age_hours);
+    return `<div class="row">
+      <div class="row-main">
+        <div class="row-title"><b>${esc(s.id)}</b></div>
+        <div class="row-meta">${esc(where)}</div>
+      </div>
+      <div class="row-right">
+        <span class="badge ${esc(s.status || "untracked")}">${esc(s.status || "?")}</span>
+        <span>${esc(age)}</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function applyFilters() {
+  const q = state.query;
+  let visibleCards = 0;
+
+  for (const sec of SECTIONS) {
+    const secEl = document.getElementById("sec-" + sec.id);
+    if (!secEl) continue;
+    const inTab = state.activeSection === "all" || state.activeSection === sec.id;
+    let secMatches = 0;
+
+    secEl.querySelectorAll(".item").forEach(item => {
+      const hit = !q || (item.dataset.search || "").includes(q);
+      item.classList.toggle("hidden", !hit);
+      if (hit) secMatches++;
+    });
+
+    const showSec = inTab && (secMatches > 0 || (sec.hasLivePanels && !!q));
+    secEl.classList.toggle("hidden", !showSec);
+    if (showSec) visibleCards += secMatches;
+  }
+
+  renderCardsPanel();
+  renderLedgerPanel();
+  renderStoresPanel();
+
+  const emptyEl = document.getElementById("empty-global");
+  emptyEl.classList.toggle("show", visibleCards === 0 && !q);
+}
+
+function jumpToPanel(panelId) {
+  state.activeSection = "archive";
+  document.querySelectorAll(".pill-btn").forEach(x =>
+    x.classList.toggle("active", x.dataset.sec === "archive"));
+  applyFilters();
+  const target = document.getElementById(panelId);
+  if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function fetchJson(url) {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function loadLive() {
+  const warnEl = document.getElementById("api-warn");
+  const statusEl = document.getElementById("status-line");
+  const warnings = [];
+  statusEl.textContent = "refreshing live feeds…";
+
+  const [ledgerRes, assetsRes, doingRes, reviewRes] = await Promise.allSettled([
+    fetchJson("/apps/board-api/report-ledger?limit=500"),
+    fetchJson("/apps/board-api/data-assets?limit=500"),
+    fetchJson("/apps/board-api/cards?column=doing&fields=id,title,priority,tags,updated"),
+    fetchJson("/apps/board-api/cards?column=review&fields=id,title,priority,tags,updated"),
+  ]);
+
+  if (ledgerRes.status === "fulfilled") {
+    const all = ledgerRes.value.requests || [];
+    state.ledgerRows = all.filter(isTradingBlob);
+    const counts = { open: 0, produced: 0, delivered: 0 };
+    for (const r of state.ledgerRows) counts[r.status] = (counts[r.status] || 0) + 1;
+    document.getElementById("k-ledger-val").innerHTML =
+      `<span class="c-open">${counts.open}</span> · <span class="c-prod">${counts.produced}</span> · <span class="c-ok">${counts.delivered}</span>`;
+    document.getElementById("k-ledger-sub").textContent = `${state.ledgerRows.length} trading · open/prod/deliv`;
+  } else {
+    warnings.push("ledger");
+    document.getElementById("k-ledger-val").textContent = "–";
+    document.getElementById("k-ledger-sub").textContent = "feed unavailable";
+  }
+
+  if (assetsRes.status === "fulfilled") {
+    const all = assetsRes.value.stores || [];
+    state.storeRows = all.filter(isTradingBlob);
+    state.storeMap = {};
+    let ok = 0, stale = 0, miss = 0;
+    for (const s of all) state.storeMap[s.id] = s;
+    for (const s of state.storeRows) {
+      if (s.status === "ok") ok++;
+      else if (s.status === "stale") stale++;
+      else if (s.status === "missing" || s.status === "unreachable") miss++;
+    }
+    document.getElementById("k-stores-val").innerHTML =
+      `<span class="c-ok">${ok}</span> · <span class="c-stale">${stale}</span> · <span class="c-stale">${miss}</span>`;
+    document.getElementById("k-stores-sub").textContent = `${state.storeRows.length} trading · ok/stale/miss`;
+  } else {
+    warnings.push("data-assets");
+    document.getElementById("k-stores-val").textContent = "–";
+    document.getElementById("k-stores-sub").textContent = "feed unavailable";
+  }
+
+  const cards = [];
+  if (doingRes.status === "fulfilled") {
+    for (const c of (doingRes.value.cards || doingRes.value || [])) {
+      if (isTradingBlob(c)) cards.push({ ...c, column: "doing" });
+    }
+  } else warnings.push("doing-cards");
+  if (reviewRes.status === "fulfilled") {
+    for (const c of (reviewRes.value.cards || reviewRes.value || [])) {
+      if (isTradingBlob(c)) cards.push({ ...c, column: "review" });
+    }
+  } else warnings.push("review-cards");
+
+  if (doingRes.status === "fulfilled" || reviewRes.status === "fulfilled") {
+    state.cardRows = cards;
+    const nDoing = cards.filter(c => c.column === "doing").length;
+    const nRev = cards.filter(c => c.column === "review").length;
+    document.getElementById("k-cards-val").innerHTML =
+      `<span class="c-doing">${nDoing}</span> · <span class="c-prod">${nRev}</span>`;
+    document.getElementById("k-cards-sub").textContent = "doing · review";
+  } else {
+    document.getElementById("k-cards-val").textContent = "–";
+    document.getElementById("k-cards-sub").textContent = "feed unavailable";
+  }
+
+  if (warnings.length) {
+    warnEl.textContent = `Live board-api partially unavailable (${warnings.join(", ")}) — static report links remain active.`;
+    warnEl.classList.add("show");
+  } else {
+    warnEl.classList.remove("show");
+  }
+
+  const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  statusEl.textContent = `8 sections · updated ${ts}`;
+
+  hydrateStoreBadges();
+  renderCardsPanel();
+  renderLedgerPanel();
+  renderStoresPanel();
+}
+
+// Init
+buildNav();
+renderStaticSections();
+loadLive();
+
+const qEl = document.getElementById("q");
+const qClear = document.getElementById("q-clear");
+qEl.addEventListener("input", () => {
+  state.query = qEl.value.trim().toLowerCase();
+  qClear.classList.toggle("show", !!state.query);
+  applyFilters();
+});
+qClear.addEventListener("click", () => {
+  qEl.value = "";
+  state.query = "";
+  qClear.classList.remove("show");
+  applyFilters();
+});
+document.getElementById("btn-refresh").addEventListener("click", loadLive);
+document.getElementById("kpi-ledger").addEventListener("click", () => jumpToPanel("panel-ledger"));
+document.getElementById("kpi-stores").addEventListener("click", () => jumpToPanel("panel-stores"));
+document.getElementById("kpi-cards").addEventListener("click", () => jumpToPanel("panel-cards"));
+</script>
+</body>
+</html>
