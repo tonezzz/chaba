@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ci-master-transition-watch
 title: Timer ci-master-transition-watch on tony-omen failing
 column: backlog
-updated: 2026-12-26 03:58
+updated: 2026-12-26 04:08
 priority: high
 tags:
 - timer-alert
@@ -131,6 +131,12 @@ comms:
 - at: 2026-12-26 03:58
   from: tony
   text: moved done -> backlog
+- at: 2026-12-26 04:08
+  from: devin
+  text: '[still suspicious] `ci-master-transition-watch.timer` on `tony-omen` is enabled+active but has NO next
+    elapse on either clock (active-elapsed / Trigger:n/a) — last trigger 12-26 03:57. Fix: `systemctl --user restart
+    ci-master-transition-watch.timer` on the host (jobs-units-converge re-arms these on its next apply). See CMS
+    `timer-timeline-tony-omen`.'
 spec: 'Investigate the failure of `ci-master-transition-watch.service` on host `tony-omen` by inspecting the systemd
   journal via `journalctl --user -u ci-master-transition-watch.service`. Check the CMS entry `timer-timeline-tony-omen`
   for context on the timer timeline. Repo: chaba. Constraints: do not invent facts, paths, or decisions outside
