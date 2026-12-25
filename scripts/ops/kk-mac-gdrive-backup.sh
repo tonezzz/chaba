@@ -52,18 +52,18 @@ acquire_lock() {
   fi
 
   if [ -n "$old_pid" ] && kill -0 "$old_pid" 2>/dev/null; then
-    log "=== $(date -Is) skip (already running pid=$old_pid) ==="
+    log "=== $(date +%Y-%m-%dT%H:%M:%S%z) skip (already running pid=$old_pid) ==="
     return 1
   fi
 
-  log "=== $(date -Is) recovering stale lock (old_pid=${old_pid:-none}) ==="
+  log "=== $(date +%Y-%m-%dT%H:%M:%S%z) recovering stale lock (old_pid=${old_pid:-none}) ==="
   rm -rf "$LOCKDIR"
   if mkdir "$LOCKDIR" 2>/dev/null; then
     printf '%s\n' "$$" >"$LOCKDIR/pid"
     return 0
   fi
 
-  log "=== $(date -Is) skip (lock contention) ==="
+  log "=== $(date +%Y-%m-%dT%H:%M:%S%z) skip (lock contention) ==="
   return 1
 }
 
@@ -72,23 +72,23 @@ if ! acquire_lock; then
 fi
 trap 'rm -rf "$LOCKDIR"' EXIT INT TERM
 
-log "=== $(date -Is) start ==="
+log "=== $(date +%Y-%m-%dT%H:%M:%S%z) start ==="
 
 if [ -z "$RCLONE" ] || [ ! -x "$RCLONE" ]; then
   log "DIAGNOSIS: rclone binary not found/executable (${RCLONE:-unset})."
-  log "=== $(date -Is) FAIL rc=1 ==="
+  log "=== $(date +%Y-%m-%dT%H:%M:%S%z) FAIL rc=1 ==="
   exit 1
 fi
 
 if [ ! -d "$SRC" ]; then
   log "DIAGNOSIS: source directory missing ($SRC)."
-  log "=== $(date -Is) FAIL rc=1 ==="
+  log "=== $(date +%Y-%m-%dT%H:%M:%S%z) FAIL rc=1 ==="
   exit 1
 fi
 
 if ! ls "$SRC" >/dev/null 2>&1; then
   log "DIAGNOSIS: cannot read source directory ($SRC) — check macOS TCC permissions."
-  log "=== $(date -Is) FAIL rc=1 ==="
+  log "=== $(date +%Y-%m-%dT%H:%M:%S%z) FAIL rc=1 ==="
   exit 1
 fi
 
@@ -110,8 +110,8 @@ rc=$?
 
 if [ "$rc" -ne 0 ]; then
   log "DIAGNOSIS: rclone copy failed rc=$rc — see $LOG."
-  log "=== $(date -Is) FAIL rc=$rc ==="
+  log "=== $(date +%Y-%m-%dT%H:%M:%S%z) FAIL rc=$rc ==="
   exit "$rc"
 fi
 
-log "=== $(date -Is) done ==="
+log "=== $(date +%Y-%m-%dT%H:%M:%S%z) done ==="
