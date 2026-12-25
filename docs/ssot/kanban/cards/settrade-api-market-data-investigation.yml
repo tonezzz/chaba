@@ -1,7 +1,7 @@
 id: settrade-api-market-data-investigation
 title: Settrade API investigation — odd-lot + intraday market data access
 column: backlog
-updated: 2026-12-25 15:05
+updated: 2026-12-25 17:19
 tags:
 - trading
 - set
@@ -60,3 +60,10 @@ comms:
     api-key (correct per spec PDF). Likely cause: these are the SMART Marketplace APP credentials — spec step 3
     says you must log into smartmarketplace and CREATE an API key there; the generated key is probably a different
     value than the app id. OR the key needs product entitlement/propagati'
+- at: 2026-12-25 17:19
+  from: devin
+  text: 'Update 2026-12-25 (devin session): Settrade Open API (open-api.settrade.com) evaluated and ruled OUT for
+    market data — it is a broker trading API (account/orders/portfolio for algo order placement), not a market-data
+    feed; no odd-lot endpoints. Auth = ECDSA-signed login at /api/oam/v1/{broker_id}/broker-apps/{app_code}/login;
+    Tony''s saved Application ID/Secret are the right credential type but the app is not registered under his broker
+    TNS/Thanachart (016 returns BrokerApp not found; ALGO apps e'
