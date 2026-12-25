@@ -74,17 +74,25 @@ function collectServices() {
         expected: s.expected_status ?? 200,
         timeoutMs: (s.timeout ?? 5) * 1000,
         host: s.host,
+        resolveIp: s.resolve_ip,
+        expectedLocation: s.expected_location,
+        expectedLocationContains: s.expected_location_contains,
         severity: s.severity === "warning" ? "warning" : "error",
       });
     }
   }
-  // The same URL is declared in multiple health files with different
-  // timeouts; probe each unique URL once, using the most lenient timeout.
+  // The same probe target is declared in multiple health files with different
+  // timeouts; probe each unique URL+resolve override once, using the most
+  // lenient timeout. resolve_ip is part of the identity because the same URL
+  // intentionally means different things through the public edge versus a
+  // pinned direct-origin actuator.
   const byUrl = new Map();
+  const probeKey = (s) => `${s.url}|${s.resolveIp || ""}`;
   for (const s of services) {
-    const prev = byUrl.get(s.url);
+    const key = probeKey(s);
+    const prev = byUrl.get(key);
     const winner = !prev || s.timeoutMs > prev.timeoutMs ? s : prev;
-    byUrl.set(s.url, {
+    byUrl.set(key, {
       ...winner,
       // a "warning" mark on any declaration of the same URL wins
       severity:
@@ -107,7 +115,19 @@ function probe(svc) {
         port: u.port || (u.protocol === "https:" ? 443 : 80),
         path: u.pathname + u.search,
         timeout: svc.timeoutMs,
+        // Never reuse keep-alive connections here: a direct-origin probe and a
+        // public-edge probe share the same hostname/port but intentionally
+        // different network paths, and the default agent keys pooling only by
+        // host/port.
+        agent: false,
         headers: { "User-Agent": "chaba-http-health-audit/1.0" },
+        lookup: svc.resolveIp
+          ? (_hostname, opts, cb) => {
+              const family = svc.resolveIp.includes(":") ? 6 : 4;
+              if (opts?.all) cb(null, [{ address: svc.resolveIp, family }]);
+              else cb(null, svc.resolveIp, family);
+            }
+          : undefined,
       },
       (res) => {
         const durationMs = Date.now() - start;
@@ -119,7 +139,7 @@ function probe(svc) {
           }
         }
         res.resume(); // drain
-        resolve({ status: res.statusCode, durationMs, certDays });
+        resolve({ status: res.statusCode, durationMs, certDays, location: res.headers.location || "" });
       }
     );
     req.on("timeout", () => {
@@ -194,6 +214,15 @@ async function main() {
           flag(`${label}: HTTP ${r.status}, expected ${svc.expected}`);
           ok = false;
         }
+      }
+      const location = r.location ? new URL(r.location, svc.url).href : "";
+      if (svc.expectedLocation && location !== svc.expectedLocation) {
+        flag(`${label}: redirect ${location || "(none)"}, expected ${svc.expectedLocation}`);
+        ok = false;
+      }
+      if (svc.expectedLocationContains && !location.includes(svc.expectedLocationContains)) {
+        flag(`${label}: redirect ${location || "(none)"}, expected to contain ${svc.expectedLocationContains}`);
+        ok = false;
       }
       if (r.durationMs > SLOW_MS) {
         warns.push(`${label}: slow ${r.durationMs}ms`);

@@ -102,8 +102,17 @@ intentionally ungated.
 
 - `ssot.routes.yml`: set `public: "https://<name>.surf-thailand.com"` on
   the service entry and add the vhost to the owning edge's comment block.
-- `ssot.health.home.web.yml`: add an http check if the surface should
-  alert (expect 302→Access for gated hosts, 200/4xx for API surfaces).
+- `ssot.health.home.web.yml` / `ssot.health.home.edge.yml`: add http
+  checks if the surface should alert. For gated human surfaces, declare
+  BOTH the public check (expect 302→Access with
+  `expected_location_contains`) and direct-origin
+  actuator checks (`resolve_ip` + exact app/health URLs) so a green Access
+  redirect cannot hide a broken vhost or upstream. Redirect targets that
+  matter use `expected_location`, not status-only assertions.
+- `ansible/playbooks/caddy-converge.yml`: add target `smoke_tests` for
+  the new vhost's direct-origin root redirect, app shell, and upstream
+  health endpoint where one exists. The playbook must fail when the edge
+  cannot actually serve the new surface after convergence.
 - `scripts/ada/host-services-cms.py` renders a Public URLs section per
   host automatically on its next regen — no manual CMS edit needed.
 - Board comms on the driving card: record name, upstream, edge host,
@@ -124,7 +133,11 @@ curl -sI https://<name>.surf-thailand.com/ | head -5
 ```
 
 Then run the consumer-reference audit habit: grep dashboards/JS/unit envs
-for the hostname so nothing still points at a retired route.
+for the hostname so nothing still points at a retired route. Status-only
+verification is insufficient for redirecting surfaces: record the observed
+`Location`/`%{redirect_url}` target as well as the HTTP code, and do not
+call the rollout verified until both the public consumer proof and the
+direct-origin producer proof pass.
 
 ## Gotchas (all hit for real)
 
