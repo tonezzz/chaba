@@ -78,8 +78,8 @@ HORIZONS = (3, 6, 12)
 MIN_PER_DATE = 8
 MIN_OBS = 60
 MIN_SIM_DATES = 8
-COST_RATES = (0.0015, 0.0030)   # round-trip per unit turnover
-BASE_COST = 0.0015
+COST_RATES = (0.0015, 0.0030, 0.0040)   # round-trip per unit turnover
+BASE_COST = 0.0030
 TOP_N_MIN = 5                   # portfolio floor even if quintile smaller
 
 # ---------------------------------------------------------- sealed OOS --
@@ -1056,16 +1056,17 @@ def write_report(path_md: Path, payload: dict) -> None:
         "",
         "## Cost sensitivity (excess CAGR, net)",
         "",
-        "| strategy | gross excess | net @0.15% | net @0.30% |",
+        f"| strategy | gross excess | net @{BASE_COST * 100:.0f}% "
+        f"| net @0.40% |",
         "|---|---|---|---|",
     ]
     for r in results:
         sim = r["portfolio_sim"]
-        n15 = (sim.get("net") or {}).get("0.0015") or {}
-        n30 = (sim.get("net") or {}).get("0.0030") or {}
+        n_base = (sim.get("net") or {}).get(f"{BASE_COST:.4f}") or {}
+        n40 = (sim.get("net") or {}).get(f"{0.0040:.4f}") or {}
         lines.append(
             f"| {r['id']} | {_pct(sim.get('excess_cagr_gross'))} | "
-            f"{_pct(n15.get('excess'))} | {_pct(n30.get('excess'))} |")
+            f"{_pct(n_base.get('excess'))} | {_pct(n40.get('excess'))} |")
     lines += [
         "",
         "## Statistical confidence (slice 2 — DEV-2430)",

@@ -179,6 +179,20 @@ SHADOW_VARIANTS = [
      "projection": "rankvbt",
      "desc": "vi-backtest metric-level rank score (PIT pit:rank "
              "semantics) + shared MOS gate"},
+    # vi-shadow-race-wait (OPS-3304): evidence-backed scorer variants
+    # (dividend-owner #1: +14.1% net excess, IC 0.188, DSR 0.90;
+    # v1-no-quality #5: +10.6% net excess, IC 0.229). Both are
+    # scorer-string variants (vi-score.py --scorer dividend-owner /
+    # v1-no-quality); mark-only, live untouched.
+    {"id": "dividend-owner", "scorer": "dividend-owner", "sector_cap": None,
+     "desc": "scorer dividend-owner — owner_alignment only (vi-eval #1)"},
+    {"id": "v1-no-quality", "scorer": "v1-no-quality", "sector_cap": None,
+     "desc": "scorer v1 minus quality pillars (vi-eval #5)"},
+    # vi-turnover-target (OPS-3298): min holding period — a name may
+    # leave the shadow book only after holding min_hold quarters.
+    {"id": "v1-minhold2", "scorer": "v1", "sector_cap": None,
+     "min_hold": 2,
+     "desc": "live v1 + min hold of 2 quarters (turnover target)"},
 ]
 SECTOR_TTL_DAYS = 370
 
@@ -698,6 +712,35 @@ def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
             f"top-{top_n} cap: dropped {len(dropped)} lower-score "
             f"name(s): {', '.join(dropped)}")
     return rule, sel, notes
+
+
+def enforce_min_hold(variant: dict, ledger: dict, variant_id: str,
+                    sel_syms: list[str], rows: list[dict],
+                    bars_map: dict) -> list[str]:
+    """vi-turnover-target (OPS-3298): enforce variant['min_hold'] —
+    a name may leave the shadow book only after holding min_hold
+    consecutive quarters. Current picks that have already held
+    min_hold quarters may leave; previous picks that would otherwise
+    drop are held (kept in the book) while they have held <
+    min_hold quarters AND are still tradable (gate failure or no
+    bars => drop). Hold counts are stored in the shadow state
+    (sh['hold_counts']) so they survive across refreshes."""
+    hold = variant.get("min_hold", 1)
+    sh = (ledger.get("shadow") or {}).setdefault(variant_id, {})
+    prev = list(sh.get("names") or [])
+    counts = dict(sh.get("hold_counts") or {})
+    tradable = {r["sym"] for r in rows
+                if _bars_arrays(bars_map.get(r["sym"]))[0]}
+    out = []
+    for s in sel_syms:
+        counts[s] = min(counts.get(s, 0) + 1, hold)
+        out.append(s)
+    for s in prev:
+        if s not in out and counts.get(s, 0) < hold and s in tradable:
+            counts[s] = min(counts.get(s, 0) + 1, hold)
+            out.append(s)
+    sh["hold_counts"] = counts
+    return out
 
 
 def update_shadow(ledger: dict, variant_id: str, sel_syms: list[str],
@@ -1983,6 +2026,15 @@ def main() -> int:
             v, rows, bars_map, sectors or {}, vietc=vietc, today=today,
             rank_panels=rank_panels)
         s_syms = [r["sym"] for r in s_sel]
+        if v.get("min_hold"):
+            enforced = enforce_min_hold(
+                v, ledger, v["id"], s_syms, rows, bars_map)
+            if len(enforced) != len(s_syms):
+                s_notes.append(
+                    f"min_hold {v['min_hold']}: held "
+                    f"{len(enforced) - len(s_syms)} name(s) "
+                    "past their exit (hold floor enforced)")
+            s_syms = enforced
         mk = update_shadow(ledger, v["id"], s_syms, bars_map, today)
         only_sh = sorted(set(s_syms) - live_syms)
         only_lv = sorted(live_syms - set(s_syms))
@@ -2196,6 +2248,15 @@ def cmd_seed_shadow(ledger: dict, viscore, vietc, args,
             v, rows, bars_map, sectors or {}, vietc=vietc, today=today,
             rank_panels=rank_panels)
         s_syms = [r["sym"] for r in s_sel]
+        if v.get("min_hold"):
+            enforced = enforce_min_hold(
+                v, ledger, v["id"], s_syms, rows, bars_map)
+            if len(enforced) != len(s_syms):
+                s_notes.append(
+                    f"min_hold {v['min_hold']}: held "
+                    f"{len(enforced) - len(s_syms)} name(s) "
+                    "past their exit (hold floor enforced)")
+            s_syms = enforced
         mk = update_shadow(ledger, v["id"], s_syms, bars_map, today)
         print(f"seeded shadow {v['id']}: rule={s_rule} "
               f"n={len(s_syms)} nav={mk['nav']:,.0f} "
