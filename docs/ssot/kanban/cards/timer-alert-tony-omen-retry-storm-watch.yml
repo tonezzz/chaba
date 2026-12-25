@@ -1,0 +1,28 @@
+id: timer-alert-tony-omen-retry-storm-watch
+title: Timer retry-storm-watch on tony-omen unarmed — no next elapse
+column: backlog
+updated: 2026-12-26 02:07
+priority: high
+auto_done_when:
+- job_green:retry-storm-watch@tony_omen
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`retry-storm-watch.timer` on `tony-omen` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-26 01:57. Fix: `systemctl --user restart retry-storm-watch.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
+ref: OPS-3404
+comms:
+- at: 2026-12-26 02:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-26 02:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares retry)'
+- at: 2026-12-26 02:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    storm)'
