@@ -1,0 +1,64 @@
+id: set-options-vol-feasibility
+title: SET options/volatility feasibility probe — can we get options data for vol-premium eval?
+column: backlog
+updated: 2026-12-25 19:05
+brief: 'Tony 2026-12-25: options/volatility is the one factor family never touched (vol risk premium, skew, put-write).
+  Before any eval, probe whether SET50 index options data is obtainable at all — history depth, latency, credential
+  requirements. Feasibility memo only; no strategy eval in this card.'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- options
+- feasibility
+spec: "PROBE ONLY — deliverable is a feasibility memo, not a backtest.\n\nSCOPE: SET50 Index Options (and SET100
+  index options if they exist) on the Stock Exchange of Thailand. Candidate strategies this would unlock: volatility
+  risk premium (short vol / put-write), skew trades, variance-risk-premium vs realized-vol spread, vol-regime conditioning
+  for existing sleeves.\n\nCHECK, in order:\n1. What options exist: SET50 index options series (weekly/monthly),
+  single-stock options coverage, SET50 futures options if any. Verify current listed series + expiries via set.or.th
+  or broker pages.\n2. Data sources, ranked by (history depth, latency, credential-free?):\n   a. set.or.th daily
+  settlement/OHLC files (historical depth? format? bulk download?)\n   b. Yahoo Finance — do SET option tickers
+  resolve? (.BK options chains historically thin/absent — verify, don't assume)\n   c. stooq / investing.com / broker
+  public pages\n   d. Any Thai data vendor with free tier\n   c. Our existing infra: settrade.com flows (biglot/shortsales
+  collectors live), KAsset statements (do they show options positions?), WMA blotter (equityTradeReport/derivativesTradeReport
+  seen in store probe — derivatives report may already contain options fills!)\n3. History depth reality check:
+  options evals need >=5y daily to clear purged-WF; if only forward-collection is possible, say so and spec the
+  collector.\n4. Cost model inputs: SET options fees are published (% of premium, min fee); note where to source
+  them.\n\nDELIVERABLE: docs/reports/set-options-feasibility-<date>.md — source table (source | history | latency
+  | creds | verdict), recommended path (buy/collect-forward/skip), and if collect-forward: a collector spec card
+  suggestion. Update strategy-registry.json deferred_or_reference with a one-line entry. Done-when: memo committed
+  + registry note + explicit proceed/collect-first/no-go verdict."
+ref: OPS-3357
+comms:
+- at: 2026-12-25 19:05
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''index_review'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    anomaly_sweep_H7)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares buy, fill, format,
+    stock, them, thin)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-coverage-expansion'' (backlog/queued shares blotter,
+    order, settrade, store, trade, wma)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares min, purged,
+    risk, sleeve, trade)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-turnover-target'' (doing/idle shares min, spread)'
