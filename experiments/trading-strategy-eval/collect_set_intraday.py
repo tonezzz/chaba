@@ -32,6 +32,7 @@ REPO = ROOT.parent.parent
 DEFAULT_OUT = REPO / "experiments" / "gold-thb-usd-causality" / "data" / "set_intraday"
 PIT_FILE = REPO / "experiments" / "gold-thb-usd-causality" / "data" / "set_constituents_pit.csv"
 STOCK_PANEL_DIR = REPO / "experiments" / "gold-thb-usd-causality" / "data" / "set100_stocks"
+WATCHLIST_FILE = Path(__file__).resolve().parent / "set_intraday_watchlist.txt"
 PANEL_INDEX_TICKERS = {"SET", "SET50", "SET100", "SETHD", "MAI"}
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-set-intraday-collector"}
 
@@ -163,17 +164,35 @@ def load_research_panel_stocks(path=STOCK_PANEL_DIR, max_stale_days=14):
     return active, stale
 
 
+def load_watchlist(path=WATCHLIST_FILE):
+    """Tracked watchlist of pump-and-dump suspect tickers (plain names, one
+    per line, '#' comments). Curated from the manipulation catalog — see
+    card report-win-manipulation-study / DEV-3208. Missing file is fine."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text().splitlines():
+        s = line.split("#", 1)[0].strip().upper()
+        if s:
+            out.append(s)
+    return out
+
+
 def default_symbols():
     pit_stocks, coverage = load_current_set100()
     if not pit_stocks:
         pit_stocks = LEGACY_SET50
         coverage["fallback"] = coverage.get("fallback") or "legacy-set50"
     panel_stocks, stale_panel_stocks = load_research_panel_stocks()
-    stocks = sorted(set(pit_stocks) | set(panel_stocks))
+    watchlist = load_watchlist()
+    stocks = sorted(set(pit_stocks) | set(panel_stocks) | set(watchlist))
     coverage["pit_count"] = len(pit_stocks)
     coverage["research_panel_count"] = len(panel_stocks)
     coverage["research_panel_only"] = sorted(set(panel_stocks) - set(pit_stocks))
     coverage["research_panel_stale_excluded"] = stale_panel_stocks
+    coverage["watchlist_count"] = len(watchlist)
+    coverage["watchlist_only"] = sorted(set(watchlist) - set(pit_stocks) - set(panel_stocks))
     coverage["count"] = len(stocks)
     symbols = list(REFERENCE_SYMBOLS) + [f"{s}.BK" for s in stocks]
     deduped = list(dict.fromkeys(symbols))
