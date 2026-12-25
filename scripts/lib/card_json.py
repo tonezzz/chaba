@@ -40,10 +40,16 @@ def _binary() -> str | None:
     found = shutil.which("cards-dump")
     if found:
         return found
-    target = REPO / "rust" / "board-scan" / "target"
+    target = REPO / "rust" / "board-scan"
+    # dist/ holds the committed prebuilt binaries (sync-runner-tools also
+    # installs them to ~/.local/bin) — present in every checkout the moment
+    # repo-sync lands, no cargo build or tool-sync wait needed.
+    for cand in (target / "dist" / "cards-dump",):
+        if cand.exists():
+            return str(cand)
     for profile in ("release", "debug"):
-        for cand in sorted(target.glob(f"*/{profile}/cards-dump")) + [
-                target / profile / "cards-dump"]:
+        for cand in sorted(target.glob(f"target/*/{profile}/cards-dump")) + [
+                target / "target" / profile / "cards-dump"]:
             if cand.exists():
                 return str(cand)
     return None
