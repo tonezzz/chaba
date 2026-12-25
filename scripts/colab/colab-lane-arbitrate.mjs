@@ -77,6 +77,36 @@ function rclone(args, { input } = {}) {
   return null;
 }
 
+// Executed-artifact sync (2026-12-25): the Colab VM runs queue/*.py
+// straight off the Drive mount — the repo is source of truth but nothing
+// pushed changes fleet-side (runner.py ran a Dec-07 copy missing the
+// entire quota ledger; runtime_registry/gap-runner were weeks stale).
+// Each tick, md5-compare local vs Drive and copyto on drift. Python
+// loads the file once at start, so overwriting mid-run is safe.
+const QUEUE_SCRIPT_SYNC = [
+  ['queue-runner.py', 'queue/runner.py'],
+  ['runtime_registry.py', 'queue/runtime_registry.py'],
+  ['gap-runner.py', 'queue/gap-runner.py'],
+];
+function syncQueueScripts() {
+  for (const [local, remote] of QUEUE_SCRIPT_SYNC) {
+    const lp = join(HERE, local);
+    let localMd5;
+    try {
+      localMd5 = execFileSync('md5sum', [lp], { encoding: 'utf8' }).split(' ')[0];
+    } catch { continue; }
+    const rout = rclone(['md5sum', `${NEST_REMOTE}/${remote}`]);
+    const remoteMd5 = rout && rout.trim().split(/\s+/)[0];
+    if (remoteMd5 === localMd5) continue;
+    rclone(['copyto', lp, `${NEST_REMOTE}/${remote}`]);
+    log('queue-script-sync', {
+      file: remote,
+      local: localMd5.slice(0, 8),
+      remote: remoteMd5 ? remoteMd5.slice(0, 8) : 'none',
+    });
+  }
+}
+
 // Fresh managed GPU runtime = job-console cell-1 heartbeat <5min.
 // Same gates as colab-t4-connect freshBootId / mcp-colab colab_queue_start.
 function freshBootId() {
@@ -342,6 +372,7 @@ function runLane(script, lane) {
 async function main() {
   log('start', { cdp: CDP_URL });
 
+  syncQueueScripts();
   if (authBackoff()) process.exit(0);
 
   const fresh = freshBootId();
