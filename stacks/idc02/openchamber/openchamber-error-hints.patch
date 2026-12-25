@@ -1,0 +1,42 @@
+--- a/build/server/lib/event-stream/translate-v2.js
++++ b/build/server/lib/event-stream/translate-v2.js
+@@ -17,11 +17,38 @@
+         return '';
+     return trimmed(isRecord(payload.location) ? payload.location.directory : undefined);
+ };
++const LITELLM_BUDGET_DOC = 'docs/ssot/infrastructure/ssot.llm-gateway.yml';
++const litellmBudgetDetails = (error) => {
++    const body = isRecord(error.response) && isString(error.response.body) ? error.response.body : '';
++    const text = `${isString(error.message) ? error.message : ''}\n${body}`;
++    if (!/budget/i.test(text) || !/exceed/i.test(text) || !/Key=[A-Za-z0-9_-]+|sk-/.test(text))
++        return null;
++    return {
++        key: /Key=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? null,
++        cost: /Current cost:\s*([\d.]+)/.exec(text)?.[1] ?? null,
++        max: /Max budget:\s*([\d.]+)/.exec(text)?.[1] ?? null,
++    };
++};
++const litellmBudgetHint = ({ key, cost, max }) => {
++    const keyName = key ? `\`${key}\`` : 'the LiteLLM key';
++    const spend = cost ? ` — ${cost} used${max ? ` of ${max}` : ''}` : '';
++    const reminder = key === 'ocb' ? ' (the shared/free OpenChamber gateway key, not a paid-provider quota)' : '';
++    return `LiteLLM budget exhausted for ${keyName}${reminder}${spend}. Raise the key budget via LiteLLM /key/update or wait for the 30d reset — contract: ${LITELLM_BUDGET_DOC}; the claude-agent provider bypasses LiteLLM entirely.`;
++};
+ const toServerError = (error) => {
+     if (!isRecord(error))
+         return { name: 'Error', type: 'Error', message: isString(error) ? error : '' };
+     const type = trimmed(error.type) || 'Error';
+-    return compact({ name: type, type, message: trimmed(error.message), status: error.status });
++    const message = trimmed(error.message);
++    const budget = litellmBudgetDetails(error);
++    return compact({
++        name: type,
++        type,
++        message: budget ? `${litellmBudgetHint(budget)}\n${message}` : message,
++        status: error.status,
++        response: isRecord(error.response) ? error.response : undefined,
++        retryAfterMs: isNumber(error.retryAfterMs) ? error.retryAfterMs : undefined,
++    });
+ };
+ const ABORTED_ERROR = {
+     name: 'MessageAbortedError',

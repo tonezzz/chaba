@@ -231,11 +231,13 @@ hosts:
           /usr/bin/node v18 and dies EACCES; the package lives under
           ~/.local/node even though node24 is the runtime). Since
           2.7.3 the CLI moved bin/cli.js -> build/bin/cli.js — ExecStart
-          points at build/bin/cli.js. node_modules also carries a managed
-          patch (models.status action + /api/openchamber/models/status
-          route, LiteLLM probe) — diff vs pristine in
-          stacks/idc02/openchamber/openchamber-models-status.patch,
-          re-applied by apply-models-status-patch.sh via
+          points at build/bin/cli.js. node_modules also carries managed
+          patches — models.status action + /api/openchamber/models/status
+          route (LiteLLM probe), diff vs pristine in
+          stacks/idc02/openchamber/openchamber-models-status.patch, and
+          the translate-v2.js error-hints patch
+          (openchamber-error-hints.patch, OPS-3344) — re-applied by
+          apply-models-status-patch.sh / apply-error-hints-patch.sh via
           openchamber-update.service ExecStartPost; card
           ocb-models-status-patch-durability (OPS-0022). 2026-11-26
           (OPS-1424, Tony decision B): accepted live @openchamber/web@2.8.0
@@ -3048,20 +3050,31 @@ hosts:
           ansible/playbooks/ada-ocb-verify.yml after OPS-1424 prep/plan gate."}
       - {name: openchamber-update.service, type: oneshot, scope: user,
          note: "oneshot — npm i -g @openchamber/web @opencode/cli, then
-          ExecStartPost apply-models-status-patch.sh, then restarts
-          openchamber.service; fired by openchamber-update.timer (migrated
-          with the pane 2026-11-18). The patch step (added 2026-11-20, card
-          ocb-models-status-patch-durability) re-applies the models.status
-          feature patch — ~/CascadeProjects/chaba/stacks/idc02/openchamber/
-          openchamber-models-status.patch — because npm i -g restores
-          pristine node_modules. No '-' prefix on purpose: if the patch
-          stops applying on a new upstream version the unit FAILS instead
-          of silently dropping /api/openchamber/models/status (and the
-          restart is skipped, leaving the old process serving). ExecStart
-          pins web@2.8.0 AND @opencode/cli@2.4.3 — the cli float accepted
-          under OPS-1424 decision B ended 2026-12-01 (DEV-1567) when the
-          installed 2.4.3 was pinned into the unit; declared pin in
-          ocb_pane.yml tracks the same version."}
+          ExecStartPost apply-models-status-patch.sh AND
+          apply-error-hints-patch.sh, then restarts openchamber.service;
+          fired by openchamber-update.timer (migrated with the pane
+          2026-11-18). The patch steps re-apply repo patches under
+          ~/CascadeProjects/chaba/stacks/idc02/openchamber/ because npm i
+          -g restores pristine node_modules: openchamber-models-status.patch
+          (models.status action + /api/openchamber/models/status route,
+          card ocb-models-status-patch-durability) and
+          openchamber-error-hints.patch (translate-v2.js toServerError —
+          preserves SessionError.response.body/retryAfterMs and rewrites
+          LiteLLM budget_exceeded into a self-explanatory ocb-key hint,
+          card openchamber-litellm-budget-error-hint / OPS-3344, applied
+          live 2026-12-25). No '-' prefix on purpose: if a patch stops
+          applying on a new upstream version the unit FAILS instead of
+          silently dropping the feature (and the restart is skipped,
+          leaving the old process serving). DRIFT 2026-12-25: live
+          @openchamber/web is 2.11.0 (self-update float) while ExecStart
+          pins 2.8.0 — next timer fire downgrades; models-status patch
+          does NOT apply on 2.11.0 (stale since the 2.11.0 install,
+          feature currently absent live), error-hints patch verified
+          against both 2.8.0 and 2.11.0. ExecStart pins web@2.8.0 AND
+          @opencode/cli@2.4.3 — the cli float accepted under OPS-1424
+          decision B ended 2026-12-01 (DEV-1567) when the installed
+          2.4.3 was pinned into the unit; declared pin in ocb_pane.yml
+          tracks the same version."}
       - {name: openchamber-update.timer, type: timer, scope: user,
          note: "monthly 1st 06:30 OpenChamber+opencode update cadence
           (migrated tony-dell -> idc02 2026-11-18)"}
