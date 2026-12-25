@@ -3,11 +3,11 @@ title: Disk Pressure — Assess / Verify / Fix with Ansible
 description: Standard gated procedure for disk-space incidents — dry-run first, thresholds from SSOT, rebuildable-cache-only cleanup, explicit opt-in before any mutation
 tags: [ansible, disk, runbook, sop, remediation, infrastructure]
 created: 2026-11-26
-updated: 2026-12-06
+updated: 2026-12-25
 category: operations
 status: verified
-last_verified: 2026-12-06
-verification_method: dry-run validated on tony-macbook (Linux play) and kk-mac (macOS audit play) from origin/master worktree ops/ansible-disk-standard
+last_verified: 2026-12-25
+verification_method: MED-3305 local ansible --check plus fixture unit tests; earlier dry-run validated on tony-macbook (Linux play) and kk-mac (macOS audit play)
 scope: Linux fleet hosts via disk-remediate.yml; macOS member devices audit-only
 owner: tony
 related:
@@ -30,8 +30,9 @@ search_keywords: [disk pressure, disk space, df headroom, uv cache, pip cache, j
 already covers **assess** (df probe, reports, board alerts) and
 `disk-trend-watch.py` turns trends into cards. `disk-remediate.yml` adds the
 missing **verify → fix** half. It is **dry-run by default**: nothing is deleted
-unless `-e disk_remediate_apply=true` is passed, a threshold is actually
-breached, and an explicit `--limit` names the host.
+unless `-e disk_remediate_apply=true` is passed, an explicit `--limit` names
+the host, and either pressure is present or the operator explicitly opts into
+cache cleanup.
 
 ## The responder loop (OPS-2013, 2026-12-06)
 
@@ -48,6 +49,8 @@ ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
   --check --diff --limit <host>
 ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
   --limit <host> -e disk_remediate_apply=true
+# explicit user-cache cleanup without waiting for pressure adds:
+#   -e disk_explicit_cache_cleanup=true
 
 # 3. ARCHIVE big cold data — rclone copy -> rclone check (0-diff gate)
 #    -> delete; NEVER deletes without a clean check
@@ -85,8 +88,10 @@ exactly what happened with `disk-auto-macbook-root` and
 
 | Target | Cap | Action |
 | --- | --- | --- |
-| `~/.cache/uv` | 8 GiB | `uv cache clean` (rebuildable via `uv sync` / `uv pip install`) |
+| `~/.cache/uv` | 8 GiB | `uv cache prune --force` (rebuildable via `uv sync` / `uv pip install`; prunes dangling entries even when a long-lived `uv run` daemon holds the cache lock) |
 | `~/.cache/pip` | 1 GiB | `python3 -m pip cache purge` |
+| `~/.npm/_npx` | 1 GiB | remove the exact fixed cache directory (not covered by `npm cache clean`) |
+| HF hub v1 `~/.cache/huggingface/hub/blobs` | explicit-only | remove only real blob files older than `disk_hf_orphan_min_age_days` with missing/empty `.refs`; shard directories and referenced model blobs are never removed |
 | `/var/log` (journal) | 2 GiB | `journalctl --vacuum-size=500M` |
 | Chrome `Service Worker/CacheStorage` | 5 GiB total | `find -mtime +7d -delete` (HA PWA lesson 2026-12-06: cache regrows — sweep is recurring, not one-shot). Proactive bound: `chrome-sw-cache-gc` job (6-hourly on tony_dell/tony_omen) trims to 5 GiB cap even without disk pressure — see `docs/ssot/jobs/infrastructure/2026-12-07-chrome-sw-cache-gc.yml` |
 | `~/.local/share/devin/cli/sessions.db` (+wal/shm) | needs-fix only | `VACUUM` after `wal_checkpoint(TRUNCATE)` — **double-gated**: `fuser` must show no live process AND post-cleanup avail must exceed db size + `disk_devin_vacuum_headroom_gib` (default 2 GiB; VACUUM needs ~1× db temp space) |
@@ -116,7 +121,7 @@ ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
 Read the `Report assessment` line: `root=…% avail=…GiB ceiling=…% floor=…GiB
 needs_fix=…`. `changed=0` everywhere confirms a true dry run.
 
-### 2. Fix (only if `needs_fix=true` and the host is in scope)
+### 2. Fix (pressure cleanup, or approved explicit user-cache cleanup)
 
 ```bash
 ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
@@ -125,6 +130,13 @@ ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
 
 `--limit` is **mandatory** when applying; the play fails fast otherwise. To be
 extra conservative, add `--skip-tags fix`.
+
+For an operator-approved cache cleanup when `needs_fix=false`, add
+`-e disk_explicit_cache_cleanup=true`. This widens only the per-user
+cache classes (uv/pip/go/npm/pnpm plus npm `_npx`); Hugging Face orphan
+pruning is explicit-only and still refuses shard directories, fresh files,
+and any blob with a non-empty `.refs` sidecar. System/journal, podman,
+Chrome, worktree-GC, and sessions.db VACUUM behavior stays pressure-gated.
 
 ### 3. Confirm
 
@@ -163,7 +175,18 @@ All cleanup targets are rebuildable caches — no byte-for-byte restore, but no
 user data loss. Repopulate with the project's normal install/build step. The
 playbook changes are a new file plus one inventory line; revert them with git.
 
-## Validation history (2026-11-26)
+## Validation history
+
+### 2026-12-25 (MED-3305 explicit cache mode)
+
+- `ansible-playbook --syntax-check` with ansible-core 2.17.14: clean.
+- Local `--check --diff --limit localhost`: 27 ok / 0 failed; explicit-cache
+  check run: 28 ok / 0 failed, all mutation tasks skipped in check mode.
+- `tests/ops/test_disk_remediate_cache_cleanup.py`: 4/4 pass against a
+  temporary HF v1 fixture; orphan plus sidecars removed, shard directory,
+  referenced blob, and fresh download preserved.
+
+### 2026-11-26
 
 - `ansible-playbook … --check --limit tony-macbook` → `root=62% avail=83.3GiB
   needs_fix=False`, no changes.
