@@ -813,6 +813,63 @@ def sector_ledger_tail() -> dict | None:
 RADAR_SUPPORT_DAYS = 20      # trading days for the support low
 RADAR_MAX_PER_SECTOR = 2     # names shown per sector in the full body
 RADAR_CARD_SECTORS = 3       # sectors condensed onto the TG card line
+RADAR_BOOK_FILES = [         # VI books folded in as fallback candidates
+    ("vi-th", "vi-paper-ledger.json"),
+    ("vi-pilot", "vi-rank-pilot-ledger.json"),
+]
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _radar_book_names() -> dict[str, str]:
+    """{ticker: book_label} union of VI book holdings — vi-th
+    positions keys 'XXX.BK', pilot holdings[].sym 'XXX.BK'. Missing
+    or malformed ledgers degrade to {}."""
+    out: dict[str, str] = {}
+    for label, fname in RADAR_BOOK_FILES:
+        try:
+            d = json.loads(
+                (REPO_ROOT / "docs" / "reports" / fname).read_text())
+            if label == "vi-th":
+                for k in (d.get("positions") or {}):
+                    out[str(k).split(".")[0]] = label
+            else:
+                for h in d.get("holdings") or []:
+                    s = str(h.get("sym") or "")
+                    if s:
+                        out[s.split(".")[0]] = label
+        except Exception:
+            continue
+    return out
+
+
+def _pit_tail_stats(path: Path) -> dict | None:
+    """px/sma200/dist_sma/pos52/low20 from the tail of a
+    set_pit_stocks CSV — the book-fallback quote source (screen
+    universe only covers SET50+EXTRA). None on missing/thin data."""
+    try:
+        df = pd.read_csv(path).tail(260)
+        c = pd.to_numeric(df["close"], errors="coerce").dropna()
+        if len(c) < 60:
+            return None
+        px = float(c.iloc[-1])
+        sma = float(c.tail(200).mean()) if len(c) >= 200 \
+            else float(c.mean())
+        lows = pd.to_numeric(df["low"], errors="coerce").dropna()
+        highs = pd.to_numeric(df["high"], errors="coerce").dropna()
+        w = df.tail(252)
+        lo52 = pd.to_numeric(w["low"], errors="coerce").min()
+        hi52 = pd.to_numeric(w["high"], errors="coerce").max()
+        pos52 = ((px - lo52) / (hi52 - lo52)
+                 if pd.notna(lo52) and pd.notna(hi52) and hi52 > lo52
+                 else None)
+        low20 = float(lows.tail(RADAR_SUPPORT_DAYS).min()) \
+            if len(lows) else None
+        return {"px": px, "sma200": sma,
+                "dist_sma": (px / sma - 1) if sma else None,
+                "pos52": pos52, "low20": low20,
+                "zone": "ABOVE" if sma and px >= sma else "BELOW"}
+    except Exception:
+        return None
 
 
 def _tail_col(path: Path, col: str, n: int) -> list[float]:
@@ -878,9 +935,33 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
             deep = max(px * 0.94, low20) if low20 else px * 0.94
             cands.append({
                 "t": t, "sector": sec, "px": px, "zone": s.get("zone"),
+                "src": "screen",
                 "pos52": s.get("pos52"), "dist_sma": s.get("dist_sma"),
                 "bid_near": bid_near,
                 "bid_deep": round(min(bid_near, deep), 2)})
+        # v2 (OPS-3314): VI-book names outside the screen universe get
+        # quotes/zone from the set_pit_stocks panel — coverage for
+        # TOA/MEGA/ICHI/OSP/AMATA/AP/TTB/PRM etc.
+        have = {c["t"] for c in cands}
+        n_book = 0
+        for t, blog in sorted(_radar_book_names().items()):
+            sec = smap.get(t)
+            if t in have or sec not in groups:
+                continue
+            st = _pit_tail_stats(
+                data_dir / "set_pit_stocks" / f"{t}.csv")
+            if not st:
+                continue
+            px = st["px"]
+            bid_near = round(px * 0.97, 2)
+            deep = max(px * 0.94, st["low20"]) if st["low20"] \
+                else px * 0.94
+            cands.append({
+                "t": t, "sector": sec, "px": px, "zone": st["zone"],
+                "src": blog, "pos52": st["pos52"],
+                "dist_sma": st["dist_sma"], "bid_near": bid_near,
+                "bid_deep": round(min(bid_near, deep), 2)})
+            n_book += 1
         by_sec: dict[str, list] = {}
         for c in cands:
             by_sec.setdefault(c["sector"], []).append(c)
@@ -899,9 +980,12 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
                 "picks": picks,
                 "no_candidate": [g for g in groups if g not in by_sec],
                 "n_candidates": len(cands),
+                "n_book_candidates": n_book,
                 "screen_universe_note":
-                    "candidates = screen universe (SET50+EXTRA) only; "
-                    "VI-book names outside it are not covered"}
+                    "screen names (SET50+EXTRA) + VI-book names priced "
+                    "from set_pit_stocks panel; book px = last EOD "
+                    "close, zone = vs own SMA200 (no screen BUY_ZONE "
+                    "verdict outside the screen universe)"}
     except Exception:
         return None
 
@@ -1848,7 +1932,12 @@ def brief_text(day: str, plans: list[dict], regime: dict,
             names = " · ".join(
                 f"{n['t']}"
                 + ("" if n.get("zone") == "BUY_ZONE"
-                   else f"[{n.get('zone')}]")
+                   and n.get("src") == "screen"
+                   else "[" + "·".join(
+                       x for x in (
+                           None if n.get("src") == "screen"
+                           else n.get("src"),
+                           n.get("zone")) if x) + "]")
                 + f" px {n['px']} bid {n['bid_near']}"
                 f"/deep {n['bid_deep']}" for n in p["names"])
             lines.append(f"• {p['sector']}: {names}")

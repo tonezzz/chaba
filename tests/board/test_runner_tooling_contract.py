@@ -91,7 +91,8 @@ class RetiredLaneContractTest(unittest.TestCase):
     def test_retired_lanes_absent_from_executor_tables(self):
         tables = {
             "scripts/board/dispatch_repos.py": ("EXECUTORS",
-                                                "LANE_EXECUTORS"),
+                                                "LANE_EXECUTORS",
+                                                "LANE_MODELS"),
             "scripts/board/runner-agent.py": ("EXECUTORS",),
         }
         retired = set(retired_lanes())
@@ -128,6 +129,59 @@ class RetiredLaneContractTest(unittest.TestCase):
                 client_dir.exists(),
                 f"retired lane {lane!r} still has {client_dir.relative_to(REPO)}/")
 
+
+class LaneCatalogHygieneTest(unittest.TestCase):
+    """Catalog-shape guards (card devnest-lanes-catalog-drift-guard).
+
+    Born 2026-12-25: ssot.devnest-lanes.yml carried nlm_batch twice
+    verbatim — yaml.safe_load keeps only the LAST duplicate key, so the
+    drift was invisible to every consumer — and the removed jules lane
+    kept its full live spec under a REMOVED status line. These tests
+    fail on both shapes.
+    """
+
+    @staticmethod
+    def _lanes_node():
+        import yaml
+        root = yaml.compose(LANES.read_text())
+        for key, val in (root.value if root else []):
+            if getattr(key, "value", None) == "lanes":
+                return val
+        return None
+
+    @staticmethod
+    def _lanes_doc() -> dict:
+        import yaml
+        doc = yaml.safe_load(LANES.read_text()) or {}
+        return doc.get("lanes") or {}
+
+    def test_no_duplicate_lane_keys(self):
+        # safe_load silently keeps the last dup — inspect the compose
+        # node so a repeated `  <lane>:` line fails loudly instead.
+        node = self._lanes_node()
+        self.assertIsNotNone(node, "ssot.devnest-lanes.yml lost lanes:")
+        keys = [getattr(k, "value", str(k)) for k, _ in node.value]
+        dups = sorted({k for k in keys if keys.count(k) > 1})
+        self.assertEqual(dups, [],
+                         f"duplicate lane keys in {LANES.name}: {dups}")
+
+    def test_retired_lanes_are_tombstones(self):
+        # A retired lane must not keep a runnable spec: executor has to
+        # read as none/removed and task_classes must be empty — the
+        # jules entry kept ~40 lines of live-looking executor/verifier
+        # text under 'status: REMOVED' until 2026-12-25.
+        doc = self._lanes_doc()
+        dead_prefixes = ("none", "n/a", "removed", "retired", "dead", "-")
+        for lane in retired_lanes():
+            with self.subTest(lane=lane):
+                val = doc.get(lane) or {}
+                ex = str(val.get("executor") or "").strip().lower()
+                self.assertTrue(
+                    ex.startswith(dead_prefixes),
+                    f"{lane}: retired lane still declares executor {ex!r}")
+                self.assertIn(
+                    val.get("task_classes"), (None, [], ""),
+                    f"{lane}: retired lane still lists task_classes")
 
 class ToolingPinTest(unittest.TestCase):
     def setUp(self):

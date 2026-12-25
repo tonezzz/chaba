@@ -38,6 +38,13 @@ SET_LIVE = Path(os.environ.get(
     "SET_POSITIONS_LIVE_JSON",
     Path.home() / "set-eval" / "set_positions_aihub.json"))
 SET_LIVE_STALE_H = 26
+# daily-rebuilt fallback book (settrade-email-sync 06:45): statement
+# baseline + settlement fills, marks = screen-eod / Yahoo .BK /
+# statement-stale — used when the WMA feed is stale or absent.
+SET_LIVE_SYNC = Path(os.environ.get(
+    "SET_POSITIONS_SYNC_JSON",
+    Path.home() / "set-eval" / "set_positions_live.json"))
+SET_SYNC_STALE_H = 48
 
 
 def baht(v):
@@ -110,33 +117,49 @@ def gold_section(prices):
     return g
 
 
-def _settrade_live():
-    """Fresh AI Hub WMA extract -> {ticker: position} or None when
-    missing/stale. Positions carry qty/avg_cost/mkt_price/mkt_value/
+def _book_marks(path, max_age_h):
+    """Fresh positions book -> ({ticker: position}, src, as_of) or
+    (None, None, None). Positions carry qty/avg_cost/mkt_price/mkt_value/
     status/px_src in the set_positions_live.json shape."""
     try:
-        d = _j(SET_LIVE)
+        d = _j(path)
         gen = d.get("generated_at") or ""
         ts = datetime.fromisoformat(gen)
         if ts.tzinfo is None:
             ts = ts.astimezone()
         age_h = (datetime.now(ts.tzinfo) - ts).total_seconds() / 3600
-        if age_h > SET_LIVE_STALE_H:
-            return None
+        if age_h > max_age_h:
+            return None, None, None
     except Exception:
-        return None
+        return None, None, None
     out = {}
     for acct in d.get("accounts") or []:
         for p in acct.get("positions") or []:
             t = p.get("ticker")
             if t:
                 out[t] = p
-    return out or None
+    if not out:
+        return None, None, None
+    src = ("settrade-wma" if "aihub" in str(path)
+           else "set_positions_live")
+    return out, src, (d.get("as_of") or d.get("generated_at"))
 
 
-def _overlay_set_live(securities, live):
-    """Re-mark statement securities with live WMA prices. Keeps the
-    statement cost basis; live qty/avg_cost win when present."""
+def _settrade_live():
+    """Best available SET marks -> ({ticker: pos}, src, as_of) or
+    (None, None, None). WMA extract while <26h fresh, else the daily
+    sync book <48h."""
+    live, src, as_of = _book_marks(SET_LIVE, SET_LIVE_STALE_H)
+    if live:
+        return live, src, as_of
+    return _book_marks(SET_LIVE_SYNC, SET_SYNC_STALE_H)
+
+
+def _overlay_set_live(securities, live, src, as_of):
+    """Re-mark statement securities with book prices (WMA extract or
+    the daily sync book). Keeps the statement cost basis; book
+    qty/avg_cost win when present. live_marks is set only for the
+    broker's own WMA feed — sync-book marks are tagged mark_src."""
     out = []
     for sec in securities:
         sec = dict(sec)
@@ -157,7 +180,7 @@ def _overlay_set_live(securities, live):
                 "price": lp.get("mkt_price"),
                 "value": lp.get("mkt_value"),
                 "status": lp.get("status") or "",
-                "px_src": lp.get("px_src") or "settrade-wma"})
+                "px_src": lp.get("px_src") or src})
         if hit:
             sec["positions"] = positions
             sec["value_thb"] = round(sum(
@@ -167,10 +190,10 @@ def _overlay_set_live(securities, live):
                 for p in positions), 2)
             sec["unrealized_thb"] = round(
                 sec["value_thb"] - sec["cost_thb"], 2)
-            sec["live_marks"] = True
-            sec["px_src"] = "settrade-wma"
-            sec["as_of"] = (_j(SET_LIVE).get("as_of")
-                            or _j(SET_LIVE).get("generated_at"))
+            sec["live_marks"] = (src == "settrade-wma")
+            sec["mark_src"] = src
+            sec["px_src"] = src
+            sec["as_of"] = as_of
         out.append(sec)
     return out
 
@@ -200,9 +223,9 @@ def snapshot():
     cash = _j(CASH_SUMMARY)
     ctot = cash.get("totals") or {}
     securities = cash.get("securities") or []
-    live = _settrade_live()
+    live, src, as_of = _settrade_live()
     if live:
-        securities = _overlay_set_live(securities, live)
+        securities = _overlay_set_live(securities, live, src, as_of)
     sec_val = sum(s.get("value_thb") or 0.0 for s in securities)
     sec_cost = sum(s.get("cost_thb") or 0.0 for s in securities)
     sec_unr = sum(s.get("unrealized_thb") or 0.0 for s in securities)
@@ -280,9 +303,10 @@ def render():
         tot_val += sec.get("value_thb") or 0.0
         tot_cost += sec.get("cost_thb") or 0.0
         stale_sec = sec.get("as_of") and sec["as_of"] < "2026-10-01"
-        live_tag = " ·live" if sec.get("live_marks") else ""
+        mark_tag = (" ·live" if sec.get("live_marks")
+                    else " ·sync" if sec.get("mark_src") else "")
         p("|-")
-        p(f"| {sec.get('broker', 'Broker')} (SET){live_tag}"
+        p(f"| {sec.get('broker', 'Broker')} (SET){mark_tag}"
           f"{' ⚠' if stale_sec else ''} || "
           f"{tick} || {baht(sec.get('value_thb'))} || "
           f"{baht(sec.get('cost_thb'))} || "
@@ -371,8 +395,9 @@ def render():
         p(f"== Advisory ==\n_advisory block unavailable ({e})_")
         p("")
     p("Detail: [[Education:My-Gold]] · [[Education:My-Funds-Portfolio]]")
-    p("_Gold unrealized/cost shown FIFO; SET marked live from the AI Hub "
-      "WMA extract when fresh (<26h), else TTB Wealth statement; "
+    p("_Gold unrealized/cost shown FIFO; SET marked from the AI Hub WMA "
+      "extract when <26h fresh (·live), else the daily sync book "
+      "(·sync: screen-eod/Yahoo .BK marks), else TTB Wealth statement; "
       "KTB/Paotang cash is Apr-2026 vintage._")
     return "\n".join(L) + "\n"
 
