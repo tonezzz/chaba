@@ -1,0 +1,165 @@
+# Breadth momentum nb10 — PRE-REGISTRATION
+# (card lab-breadth-momentum-nb10; post-hoc motivation from
+# lab-breadth-divergence-retest T2 decomposition, Tony-approved
+# follow-up chat 2026-12-19 -> carded 2026-12-25)
+#
+# ALL specs below are fixed BEFORE any scoring run. The scoring script
+# (experiments/fdi-sector-impact/research/breadth_momentum_nb10.py)
+# implements exactly this file; deviations found mid-run are documented
+# in the report, not silently patched.
+#
+# Parent context: the B2 divergence/catch-up compound states were
+# KILLED at episode level, but their 2x2 decomposition showed the
+# nb10 sign (10d mean net breadth) separating ~1.3-2.2pp of fwd-21d
+# SET excess in EVERY dist52 decile while the distance gate added
+# ~nothing. Simpler hypothesis: nb10 sign ALONE is a breadth-momentum
+# state variable. Daily cell means are autocorrelation-suspect —
+# nb10 sign days cluster into regimes exactly like the B2 states did —
+# so the episode-level + circular-shift discipline is mandatory, not
+# optional.
+
+meta:
+  card: lab-breadth-momentum-nb10
+  registered_at: "2026-12-25"
+  parent_prereg: research/breadth_divergence_retest.yml
+  parent_report: docs/reports/breadth-divergence-retest-2026-12-19.md
+  parent_idea: set-breadth-momentum-nb10 (docs/ssot/idea-register.yml)
+  data: >
+    Identical to breadth_divergence_retest: set_breadth_daily.csv +
+    SET index from set_pit_stocks/SET.csv (lab PIT calendar). No
+    distance-from-high inputs — the distance gate is deliberately
+    absent; that is the point of the simpler hypothesis.
+  conventions: >
+    Inherited verbatim from breadth_sweep.py / breadth_divergence_
+    retest.py: breadth-valid = n_stocks>=100 & nb notna; states on
+    the SET calendar; fwd-21d excess = log return t+1..t+21 minus the
+    unconditional mean of all valid same-F windows; era split =
+    median date of each test's own sample; stats = t-test + era
+    means; B=2000; seeds fixed per-test below.
+
+signal_definition:
+  nb: >
+    nb = (advancers - decliners) / n_stocks per breadth row,
+    computed only on breadth-valid days (n_stocks>=100, nb notna),
+    reindexed on the SET calendar — identical to
+    breadth_divergence_retest.py.
+  nb10: >
+    nb10 = rolling(10, min_periods=10).mean() of nb. Defined only
+    where 10 consecutive breadth-valid days exist.
+  states: >
+    On days where nb10 is defined AND breadth-valid AND fwd-21d
+    excess is finite, the day is exactly one of:
+      NEG: nb10 < 0   -> hypothesized NEGATIVE fwd-21d excess
+      POS: nb10 > 0   -> hypothesized POSITIVE fwd-21d excess
+      ZERO: nb10 == 0 -> excluded from both directional tests;
+                         count reported.
+    The two directional tests are scored independently; they are
+    complementary samples of the same calendar, so the family-wise
+    multiplicity note applies (below).
+
+placebo:
+  daily_anchor: >
+    T1 only — breadth_sweep.anchor_test convention: real = mean
+    exc21 over all state days; placebo = same stat on k = n_state
+    days drawn without replacement from the breadth-valid finite-exc
+    pool with +-21td exclusion around every state day (sweep's own
+    daily-state machinery, kept for comparability with the published
+    B2 daily numbers). FLAGGED autocorrelation-suspect in the report.
+  circular_shift: >
+    THE honest null, used everywhere: circularly shift the daily
+    boolean state mask by a uniform random lag in [1, T), recompute
+    the statistic on the shifted mask restricted to valid+finite
+    days, B=2000. Preserves the clustering/autocorrelation structure
+    exactly. Variants: raw daily mask (T1), gap-21 episode starts
+    (T2 primary), contiguous-run min_len=3 starts (T2 sensitivity),
+    greedy >=21td-thinned days (T2/T3). p = (1 + #{placebo >= real})
+    /(B+1) for POS (greater) and (1 + #{placebo <= real})/(B+1) for
+    NEG (less), matching the hypothesized direction.
+  episode_anchor: >
+    T2 — matched_spacing placebo verbatim from
+    breadth_divergence_retest.matched_anchor_test: k = n_episode
+    starts drawn WITHOUT replacement from the breadth-valid
+    finite-exc pool, PAIRWISE >21td apart (separated), +-21td
+    excluded around every episode SPAN [first_signal, last_signal];
+    fallback iid same exclusion; fallback NaN+note if pool tiny.
+    B=2000, seeds per test below.
+
+tests:
+
+  - id: T1_daily_state
+    for: [NEG, POS]
+    spec: >
+      Daily-state descriptive + sweep-convention anchor placebo
+      (autocorrelation-suspect, reported for continuity with the
+      B2 daily numbers) AND circular-shift placebo on the raw daily
+      mask (stat = mean exc21 over shifted-mask valid days; the
+      honest daily-state null). Report n_days, real mean/median,
+      t, era means, both p-values.
+
+  - id: T2_episode_level
+    for: [NEG, POS]
+    spec: >
+      THE HEADLINE TEST. Collapse each sign's signal days to episode
+      starts under three clusterings, each scored with BOTH the
+      matched-spacing anchor placebo and the circular-shift placebo:
+        (a) gap-21 single-linkage (gap >21td -> new episode;
+            start = first signal day) — PRIMARY, pre-registered;
+        (b) contiguous-run min_len=3 (sweep convention) — sensitivity;
+        (c) greedy >=21td thinning of signal days — independence
+            variant.
+      Report per variant: n episodes/days, mean exc21, median, t,
+      era e1/e2 means + split date, anchor p (method + pool size),
+      circ-shift p. Episode starts are always >21td apart under
+      (a) so forward windows never overlap.
+
+  - id: T3_magnitude_era
+    for: [nb10 continuous]
+    spec: >
+      Magnitude/monotonicity + era robustness, descriptive-plus:
+        (a) nb10 TERCILES over all defined-valid days (tercile
+            boundaries by value): n, mean exc21, median, era-split
+            means per tercile — is the effect monotone in nb10?
+        (b) Spearman rank correlation rho(nb10, exc21) over defined-
+            valid days, overall and per era half (median-date split),
+            with circular-shift p (shift exc21 by uniform lag,
+            B=2000) as the honest null for the correlation.
+      No per-tercile placebo p — descriptive by design.
+
+  - id: T4_zscore_optional
+    for: [nb10 z-score]
+    optional: true
+    spec: >
+      OPTIONAL secondary: z_nb10 = (nb10 - rolling252 mean) /
+      rolling252 std (min_periods=126, std>0 required) — same
+      z-score convention as breadth_sweep z5/z21. Report daily
+      Spearman(z_nb10, exc21) + circular-shift p, and mean exc21 in
+      the top vs bottom z-tercile. If the rolling window leaves too
+      few defined days (<500), report as SKIPPED with the count.
+
+verdicts:
+  criteria: >
+    Per sign s in {NEG, POS}, exactly one of:
+    - SURVIVES: T2 gap-21 (primary) anchor p<0.05 in the hypothesized
+      direction AND circular-shift p<0.05 AND era-consistent (e1 and
+      e2 both carry the hypothesized sign).
+    - MONITOR: T2 gap-21 anchor p<0.05 but circ-shift >=0.05, OR
+      anchor p in [0.05, 0.15), OR era-inconsistent.
+    - KILL/NULL: everything else, including wrong sign.
+    Overall card verdict: PROMOTE-CANDIDATE only if BOTH signs
+    SURVIVE (they are complementary samples — a real breadth-
+    momentum factor should price both tails); SINGLE-SIGN if exactly
+    one survives; NULL if neither does. The circ-shift p is decisive
+    where anchor and circ-shift disagree (per the B2b lesson:
+    seductive anchor p collapses under the clustering-preserving
+    null).
+  multiplicity: >
+    Primary family = 2 signs x 1 gap-21 episode test (anchor +
+    circ-shift each). ~20 scored cells across T1-T4; report raw p;
+    Bonferroni context for the primary family 0.05/2 = 0.025 noted.
+
+outputs:
+  prereg: research/breadth_momentum_nb10.yml  # committed BEFORE scoring
+  script: experiments/fdi-sector-impact/research/breadth_momentum_nb10.py
+  data_out: experiments/fdi-sector-impact/data/breadth_momentum_nb10_*.json|csv (gitignored)
+  report: docs/reports/breadth-momentum-nb10-2026-12-25.md
+  register: docs/ssot/idea-register.yml (set-breadth-momentum-nb10 findings + stage/verdict)
