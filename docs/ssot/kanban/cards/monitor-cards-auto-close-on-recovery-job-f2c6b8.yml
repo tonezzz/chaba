@@ -1,6 +1,6 @@
 id: monitor-cards-auto-close-on-recovery-job-f2c6b8
 title: Monitor cards auto-close on recovery — job-health/timer-alert RECOVERED should self-close
-column: backlog
+column: doing
 updated: 2026-12-25 20:02
 priority: medium
 tags:
@@ -25,7 +25,7 @@ spec: 'Auto-monitor producers (job-health-sweep, backup-freshness-watch, timer-a
   in kanban-stats).'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798203718
   lane: free_lane
   lane_source: kw
@@ -65,6 +65,9 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-25 20:01
   from: chaba
@@ -116,4 +119,9 @@ comms:
   from: devin
   text: 'queue-planning note: wave-2 — run after KNB-3374 (review-sweep probe extension) merges; both touch scripts/ops/review-sweep.py.
     If 3374 is unstarted when this is claimed, bundle them.'
+- at: 2026-12-25 20:02
+  from: con01
+  text: claimed
 ref: KNB-3375
+claim:
+  since: 2026-12-25 20:02
