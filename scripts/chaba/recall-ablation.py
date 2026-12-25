@@ -83,10 +83,19 @@ _DF_CACHE: dict[tuple, dict[str, int]] = {}
 _AVGDL: dict[str, float] = {}
 
 
+def _norm_token(t: str) -> str:
+    """Hyphen/underscore equivalence: YAML keys use underscores
+    (board_api:) while questions use hyphens (board-api) — without
+    normalization the substring match silently misses key hits
+    (MEM-3346, 2026-12-25)."""
+    return t.replace("-", "_")
+
+
 def cached_chunks(p: Path) -> list[str]:
     key = str(p)
     if key not in _CHUNK_CACHE:
-        _CHUNK_CACHE[key] = chunk_text(read_text(p).lower())
+        _CHUNK_CACHE[key] = chunk_text(
+            read_text(p).lower().replace("-", "_"))
     return _CHUNK_CACHE[key]
 
 
@@ -122,7 +131,7 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
     the layers are measured against, not a production ranker.
     """
     import math
-    qs = terms(question)
+    qs = [_norm_token(t) for t in terms(question)]
     if not qs:
         return []
     docs = []
@@ -161,7 +170,8 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
     scored = []
     for p, chunks in docs:
         best = max(score(c) for c in chunks)
-        best += 5.0 * sum(1 for q in qs if q in p.name.lower())
+        best += 5.0 * sum(1 for q in qs
+                          if q in _norm_token(p.name.lower()))
         if best:
             scored.append((best, str(p), p))
     scored.sort(key=lambda x: (-x[0], x[1]))
