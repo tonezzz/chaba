@@ -1,0 +1,86 @@
+id: cf-access-origin-enforcement
+title: Cloudflare Access origin enforcement — close direct-origin bypass
+column: backlog
+updated: 2026-12-25 09:59
+brief: Direct-origin connections to idc02 caddy-edge can bypass Cloudflare Access when the host/IP are known; map3d
+  control routes make this high priority. Tony chose 2026-12-25 to defer the immediate edge guard and card durable
+  hardening.
+priority: high
+program: chaba-ci
+spec_verified: '2026-12-25'
+ansible: ansible/playbooks/caddy-converge.yml
+tags:
+- security
+- edge
+- cloudflare-access
+spec: 'Source: google-sso-edge-apps verification + Tony decision 2026-12-25.
+
+
+  VERIFIED EXPOSURE: Cloudflare Access is enforced only when traffic traverses Cloudflare. The idc02 public Caddy
+  listener at 45.136.236.190 answers direct-origin TLS connections when the client supplies the right SNI/Host.
+  After kanban/map3d DNS+Caddy went live, direct-origin probes using --resolve returned 200 from idc03, con01, tony-dell
+  and the local controller. Examples: kanban /apps/board2/ 200 (~84k), /apps/board-api/health 200, /apps/board-api/cards
+  200 (~12.5MB), map3d /apps/gev/ 200 (~82k), /apps/gev-cmd/command/health 200. map3d is the highest-risk new case
+  because gev-cmd/token/API are control routes. This is also a broader pre-existing edge architecture issue for
+  other CF-Access hostnames.
+
+
+  TONY DECISION 2026-12-25: do NOT apply the narrow immediate guard now; leave production as-is and card hardening.
+  A ready-but-undeployed first-pass patch exists in worktree branch devin/google-sso-edge commit ee805062d2e: restrict
+  only kanban/map3d to published Cloudflare egress source IP ranges, with direct clients receiving 403. It passed
+  throwaway-container Caddy validation and SSOT validation, but was not pushed/deployed because Tony chose not to
+  restart the edge for it. Treat it as input, not authority.
+
+
+  REQUIRED DESIGN WORK: choose and implement durable origin enforcement for CF-Access-gated apps, prioritizing map3d
+  control/API routes and kanban board-api. Candidates: (1) Cloudflare egress IP allowlists (fast but non-cryptographic
+  and needs range maintenance); (2) authenticated origin pulls/mTLS (strong transport proof but zone/cert rollout
+  complexity); (3) app-specific or generic Cloudflare Access JWT verification proxy using existing cline/jack access-jwt.mjs
+  precedent (strongest app-layer proof, but new service/routing/websocket complexity). Consider whether existing
+  CF-Access hosts need the same control in phases.
+
+
+  DONE WHEN: direct-origin unauthenticated requests to kanban/map3d fail closed (401/403/connectivity failure) for
+  both static and control/API paths; normal unauthenticated public requests still redirect to Cloudflare Access;
+  authenticated Access traffic reaches the apps; direct-origin behavior is documented in ssot.routes.yml/health
+  checks; rollback is recorded; evidence is posted to google-sso-edge-apps and this card. Any production edge restart
+  requires explicit approval. No secrets in repo or comms.'
+ref: SEC-3321
+comms:
+- at: 2026-12-25 09:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 09:59
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 09:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-25 09:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-25 09:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-25 09:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 09:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, gev,
+    input, layer, risk)'
+- at: 2026-12-25 09:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares hardening, mjs, redirect,
+    token)'
+- at: 2026-12-25 09:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''google-sso-edge-apps'' (backlog/idle shares google, map3d, public,
+    sso)'
+- at: 2026-12-25 09:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares enforcement, maintenance,
+    need)'
