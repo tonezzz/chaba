@@ -1,6 +1,6 @@
 id: merge-sweep-zero-commit-false-negative
 title: merge-sweep marks already-shipped cards failed when re-dispatch produces zero commits
-column: backlog
+column: doing
 updated: 2026-12-25 19:14
 priority: high
 tags:
@@ -18,10 +18,13 @@ spec: 'Fix the verdict logic in merge-sweep (scripts/board/ or wherever zero-com
   — this card is the complementary case where the work landed in a PRIOR dispatch, not the current one.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798200780
   lane: devin
   lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-25 19:13
   from: chaba
@@ -72,9 +75,14 @@ comms:
 - at: 2026-12-25 19:14
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 19:14
+  from: con01
+  text: claimed
 note: 'Observed 3x in the 2026-12-13..23 window: a card whose work ALREADY landed on master gets re-dispatched (re-arm/queue
   churn), the re-run naturally produces zero commits because nothing is left to do, and merge-sweep''s zero-commit
   logic records ''verified gate failed — no delivered work'' + marks the card failed. Latest victim: devin-lane-rate-limit-governance
   — implemented in commit 1f23d5fad26, deployed fleet-wide, then merge-sweep re-dispatched it, got zero commits,
   and failed it; required ma...'
 ref: OPS-3359
+claim:
+  since: 2026-12-25 19:14
