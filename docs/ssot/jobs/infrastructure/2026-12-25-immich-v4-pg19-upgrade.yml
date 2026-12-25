@@ -82,6 +82,17 @@ rollback: |
      restart on v3.4.2 images; DB dump available in same dir.
   3. Re-run docs/kb/immich-upgrade-test.md after any rollback.
 
+actuator_loop: |
+  manifest: docs/ssot/infrastructure/ssot.software-versions.yml (tools.immich_server, policy: manual)
+  actuator: ansible/playbooks/immich-upgrade.yml (gated by immich_upgrade_apply=true + immich_upgrade_card_id)
+  probe: remote_probe emits immich_server=<version> on con01; consumed by
+    tool-versions-probe.yml -> reports/tool-versions/ + MDDB software-versions-latest
+  guard_cleanup: removed stale ansible/files/{con01,tony-omen}/containers/ (OPS-2071
+    single canonical = stacks/); container-quadlet-converge.yml --check now passes
+    on con01 (changed=0) and tony-omen (pre-existing tei drift, not applied here).
+  dry_run: ansible-playbook --check --diff --limit con01 playbooks/immich-upgrade.yml
+    -> ok=6 changed=0 failed=0; ansible-lint -> 0 failures (5 systemctl idiom warnings).
+
 follow_ups:
   - iPhone + Honor Immich apps must stay on v3/v4 (confirmed 4.0.1 sessions).
   - Verify one real external-library scan of "iPhone DCIM import" (/import) and a

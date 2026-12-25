@@ -146,3 +146,22 @@ tools:
     note: >-
       Approval-gated GUI update on devin_desktop_hosts (dell, omen,
       macbook, mn01). Reported for visibility; run the playbook on demand.
+
+  immich_server:
+    label: Immich photo server container (con01 rootless podman quadlet)
+    remote_probe: |
+      [ "$(hostname)" = "con01" ] || exit 0
+      v="$(podman ps --format '{{.Names}} {{.Image}}' 2>/dev/null | awk '$1=="immich-server"{print $2}' | sed -E 's/.*:v?//')"
+      [ -n "$v" ] && echo "immich_server=$v"
+    latest:
+      type: self    # GitHub releases (immich-app/immich); manual/gated stack update
+    actuator: ansible/playbooks/immich-upgrade.yml
+    policy: manual
+    note: >-
+      con01-only photo stack (server + ML + postgres + valkey quadlets in
+      stacks/con01/immich-*/). Service-restarting stack upgrades are
+      approval-gated: probe surfaces installed version in fleet-status /
+      MDDB software-versions-latest; bump quadlet tags in a reviewed commit,
+      then run the actuator with immich_upgrade_apply=true and a card id.
+      Procedure: docs/kb/immich-upgrade-test.md; evidence:
+      docs/ssot/jobs/infrastructure/2026-12-25-immich-v4-pg19-upgrade.yml.

@@ -1,0 +1,281 @@
+---
+# immich-upgrade.yml — gated Ansible actuator for the con01 Immich stack.
+#
+# Codifies the repeatable procedure in docs/kb/immich-upgrade-test.md:
+#   backup -> canonical quadlet converge -> image pull -> ordered restart
+#   -> post-verify (API, migrations, DB counts, mounts, slip-watch).
+#
+# DEFAULT IS PROBE/CHECK ONLY (immich_upgrade_apply=false). To apply:
+#   ansible-playbook playbooks/immich-upgrade.yml --check --diff --limit con01
+#   ansible-playbook playbooks/immich-upgrade.yml --limit con01 \
+#     -e immich_upgrade_apply=true -e immich_upgrade_card_id=<card-or-OPS-id>
+#
+# Ratchet: this playbook NEVER changes image tags itself — tags come from the
+# single canonical quadlets under stacks/con01/immich-*/. Bump those in a
+# reviewed commit first (or pass -e immich_target_server_version=... to assert
+# the expected post-upgrade version). Postgres major upgrades use the upstream
+# `-upgrade` image twice: first for in-place pg_upgrade, then the stable tag.
+#
+# No secrets are printed: ~/.config/secrets/immich.env is sourced on-host only.
+# See docs/ssot/jobs/infrastructure/2026-12-25-immich-v4-pg19-upgrade.yml.
+
+- name: Immich upgrade actuator — probe / gated apply / verify
+  hosts: con01
+  gather_facts: true
+  become: false
+
+  vars:
+    immich_upgrade_apply: false
+    immich_upgrade_card_id: ""
+    immich_quadlet_src: "{{ playbook_dir }}/../../stacks/con01"
+    immich_quadlet_dest: /home/tony/.config/containers/systemd
+    immich_unit_dest: /home/tony/.config/systemd/user
+    immich_quadlet_files:
+      - immich-server/immich-server.container
+      - immich-machine-learning/immich-machine-learning.container
+      - immich-postgres/immich-postgres.container
+      - immich-redis/immich-redis.container
+      - immich/immich.network
+    immich_backup_root: /home/tony/.local/share/chaba-backups
+    # Optional post-upgrade assertion (e.g. v4.0.1). Empty = follow quadlet.
+    immich_target_server_version: ""
+
+  pre_tasks:
+    - name: Gate — require card id and explicit apply flag for mutations
+      ansible.builtin.assert:
+        that:
+          - (not (immich_upgrade_apply | bool)) or (immich_upgrade_card_id | length > 0)
+        fail_msg: >-
+          immich_upgrade_apply=true requires -e immich_upgrade_card_id=<card-or-OPS-id>
+          (backup + ordered container restart are disruptive).
+
+  tasks:
+    - name: Preflight — capture running images, unit states, mounts, timer
+      ansible.builtin.shell: |
+        set -euo pipefail
+        echo '== containers =='
+        podman ps --format '{% raw %}{{.Names}} | {{.Image}} | {{.Status}}{% endraw %}' | grep '^immich-' || true
+        echo '== units =='
+        for u in immich-server.service immich-machine-learning.service \
+                 immich-postgres.service immich-redis.service \
+                 immich-library.service immich-import.service immich-slip-watch.timer; do
+          printf '%s: ' "$u"; systemctl --user is-active "$u" 2>/dev/null || true
+        done
+        echo '== mounts =='
+        for m in /home/tony/immich-library /home/tony/immich-import; do
+          printf '%s: ' "$m"; mountpoint -q "$m" && echo mounted || echo NOT_MOUNTED
+        done
+        echo '== api =='
+        curl -sS -o /dev/null -w 'ping=%{http_code}\n' http://127.0.0.1:2283/api/server/ping || true
+        curl -sS http://127.0.0.1:2283/api/server/version || true
+        echo
+      args:
+        executable: /bin/bash
+      register: immich_preflight
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show preflight baseline
+      ansible.builtin.debug:
+        var: immich_preflight.stdout_lines
+
+    - name: Resolve expected image tags from canonical quadlets
+      ansible.builtin.shell: |
+        set -euo pipefail
+        grep -h '^Image=' {{ immich_quadlet_src }}/immich-*/[a-z-]*.container | cut -d= -f2- | sort -u
+      args:
+        executable: /bin/bash
+      delegate_to: localhost
+      register: immich_expected_images
+      changed_when: false
+      check_mode: false
+
+    - name: Show expected images
+      ansible.builtin.debug:
+        var: immich_expected_images.stdout_lines
+
+    - name: Backup quadlets, units and Postgres dump
+      ansible.builtin.shell: |
+        set -euo pipefail
+        ts="$(date +%Y%m%d-%H%M%S)"
+        bk="{{ immich_backup_root }}/immich-upgrade-$ts"
+        mkdir -p "$bk/quadlets" "$bk/units"
+        cp -a {{ immich_quadlet_dest }}/immich*.container \
+              {{ immich_quadlet_dest }}/immich.network "$bk/quadlets/"
+        cp -a {{ immich_unit_dest }}/immich*.service \
+              {{ immich_unit_dest }}/immich-server.service.d "$bk/units/" 2>/dev/null || true
+        podman ps --format '{% raw %}{{.Names}} {{.Image}} {{.ID}}{% endraw %}' | grep '^immich-' > "$bk/containers.txt"
+        podman exec immich-postgres pg_dumpall -U postgres | gzip > "$bk/pg_dumpall.sql.gz"
+        printf '%s\n' "{{ immich_upgrade_card_id }}" > "$bk/card_id.txt"
+        echo "BACKUP=$bk"
+      args:
+        executable: /bin/bash
+      when: immich_upgrade_apply | bool
+      register: immich_backup
+      changed_when: true
+
+    - name: Show backup path
+      ansible.builtin.debug:
+        var: immich_backup.stdout_lines
+      when: immich_upgrade_apply | bool
+
+    - name: Deploy canonical Immich quadlets
+      ansible.builtin.copy:
+        src: "{{ immich_quadlet_src }}/{{ item }}"
+        dest: "{{ immich_quadlet_dest }}/{{ item | basename }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ immich_quadlet_files }}"
+      loop_control:
+        label: "{{ item | basename }}"
+      register: immich_quadlet_copies
+      when: immich_upgrade_apply | bool
+
+    - name: Ensure local /cache bind dir exists
+      ansible.builtin.file:
+        path: /home/tony/immich-cache
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0755"
+      when: immich_upgrade_apply | bool
+
+    - name: Reload user systemd when quadlets changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      when:
+        - immich_upgrade_apply | bool
+        - immich_quadlet_copies.changed
+      changed_when: false
+
+    - name: Pull canonical Immich images
+      ansible.builtin.command: podman pull "{{ item }}"
+      loop: "{{ immich_expected_images.stdout_lines }}"
+      loop_control:
+        label: "{{ item }}"
+      register: immich_pulls
+      changed_when: "'Copying' in item.stdout or 'Copying' in item.stderr or 'Writing manifest' in item.stdout or 'Writing manifest' in item.stderr"
+      when: immich_upgrade_apply | bool
+
+    - name: Stop immich-server before DB/ML changes
+      ansible.builtin.command: systemctl --user stop immich-server.service
+      when: immich_upgrade_apply | bool
+      changed_when: true
+
+    - name: Restart Immich postgres and redis quadlets
+      ansible.builtin.command: systemctl --user restart "{{ item }}"
+      loop:
+        - immich-postgres.service
+        - immich-redis.service
+      loop_control:
+        label: "{{ item }}"
+      when: immich_upgrade_apply | bool
+      changed_when: true
+
+    - name: Wait for Postgres readiness
+      ansible.builtin.shell: |
+        for i in $(seq 1 40); do
+          if podman exec immich-postgres psql -U postgres -d immich -t -A -c 'select 1' >/dev/null 2>&1; then
+            echo "postgres ready after $((i*3))s"
+            exit 0
+          fi
+          sleep 3
+        done
+        echo 'postgres did not become ready within 120s' >&2
+        exit 1
+      args:
+        executable: /bin/bash
+      when: immich_upgrade_apply | bool
+      register: immich_pg_wait
+      changed_when: false
+
+    - name: Restart machine-learning quadlet
+      ansible.builtin.command: systemctl --user restart immich-machine-learning.service
+      when: immich_upgrade_apply | bool
+      changed_when: true
+
+    - name: Start immich-server
+      ansible.builtin.command: systemctl --user start immich-server.service
+      when: immich_upgrade_apply | bool
+      changed_when: true
+
+    - name: Wait for Immich API readiness
+      ansible.builtin.shell: |
+        for i in $(seq 1 40); do
+          code="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:2283/api/server/ping 2>/dev/null || echo 000)"
+          if [ "$code" = "200" ]; then
+            echo "api ready after $((i*3))s"
+            exit 0
+          fi
+          sleep 3
+        done
+        echo 'immich API did not become ready within 120s' >&2
+        exit 1
+      args:
+        executable: /bin/bash
+      when: immich_upgrade_apply | bool
+      register: immich_api_wait
+      changed_when: false
+
+    - name: Post-verify — API, search contract, DB counts, extensions, mounts
+      ansible.builtin.shell: |
+        set -euo pipefail
+        set -a; source /home/tony/.config/secrets/immich.env; set +a
+        export IMMICH_EXPECTED_VERSION="{{ immich_target_server_version }}"
+        echo '== containers =='
+        podman ps --format '{% raw %}{{.Names}} | {{.Image}} | {{.Status}}{% endraw %}' | grep '^immich-'
+        echo '== api =='
+        curl -sS -o /dev/null -w 'local_ping=%{http_code}\n' http://127.0.0.1:2283/api/server/ping
+        curl -sS -o /dev/null -w 'tailnet_ping=%{http_code}\n' http://100.72.146.39:2283/api/server/ping
+        curl -sS http://127.0.0.1:2283/api/server/version; echo
+        echo '== contracts =='
+        python3 - <<'PY'
+        import json, os, urllib.request
+        base = os.environ['IMMICH_BASE_URL'].rstrip('/')
+        key = os.environ['IMMICH_API_KEY']
+        def req(path, data=None, token=None):
+            h = {'Accept': 'application/json'}
+            h['Authorization' if token else 'x-api-key'] = token or key
+            if data is not None:
+                h['Content-Type'] = 'application/json'
+                data = json.dumps(data).encode()
+            return json.loads(urllib.request.urlopen(urllib.request.Request(base + path, data=data, headers=h), timeout=30).read())
+        ver = req('/api/server/version')
+        got = f"{ver['major']}.{ver['minor']}.{ver['patch']}"
+        exp = os.environ.get('IMMICH_EXPECTED_VERSION', '').lstrip('v')
+        if exp:
+            assert got == exp, f"expected Immich {exp}, got {got}"
+        d = req('/api/search/metadata', {'type': 'IMAGE', 'size': 1, 'page': 1})
+        a = d.get('assets') or {}
+        assert 'items' in a, 'search metadata assets.items missing (slip-watch contract)'
+        print('search_metadata=OK keys=', sorted(a.keys()))
+        print('albums=', len(req('/api/albums')))
+        tok = json.loads(urllib.request.urlopen(urllib.request.Request(base + '/api/auth/login',
+            data=json.dumps({'email': os.environ['IMMICH_ADMIN_EMAIL'],
+                             'password': os.environ['IMMICH_ADMIN_PASSWORD']}).encode(),
+            headers={'Content-Type': 'application/json'}), timeout=30).read()).get('accessToken')
+        print('stats=', {k: req('/api/server/statistics', token=tok).get(k) for k in ('photos', 'videos')})
+        PY
+        echo '== postgres =='
+        podman exec immich-postgres psql -U postgres -d immich -t -A \
+          -c "select extname||'|'||extversion from pg_extension
+              where extname in ('vchord','vector') order by extname;"
+        podman exec immich-postgres psql -U postgres -d immich -t -A -c "select 'assets='||count(*) from asset;"
+        echo '== timer/mounts =='
+        systemctl --user is-active immich-slip-watch.timer
+        mountpoint -q /home/tony/immich-library && echo 'library=mounted'
+        mountpoint -q /home/tony/immich-import && echo 'import=mounted'
+      args:
+        executable: /bin/bash
+      when: immich_upgrade_apply | bool
+      register: immich_postverify
+      changed_when: false
+      no_log: true
+
+    - name: Show post-verify result
+      ansible.builtin.debug:
+        var: immich_postverify.stdout_lines
+      when: immich_upgrade_apply | bool
+
+  handlers: []
