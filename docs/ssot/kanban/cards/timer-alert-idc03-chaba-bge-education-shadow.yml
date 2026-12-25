@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
-column: review
-updated: 2026-12-24 22:18
+column: done
+updated: 2026-12-25 13:40
 priority: high
 tags:
 - timer-alert
@@ -11,17 +11,6 @@ note: 'Last run (12-04 07:01) of `chaba-bge-education-shadow.service` on `idc03`
   journal: `journalctl --user -u chaba-bge-education-shadow.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: OPS-2786
 comms:
-- at: 2026-12-16 12:59
-  from: chaba
-  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
-    fresh failure budget
-- at: 2026-12-16 13:02
-  from: idc02
-  text: claimed
-- at: 2026-12-16 13:02
-  from: chaba
-  text: started devin-task-timer-alert-idc03-chaba-bge-education-shadow-17974009 on idc02 (dispatch executor=opencode
-    profile=ops-readonly)
 - at: 2026-12-16 13:03
   from: idc02
   text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-idc03-chaba-bge-educatio
@@ -801,6 +790,18 @@ comms:
   from: devin
   text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
     backfill (strict-flip)'
+- at: 2026-12-25 13:40
+  from: tony
+  text: '[verify] verified live on idc03: chaba-bge-education-shadow.{timer,service} already removed (0 unit files),
+    zero live SSOT/Ansible refs, alerts stopped after 2026-12-24 07:52. Orphan drop-in dir ~/.config/systemd/user/chaba-bge-education-shadow.service.d/99-cpu-deprioritize.conf
+    noted.'
+- at: 2026-12-25 13:40
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261219-120835-investigate-the-failure-of-the — nothing to
+    verify'
+- at: 2026-12-25 13:40
+  from: tony
+  text: closed by tony
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
