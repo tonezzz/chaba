@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
-column: doing
-updated: 2026-12-26 04:07
+column: review
+updated: 2026-12-26 04:30
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -279,6 +279,10 @@ comms:
   from: chaba
   text: '[lifecycle] bounced done->doing — card declares a `verify:` criterion but closed with no evidence comms.
     Re-close with a [verify] note naming what was actually run, or amend `verify:` if the criterion is obsolete.'
+- at: 2026-12-26 04:30
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> review — run reported done with no live claim — the verified gate
+    owns the close decision'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
