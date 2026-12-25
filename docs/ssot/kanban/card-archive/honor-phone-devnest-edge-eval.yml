@@ -1784,3 +1784,9 @@ comms:
     /tmp/ops3067/wt || exit 1; rm -f /tmp/ops3067/plan.rc /tmp/ops3067/plan.log; (scripts/ansible-run.sh playbooks/phone-watchdog-deploy.yml
     --check --diff --limit idc03 -e phone_watchdog_deploy_apply=true -e card_id=phone-watchdog-ansible-deploy-automation
     >/tmp/ops3067/plan.log 2>&1; echo \$? >/tmp/ops3067/plan.rc) & echo PLAN_STARTED''" 2>&1; echo RC:$?; true'
+- at: 2026-12-23 18:10
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.68.142.13 ''echo
+    R:\$(cat /tmp/ops3067/plan.rc 2>/dev/null || echo run) P:\$(grep -E \"^idc03[[:space:]]*:\" /tmp/ops3067/plan.log
+    2>/dev/null | tail -1 | tr -s \" \" | cut -c1-120) E:\$(grep -i fatal /tmp/ops3067/plan.log 2>/dev/null | tail
+    -1 | cut -c1-80)''" 2>&1; echo RC:$?; true'
