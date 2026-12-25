@@ -1,7 +1,7 @@
 id: settrade-fills-blotter-e-report-doc-endp-925304
 title: SETtrade fills blotter + e-report doc endpoint discovery
-column: backlog
-updated: 2026-12-26 02:40
+column: doing
+updated: 2026-12-26 05:42
 priority: medium
 tags:
 - settrade
@@ -23,16 +23,15 @@ spec: 'Follow-up to settrade-aihub-coverage-expansion (OPS-3333). Live probing 2
   pattern; verify by reading back non-empty deal data for a known trade date.'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798225379
+  status: running
+  queued_at: 1798238497
   task_class: summary
   executor: kk_mac_local
   repo: chaba
-  attempts: 2
+  attempts: 1
   last_failure: 'start failed: OpenCode admission requires a complete action.lane_envelope; unstaged dispatch is
     held'
-  result: 'start failed: OpenCode admission requires a complete action.lane_envelope; unstaged dispatch is held'
-  runner: tony-omen
+  runner: idc03
 comms:
 - at: 2026-12-25 22:59
   from: chaba
@@ -134,6 +133,16 @@ comms:
     → executions per order (200, [] on cancelled); GET .../orders/history?extOrderNo={orderNoFis}&tradeDate={YYYY-MM-DD}
     → order detail (extOrderNo MUST be orderNoFis not orderNoSeos; missing tradeDate→400). deal-summary/by-symbol
     takes NO params (signature base+broker+acct '
+- at: 2026-12-26 05:41
+  from: chaba
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-26 05:42
+  from: idc03
+  text: claimed
+- at: 2026-12-26 05:42
+  from: chaba
+  text: 'kk_mac_local declined (ineligible: heartbeat_stale,disk_low) — running the next lane'
 ref: KNB-3393
 claim:
-  since: 2026-12-26 02:04
+  since: 2026-12-26 05:42
