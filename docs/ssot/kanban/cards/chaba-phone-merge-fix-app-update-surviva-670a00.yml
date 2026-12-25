@@ -1,7 +1,7 @@
 id: chaba-phone-merge-fix-app-update-surviva-670a00
 title: 'chaba-phone: merge fix/app-update-survival (specialUse FGS + WorkManager keepalive) into canonical main'
 column: doing
-updated: 2026-12-25 14:04
+updated: 2026-12-25 14:11
 brief: Verified-live branch holding the OPS-3125 app-update survival fix is unmerged — the Honor phone currently
   RUNS this build (vc70/0.9.70+77bd33f) but the next build from canonical main regresses.
 priority: medium
@@ -41,10 +41,6 @@ action:
   runner: mn01
   task_id: 20261225-140319-repo-github-com-tonezzz-chaba-
 comms:
-- at: 2026-12-24 18:55
-  from: chaba
-  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
 - at: 2026-12-24 18:55
   from: chaba
   text: 'mn01 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a valid
@@ -845,6 +841,13 @@ comms:
   text: 'attempt2 on mn01: origin/main moved to 9a1e2cb (persona-consolidation) and ALREADY contains the survival
     fix — manifest has SPECIAL_USE perm+type+subtype, KeepAliveWorker.kt present, edc29a3 merged via 7eecd85. Verifying
     content equivalence vs verified fix branches, then building origin/main APK + adb install verify.'
+- at: 2026-12-25 14:11
+  from: devin
+  text: 'DONE (attempt2, mn01): the merge already happened — origin/main@9a1e2cb (persona-consolidation, 11:08)
+    contains the survival fix via 7eecd85 merge of edc29a3. Verified content on main: specialUse candidates in ChabaService,
+    SPECIAL_USE perm+type+subtype+initializers in manifest, KeepAliveWorker.kt present. Built vc98/0.9.98+9a1e2cb
+    on omen (assembleDebug OK, fresh worktree ~/chaba-phone-mainverify), adb install -r x2 on locked Honor — post-update
+    dumpsys isForeground=true types=0x40000000, logca'
 ref: OPS-3227
 ansible: 'na: chaba-phone repo merge + gradle build; device flash via adb — no ansible surface'
 claim:
@@ -941,3 +944,4 @@ auto_close:
   by: merge-sweep
   at: 2026-12-25 07:46
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261225-002827-repo-github-com-tonezzz-chaba-.md
+awaiting_action: true
