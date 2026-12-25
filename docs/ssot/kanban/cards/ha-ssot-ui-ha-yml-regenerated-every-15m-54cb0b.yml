@@ -2,7 +2,7 @@ id: ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
 title: ha ssot.ui.ha.yml regenerated every 15m on tony-dell exec checkout has no commit path — perpetually dirty
   tracked file
 column: backlog
-updated: 2026-12-25 01:33
+updated: 2026-12-25 08:20
 tags:
 - ops
 - data-freshness
@@ -77,11 +77,26 @@ comms:
   from: devin
   text: 'raised request ssot-ui-ha-yml-is-regenerated-every-15m-bc0030: ssot.ui.ha.yml is regenerated every 15m
     on the tony-dell exec checkout and diffs every run (last_seen timestamps), but h'
+- at: 2026-12-25 08:20
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-25 08:20
+  from: tony
+  text: queued for processing
+- at: 2026-12-25 08:20
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 08:20
+  from: tony
+  text: 'answered ssot-ui-ha-yml-is-regenerated-every-15m-bc0030: (c) strip volatile fields then commit-cadence
+    — keep git-shipped snapshot, kill the churn'
 requests:
 - id: ssot-ui-ha-yml-is-regenerated-every-15m-bc0030
   ask: ssot.ui.ha.yml is regenerated every 15m on the tony-dell exec checkout and diffs every run (last_seen timestamps),
     but has no commit path — origin/master copy is stale. Which fix do you want?
-  status: open
+  status: answered
   at: 2026-12-25 01:26
   from: devin
   options:
@@ -90,3 +105,13 @@ requests:
   - (b) untrack it and ship via scp/rsync like system-report
   - (d) accept staleness, document it
   suggested: (c) strip volatile fields then commit-cadence — keep git-shipped snapshot, kill the churn
+  answer: (c) strip volatile fields then commit-cadence — keep git-shipped snapshot, kill the churn
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798161601
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+claim: {}
+awaiting_action: true
