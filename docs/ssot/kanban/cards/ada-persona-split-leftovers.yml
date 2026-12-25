@@ -1,0 +1,68 @@
+id: ada-persona-split-leftovers
+title: Ada/Chaba persona split leftovers — app tiles, tg relay, serve drift
+column: backlog
+updated: 2026-12-25 10:25
+brief: Follow-ups from the 2026-12-24/25 persona split (Tony's lane :8002 renamed Chaba->Ada + full tool surface;
+  household Chaba :8008 got PWA mount). Four small leftovers.
+priority: medium
+tags:
+- ada
+- persona
+spec: '1) chaba-phone app: CHABA persona tile hits :8002 which now answers as Ada — retitle tile to ADA (or add
+  ADA tile) and add a HOUSE/CHABA tile -> ws://idc03:8008/ws (needs ADA_API_KEY baked like GUEST did via omen ~/.gradle/gradle.properties).
+  2) LINE_NAME_TH in idc03 line-bot.env: add ada:เอด้า so @ada shows a Thai name (chaba:ชบา already maps :8008).
+  3) Telegram: no ada-tg-relay variant fronts :8008 — add one if household Chaba should be reachable on TG. 4) SERVE
+  DRIFT: ssot.routes.yml idc03-serve.mounts declares /apps/ha/ada-guest (:8011) and /apps/roster-shim (:8796) but
+  live ''tailscale serve status'' on idc03 lacks both — restore mounts (tailscale serve --bg --set-path ...) or
+  find why they dropped; check whether check-serve-config.timer runs on idc03.'
+ref: ADA-3323
+comms:
+- at: 2026-12-25 10:25
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-phone-reachability'' (backlog/idle shares 8011,
+    baked, guest, mount)'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares bot, relay,
+    telegram)'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a48b-spec-gap'' (backlog/queued
+    shares four)'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares ups)'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares house)'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''guacamole-browser-remote-desktop-pilot'' (backlog/idle shares ups)'
+- at: 2026-12-25 10:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares ups)'
+awaiting_action: true
