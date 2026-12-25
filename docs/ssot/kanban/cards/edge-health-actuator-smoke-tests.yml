@@ -1,0 +1,48 @@
+id: edge-health-actuator-smoke-tests
+title: Edge health actuator smoke tests for dedicated app domains
+column: doing
+updated: 2026-12-25 10:56
+brief: 'Close the edge verification gap exposed by the kanban/map3d rollout: direct-origin smoke tests in ansible
+  plus health probes that distinguish public Cloudflare Access behavior from actual origin/vhost health.'
+priority: high
+tags:
+- report-request
+- edge
+- health
+spec: 'Tony asked why the kanban/map3d dedicated-domain rollout missed consumer-level checking (''this site can''t
+  be reached. How did we miss the checking, ansible actuator?''). Close the verification gap: caddy-converge must
+  run direct-origin post-deploy smoke tests for dedicated vhosts, and the health audit/MCP checks must support pinned-origin
+  probes plus redirect-location assertions so public Cloudflare Access 302s cannot hide broken origin vhosts/upstreams.
+  Scope in progress in branch devin/edge-health-actuator: ansible/playbooks/caddy-converge.yml, ansible/playbooks/tasks/caddy-edge-target.yml,
+  docs/ssot/infrastructure/ssot.health.home.web.yml, mcp-servers/mcp-health/server.js, scripts/audits/http-health-audit.mjs.'
+ref: OPS-3325
+comms:
+- at: 2026-12-25 10:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 10:56
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 10:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares caddy, cloudflare,
+    direct, map3d, origin)'
+- at: 2026-12-25 10:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares mjs, redirect)'
+- at: 2026-12-25 10:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''google-sso-edge-apps'' (backlog/idle shares dedicated, map3d, public)'
+- at: 2026-12-25 10:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares exposed)'
+- at: 2026-12-25 10:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-repo-sync-recover-rollout'' (backlog/idle shares rollout)'
+- at: 2026-12-25 10:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares domain)'
+- at: 2026-12-25 10:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares reached)'
