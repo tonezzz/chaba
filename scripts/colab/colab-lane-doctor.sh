@@ -21,6 +21,11 @@
 # Env overrides: CDP_PORT=9228 PLAYLIVED_PORT=9231 CONNECT_STATE=...
 set -u
 
+# systemd --user services get a minimal PATH without ~/.local/bin —
+# rclone lives there. Prepend so the Drive checks work under the timer
+# (same fallback the arbiter's RCLONE_CANDIDATES uses).
+export PATH="$HOME/.local/bin:$PATH"
+
 CDP_PORT="${CDP_PORT:-9228}"
 PLAYLIVED_PORT="${PLAYLIVED_PORT:-9231}"
 CONNECT_STATE="${CONNECT_STATE:-$HOME/.local/state/colab-t4-connect.jsonl}"
