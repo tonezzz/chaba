@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
-column: doing
-updated: 2026-12-25 15:41
+column: backlog
+updated: 2026-12-25 15:48
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -15,9 +15,6 @@ spec: 'Follow-ups: (a) decide if sandbox is adopted for unattended dispatch with
   next per the feature-gap report devin-feature-gap-2026-12-18.md.'
 ref: DEV-1709
 comms:
-- at: 2026-12-23 18:25
-  from: chaba
-  text: 'tony-macbook defers: host overloaded (5m load/core 1.06 > 1.0)'
 - at: 2026-12-23 18:33
   from: chaba
   text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
@@ -796,9 +793,14 @@ comms:
     possible duplicate/overlap: live card ''devin-s; [mddb-fork-stats-walk-scheduling] possible duplicate/overlap:
     live card ''devin-s; [phone-watchdog-home-reset-experiment] possible duplicate/overlap: live card ''de; [phone-watchdog-termux-signature-recon]
     possible duplicate/ov'
+- at: 2026-12-25 15:48
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261225-154142-follow-ups-a-decide-if-sandbox.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798185975
   task_class: report_triage
   executor: claude
@@ -810,16 +812,15 @@ action:
     zero_commit: 2026-12-25 10:18
     zero_commit_streak: 20
     verify_deferred: 2026-12-25 15:03
-  last_failure: 'exit=1  devin-task-20261225-150333-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
-    | devin-task-20261225-150333-follow-ups-a-decide-if-sandbox.service: Consumed 3.957s CPU time over 5.359s wall
-    clock time, 199M memory peak.'
-  result: 'exit=1  devin-task-20261225-150333-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
-    | devin-task-20261225-150333-follow-ups-a-decide-if-sandbox.service: Consumed 3.957s CPU time over 5.359s wall
-    clock time, 199M memory peak.'
+  last_failure: 'exit=1 evin-task-20261225-154142-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
+    | devin-task-20261225-154142-follow-ups-a-decide-if-sandbox.service: Consumed 4.087s CPU time over 8.797s wall
+    clock time, 277.8M memory peak.'
+  result: 'exit=1 evin-task-20261225-154142-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
+    | devin-task-20261225-154142-follow-ups-a-decide-if-sandbox.service: Consumed 4.087s CPU time over 8.797s wall
+    clock time, 277.8M memory peak.'
   runner: tony-omen
   task_id: 20261225-154142-follow-ups-a-decide-if-sandbox
 claim:
   since: 2026-12-25 15:39
-  session: 20261225-154142-follow-ups-a-decide-if-sandbox
 spec_verified: '2026-12-19'
 ansible: 'na: evaluation/probe and runner code research; no repeatable host configuration yet'
