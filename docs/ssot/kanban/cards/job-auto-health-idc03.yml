@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-25 06:26
+updated: 2026-12-25 08:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,17 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 00:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
-    30s)) — timer-no-next-elapse — journal: 1240 attempt(s), 1239 success(es), consec-fail=0'
-  req: jhs-idc03-cam-wall-pull-vps-new-e35
-- at: 2026-12-21 00:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
-    vs labeled corpus (runs on idc03, targets idc03:8017)) — timer-no-next-elapse — journal: 58 attempt(s), 58 success(es),
-    consec-fail=0'
-  req: jhs-idc03-jev-lane-probe-new-e20
 - at: 2026-12-21 00:24
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: prune-old-docs (Daily mddb retention sweep) — zero-successes:2
@@ -1060,5 +1049,14 @@ comms:
 
     - llm-usage-digest: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1,'
   req: jhs-idc03-summary-2026-12-25
+- at: 2026-12-25 08:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 816 attempt(s), 816 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e39
+- at: 2026-12-25 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:44), now green.'
+  req: jhs-idc03-board-janitor-rec-e13
 action:
   status: done
