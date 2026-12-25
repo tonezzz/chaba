@@ -7177,6 +7177,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     append/dedupe forward accumulation before history expires. 17:15 ICT
     is after the 16:30 SET close; persistent=true catches missed days.
     Research data collection only — no alerts or trading action.'
+- id: settrade-flow-collect
+  name: Settrade flow collector — biglot + short-sales daily snapshots
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 17:45:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba && python3 experiments/trading-strategy-eval/collect_settrade_flow.py >> %h/set-eval/settrade-flow-collect.log 2>&1'
+  note: 'KNB-3124 / OPS-3320 follow-up — forward accumulation of the two
+    credential-free settrade.com public feeds useful for the SET
+    manipulation study: /api/set/biglot (per-symbol block/big-lot trades,
+    ~28 names/day) and /api/set/shortsales/trading/list (per-symbol
+    short-sale volume/value, ~200 names/day). Incapsula-gated but a warmed
+    cookie session suffices; no API key needed. Endpoints serve only the
+    latest session (no date param), so value is forward-only: one dated
+    JSONL per feed under data/settrade_flow/, skipped if already written.
+    17:45 ICT is after the 16:30 SET close and after set-intraday-collect;
+    persistent=true catches missed days. Research data collection only —
+    no alerts or trading action.'
 - id: trading-daily-brief
   name: SET daily pre-open brief — per-strategy plan records + consolidated publish
   host: tony_dell
