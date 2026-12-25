@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ansible-repo-sync-tooling
 title: Timer ansible-repo-sync-tooling on idc02 failing
 column: backlog
-updated: 2026-12-24 22:18
+updated: 2026-12-25 08:22
 priority: high
 tags:
 - timer-alert
@@ -153,6 +153,21 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 08:22
+  from: devin
+  text: 'RECURRED 2026-12-25 06:54 — different failure now. The ${# parse fix DID land (playbook runs to PLAY RECAP,
+    all hosts ok). New cause: chaba-phone (HONOR phone, tailnet 100.92.65.6:8022) is UNREACHABLE when asleep ->
+    ansible exits 4 -> unit fails. Exact same class the playbook already solved for tony-macbook at line ~105-108.
+
+
+    VERIFIED FIX (2 lines + comment, ansible/playbooks/repo-sync-recover.yml):
+
+    1. hosts line ~108: ''all:!disabled:!macos:!tony-macbook'' -> add '':!chaba-phone''
+
+    2. audited_hosts '
+- at: 2026-12-25 08:22
+  from: tony
+  text: queued for processing
 spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host `idc02` which exited with an error
   code on 2026-12-10 at 06:54. The runner must inspect the systemd user journal on `idc02` using `journalctl --user
   -u ansible-repo-sync-tooling.service` and consult the CMS `timer-timeline-idc02` for context. The target host
@@ -160,9 +175,9 @@ spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host
   root cause of the exit-code failure in the journal and documenting the findings or resolving the underlying sync
   tooling issue.
 action:
-  status: done
+  status: queued
   type: dispatch
-  queued_at: 1798009498
+  queued_at: 1798161762
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -202,14 +217,11 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   result: 'exit=0 er-alert-idc02-ansible-repo-sync-tooling-179800950.service - runner timer-alert-idc02-ansible-repo-sync-tooling
     staged read-only profile. | devin-task-timer-alert-idc02-ansible-repo-sync-tooling-179800950.service: Consumed
     35.528s CPU time.'
   last_failure: 'start failed: opencode executor: list indices must be integers or slices, not str'
-  runner: con01
-  task_id: timer-alert-idc02-ansible-repo-sync-tooling-179800950
-  verified: true
   sweep:
     verify_hold: 2026-12-23 14:17
 claim:
