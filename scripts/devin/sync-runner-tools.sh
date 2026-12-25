@@ -197,6 +197,8 @@ _sync_one "scripts/board/card_schema.py"          "$BIN/card_schema.py"
 _sync_one "scripts/devin/devin-dispatch-watch.sh" "$BIN/devin-dispatch-watch"
 _sync_one "rust/board-scan/dist/cards-dump"        "$BIN/cards-dump"
 _sync_one "rust/board-scan/dist/report-ledger-rs"  "$BIN/report-ledger-rs"
+_sync_one "rust/board-scan/dist/board-invariants-rs" "$BIN/board-invariants-rs"
+_sync_one "rust/board-scan/dist/ref-dup-audit-rs"  "$BIN/ref-dup-audit-rs"
 
 # --- repos.conf audit (card: audit dispatch_repos.conf drift in the same
 # pass). The table is per-host — reported, never rewritten.

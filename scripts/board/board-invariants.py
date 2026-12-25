@@ -49,6 +49,7 @@ Usage: board-invariants.py [--alert] [--strict] [--card-dir DIR]
 """
 import argparse
 import datetime as dt
+import os
 import re
 import sys
 from pathlib import Path
@@ -169,7 +170,64 @@ def _blocked_by_targets() -> set:
     return known
 
 
+def _rust_bin():
+    env = os.environ.get("BOARD_INVARIANTS_RS")
+    if env:
+        return env
+    import shutil
+    found = shutil.which("board-invariants-rs")
+    if found:
+        return found
+    target = REPO / "rust" / "board-scan" / "target"
+    for profile in ("release", "debug"):
+        for cand in sorted(target.glob(f"*/{profile}/board-invariants-rs")) + [
+                target / profile / "board-invariants-rs"]:
+            if cand.exists():
+                return str(cand)
+    return None
+
+
+def _rust_finds():
+    """All finding classes from board-invariants-rs --json (Rust does
+    the YAML scan; this shim keeps --alert/--strict semantics in
+    Python). Returns the finds dict or None — caller falls back to
+    the pure-Python scan on any failure."""
+    import json
+    import subprocess
+    if os.environ.get("BOARD_INVARIANTS_SCAN", "1").lower() in (
+            "0", "off", "false"):
+        return None
+    binary = _rust_bin()
+    if not binary:
+        return None
+    cmd = [binary, "--repo", str(REPO)]
+    if CARD_DIR != REPO / "docs/ssot/kanban/cards":
+        cmd += ["--card-dir", str(CARD_DIR)]
+    cmd.append("--json")
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=60)
+        if r.returncode != 0:
+            return None
+        doc = json.loads(r.stdout)
+    except Exception:
+        return None
+    if not isinstance(doc, dict):
+        return None
+    keys = ("R1", "R2", "R3", "R4", "V1", "S1", "S2", "Q1", "D1",
+            "A1", "A2")
+    if not all(isinstance(doc.get(k), list) for k in keys):
+        return None
+    return {k: [str(i) for i in doc[k]] for k in keys}
+
+
 def check_cards():
+    finds = _rust_finds()
+    if finds is not None:
+        return finds
+    return _check_cards_python()
+
+
+def _check_cards_python():
     now = dt.datetime.now()
     finds = {k: [] for k in ("R1", "R2", "R3", "R4", "V1", "S1", "S2",
                              "Q1", "D1", "A1", "A2")}

@@ -21,6 +21,8 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -74,6 +76,48 @@ def _is_terminal(entry: dict, rel: str) -> bool:
         "/archive/" in rel or rel.startswith("card-archive/")
 
 
+def _rust_bin() -> str | None:
+    env = os.environ.get("REF_DUP_AUDIT_RS")
+    if env:
+        return env
+    import shutil
+    found = shutil.which("ref-dup-audit-rs")
+    if found:
+        return found
+    target = REPO / "rust" / "board-scan" / "target"
+    for profile in ("release", "debug"):
+        for cand in sorted(target.glob(f"*/{profile}/ref-dup-audit-rs")) + [
+                target / profile / "ref-dup-audit-rs"]:
+            if cand.exists():
+                return str(cand)
+    return None
+
+
+def _rust_run(args) -> int | None:
+    """Whole audit via ref-dup-audit-rs (byte-identical text output,
+    equal --json content). Returns its exit code, or None to fall back
+    to the Python scan."""
+    if os.environ.get("REF_DUP_AUDIT_SCAN", "1").lower() in (
+            "0", "off", "false"):
+        return None
+    binary = _rust_bin()
+    if not binary:
+        return None
+    cmd = [binary, "--repo", str(REPO)]
+    if args.archive:
+        cmd.append("--archive")
+    if args.json:
+        cmd.append("--json")
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=120)
+    except Exception:
+        return None
+    if r.returncode != 0:
+        return None
+    sys.stdout.buffer.write(r.stdout)
+    return r.returncode
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
@@ -81,6 +125,10 @@ def main() -> int:
                     help="also scan kanban/cards/archive/ (terminal "
                          "snapshots the lint ref_map does not cover)")
     args = ap.parse_args()
+
+    rc = _rust_run(args)
+    if rc is not None:
+        return rc
 
     users = _scan("cards", "cards/")
     users.update(_scan("card-archive", "card-archive/"))
