@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-26 03:27
+updated: 2026-12-26 04:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,20 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 03:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-cached-videos (yt-live media cache -> CMS cached-videos-report)
-    — consecutive-failures:3 — journal: 122 attempt(s), 59 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "chaba-cached-videos", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_e'''
-  req: jhs-idc03-chaba-cached-videos-new-e6
-- at: 2026-12-21 03:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-starboard-tracker (Starboard catalogs tracker -> CMS page)
-    — consecutive-failures:3 — journal: 122 attempt(s), 57 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "chaba-starboard-tracker", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "md'''
-  req: jhs-idc03-chaba-starboard-tracker-new-e6
 - at: 2026-12-21 03:27
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
@@ -1075,5 +1061,31 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wp-news-digest-rec-e18
+- at: 2026-12-26 04:27
+  from: chaba
+  text: '[job-health-sweep] 9 NEW failures on idc03 (1/2):
+
+    - chaba-kanban-brief[consecutive-failures consec=3]
+
+    - chaba-starboard-tracker[consecutive-failures consec=3]
+
+    - chaba-tony-ideas[consecutive-failures consec=3]
+
+    - deploy-preflight[timer-no-next-elapse]
+
+    - device-telemetry-prune[timer-no-next-elapse]
+
+    - kanban-sync[timer-no-next-elapse,consecutive-failures consec=5]
+
+    - media-inbox-update-kk[consecutive-failures consec=6]'
+  req: jhs-idc03-newbatch-2026-12-26-0
+- at: 2026-12-26 04:27
+  from: chaba
+  text: '[job-health-sweep] 9 NEW failures on idc03 (2/2):
+
+    - media-inbox-update-tony[consecutive-failures consec=6]
+
+    - ops-health-report[consecutive-failures consec=5]'
+  req: jhs-idc03-newbatch-2026-12-26-1
 action:
   status: done
