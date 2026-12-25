@@ -1,0 +1,98 @@
+job: merge-sweep-landed-work-rescue
+title: >-
+  Verified gate rescues 'deliverable already on master' before the
+  zero-commit verdict — prior-dispatch merges, squash/PR close-outs,
+  and verified-close+reopen re-dispatches no longer burn retries
+  date: 2026-12-25
+domain: board
+card: merge-sweep-zero-commit-false-negative
+related:
+  - KNB-3219 (commit 7a8759aebc8) — the mirror image: a zero-deliverable
+    verdict racing the CURRENT attempt's closeout push; this card is the
+    complementary case where the work landed in a PRIOR dispatch.
+  - victim card devin-lane-rate-limit-governance — work shipped
+    2026-12-13 (1f23d5fad26 + PR #362 squash 0cf9bb334652), re-dispatched,
+    produced zero commits, merge-sweep failed it; Tony hand-corrected
+    2026-12-23.
+summary: >-
+  merge-sweep's verified gate concluded 'no delivered work' whenever a
+  session branch carried zero commits — correct for a genuinely empty
+  run, wrong when the card's deliverable had ALREADY reached master
+  (a prior dispatch's merge, an out-of-band squash/PR close-out, or a
+  verified close later reopened). verify_gate() now consults
+  landed_evidence() when produced_work returns False, BEFORE the
+  no-op marker: three cheap proofs upgrade the verdict to 'work
+  already landed' (verify), and the weakest signal — auto_close by a
+  verified closer plus a recorded reopen — holds the card in review
+  for a human instead of failing/retrying.
+changes:
+  - >-
+    scripts/board/merge-sweep.py — new landed_evidence(card, repo,
+    head, base_ref, base_tip, m, tid) after produced_work():
+    (a) git cherry base_tip head — all '-' lines means every commit
+        outside base is patch-equivalent upstream (squash/rebase
+        close-outs); bounded to unmerged<=30 so patch-id'ing a
+        divergent old branch stays cheap;
+    (b) card comms — lines matching _LAND_REPORT_RE (merged /
+        auto-merged / already in / landed / shipped / squash) yield
+        sha candidates via _SHA_AFTER_RE (keyword-adjacent hex only)
+        and dispatch/<branch> candidates via _BRANCH_RE + every
+        devin-task-<tid> seen in comms. _sha_on_base() accepts a
+        comms sha when it is an ancestor of base_tip OR, for a
+        bounded (<=30 commits outside) non-ancestor, when git cherry
+        marks it all patch-equivalent; hex-looking ref names are
+        rejected unless the abbrev prefixes the resolved sha.
+        _landed_merge_refs() indexes branch names + 'Merge commit
+        <sha>' subjects from `git log --merges` on base (cached per
+        repo+tip) so a prior dispatch/<tid> branch named by a merge
+        commit proves the landing even after origin GC'd the branch.
+    (c) _prior_verified_close() — reopened_after_close() + auto_close
+        stamped by a verified closer (merge-sweep / verify-closeout /
+        kanban-act), with a comms-only fallback (verified-flavoured
+        close line then reopen marker) — returns a HOLD detail, never
+        a verify: a reopen can mean new scope the empty run never
+        attempted.
+  - >-
+    verify_gate() gained base_ref="" (only caller _merge_head passes
+    origin/<base>) and calls landed_evidence on ok_b is False before
+    noop_reason; a landed detail sets ok_b=True, else the no-op
+    marker path is unchanged, else _prior_verified_close returns
+    {"hold": True} which surfaces as verify_hold + one comms note.
+  - >-
+    tests/board/test_merge_sweep.py — 6 new cases under a
+    'landed-work rescue' section: comms-reported merge sha on master
+    verifies + auto-closes an empty re-dispatch; prior dispatch
+    branch named by a 'Merge branch' subject verifies via the
+    tid->branch join; comms sha that is NOT an ancestor but
+    patch-equivalent (cherry-picked under a different sha) verifies;
+    a comms 'merged <sha>' whose sha resolves but is neither
+    ancestor nor patch-equivalent still fails zero-commit;
+    auto_close+reopen holds in review (verify_hold, no
+    zero_commit); landed_evidence unit test for the cherry
+    all-upstream proof.
+verified:
+  - >-
+    python3 -m pytest tests/board/test_merge_sweep.py -q -> 119
+    passed (113 baseline + 6 new), ~3m22s.
+  - >-
+    Fixture-level proof of each path: ancestor merge sha, merge-
+    subject branch join, patch-equivalence via amended cherry-pick,
+    negative unlanded sha, prior-close hold.
+notes:
+  - >-
+    Test gotcha worth remembering: a same-second `git cherry-pick`
+    reproduces author+committer+timestamps and yields the IDENTICAL
+    commit sha, silently collapsing a patch-equivalence fixture into
+    plain ancestry — the new tests amend the picked commit's message
+    (message doesn't feed patch-id) to force a distinct sha.
+  - >-
+    The (a) cherry probe in landed_evidence is bounded (unmerged<=30)
+    for the same reason _sha_on_base bounds its probe — 'cheap
+    heuristics' per the card spec; anything bigger falls through to
+    the comms/state signals or the normal verdict.
+  - >-
+    Ordering inside verify_gate is deliberate: landed_evidence runs
+    BEFORE noop_reason — objective git/comms evidence beats a
+    self-declared excuse; _prior_verified_close runs LAST and only
+    ever holds, so the weakest signal can park a card for a human
+    but can never verify or fail one.
