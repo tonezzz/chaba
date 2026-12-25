@@ -1,7 +1,7 @@
 id: settrade-aihub-coverage-expansion
 title: 'SETtrade AI Hub coverage expansion: acct 2039791 + orders + e-report'
 column: doing
-updated: 2026-12-25 22:28
+updated: 2026-12-25 23:00
 brief: 'WMA store exposes more than the equity book we extract: a second equity account (2039791), order-status
   lists, trade-report blotters, and the SET e-reporting module. Probe findings 2026-12-25.'
 priority: medium
@@ -316,6 +316,13 @@ comms:
   text: 'dispatch picked up on tony-omen. Confirmed live feed healthy (22:07 +07, 3 pos). Tony already descoped
     acct 2039791 (empty, credit-cycle acct). Plan: probe store for orderStatus/tradeReport/ereport surfaces, extend
     extractor + catalog + MDDB, record blotter/ereport feasibility.'
+- at: 2026-12-25 23:00
+  from: devin
+  text: 'DONE (dispatch 2026-12-25 ~23:00 +07, commits e30d350+8e3c74c on dispatch branch). Extractor now captures
+    ALL equity accounts via mmCore.accountData + apigw REST /portfolios+/orders per account (no UI switch needed)
+    — verified live: 2039790 3pos/฿156,357 + 2039791 empty (matches Tony descopation). Order blotter in live+catalog+MDDB
+    orders/latest with open/stale counts + TG stale-order alert. ereport client-info captured. accounts[] is now
+    per-account; set_positions_risk patched (only consumer ne'
 action:
   type: dispatch
   status: running
