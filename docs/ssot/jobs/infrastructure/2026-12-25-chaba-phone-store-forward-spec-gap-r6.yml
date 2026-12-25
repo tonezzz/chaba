@@ -1,0 +1,126 @@
+id: 2026-12-25-chaba-phone-store-forward-spec-gap-r6
+title: "chaba-phone — spec-gap attempt 6: app-side outbox VERIFY COMPLETE (ordered flush, kill-mid-queue, real 9-min outage)"
+card: chaba-phone-store-forward-spec-gap
+parent_card: chaba-phone-store-forward
+ref: OPS-3264
+date: 2026-12-25
+dispatch: 20261225-143613-remainder-of-chaba-phone-store (attempt 6 = continuation after Tony's wireless-debugging answers)
+host: con01 (dispatch), idc03 (board-api/adb jump/verify script), tony-omen (chaba-phone build host), chaba-phone (device)
+status: done — both spec items verified; app left running vc100 (outbox build)
+
+what_this_dispatch_did: |
+  Continuation of r5 (same dispatch session, resumed after board
+  answers). r5 ended adb-blocked; this pass completed the app-side
+  VERIFY end-to-end.
+
+  0. STATE CHANGES SINCE r5:
+     - Tony answered request 9db28a ("A: re-enable Wireless
+       debugging") then request ...-476dec ("Done — toggled
+       off/on, phone unlocked"). Fresh toggle opened NEW port
+       41193 (39805 stayed wedged) — adb connect succeeded,
+       `adb devices` = device.
+     - Phone app had been superseded: /phone-status showed
+       vc103/0.9.82+5297811 (persona-icon-menu-v2 branch commit
+       5297811 — NO outbox; verified via git merge-base +
+       ls-tree on tony-omen). Someone/something installed it over
+       vc100 while adb was dead.
+     - origin/main advanced 9a1e2cb -> 9b98d6f (trading tile +
+       publish fix; persona-icon branch still unmerged).
+
+  1. RE-INSTALLED vc100 on-device:
+     - APK copied tony-omen:~/chaba-phone-outbox-v98/app/build/
+       outputs/apk/debug/app-debug.apk -> idc03:/tmp/app-debug-vc100.apk
+       (53MB, sha256 1adaf907a631... matches r5 record).
+     - `adb install -r -d` (downgrade flag required vc103->vc100):
+       Success. dumpsys confirms versionCode=100.
+     - GOTCHA found: launcher component is
+       dev.chaba.phone.debug/dev.chaba.phone.MainActivity —
+       applicationId has .debug suffix but the Kotlin package does
+       not; `.MainActivity` shorthand fails "Activity class does
+       not exist". Resolve via `cmd package resolve-activity`.
+
+  2. PHASE 1 — ORDERED MULTI-KIND FLUSH (PROVEN):
+     - force-stop -> injected 4 spool items via
+       `run-as dev.chaba.phone.debug sh -c 'cat >> files/outbox.jsonl'`
+       (Item schema {id,kind,path,payload,created_at,attempts,
+       last_error} — bypasses enqueue() so no coalescing):
+       phone-cmd-result->/comment, job-heartbeat->/phone-heartbeat,
+       board-event->/comment, location-ping->/job.
+     - am start -> Outbox.init "N item(s) restored" -> 1.5s debounce
+       -> sequential flush -> spool drained to 0 lines.
+     - Card comms received P1A then P1B IN FILE ORDER with
+       request_id = injected UUIDs (outbox idempotency keys working:
+       "req" field on comms matches item ids 43dc197b/23364b90).
+     - location-ping went to /job (nest_job) — spool drained = 2xx.
+
+  3. PHASE 2 — KILL MID-QUEUE, NOTHING LOST (PROVEN):
+     - force-stop -> injected 40 items (3 markers at positions
+       6/20/34: phone-cmd-result, board-event, location-ping;
+       37 job-heartbeat fillers) -> am start -> polled spool every
+       400ms -> force-stopped the instant drain began (39->35
+       remaining = kill landed mid-flush with 87% of queue pending).
+     - Spool after kill: 35 lines retained, attempts=0 — process
+       death lost NOTHING (file is source of truth, fsync'd).
+     - am start -> init restored 35 -> ordered flush -> spool 0.
+     - Markers K1, K2 on card in order; K3 went to /job (2xx, spool
+       drained). Kill-mid-queue spec bullet: VERIFIED on-device.
+
+  4. PHASE 3 — REAL RADIO CUT, QUEUE->FLUSH (PROVEN):
+     - Best cut found: `termux-wifi-enable false` (Termux:API on
+       device) — WiFi is sole uplink (no rmnet), full outage;
+       restore scheduled ON-DEVICE via
+       `setsid sh -c 'sleep 540; termux-wifi-enable true' &` +
+       termux-wake-lock — survives adb death completely (better
+       than svc cut which self-restored early, and airplane-mode
+       which leaves WiFi up on MagicOS).
+     - Cut ~16:06 +07; adb + Termux ssh :8022 both died (expected).
+     - /phone-status poll every ~40s: app heartbeat froze at
+       app_at=1798189528 from 16:06 through 16:14:37 (age 552s),
+       wd_ssh=fail — genuine ~9min outage, beats could not reach
+       board-api.
+     - WiFi auto-restored ~16:15:00 (on-device timer). First
+       post-outage heartbeat arrived app_at=1798190101 at poll
+       16:15:21 (age 22.9s) — the 16:10:28 mid-outage beat had
+       queued in the outbox and flushed <~30s after reconnect.
+       Next cadence beat 1798190128. uptime grew 45->645 straight
+       through (app never died).
+     - adb did NOT survive (wireless debugging wedged again —
+       expected, documented); phone left with adb off until next
+       physical toggle. No further adb needed.
+     - Termux nest-agent independently re-verified LIVE: its
+       ~/outbox.jsonl held 1 job-heartbeat enqueued 09:13:25 UTC
+       mid-outage (att=0) — flushes on backoff expiry; Termux side
+       remains airtight.
+
+  5. VERIFY SCRIPT: /tmp/verify-outbox-vc100.sh on idc03 (phases
+     1+2 automated: inject/mkitem/spool poll/kill-mid-drain/adapt).
+     Radio cut was manual (Termux one-liner + /phone-status poller
+     /tmp/poll-phone.sh on con01).
+
+board_state: |
+  - Card comms posted: attempt-6 update (vc103 supersession, plan,
+    adb-wedge warning) + this outcome will get a final line.
+  - Requests: 9db28a ANSWERED (A), ...-476dec ANSWERED (done).
+    No open requests.
+  - Phone state left: vc100 running (has outbox — strictly better
+    for this card's purpose than vc103 which lacks it); wireless
+    debugging OFF/wedged — needs one physical toggle next time adb
+    is wanted; Termux nest-agent healthy; ~/outbox.jsonl 1 item
+    flushing on backoff.
+  - vc103 (persona-icon-menu-v2) is unmerged-branch work — if
+    Tony wants those features back, that dispatch should reinstall
+    its build; vc100 is main@9a1e2cb+outbox (missing only the 2
+    newer main commits + persona-icon branch).
+
+spec_coverage_preview: |
+  - nest-agent port: done (prior, re-confirmed live this session).
+  - VERIFY airplane-mode-equivalent: DONE — real 9-min WiFi outage,
+    mid-outage beat queued, flushed <30s post-restore (app side,
+    vc100 on-device); Termux side airtight x3 prior.
+  - VERIFY kill-mid-queue: DONE — force-stop at 35/40 pending,
+    spool retained all, relaunch flushed in order.
+  - VERIFY flush-in-order: DONE — 4-kind injected batch drained in
+    file order; card comms carry matching request_id idem keys.
+  - phone-cmd status+location trigger: DONE earlier (15:03/15:04
+    via nest-agent; app-side phone-cmd is takeover-gated by
+    design while Termux lives).

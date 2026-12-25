@@ -115,6 +115,42 @@ JDK 25 breaks Gradle 8.9).
   keepalive will NOT resurrect it (stopped apps don't run jobs).
   Only `am start`/install (adb shell) or a human tap revives it.
   Plan kill-tests so the app can be relaunched in the same window.
+- **Best radio cut on this device: `termux-wifi-enable false`**
+  (Termux:API, confirmed present) — WiFi is the sole uplink (no
+  rmnet iface), so this is a full outage AND the restore is
+  scheduled on-device (`setsid sh -c 'sleep N; termux-wifi-enable
+  true' &` + `termux-wake-lock`) — survives adb death completely.
+  Preferred over `svc wifi|data disable` (self-restored early,
+  mechanism unknown) and airplane-mode (unreliable, see above).
+- After ANY radio flap, wireless debugging comes back WEDGED, not
+  absent: adbd listens on a (possibly new) port — TCP connects but
+  the TLS handshake fails for every host (`adb devices` shows
+  `offline`, `adb connect` says "failed to connect"). Only a
+  physical Settings OFF→ON toggle re-arms it, and the port
+  ROTATES each toggle (43931 → 39805 → 41193) — always re-scan
+  30000-50000, don't reuse the old port. Budget one Tony-toggle
+  per radio-cut verify.
+- `am start` component gotcha: applicationId is
+  `dev.chaba.phone.debug` but the launcher activity's package is
+  `dev.chaba.phone` — correct form is
+  `am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity`.
+  `.MainActivity` shorthand fails with "Activity class does not
+  exist". Confirm via `cmd package resolve-activity --brief
+  -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`.
+- Verify builds are fragile on a live phone: the app was observed
+  self-updated to vc103/0.9.82+5297811 (persona-icon-menu-v2
+  branch, NO outbox) mid-verify — always check `/phone-status`
+  `version_code` before trusting a run, and reinstall with
+  `adb install -r -d` (downgrade flag needed when vc regresses).
+- App-side Outbox internals (from Outbox.kt, vc100): flush debounce
+  1.5s after enqueue/init, then strictly sequential sends (~RTT
+  each); 4xx→POISON rotates item to back (never drops, retries
+  later); RETRYABLE bumps `attempts`+`last_error` in the spool
+  file (visible via run-as); job-heartbeat coalesces per path at
+  enqueue time but injected file lines bypass coalescing; beats
+  go WS-FIRST (ControlAgent.sendBeat) and only hit the outbox when
+  ws_state=down — a live voice WS means beats never touch the
+  spool.
 
 ## Caveats
 
