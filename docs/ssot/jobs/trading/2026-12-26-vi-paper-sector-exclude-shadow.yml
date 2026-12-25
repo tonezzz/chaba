@@ -1,0 +1,96 @@
+title: 'vi-paper sector_exclude shadow option + v1-exccre variant (mark-only)'
+subtitle: scripts/vi-paper.py SHADOW_VARIANTS sector_exclude (PIT sector-autopsy evidence)
+icon: chart
+
+decision:
+  summary: >
+    Card vi-paper-sector-exclude-shadow-variant-v-fe9ce5. PIT evidence
+    (docs/reports/edge-exhaust/vi-th-pit-book-sector-2026-12-26.md, card
+    vi-th-book-sector-autopsy-does-sector-fi-0df13a / OPS-3315): on the
+    pit leg of vi-th-pit-book-tr-2026-12-15 — same universe, score
+    dates, window, TR price frame, book rule and costs — excluding
+    {Consumer Cyclical, Real Estate} from the candidate set lifted the
+    v1abs book -0.2% -> +12.6% total (+12.8pp), own-bench excess
+    +10.4% -> +20.0%, Sharpe 0.09 -> 0.24; the gain is broad across
+    2023/2025/2026 and Real Estate was the real drag (38 of ~200
+    v1abs pick-slots). The SAME exclusion under the rank scorer
+    REVERSED (-23.1pp total) — the excluded sectors held the recent
+    winners under percentile-rank semantics — so this is v1-only
+    evidence and must NOT gate the live book on one PIT window.
+    This change races it forward as a mark-only shadow like every
+    other variant; promotion still requires the pre-registered
+    PROMO_* bar on live refreshes.
+  what_changed: >
+    scripts/vi-paper.py only; the live selector is untouched.
+    (1) SHADOW_VARIANTS gains 'v1-exccre' {scorer v1, sector_cap
+    None, sector_exclude ["Consumer Cyclical", "Real Estate"]} —
+    the live absolute-score semantics (v1abs) minus the two sectors.
+    (2) New 'sector_exclude' variant option in shadow_select: after
+    _select_from_view produces sel, rows whose sector label is in the
+    exclude set are dropped (rule suffix '+sector-excl', dropped
+    names noted); unknown/missing sector -> KEEP — never exclude on
+    missing data, same '?sym'-unique-bucket convention as sector_cap
+    (each unresolved name is its own bucket). Runs BEFORE sector_cap
+    and top_n so those constraints see the post-exclusion book.
+    (3) live_select's v1 fast-path now also requires no
+    'sector_exclude' — without this a promoted v1-exccre would
+    silently bypass the exclusion (same latent-bug class as the
+    'projection' guard added for OPS-2566).
+    (4) Sector-fetch triggers in refresh + seed-shadow now fire on
+    sector_exclude as well as sector_cap; period['shadow'] entries
+    carry sector_exclude for the promotion review/report.
+  semantics_notes: >
+    Post-selection drop on sel (the card-specified mechanism), which
+    is identical to pre-selection universe filtering whenever the
+    gate rule fires (sel = ALL gated names, no truncation — dropping
+    excluded names post-hoc yields the same book as filtering the
+    candidate set first). The only divergence is the <5-gated
+    top-quintile fallback: quintile is computed over the full
+    tradable universe and excluded names are then dropped without
+    backfill — slightly fewer names held, conservative direction.
+    The PIT sim filtered candidates pre-selection with backfill;
+    the difference is bounded to fallback refreshes and noted here
+    so the promotion review reads the shadow correctly.
+    Sector source = fetch_sectors' cached Yahoo assetProfile map
+    (OPS-3399 fix, merged 47dc9a0 — quoteType no longer carries
+    sector; query1-first host order). Names Yahoo can't resolve stay
+    KEEP — on the live ~80-name universe that is rare (DIF.BK was the
+    only null in the OPS-3399 verification); the optional
+    set_pit_sectors.csv crosswalk (scripts/vi-th-sector-book.py)
+    remains available if coverage proves thin — NOT wired into
+    vi-paper.py (live universe is all-listed; PIT crosswalk is for
+    delisted names).
+    Auto-promote eligibility is unchanged: v1-exccre races under
+    PROMO_*/auto-promote like every shadow — the bar (>=4 tracked
+    refreshes, cum gap >0, >=3/4 recent quarter wins, Sharpe not
+    worse) IS the guard against acting on the single PIT window.
+  seeding: >
+    Post-merge, on the tony-dell exec checkout
+    (~/CascadeProjects/chaba): `python3 scripts/vi-paper.py
+    seed-shadow` then commit docs/reports/vi-paper-ledger.json
+    (vi-paper-commit.sh pathspec or the usual ledger commit path).
+    fetch_sectors fires for v1-exccre — the all-null quoteType-era
+    sectors.json cache self-invalidates and refetches ~80 names
+    (~1-2 min polite pacing). Idempotent — exits clean when all
+    variants are tracked. Without it, v1-exccre starts tracking at
+    the next quarterly refresh (2027-02-15) — ~7 weeks of lost race
+    time and one fewer comparison quarter at first eligibility,
+    the exact gap OPS-2566's seed-shadow command exists to close.
+    Follow-up card filed for this step.
+  verification: >
+    tests/test_vi_paper_sector_exclude.py — 8 tests, synthetic rows
+    + bars, no network: registration, exclude-drops-known/
+    keeps-unknown (None sector AND absent map entry), no-exclude
+    variant untouched, empty sectors map keeps everything,
+    exclude-before-top_n and exclude-before-sector_cap ordering,
+    promoted-spec routing through shadow_select (v1 fast-path
+    guard), default v1 regression. python3 -m pytest
+    tests/test_vi_paper_sector_exclude.py
+    tests/test_vi_paper_rank_shadow.py
+    tests/test_vi_paper_rankvbt_shadow.py
+    tests/test_vi_paper_promo.py — 33 passed.
+  scoreboard: >
+    scripts/vi-scoreboard.py imports SHADOW_VARIANTS from
+    vi-paper.py — v1-exccre appears automatically as a
+    'pending-seed' row until ledger['shadow'] is seeded, then
+    'accumulating' like the rest. No scoreboard change needed.
