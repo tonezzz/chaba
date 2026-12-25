@@ -1264,6 +1264,27 @@ sessions:
   - 'suspended/suspended-status tickers (BLISS NC,NP,SP) return no Yahoo quote — correct fallthrough to statement-stale, do not treat None as transport failure'
   handoff: card OPS-3333 comms + this entry
 
+- date: '2026-12-25'
+  session: devin-knb3219-runner-tools-closeout
+  focus: KNB-3219 inline processing (push-grace deferral), sync-runner-tools case-match bug, ada-voice resolution, audit-card hygiene
+  source: continuation session — Tony chat-driven ("process knb-3219 here, what else can we process")
+  done:
+  - 'KNB-3219 corrected+fixed+closed: re-diagnosis showed OPS-3216 self-closed at 15:30 (never terminally stranded — drain_verified re-evaluates, ancestor attribution works); real bug = premature zero-deliverable verdict racing closeout push. Shipped 7a8759aebc8: 900s MERGE_SWEEP_PUSH_GRACE_S defer + defer skips runner-worktree GC + regression test, 113/113 pass, deployed idc03'
+  - 'sync-runner-tools chronic warn fixed 1b1344d78b1: case matched absolute $src vs relative pattern — rust-dist binary exemption never fired since creation; false fails-syntax-check warnings every 15min on idc03 now stop'
+  - 'ansible-runner-tools-drift closed done — audit own all-clear Dec 10 + false-positive source removed'
+  - 'ada-voice mystery resolved: no outage — per-persona backend units ARE the architecture (ada-ha-tony:8002, ada-chaba:8008 etc all active); ada-ws apikey hygiene fix verified live (journal shows the api-key value redacted literally)'
+  - 'idc03 auto-pull drift explained: healthy today; real signal lives on ansible-repo-sync-recover (chaba-vault diverged + served ahead-only, job self-healing)'
+  follow_up:
+  - 'watch next real premature-verdict window for push-grace defer behavior (verify_deferred comms, no duplicate retry)'
+  - 'ansible-repo-sync-recover: if chaba-vault divergence keeps refiring it needs a human look'
+  - 'merge-sweep.timer list-timers NEXT empty despite firing — cosmetic, check if sweeps ever stall'
+  next_action: nothing awaiting Tony; fleet self-runs
+  kb_items:
+  - 'diagnose sweep-state bugs across at least 2 ticks before carding terminal-stranding claims — the 15min cadence means one observation can catch mid-heal state (KNB-3219 misdiagnosis)'
+  - 'bash case patterns match the whole string — an exemption written for a relative path never fires when the subject is absolute; test exemptions with the real invocation values'
+  - 'grep-counting a redacted secret parameter name is a false positive — inspect the VALUE before concluding a redaction fix regressed'
+  handoff: card KNB-3219 comms + this entry
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
