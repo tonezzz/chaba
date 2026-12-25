@@ -1,0 +1,74 @@
+id: vi-paper-sector-exclude-shadow-variant-v-fe9ce5
+title: vi-paper sector-exclude shadow variant v1-exccre (Consumer Cyclical + Real Estate)
+column: backlog
+updated: 2026-12-26 00:39
+priority: medium
+tags:
+- trading
+- vi-paper
+- vi-th
+spec: 'PIT evidence (card vi-th-book-sector-autopsy-does-sector-fi-0df13a, report docs/reports/edge-exhaust/vi-th-pit-book-sector-2026-12-26.md):
+  on the pit leg of vi-th-pit-book-tr-2026-12-15 (same universe/window/TR prices), excluding {Consumer Cyclical,
+  Real Estate} lifted the v1abs book -0.2% -> +12.6% total (+12.8pp), own-bench excess +10.4% -> +20.0%, Sharpe
+  0.09 -> 0.24; gain broad across 2023/2025/2026. Rank scorer reversed (-23pp) so this is v1-only evidence — race
+  it mark-only, do NOT gate the live book on one PIT window. Work: (1) depends on OPS-3399 — fetch_sectors must
+  return real Yahoo sectors (assetProfile) or sector_exclude resolves everything to None; (2) add sector_exclude
+  option to SHADOW_VARIANTS + shadow_select in scripts/vi-paper.py (drop sel rows whose sector is in the exclude
+  set, applied with the same ''?sym''-unique-bucket convention for unknowns — unknown sector => KEEP, never exclude
+  on missing data); (3) register variant {"id":"v1-exccre","scorer":"v1","sector_exclude":["Consumer Cyclical","Real
+  Estate"]} mark-only. Optional fallback: set_pit_sectors.csv crosswalk (documented in scripts/vi-th-sector-book.py)
+  for names Yahoo doesn''t cover. Done-when: variant tracks live shadow NAVs for >=PROMO_MIN_REFRESHES cycles and
+  the promotion review can compare it like the other shadows.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798220352
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-26 00:39
+  from: chaba
+  text: classified as devin (fallback conf 0.08)
+- at: 2026-12-26 00:39
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-26 00:39
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-26 00:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-th-book-sector-autopsy-does-sector-fi-0df13a'' (doing/running
+    shares 0df13a, autopsy, book, consumer, cyclical, doe)'
+- at: 2026-12-26 00:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares like, min,
+    paper, pit, promotion)'
+- at: 2026-12-26 00:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares mark,
+    price, refresh, row)'
+- at: 2026-12-26 00:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-publish-main-guard'' (backlog/idle shares compare,
+    fetch, resolve)'
+- at: 2026-12-26 00:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-wait'' (doing/idle shares book, promotion, race,
+    register, shadow, variant)'
+- at: 2026-12-26 00:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares excess, exhaust,
+    paper, variant)'
+- at: 2026-12-26 00:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares book, pit, rank, universe)'
+- at: 2026-12-26 00:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares book, paper, pit,
+    total)'
+- at: 2026-12-26 00:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+ref: OPS-3400
