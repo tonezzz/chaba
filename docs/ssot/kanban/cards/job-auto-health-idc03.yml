@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-26 05:26
+updated: 2026-12-26 06:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,21 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 04:29
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: mddb-backup — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-mddb-backup-rec-e9
-- at: 2026-12-21 04:29
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-wiki-talk-watch-rec-e11
-- at: 2026-12-21 05:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-starboard-tracker (Starboard catalogs tracker -> CMS page)
-    — consecutive-failures:3 — journal: 126 attempt(s), 58 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "chaba-starboard-tracker", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "md'''
-  req: jhs-idc03-chaba-starboard-tracker-new-e7
 - at: 2026-12-21 05:27
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
@@ -1079,5 +1064,21 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: prune-old-docs — was failing (zero-successes:1 attempt(s), 0 success(es)
     in journal window), now green.'
   req: jhs-idc03-prune-old-docs-rec-e11
+- at: 2026-12-26 06:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-cms-regen (CMS registry command-generator sweeper (the missing
+    regen lane)) — consecutive-failures:3 — journal: 40 attempt(s), 37 success(es), consec-fail=3 — last error:
+    ''{"ok": true, "job": "chaba-cms-regen", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": "mddb 200"}'''
+  req: jhs-idc03-chaba-cms-regen-new-e4
+- at: 2026-12-26 06:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
+    auto-reply) — timer-no-next-elapse — journal: 160 attempt(s), 160 success(es), consec-fail=0'
+  req: jhs-idc03-wiki-talk-watch-new-e13
+- at: 2026-12-26 06:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: mddb-backup — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-mddb-backup-rec-e11
 action:
   status: done
