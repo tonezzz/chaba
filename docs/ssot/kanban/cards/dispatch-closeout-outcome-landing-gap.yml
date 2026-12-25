@@ -1,7 +1,7 @@
 id: dispatch-closeout-outcome-landing-gap
 title: dispatch close-out does not guarantee outcome-doc landing — 3 tony-macbook dispatches stranded ~6.5h
 column: backlog
-updated: 2026-12-24 22:15
+updated: 2026-12-25 09:42
 brief: 'Attempt-3 dispatches 20261219-135002/135101/135154 on tony-macbook finished ~13:5x but their outcome docs
   never reached master: two sat as unpushed local commits in worktrees, one as an untracked file; related card-state
   writes also stranded as uncommitted mods in the exec checkout. merge-sweep only handles origin dispatch/* branches
@@ -63,4 +63,16 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 09:42
+  from: devin
+  text: 'Processed in-session 2026-12-25 → PR #442 (auto-merge armed).
+
+
+    Finding: the normal path was already sound — close_out checkpoint() commits leftovers (outcome doc rides the
+    branch push, strand-proof) and merge-sweep gate (d) requires origin-reachable head; _post_merge_failure_state
+    already treats doc-on-base as landed evidence. The real hole was ONLY the abnormal-end path: run dies before
+    close_out → outcome doc uncommitted in dispatch-wt-* → reap drops it.
+
+
+    Fix: dispatch-wt-sweep.py (already run'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
