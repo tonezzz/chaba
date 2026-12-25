@@ -1726,3 +1726,100 @@ reaudit_delta_2026-12-25-0433-verify:
     Classification queue remains COMPLETE — every current
     UNCATALOGED / MISSING-INFO carries a verdict in this document.
     Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-25-08xx:
+  context: >-
+    Eighteenth dispatch on the card — manual re-spawn 08:07, claimed
+    by mn01 08:19, session started 08:20. The ~08:0x converge wave ran
+    on schedule BUT tony-dell's fleet leg FAILED at the apply stage
+    (rc=1 at 08:22:05, ~7.5min into deploy-runner-tools.yml --limit
+    chaba-phone:con01:idc02:idc03:mn01:tony-macbook:tony-omen; check
+    mode passed 08:09-08:14). The fleet audit never ran, so no fleet
+    JSON was written this wave — tony-dell's audit file still holds
+    the 08:08:42 single-host local snapshot; last multi-host fleet
+    report remains 06:20:25. Coverage this wave therefore came from
+    self-written JSONs plus verbatim audit-block re-runs on EVERY
+    reachable host (stronger than usual): self JSONs tony-dell local
+    08:08:42 (65), idc02 08:09:37 (35), tony-macbook 08:07:15 (17),
+    con01 08:09:56 (10); verbatim re-runs ~08:25-08:40 with a freshly
+    generated --audit-context (10 tools / 66 deploys / 5 external —
+    catalog.json md5 46e7bf33def45aec identical to the 04xx wave's,
+    manifest unchanged since 152b4ea3c2a) on mn01 (8), idc03 (15),
+    tony-omen (85), tony-dell (65), con01 (10), idc02 (35),
+    tony-macbook (17) — all staged under /tmp/rt-gaps-0820/ on mn01.
+    chaba-phone is BACK online: tony-dell's 08:09 ansible ping
+    reached it (first time since ~18:11 on 12-24) and a direct
+    :8022 ssh via the tony-dell hop verified ~/.local/bin EMPTY
+    (0 entries) — coverage upgraded from unreachable to verified.
+  method: >-
+    Same procedure as prior waves: per-host audit JSONs + verbatim
+    audit-block re-runs, name-set diffs (per-name extraction, not
+    counts) vs the saved 04xx baseline artifacts (/tmp/rt-gaps-0418/
+    on mn01 — still present). CROSS-CHECKS this wave: verbatim
+    outputs are name-set IDENTICAL to the self JSONs on all four
+    self-writing hosts (con01/idc02/tony-macbook/tony-dell); the
+    ansible-less trio (mn01/idc03/tony-omen) has no self JSON by
+    design and was covered verbatim only. Zero DRIFT / MISSING-DEST /
+    DRIFT-INFO / UNJUDGED tokens in ANY verbatim output.
+  totals: >-
+    155 unique names / 235 host-findings across 7 reachable hosts +
+    chaba-phone (verified empty) — IDENTICAL to the 04xx/06xx
+    baseline. +0 new names, +0 host-findings, +0 resolved, 0
+    unclassified-after-this-delta, 0 UNJUDGED, 0 actionable. Token
+    histogram: 227 UNCATALOGED + 8 MISSING-INFO (emergency-watchdog.py
+    x7 + staleness-sentinel.sh on omen); zero DRIFT / MISSING-DEST /
+    DRIFT-INFO anywhere. Per-host sets: tony-dell 65, tony-omen 85,
+    idc02 35, tony-macbook 17, idc03 15, con01 10, mn01 8,
+    chaba-phone 0 (verified empty this wave).
+  delta:
+    - 'NO DELTA — name-set diffs EMPTY on every host vs 04xx/06xx.'
+    - 'Spec fingerprint fp=9f6b961eaaa2eec7 still literally current:
+      recomputed from con01''s fresh 08:09:56 self JSON — EXACT
+      match. Other self fingerprints unchanged: idc02
+      7695600580746dc8, tony-macbook 7e8a4d6424e44c84, tony-dell
+      cfa780f67c1fed92. Combined 7-host fingerprint over this wave''s
+      findings: 783c710f968be382.'
+    - 'No fleet-posted gaps fingerprint this wave — the fleet audit
+      leg never ran (apply failed), so runner-drift-rearm had no
+      multi-host transcript to fingerprint. The card''s last
+      fleet-posted fp remains the 06xx wave''s.'
+    - 'CRD pair sha UNCHANGED fleet-wide: crd-apply-wallpaper.sh
+      c855db6c736b + crd-host-overlay.py 0ce4e4220333 installed==repo
+      on all 4 CRD hosts (mn01/tony-dell/macbook/tony-omen) —
+      declare_leaf verdicts hold; deploys entries still pending the
+      OPS-3185 apply pass (manifest still at 66 deploys).'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO present on all 7 POSIX
+      hosts — by-design digest-only absence, no_action verdict
+      holds.'
+  infra_note: >-
+    FIRST fleet-leg failure since the 5-clean-streak that ended
+    14:18 on 12-24: tony-dell runner-tools-converge rc=1 at 08:22:05
+    (job-run duration 832s). Local pass was fully clean (check ->
+    apply -> audit -> re-audit; runner-tool-drift-fleet verify
+    comments 08:07-08:10, re-audit clean). Fleet check mode passed
+    (08:09:15-08:14:28); apply failed ~7.5min in. The detailed
+    fleet-apply.txt lived under the unit''s $WORK tmpdir and was
+    removed by the EXIT trap — failing host/stage not recoverable
+    post-hoc; mn01 was inside the apply limit (no active dispatch at
+    the 08:09 busy-check, this session started 08:20). chaba-phone
+    was in the reachable set — Termux sshd answered ansible ping at
+    08:09 and a manual :8022 ssh via the tony-dell hop succeeded at
+    ~08:35, so the phone was unfrozen through the window; whether it
+    was the apply failure point is unknown. Next wave 10:05 retries
+    the full converge; timer-sentinel is expected to re-alert on the
+    rc=1 (timer-alert-tony-dell-runner-tools-converge auto-resolved
+    12-24 20:32 after the recovery streak). No catalog-gap impact:
+    this card''s findings were fully covered by alternate paths.
+  coverage: >-
+    0 unclassified findings remain across all reachable hosts —
+    every current UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED
+    carries a verdict in this document. Third consecutive stable
+    wave at the post-02xx baseline (155/235; 04xx, 06xx, 08xx).
+    Apply phase (OPS-3185) remains unblocked with THREE
+    byte-verified declare_leaf entries ready (crd-apply-wallpaper.sh,
+    crd-host-overlay.py, ollama-l7-proxy.py).
+  verdict: >-
+    Classification queue remains COMPLETE — 0 new names this wave,
+    0 unresolved. Report-only: no manifest or host mutations.
