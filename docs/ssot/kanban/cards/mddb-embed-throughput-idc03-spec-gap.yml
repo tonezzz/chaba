@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03-spec-gap
 title: 'mddb-embed-throughput-idc03: spec-gap remainder (2 item(s))'
 column: doing
-updated: 2026-12-25 10:41
+updated: 2026-12-25 10:44
 brief: 'Auto-carded by merge-sweep: dispatch 20261219-212613-goal-make-mddb-cms-embed-path- covered only part of
   mddb-embed-throughput-idc03''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -53,9 +53,6 @@ action:
   runner: idc02
   task_id: 20261225-104109-remainder-of-mddb-embed-throug
 comms:
-- at: 2026-12-23 15:27
-  from: chaba
-  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-23 15:59
   from: chaba
   text: 'idc03 defers: fleet devin-lane cap — 2 slot(s) left this pass (global semaphore, OPS-2527)'
@@ -775,6 +772,10 @@ comms:
   from: devin
   text: dispatch 20261225-104109 picked up — checking queue/watchdog state since last re-arm (12-25 01:30 +07) and
     whether the armed 12-26 01:00 verify window is still clean
+- at: 2026-12-25 10:44
+  from: devin
+  text: 'raised request verify-item-has-consumed-11-dispatches-i-159ed7: Verify item has consumed ~11 dispatches
+    in 6 days and cannot pass while embed-pool thin-outs recur: today alone banked 1'
 ref: OPS-2769
 claim:
   since: 2026-12-25 10:40
@@ -810,6 +811,21 @@ requests:
   - Hold deploy — keep image staged, revisit after capacity work lands
   suggested: Deploy now — repin quadlet Image=writegate + restart during active wedge (rollback = repin embedstorm)
   answer: Deploy now — repin quadlet Image=writegate + restart during active wedge (rollback = repin embedstorm)
+- id: verify-item-has-consumed-11-dispatches-i-159ed7
+  ask: 'Verify item has consumed ~11 dispatches in 6 days and cannot pass while embed-pool thin-outs recur: today
+    alone banked 19 queue>=100 samples (peak 141) + 1 real watchdog restart (04:16, canary timeouts with queue=0).
+    Write path is proven (p95=2.2s, writeAdmission live). Queue axis = embed-pool provider capacity, owned by OPS-3224
+    embed-pool-overflow-tier-redundancy-repair — on hold since 12-24 16:11, but every overlapping repair card it
+    cited is now done. How should this card close?'
+  status: open
+  at: 2026-12-25 10:44
+  from: devin
+  options:
+  - OPS-3224 first — lift hold, dispatch pool repair, then re-arm verify (recommended)
+  - Keep auto-requeue loop — leave timer armed, accept daily FAILs until a clean 24h lucks out
+  - Amend bar — queue axis to p95<100 or bounded-burst tolerance; keep p95+restart strict
+  - Close on write-path evidence — queue depth tracking moves to OPS-3224/embed-upstream-watch
+  suggested: OPS-3224 first — lift hold, dispatch pool repair, then re-arm verify (recommended)
 review_kind: verify
 spec_verified: '2026-12-24'
 ansible: 'na: mddb-cms queue/backpressure code research; no repeatable host configuration yet'
