@@ -1,0 +1,82 @@
+id: settrade-aihub-coverage-expansion
+title: 'SETtrade AI Hub coverage expansion: acct 2039791 + orders + e-report'
+column: backlog
+updated: 2026-12-25 12:47
+brief: 'WMA store exposes more than the equity book we extract: a second equity account (2039791), order-status
+  lists, trade-report blotters, and the SET e-reporting module. Probe findings 2026-12-25.'
+priority: high
+tags:
+- settrade
+- portfolio
+spec: 'From live store probe of the logged-in WMA tab (StreamingPage.jsp, 2026-12-25 ~12:45 +07):
+
+
+  FOUND in the React store (mmCore.accountData + siblings):
+
+  1. SECOND EQUITY ACCOUNT 2039791 (Equity) — accountEquityList len=2, isEmptyAccount=false, canTrade=true. Current
+  extractor only reads account 2039790. 791 may hold positions we are NOT capturing — portfolio could be understated.
+  Account switch via synthetic click on the header dropdown LI did NOT take (display still showed 2039790); needs
+  real-pointer click path or store action.
+
+  2. orderStatus.* — equityOrderStatusList, equityConditionOrderStatusList, derivativesOrderStatusList, dcaOrderStatusList,
+  derivativesAllOrderStatusList (all 0 at probe time). Open/working-order visibility → stale-order alerts.
+
+  3. equityTradeReport / derivativesTradeReport — intraday trade blotter state in the same SPA → could replace the
+  stale settrade-email-sync fill feed (quiet since 2025-10-14).
+
+  4. ereport — SET e-reporting module; ereportInfo populated (acct 2039790, broker 016, client name). Contract notes
+  / e-statements may be fetchable → corporate actions, dividends, fills without email.
+
+  5. marketSummary.setMarketData — market status feed (empty on this page).
+
+
+  TASKS (priority order):
+
+  - Extract account 2039791 book (switch account in UI or find store-level account selector; verify with real positions
+  count). Merge into set_positions_aihub.json accounts[] + MDDB.
+
+  - Capture orderStatus open-order counts into the catalog doc (alert when nonzero/forgotten).
+
+  - Investigate equityTradeReport blotter → daily fills for the sync pipeline.
+
+  - Investigate ereport document fetch (contract notes) for corporate actions.
+
+  - Each new surface: freshness tag + consumer wiring per existing px_src/mark_src pattern.
+
+
+  DONE WHEN: all equity accounts under the login appear in set_positions_aihub.json + MDDB settrade-portfolio; order
+  counts visible; findings on blotter/ereport feasibility recorded on this card.'
+ref: OPS-3333
+comms:
+- at: 2026-12-25 12:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 12:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-25 12:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-25 12:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares aihub,
+    extract, hub, settrade, wma)'
+- at: 2026-12-25 12:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares email, expose, login)'
+- at: 2026-12-25 12:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares aihub, hub, settrade,
+    tab)'
+- at: 2026-12-25 12:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares expose, sibling)'
+- at: 2026-12-25 12:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares reporting,
+    visible)'
+- at: 2026-12-25 12:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bonus-dividend-season-deep-dive-full-div-ff131c'' (review/idle
+    shares dividend)'

@@ -1,7 +1,7 @@
 id: disk-remediate-hf-v1-refs-aware-cache-prune
 title: 'disk-remediate: add HF v1 refs-aware cache prune and explicit cache mode'
-column: review
-updated: 2026-12-25 09:57
+column: done
+updated: 2026-12-25 12:47
 spec_verified: '2026-12-25'
 ansible: ansible/playbooks/disk-remediate.yml
 tags:
@@ -18,6 +18,7 @@ spec: 'Verified during OPS-3254 on 2026-12-25: disk-remediate.yml cannot finish 
 action:
   type: dispatch
   repo: chaba
+  status: done
 ref: MED-3305
 comms:
 - at: 2026-12-25 09:07
@@ -71,4 +72,15 @@ comms:
   text: 'PR #445 CI green: syntax, required ci-gate, tooling-contracts, validate, ansible-lint, and Devin Review
     all pass. Awaiting Tony GitHub review/approval; no live host cache deletion performed.'
   req: med3305-pr445-ci-green
+- at: 2026-12-25 12:47
+  from: devin
+  text: 'MED-3305 post-merge propagation verified. PR #445 merge commit b2657964839 landed on master at 2026-12-25
+    12:33:36+07. Fleet exec-checkout propagation proof from MDDB job-runs: chaba-repo-sync rc=0 after merge on tony_dell
+    at 12:45:05+07 and idc03 at 12:45:33+07. git-safe-pull documents/ enforces rc=0 only when upstream is an ancestor
+    of HEAD, so both exec checkouts converged past b2657964839 and carry the explicit-cache playbook, HF v1 refs-aware
+    prune, tests, and runbook. No live host cache de'
+  req: med3305-propagation-verified
+- at: 2026-12-25 12:47
+  from: devin
+  text: closed by devin
 review_kind: verify
