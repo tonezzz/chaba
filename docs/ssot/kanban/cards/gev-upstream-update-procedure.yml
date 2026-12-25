@@ -1,0 +1,75 @@
+id: gev-upstream-update-procedure
+title: GEV upstream update — codify catalog procedure and run current sync
+column: doing
+updated: 2026-12-25 12:53
+brief: 'Tony asked: do we have an update procedure for GEV in catalog? create/improve and run it. No ssot.procedures.yml
+  entry exists; prior archived card gev-upstream-sync documents the last manual upstream merge/deploy. Current fork
+  on tony-dell is 8710 commits behind upstream/main and carries 12 local commits; upstream now requires node >=24.14<25
+  (tony-dell has ~/.local/node24 v24.14.0).'
+priority: high
+program: gev
+tags:
+- gev,upstream-sync,procedure,ops
+spec: 'Create or improve the canonical GEV upstream-update procedure in the procedures catalog (docs/ssot/ssot.procedures.yml)
+  with the detailed runbook under docs/kb/, then run it. Requirements: assess fork/upstream delta; protect local
+  customizations (Gemini Live voice, passive ?remote=1/capture_frame, flood layers, keyless geocode, tour/cast support);
+  merge upstream into an isolated branch/worktree of tonezzz/gods-eye-view; use node24; npm install/test/build;
+  apply codified post-build patches; only stage/deploy after verification; verify producer and consumer surfaces
+  (/apps/gev/, /apps/gev-cmd health, public map3d.surf-thailand.com where applicable); file evidence and rollback
+  path. Do not spend-hit Gemini Live live voice unless explicitly needed; use non-spend invariant checks.'
+ref: MED-3334
+comms:
+- at: 2026-12-25 12:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'schema: program ''gev'' is not in docs/ssot/ssot.programs.yml — register it there or fix the slug (unregistered
+    programs mint phantom sections on program-grouped surfaces)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''google-sso-edge-apps'' (backlog/idle shares com, map3d, public,
+    surf)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares cast, gev,
+    layer)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares cmd, document,
+    entry, worktree)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares com, public, surf)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares com, public, surf)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-merge-fix-app-update-surviva-670a00-spec-gap'' (backlog/queued
+    shares com, tonezzz)'
+- at: 2026-12-25 12:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares require, worktree)'
+awaiting_action: true
