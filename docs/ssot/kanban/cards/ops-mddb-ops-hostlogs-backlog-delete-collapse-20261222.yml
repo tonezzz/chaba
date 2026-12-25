@@ -2,7 +2,7 @@ id: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
 title: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
   drain'
 column: doing
-updated: 2026-12-25 12:12
+updated: 2026-12-25 12:16
 priority: high
 tags:
 - mddb
@@ -640,6 +640,13 @@ comms:
     09:30 prune-old-docs run stopped. Keys-file drain relaunched (host-logs-drain.py delete over /tmp/hl-expired-keys.jsonl,
     462,389 keys) — verified recovering: ~19+/s and rising, host-logs 478,314 docs and falling, ETA ~3-5h for remaining
     ~340k. Artifacts preserved off /tmp: ~/var'
+- at: 2026-12-25 12:16
+  from: devin
+  text: '[antigravity] Collision-guard fix landed and synced: commit 053c066364b updates scripts/mddb/ops-daily-restart.sh
+    to skip cleanly when prune-old-docs.service, device-telemetry-prune.service, the <6h mddb-ops-maintenance/active
+    flag, or standalone prune-old-docs.py/host-logs-drain.py processes are active. Synced to both tony-dell and
+    idc03 (verified line 25 standalone-prune-running), protecting con01''s active host-logs-drain.py run (PID 387627)
+    from the 16:30 restart timer. Verified live compact '
 requests:
 - id: mddb-ops-host-logs-delete-path-is-collap-efac3c
   ask: mddb-ops host-logs delete path is collapsed (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs
