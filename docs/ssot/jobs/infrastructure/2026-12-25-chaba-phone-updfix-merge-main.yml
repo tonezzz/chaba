@@ -7,7 +7,41 @@ ref: OPS-3125
 date: 2026-12-25
 dispatch: 20261225-002827-repo-github-com-tonezzz-chaba-
 host: idc02 (dispatch), tony-dell (canonical repo + merge), tony-omen (build), idc03 (adb)
-status: merged-to-branch + built; push to origin blocked by dispatch-guard (operator landing); device verify pending phone reachability
+status: merged-to-branch + built on BOTH lines; push to origin blocked by dispatch-guard (operator landing); device verify pending phone reachability (watcher v2 armed on idc03)
+rerun_20261225_083749: |
+  Third dispatch (task 20261225-083749, con01). Re-verified: origin/main
+  still 9c5f7c6 (~35min after Tony's "Operator lands it" answer — landing
+  still pending), fix/app-update-survival-main @ e64f163 intact on
+  tony-dell, vc71 APK intact on omen, phone still adb-unreachable
+  (watcher v2 polling, no device).
+
+  NEW GAP FOUND + CLOSED (branch-side): dispatch/20261223-persona-icon-menu-v2
+  @ cae6776 — the line the Honor phone actually builds/runs from — did
+  NOT contain the survival fix (no KeepAliveWorker, no specialUse in
+  manifest, old candidates list). Next persona-line build would have
+  regressed OPS-3125. Cherry-picked 0aec802+77bd33f (mask0 7e8609d
+  excluded) onto cae6776 as fix/app-update-survival-persona:
+    a0b7d56 keepalive (clean apply — persona line already has
+            DcimSyncInitializer + ChabaApp Configuration.Provider +
+            work-runtime-ktx, so emptyList() deps is correct here; the
+            e64f163 WM-ordering fix was main-line-only)
+    9d720c5 specialUse (one conflict in ChabaService.kt — expected,
+            pre-image assumed mask-0 from superseded 7e8609d; resolved
+            to the verified 77bd33f final state)
+  Resolved files verified byte-identical to fix/app-update-survival @
+  77bd33f for all three touched paths. assembleDebug SUCCESS on omen
+  (JAVA_HOME=jdk-17) -> APK vc74/0.9.74+9d720c5 (gitCommitCount scheme —
+  no manual bump needed, auto-upgrades over phone's vc70). Merged
+  manifest verified: SPECIAL_USE perm, foregroundServiceType|
+  specialUse, PROPERTY_SPECIAL_USE_FGS_SUBTYPE, KeepAlive+
+  DcimSync initializer meta-data, WorkManagerInitializer correctly
+  absent. Branch transferred to tony-dell push-capable clone via git
+  bundle+fetch (no push): fix/app-update-survival-persona @ 9d720c5.
+  NOTE: origin/dispatch/20261223-persona-icon-menu-v2 is ALSO stale on
+  GitHub (0b3f671 vs cae6776 — the 5 newest persona commits were never
+  pushed); operator may want to FF it to 9d720c5 directly so the
+  phone's line carries the fix.
+
 rerun_20261225_074550: |
   Second dispatch (task 20261225-074550) picked up Tony's answered request
   (07:37 +07: "Land it — FF origin/main to e64f163"). Re-verified state:
