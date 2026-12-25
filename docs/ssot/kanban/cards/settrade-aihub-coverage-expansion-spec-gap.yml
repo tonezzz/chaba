@@ -1,0 +1,121 @@
+id: settrade-aihub-coverage-expansion-spec-gap
+title: 'settrade-aihub-coverage-expansion: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-25 23:07
+brief: 'Auto-carded by merge-sweep: dispatch 20261225-222753-from-live-store-probe-of-the-l covered only part of
+  settrade-aihub-coverage-expansion''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of settrade-aihub-coverage-expansion — spec_coverage gap declared by dispatch 20261225-222753-from-live-store-probe-of-the-l
+  (outcome doc dispatch-outcome-20261225-222753-from-live-store-probe-of-the-l.md).
+
+  Parent card: docs/ssot/kanban/cards/settrade-aihub-coverage-expansion.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=settrade-aihub-coverage-expansion sig=cc665879410558a7 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Investigate equityTradeReport blotter → daily fills for the sync pipeline.
+
+  - Investigate ereport document fetch (contract notes) for corporate actions.
+
+
+  --- parent spec (context) ---
+
+  From live store probe of the logged-in WMA tab (StreamingPage.jsp, 2026-12-25 ~12:45 +07):
+
+
+  FOUND in the React store (mmCore.accountData + siblings):
+
+  1. SECOND EQUITY ACCOUNT 2039791 (Equity) — accountEquityList len=2, isEmptyAccount=false, canTrade=true. Current
+  extractor only reads account 2039790. 791 may hold positions we are NOT capturing — portfolio could be understated.
+  Account switch via synthetic click on the header dropdown LI did NOT take (display still showed 2039790); needs
+  real-pointer click path or store action.
+
+  2. orderStatus.* — equityOrderStatusList, equityConditionOrderStatusList, derivativesOrderStatusList, dcaOrderStatusList,
+  derivativesAllOrderStatusList (all 0 at probe time). Open/working-order visibility → stale-order alerts.
+
+  3. equityTradeReport / derivativesTradeReport — intraday trade blotter state in the same SPA → could replace the
+  stale settrade-email-sync fill feed (quiet since 2025-10-14).
+
+  4. ereport — SET e-reporting module; ereportInfo populated (acct 2039790, broker 016, client name). Contract notes
+  / e-statements may be fetchable → corporate actions, dividends, fills without email.
+
+  5. marketSummary.setMarketData — market status feed (empty on this page).
+
+
+  TASKS (priority order):
+
+  - Extract account 2039791 book (switch account in UI or find store-level account selector; verify with real positions
+  count). Merge into set_positions_aihub.json accounts[] + MDDB.
+
+  - Capture orderStatus open-order counts into the catalog doc (alert when nonzero/forgotten).
+
+  - Investigate equityTradeReport blotter → daily fills for the sync pipeline.
+
+  - Investigate ereport document fetch (contract notes) for corporate actions.
+
+  - Each new surface: freshness tag + consumer wiring per existing px_src/mark_src pattern.
+
+
+  DONE WHEN: all equity accounts under the login appear in set_positions_aihub.json + MDDB settrade-portfolio; order
+  counts visible; findings on blotter/ereport feasibility recorded on this card.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798214869
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-25 23:07
+  from: chaba
+  text: classified as free_lane (kw:probe* conf 1.00)
+- at: 2026-12-25 23:07
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-25 23:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 23:07
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-25 23:07
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-25 23:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-coverage-expansion'' (review/done shares 2039791,
+    account, acct, aihub, blotter, book)'
+- at: 2026-12-25 23:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares aihub,
+    catalog, extract, portfolio, settrade, them)'
+- at: 2026-12-25 23:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares capture, client,
+    consumer, gen)'
+- at: 2026-12-25 23:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, still, wiring)'
+- at: 2026-12-25 23:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    count, parent, recorded)'
+- at: 2026-12-25 23:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares count,
+    email, investigate)'
+- at: 2026-12-25 23:07
+  from: chaba
+  text: auto-carded from settrade-aihub-coverage-expansion's spec_coverage gap — dispatch 20261225-222753-from-live-store-probe-of-the-l
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261225-222753-from-live-store-probe-of-the-l.md)
+    carry the context
+ref: OPS-3394
