@@ -1,7 +1,7 @@
 id: ada-voice-prod-deploy-gate-c9a48b
 title: ada-voice prod deploy gate — notify-durability remainder (preflight carrier)
-column: backlog
-updated: 2026-12-25 18:20
+column: doing
+updated: 2026-12-25 19:03
 priority: medium
 tags:
 - deploy
@@ -40,18 +40,19 @@ spec: 'VERIFICATION-ONLY dispatch — this card exists to carry the deploy: {tar
 action:
   type: dispatch
   repo: ada-voice
-  status: queued
+  status: running
   queued_at: 1798184409
   lane: free_lane
   lane_source: jevos
   executor: devin
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-25 14:32
     merge_err: 2026-12-25 14:33
   result: 'exit=0 al/share/devin-dispatch/tasks/20261225-142007-verification-only-dispatch-thi/transcript.json |
     devin-task-20261225-142007-verification-only-dispatch-thi.service: Consumed 49.945s CPU time over 1min 11.377s
     wall clock time, 1.3G memory peak.'
+  runner: tony-dell
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for origin/main -> idc03 prod. Content: notify-durability L1-L4 acfcf6a + prime
@@ -366,12 +367,15 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 19:03
+  from: tony-dell
+  text: claimed
 ref: OPS-3326
 spec_verified: '2026-12-25'
 ansible: 'na: verification-only dispatch — deploy execution is owned by deploy-preflight after Tony approves; no
   ansible surface'
 claim:
-  since: 2026-12-25 14:18
+  since: 2026-12-25 19:03
 review_kind: verify
 requests:
 - id: deploy-ada-voice-prod-deploy-gate-c9a48b
