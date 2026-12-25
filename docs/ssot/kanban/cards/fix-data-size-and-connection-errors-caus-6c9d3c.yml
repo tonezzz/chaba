@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
-column: backlog
-updated: 2026-12-26 03:27
+column: doing
+updated: 2026-12-26 03:34
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -229,6 +229,9 @@ comms:
 - at: 2026-12-26 03:27
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-26 03:34
+  from: tony-omen
+  text: claimed
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -253,10 +256,13 @@ spec: 'Fix the tool failures within the ada-voice repository where tool calls an
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798203120
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
-awaiting_action: true
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-26 03:34
