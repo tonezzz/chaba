@@ -1,0 +1,82 @@
+id: codify-ada-memory-digest-ledger-units-idc03
+title: Codify ada-memory-digest + ada-memory-search-ledger units into ssot.jobs.yml (idc03)
+column: backlog
+updated: 2026-12-25 14:36
+brief: Two hand-installed systemd user units on idc03 (ada-memory-digest daily 05:50, ada-memory-search-ledger Mon
+  06:10) are live but unmapped — codify into ssot.jobs.yml and retire the static files.
+priority: medium
+spec_verified: '2026-12-25'
+ansible: ansible/playbooks/ — unit retirement + render deploy likely needs a playbook or the standard jobs-render
+  deploy path; check how sibling ssot.jobs.yml entries reach idc03
+tags:
+- systemd
+- ssot
+- deploy-map
+- ada-voice
+- idc03
+spec: 'deploymap-auto-idc03 keeps reopening: two live user units on idc03 are hand-installed (''cp to ~/.config/systemd/user/'')
+  and unmapped — live_unmapped findings every audit.
+
+
+  UNITS (verified 2026-12-25):
+
+  - ada-memory-digest.timer: OnCalendar=*-*-* 05:50, Persistent=true → ada-memory-digest.service: WorkingDirectory=%h/CascadeProjects/ada-voice,
+  ExecStart=env bash -lc ''PY=.venv/bin/python; [ -x "$PY" ] || PY=python3; exec "$PY" scripts/ada/memory_digest.py
+  --all --promote --apply''
+
+  - ada-memory-search-ledger.timer: OnCalendar=Mon *-*-* 06:10, Persistent=true → ada-memory-search-ledger.service:
+  same WorkingDirectory pattern, ExecStart=... scripts/ada/memory_search_ledger_report.py --days 7
+
+
+  REMEDIATION:
+
+  1. Add two job entries to docs/ssot/infrastructure/ssot.jobs.yml (host: idc03, dispatch: systemd, repo: ada-voice
+  path per jobs repo map, on_calendar matching above, timeout per sibling ada jobs).
+
+  2. Regenerate/render units on idc03 via the standard jobs render path; retire the static unit files (systemctl
+  --user disable --now timers, rm unit files, daemon-reload) AFTER rendered units verified active.
+
+  3. Verify: deploy-map-audit idc03 findings clear; both timers fire on schedule; memory_digest.py --all --promote
+  --apply still lands ops-plane memory-digest docs.
+
+
+  NOTE: units are LIVE and working — do not disable until rendered replacements are confirmed. Only idc03 has them
+  (idc02/con01/mn01 checked clean 2026-12-25).'
+ref: ADA-3337
+comms:
+- at: 2026-12-25 14:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'spec-refs: 8 refs — 4 ok, 0 stale, 4 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-fleet-python-tooling-standard'' (backlog/idle shares python,
+    standard, venv)'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploymap-auto-idc03'' (review/done shares deploymap, unmapped)'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-jobs-yml-register-ada-memory-digest-e5873b'' (backlog/queued
+    shares codify, hand, rendered)'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    reload)'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (doing/idle shares codify, entry)'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/idle shares regenerate,
+    rendered)'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-follow-through-is-th-b4ed92'' (backlog/idle
+    shares fire)'
