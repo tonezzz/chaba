@@ -1,0 +1,642 @@
+id: fleet-mcp-inventory-report-wiki-edu
+title: 'Fleet MCP inventory report — SSOT consolidation + Reports:/Education: integration'
+column: done
+updated: 2026-12-25 19:43
+brief: 'Consolidate the fleet MCP server inventory into the layered reporting standard, emit a per-host observation
+  script and L2 fleet rollup, and integrate the published report into the wiki Reports: namespace with durable lessons
+  in Education:.'
+priority: high
+tags:
+- mcp
+- ssot
+- reports
+- education
+- wiki
+- inventory
+spec: 'Context: MDDB on tony-dell is a dead/retired follower (canonical primary migrated to idc03 100.102.134.91:11023
+  / mddbd 9000/mcp). tony-dell runs a mix of operational, retired and repointed MCP servers declared in docs/ssot/infrastructure/ssot.mcp.yml;
+  agent tool bindings live in ssot.tools.yml; host inventory in ssot.host-roles.yml. Reporting follows ssot.reports.yml
+  (L0 raw -> L1 producer -> L2 domain -> L3 overview). Wiki write mode is wiki-primary for lessons; /wiki/page allowlist
+  currently covers Education: and Reports: (Infrastructure: deferred to card wiki-page-door-infrastructure-namespace).
+
+
+  Deliverables:
+
+  1) Extend declared SSOT (no new registry): enrich ssot.mcp.yml with per-host observed state + cloud/bridge classification;
+  align ssot.tools.yml agent bindings; reference ssot.host-roles.yml for fleet membership.
+
+  2) Observation script scripts/mcp-inventory.py: per-host probe of configured vs running MCP servers across devin/windsurf/codeium/opencode
+  configs, writes L0 artifact + meta.yml via scripts/lib/report.py::write_meta. Register as node mcp-inventory/<host>
+  (L1-producer) in ssot.reports.yml with cadence.
+
+  3) L2 node mcp-fleet (reports/mcp-fleet/MCP-FLEET-REPORT.md + meta) rolling up per-host nodes; add to fleet/system-report
+  children as appropriate; schedule via ssot.jobs.yml.
+
+  4) Publication sinks: generated report -> wiki Reports: via wiki-reports sink; durable lessons/runbook -> Education:
+  via board-api POST /lesson. Do not write Infrastructure: until its door card lands.
+
+
+  Done when: SSOT declarations updated, script runs and writes meta, L2 report renders with per-host inventory +
+  drift, job registered, and one verified Reports: page plus at least one Education: lesson exist with evidence
+  on this card. No hand-written digests; evidence-bound only.'
+action:
+  type: manual
+  status: done
+ref: KNB-0019
+comms:
+- at: 2026-11-20 16:25
+  from: ada
+  text: card captured via board-api
+- at: 2026-11-20 16:38
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-20T16:37:57+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-b7b402858bd4a320]'
+- at: 2026-11-20 16:40
+  from: devin
+  text: 'Implementation landed in worktree ada/fleet-mcp-inventory-report (branch off origin/master, /home/tony/CascadeProjects/ada-ocb).
+    SSOT: ssot.mcp.yml gained fleet_observation + findings; ssot.tools.yml gained live-inventory pointer; ssot.reports.yml
+    gained 6 L1 mcp-inventory/* nodes + L2 mcp-fleet (+ publish block); ssot.jobs.yml gained mcp-fleet-report (idc03,
+    24h, DECLARED ONLY - install with render-jobs.py --host idc03 --install after review). Producer scripts/mcp-inventory.py:
+    --host/--all/--c'
+- at: 2026-11-20 17:31
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-20T17:31:46+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-7393ce83148ca0d9]'
+- at: 2026-11-20 17:35
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-20T17:34:58+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-43dace0c71669e8c]'
+- at: 2026-11-20 17:37
+  from: devin
+  text: 'VERIFIED 2026-11-20: done-condition met. Merged to master (served idc03) and pushed: 80fbdaf030d (SSOT+producer+publication),
+    1c7e15613fc (audit declaration mcp-fleet-report.timer on idc03), d5c93c96500 (host-status fix: reachable-no-config
+    vs unreachable). Exec checkout ~/CascadeProjects/chaba synced to d5c93c96500. Timer installed via render-jobs.py
+    --host idc03 --ids mcp-fleet-report --install: mcp-fleet-report.timer enabled (24h), service static; first scheduled
+    run 17:31 +07 exit 0, correct'
+- at: 2026-11-20 17:37
+  from: devin
+  text: closed by devin
+- at: 2026-11-20 18:31
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-20T18:26:24+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-ef5833260e1a5252]'
+- at: 2026-11-20 18:43
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-20T18:43:03+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-9da38b6187921690]'
+- at: 2026-11-20 18:54
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 18:55
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-20T18:55:00+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-6e0ce747943d1d0a]'
+- at: 2026-11-20 19:06
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-20T19:06:35+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-85bd2720457dcbcb]'
+- at: 2026-11-20 19:14
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-20T19:14:03+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-91180d192abb2ef4]'
+- at: 2026-11-20 19:50
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-20T19:50:17+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-eb3dc6033896a272]'
+- at: 2026-11-21 17:35
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-21T17:34:56+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-0f061358db631b37]'
+- at: 2026-11-21 17:49
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 18:26
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-21T18:26:16+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-5bb5f370dc320cb4]'
+- at: 2026-11-22 17:35
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-22T17:35:08+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-c80fd06597708f4b]'
+- at: 2026-11-23 14:05
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:17
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 17:35
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-23T17:35:17+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-d366328f713b0938]'
+- at: 2026-11-23 19:06
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:06
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:51
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-23T19:51:38+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-a92364995d7ac1a1]'
+- at: 2026-11-24 00:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:11
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:13
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:21
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:30
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:39
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 11:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:01
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 17:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 19:51
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-24T19:51:30+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-7d6e42e5c568d1bb]'
+- at: 2026-11-24 21:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 07:42
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:51
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:57
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:26
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:38
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-25T19:32:38+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-08c9df02e4e91c7a]'
+- at: 2026-11-26 03:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:49
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:49
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:50
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:50
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-26T19:32:33+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-7d54176bc52b5519]'
+- at: 2026-11-26 20:38
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-27 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-27T19:32:33+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-fc93c71d43e86279]'
+- at: 2026-11-28 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-28T19:32:33+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-177ecf514d2a2aee]'
+- at: 2026-11-29 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-29T19:32:35+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-e65cb19d87870f35]'
+- at: 2026-11-30 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-30T19:32:34+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-1dccc2328c030aa9]'
+- at: 2026-12-01 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-01T19:32:38+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-0b2f93be587c0567]'
+- at: 2026-12-02 18:53
+  from: local
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-11-28T19:32:33+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-177ecf514d2a2aee-rearm-20261202T185317]'
+- at: 2026-12-02 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-02T19:32:37+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-e78286d939c526df]'
+- at: 2026-12-03 19:34
+  from: local
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-03T19:32:42+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-d67cd3dd6dfb9c1d]'
+- at: 2026-12-04 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-04T19:32:39+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-f34d9ea9f519a015]'
+- at: 2026-12-05 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-05T19:32:42+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-8ecb8145e3c8d32d]'
+- at: 2026-12-06 18:09
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-06T18:08:49+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-526979c19fc1377b]'
+- at: 2026-12-06 18:10
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-06T18:09:44+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-eba2232ac2c9f9c8]'
+- at: 2026-12-06 18:11
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-06T18:11:03+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-c9d6525dad496255]'
+- at: 2026-12-06 19:32
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-06T19:32:44+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-732d9e0275461212]'
+- at: 2026-12-07 19:35
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-07T19:35:33+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-b0de6e747e6ec750]'
+- at: 2026-12-08 19:35
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-08T19:35:08+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-e5c5c4c3ca643960]'
+- at: 2026-12-09 19:35
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-09T19:35:42+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-88cca27043febf4a]'
+- at: 2026-12-10 19:36
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-10T19:36:11+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-b9ff29922726c4b8]'
+- at: 2026-12-11 19:36
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-11T19:36:29+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-79c25b3e6afc0ceb]'
+- at: 2026-12-12 19:34
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-12T19:34:39+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-4663e2289fdff68b]'
+- at: 2026-12-13 19:35
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-13T19:35:12+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-4d26781445e25a25]'
+- at: 2026-12-14 19:36
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-14T19:36:11+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-569134f64ac85f84]'
+- at: 2026-12-15 19:35
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-15T19:35:03+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-63ae5e68039bdcce]'
+- at: 2026-12-16 19:34
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-16T19:34:41+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-5179cf8e66103509]'
+- at: 2026-12-18 19:34
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-18T19:34:29+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-353c7c48e267411a]'
+- at: 2026-12-19 19:34
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-19T19:34:23+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-79d7a77852b9f3ba]'
+- at: 2026-12-20 19:34
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-20T19:34:10+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-e36e21360f097736]'
+- at: 2026-12-21 19:34
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-21T19:34:27+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-a130d78cf3ceb67e]'
+- at: 2026-12-22 09:45
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-22T09:44:35+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-e02009ce25338bd3]'
+- at: 2026-12-23 09:44
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-23T09:44:20+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-b2db99a2db9fb95b]'
+- at: 2026-12-24 09:43
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-24T09:43:33+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-d30d746ec08b00ad]'
+- at: 2026-12-25 09:44
+  from: mcp-inventory
+  text: 'pub report: Fleet MCP inventory — = Fleet MCP Inventory Report =
+
+
+    _Generated: 2026-12-25T09:44:33+07:00_
+
+
+    Source: <code>scripts/mcp-inventory.py --consolidate</code> (SSOT: <code>ssot.mcp.yml</c [evt-5352a9718a561fb1]'
+- at: 2026-12-25 19:43
+  from: tony
+  text: archived (35d in done, board over card cap)

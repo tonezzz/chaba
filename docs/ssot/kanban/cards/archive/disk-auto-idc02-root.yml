@@ -6,97 +6,126 @@ column: done
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
-priority: high
-note: 'Auto-recovered 2026-11-11: idc02 / back in bounds (41%, slope 17.02 GiB/d)'
-help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. tony-dell playbook
-  (2026-10-05): mddb backups, pip/go caches, journalctl --vacuum-size, ~/.cache/yt-live-media LRU is 8GiB.'
-updated: 2026-11-23 13:34
+priority: medium
+note: 'Auto-recovered 2026-12-19: idc02 / back in bounds (79%, slope 6.69 GiB/d)'
+help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
+  (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
+  --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
+  3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
+updated: 2026-12-25 19:43
 comms:
-- at: 2026-10-22 16:40
-  from: devin
-  text: '[verify] sweep action: 11.6G of corrupt UNVERIFIED dumps deleted per OPS-0725 request answer; / now 89%
-    (34G free), back under threshold.'
-- at: 2026-10-22 16:54
-  from: chaba
-  text: 'auto-reconciled disk-auto-idc02-root.yml.local-conflict-20261022-165445: note: ''89% used, growing 38.3
-    GiB/day -> full in ~0.9d top grower 24h: /var/log +0.4 GiB'' -> ''93% used (22.1 GiB free) top grower 24h: /var/log
-    +0.4 GiB'' (conflict); +1 comms'
-- at: 2026-11-14 14:08
-  from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-14 14:08
-  from: chaba
-  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:06
-  from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:14
-  from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:35
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:36
-  from: chaba
-  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 21:04
-  from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 17:14
-  from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:01
-  from: chaba
-  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:01
-  from: chaba
-  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 21:17
-  from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 22:01
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 22:05
-  from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 17:00
-  from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 18:53
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 19:08
-  from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 20:02
-  from: chaba
-  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-20 18:48
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-21 17:41
-  from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 13:34
+- at: 2026-11-27 08:34
   from: tony
-  text: archived (1d in done, board over card cap)
+  text: '[verify 2026-11-27] CLOSED as stale — no active fill. Live check on idc02: / is 290G total, 231G used,
+    60G available (80%), not the 79%/10.4 GiB-per-day/~6d projection in the card note. idc02 own generated report
+    ~/CascadeProjects/chaba/reports/disk-trend/disk-trend.yml shows growth_gib_day: null with only 2 samples for
+    host idc02 (87% / 37.91 GiB free at report time), i.e. the trend had too few samples to infer a rate and free
+    space has since increased. No cleanup or host change performed; re-o'
+- at: 2026-11-27 08:34
+  from: tony
+  text: closed by tony
+- at: 2026-11-27 14:51
+  from: tony
+  text: moved review -> done
+- at: 2026-11-27 16:45
+  from: chaba
+  text: 'STALE ALERT — CLOSE 2026-11-27 16:47 +07 (read-only df): idc02 / = 238G used / 53G avail (82%) — below
+    the 85% root threshold in ssot.audit.hosts.yml. Card was previously closed by tony; current read-only df confirms
+    no recurrence.'
+- at: 2026-11-27 16:45
+  from: chaba
+  text: closed by chaba
+- at: 2026-11-27 17:43
+  from: tony
+  text: closed by tony
+- at: 2026-11-27 20:29
+  from: tony
+  text: 'STALE ALERT - CLOSE 2026-11-27 20:30 +07 (read-only df -h /): idc02 / = 242G used / 48G avail, 84% — below
+    the 85% threshold in ssot.audit.hosts.yml. No recurrence; closing.'
+- at: 2026-11-27 20:29
+  from: tony
+  text: closed by tony
+- at: 2026-11-29 15:44
+  from: devin
+  text: '2026-11-29 investigation (tony-macbook session): podman image prune -a reclaimed ~7G -> / now 218G/290G
+    (75%, was 78%). mddb is the steady consumer: idc02 :11023 is a READ-ONLY follower of idc03 leader (14G, no live
+    consumers seen); :11028 embed DB 5.1G healthy. Leader idc03:11023=17G @ ~1.94 rev/doc. Full review + compaction
+    + replica-necessity carded as MEM-1527. HF cache (~2.8G) still cleanable if more headroom needed.'
+- at: 2026-12-01 20:17
+  from: devin
+  text: '[antigravity] RESOLVED 2026-12-01 20:17 +07: Root cause was a single 115G runaway OpenCode shell output
+    file (~/.local/share/opencode/shell/974f7bb38896bdfdbdcb9023701bfe6f857d0f1a/sh_2316d42e20018hQPfBOZL419HL.out)
+    from a recursive grep on / reading its own .out file. Confirmed no open fd via lsof, removed the file -> /dev/sda1
+    recovered from 100% (666M free) to 61% (175G used / 116G avail). Verified via ansible-playbook playbooks/disk-headroom.yml
+    --limit idc02.'
+- at: 2026-12-01 20:17
+  from: devin
+  text: closed by devin
+- at: 2026-12-01 20:18
+  from: tony
+  text: closed by tony
+- at: 2026-12-06 16:38
+  from: devin
+  text: 'sweep 2026-12-06 ~16:00: / 90% used, 30G free — still critical. Condition persists — needs cleanup/retention
+    work, not closeable.'
+- at: 2026-12-06 17:30
+  from: devin
+  text: 'DIG+RECLAIM 2026-12-06 ~17:25 — / now 96-97%/15G free, WORST on fleet and dropping (active nest job writing).
+    +4G reclaimed: pip cache purge (1699 files), go clean -cache, podman image prune -f.
+
+    WHALES: .cache/nest-worker 72G — scratch-cls-Photos_from_2025 59G ACTIVE (claimed now, pending 2) + scratch-cls-Archive
+    13G stale-since-Dec-5 + takeout-* ~17M×N. .local/share/containers 14G (mddb followers). mddb-backups-* total
+    ~39.5G: tier2/ 25G = 12 files ALL Nov-25/26 (10d stale — retention decision '
+- at: 2026-12-06 17:43
+  from: devin
+  text: 'EMERGENCY RELIEF 17:35 — / was 98%/6.2G free (filling ~1G/min from 4 parallel cls-Photos_from_2025 workers),
+    now 94%/19G free.
+
+    ACTIONS: (1) deleted orphaned scratch-cls-Archive 13G — verified stale: no process, mtime Dec-5 10:52, cls-Archive/
+    has only pack.yml+tools (no results written). (2) mddb-backups-tier2 25G offload RUNNING -> gdrive:Chaba-Archive/mddb-backups-tier2-idc02
+    (rclone installed v1.76.0, conf copied from omen, pid 2589066, log /tmp/tier2-rclone.log) — after `rclone check`
+    passes'
+- at: 2026-12-06 18:42
+  from: devin
+  text: 'RESOLVED 2026-12-06 — nest-worker-gc first run + earlier cache cleans: con01 / 69%/93G free (was 90%),
+    idc02 / 82%/54G free (was 98%/6.2G at peak). GC now runs 6-hourly fleet-wide (PR #325) so nest-worker accumulation
+    is bounded. Closing.'
+- at: 2026-12-06 18:42
+  from: devin
+  text: closed by devin
+- at: 2026-12-09 08:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-10 12:04
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-10 12:04
+  from: chaba
+  text: 'review-sweep: condition cleared — / 83% used, 51.6GiB free (bars: <85.0% used AND >15.0GiB free). Closing;
+    disk-trend-watch remains the alert path.'
+- at: 2026-12-11 12:02
+  from: chaba
+  text: 'review-sweep: still pressured — / 86% used, 41.5GiB free. Card stays in review.'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 22:33
+  from: devin
+  text: see below
+- at: 2026-12-19 22:33
+  from: devin
+  text: '2026-12-19 ~23:00 ICT: / improved 86%/42G -> 79%/62G free after safe-only worktree GC (~19G). Still above
+    the 80% comfort line and growing ~6.9G/day — reclaim plan carded as OPS-2772 (includes evals/shadow retention
+    gap: 24G written TODAY with no keep-N). Suggest keeping this card open as the symptom tracker until OPS-2772
+    lands, or close and let OPS-2772 own it.'
+- at: 2026-12-25 19:43
+  from: tony
+  text: archived (15d in done, board over card cap)
+action:
+  status: done
+claim: {}
+spec_verified: '2026-12-19'
+tags:
+- ops-disk

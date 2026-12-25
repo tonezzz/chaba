@@ -1,0 +1,23 @@
+id: cms-auto-bkk-traffic-update-sep26
+title: CMS automation `bkk-traffic-update-sep26` dead
+brief: A scheduled report-page job ('bkk-traffic-update-sep26') is dead. Re-run it or check the generator — details
+  in the note.
+column: done
+review_kind: triage
+generated: cms-auto-health
+priority: high
+note: 'Auto-recovered 2026-12-02: bkk-traffic-update-sep26 healthy for 2 consecutive ticks (status=None, state=ok).'
+help: 'Trigger a manual regen: cms_automation run_now for ''bkk-traffic-update-sep26'' (or POST /api/cms/pages/bkk-traffic-update-sep26/regenerate).
+  If it repeats, check the page''s generator command in the registry doc.'
+updated: 2026-12-25 19:43
+comms:
+- at: 2026-12-02 12:26
+  from: devin
+  text: 'Root cause found 2026-12-02: registry doc in ada-cms-automation had {enabled:true, interval_min:180} but
+    NO generator block and NO page exists for this slug in ada-cms-pages — orphan entry seeded ~Sep 26 in error
+    (one of 4 bkk-traffic variants). Fixed: set enabled:false + explanatory note via MDDB /add. judge() now returns
+    ok/disabled — card should auto-close on green windows. where-things-go card was already self-recovering (page
+    fresh).'
+- at: 2026-12-25 19:43
+  from: tony
+  text: archived (23d in done, board over card cap)

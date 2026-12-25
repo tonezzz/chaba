@@ -1,0 +1,817 @@
+id: lesson-audit-scheduled
+title: schedule lesson-polish audit as a recurring nest job (self-perpetuating loop)
+column: done
+updated: 2026-12-25 19:43
+brief: 'The lesson-polish audit is one-shot. Make it recurring: a nest job (e.g. weekly) runs the lesson-polish
+  pack, and any new R1/R3/R4 flags get routed to the Fable polish pass automatically — the education system audits
+  + fixes itself.'
+priority: medium
+program: chaba-ci
+tags:
+- lesson
+- education
+- nest-pack
+- scheduled
+- feedback-loop
+spec: 'Wire lesson-polish pack to a schedule (chaba-jobs timer or runner-agent periodic pack). On each run: deterministic
+  audit -> if R1/R3/R4 flags > 0, queue Fable polish for flagged. Report to /lesson (or a digest) + card comms.
+  Policy: lesson-capture duty + split rule stay enforced automatically.'
+note: 'Feedback loop close (2026-10-24): R3 27->0, R4 4->0, R1 10->0; only soft-Thai (legit --no-th) + 2 junk (WP-blocked)
+  remain. OPS-0829 family.'
+ref: AUD-0831
+comms:
+- at: 2026-10-24 19:16
+  from: devin
+  text: card captured via board-api
+- at: 2026-10-25 05:36
+  from: devin
+  text: 'LIVE (2026-10-25): chaba-lessons-audit.timer installed+active on idc03 (07:40 daily, render-jobs --host
+    idc03 --install). First production run: 68 lessons, 4 flagged (R2 thin x2 = junk probes, R1 overdue x2 = lessons
+    that came due today — audit working as designed). Self-perpetuating loop REAL.'
+- at: 2026-11-14 14:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:10
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:07
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:23
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:40
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:43
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:10
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 17:22
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:14
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:15
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:20
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:06
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 17:02
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:54
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:05
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 18:52
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 17:46
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:05
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:20
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:17
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:06
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:07
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 00:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:12
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:14
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:23
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:32
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:40
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 11:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:06
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 15:53
+  from: chaba
+  text: classified as codemod (kw:schedule conf 1.00)
+- at: 2026-11-24 15:53
+  from: tony
+  text: queued for processing
+- at: 2026-11-24 15:54
+  from: chaba
+  text: 'tony-dell defers: runner at cap (3/3)'
+- at: 2026-11-24 15:54
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.27 > 0.85)'
+- at: 2026-11-24 15:55
+  from: chaba
+  text: 'tony-macbook defers: runner at cap (3/3)'
+- at: 2026-11-24 15:55
+  from: chaba
+  text: 'mn01 defers: runner at cap (1/1)'
+- at: 2026-11-24 15:58
+  from: chaba
+  text: 'idc02 defers: runner at cap (3/3)'
+- at: 2026-11-24 16:02
+  from: tony-omen
+  text: claimed
+- at: 2026-11-24 16:03
+  from: chaba
+  text: started devin-task-20261124-160340-wire-lesson-polish-pack-to-a-s on tony-omen (dispatch)
+- at: 2026-11-24 16:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-audit-scheduled] LIVE (2026-10-25): chaba-lessons-audit.timer installed+;
+    [devnest-queue-consolidation] VERIFY COMPLETE (attempt 2, tony-omen). Done-condi; [tony-omen-install-chaba-repo-sync-timer-c581bd]
+    primer injected 8 lesson(s): [l; [education-maintenance-consolidated-report] SHIPPED on dispatch branch: scripts/;
+    Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and unt; Deploy note: hosts need the
+    new file via their chaba checkout'
+- at: 2026-11-24 16:09
+  from: chaba
+  text: 'tony-omen defers: runner at cap (3/3)'
+- at: 2026-11-24 16:12
+  from: devin
+  text: 'picked up — plan: extend scripts/lessons-audit.py (parallel fetch to fix the recurring 10m timeout, R1/R3/R4
+    -> re-arm standing lesson-polish-run dispatch card via /card on_exists=queue, daily comms + durable artifact
+    under docs/reports/lesson-audit/), sweep path in kanban-commit, job doc + ssot.jobs note. No deploy/push.'
+- at: 2026-11-24 16:21
+  from: devin
+  text: 'audit-loop build: dry-run fetch from tony-omen timed out on /lesson op=list (60s, 0 bytes) — checking whether
+    door is saturated vs slow'
+- at: 2026-11-24 16:35
+  from: devin
+  text: 'DONE (dispatch branch, unpushed): lessons-audit.py rewritten — one op:list{content:1} fetch (new board-api
+    wiki bulk read; per-slug op:get rescans all 221 namespace pages = the REAL 10m-timeout cause), report -> docs/reports/lesson-audit/{date,latest}.json
+    (kanban-commit sweeps), daily comms here, and R1/R3/R4 flags>0 re-arms standing card lesson-polish-run via /card
+    on_exists:queue (flag-sig dedup, 20h min interval, >20% get-err skip, LESSON_POLISH_QUEUE=0 off-switch). R2/R5
+    never queue spend. '
+- at: 2026-11-24 16:38
+  from: chaba
+  text: 'merge-sweep: devin-task-20261124-160340-wire-lesson-polish-pack-to-a-s no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-11-24 16:38
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261124-160340-wire-lesson-polish-pack-to-a-s on tony-omen still dirty
+    — 2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-24 16:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-24 16:40
+  from: chaba
+  text: 'session-end checkpoint 150295e2: 2 leftover file(s) committed'
+- at: 2026-11-24 16:40
+  from: chaba
+  text: pushed dispatch/20261124-160340-wire-lesson-polish-pack-to-a-s to origin
+- at: 2026-11-24 16:40
+  from: chaba
+  text: 'auto-merge not done: merge: commit after conflict resolution failed — close will block until merged'
+- at: 2026-11-24 16:40
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-11-24 16:43
+  from: tony-omen
+  text: 'finished (ok): exit=0 n the audit falls back to slow per-slug gets and may time out without queueing wrong
+    work. | devin-task-20261124-'
+- at: 2026-11-24 16:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-24 16:43
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-20261124-160340-wire-lesson-polish-pack-to-a-s'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 1 le'
+- at: 2026-11-24 16:43
+  from: chaba
+  text: pushed dispatch/20261124-160340-wire-lesson-polish-pack-to-a-s to origin
+- at: 2026-11-24 16:43
+  from: chaba
+  text: 'auto-merge not done: merge: commit after conflict resolution failed — close will block until merged'
+- at: 2026-11-24 16:43
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-11-24 17:03
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 20:44
+  from: tony
+  text: '[verify] VERIFY-QUEUE close-out (Tony 2026-11-24): dispatch branch 20261124-160340-wire-lesson-polish-pack-to-a-s
+    (tip 150295e2ee99) merged into origin/master as 1a8b74a170cd after resolving the stale regenerated-SSOT snapshot
+    conflict (kept the newer master snapshot; substantive branch changes kept). Runner reported finished (ok) with
+    an outcome doc. Closing.'
+- at: 2026-11-24 20:44
+  from: tony
+  text: closed by tony
+- at: 2026-11-24 21:13
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 07:48
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:57
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:03
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:26
+  from: chaba
+  text: 'lesson-audit 2026-11-25: 227 lessons, 207 flagged (R1:level-invalid x17, R1:no-next-review x1, R1:overdue
+    x163, R2:thin(234ch) x1, R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch) x1, R2:thin(366ch) x1, R2:thin(4ch)
+    x1, R3:no-pointer x45, R4:orphan x3, R5:consider-thai x66); polish new-flags -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-11-25.json'
+- at: 2026-11-25 17:27
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:39
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 23:49
+  from: devin
+  text: 'lesson-polish-run picked up + completed (dispatch 20261125-190732): lesson-polish pass DONE — before: 227
+    lessons / 190 R1+R3+R4 flagged; after: 227 / 0 polish flags (59 total flagged = R2 thin x6 human-gated + R5
+    Thai x56 exemptions). Actions: 164 next_review->2026-12-02, 17 level fixes (16 panelui reference->deep, ada-ha-mcp
+    blank->working), 48 pointer inserts (45 R3 + 3 R4, all before <h3>ไทย</h3>), 17 source sanitizations. Content
+    fidelity: stored wikitext was html.escape()d before /lesson r'
+- at: 2026-11-25 23:53
+  from: devin
+  text: 'lesson-polish per-lesson actions [1/4]:
+
+    ```
+
+    lesson-7988868998ad | 3d-models-from-map-data | R1:overdue | next_review->2026-12-02
+
+    lesson-b15cd9f285f6 | AI model efficiency and morning news procedure | R1:overdue | next_review->2026-12-02
+
+    lesson-1fa6858c7a4d | AI short-documentary pipeline — idea to final cut | R1:overdue,R3:no-pointer | next_review->2026-12-02;
+    pointer+
+
+    lesson-384a0f4fe5f6 | AI video quality architecture: story, assets, controls, scenes, and QC | R1:overdue,R3:no-pointer
+    | next_r'
+- at: 2026-11-25 23:53
+  from: devin
+  text: 'lesson-polish per-lesson actions [2/4]:
+
+    ```
+
+    lesson-67326351732b | ada-developer-paid-model-candidates | R1:overdue,R3:no-pointer | next_review->2026-12-02;
+    pointer+
+
+    lesson-87e551b9fb96 | ada-ha-mcp | R1:level-invalid,R1:no-next-review | level->working; next_review->2026-12-02;
+    source-sanitized
+
+    lesson-4a2b4b5c60f8 | ada-lesson-tool-smoke | R1:overdue | next_review->2026-12-02
+
+    lesson-ff5781755354 | ada-nest 2026-10-23/24 wrap — the distributed factory ledger | R1:overdue | next_review->2026-12-02
+
+    '
+- at: 2026-11-25 23:53
+  from: devin
+  text: 'lesson-polish per-lesson actions [3/4]:
+
+    ```
+
+    lesson-8b0f5fd70485 | household persona naming convention | R1:overdue | next_review->2026-12-02
+
+    lesson-b01102b71854 | how-to-ask-ada-dispatch | R1:overdue,R3:no-pointer | next_review->2026-12-02; pointer+
+
+    lesson-f3fb77621c5a | jack-llm-stack-agent-evaluation | R1:overdue | next_review->2026-12-02
+
+    lesson-e3ca7f942dc9 | jevnest-kk-mac-capacity-procedure | R1:overdue,R3:no-pointer | next_review->2026-12-02;
+    pointer+
+
+    lesson-ad209dd0ef19 | jevteam-jevnest-'
+- at: 2026-11-25 23:53
+  from: devin
+  text: 'lesson-polish per-lesson actions [4/4]:
+
+    ```
+
+    lesson-33e213efcf13 | self-hosted-llm-inference-homelab | R1:overdue,R3:no-pointer | next_review->2026-12-02;
+    pointer+
+
+    lesson-df2515c1a5fd | speed-probe | R1:overdue | next_review->2026-12-02
+
+    lesson-f68da2aab485 | speed-probe-lesson | R1:overdue | next_review->2026-12-02
+
+    lesson-e0afa84ce953 | t1-breakthrough-paid-lane | R1:overdue | next_review->2026-12-02
+
+    lesson-f1c9640d83ff | talking-to-devin-efficiently | R1:overdue | next_review->2026-12-02
+
+    lesson-'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:54
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:55
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:56
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:00
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:04
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 07:41
+  from: chaba
+  text: 'lesson-audit 2026-11-26: 227 lessons, 65 flagged (R1:overdue x7, R2:thin(234ch) x1, R2:thin(24ch) x1, R2:thin(257ch)
+    x1, R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x56); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-11-26.json'
+- at: 2026-11-26 09:18
+  from: devin
+  text: 'lesson-polish pass DONE (attempt 3) — audit 2026-11-26 flagged 7 lessons, all R1:overdue (next_review=2026-11-25,
+    first spaced review came due).
+
+
+    Before: 227 lessons / 7 polish-flagged (65 total flagged incl. out-of-scope). After: 227 / 0 R1+R3+R4 (61 total
+    = R2 thin x6 human-gated + R5 thai x55 exemptions).
+
+
+    Per-lesson actions (all via POST /lesson, html.escape wikitext resubmit, explicit next_review override):
+
+    ```
+
+    lesson-021a96fe34da | claude-code-install       | R1:overdue | next_review->2026'
+- at: 2026-11-26 20:38
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-27 07:41
+  from: chaba
+  text: 'lesson-audit 2026-11-27: 231 lessons, 61 flagged (R1:overdue x6, R2:thin(234ch) x1, R2:thin(24ch) x1, R2:thin(257ch)
+    x1, R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x57); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-11-27.json'
+- at: 2026-11-27 07:54
+  from: devin
+  text: 'lesson-polish pass DONE (dispatch 20261127-074247) — before: 231 lessons / 6 polish-flagged (61 flagged
+    rows total); after: 231 / 0 R1/R3/R4 (60 flagged = R5 x57 + R2 thin x6, all out-of-scope).
+
+
+    Per-lesson actions (all R1:overdue, next_review 2026-11-26 -> 2026-12-04 via /lesson upsert; level/source/status/learned_at
+    preserved; bodies byte-identical verified):
+
+    - lesson-0eb6ad2333e2 Object Storage — JUNK probe (''hi'' + ''=== ไทย ==='' + ''แปล'', 26ch) — bumped like prior
+    junk lessons; still R2:thin, '
+- at: 2026-11-27 10:42
+  from: chaba
+  text: 'lesson-audit 2026-11-27: 233 lessons, 62 flagged (R2:thin(234ch) x1, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x59); no R1/R3/R4 flags — polish not
+    queued — docs/reports/lesson-audit/lesson-audit-2026-11-27.json'
+- at: 2026-11-27 10:43
+  from: tony
+  text: '[verify 2026-11-27] Polish pass completed. Logs landed in MDDB (all 6 R1 lessons re-filed with next_review=2026-12-04,
+    levels valid) but the 07:40 audit report never got committed due to an auto-merge conflict. Recovered: re-ran
+    scripts/lessons-audit.py on idc03 (0 R1/R3/R4 flags), regenerated latest.json + lesson-audit-2026-11-27.json,
+    added lesson-polish-after-2026-11-27.json, pushed as edd946f654.
+
+    BEFORE: 231 lessons, 61 flagged, 6 R1:overdue (signature 6e82788a69d21274).
+
+    AFTER: 233 lessons, '
+- at: 2026-11-28 07:41
+  from: chaba
+  text: 'lesson-audit 2026-11-28: 237 lessons, 77 flagged (R1:level-invalid x1, R1:overdue x12, R2:thin(234ch) x1,
+    R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x2,
+    R5:consider-thai x62); polish new-flags -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-11-28.json'
+- at: 2026-11-28 08:18
+  from: devin
+  text: 'lesson-polish-run 2026-11-28 pass BLOCKED: 15 R1/R3/R4 flags confirmed (13 overdue, 1 level-invalid, 2
+    no-pointer) but MediaWiki writes on wiki.h3 fail with DB query errors — wiki write path down ~22h (last good
+    edit 2026-11-27T09:47Z). Nothing landed; flags will re-arm on next audit once writes recover. Details on lesson-polish-run
+    + docs/ssot/jobs/education/2026-11-28-lesson-polish-pass.yml.'
+- at: 2026-11-28 22:46
+  from: devin
+  text: 'lesson-polish-run 2026-11-28 retry BLOCKED: audit flags unchanged (237 lessons, 15 R1/R3/R4 — 12 overdue,
+    1 level-invalid, 2 no-pointer). MediaWiki write path on wiki.h3 down ~37h (last good write 2026-11-27T09:47Z);
+    12 probes all failed. Pass fully staged in dispatch worktree + docs/ssot/jobs/education/2026-11-28-lesson-polish-pass.yml;
+    resumes in seconds once edits recover. Card request job-input-lesson-polish-run-1795828757 open.'
+- at: 2026-11-29 07:41
+  from: chaba
+  text: 'lesson-audit 2026-11-29: 237 lessons, 78 flagged (R1:level-invalid x1, R1:overdue x13, R2:thin(234ch) x1,
+    R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x2,
+    R5:consider-thai x62); polish new-flags -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-11-29.json'
+- at: 2026-11-30 07:41
+  from: chaba
+  text: 'lesson-audit 2026-11-30: 237 lessons, 78 flagged (R1:level-invalid x1, R1:overdue x13, R2:thin(234ch) x1,
+    R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x2,
+    R5:consider-thai x62); polish retry -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-11-30.json'
+- at: 2026-11-30 11:03
+  from: devin
+  text: 'lesson-polish-run pass complete (dispatch 20261130-104356): the 16 R1/R3/R4 flags from the 2026-11-30 audit
+    are all cleared — 0 polish-flagged on re-audit (237 lessons; remaining 64 flagged rows are R5 x61 + R2 thin
+    x6, out of scope). MediaWiki write path recovered after ~66h outage; 14 /lesson re-files + 2 canonical-title
+    migrations (ncm-code-block-composer-exploration, hf-image-models — old titles now #REDIRECT, canonical pages
+    live, MDDB mirror synced). After-report: docs/reports/lesson-audit'
+- at: 2026-12-01 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-01: 238 lessons, 69 flagged (R1:overdue x8, R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch)
+    x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x61); polish new-flags -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-01.json'
+- at: 2026-12-01 07:49
+  from: devin
+  text: 'polish pass DONE (dispatch 25691201-074218) — write path healthy, first probe succeeded.
+
+
+    BEFORE: 238 lessons / 69 flagged rows / 8 polish-flagged (8x R1:overdue, 0 R3, 0 R4; 3 also R5 out-of-scope).
+
+    AFTER: 238 lessons / 64 flagged rows / 0 R1/R3/R4 (remainder = R5 consider-thai x61 + R2 thin x5, both out of
+    scope).
+
+
+    Per-lesson actions (all /lesson re-file, next_review 2026-11-30 -> 2026-12-08, level/source/status/learned_at
+    preserved, bodies byte-identical):
+
+    - lesson-14b954a10af8 mcp-focus-disa'
+- at: 2026-12-02 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-02: 238 lessons, 66 flagged (R1:overdue x6, R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch)
+    x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x61); polish new-flags -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-02.json'
+- at: 2026-12-02 19:16
+  from: devin
+  text: 'lesson-polish-run 2026-12-02 pass DONE: 7 R1/R3/R4 flags cleared (6x R1:overdue -> next_review=2026-12-09;
+    1x R3:no-pointer on lesson-b7d512255c36 fixed with additive SSOT/KB pointer before === ไทย ===). After-audit:
+    239 lessons, 0 polish flags; remainder R5 x58 + R2 thin x5 (out of scope). Report docs/reports/lesson-audit/lesson-polish-after-2026-12-02.json;
+    trail docs/ssot/jobs/education/2026-12-02-lesson-polish-pass.yml.'
+- at: 2026-12-03 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-03: 240 lessons, 203 flagged (R1:overdue x165, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x1, R5:consider-thai x58); polish new-flags
+    -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-03.json'
+- at: 2026-12-03 08:33
+  from: devin
+  text: 'lesson-polish-run 2026-12-03 pass DONE: 166 R1/R3/R4 flags cleared (165x R1:overdue -> staggered next_review
+    2026-12-10..16 via sha1(slug)%7 to prevent weekly mass re-alignment; 1x R3:no-pointer -> additive SSOT/KB pointer).
+    SIDE FINDING: 6 lessons were silently truncated by board-api BODY_MAX=20000 during re-file (html-escaped content
+    >20k chars) — all restored byte-identical via /wiki/page raw wikitext; bug carded OPS-1672, latent victim lesson-34d534c1f525.
+    After: 240 lessons / 0 R1/R3/R4 (61'
+- at: 2026-12-04 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-04: 241 lessons, 71 flagged (R1:overdue x10, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x1, R5:consider-thai x58); polish new-flags
+    -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-04.json'
+- at: 2026-12-04 18:56
+  from: devin
+  text: '[polish-pass] polish pass DONE (dispatch 20261204-183640) — write path healthy, 11/11 re-files landed +
+    1 dup repaired same-session.
+
+
+    BEFORE: 243 lessons / 72 flagged rows / 11 polish-flagged (10x R1:overdue nr=2026-12-03, 1x R3:no-pointer lesson-6b97f4617b12,
+    0 R4; sig 4b5a9e0a85219efd — same as 07:41 audit).
+
+
+    AFTER: 243 lessons / 243 unique slugs / 61 flagged rows / 0 R1/R3/R4 (sig='''') — remainder R5 x58 + R2 thin
+    x5, both out of scope. R5 59->58: door free-translation appended === ไทย === to '
+- at: 2026-12-05 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-05: 243 lessons, 64 flagged (R1:overdue x10, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x58); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-05.json'
+- at: 2026-12-05 08:09
+  from: devin
+  text: 'lesson-polish-run 2026-12-05 pass DONE (dispatch 25691205-080011): 10/10 R1/R3/R4 flags cleared (10x R1:overdue
+    -> staggered nr 2026-12-12..18). Pre-flight title check + corpus scan migrated 4 non-canonical Education titles
+    to canonical (2 flagged + 2 latent hazards incl. gemini-developer-capabilities due 12-10) — corpus now 0/243
+    non-canonical, 0 dups. After-audit: 0 polish flags (sig=''''), remainder R5 x58 + R2 x5 out of scope. Report:
+    docs/reports/lesson-audit/lesson-polish-after-2026-12-05.js'
+- at: 2026-12-06 07:40
+  from: chaba
+  text: 'lesson-audit 2026-12-06: 248 lessons, 64 flagged (R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch) x1,
+    R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x2, R5:consider-thai x61); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-06.json'
+- at: 2026-12-06 07:55
+  from: devin
+  text: 'polish pass DONE (dispatch 20261206-074104) — write path healthy, 2/2 re-files landed.
+
+
+    BEFORE: 248 lessons / 66 flagged rows / 2 polish-flagged (2x R3:no-pointer, 0 R1/R3-overdue/R4; sig 626beae3572d3e29
+    — same as 07:40 audit).
+
+
+    AFTER: 248 lessons / 64 flagged rows / 0 R1/R3/R4 (sig='''') — remainder R5 consider-thai x61 + R2 thin x5,
+    both out of scope. Corpus scan: 0 non-canonical titles, 0 dup slugs.
+
+
+    Per-lesson actions (both /lesson re-file, additive SSOT/KB pointer appended to EN body, nr=202'
+- at: 2026-12-08 07:40
+  from: chaba
+  text: 'lesson-audit 2026-12-08: 276 lessons, 99 flagged (R1:overdue x14, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x3, R5:consider-thai x83); polish new-flags
+    -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-08.json'
+- at: 2026-12-08 07:52
+  from: devin
+  text: 'lesson-polish 2026-12-08: 17 R1/R3/R4 flags cleared -> 0 (14x R1 staggered next_review 12-15..21; 3x R3
+    additive SSOT/KB pointers). Remaining: R5 x84 + R2 x5 out of scope. lesson-polish-run'
+- at: 2026-12-09 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-09: 286 lessons, 96 flagged (R1:overdue x9, R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch)
+    x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x3, R5:consider-thai x87); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-09.json'
+- at: 2026-12-09 07:46
+  from: devin
+  text: 'lesson-polish 2026-12-09 DONE — before: 286 lessons, 96 flagged, 12 R1/R3/R4 (9x R1:overdue, 3x R3:no-pointer,
+    0x R4). After: 90 flagged, 0 R1/R3/R4.
+
+
+    Actions (all via POST /lesson upsert, format=wikitext):
+
+    - R1 overdue -> identical content re-filed, staggered next_review 2026-12-16..21 (sha1%7): 14b954a10af8->12-16,
+    4fb9d2ceaa33->12-18, 620e9fdf3aff->12-17, 751096f30ede->12-21, a3c239d5b1ed->12-18, b08308a3819d->12-19, ba2db0f8e0a7->12-16,
+    c3cf65922e93->12-16, e1e15af7e11d->12-16. Bodies verifi'
+- at: 2026-12-10 07:42
+  from: chaba
+  text: 'lesson-audit 2026-12-10: 287 lessons, 97 flagged (R1:overdue x8, R2:thin(24ch) x1, R2:thin(257ch) x1, R2:thin(26ch)
+    x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x87); polish new-flags -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-10.json'
+- at: 2026-12-10 07:44
+  from: devin
+  text: 'lesson-polish 2026-12-10 DONE: before 287 lessons / 8 R1-R4 flags -> after 287 lessons / 0 R1-R4 flags
+    (remaining: 87x R5 out-of-scope, 5x R2 human-gated). Actions — all 8x R1:overdue re-filed via POST /lesson upsert
+    format=wikitext, bodies byte-identical, learned_at/status/level preserved, staggered next_review=2026-12-19..23
+    (sha1(slug)%7), no_th on all (Thai-bearing skip re-translation; Thai-free lesson-4dd48148b1be keeps exemption):
+    lesson-4dd48148b1be->2026-12-23, lesson-729dc156d0ac->2026-'
+- at: 2026-12-11 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-11: 288 lessons, 116 flagged (R1:overdue x28, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x1, R5:consider-thai x88); polish new-flags
+    -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-11.json'
+- at: 2026-12-11 07:49
+  from: devin
+  text: 'lesson-polish 2026-12-11 DONE: before 288 lessons / 116 flagged rows / 29 R1-R4 flags (28x R1:overdue next_review=2026-12-10,
+    1x R3:no-pointer devjev) -> after 288 lessons / 90 flagged rows / 0 R1-R4 (remainder R5 x87 + R2 thin x5, out
+    of scope).
+
+
+    Actions (all via board-api doors):
+
+    - 28x R1:overdue -> /lesson upsert format=wikitext, bodies byte-identical (27/28; lesson-021c1115f64a gained
+    === ไทย === via free TH leg, +1872ch, R5 cleared bonus), staggered next_review 2026-12-18..24 (sha1(slug)%7)'
+- at: 2026-12-12 07:43
+  from: chaba
+  text: 'lesson-audit 2026-12-12: 288 lessons, 111 flagged (R1:overdue x23, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R5:consider-thai x87); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-12.json'
+- at: 2026-12-12 07:51
+  from: devin
+  text: 'lesson-polish 2026-12-12 DONE: before 288 lessons / 111 flagged rows / 23 R1-R4 flags (23x R1:overdue next_review=2026-12-11,
+    0 R3/R4) -> after 288 lessons / 89 flagged rows / 0 R1-R4 (remainder R5 x86 + R2 thin x5, out of scope).
+
+
+    Actions (all via board-api /lesson door, format=wikitext):
+
+    - 23x R1:overdue -> re-file, bodies byte-identical (22/23; lesson-97fab8cdef0a gained === ไทย === +2207ch, R5
+    cleared bonus), staggered next_review 2026-12-19..25 (sha1(slug)%7), no_th on 21 Thai-bearing, omit'
+- at: 2026-12-13 07:45
+  from: chaba
+  text: 'lesson-audit 2026-12-13: 297 lessons, 110 flagged (R1:overdue x26, R2:thin(24ch) x1, R2:thin(257ch) x1,
+    R2:thin(26ch) x1, R2:thin(29ch) x1, R2:thin(366ch) x1, R3:no-pointer x4, R5:consider-thai x87); polish new-flags
+    -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-13.json'
+- at: 2026-12-13 07:58
+  from: devin
+  text: 'lesson-polish 2026-12-13 DONE: before 297 lessons / 110 flagged rows / 30 R1-R4 flags (26x R1:overdue next_review=2026-12-12,
+    4x R3:no-pointer, 0 R4) -> after 297 lessons / 83 flagged rows / 0 R1-R4 (remainder R5 x79 + R2 thin x5, out
+    of scope).
+
+
+    Actions (all via board-api /lesson door, format=wikitext):
+
+    - 26x R1:overdue -> re-file, bodies verbatim, staggered next_review 2026-12-20..26 (sha1(slug)%7); no_th on
+    17 Thai-bearing + 1 exempt; no_th omitted on 9 Thai-free non-exempt -> 8 gained === ไท'
+- at: 2026-12-14 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-14: 325 lessons, 132 flagged (R1:overdue x38, R2:thin(257ch) x1, R2:thin(26ch) x1,
+    R2:thin(29ch) x1, R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x19, R5:consider-thai x82); polish new-flags
+    -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-14.json'
+- at: 2026-12-14 08:25
+  from: devin
+  text: 'lesson-polish 2026-12-14 DONE: before 325 lessons / 132 flagged rows / 57 R1-R4 flags (38x R1:overdue next_review=2026-12-13,
+    19x R3:no-pointer, 0 R4) -> after 325 lessons / 80 flagged rows / 0 R1-R4 (remainder R5 x76 + R2 thin x5, both
+    out of scope; R5 82->76 — 6 Thai-free non-exempt lessons gained === ไทย === via the door''s LiteLLM leg, 4 degraded
+    soft).
+
+    Actions: 38x verbatim wikitext re-file next_review=2026-12-21..27 (today+7+sha1(slug)%7 stagger); 19x additive
+    ''''''SSOT/KB pointer:'''''' before '
+- at: 2026-12-15 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-15: 347 lessons, 120 flagged (R1:overdue x40, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x10, R5:consider-thai x84); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-15.json'
+- at: 2026-12-15 07:57
+  from: devin
+  text: 'polish pass complete — commit 438acdcfcdd on dispatch branch (unpushed).
+
+    Before: 347 lessons / 120 flagged rows / 50 R1/R3/R4 flags (40x R1:overdue nr=2026-12-14, 10x R3:no-pointer
+    nr=2026-12-21, 0 R4).
+
+    After fresh op:list content=1 re-audit: 347 lessons / 77 flagged rows / 0 R1/R3/R4 (remainder R5 x74 + R2 thin
+    x4, both out of scope; R5 84->74 because 10 Thai-free non-exempt lessons gained === ไทย ===).
+
+
+    Per-lesson actions (all via /lesson door, format=wikitext, action=updated x50, 0 errors):
+
+    -'
+- at: 2026-12-16 07:43
+  from: chaba
+  text: 'lesson-audit 2026-12-16: 353 lessons, 111 flagged (R1:overdue x41, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x2, R5:consider-thai x76); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-16.json'
+- at: 2026-12-16 08:17
+  from: devin
+  text: 'lesson-polish 2026-12-16 DONE: before 353 lessons / 111 flagged rows / 43 R1-R4 flags (41x R1:overdue next_review=2026-12-15,
+    2x R3:no-pointer, 0 R4) -> after 353 / 73 flagged rows / 0 R1-R4 (remainder R5 x70 + R2 thin x4, out of scope;
+    R5 76->70 — 6 Thai-free non-exempt gained === ไทย ===).
+
+    Actions: 41x verbatim wikitext re-file next_review=2026-12-23..29 (today+7+sha1(slug)%7); 2x additive ''''''SSOT/KB
+    pointer:'''''' before === ไทย === (set-buy-zone-screen-evidence, fleet-library-bench; next_review'
+- at: 2026-12-19 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-19: 357 lessons, 116 flagged (R1:overdue x50, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x1, R5:consider-thai x70); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-19.json'
+- at: 2026-12-19 07:43
+  from: chaba
+  text: 'lesson-audit 2026-12-19: 357 lessons, 116 flagged (R1:overdue x50, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x1, R5:consider-thai x70); polish throttled (unchanged flags,
+    <20h) — docs/reports/lesson-audit/lesson-audit-2026-12-19.json'
+- at: 2026-12-19 07:54
+  from: devin
+  text: 'lesson-polish 2026-12-19 DONE (dispatch 074158): before 357 lessons/116 flagged rows/51 R1-R4 (50x R1:overdue
+    nr=12-16..18, 1x R3:no-pointer tony-dell-usb-camera; sig 15bb2c5d9a3c9ed0) -> after 357/67/0 R1-R4 (remainder
+    R5 x64 + R2 thin x4, out of scope; R5 70->64, 6 Thai-free non-exempt gained === ไทย ===). Actions: 50x verbatim
+    wikitext re-file next_review=2026-12-26..2027-01-01 (today+7+sha1(slug)%7); 1x additive SSOT/KB pointer before
+    === ไทย === (ssot.ip-camera.yml + host-cam-onboard.md + d'
+- at: 2026-12-19 07:54
+  from: devin
+  text: 'per-lesson action list + verification detail: docs/ssot/jobs/education/2026-12-19-lesson-polish-pass.yml
+    (trail doc, all 51 slug->next_review mappings) + docs/reports/lesson-audit/lesson-polish-after-2026-12-19.json
+    (after-audit, polish_flagged=0 sig='''') + dispatch-outcome-20261219-074158-recurring-lesson-polish-pass-q.md
+    in the dispatch worktree. Writes: 51/51 action=updated store=wiki, serial ~6-17s each, 0 retries.'
+- at: 2026-12-20 07:42
+  from: chaba
+  text: 'lesson-audit 2026-12-20: 369 lessons, 87 flagged (R1:overdue x18, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x4, R5:consider-thai x64); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-20.json'
+- at: 2026-12-20 08:06
+  from: devin
+  text: 'lesson-polish-run 2026-12-20 pass DONE: 22 R1/R3/R4 flags cleared — 18x R1:overdue -> staggered next_review
+    2026-12-27..2027-01-02 (today+7+sha1(slug)%7); 4x R3:no-pointer -> additive SSOT/KB pointers before === ไทย
+    === (trend-lines, market-calendar-regime, lib-bench, set-buy-zone-screen). 2 Thai-free non-exempt translated
+    clean (R5 64->62). After-audit: 0 R1/R3/R4 (sig ). Detail: docs/ssot/jobs/education/2026-12-20-lesson-polish-pass.yml
+    + docs/reports/lesson-audit/lesson-polish-after-2026-12-2'
+- at: 2026-12-21 07:41
+  from: chaba
+  text: 'lesson-audit 2026-12-21: 372 lessons, 109 flagged (R1:overdue x53, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x2, R5:consider-thai x62); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-21.json'
+- at: 2026-12-21 08:22
+  from: devin
+  text: 'polish pass DONE (dispatch 25691221-074213) — 55/55 re-files landed action=updated store=wiki, zero retries/503s.
+
+
+    BEFORE: 372 lessons / 109 flagged rows / 55 polish-flagged (53x R1:overdue, 2x R3:no-pointer; sig f3d68d5d39dbf6d9
+    — same set as 07:41 audit).
+
+    AFTER: 372 lessons / 63 flagged rows / 0 R1/R3/R4 (sig ''''). R5 62->60 (2 translate-leg bonuses), R2 thin x4
+    untouched.
+
+
+    ACTIONS:
+
+    - 53x R1:overdue — verbatim wikitext re-file, next_review=today+7+sha1(slug)%7 staggered 2026-12-28..2027-01-03.
+
+    '
+- at: 2026-12-22 07:43
+  from: chaba
+  text: 'lesson-audit 2026-12-22: 372 lessons, 100 flagged (R1:overdue x47, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R5:consider-thai x60); polish new-flags -> lesson-polish-run — docs/reports/lesson-audit/lesson-audit-2026-12-22.json'
+- at: 2026-12-22 07:53
+  from: devin
+  text: 'lesson-polish 2026-12-22 DONE: 47 R1/R3/R4 flags -> 0. All 47 were R1:overdue (shared next_review=2026-12-21
+    cohort); 0 R3/R4. Verbatim wikitext re-files via POST /lesson, next_review staggered 2026-12-29..2027-01-04
+    (today+7+sha1(slug)%7). 7 Thai-free non-exempt lessons gained === ไทย === via translate leg (R5 60->53); lesson-dcfa04dfe8ad
+    (41k body) stayed Thai-free — R5 out of scope. Post-pass op:list audit: 0 R1/R3/R4 (signature ''''), all 47
+    next_review verified exact, levels/status/learned_at'
+- at: 2026-12-23 07:44
+  from: chaba
+  text: 'lesson-audit 2026-12-23: 372 lessons, 78 flagged (R1:overdue x27, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x1, R5:consider-thai x53); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-23.json'
+- at: 2026-12-24 07:44
+  from: chaba
+  text: 'lesson-audit 2026-12-24: 372 lessons, 107 flagged (R1:overdue x59, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x1, R5:consider-thai x53); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-24.json'
+- at: 2026-12-25 07:40
+  from: chaba
+  text: 'lesson-audit 2026-12-25: 376 lessons, 128 flagged (R1:overdue x87, R2:thin(257ch) x1, R2:thin(29ch) x1,
+    R2:thin(366ch) x1, R2:thin(78ch) x1, R3:no-pointer x1, R5:consider-thai x54); polish new-flags -> lesson-polish-run
+    — docs/reports/lesson-audit/lesson-audit-2026-12-25.json'
+- at: 2026-12-25 19:43
+  from: tony
+  text: archived (30d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: tony-omen
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-24 16:38
+    dirty: 2
+  result: 'exit=0 n the audit falls back to slow per-slug gets and may time out without queueing wrong work. | devin-task-20261124-160340-wire-lesson-polish-pack-to-a-s.service:
+    Consumed 3min 5.630s CPU time over 32min 1.334s wall clock time, 1G memory peak.'
+claim:
+  since: 2026-11-24 16:02
+review_kind: verify
