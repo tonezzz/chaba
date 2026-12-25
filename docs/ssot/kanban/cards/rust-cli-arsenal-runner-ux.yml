@@ -1,0 +1,71 @@
+id: rust-cli-arsenal-runner-ux
+title: Rust CLI arsenal for runner/dev hosts — adopt single-binary tools via manifest deploys
+column: backlog
+updated: 2026-12-25 08:54
+brief: Adopt a small set of Rust single-binary CLIs on dev hosts, registered in the fleet tooling catalog.
+priority: low
+ansible: 'na: interactive UX adoption on dev hosts — manifest deploys entries are the mechanism; no playbook change
+  needed for manual-class installs'
+tags:
+- rust
+- tooling
+- ux
+- cli
+spec: 'From BEN-3293 GitHub survey (2026-12-25). Candidate single-binary Rust CLIs for dev/runner hosts: starship
+  (prompt), eza (ls), bat (cat), fd (find), sd (sed), dust (du), procs (ps), bottom (top), hyperfine (bench), just
+  (make), watchexec (watch), mise (runtime mgr), zellij (terminal mux). All are static binaries — ideal for the
+  fleet tooling catalog.
+
+
+  SCOPE: interactive/dev hosts first (tony-dell, tony-omen, macbook) — NOT runner-fleet minimal hosts unless a tool
+  solves a real job there.
+
+
+  APPROACH: pick 3-5 highest-value (suggest: fd, eza, bat, hyperfine, just — daily-driver replacements), install
+  to ~/.local/bin or ~/.cargo/bin, register in runner-tooling.manifest.json deploys section (repo->bin or manual
+  class), note in comms which displaced what. Skip tools that duplicate existing pinned scripts without clear win.
+
+
+  DONE WHEN: chosen set installed on dev hosts, manifest entries added, comms lists adopted/skipped per tool with
+  one-line reason.'
+ref: DEV-3295
+comms:
+- at: 2026-12-25 08:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares manifest, pinned,
+    skipped, tooling)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares bin,
+    binary, tooling)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares approach, skip)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-pilot-20261220-dryrun2'' (backlog/failed shares pinned,
+    survey)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-context-loop'' (review/done shares prompt)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares runtime)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-backup-retention-20261222'' (backlog/idle shares cli)'
+- at: 2026-12-25 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver)'
