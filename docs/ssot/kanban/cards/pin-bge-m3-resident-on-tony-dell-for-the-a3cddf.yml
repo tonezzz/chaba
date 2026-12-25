@@ -1,7 +1,7 @@
 id: pin-bge-m3-resident-on-tony-dell-for-the-a3cddf
 title: Pin bge-m3 resident on tony-dell for the embed-pool :11446 leg
-column: doing
-updated: 2026-12-26 02:55
+column: review
+updated: 2026-12-26 03:02
 priority: medium
 tags:
 - ops
@@ -26,7 +26,7 @@ spec: 'Follow-up from embed-pool-overflow-tier-redundancy-repair (OPS-3224). ton
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   queued_at: 1798223103
   lane: free_lane
   lane_source: kw
@@ -34,6 +34,9 @@ action:
   runner: tony-omen
   attempts: 1
   task_id: 20261226-025058-follow-up-from-embed-pool-over
+  result: 'exit=0 are/devin-dispatch/tasks/20261226-025058-follow-up-from-embed-pool-over/transcript.json | devin-task-20261226-025058-follow-up-from-embed-pool-over.service:
+    Consumed 1min 6.962s CPU time over 5min 5.661s wall clock time, 979.2M memory peak.'
+  verified: true
 comms:
 - at: 2026-12-26 01:25
   from: chaba
@@ -150,9 +153,22 @@ comms:
     Verified live on dell: keep_alive:-1 pins bge-m3 indefinitely (expires_at->2319), qwen chat untouched; script
     dry-run rc=0; warm embed 1.7-10.9s <16s. Install is post-merge via jobs-units-converge auto-apply (consumes
     committed manifests on dell cont'
+- at: 2026-12-26 03:02
+  from: tony-omen
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261226-025058-follow-up-from-embed-pool-over/transcript.json
+    | devin-task-20261226-025'
+- at: 2026-12-26 03:02
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-26 03:02
+  from: chaba
+  text: pushed dispatch/20261226-025058-follow-up-from-embed-pool-over to origin
+- at: 2026-12-26 03:02
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
 ref: OPS-3402
 spec_verified: '2026-12-26'
 ansible: ansible/playbooks/jobs-units-converge.yml
 claim:
   since: 2026-12-26 02:49
-  session: 20261226-025058-follow-up-from-embed-pool-over
+review_kind: verify
