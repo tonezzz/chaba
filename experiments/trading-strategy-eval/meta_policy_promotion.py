@@ -4,9 +4,12 @@ meta-policy chess layer (card trading-meta-policy-chess-layer, PHASE 4:
 "paper promotion: winner gets forward ledger, same TRL gates").
 
 What this does: consumes the forward shadow books written by
-meta_policy_forward.py (shadow-<rule>.nav.csv under
---forward-dir, default docs/reports/trading-strategy-eval/meta-policy/
-forward/) and drives each surviving meta-policy strategy through the
+meta_policy_forward.py (monthly grid) and
+meta_policy_forward_daily.py (daily grid — meta-vol-target,
+meta-dd-breaker, meta-cadence-dual-mom) as shadow-<rule>.nav.csv
+under --forward-dir (default docs/reports/trading-strategy-eval/
+meta-policy/forward/) and drives each surviving meta-policy
+strategy through the
 SAME TRL stage machine as every other candidate
 (docs/ssot/trading-lifecycle.yml):
 
@@ -76,8 +79,10 @@ TERMINAL = {"dead", "retire", "reject"}
 BENCH_BOOK = "always-sector-mom12"     # control arm = incumbent sleeve
 MIN_PAPER_DAYS = 63                    # trading-lifecycle.yml stage-7
 
-# strategy-id -> shadow book file stem. meta_policy_forward.py names
-# books shadow-<policy>.nav.csv; deferred daily-grid rules have no file.
+# strategy-id -> shadow book file stem. Books are named
+# shadow-<stem>.nav.csv in --forward-dir; the three daily-grid rules
+# get their books from meta_policy_forward_daily.py (same dir, same
+# schema) once meta_policy_daily_marks.py has produced arm marks.
 SHADOW_STEM = {
     "meta-dual-momentum": "meta-dual-momentum",
     "meta-vol-target": "meta-vol-target",
@@ -87,14 +92,17 @@ SHADOW_STEM = {
     "meta-regime-gate-gold": "meta-regime-gate-gold",
 }
 DEFERRED_MARKS = {
-    "meta-vol-target": "needs 21d daily realized vol — forward marks "
-                        "are monthly only (OPS-3430 scope 2: daily-grid "
-                        "extension)",
-    "meta-cadence-dual-mom": "needs daily marks for MAI/gold arms + "
-                             "daily sector signals — forward marks are "
-                             "monthly only (OPS-3430 scope 2)",
-    "meta-dd-breaker": "needs daily sector-mom12 NAV drawdown — "
-                        "forward marks are monthly only",
+    "meta-vol-target": "daily-grid rule — shadow book comes from "
+                        "meta_policy_forward_daily.py once "
+                        "meta_policy_daily_marks.py arm marks exist "
+                        "(OPS-3430 scope 2)",
+    "meta-cadence-dual-mom": "daily-grid rule — shadow book comes "
+                             "from meta_policy_forward_daily.py once "
+                             "arm marks exist; mai-proxy-ew arm is "
+                             "unavailable forward",
+    "meta-dd-breaker": "daily-grid rule — shadow book comes from "
+                        "meta_policy_forward_daily.py once arm "
+                        "marks exist (OPS-3430 scope 2)",
 }
 
 
@@ -199,7 +207,8 @@ def emit_stage7(sid: str, st: dict, bench: dict, marks_status: str,
             "marks_status": marks_status,
             "min_paper_days_required": MIN_PAPER_DAYS,
             "forward_runner": "experiments/trading-strategy-eval/"
-                              "meta_policy_forward.py",
+                              "meta_policy_forward.py + "
+                              "meta_policy_forward_daily.py",
             "install_card": "trading-meta-policy-forward-shadow-install "
                             "(OPS-3430)",
             "window": [st.get("first_mark"), st.get("last_mark")]
@@ -215,8 +224,9 @@ def emit_stage7(sid: str, st: dict, bench: dict, marks_status: str,
         "reproduce_cmd": "python3 experiments/trading-strategy-eval/"
                          "meta_policy_promotion.py --write  # refreshes "
                          "this artifact from the forward shadow books; "
-                         "marks accrue via meta_policy_forward.py on "
-                         "tony-dell (OPS-3430)",
+                         "marks accrue via meta_policy_forward.py + "
+                         "meta_policy_forward_daily.py on tony-dell "
+                         "(OPS-3430)",
         "data_snapshot": {
             "window": [st.get("first_mark") or "pending",
                        st.get("last_mark") or "pending"],
