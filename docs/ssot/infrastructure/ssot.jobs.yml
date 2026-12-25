@@ -9440,8 +9440,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ~/set-eval/settrade-portfolio/{latest.json,
     snapshots/<YYYY-MM-DD>.json}, and MDDB collection
     settrade-portfolio via board-api /memory (account/<acct>,
-    equity/<SYM>, derivatives/<SYM>, snapshot/<date>, catalog/index;
-    door policy ssot.mddb-write-door.yml). SET market 10:00-16:30 ICT
+    equity/<SYM>, derivatives/<SYM>, snapshot/<date>, catalog/index,
+    fills/latest; door policy ssot.mddb-write-door.yml). Fills feed
+    (KNB-3393, 2026-12-26): per-order GET /orders/{orderNoFis}/deals
+    for every matched>0 order is normalized into the shared
+    ~/set-eval/settrade-sync/fills.jsonl consumed by
+    settrade_email_sync — the apigw REST pass is the fill source that
+    replaces mailbox parsing. SET market 10:00-16:30 ICT
     gives live marks, off-hours last close. Requires AI Hub bridge +
     Chrome logged into SETtrade WMA on tony-dell; dead feed shows in
     ~/.local/state/settrade-aihub-portfolio/state.json last_ok=false.

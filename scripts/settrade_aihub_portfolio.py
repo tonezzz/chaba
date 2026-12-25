@@ -45,6 +45,7 @@ Env: AIHUB_PAGE_URL, SETAHP_OUT_DIR, SETAHP_PORTFOLIO_DIR,
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -70,6 +71,13 @@ STATE_DIR = Path(os.environ.get(
 STATE_PATH = STATE_DIR / "state.json"
 OFF_FILE = Path(os.environ.get(
     "SETAHP_OFF_FILE", HOME / ".config/settrade-aihub-portfolio.off"))
+# Shared fills feed — same file settrade_email_sync._iter_fills reads
+# when rebuilding ~/set-eval/set_positions_live.json. Writing aihub
+# deal executions here IS the settrade-email-sync replacement: the
+# consumer needs no change, only the producer switches from mailbox
+# parsing to broker REST (card ...925304).
+FILLS_PATH = Path(os.environ.get(
+    "SETAHP_FILLS_PATH", OUT_DIR / "settrade-sync" / "fills.jsonl"))
 PAGE_URL = os.environ.get(
     "AIHUB_PAGE_URL",
     "https://wma1.settrade.com/realtime/streaming7/StreamingPage.jsp")
@@ -254,7 +262,9 @@ EXTRACT_JS = r"""
         try {
           const x = new XMLHttpRequest();
           x.open('GET', 'https://apigw.settrade.com/api/' + path, false);
-          x.timeout = 10000;
+          // NOTE: no x.timeout — synchronous XHR rejects the timeout
+          // property in document context (InvalidAccessError), which
+          // silently killed every REST call here 2026-12-26.
           x.setRequestHeader('Accept', 'application/json');
           x.withCredentials = true;
           x.send(null);
@@ -266,7 +276,7 @@ EXTRACT_JS = r"""
       const brokerId =
         ((s.ereport && s.ereport.ereportInfo || {}).brokerId) || '016';
       const out = { brokerId: brokerId, registry: null,
-                    portfolios: {}, orders: {}, ereport: null };
+                    portfolios: {}, orders: {}, deals: {}, ereport: null };
       try {
         out.registry = {
           defaultAccount: ad.defaultAccount || null,
@@ -286,6 +296,29 @@ EXTRACT_JS = r"""
           '/portfolios?accountType=CASH_BALANCE');
         out.orders[acct] = apiGet(
           'fis/v5/' + brokerId + '/accounts/' + acct + '/orders');
+      }
+      // fills blotter (card settrade-fills-blotter-e-report-doc-endp-
+      // 925304): the only client-readable execution surface for FIS
+      // equity is per-order — GET /orders/{orderNoFis}/deals. /orders
+      // itself only covers ~1-2 days and ignores all query params, so
+      // this MUST run every cycle; matched>0 orders are the only ones
+      // that can carry executions (cap 20/acct to bound eval time).
+      for (const acct of acctNos) {
+        const ores = out.orders[acct] || {};
+        const rows = Array.isArray(ores.data) ? ores.data : [];
+        const dm = {};
+        let n = 0;
+        for (const o of rows) {
+          const fis = o && o.orderNoFis;
+          const matched = Number((o && o.matched) || 0);
+          if (!fis || !(matched > 0)) continue;
+          if (n >= 20) break;
+          n += 1;
+          dm[String(fis)] = apiGet(
+            'fis/v5/' + brokerId + '/accounts/' + acct + '/orders/' +
+            encodeURIComponent(fis) + '/deals');
+        }
+        out.deals[acct] = dm;
       }
       if (curAcct) {
         out.ereport = apiGet('ereport/v3/' + brokerId +
@@ -691,6 +724,163 @@ def _orders_section(data: dict, as_of: str) -> dict:
     return out
 
 
+def _deal_num(d: dict, *keys):
+    """First numeric value among candidate deal-row keys; understands
+    {value, decimalPlaces} money objects and numeric strings."""
+    for k in keys:
+        v = d.get(k)
+        if v is None:
+            continue
+        if isinstance(v, dict):
+            v = v.get("value", v.get("amount"))
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            continue
+        if f == f:  # not NaN
+            return f
+    return None
+
+
+def _norm_fill(d: dict, order: dict, acct, fis) -> dict:
+    """Normalize one /orders/{orderNoFis}/deals execution into the
+    settrade-sync fills.jsonl schema consumed by
+    settrade_email_sync.build_live_positions (fields: source,
+    doc_number, doc_kind, contract, security, trade_date, quantity,
+    unit_price, direction, fee_*, net_amount_thb).
+
+    The deal payload schema has never been observed non-empty (every
+    order in the ~1-2d /orders window so far was cancelled) — fields
+    are picked defensively across plausible names and the raw row is
+    preserved under deal_raw so the first real fill teaches the exact
+    shape without losing data."""
+    qty = _deal_num(d, "volume", "dealVolume", "qty", "quantity",
+                    "matchedVolume", "volumeTraded", "dealQty",
+                    "executedVolume")
+    px = _deal_num(d, "price", "dealPrice", "executionPrice",
+                   "avgPrice", "matchedPrice", "dealPriceValue")
+    t = next((d.get(k) for k in
+              ("tradeTime", "dealTime", "time", "executedTime",
+               "transactTime", "dealDateTime", "tradeDateTime")
+              if d.get(k) is not None), None)
+    side = str(order.get("side") or order.get("showSide") or "")
+    direction = ("buy" if side.lower().startswith("b")
+                 else "sell" if side.lower().startswith("s") else "")
+    fees = {}
+    for fk, keys in (("fee_comm", ("commission", "feeCommission",
+                                   "brokerageFee", "brokerage")),
+                     ("fee_trading", ("tradingFee", "feeTrading",
+                                      "feeTradingValue")),
+                     ("fee_clearing", ("clearingFee", "feeClearing")),
+                     ("fee_vat", ("vat", "feeVat", "vatFee"))):
+        v = _deal_num(d, *keys)
+        if v is not None:
+            fees[fk] = v
+    qty = qty or 0.0
+    if px is None:
+        px = _num((order.get("price") or {}).get("value")
+                  if isinstance(order.get("price"), dict)
+                  else order.get("price")) or None
+    amount = qty * px if (qty and px) else None
+    fee_total = sum(fees.values())
+    otrade = order.get("tradeDate")
+    if t and otrade and len(str(t)) <= 8:
+        deal_dt = f"{otrade} {t}"
+    else:
+        deal_dt = t or otrade
+    sym = order.get("symbol") or d.get("symbol")
+    try:
+        raw_s = json.dumps(d, ensure_ascii=False, default=str)
+    except Exception:
+        raw_s = str(d)
+    row = {
+        "source": "settrade-aihub",
+        "mailbox_id": f"aihub:{acct}:{fis}",
+        "email_date": None,
+        "account": acct,
+        "doc_number": str(order.get("orderNoSeos")
+                          or order.get("orderNo") or fis),
+        "doc_kind": "buy" if direction == "buy" else "sell",
+        "contract": str(order.get("orderNoSeos")
+                        or order.get("orderNo") or ""),
+        "security": sym,
+        "trade_date": otrade,
+        "settle_date": None,
+        "quantity": qty,
+        "unit_price": px,
+        "amount_thb": amount,
+        "fee_comm": fees.get("fee_comm"),
+        "fee_trading": fees.get("fee_trading"),
+        "fee_clearing": fees.get("fee_clearing"),
+        "fee_vat": fees.get("fee_vat"),
+        "net_amount_thb": (amount - fee_total
+                           if amount is not None else None),
+        "drcr": "D" if direction == "buy" else "C" if direction == "sell" else "",
+        "direction": direction,
+        "order_no_fis": str(fis),
+        "order_no_seos": str(order.get("orderNoSeos") or ""),
+        "order_side": order.get("side"),
+        "order_status": order.get("status"),
+        "deal_time": deal_dt,
+        "deal_raw": ({"_truncated": True, "head": raw_s[:4000]}
+                     if len(raw_s) > 4000 else d),
+    }
+    row["dedup_key"] = hashlib.sha1(
+        f"{acct}|{fis}|{raw_s}".encode()).hexdigest()[:24]
+    return row
+
+
+def _fills_section(data: dict, as_of: str) -> dict:
+    """Fills blotter from rest.deals (per-order executions fetched for
+    every matched>0 order in the /orders window) + pending list for
+    matched orders whose deals payload is still empty."""
+    rest = data.get("rest") or {}
+    deals = rest.get("deals") or {}
+    orders_rest = rest.get("orders") or {}
+    out = {"src": "settrade-apigw-rest", "as_of": as_of,
+           "accounts": {}, "n_deals": 0, "n_filled_orders": 0,
+           "pending_orders": [], "rows": []}
+    for acct, byorder in deals.items():
+        ores = orders_rest.get(acct) or {}
+        olist = (ores.get("data") if isinstance(ores.get("data"), list)
+                 else [])
+        omap = {str(o.get("orderNoFis")): o for o in olist
+                if o.get("orderNoFis")}
+        asec = {}
+        for fis, res in (byorder or {}).items():
+            payload = (res or {}).get("data")
+            order = omap.get(str(fis)) or {}
+            matched = _num(order.get("matched"))
+            if isinstance(payload, list) and payload:
+                asec[str(fis)] = {
+                    "symbol": order.get("symbol"),
+                    "order_no": order.get("orderNo")
+                                or order.get("orderNoSeos"),
+                    "matched": matched,
+                    "n_deals": len(payload),
+                }
+                out["n_filled_orders"] += 1
+                for d in payload[:50]:
+                    if isinstance(d, dict):
+                        out["rows"].append(_norm_fill(d, order, acct, fis))
+                        out["n_deals"] += 1
+            elif matched > 0:
+                out["pending_orders"].append({
+                    "account": acct, "order_no_fis": str(fis),
+                    "order_no": order.get("orderNo")
+                                or order.get("orderNoSeos"),
+                    "symbol": order.get("symbol"),
+                    "matched": matched,
+                    "trade_date": order.get("tradeDate"),
+                    "note": "matched>0 but /deals empty — executions "
+                            "pending propagation or schema drift; "
+                            "watched every cycle"})
+        if asec:
+            out["accounts"][acct] = asec
+    out["rows"] = out["rows"][-100:]
+    return out
+
+
 def build_docs(data: dict) -> tuple[dict, dict]:
     items = data.get("equityItems") or []
     store_positions = [_position(it) for it in items]
@@ -710,6 +900,7 @@ def build_docs(data: dict) -> tuple[dict, dict]:
     page_time = (sync_time.get("currentTime") or {}).get("datetime")
     as_of = page_time or data.get("capturedAt") or now.isoformat()
     orders = _orders_section(data, as_of)
+    fills = _fills_section(data, as_of)
 
     er_store = data.get("ereport") or {}
     er_rest = ((rest.get("ereport") or {}).get("data")) or {}
@@ -822,6 +1013,7 @@ def build_docs(data: dict) -> tuple[dict, dict]:
                      for a in (registry.get("fund") or [])],
         },
         "orders": orders,
+        "fills": fills,
         "ereport": ereport,
         "total_mkt_value_thb": grand_mv,
         "sync": {
@@ -860,6 +1052,7 @@ def build_docs(data: dict) -> tuple[dict, dict]:
             "syncTime": data.get("syncTime"),
         },
         "orders": orders,
+        "fills": fills,
         "ereport": ereport,
         "positions": all_positions,
     }
@@ -1097,6 +1290,44 @@ def mddb_push(live: dict, catalog: dict) -> dict:
          "source": ["settrade-apigw-rest"],
          "written_by": ["settrade-aihub-portfolio"]})
 
+    # fills doc — per-order executions captured this run + matched
+    # orders still awaiting deal propagation (card ...925304)
+    fl = catalog.get("fills") or {}
+    f_rows = ["| acct | order | symbol | qty | px | time |",
+              "|---|---|---|---|---|---|"]
+    for r in (fl.get("rows") or [])[-60:]:
+        f_rows.append(
+            f"| {r.get('account') or '-'} | {r.get('doc_number') or '-'} | "
+            f"{r.get('security') or '-'} | {_fmt(r.get('quantity'), 0)} | "
+            f"{_fmt(r.get('unit_price'))} | {r.get('deal_time') or '-'} |")
+    pend = fl.get("pending_orders") or []
+    fills_md = [
+        f"# SETtrade fills {as_of[:10]}",
+        "",
+        f"{fl.get('n_deals', 0)} executions across "
+        f"{fl.get('n_filled_orders', 0)} filled order(s) · "
+        f"{len(pend)} matched order(s) awaiting /deals",
+        "",
+        "\n".join(f_rows),
+    ]
+    if pend:
+        fills_md += ["", "pending:"] + [
+            f"- {p.get('account')} order {p.get('order_no') or p.get('order_no_fis')} "
+            f"{p.get('symbol')} matched {p.get('matched')} ({p.get('trade_date')})"
+            for p in pend[:20]]
+    fills_md += [
+        "",
+        f"as of {as_of} · source apigw /orders/{{orderNoFis}}/deals "
+        "(AI Hub) · shared feed ~/set-eval/settrade-sync/fills.jsonl",
+    ]
+    put("fills/latest", "\n".join(fills_md),
+        {"kind": ["fills"], "as_of": [as_of],
+         "n_deals": [str(int(fl.get("n_deals") or 0))],
+         "n_filled_orders": [str(int(fl.get("n_filled_orders") or 0))],
+         "n_pending": [str(len(pend))],
+         "source": ["settrade-apigw-rest"],
+         "written_by": ["settrade-aihub-portfolio"]})
+
     # daily snapshot doc — all equity accounts under the login
     et = catalog.get("equity", {}).get("total") or {}
     acct_lines = [f"{a.get('account_no')}: {a.get('n_positions')} pos · "
@@ -1152,7 +1383,7 @@ def mddb_push(live: dict, catalog: dict) -> dict:
         "",
         "keys: account/<acct> · equity/<SYM> (or equity/<acct>/<SYM> "
         "on cross-account collision) · derivatives/<SYM> · orders/latest "
-        "· snapshot/<YYYY-MM-DD> · catalog/index",
+        "· fills/latest · snapshot/<YYYY-MM-DD> · catalog/index",
         "",
         "source SETtrade WMA streaming + apigw REST via AI Hub "
         "(scripts/settrade_aihub_portfolio.py)",
@@ -1170,6 +1401,43 @@ def mddb_push(live: dict, catalog: dict) -> dict:
 
     stats["collection"] = col
     return stats
+
+
+def emit_fills(catalog: dict) -> dict:
+    """Append newly-seen deal executions to the shared fills feed
+    (FILLS_PATH = ~/set-eval/settrade-sync/fills.jsonl — the same file
+    settrade_email_sync._iter_fills consumes when rebuilding
+    set_positions_live.json, so the daily positions rebuild picks up
+    aihub fills with zero consumer changes).
+
+    Dedup is mandatory: /orders covers only ~1-2 days and this job runs
+    every 30min, so each execution is seen dozens of times. seen keys
+    persist in state.json (survives via save_state's read-modify-write)."""
+    rows = ((catalog.get("fills") or {}).get("rows")) or []
+    if not rows:
+        return {"new": 0, "seen_total": 0}
+    st = _read_state()
+    seen = set(st.get("seen_fills") or [])
+    new_keys = []
+    n_new = 0
+    FILLS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with FILLS_PATH.open("a") as tf:
+        for r in rows:
+            key = r.get("dedup_key")
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            new_keys.append(key)
+            tf.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
+            n_new += 1
+    if new_keys:
+        st["seen_fills"] = (list(st.get("seen_fills") or [])
+                            + new_keys)[-4000:]
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        STATE_PATH.write_text(json.dumps(st, indent=1, ensure_ascii=False))
+    if n_new:
+        say(f"fills: appended {n_new} new execution(s) -> {FILLS_PATH}")
+    return {"new": n_new, "seen_total": len(seen)}
 
 
 # ---- state -----------------------------------------------------------------
@@ -1331,6 +1599,7 @@ def main() -> int:
         live, catalog = build_docs(data)
         write_outputs(live, catalog)
         mddb = mddb_push(live, catalog)
+        fills_stats = emit_fills(catalog)
         save_state(live, catalog, mddb)
         _alert_stale_orders(live)
         if mddb.get("errors"):
@@ -1339,6 +1608,11 @@ def main() -> int:
         else:
             say(f"mddb: {mddb.get('put', 0)} put / "
                 f"{mddb.get('delete', 0)} del -> {mddb.get('collection')}")
+        fl = catalog.get("fills") or {}
+        say(f"fills: {fl.get('n_deals', 0)} deal(s) / "
+            f"{fl.get('n_filled_orders', 0)} filled order(s), "
+            f"{len(fl.get('pending_orders') or [])} pending, "
+            f"{fills_stats.get('new', 0)} new -> fills.jsonl")
         return 0
     except Exception as exc:
         say(f"FAILED: {exc}")

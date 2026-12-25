@@ -84,6 +84,62 @@ caveats:
   - "MAIN-world eval_js works on this page (world: MAIN) — enables fetch/XHR instrumentation the USER_SCRIPT world cannot do (isolated world)."
   - "aihub-cmd eval results >~20KB are truncated by the bridge output path — keep probe returns small."
 
+wiring_2026-12-26_pm:
+  dispatch: 20261226-054429-follow-up-to-settrade-aihub-co (KNB-3393)
+  implemented: >
+    scripts/settrade_aihub_portfolio.py now fetches
+    /orders/{orderNoFis}/deals for every /orders row with matched>0
+    inside the existing per-account REST eval pass (cap 20/acct),
+    normalizes each execution into the settrade-sync fills.jsonl
+    schema (_norm_fill: quantity/unit_price/direction/drcr/fee_*/
+    net_amount_thb + order_no_fis/order_no_seos + deal_raw), dedups
+    on sha1(acct|orderNoFis|raw-deal) persisted in state.json
+    seen_fills, and appends new rows to
+    ~/set-eval/settrade-sync/fills.jsonl — the SAME file
+    settrade_email_sync._iter_fills already consumes when rebuilding
+    set_positions_live.json, so the daily positions rebuild picks up
+    aihub fills with zero consumer changes. Live JSON + MDDB gain a
+    fills/latest doc (n_deals, n_filled_orders, pending_orders).
+    Matched>0 orders whose /deals payload is still empty are surfaced
+    in pending_orders every cycle rather than dropped.
+  bug_fixed: >
+    apiGet() set x.timeout=10000 on a SYNCHRONOUS XMLHttpRequest —
+    sync XHR rejects the timeout property (InvalidAccessError) in
+    document context, so EVERY apigw REST call in the eval pass was
+    dead since the OPS-3333 merge (rest.portfolios/orders/ereport all
+    returned the exception). /orders blotter + ereport capture were
+    silently empty; account 2039791's book never landed. Fix: drop
+    the timeout line (sync XHR has no timeout knob anyway). Verified
+    live 2026-12-26 ~06:18Z: orders populated for both accounts,
+    ereport client-account-info populated.
+  endpoint_surface_exhausted: >
+    Additional probes this session closed the remaining surface:
+    seos/v4+v5 account-scoped deal-summary → 403 SEOSGW-00 'Invalid
+    front type' (acct is FIS front); seos /deals → 404; seosd → 401
+    GWD-02; fis/v5 trades/deals/executions/fills/order-history →
+    404; fis/v5 deal-summary/by-order|by-deal → 404; dgw → CORS
+    NetworkError; orders/history requires extOrderNo(orderNoFis)+
+    tradeDate (per-order lookup only, no lister); epayment-fis/v3
+    transactions → 200 but cash DEPOSIT/WITHDRAW only (transaction-
+    Type enum has no TRADE); epayment/v2 → 403 EPGW-004. Per-order
+    /orders/{orderNoFis}/deals is the ONLY client fill surface.
+  verification: >
+    Live run from dispatch worktree (SETAHP_NO_MDDB=1, isolated
+    out/state dirs) green 06:16-06:18Z: REST restored, orders for
+    2039790 (2 cancelled BANPU orders) + 2039791 (empty), ereport
+    info populated, fills section 0 deals / 0 pending — no matched>0
+    order exists in the ~1-2d window so no deal payload could be
+    captured. _fills_section + emit_fills verified end-to-end on a
+    synthetic 2-deal payload: rows match the settrade_email_sync
+    consumer contract (direction/qty/px/fees/trade_date ISO) and
+    dedup blocks re-append on second pass. First real fill will
+    confirm the deal-row schema (deal_raw preserved regardless).
+  ereport_verdict_reaffirmed: >
+    (b) contract notes/e-statements are NOT fetchable via this API —
+    all doc endpoints are mktrep-scoped (403 ERGW-03 / 404) for the
+    client login; only client-account-info is readable. Corporate
+    actions need SET's external e-reporting portal (separate auth).
+
 spec_coverage:
   - item: "Investigate equityTradeReport blotter → daily fills for the sync pipeline."
     status: done
