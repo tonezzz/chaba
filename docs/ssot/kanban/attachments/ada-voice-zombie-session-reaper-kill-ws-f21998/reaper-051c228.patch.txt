@@ -1,0 +1,699 @@
+From 051c228b07163fd3a9746ac25c534ff7f5373ac6 Mon Sep 17 00:00:00 2001
+From: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 19:47:13 +0700
+Subject: [PATCH] session idle reaper: close half-dead /ws sessions after 15min
+ silence
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Card ada-voice-zombie-session-reaper-kill-ws-f21998. Sessions e5f114d911
+and 47802e7762 stayed 'connected' with zero live audio for hours on
+ada-ha-ada, their deferred-notify path spamming "send_client_content' on
+NoneType" every ~15s until a service restart.
+
+- pwa_server.py: _session_idle_reaper sibling task (spawned only for
+  non-text sessions) closes the ws with 1001 when BOTH directions are
+  silent > ADA_SESSION_IDLE_REAP_S (default 900, 0 disables) — client
+  frames stamp client_frame_at, provider events stamp provider_event_at.
+  _idle_reap_blocker guards pending user turns, mid-utterance transcripts,
+  open/active provider turns, in-flight tool calls, and fresh notifies
+  (queued or parked). Teardown then runs the normal drain: pending-notify
+  carry, conversation log_event 'session_reaped'.
+- backend/realtime_provider.py: _notify_queued_at monotonic stamp on
+  both notify enqueue paths + restamp on cross-provider carry, so a fresh
+  notify counts as activity but a stuck queue ages out with the corpse.
+- .env.example documents ADA_SESSION_IDLE_REAP_S.
+- tests/test_session_idle_reaper.py: 16 tests (idle->closed, recent PCM
+  survives, pending-turn survives, text-lane exempt, guards).
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ .env.example                                  |   9 +
+ backend/realtime_provider.py                  |   7 +
+ .../ada/2026-12-25-zombie-session-reaper.yml  | 111 +++++++
+ pwa_server.py                                 | 140 ++++++++-
+ tests/test_session_idle_reaper.py             | 286 ++++++++++++++++++
+ 5 files changed, 552 insertions(+), 1 deletion(-)
+ create mode 100644 docs/ssot/jobs/ada/2026-12-25-zombie-session-reaper.yml
+ create mode 100644 tests/test_session_idle_reaper.py
+
+diff --git a/.env.example b/.env.example
+index dcc8427..ec8bbbc 100644
+--- a/.env.example
++++ b/.env.example
+@@ -69,6 +69,15 @@ ADA_INSTANCE_ID=ada
+ ADA_API_KEY=
+ # Optional named keys for audit logging/revocation: ADA_API_KEYS=tony:...,michael:...
+ # ADA_SESSION_TTL_S=43200
++# Zombie-session reaper (card ada-voice-zombie-session-reaper-kill-ws):
++# a /ws session with NO inbound client frames AND NO provider events for
++# this many seconds is closed (1001) so teardown runs — half-dead
++# sessions used to linger for hours spamming deferred-notify retries.
++# Sessions with pending turns, in-flight tool calls, or a fresh notify
++# are never reaped. Text-only lanes (?mode=text, telegram/line/web
++# channels) are exempt — they hold no billed Live session and relay
++# clients self-close idle sessions. 0 disables.
++# ADA_SESSION_IDLE_REAP_S=900
+ # Secret drop (POST /api/secret-drop — docs/kb/ada-secrets-hygiene.md):
+ # secrets land in ~/.config/secrets/<name> (0600); ADA_SECRETS_DIR overrides
+ # the dir, ADA_HOST_ALIAS marks an extra hostname as local (else ssh
+diff --git a/backend/realtime_provider.py b/backend/realtime_provider.py
+index 4fc4749..1c7cbab 100644
+--- a/backend/realtime_provider.py
++++ b/backend/realtime_provider.py
+@@ -3603,6 +3603,11 @@ class GeminiLiveProvider(RealtimeProvider):
+         # swallow the current turn (2026-09-28: notify mid-task made Ada
+         # "stop responding" — the injected turn was absorbed silently).
+         self._pending_notifications: list[str] = []
++        # Monotonic stamp of the last enqueue — the session idle reaper
++        # (pwa_server._idle_reap_blocker) treats a FRESH queued note as
++        # "notify in flight" but lets a stale stuck queue age out with
++        # the corpse it belongs to.
++        self._notify_queued_at = 0.0
+         self._flush_scheduled = False
+         self._flush_task: asyncio.Task | None = None
+         self.usage_input_tokens = 0
+@@ -5510,6 +5515,7 @@ class GeminiLiveProvider(RealtimeProvider):
+         # even before audio starts (tool-call phase). If no turn is open,
+         # a short timer flushes; otherwise the next turn boundary drains.
+         self._pending_notifications.append(framed)
++        self._notify_queued_at = time.monotonic()
+         if not self._flush_scheduled:
+             self._flush_scheduled = True
+             try:
+@@ -5542,6 +5548,7 @@ class GeminiLiveProvider(RealtimeProvider):
+         reply triggered). Used for cross-channel mirror notes that must
+         never interrupt or be answered."""
+         self._pending_notifications.append(text)
++        self._notify_queued_at = time.monotonic()
+         if not self._flush_scheduled:
+             self._flush_scheduled = True
+             try:
+diff --git a/docs/ssot/jobs/ada/2026-12-25-zombie-session-reaper.yml b/docs/ssot/jobs/ada/2026-12-25-zombie-session-reaper.yml
+new file mode 100644
+index 0000000..b85fa50
+--- /dev/null
++++ b/docs/ssot/jobs/ada/2026-12-25-zombie-session-reaper.yml
+@@ -0,0 +1,111 @@
++# SSOT Job: zombie-session idle reaper for /ws (card ada-voice-zombie-session-reaper-kill-ws-f21998)
++# Dispatch 20261225-193316 on con01. Incident verified 2026-12-25 on
++# ada-ha-ada: sessions e5f114d911 + 47802e7762 stayed 'connected' with
++# zero live audio while the deferred-notify path spammed
++# "send_client_content' on NoneType" every ~15s for hours — only a
++# service restart cleared them.
++
++title: >
++  Idle-session reaper — /ws sessions silent in BOTH directions for
++  ADA_SESSION_IDLE_REAP_S (default 900, 0 disables) are closed 1001 so
++  normal teardown runs; armed/pending states (fresh pending_at, turn
++  open, response active, tools in flight, fresh/parked notify) are
++  never reaped. Text-only lanes exempt.
++
++context: |
++  The observed zombies were Gemini Live voice sessions whose provider
++  was a corpse (_session None / upstream dead) while the ws stayed
++  open: stall_watchdog's upstream_dead() can't see _session=None
++  (returns False — no ws to inspect), is_stalled() needs a recent user
++  turn, and the deferred-notify queue kept retrying send_client_content
++  against the dead provider forever. The reaper keys on the two
++  directions the corpse lacks: inbound client frames and provider
++  events.
++
++  Design decisions worth remembering:
++  - Activity stamps are monotonic and per-direction:
++    speech_state.client_frame_at (ANY inbound ws message — PCM bytes or
++    text control, stamped in browser_to_provider) and
++    speech_state.provider_event_at (ANY provider event, stamped in
++    pump()). The PWA streams PCM continuously while its page is alive,
++    so a client-frame gap means suspended/gone — the reaper therefore
++    only fires on genuinely half-dead sessions, never on a user who is
++    present but silent (she still streams mic frames).
++  - Armed-state guards are recency- or flag-based, NOT queue-presence:
++    a _pending_notifications queue stuck on a corpse must NOT pin the
++    session forever (that IS the zombie). notify_or_defer/
++    queue_context_note now stamp provider._notify_queued_at; the
++    blocker treats a queue younger than the window as "notify in
++    flight" and lets older stuck queues age out with the corpse.
++    _carry_pending_notifications restamps on provider swap.
++  - pump_reconnecting is deliberately NOT a blocker: a session whose
++    provider is dead AND client silent for the full window is strictly
++    more corpse than the observed zombies; killing it costs nothing —
++    the client's own reconnect builds a fresh session on return.
++  - _text_only sessions (?mode=text, telegram/tg/line/web channels)
++    are exempt at the spawn site: they hold no billed Live session,
++    tg/line relays already self-close idle sessions client-side
++    (TELEGRAM_IDLE_SESSION_S=600, LINE_IDLE_SESSION_S=600), and an
++    always-open boards webchat tab would otherwise reconnect+reprime
++    (MDDB session_prime_text) every window forever.
++  - ws.close(code=1001) after a bounded (2s) session_reaped text frame —
++    half-dead ws can stall send_text (the /api/notify lesson); the
++    close must not wait on it. closed.set() then runs the standard
++    finally: task cancel, provider.close(), audio/speaker teardown,
++    conversation persist + session-end marker.
++
++changes:
++  - file: pwa_server.py
++    what: |
++      SESSION_IDLE_REAP_S env (default 900, 0 disables) +
++      _SESSION_REAPER_TICK_S poll cadence; speech_state gains
++      client_frame_at/provider_event_at stamps; _idle_reap_blocker()
++      armed-state guard; _session_idle_reaper() task spawned per
++      non-text session; _carry_pending_notifications restamps
++      _notify_queued_at on swap.
++  - file: backend/realtime_provider.py
++    what: |
++      _notify_queued_at monotonic stamp — init 0.0, set in
++      notify_or_defer (non-urgent queue path) and queue_context_note.
++  - file: tests/test_session_idle_reaper.py
++    what: |
++      16 tests — spec trio (idle->close 1001 + session_reaped event +
++      client frame; recent PCM survives; pending-turn survives) plus
++      stale-pending reap, provider-activity reset, all blocker guards,
++      disabled=0, hung-send bounded close.
++  - file: .env.example
++    what: ADA_SESSION_IDLE_REAP_S documented.
++
++verification: |
++  - python3 -m py_compile clean on all touched files.
++  - scripts/tool-lint.py: clean (68 pre-existing warnings).
++  - pytest tests/test_session_idle_reaper.py: 16 passed.
++  - pytest tests/test_notify_durability.py tests/test_text_lane_routing.py
++    tests/test_dead_turn.py + reaper: 57 passed.
++  - Full suite run on con01 bare venv (httpx/pyyaml/pillow/numpy/
++    websockets only — dep_stubs covers fastapi/genai): in progress at
++    commit time; one unrelated order-dependent flake observed
++    (test_command_lane ProbeTests corpus row — passes in isolation,
++    untouched code path). Deploy gate re-runs the full suite on idc03
++    with the real venv before restart.
++
++deploy: |
++  Deploy per repo AGENTS.md is operator-gated: dispatch-guard blocks
++  deploy-ada.sh and git push for dispatch sessions. Branch
++  dispatch/20261225-193316-problem-half-dead-ws-sessions- is committed
++  locally in the con01 ada-voice checkout for merge-sweep/operator;
++  deploy rides the next ada-voice-prod deploy gate (OPS-3326 pattern)
++  or operator run of scripts/deploy-ada.sh idc03.
++
++lessons:
++  - "upstream_dead() returns False when provider._session is None — a
++    provider that never connected or already dropped its session is
++    invisible to the stall watchdog's zombie path; the idle reaper
++    covers that shape via bidirectional silence instead."
++  - "Blocking the reaper on 'pending_notifications non-empty' would
++    make zombies unkillable — the stuck queue IS the symptom. Recency
++    stamps (_notify_queued_at) distinguish in-flight from corpse."
++  - "con01 has no ada-voice .venv — a minimal venv (httpx pyyaml pillow
++    numpy websockets + pytest pytest-asyncio) plus tests/dep_stubs is
++    enough to run pwa_server-touching tests; heavy deps (torch etc.)
++    aren't needed for collection."
+diff --git a/pwa_server.py b/pwa_server.py
+index f87fb80..9a500d9 100644
+--- a/pwa_server.py
++++ b/pwa_server.py
+@@ -141,6 +141,21 @@ SPEECH_STALL_NOTE = (
+     "again?'. Then stop."
+ )
+ 
++# Zombie-session reaper (card ada-voice-zombie-session-reaper-kill-ws):
++# half-dead /ws sessions — client silent AND provider silent — used to
++# linger for hours (the deferred-notify path retrying against a corpse
++# provider every ~15s) until a service restart. A session is reaped only
++# when BOTH directions have been quiet for ADA_SESSION_IDLE_REAP_S
++# seconds (default 900); 0 disables. The PWA streams PCM whenever its
++# page is alive, so a client-frame gap means suspended/gone — exactly
++# the corpse shape. Text-only lanes are exempt: they hold no billed Live
++# session, relay channels already self-close idle sessions client-side
++# (TELEGRAM_IDLE_SESSION_S=600), and an always-open webchat tab would
++# otherwise reconnect+reprime every window forever.
++SESSION_IDLE_REAP_S = float(os.environ.get("ADA_SESSION_IDLE_REAP_S", "900"))
++# Reaper poll cadence — module constant so tests can shrink it.
++_SESSION_REAPER_TICK_S = 2.0
++
+ # Speaker identification is opt-in via ADA_SPEAKER_ID=true.  When disabled
+ # (or when speechbrain/torch are not installed), the voice path is unchanged.
+ SPEAKER_ID_ENABLED = os.environ.get("ADA_SPEAKER_ID", "true").lower() == "true"
+@@ -1155,6 +1170,10 @@ def _carry_pending_notifications(old: Any, new: Any) -> int:
+         return 0
+     new_pending.extend(pending)
+     pending.clear()
++    # Restamp enqueue time on the replacement — carried notes are still
++    # "notify in flight" for the idle reaper's recency check.
++    if hasattr(new, "_notify_queued_at"):
++        new._notify_queued_at = time.monotonic()
+     if not getattr(new, "_flush_scheduled", False):
+         new._flush_scheduled = True
+         try:
+@@ -1215,6 +1234,106 @@ def _check_client_audio_silence(session_id: str, speech_state: dict) -> None:
+         speech_state["client_silence_logged"] = False
+ 
+ 
++def _idle_reap_blocker(
++    provider: Any,
++    speech_state: dict,
++    sess: dict | None,
++    now_mono: float,
++    now_wall: float,
++    idle_s: float,
++) -> str | None:
++    """Why this session must NOT be idle-reaped, or None when clear.
++
++    The caller has already established BOTH directions silent for >
++    idle_s; this guards the armed/pending states that must survive an
++    idle window (pending user turn, in-flight tool call, fresh notify).
++    Every check is recency- or flag-based: a pending_at older than the
++    window is corpse dressing, not a live turn."""
++    pending_at = speech_state.get("pending_at")
++    if pending_at is not None and now_mono - float(pending_at) < idle_s:
++        return "pending user turn"
++    live_tx = getattr(provider, "_live_input_transcript", "") or ""
++    if live_tx.strip():
++        return "user mid-utterance"
++    if getattr(provider, "_turn_open", False):
++        return "provider turn open"
++    if getattr(provider, "_response_active", False):
++        return "provider response in flight"
++    if getattr(provider, "_tools_in_flight", 0):
++        return "tool call in flight"
++    queued_at = float(getattr(provider, "_notify_queued_at", 0.0) or 0.0)
++    if queued_at and now_mono - queued_at < idle_s:
++        return "notify in flight"
++    for entry in (sess or {}).get("notify_parked") or []:
++        ts = entry.get("ts") if isinstance(entry, dict) else None
++        if ts and now_wall - float(ts) < idle_s:
++            return "parked notify in flight"
++    return None
++
++
++async def _session_idle_reaper(
++    ws: WebSocket,
++    closed: asyncio.Event,
++    provider_ref: list,
++    speech_state: dict,
++    session_id: str,
++    conversation: Any,
++    sess: dict,
++) -> None:
++    """Close half-dead /ws sessions (card ada-voice-zombie-session-
++    reaper-kill-ws-f21998): both directions silent > ADA_SESSION_IDLE_REAP_S
++    with no armed/pending state -> ws.close(1001) so the normal
++    browser_to_provider/provider_to_browser teardown runs.
++
++    'Both directions silent' IS the corpse test — the PWA streams PCM
++    whenever its page is alive, so a client-frame gap means the client
++    is suspended/gone; provider silence covers the other half. A user
++    silently listening produces no frames only when the client itself
++    is dead, which is exactly what this reaps. Runs as a sibling task to
++    stall_watchdog; SPAWNED ONLY for non-text sessions (see
++    SESSION_IDLE_REAP_S comment)."""
++    while not closed.is_set():
++        await asyncio.sleep(_SESSION_REAPER_TICK_S)
++        idle_s = SESSION_IDLE_REAP_S
++        if idle_s <= 0:
++            return
++        now = time.monotonic()
++        # Missing stamps read as infinitely idle — maximally reap-
++        # eligible, still subject to every armed/pending guard below.
++        client_idle = now - float(speech_state.get("client_frame_at") or 0.0)
++        provider_idle = now - float(
++            speech_state.get("provider_event_at") or 0.0)
++        if client_idle <= idle_s or provider_idle <= idle_s:
++            continue
++        provider = provider_ref[0] if provider_ref else None
++        blocker = _idle_reap_blocker(
++            provider, speech_state, sess, now, time.time(), idle_s)
++        if blocker is not None:
++            continue
++        logger.warning(
++            "session=%s idle reaped — no client frames %.0fs, no "
++            "provider events %.0fs (ADA_SESSION_IDLE_REAP_S=%g)",
++            session_id, client_idle, provider_idle, idle_s)
++        conversation.log_event(
++            "session_reaped",
++            idle_s=round(max(client_idle, provider_idle)),
++            client_idle_s=round(client_idle),
++            provider_idle_s=round(provider_idle))
++        with suppress(Exception):
++            # Bounded: a half-dead ws can stall send_text past the
++            # caller's timeout (same lesson as /api/notify's
++            # notify_voice push) — the close must not wait on it.
++            await asyncio.wait_for(
++                ws.send_text(json.dumps({
++                    "type": "session_reaped",
++                    "idle_s": int(max(client_idle, provider_idle)),
++                })), timeout=2)
++        with suppress(Exception):
++            await ws.close(code=1001)
++        closed.set()
++        return
++
++
+ _PROVIDER_CODE_PREFIX = re.compile(r"^\s*\d{3,4}\s+(?:None[.:]?\s+)?")
+ 
+ 
+@@ -1378,7 +1497,12 @@ async def voice_socket(ws: WebSocket) -> None:
+     # Ada with a one-line acknowledgement if speech never got a reply.
+     speech_state: dict[str, float | None] = {
+         "burst_at": None, "pending_at": None, "nudged_until": 0.0,
+-        "pump_alive_at": 0.0, "pump_reconnecting": False
++        "pump_alive_at": 0.0, "pump_reconnecting": False,
++        # Idle-reaper clocks (monotonic): last inbound client frame of
++        # ANY kind (PCM or text control) and last provider event of ANY
++        # kind — see _session_idle_reaper.
++        "client_frame_at": time.monotonic(),
++        "provider_event_at": time.monotonic(),
+     }
+ 
+     # Speaker identification: non-blocking, runs in parallel with the
+@@ -1745,6 +1869,9 @@ async def voice_socket(ws: WebSocket) -> None:
+                     continue
+                 if message["type"] == "websocket.disconnect":
+                     break
++                # Any inbound frame — PCM or text control — is client
++                # activity for the idle reaper.
++                speech_state["client_frame_at"] = time.monotonic()
+                 pcm16 = message.get("bytes")
+                 if pcm16:
+                     speech_state["client_audio_at"] = time.monotonic()
+@@ -1995,6 +2122,9 @@ async def voice_socket(ws: WebSocket) -> None:
+         async def pump() -> None:
+             nonlocal live_turn_text, suppress_target, replayed, suppressing
+             async for event in provider_ref[0].events():
++                # Any provider event — audio, transcript, tool call,
++                # usage — is provider activity for the idle reaper.
++                speech_state["provider_event_at"] = time.monotonic()
+                 if event.type == "audio":
+                     speech_state["pending_at"] = None  # audible reply arrived
+                     if not suppressing:
+@@ -2321,6 +2451,14 @@ async def voice_socket(ws: WebSocket) -> None:
+         asyncio.create_task(provider_to_browser()),
+         asyncio.create_task(stall_watchdog()),
+     }
++    if not _text_only:
++        # Zombie reaper: text-only lanes are exempt — no billed Live
++        # session to leak, relay channels self-close idle sessions
++        # client-side, and always-open webchat tabs would churn
++        # reconnect+reprime every window (see SESSION_IDLE_REAP_S).
++        tasks.add(asyncio.create_task(_session_idle_reaper(
++            ws, closed, provider_ref, speech_state, session_id,
++            conversation, _live_sessions[session_id])))
+     try:
+         await closed.wait()
+     finally:
+diff --git a/tests/test_session_idle_reaper.py b/tests/test_session_idle_reaper.py
+new file mode 100644
+index 0000000..c2ccc94
+--- /dev/null
++++ b/tests/test_session_idle_reaper.py
+@@ -0,0 +1,286 @@
++"""Card ada-voice-zombie-session-reaper-kill-ws-f21998: idle reaper for
++half-dead /ws sessions.
++
++- A session silent in BOTH directions past ADA_SESSION_IDLE_REAP_S is
++  closed cleanly (ws.close 1001) so normal teardown runs, and the
++  conversation gets a 'session_reaped' log_event.
++- A session with recent client frames (PCM or any inbound frame)
++  survives.
++- Sessions with pending user turns / in-flight tool calls / fresh
++  notifies survive — the armed-state guards in _idle_reap_blocker.
++"""
++import asyncio
++import time
++import unittest
++
++import pwa_server
++
++
++class _FakeWs:
++    """Minimal WebSocket stand-in — records close code, sends."""
++
++    def __init__(self, hang_send: bool = False):
++        self.closed_with = None
++        self.close_calls = 0
++        self.sent: list[str] = []
++        self._hang_send = hang_send
++
++    async def send_text(self, data: str) -> None:
++        if self._hang_send:
++            await asyncio.sleep(60)
++        self.sent.append(data)
++
++    async def close(self, code: int = 1000, reason: str | None = None) -> None:
++        self.close_calls += 1
++        self.closed_with = code
++
++
++class _FakeProvider:
++    """Provider stand-in carrying only the flags the reaper reads."""
++
++    session_id = "fake0000000"
++
++    def __init__(self):
++        self._live_input_transcript = ""
++        self._turn_open = False
++        self._response_active = False
++        self._tools_in_flight = 0
++        self._notify_queued_at = 0.0
++
++
++class _FakeConversation:
++    def __init__(self):
++        self.events: list[tuple[str, dict]] = []
++
++    def log_event(self, kind: str, **fields) -> None:
++        self.events.append((kind, fields))
++
++
++def _speech_state(client_idle_s: float, provider_idle_s: float,
++                  **over) -> dict:
++    now = time.monotonic()
++    state = {
++        "burst_at": None,
++        "pending_at": None,
++        "nudged_until": 0.0,
++        "pump_alive_at": now,
++        "pump_reconnecting": False,
++        "client_frame_at": now - client_idle_s,
++        "provider_event_at": now - provider_idle_s,
++    }
++    state.update(over)
++    return state
++
++
++class _ReaperCase(unittest.IsolatedAsyncioTestCase):
++    """Base: shrink the reaper tick and restore module knobs after."""
++
++    def setUp(self):
++        self._reap_s = pwa_server.SESSION_IDLE_REAP_S
++        self._tick = pwa_server._SESSION_REAPER_TICK_S
++        pwa_server._SESSION_REAPER_TICK_S = 0.05
++
++    def tearDown(self):
++        pwa_server.SESSION_IDLE_REAP_S = self._reap_s
++        pwa_server._SESSION_REAPER_TICK_S = self._tick
++
++    def _set_reap_s(self, seconds: float) -> None:
++        pwa_server.SESSION_IDLE_REAP_S = seconds
++
++    async def _drive(self, ws, provider, speech_state, sess=None,
++                     run_s: float = 0.5):
++        """Start the reaper, let it run run_s seconds, return
++        (closed, task, conv). Task is left running — caller cancels."""
++        closed = asyncio.Event()
++        conv = _FakeConversation()
++        task = asyncio.create_task(pwa_server._session_idle_reaper(
++            ws, closed, [provider], speech_state, "sess0000001",
++            conv, sess if sess is not None else {}))
++        await asyncio.sleep(run_s)
++        return closed, task, conv
++
++    async def _stop(self, task) -> None:
++        # Reaper exits on its own after a reap — only cancel survivors.
++        # Awaiting a done task still surfaces a real exception.
++        if not task.done():
++            task.cancel()
++        try:
++            await task
++        except asyncio.CancelledError:
++            pass
++
++
++class IdleReaperTests(_ReaperCase):
++    """Spec cases: idle->closed, recent PCM survives, pending survives."""
++
++    async def test_idle_past_threshold_gets_closed_1001(self):
++        self._set_reap_s(900)
++        ws = _FakeWs()
++        provider = _FakeProvider()
++        state = _speech_state(client_idle_s=1000, provider_idle_s=1000)
++        closed, task, conv = await self._drive(ws, provider, state)
++        try:
++            self.assertTrue(closed.is_set())
++        finally:
++            await self._stop(task)
++        self.assertEqual(ws.close_calls, 1)
++        self.assertEqual(ws.closed_with, 1001)
++        self.assertTrue(any(k == "session_reaped" for k, _ in conv.events))
++        # The client got a heads-up frame before the close.
++        self.assertTrue(any('"session_reaped"' in s for s in ws.sent))
++
++    async def test_recent_client_frames_survive(self):
++        """PCM still streaming — client direction alive, no reap even
++        though the provider has been quiet past the threshold."""
++        self._set_reap_s(900)
++        ws = _FakeWs()
++        provider = _FakeProvider()
++        state = _speech_state(client_idle_s=5, provider_idle_s=5000)
++        closed, task, conv = await self._drive(
++            ws, provider, state, run_s=0.4)
++        try:
++            self.assertFalse(closed.is_set())
++            self.assertEqual(ws.close_calls, 0)
++        finally:
++            await self._stop(task)
++
++    async def test_pending_user_turn_survives(self):
++        """Both directions silent past threshold BUT a user turn is
++        pending (fresh pending_at) — must not reap."""
++        self._set_reap_s(900)
++        ws = _FakeWs()
++        provider = _FakeProvider()
++        state = _speech_state(
++            client_idle_s=1000, provider_idle_s=1000,
++            pending_at=time.monotonic() - 60)
++        closed, task, conv = await self._drive(
++            ws, provider, state, run_s=0.4)
++        try:
++            self.assertFalse(closed.is_set())
++            self.assertEqual(ws.close_calls, 0)
++        finally:
++            await self._stop(task)
++
++    async def test_stale_pending_at_does_not_block_reap(self):
++        """pending_at older than the window is corpse dressing — the
++        zombie shape this card exists to kill."""
++        self._set_reap_s(900)
++        ws = _FakeWs()
++        provider = _FakeProvider()
++        state = _speech_state(
++            client_idle_s=1000, provider_idle_s=1000,
++            pending_at=time.monotonic() - 5000)
++        closed, task, conv = await self._drive(ws, provider, state)
++        try:
++            self.assertTrue(closed.is_set())
++        finally:
++            await self._stop(task)
++        self.assertEqual(ws.closed_with, 1001)
++
++    async def test_provider_event_resets_idle_clock(self):
++        """Provider activity mid-window keeps the session alive — the
++        reaper only fires when BOTH directions stay quiet."""
++        self._set_reap_s(900)
++        ws = _FakeWs()
++        provider = _FakeProvider()
++        state = _speech_state(client_idle_s=1000, provider_idle_s=5)
++        closed, task, conv = await self._drive(
++            ws, provider, state, run_s=0.4)
++        try:
++            self.assertFalse(closed.is_set())
++            self.assertEqual(ws.close_calls, 0)
++        finally:
++            await self._stop(task)
++
++
++class ReapGuardTests(unittest.TestCase):
++    """_idle_reap_blocker unit coverage — the must-NOT-reap list."""
++
++    def _blocker(self, provider=None, state=None, sess=None,
++                 idle_s=900.0):
++        now_m = time.monotonic()
++        return pwa_server._idle_reap_blocker(
++            provider if provider is not None else _FakeProvider(),
++            state if state is not None else _speech_state(0, 0),
++            sess, now_m, time.time(), idle_s)
++
++    def test_clear_session_has_no_blocker(self):
++        self.assertIsNone(self._blocker())
++
++    def test_provider_turn_open_blocks(self):
++        p = _FakeProvider()
++        p._turn_open = True
++        self.assertIsNotNone(self._blocker(provider=p))
++
++    def test_response_active_blocks(self):
++        p = _FakeProvider()
++        p._response_active = True
++        self.assertIsNotNone(self._blocker(provider=p))
++
++    def test_tools_in_flight_blocks(self):
++        p = _FakeProvider()
++        p._tools_in_flight = 2
++        self.assertIsNotNone(self._blocker(provider=p))
++
++    def test_fresh_notify_queue_blocks(self):
++        p = _FakeProvider()
++        p._notify_queued_at = time.monotonic() - 30
++        self.assertIsNotNone(self._blocker(provider=p))
++
++    def test_stale_notify_queue_does_not_block(self):
++        """A notify stuck on a corpse for longer than the window is part
++        of the corpse — it must not pin the session forever (the exact
++        zombie shape: deferred-notify retries for hours)."""
++        p = _FakeProvider()
++        p._notify_queued_at = time.monotonic() - 5000
++        p._pending_notifications = ["stuck note"]
++        self.assertIsNone(self._blocker(provider=p))
++
++    def test_fresh_parked_notify_blocks(self):
++        sess = {"notify_parked": [{"text": "x", "urgent": True,
++                                   "ts": time.time() - 30}]}
++        self.assertIsNotNone(self._blocker(sess=sess))
++
++    def test_stale_parked_notify_does_not_block(self):
++        sess = {"notify_parked": [{"text": "x", "urgent": True,
++                                   "ts": time.time() - 5000}]}
++        self.assertIsNone(self._blocker(sess=sess))
++
++    def test_live_input_transcript_blocks(self):
++        p = _FakeProvider()
++        p._live_input_transcript = "user still talking"
++        self.assertIsNotNone(self._blocker(provider=p))
++
++
++class ReaperEdgeTests(_ReaperCase):
++    async def test_disabled_never_reaps(self):
++        self._set_reap_s(0)
++        ws = _FakeWs()
++        provider = _FakeProvider()
++        state = _speech_state(client_idle_s=99999, provider_idle_s=99999)
++        closed, task, conv = await self._drive(
++            ws, provider, state, run_s=0.3)
++        try:
++            self.assertFalse(closed.is_set())
++            self.assertEqual(ws.close_calls, 0)
++        finally:
++            await self._stop(task)
++
++    async def test_hung_send_text_does_not_block_close(self):
++        """Half-dead ws: the session_reaped frame send can stall — the
++        reap must still close (bounded send, same lesson as api_notify)."""
++        self._set_reap_s(900)
++        ws = _FakeWs(hang_send=True)
++        provider = _FakeProvider()
++        state = _speech_state(client_idle_s=1000, provider_idle_s=1000)
++        closed, task, conv = await self._drive(
++            ws, provider, state, run_s=4.0)
++        try:
++            self.assertTrue(closed.is_set())
++        finally:
++            await self._stop(task)
++        self.assertEqual(ws.closed_with, 1001)
++
++
++if __name__ == "__main__":
++    unittest.main()
+-- 
+2.43.0
+
