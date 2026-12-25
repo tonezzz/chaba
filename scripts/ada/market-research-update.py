@@ -34,6 +34,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import importlib.util
 import json
 import os
@@ -90,6 +91,30 @@ SENDER_RULES = [
      r'https?://[^\s"\'<>]+\.pdf'),
 ]
 SENDER_SLUGS = [s for s, _ in SENDER_RULES]
+
+# Website sources — reports published on the web rather than by mail.
+# KAsset's Investment Weekly email stream died Aug-2024 but the report
+# still publishes every Monday at a predictable .aspx URL embedding a
+# SiteCollectionImages JPG. Each entry is config-only; {yyyymmdd} and
+# {iso} are strftime/iso date placeholders. `img_path_re` extracts
+# candidate image paths from the page HTML, `img_name_re` picks the
+# report image out of promos/banners.
+WEB_SOURCES = [
+    {
+        "name": "kasset-weekly",
+        "weekday": 0,                    # Monday
+        "lookback_days": 21,
+        "page_fmt": ("https://www.kasikornasset.com/th/market-update/"
+                     "Pages/Investment-Weekly-{yyyymmdd}.aspx"),
+        "img_path_re": r'"(/?SiteCollectionImages/[^"]+?\.(?:jpg|jpeg))"',
+        "img_name_re": r"Weekly|Investment",
+        "store_key_fmt": "kasset-weekly-{iso}",
+        "sender": "kasikornasset.com",
+        "title_fmt": "KAsset Investment Weekly {iso}",
+    },
+]
+WEB_MAX_ISSUES = int(os.environ.get("RESEARCH_WEB_MAX", "5"))
+GEMINI_ENV = HOME / ".config/secrets/gemini-api-key.env"
 
 BROWSER_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
@@ -352,6 +377,146 @@ def parse_report(text, source_url, mail_date):
     return issue
 
 
+# ---------- website sources ----------
+
+_VLM_PROMPT = """This is a Thai mutual-fund weekly market report image.
+Extract ALL text content: market overview, SET index view, sector
+views, fund/product highlights, and any specific calls or numbers.
+Output in English, structured markdown, concise but complete.
+Preserve dates and index levels exactly."""
+
+
+def _load_env_file(path):
+    env = {}
+    try:
+        for line in open(path):
+            if "=" in line and not line.startswith("#"):
+                k, v = line.strip().split("=", 1)
+                env[k] = v.strip().strip('"')
+    except OSError:
+        pass
+    return env
+
+
+def _vlm_image_text(img_path):
+    """Gemini vision extraction of a report image -> markdown or None.
+    Needs GEMINI_ENV; returns None quietly when unconfigured so web
+    sources degrade to a warning instead of killing the mail path."""
+    env = _load_env_file(GEMINI_ENV)
+    if not env.get("GEMINI_API_KEY") or not env.get("GEMINI_BASE_URL"):
+        print("warn: web sources need GEMINI_API_KEY/GEMINI_BASE_URL "
+              f"in {GEMINI_ENV}", file=sys.stderr)
+        return None
+    model = env.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+    b64 = base64.b64encode(Path(img_path).read_bytes()).decode()
+    url = env["GEMINI_BASE_URL"].rstrip("/") + "/v1/chat/completions"
+    body = json.dumps({
+        "model": model,
+        "messages": [{"role": "user", "content": [
+            {"type": "text", "text": _VLM_PROMPT},
+            {"type": "image_url",
+             "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}],
+        "temperature": 0.1, "max_tokens": 4000}).encode()
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, data=body, headers={
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + env["GEMINI_API_KEY"]})
+            d = json.loads(urllib.request.urlopen(
+                req, timeout=300).read())
+            return d["choices"][0]["message"]["content"]
+        except Exception as e:
+            if attempt == 2:
+                print(f"warn: vlm extract: {e}", file=sys.stderr)
+                return None
+            time.sleep(5 * (attempt + 1))
+
+
+def _http_get(url, timeout=45, binary=False):
+    req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def web_candidates(state):
+    """Unseen report pages for each WEB_SOURCES entry, newest first.
+
+    state["web_seen"][key] is "ok" (issue queued), "none" (page/image
+    permanently absent — holiday week, report pulled) or a fail count.
+    """
+    seen = state.setdefault("web_seen", {})
+    today = datetime.now(ICT).date()
+    out = []
+    for src in WEB_SOURCES:
+        for i in range(src["lookback_days"]):
+            d = today - timedelta(days=i)
+            if d.weekday() != src["weekday"]:
+                continue
+            key = f"{src['name']}-{d.isoformat()}"
+            mark = seen.get(key)
+            if mark in ("ok", "none"):
+                continue
+            if isinstance(mark, int) and mark >= MAX_FAILS:
+                continue
+            page = src["page_fmt"].format(
+                yyyymmdd=d.strftime("%Y%m%d"), iso=d.isoformat())
+            out.append((key, src, d, page))
+    return out
+
+
+def web_issue(src, d, page):
+    """-> (issue, mark). mark: "ok" issue built, "none" no report on
+    page, int = transient fail count."""
+    try:
+        html = _http_get(page).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None, "none"
+        return None, 1
+    except Exception as e:
+        print(f"  ! web page {page}: {e}", file=sys.stderr)
+        return None, 1
+    name_re = re.compile(src["img_name_re"], re.I)
+    cands = [u for u in re.findall(src["img_path_re"], html)
+             if name_re.search(u)]
+    if not cands:
+        return None, "none"
+    img_url = urllib.parse.urljoin(
+        page, cands[-1] if cands[-1].startswith("/")
+        else "/" + cands[-1].lstrip("/"))
+    try:
+        data = _http_get(img_url, timeout=60)
+    except Exception as e:
+        print(f"  ! web image {img_url}: {e}", file=sys.stderr)
+        return None, 1
+    if len(data) < 50_000 or not data[:3] == b"\xff\xd8\xff":
+        print(f"  ! web image {img_url}: bad payload "
+              f"({len(data)}B)", file=sys.stderr)
+        return None, 1
+    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as f:
+        f.write(data)
+        img_path = f.name
+    try:
+        text = _vlm_image_text(img_path)
+    finally:
+        try:
+            os.unlink(img_path)
+        except OSError:
+            pass
+    if not text:
+        return None, 1
+    iso = d.isoformat()
+    raw = (f"# {src['title_fmt'].format(iso=iso, yyyymmdd=d.strftime('%Y%m%d'))}"
+           f"\n\nSource: {page} | {img_url}\n\n{text}")
+    return {"source_url": page,
+            "store_key": src["store_key_fmt"].format(
+                iso=iso, yyyymmdd=d.strftime("%Y%m%d")),
+            "report_date": iso,
+            "set_level": None, "set_change": None, "set_pct": None,
+            "bias": None, "support": [], "resistance": [], "picks": [],
+            "raw_md": raw}, "ok"
+
+
 # ---------- state ----------
 
 def load_state():
@@ -429,6 +594,8 @@ def render_block(issue, lang="en"):
 
 
 def issue_markdown(issue):
+    if issue.get("raw_md"):
+        return issue["raw_md"]
     return (f"# Broker research — {issue.get('report_date') or 'unknown'}\n\n"
             + render_block(issue, "en") + "\n")
 
@@ -438,7 +605,8 @@ def store_issue(issue, sender, subject, now):
     # Strategy and a same-day Daily Research share date+sender
     stem = Path(urllib.parse.urlparse(
         issue.get("source_url") or "").path).stem or sender.split("@")[0][:20]
-    key = f"{issue.get('report_date') or 'undated'}-{stem}"
+    key = issue.get("store_key") or (
+        f"{issue.get('report_date') or 'undated'}-{stem}")
     meta = {k: [str(v)] for k, v in {
         "kind": "report", "domain": "finance", "report_role": "leaf",
         "attribute": "report", "lang": "en",
@@ -608,6 +776,29 @@ def main():
             state.setdefault("failed", {})[mid] = \
                 state.get("failed", {}).get(mid, 0) + 1
 
+    # Website sources (KAsset weekly etc.) — runs even when no new
+    # research mail arrived; independent seen-state so a mail outage
+    # doesn't stall web ingest and vice versa.
+    wdone = 0
+    for key, src, d, page in web_candidates(state):
+        if wdone >= WEB_MAX_ISSUES:
+            break
+        issue, mark = web_issue(src, d, page)
+        if mark == "ok" and issue:
+            state["web_seen"][key] = "ok"
+            issues.append((issue, src["sender"], None,
+                           src["title_fmt"].format(
+                               iso=d.isoformat(),
+                               yyyymmdd=d.strftime("%Y%m%d"))))
+            wdone += 1
+            print(f"  + web {src['name']} {d} -> {page}")
+        elif mark == "none":
+            state["web_seen"][key] = "none"
+            print(f"  - web {src['name']} {d}: no report")
+        else:
+            state["web_seen"][key] = int(state["web_seen"].get(key) or 0) + 1
+            print(f"  ! web {src['name']} {d}: fetch/extract failed")
+
     # Parsed issues queue into state["pending"] BEFORE any publish
     # attempt, and processed mail is marked seen up front — an MDDB
     # outage must not cause daily PDF re-fetches of the same mail.
@@ -680,7 +871,7 @@ def main():
 
     state["last_run"] = now.isoformat(timespec="seconds")
     # bound state growth
-    for k in ("seen", "failed"):
+    for k in ("seen", "failed", "web_seen"):
         d = state.get(k) or {}
         if len(d) > 500:
             state[k] = dict(list(d.items())[-500:])
