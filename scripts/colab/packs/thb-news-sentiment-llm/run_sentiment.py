@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -69,10 +70,17 @@ def parse_scores(text: str, want: int):
         s, e = t.find("["), t.rfind("]")
         if s < 0 or e < s:
             return None
+        inner = t[s:e + 1]
+        # Qwen emits "+1" — invalid strict JSON (no leading plus). Strip
+        # it, then fall back to bare int extraction for any other drift.
+        inner = re.sub(r"\+(\d)", r"\1", inner)
         try:
-            arr = json.loads(t[s:e + 1])
+            arr = json.loads(inner)
         except json.JSONDecodeError:
-            return None
+            nums = re.findall(r"[+-]?\d+", inner)
+            if not nums:
+                return None
+            arr = [int(n) for n in nums]
     if not isinstance(arr, list):
         return None
     out = []
