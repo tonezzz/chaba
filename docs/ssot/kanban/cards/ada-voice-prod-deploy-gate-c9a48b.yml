@@ -1,6 +1,6 @@
 id: ada-voice-prod-deploy-gate-c9a48b
 title: ada-voice prod deploy gate — notify-durability remainder (preflight carrier)
-column: doing
+column: review
 updated: 2026-12-25 14:33
 priority: medium
 tags:
@@ -40,7 +40,7 @@ spec: 'VERIFICATION-ONLY dispatch — this card exists to carry the deploy: {tar
 action:
   type: dispatch
   repo: ada-voice
-  status: running
+  status: done
   queued_at: 1798172528
   lane: free_lane
   lane_source: jevos
@@ -51,6 +51,10 @@ action:
   sweep:
     stale_running: 2026-12-25 14:32
     merge_err: 2026-12-25 14:33
+  result: 'exit=0 al/share/devin-dispatch/tasks/20261225-142007-verification-only-dispatch-thi/transcript.json |
+    devin-task-20261225-142007-verification-only-dispatch-thi.service: Consumed 49.945s CPU time over 1min 11.377s
+    wall clock time, 1.3G memory peak.'
+  verified: true
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for origin/main -> idc03 prod. Content: notify-durability L1-L4 acfcf6a + prime
@@ -264,10 +268,20 @@ comms:
   text: 'merge-sweep: landing devin-task-20261225-142007-verification-only-dispatch-thi failed: push: fatal: could
     not read Username for ''https://github.com'': No such device or address — 1 commit(s) not in origin/main: work
     stranded, not merged'
+- at: 2026-12-25 14:33
+  from: tony-omen
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261225-142007-verification-only-dispatch-thi/transcript.json
+    | devin-task-2026122'
+- at: 2026-12-25 14:33
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-25 14:33
+  from: chaba
+  text: pushed dispatch/20261225-142007-verification-only-dispatch-thi to origin
 ref: OPS-3326
 spec_verified: '2026-12-25'
 ansible: 'na: verification-only dispatch — deploy execution is owned by deploy-preflight after Tony approves; no
   ansible surface'
 claim:
   since: 2026-12-25 14:18
-  session: 20261225-142007-verification-only-dispatch-thi
+review_kind: verify
