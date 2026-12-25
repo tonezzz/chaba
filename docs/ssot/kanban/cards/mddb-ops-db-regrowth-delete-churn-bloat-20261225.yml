@@ -1,0 +1,80 @@
+id: mddb-ops-db-regrowth-delete-churn-bloat-20261225
+title: mddb-ops DB regrows ~20-30G/day under delete churn — weekly compact can't keep up (+52G/wk fleet warn)
+column: backlog
+updated: 2026-12-25 07:36
+brief: 'Post-compaction regrowth measured: 8.6G->38G in ~46h (pre-fix), 8.6G->28.6G in ~46h (post-fix, needed 2nd
+  manual compact 12-24 18:41), now 12G and climbing again within hours. Delete-batch churn + metaIndexCount ~4.6M
+  on host-logs scatters bbolt freelist pages; file never shrinks between compactions. Fleet growth warn: ops +52G/wk.
+  Root-cause options: fork fix (delete path/meta-index), higher compact cadence, shorter host-logs retention, or
+  collection rotation.'
+priority: high
+tags:
+- mddb
+- retention
+- idc03
+- bbolt
+spec: 'Measured 2026-12-22..25 on idc03 mddb-ops :11026. Compact 1 (manual, approved on ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222):
+  39.78G->8.58G at 20:35 12-22. Regrew to ~38G-equivalent bloat by 12-24 18:41 when compact 2 ran (28.59G->6.53G,
+  docs 702k->702k preserved). By 12-25 07:35 file is 12G and growing ~0.5-1G/h under continued paced deletes + ~88k/day
+  ingest. bbolt never returns freed pages to OS — every delete-batch tx (500 docs + 1s pacing) and every meta-index
+  update churns freelist; metaIndexCount was 4.62M on host-logs alone. Delete speed is now fine post-compact (~40
+  docs/s vs 0.5/s) so the backlog WILL drain — the problem is the file keeps re-bloating faster than the Sun 06:30
+  compact cadence can reclaim. Disk on idc03 / is 290G; at +52G/wk the ops bank alone eats the headroom the compact
+  lane needs (gate: avail > 1.2x est-live + 10GiB). OPTIONS: (a) fork fix — reduce meta-index writes on delete path
+  or add freelist reuse/compaction-on-delete in mddbd (mddb-fork repo, slowest but root cause); (b) raise ops compact
+  cadence (daily? size-triggered at e.g. >15G) — cheap, more downtime windows; (c) shorten host-logs retention 3d->1d
+  or reduce shipper verbosity — cuts both live set and churn; (d) rotate host-logs collection (drop+recreate weekly)
+  — instant reclaim, loses <retention window of logs. Recommend (b) as immediate pressure relief + (a) as the durable
+  fix; (c) worth quantifying since host-logs is ~95% of ops-bank bytes.'
+ref: MEM-3288
+comms:
+- at: 2026-12-25 07:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222'' (review/done
+    shares bloat, collapse, drain, hostlog, retention)'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a''
+    (review/done shares collapse, hostlog)'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares alone, growth,
+    measured)'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares cadence,
+    cheap, recommend)'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares cadence,
+    measured, raise)'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares problem, reuse)'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares freed, retention)'
+- at: 2026-12-25 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares alone, fork)'
+awaiting_action: true
