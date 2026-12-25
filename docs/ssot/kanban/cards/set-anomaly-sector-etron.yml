@@ -1,8 +1,8 @@
 id: set-anomaly-sector-etron
 title: 'SET anomaly 2026-12-25: sector-momfit-cluster — 4 momentum-fit (mom6>0) gainer-entries (3 distinct symbols)
   in sector ETRON across 2 runs'
-column: doing
-updated: 2026-12-26 04:44
+column: review
+updated: 2026-12-26 04:53
 brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
   noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
 priority: low
@@ -58,11 +58,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798205604
   runner: tony-dell
   attempts: 1
   task_id: 25691226-044253-recurring-set-anomaly-detected
+  result: 'exit=0 m/github/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691226-044253-recurring-set-anomaly-detected.service:
+    Consumed 32.425s CPU time over 1min 26.364s wall clock time, 1.1G memory peak, 77.4M memory swap peak.'
+  verified: false
 ref: OPS-3386
 comms:
 - at: 2026-12-25 20:33
@@ -331,6 +334,21 @@ comms:
     Verdict: already adjudicated — ETRON is the strongest sector cut yet (repeat-up sec fwd21 +5.86% n=41, positive
     in both regimes) but it is sector momentum = sector-mom12-ls book, regime FLAT so gated sims hold zero. No registry
     change; close.'
+- at: 2026-12-26 04:53
+  from: tony-dell
+  text: 'finished (ok): exit=0 m/github/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691226-044253-recurring-set-a'
+- at: 2026-12-26 04:53
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-26 04:53
+  from: chaba
+  text: pushed dispatch/25691226-044253-recurring-set-anomaly-detected to origin
+- at: 2026-12-26 04:53
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-26 04:53
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-26 04:42
-  session: 25691226-044253-recurring-set-anomaly-detected
+review_kind: verify
