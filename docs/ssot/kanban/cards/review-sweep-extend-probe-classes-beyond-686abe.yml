@@ -1,0 +1,81 @@
+id: review-sweep-extend-probe-classes-beyond-686abe
+title: 'review-sweep: extend probe classes beyond disk-auto (timer-alert, job-health, backup, runner-auto)'
+column: backlog
+updated: 2026-12-25 20:01
+priority: high
+tags:
+- kanban
+- board-hygiene
+- automation
+spec: 'review-sweep.py (scripts/ops/) currently auto-closes only disk-auto-* cards via df probe. Extend the same
+  probe->close-with-evidence pattern to the mechanical review-card classes that dominate the column:
+
+
+  - timer-alert-<host>-<unit>: probe systemctl on host — close if timer active + last result success; annotate if
+  still failing.
+
+  - job-auto-health-<host>: probe journald/job-runs for the listed jobs — close when all recovered, else update
+  still-failing summary.
+
+  - backup-auto-freshness: probe /backup-heartbeat — close when all repos green.
+
+  - runner-auto-<host>: re-run the dispatch bootstrap checks — close when passing.
+
+
+  Close means do=close with a [verify] evidence comm naming the probe and values. Cards without a clear probe stay
+  skipped (counted). DO NOT touch spec-gap/dispatch cards — those belong to merge-sweep/verify-closeout.
+
+
+  DONE: next review-sweep run closes or annotates every mechanical review card; review column shrinks to cards genuinely
+  needing human judgment; count-by-class comm posted to this card.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798203717
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-25 20:01
+  from: chaba
+  text: classified as free_lane (kw:probe* conf 1.00)
+- at: 2026-12-25 20:01
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-25 20:01
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 20:01
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares count, freshness, human,
+    judgment, mechanical, needing)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares mechanical, skipped)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-profile-closeout-lifecycle-mismatch'' (backlog/idle shares
+    closeout, success)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''backup-auto-freshness'' (review/done shares backup, freshness,
+    green, heartbeat, success)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares backup, counted,
+    freshness, still)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares else, human, stay)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares currently,
+    touch)'
+ref: KNB-3374
