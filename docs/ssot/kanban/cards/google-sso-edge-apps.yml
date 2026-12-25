@@ -1,7 +1,7 @@
 id: google-sso-edge-apps
 title: Google SSO edge apps — kanban + map3d + all gated CF apps
 column: backlog
-updated: 2026-12-24 20:24
+updated: 2026-12-25 10:00
 brief: 'Tony 2026-12-24 selected: add Google sign-in alongside existing CF Access OTP for all gated apps; create
   dedicated public app surfaces kanban.surf-thailand.com first and map3d.surf-thailand.com second.'
 priority: high
@@ -118,5 +118,14 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/cloudflare-dns-converge.yml limit=idc03 apply=True check=False rc=0 dur=8s
     git=2afc308a270 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-25 10:00
+  from: devin
+  text: 'Rollout evidence 2026-12-25 (Devin):
+
+
+    Cloudflare control plane verified with the working tony-dell CF token: IdPs are One-time PIN dbb98294-37ae-4c64-9d17-f7ad661b2643
+    + Google 42f0a509-7f36-4a11-9037-8061f0dd57c2. Access apps exist: kanban 6ee98e91-18cd-4af0-9974-9de32d78128c
+    aud 3e74b40c9da3c0fd12a3dc5b1a6f9c5c354acad71a73afe0ddb8c51a83ddd558; map3d 21f1ec69-9495-4cc2-9ccd-3272aa40f6f5
+    aud bdd2123f7de4314aaa18a0f39154f0eb647966664911dee7e9a445d71ab0941c. Both have allow-tony + allow-tony-gmail'
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/caddy-converge.yml
