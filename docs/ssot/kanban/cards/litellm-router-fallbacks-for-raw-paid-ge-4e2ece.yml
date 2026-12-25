@@ -1,7 +1,7 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
-column: backlog
-updated: 2026-12-25 14:46
+column: doing
+updated: 2026-12-25 14:52
 priority: medium
 tags:
 - ops
@@ -29,13 +29,13 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798181539
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 evin-task-20261225-135112-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261225-135112-evidence-2026-12-23-card-gemin.service: Consumed 3.862s CPU time over 4.265s wall
     clock time, 207.1M memory peak.'
@@ -46,11 +46,8 @@ action:
   result: 'exit=1 evin-task-20261225-135112-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261225-135112-evidence-2026-12-23-card-gemin.service: Consumed 3.862s CPU time over 4.265s wall
     clock time, 207.1M memory peak.'
+  runner: tony-omen
 comms:
-- at: 2026-12-23 11:30
-  from: chaba
-  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
-    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
 - at: 2026-12-23 11:55
   from: tony-omen
   text: claimed
@@ -825,8 +822,11 @@ comms:
 - at: 2026-12-25 14:46
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-25 14:52
+  from: tony-omen
+  text: claimed
 ref: OPS-3134
 claim:
-  since: 2026-12-25 13:49
+  since: 2026-12-25 14:52
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/litellm-idc02-migration.yml
