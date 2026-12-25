@@ -1,7 +1,7 @@
 id: gev-upstream-update-procedure
 title: GEV upstream update — codify catalog procedure and run current sync
 column: doing
-updated: 2026-12-25 18:14
+updated: 2026-12-25 18:46
 brief: 'Tony asked: do we have an update procedure for GEV in catalog? create/improve and run it. No ssot.procedures.yml
   entry exists; prior archived card gev-upstream-sync documents the last manual upstream merge/deploy. Current fork
   on tony-dell is 8710 commits behind upstream/main and carries 12 local commits; upstream now requires node >=24.14<25
@@ -87,6 +87,33 @@ comms:
     upstream ahead 8710 commits, fork carries 12 local commits. upstream package.json v0.4.0 requires node >=24.14<25;
     tony-dell has ~/.local/node24/bin/node v24.14.0/npm 11.9.0. Work will use isolated branch/worktree and non-spend
     verification first.'
+- at: 2026-12-25 18:46
+  from: devin
+  text: 'Procedure/catalog work completed locally 2026-12-25 in chaba worktree /home/tony/CascadeProjects/wt-gev-update-procedure,
+    branch devin/gev-update-procedure-20261225, commit 2197eec1edd. Added docs/kb/gev-upstream-update.md, ssot.procedures.yml
+    entry gev-upstream-update, and registered program gev as epic_exempt. Low-profile rule codified: upstream is
+    read-only fetch only; never push/contact upstream originator. Verification: targeted YAML parse ok; full node
+    scripts/ssot-validate-all.mjs 11356/1'
+- at: 2026-12-25 18:46
+  from: devin
+  text: 'raised request procedure-catalog-commit-2197eec1edd-is-4b18ad: Procedure/catalog commit 2197eec1edd is
+    ready locally but not pushed. What next?'
 spec_verified: '2026-12-25'
 ansible: 'na: source merge/build plus documented static web publication; no repeatable fleet configuration playbook
   applies'
+requests:
+- id: procedure-catalog-commit-2197eec1edd-is-4b18ad
+  ask: Procedure/catalog commit 2197eec1edd is ready locally but not pushed. What next?
+  status: open
+  at: 2026-12-25 18:46
+  from: devin
+  options:
+  - id: push-procedure
+    label: Push/open PR for the procedure docs only
+    action: none
+  - id: push-and-run
+    label: Push procedure docs, then start the isolated upstream update run
+    action: none
+  - id: hold-local
+    label: Hold locally for now; no push and no update run
+    action: none
