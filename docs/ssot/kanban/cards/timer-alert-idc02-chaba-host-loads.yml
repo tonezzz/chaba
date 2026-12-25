@@ -1,0 +1,20 @@
+id: timer-alert-idc02-chaba-host-loads
+title: Timer chaba-host-loads on idc02 unarmed — no next elapse
+column: backlog
+updated: 2026-12-26 03:29
+priority: high
+auto_done_when:
+- job_green:chaba-host-loads@idc02
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`chaba-host-loads.timer` on `idc02` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-26 03:13. Fix: `systemctl --user restart chaba-host-loads.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc02`.'
+ref: SYS-3413
+comms:
+- at: 2026-12-26 03:29
+  from: devin
+  text: card captured via board-api
