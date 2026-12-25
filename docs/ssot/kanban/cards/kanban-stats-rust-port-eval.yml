@@ -1,0 +1,53 @@
+id: kanban-stats-rust-port-eval
+title: kanban-stats Rust port — evaluated, NOT justified (fast-path fix shipped instead)
+column: done
+updated: 2026-12-25 19:05
+brief: 'Evaluated per rust-report-ledger-pilot follow-on list. Finding: the 13.8s figure predated cards-dump (KNB-3146).
+  Real bottleneck was card_json._binary() missing the committed dist/ path — every consumer silently paid ~19s PyYAML.
+  Fix 2ddd3630676 adds dist/ to the lookup: kanban-stats --check 22.2s -> ~6s on idc03-class hardware (measured
+  5.96s on macbook). Residual ~6s = ~4s json.loads of the cards-dump JSON + ~2s compute, every 15min on one host
+  = 0.7% of one core — below the OPS-3139 hotspot threshold. Port would also need to reimplement yaml.safe_dump/meta/timeline/web-md
+  outputs or ship a '
+priority: low
+spec_verified: '2026-12-25'
+tags:
+- rust
+spec: 'Verification: card_json.load_cards 19.0s->3.9s (1329 cards); kanban-stats --check 5.96s wall. cards-dump
+  dist/ binaries are committed prebuilt (sync-runner-tools installs to ~/.local/bin). If a future profile shows
+  the JSON round-trip dominating, a kanban-stats-rs could consume cards-dump''s JSON natively — but that''s a new
+  measurement, not this card.'
+ref: KNB-3356
+comms:
+- at: 2026-12-25 19:05
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    output, ship)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares bin,
+    binary)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rust-cli-arsenal-runner-ux'' (backlog/idle shares binary, rust)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares dump)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares threshold)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares dist)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-dist-climax-scanner'' (backlog/idle shares dist)'
+- at: 2026-12-25 19:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares dump)'
