@@ -119,6 +119,7 @@ Run:
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import importlib.util
 import json
@@ -800,6 +801,107 @@ def sector_ledger_tail() -> dict | None:
                 "regime_up": int(r.get("regime_up") or 0),
                 "invested": int(r.get("invested") or 0),
                 "groups": str(r.get("groups") or "")}
+    except Exception:
+        return None
+
+
+# --- sector radar (card sector-potential-analysis-across-all-ton-2269f8,
+# Tony 2026-12-25): sector-mom12 top-tercile fine sectors x SET screen
+# buy-zone -> per-sector top picks with ladder+support bids. Advisory
+# only — bids are mechanical levels off the screen EOD px, never orders.
+
+RADAR_SUPPORT_DAYS = 20      # trading days for the support low
+RADAR_MAX_PER_SECTOR = 2     # names shown per sector in the full body
+RADAR_CARD_SECTORS = 3       # sectors condensed onto the TG card line
+
+
+def _tail_col(path: Path, col: str, n: int) -> list[float]:
+    """Last n numeric values of one CSV column — plain csv parse, no
+    pandas cost for a ~20-ticker daily scan."""
+    try:
+        vals = []
+        with open(path, newline="") as f:
+            for r in csv.DictReader(f):
+                v = r.get(col)
+                if v not in (None, ""):
+                    try:
+                        vals.append(float(v))
+                    except ValueError:
+                        pass
+        return vals[-n:]
+    except Exception:
+        return []
+
+
+def sector_potential_block(data_dir: Path, ledger: dict | None,
+                           regime: dict | None = None) -> dict | None:
+    """Sector radar block for the daily brief.
+
+    Top-tercile fine sectors come from the live sector-mom12 ledger
+    tail (`groups`, e.g. ETRON|PETRO|ENERG|BANK|TOURISM). Candidates
+    are SET-screen names (set50_stock_screen.json) whose fine sector
+    (set_pit_sectors.csv) is in that tercile; BUY_ZONE names rank
+    first, then pos52 desc (closest to 52w high = strongest); each
+    pick carries its zone so non-buy-zone fallbacks stay honest.
+    Bids:
+    near = px*0.97 (ladder -3% rung), deep = max(px*0.94, 20d low)
+    capped at the near bid — the ladder+support confluence Tony picked
+    2026-12-25. Returns None on any missing input; the brief degrades
+    silently rather than breaking on radar data."""
+    try:
+        groups = [g for g in str((ledger or {}).get("groups") or "")
+                  .split("|") if g]
+        if not groups:
+            return None
+        data_dir = Path(data_dir)
+        smap = {}
+        with open(data_dir / "set_pit_sectors.csv", newline="") as f:
+            for r in csv.DictReader(f):
+                if r.get("symbol") and r.get("sector"):
+                    smap[r["symbol"]] = r["sector"]
+        scr = json.loads(
+            (data_dir / "set50_stock_screen.json").read_text())
+        scr_date = scr.get("date")
+        cands = []
+        for s in scr.get("stocks") or []:
+            t = s.get("t")
+            if not t or s.get("px") is None:
+                continue
+            sec = smap.get(t)
+            if sec not in groups:
+                continue
+            px = float(s["px"])
+            lows = _tail_col(data_dir / "set50_stocks" / f"{t}.csv",
+                             "low", RADAR_SUPPORT_DAYS)
+            low20 = min(lows) if lows else None
+            bid_near = round(px * 0.97, 2)
+            deep = max(px * 0.94, low20) if low20 else px * 0.94
+            cands.append({
+                "t": t, "sector": sec, "px": px, "zone": s.get("zone"),
+                "pos52": s.get("pos52"), "dist_sma": s.get("dist_sma"),
+                "bid_near": bid_near,
+                "bid_deep": round(min(bid_near, deep), 2)})
+        by_sec: dict[str, list] = {}
+        for c in cands:
+            by_sec.setdefault(c["sector"], []).append(c)
+        for sec in by_sec:
+            by_sec[sec].sort(
+                key=lambda c: (c.get("zone") != "BUY_ZONE",
+                               -(c.get("pos52") or -1), c["t"]))
+        picks = [{"sector": sec,
+                  "names": by_sec[sec][:RADAR_MAX_PER_SECTOR]}
+                 for sec in groups if sec in by_sec]
+        reg = (regime or {}).get("set") or {}
+        r6 = reg.get("regime6m")
+        return {"screen_date": scr_date, "groups": groups,
+                "regime6m": r6,
+                "counter_regime": (r6 is not None and r6 <= 0),
+                "picks": picks,
+                "no_candidate": [g for g in groups if g not in by_sec],
+                "n_candidates": len(cands),
+                "screen_universe_note":
+                    "candidates = screen universe (SET50+EXTRA) only; "
+                    "VI-book names outside it are not covered"}
     except Exception:
         return None
 
@@ -1710,7 +1812,8 @@ def _plan_sort_key(p):
 def brief_text(day: str, plans: list[dict], regime: dict,
                n_open: int, errors: list[str],
                shadow_lines: list | None = None,
-               trigger_lines_: list | None = None) -> str:
+               trigger_lines_: list | None = None,
+               sector: dict | None = None) -> str:
     s = regime.get("set") or {}
     m = regime.get("mai") or {}
     lines = [f"SET daily brief — {day} (pre-open {SESSION['preopen']} ICT)",
@@ -1735,6 +1838,23 @@ def brief_text(day: str, plans: list[dict], regime: dict,
         lines.append("Distance to trigger:")
         for ln in trigger_lines_:
             lines.append("• " + ln)
+    if sector:
+        lines.append("Sector radar (sector-mom12 top-tercile × "
+                     f"buy-zone, screen {sector.get('screen_date')}):")
+        if sector.get("counter_regime"):
+            lines.append("• counter-regime (SET 6m "
+                         f"{_pct(sector.get('regime6m'))}) — size small")
+        for p in sector.get("picks") or []:
+            names = " · ".join(
+                f"{n['t']}"
+                + ("" if n.get("zone") == "BUY_ZONE"
+                   else f"[{n.get('zone')}]")
+                + f" px {n['px']} bid {n['bid_near']}"
+                f"/deep {n['bid_deep']}" for n in p["names"])
+            lines.append(f"• {p['sector']}: {names}")
+        if sector.get("no_candidate"):
+            lines.append("• no screen candidate: "
+                         + ", ".join(sector["no_candidate"]))
     if errors:
         lines.append("DATA WARNINGS: " + "; ".join(errors))
     lines.append(f"Journal: {WIKI_JOURNAL_URL}")
@@ -1777,9 +1897,10 @@ def _regime_sentence(regime: dict) -> str:
 
 
 def brief_card_text(day: str, plans: list[dict], regime: dict,
-                    n_open: int, errors: list[str]) -> str:
-    """The <=8-line TG card. Worst case: 1 regime + 5 actionable +
-    1 flats/link + 1 data-warning = 8 lines."""
+                    n_open: int, errors: list[str],
+                    sector: dict | None = None) -> str:
+    """The <=9-line TG card. Worst case: 1 regime + 5 actionable +
+    1 flats/link + 1 radar + 1 data-warning = 9 lines."""
     actionable = sorted((p for p in plans if not _plan_is_passive(p)),
                         key=lambda p: p["god"])
     passive = [p for p in plans if _plan_is_passive(p)]
@@ -1794,6 +1915,13 @@ def brief_card_text(day: str, plans: list[dict], regime: dict,
     if extra:
         note += f", +{extra} actionable in journal"
     lines.append(f"{note} — full detail: {WIKI_JOURNAL_URL}")
+    if sector and sector.get("picks"):
+        parts = []
+        for p in sector["picks"][:RADAR_CARD_SECTORS]:
+            n = p["names"][0]
+            parts.append(f"{p['sector']} {n['t']}@{n['bid_near']}")
+        cr = " counter-regime" if sector.get("counter_regime") else ""
+        lines.append("🎯 radar" + cr + ": " + " · ".join(parts))
     if errors:
         lines.append("DATA WARNINGS: " + "; ".join(errors))
     return "\n".join(lines)
@@ -2605,14 +2733,16 @@ def run_brief(a, log) -> int:
     trig_lines = [("SET" if k == "_market" else k) + ": " + triggers[k]
                   for k in trigger_order() if triggers.get(k)]
     sh_lines = shadow_book_lines(loop, folded)
+    radar = sector_potential_block(data_dir, ledger, regime)
     body_full = brief_text(day, plans, regime, n_open,
                            regime.get("errors"),
-                           shadow_lines=sh_lines, trigger_lines_=trig_lines)
-    # V2 two-tier brief: TG + /publish carry the <=8-line card; the
+                           shadow_lines=sh_lines, trigger_lines_=trig_lines,
+                           sector=radar)
+    # V2 two-tier brief: TG + /publish carry the <=9-line card; the
     # full detail body is kept in loop_state for audit (the wiki
     # journal plan table + reconcile body carry it durably).
     body = brief_card_text(day, plans, regime, n_open,
-                           regime.get("errors"))
+                           regime.get("errors"), sector=radar)
     title = f"SET daily brief {day} — pre-open"
     idem = "daily-brief:" + day + ":" + hashlib.sha256(
         body.encode()).hexdigest()[:8]
@@ -2675,6 +2805,12 @@ def run_brief(a, log) -> int:
                                "regime_as_of": regime.get("as_of"),
                                "errors": regime.get("errors"),
                                "triggers": triggers,
+                               "sector_radar": (
+                                   {"screen_date": radar.get("screen_date"),
+                                    "n_picks": len(radar.get("picks") or []),
+                                    "counter_regime":
+                                        radar.get("counter_regime")}
+                                   if radar else None),
                                "full_body": body_full,
                                "shadow_books": list(
                                    (loop.get("shadow_book") or {}).keys())}
