@@ -13,6 +13,12 @@ Pipeline:
      accountInfo + equityPortfolio + derivativesPortfolio with
      {value,decimalPlaces} money objects unwrapped. If the store is not
      mounted yet we click the Portfolio tab once and retry.
+     Coverage expansion (OPS-3333, 2026-12-25): the same eval also reads
+     mmCore.accountData (every account under the login) and calls the
+     SPA's own apigw REST endpoints via sync XHR — per-account
+     /portfolios + /orders for each equity account, and ereport
+     client-account-info — so non-selected accounts (e.g. 2039791) and
+     the order blotter are captured without UI account switching.
   2. Writes:
        ~/set-eval/set_positions_aihub.json                  live-book feed
        ~/set-eval/settrade-portfolio/latest.json             full catalog
@@ -213,6 +219,75 @@ EXTRACT_JS = r"""
       derivativesOpen:
         ((s.orderStatus || {}).derivativesOrderStatusList || []).length,
     },
+    // ---- coverage-expansion surfaces (card settrade-aihub-coverage-
+    // expansion, OPS-3333): full store order-status lists, the account
+    // registry (mmCore.accountData — every equity/deriv/fund account
+    // under the login, incl. non-selected ones), and the apigw REST
+    // surfaces the SPA itself calls (per-account portfolios + orders,
+    // ereport client info). Sync XHR — bridge evals are synchronous.
+    orderStatusLists: (() => {
+      const os = s.orderStatus || {};
+      const names = ['equityOrderStatusList',
+        'equityConditionOrderStatusList', 'derivativesOrderStatusList',
+        'dcaOrderStatusList', 'derivativesAllOrderStatusList'];
+      const o = {};
+      for (const n of names) {
+        const v = os[n];
+        o[n] = Array.isArray(v)
+          ? v.slice(0, 100).map(x => unwrap(x, 0)) : [];
+      }
+      return o;
+    })(),
+    ereport: (() => {
+      const er = s.ereport || {};
+      return { info: unwrap(er.ereportInfo || {}, 0),
+               needRefresh: !!er.needRefresh,
+               isFetching: !!er.isFetching };
+    })(),
+    rest: (() => {
+      function apiGet(path) {
+        try {
+          const x = new XMLHttpRequest();
+          x.open('GET', 'https://apigw.settrade.com/api/' + path, false);
+          x.timeout = 10000;
+          x.setRequestHeader('Accept', 'application/json');
+          x.withCredentials = true;
+          x.send(null);
+          if (x.status !== 200) return { http: x.status };
+          return { data: JSON.parse(x.responseText) };
+        } catch (e) { return { error: String(e).slice(0, 160) }; }
+      }
+      const ad = (s.mmCore && s.mmCore.accountData) || {};
+      const brokerId =
+        ((s.ereport && s.ereport.ereportInfo || {}).brokerId) || '016';
+      const out = { brokerId: brokerId, registry: null,
+                    portfolios: {}, orders: {}, ereport: null };
+      try {
+        out.registry = {
+          defaultAccount: ad.defaultAccount || null,
+          currentAccount: ad.currentAccount || null,
+          marketRepSystemType: ad.marketRepSystemType || null,
+          equity: ad.accountEquityList || [],
+          derivatives: ad.accountDerivList || [],
+          fund: ad.accountFundList || [],
+        };
+      } catch (e) {}
+      const acctNos = ((ad.accountEquityList || [])
+        .map(a => a && a.accountNo)).filter(Boolean);
+      const curAcct = (s.accountInfo || {}).accountNo;
+      for (const acct of acctNos) {
+        out.portfolios[acct] = apiGet(
+          'fis/v5/' + brokerId + '/accounts/' + acct +
+          '/portfolios?accountType=CASH_BALANCE');
+        out.orders[acct] = apiGet(
+          'fis/v5/' + brokerId + '/accounts/' + acct + '/orders');
+      }
+      if (curAcct) {
+        out.ereport = apiGet('ereport/v3/' + brokerId +
+          '/client-account-info/' + curAcct);
+      }
+      return out;
+    })(),
   };
 })()
 """
@@ -231,8 +306,17 @@ _ID_RE = re.compile(r"[A-Za-z0-9._-]+")
 
 def _bridge_local() -> bool:
     """True when the AI Hub bridge lives on this host (the normal case —
-    the job runs on tony-dell where the Chrome + bridge are)."""
-    return (AIHUB_DIR / "commands.json").exists()
+    the job runs on tony-dell where the Chrome + bridge are). The
+    commands.json existence check alone misfires on hosts that keep a
+    stale ~/.local/ai-hub dir (tony-omen has one for the cookie bridge)
+    — verify the page-dump bridge actually answers /status."""
+    if not (AIHUB_DIR / "commands.json").exists():
+        return False
+    try:
+        d = json.load(urllib.request.urlopen(BRIDGE_STATUS, timeout=3))
+        return d.get("service") == "ai-hub-page-dump-bridge"
+    except Exception:
+        return False
 
 
 def _enqueue(aihub, cmd):
@@ -457,20 +541,220 @@ def _position(item: dict) -> dict:
     }
 
 
+def _mv(item: dict, key: str) -> float:
+    v = item.get(key)
+    return _num(v.get("value") if isinstance(v, dict) else v)
+
+
+def _position_rest(item: dict, acct: str) -> dict:
+    """Normalize one apigw /portfolios portfolioList row (money objects
+    {value,decimalPlaces}) into the live-book position shape."""
+    qty = _num(item.get("actualVolume") or item.get("currentVolume")
+               or item.get("startVolume"))
+    avg = _mv(item, "averagePrice") or _mv(item, "startPrice")
+    px = _mv(item, "marketPrice")
+    mv = _mv(item, "marketValue") or qty * px
+    flags = [str(item.get(k) or "") for k in ("portFlag", "nvdrFlag")]
+    flags = [f for f in flags if f and f != " "]
+    return {
+        "ticker": item.get("symbol"),
+        "account": acct,
+        "qty": qty,
+        "qty_avail": _num(item.get("currentVolume")),
+        "qty_start": _num(item.get("startVolume")),
+        "avg_cost": avg,
+        "mkt_price": px,
+        "px_src": "settrade-apigw-rest",
+        "mkt_value": mv,
+        "amount_cost": _mv(item, "amount") or qty * avg,
+        "status": "",
+        "ts_level": "",
+        "is_ts": False,
+        "unrealized_pl": _mv(item, "profit"),
+        "percent_unrealized_pl": _mv(item, "percentProfit"),
+        "realized_pl": _mv(item, "realizeProfit"),
+        "flags": ",".join(flags),
+        "raw": item,
+    }
+
+
+def _acct_type(a: dict):
+    at = a.get("accountType")
+    if isinstance(at, dict):
+        return at.get("display") or at.get("commonValue") or ""
+    return at or ""
+
+
+def _acct_meta(a: dict, current_acct) -> dict:
+    return {
+        "account_no": a.get("accountNo"),
+        "account_name": a.get("accountName"),
+        "system_type": a.get("systemType"),
+        "account_type": _acct_type(a),
+        "front_type": a.get("frontType"),
+        "can_trade": bool(a.get("canTrade")),
+        "is_empty": bool(a.get("isEmptyAccount")),
+        "is_current": a.get("accountNo") == current_acct,
+    }
+
+
+def _norm_order(o: dict, acct) -> dict:
+    """Normalize one REST /orders row (or a store orderStatus row — both
+    carry vol/matched/balance/cancelled under slightly different names)."""
+    def pick(*ks):
+        for k in ks:
+            if o.get(k) is not None:
+                return o.get(k)
+        return None
+    px = pick("price")
+    return {
+        "order_no": pick("orderNo", "orderNoSeos"),
+        "symbol": o.get("symbol"),
+        "side": pick("side", "showSide"),
+        "status": o.get("status"),
+        "show_status": pick("showOrderStatus", "showStatus"),
+        "vol": _num(pick("vol", "volume")),
+        "matched": _num(pick("matched", "matchedVolume")),
+        "balance": _num(pick("balance", "balanceVolume")),
+        "cancelled": _num(pick("cancelled", "cancelledVolume")),
+        "price": _num(px.get("value") if isinstance(px, dict) else px),
+        "price_type": pick("priceType", "showPriceType"),
+        "trade_date": pick("tradeDate"),
+        "entry_date": pick("entryDate", "orderDate"),
+        "entry_time": pick("entryTime", "orderTime"),
+        "account": acct or o.get("accountNo"),
+        "can_cancel": bool(o.get("canCancel")),
+        "validity": pick("validity", "showValidity"),
+        "reject_reason": o.get("rejectReason") or "",
+    }
+
+
+def _orders_section(data: dict, as_of: str) -> dict:
+    """Open/stale order counts from REST /orders (per equity account)
+    plus the store orderStatus lists (derivatives/DCA/conditional
+    coverage the equity REST feed lacks)."""
+    rest = data.get("rest") or {}
+    rest_orders = rest.get("orders") or {}
+    today = datetime.now(ICT).strftime("%Y-%m-%d")
+    out = {"src": "settrade-apigw-rest", "as_of": as_of,
+           "accounts": {}, "open_orders": 0, "stale_open_orders": 0,
+           "store_open_orders": 0, "store_lists": {}}
+    for acct, res in rest_orders.items():
+        payload = (res or {}).get("data")
+        rows = payload if isinstance(payload, list) else []
+        norm = [_norm_order(o, acct) for o in rows]
+        out["accounts"][acct] = norm
+        out["open_orders"] += sum(1 for o in norm if o["balance"] > 0)
+        out["stale_open_orders"] += sum(
+            1 for o in norm
+            if o["balance"] > 0 and o["trade_date"]
+            and o["trade_date"] < today)
+    for lname, rows in (data.get("orderStatusLists") or {}).items():
+        rows = rows or []
+        out["store_lists"][lname] = len(rows)
+        out["store_open_orders"] += sum(
+            1 for o in rows
+            if _num(o.get("balanceVolume")) > 0)
+    return out
+
+
 def build_docs(data: dict) -> tuple[dict, dict]:
     items = data.get("equityItems") or []
-    positions = [_position(it) for it in items]
-    positions = [p for p in positions if p["ticker"]]
+    store_positions = [_position(it) for it in items]
+    store_positions = [p for p in store_positions if p["ticker"]]
+    store_by_t = {p["ticker"]: p for p in store_positions}
     total_mv = _num((data.get("equityTotal") or {}).get("marketValue")
                     if isinstance(data.get("equityTotal"), dict)
                     else data.get("equityTotal"))
-    if not total_mv:
-        total_mv = sum(p["mkt_value"] for p in positions)
     acct = data.get("accountInfo") or {}
+    current_acct = acct.get("accountNo")
+    rest = data.get("rest") or {}
+    registry = rest.get("registry") or {}
+    portfolios = rest.get("portfolios") or {}
+    equity_registry = registry.get("equity") or []
     now = datetime.now(ICT)
     sync_time = data.get("syncTime") or {}
     page_time = (sync_time.get("currentTime") or {}).get("datetime")
     as_of = page_time or data.get("capturedAt") or now.isoformat()
+    orders = _orders_section(data, as_of)
+
+    er_store = data.get("ereport") or {}
+    er_rest = ((rest.get("ereport") or {}).get("data")) or {}
+    ereport = {
+        "src": "settrade-apigw-rest",
+        "as_of": as_of,
+        "info": er_store.get("info") or er_rest or {},
+        "needRefresh": er_store.get("needRefresh"),
+        "isFetching": er_store.get("isFetching"),
+    }
+
+    accounts = []
+    if equity_registry:
+        # per-account books from apigw /portfolios — every equity
+        # account under the login, selected or not (OPS-3333).
+        for a in equity_registry:
+            acct_no = a.get("accountNo")
+            res = portfolios.get(acct_no) or {}
+            pf = res.get("data") or {}
+            positions = []
+            for it in (pf.get("portfolioList") or []):
+                p = _position_rest(it, acct_no)
+                if not p["ticker"]:
+                    continue
+                if acct_no == current_acct:
+                    sp = store_by_t.get(p["ticker"])
+                    if sp:
+                        for k in ("status", "ts_level", "is_ts",
+                                  "qty_avail"):
+                            p[k] = sp.get(k)
+                        if sp.get("mkt_price"):
+                            p["mkt_price"] = sp["mkt_price"]
+                            p["px_src"] = "settrade-wma"
+                positions.append(p)
+            if acct_no == current_acct:
+                have = {p["ticker"] for p in positions}
+                for sp in store_positions:
+                    if sp["ticker"] not in have:
+                        sp = dict(sp)
+                        sp["account"] = acct_no
+                        positions.append(sp)
+            tot = pf.get("totalPortfolio") or {}
+            t_mv = _mv(tot, "marketValue")
+            if not t_mv:
+                t_mv = sum(p["mkt_value"] for p in positions)
+            meta = _acct_meta(a, current_acct)
+            meta.update({
+                "account": acct_no,
+                "n_positions": len(positions),
+                "mkt_value_thb": t_mv,
+                "positions": positions,
+                "rest_status": ("ok" if isinstance(pf, dict) and
+                                pf.get("portfolioList") is not None
+                                else (res.get("http") or res.get("error")
+                                      or "no-data")),
+            })
+            accounts.append(meta)
+    else:
+        # legacy fallback: store walk only sees the selected account.
+        for p in store_positions:
+            p["account"] = current_acct
+        accounts.append({
+            "account": current_acct,
+            "account_no": current_acct,
+            "account_name": acct.get("accountName"),
+            "account_type": acct.get("systemType"),
+            "system_type": acct.get("systemType"),
+            "is_current": True,
+            "n_positions": len(store_positions),
+            "mkt_value_thb": total_mv or sum(
+                p["mkt_value"] for p in store_positions),
+            "positions": store_positions,
+        })
+
+    all_positions = [p for a in accounts for p in a["positions"]]
+    grand_mv = sum(a["mkt_value_thb"] for a in accounts)
+    if not grand_mv:
+        grand_mv = total_mv or sum(p["mkt_value"] for p in all_positions)
 
     live = {
         "ok": True,
@@ -485,20 +769,37 @@ def build_docs(data: dict) -> tuple[dict, dict]:
             "credit_limit": acct.get("creditLimit"),
             "line_available": acct.get("lineAvailable"),
         },
-        "accounts": [{
-            "account": "merged", "account_type": "all",
-            "n_positions": len(positions),
-            "mkt_value_thb": total_mv,
-            "positions": positions,
-        }],
-        "total_mkt_value_thb": total_mv,
+        "accounts": accounts,
+        "account_registry": {
+            "src": "settrade-wma-store",
+            "as_of": as_of,
+            "default_account": _acct_meta(
+                registry.get("defaultAccount") or {}, current_acct)
+            if registry.get("defaultAccount") else None,
+            "current_account": _acct_meta(
+                registry.get("currentAccount") or {}, current_acct)
+            if registry.get("currentAccount") else None,
+            "market_rep_system_type":
+                registry.get("marketRepSystemType"),
+            "equity": [_acct_meta(a, current_acct)
+                       for a in equity_registry],
+            "derivatives": [_acct_meta(a, current_acct)
+                            for a in (registry.get("derivatives") or [])],
+            "fund": [_acct_meta(a, current_acct)
+                     for a in (registry.get("fund") or [])],
+        },
+        "orders": orders,
+        "ereport": ereport,
+        "total_mkt_value_thb": grand_mv,
         "sync": {
             "baseline": "settrade-wma-streaming",
             "store_path": data.get("storePath"),
             "coverage": "SETtrade WMA streaming page via AI Hub eval_js "
-                        "(React store); broker book incl. corporate "
+                        "(React store) + apigw REST portfolios/orders "
+                        "per account; broker book incl. corporate "
                         "actions; prices = last streamed marks",
             "n_derivatives": len(data.get("derivativesItems") or []),
+            "n_accounts": len(accounts),
         },
     }
 
@@ -510,6 +811,7 @@ def build_docs(data: dict) -> tuple[dict, dict]:
         "source": "settrade-wma-streaming",
         "page_url": PAGE_URL,
         "account": acct,
+        "accounts": live["account_registry"],
         "equity": {
             "total": data.get("equityTotal") or {},
             "symbolList": data.get("equitySymbolList") or [],
@@ -524,8 +826,9 @@ def build_docs(data: dict) -> tuple[dict, dict]:
             "statuses": data.get("marketStatuses") or [],
             "syncTime": data.get("syncTime"),
         },
-        "orders": data.get("orderStatus") or {},
-        "positions": positions,
+        "orders": orders,
+        "ereport": ereport,
+        "positions": all_positions,
     }
     return live, catalog
 
@@ -542,8 +845,9 @@ def write_outputs(live: dict, catalog: dict):
     day = datetime.now(ICT).strftime("%Y-%m-%d")
     snap = SNAP_DIR / f"{day}.json"
     snap.write_text(json.dumps(catalog, indent=1, ensure_ascii=False))
-    say(f"wrote {LIVE_PATH} ({len(live['accounts'][0]['positions'])} "
-        f"positions, ฿{live['total_mkt_value_thb']:,.0f})")
+    say(f"wrote {LIVE_PATH} ({sum(a['n_positions'] for a in live['accounts'])}"
+        f" positions across {len(live['accounts'])} accounts, "
+        f"฿{live['total_mkt_value_thb']:,.0f})")
     say(f"wrote {LATEST_PATH} + {snap}")
 
 
@@ -607,7 +911,10 @@ def mddb_push(live: dict, catalog: dict) -> dict:
     as_of = str(catalog.get("as_of") or catalog.get("generated_at") or "")
     acct = catalog.get("account") or {}
     positions = catalog.get("positions") or []
+    accounts = live.get("accounts") or []
+    orders = catalog.get("orders") or live.get("orders") or {}
     stats = {"put": 0, "delete": 0, "errors": []}
+    pos_keys = set()
 
     def put(key, md, meta):
         try:
@@ -627,31 +934,62 @@ def mddb_push(live: dict, catalog: dict) -> dict:
         except Exception as exc:
             stats["errors"].append(f"del {key}: {str(exc)[:160]}")
 
-    # account doc
-    acct_md = [
-        "# SETtrade account " + str(acct.get("accountNo") or "?"),
-        "",
-        f"system {acct.get('systemType') or '-'} · cash ฿"
-        f"{_fmt(acct.get('cashBalance'))} · credit ฿"
-        f"{_fmt(acct.get('creditLimit'), 0)} · line ฿"
-        f"{_fmt(acct.get('lineAvailable'))}",
-        "",
-        f"as of {as_of} · source SETtrade WMA streaming (AI Hub)",
-    ]
-    put(f"account/{acct.get('accountNo') or 'unknown'}",
-        "\n".join(acct_md),
-        {"kind": ["account"], "account_no": [str(acct.get("accountNo"))],
-         "system_type": [str(acct.get("systemType") or "")],
-         "as_of": [as_of], "source": ["settrade-wma-streaming"],
-         "written_by": ["settrade-aihub-portfolio"]})
+    # account docs — one per equity account under the login (OPS-3333);
+    # cash/credit fields only exist for the selected account.
+    for a in accounts:
+        ano = a.get("account_no") or a.get("account") or "unknown"
+        is_cur = a.get("is_current") or ano == acct.get("accountNo")
+        acct_md = [
+            f"# SETtrade account {ano}",
+            "",
+            f"{a.get('account_name') or a.get('account_type') or '-'} · "
+            f"system {a.get('system_type') or '-'} · "
+            f"{'current' if is_cur else 'not selected'} · "
+            f"{'empty' if a.get('is_empty') else 'active'}",
+            f"positions {a.get('n_positions', len(a.get('positions') or []))}"
+            f" · MV ฿{_fmt(a.get('mkt_value_thb'))}",
+        ]
+        if is_cur:
+            acct_md += [
+                "",
+                f"cash ฿{_fmt(acct.get('cashBalance'))} · credit ฿"
+                f"{_fmt(acct.get('creditLimit'), 0)} · line ฿"
+                f"{_fmt(acct.get('lineAvailable'))}",
+            ]
+        acct_md += [
+            "",
+            f"as of {as_of} · source SETtrade WMA streaming + apigw "
+            "REST (AI Hub)",
+        ]
+        put(f"account/{ano}", "\n".join(acct_md),
+            {"kind": ["account"], "account_no": [str(ano)],
+             "system_type": [str(a.get("system_type") or "")],
+             "account_name": [str(a.get("account_name") or "")],
+             "is_current": ["true" if is_cur else "false"],
+             "n_positions": [str(a.get("n_positions",
+                                      len(a.get("positions") or [])))],
+             "market_value": [_fmt(a.get("mkt_value_thb"))],
+             "as_of": [as_of], "source": ["settrade-wma-streaming"],
+             "written_by": ["settrade-aihub-portfolio"]})
 
-    # per-position docs
+    # per-position docs — key equity/<SYM>, or equity/<acct>/<SYM> when
+    # the same symbol is held in more than one account.
+    ticker_accts = {}
+    for p in positions:
+        ticker_accts.setdefault(p["ticker"], set()).add(
+            p.get("account") or "")
     seen = set()
     for p in positions:
         t = p["ticker"]
         seen.add(t)
+        acct_no = p.get("account") or ""
+        key = (f"equity/{acct_no}/{t}"
+               if len(ticker_accts.get(t) or ()) > 1 else f"equity/{t}")
+        pos_keys.add(key)
         md, meta = _position_md(p, as_of)
-        put(f"equity/{t}", md, meta)
+        meta["account_no"] = [str(acct_no)]
+        meta["px_src"] = [str(p.get("px_src") or "")]
+        put(key, md, meta)
     for it in catalog.get("derivatives", {}).get("items") or []:
         sym = it.get("symbol") or it.get("underlying") or "?"
         seen.add(f"DERIV:{sym}")
@@ -664,47 +1002,101 @@ def mddb_push(live: dict, catalog: dict) -> dict:
              "source": ["settrade-wma-streaming"],
              "written_by": ["settrade-aihub-portfolio"]})
 
-    # drop position docs for symbols no longer held — previous symbol
-    # set comes from state.json (LATEST_PATH is already overwritten).
-    prev_syms = set()
+    # drop position docs no longer held — previous doc-key set comes
+    # from state.json position_keys (LATEST_PATH is already overwritten).
+    prev_keys = set()
     try:
         st = json.loads(STATE_PATH.read_text())
-        prev_syms = set(st.get("symbols") or [])
+        prev_keys = set(st.get("position_keys") or [])
+        if not prev_keys:  # pre-OPS-3333 state: bare ticker symbols
+            prev_keys = {f"equity/{t}" for t in (st.get("symbols") or [])
+                         if not str(t).startswith("DERIV:")}
+            prev_keys |= {f"derivatives/{str(t)[6:]}"
+                          for t in (st.get("symbols") or [])
+                          if str(t).startswith("DERIV:")}
     except Exception:
         pass
-    for t in sorted(prev_syms - seen):
-        if t.startswith("DERIV:"):
-            delete(f"derivatives/{t[6:]}")
-        else:
-            delete(f"equity/{t}")
+    deriv_keys = {f"derivatives/{it.get('symbol') or it.get('underlying') or '?'}"
+                  for it in catalog.get("derivatives", {}).get("items") or []}
+    for key in sorted(prev_keys - pos_keys - deriv_keys):
+        delete(key)
 
-    # daily snapshot doc
+    # orders doc — today's order blotter per account + open/stale counts
+    o_rows = ["| acct | order | symbol | side | status | vol | matched "
+              "| bal | px | date |", "|---|---|---|---|---|---|---|---|---|---|"]
+    n_orders = 0
+    for acct_no, orows in sorted((orders.get("accounts") or {}).items()):
+        for o in orows or []:
+            n_orders += 1
+            if len(o_rows) > 120:
+                break
+            o_rows.append(
+                f"| {acct_no} | {o.get('order_no') or '-'} | "
+                f"{o.get('symbol') or '-'} | {o.get('side') or '-'} | "
+                f"{o.get('show_status') or o.get('status') or '-'} | "
+                f"{_fmt(o.get('vol'), 0)} | {_fmt(o.get('matched'), 0)} | "
+                f"{_fmt(o.get('balance'), 0)} | {_fmt(o.get('price'))} | "
+                f"{o.get('trade_date') or '-'} |")
+    orders_md = [
+        f"# SET order blotter {as_of[:10]}",
+        "",
+        f"{n_orders} orders · open {_fmt(orders.get('open_orders'), 0)} · "
+        f"stale-open {_fmt(orders.get('stale_open_orders'), 0)} · "
+        f"store-list open {_fmt(orders.get('store_open_orders'), 0)}",
+        "",
+        "store lists: " + ", ".join(
+            f"{k}={v}" for k, v in sorted(
+                (orders.get("store_lists") or {}).items())),
+        "",
+        "\n".join(o_rows),
+        "",
+        f"as of {as_of} · source apigw /orders + WMA store "
+        "orderStatus (AI Hub)",
+    ]
+    put("orders/latest", "\n".join(orders_md),
+        {"kind": ["orders"], "as_of": [as_of],
+         "n_orders": [str(n_orders)],
+         "open_orders": [str(int(orders.get("open_orders") or 0))],
+         "stale_open_orders":
+             [str(int(orders.get("stale_open_orders") or 0))],
+         "store_open_orders":
+             [str(int(orders.get("store_open_orders") or 0))],
+         "source": ["settrade-apigw-rest"],
+         "written_by": ["settrade-aihub-portfolio"]})
+
+    # daily snapshot doc — all equity accounts under the login
     et = catalog.get("equity", {}).get("total") or {}
-    rows = ["| symbol | qty | avg | mkt | MV | uPL | %uPL |",
-            "|---|---|---|---|---|---|---|"]
+    acct_lines = [f"{a.get('account_no')}: {a.get('n_positions')} pos · "
+                  f"฿{_fmt(a.get('mkt_value_thb'))}"
+                  for a in accounts]
+    rows = ["| account | symbol | qty | avg | mkt | MV | uPL | %uPL |",
+            "|---|---|---|---|---|---|---|---|"]
     for p in sorted(positions, key=lambda x: -x["mkt_value"]):
         rows.append(
-            f"| {p['ticker']} | {_fmt(p['qty'], 0)} | "
+            f"| {p.get('account') or '-'} | {p['ticker']} | "
+            f"{_fmt(p['qty'], 0)} | "
             f"{_fmt(p['avg_cost'], 5)} | {_fmt(p['mkt_price'])} | "
             f"{_fmt(p['mkt_value'])} | {_fmt(p['unrealized_pl'])} | "
             f"{_fmt(p['percent_unrealized_pl'])}% |")
     snap_md = [
         f"# SET equity snapshot {as_of[:10]}",
         "",
+        "accounts: " + " · ".join(acct_lines),
+        "",
         f"{len(positions)} positions · cost ฿{_fmt(et.get('amount'))} · "
-        f"MV ฿{_fmt(et.get('marketValue'))} · P/L ฿"
+        f"MV ฿{_fmt(live.get('total_mkt_value_thb'))} · P/L ฿"
         f"{_fmt(et.get('profit'))} ({_fmt(et.get('percentProfit'))}%) · "
         f"realized ฿{_fmt(et.get('realizeProfit'))}",
         "",
         "\n".join(rows),
         "",
-        f"source SETtrade WMA streaming (AI Hub) · account "
-        f"{acct.get('accountNo')}",
+        f"source SETtrade WMA streaming + apigw REST (AI Hub)",
     ]
     put(f"snapshot/{as_of[:10]}", "\n".join(snap_md),
         {"kind": ["snapshot"], "as_of": [as_of],
          "n_positions": [str(len(positions))],
-         "market_value": [_fmt(et.get("marketValue"))],
+         "n_accounts": [str(len(accounts))],
+         "market_value": [_fmt(live.get("total_mkt_value_thb"))],
          "amount": [_fmt(et.get("amount"))],
          "profit": [_fmt(et.get("profit"))],
          "source": ["settrade-wma-streaming"],
@@ -714,21 +1106,32 @@ def mddb_push(live: dict, catalog: dict) -> dict:
     idx_md = [
         "# SETtrade portfolio catalog",
         "",
-        f"account {acct.get('accountNo')} · {len(positions)} equity "
-        f"positions · MV ฿{_fmt(et.get('marketValue'))} · as of {as_of}",
+        f"{len(accounts)} equity accounts · {len(positions)} positions · "
+        f"MV ฿{_fmt(live.get('total_mkt_value_thb'))} · as of {as_of}",
         "",
-        "symbols: " + ", ".join(sorted(p["ticker"] for p in positions)),
+        "accounts: " + ", ".join(
+            str(a.get("account_no")) for a in accounts),
         "",
-        "keys: account/<acct> · equity/<SYM> · derivatives/<SYM> · "
-        "snapshot/<YYYY-MM-DD> · catalog/index",
+        "symbols: " + ", ".join(sorted({p["ticker"] for p in positions})),
         "",
-        "source SETtrade WMA streaming via AI Hub "
+        f"orders: {orders.get('open_orders', 0)} open / "
+        f"{orders.get('stale_open_orders', 0)} stale (orders/latest)",
+        "",
+        "keys: account/<acct> · equity/<SYM> (or equity/<acct>/<SYM> "
+        "on cross-account collision) · derivatives/<SYM> · orders/latest "
+        "· snapshot/<YYYY-MM-DD> · catalog/index",
+        "",
+        "source SETtrade WMA streaming + apigw REST via AI Hub "
         "(scripts/settrade_aihub_portfolio.py)",
     ]
     put("catalog/index", "\n".join(idx_md),
         {"kind": ["index"], "as_of": [as_of],
          "n_positions": [str(len(positions))],
-         "symbols": [",".join(sorted(p["ticker"] for p in positions))],
+         "n_accounts": [str(len(accounts))],
+         "open_orders": [str(int(orders.get("open_orders") or 0))],
+         "stale_open_orders":
+             [str(int(orders.get("stale_open_orders") or 0))],
+         "symbols": [",".join(sorted({p["ticker"] for p in positions}))],
          "source": ["settrade-wma-streaming"],
          "written_by": ["settrade-aihub-portfolio"]})
 
@@ -765,24 +1168,84 @@ def _send_alert(text: str) -> bool:
 
 def save_state(live: dict, catalog: dict, mddb: dict):
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    syms = sorted({p["ticker"] for p in catalog.get("positions") or []}
+    positions = catalog.get("positions") or []
+    syms = sorted({p["ticker"] for p in positions}
                   | {f"DERIV:{it.get('symbol') or it.get('underlying') or '?'}"
                      for it in (catalog.get("derivatives", {})
                                 .get("items") or [])})
+    # MDDB doc keys actually written this run (equity/<SYM> or
+    # equity/<acct>/<SYM> on cross-account collision) — the deletion
+    # sweep in mddb_push diffs these against the previous run.
+    ticker_accts = {}
+    for p in positions:
+        ticker_accts.setdefault(p["ticker"], set()).add(
+            p.get("account") or "")
+    pos_keys = set()
+    for p in positions:
+        t = p["ticker"]
+        acct_no = p.get("account") or ""
+        pos_keys.add(f"equity/{acct_no}/{t}"
+                     if len(ticker_accts.get(t) or ()) > 1
+                     else f"equity/{t}")
+    orders = live.get("orders") or {}
     st = _read_state()
     st.update({
         "last_run": datetime.now(ICT).isoformat(),
         "last_ok": True,
         "generated_at": live.get("generated_at"),
         "as_of": live.get("as_of"),
-        "n_positions": live["accounts"][0]["n_positions"],
+        "n_positions": sum(a.get("n_positions", 0)
+                           for a in live.get("accounts") or []),
+        "n_accounts": len(live.get("accounts") or []),
+        "accounts": [a.get("account_no") or a.get("account")
+                     for a in live.get("accounts") or []],
         "total_mkt_value_thb": live["total_mkt_value_thb"],
         "symbols": syms,
+        "position_keys": sorted(pos_keys),
+        "open_orders": orders.get("open_orders", 0),
+        "stale_open_orders": orders.get("stale_open_orders", 0),
+        "store_open_orders": orders.get("store_open_orders", 0),
         "mddb": mddb,
         "fail_streak": 0,
         "alerted_at": None,
     })
     STATE_PATH.write_text(json.dumps(st, indent=1, ensure_ascii=False))
+
+
+def _alert_stale_orders(live: dict):
+    """TG alert when working orders carried over from a previous trade
+    date exist (forgotten-order risk). Throttled by ALERT_REPEAT_S."""
+    orders = live.get("orders") or {}
+    n = int(orders.get("stale_open_orders") or 0)
+    if not n:
+        return
+    now = datetime.now(ICT)
+    if not market_open(now):
+        return
+    st = _read_state()
+    last = st.get("orders_alerted_at")
+    try:
+        age = ((now - datetime.fromisoformat(str(last))).total_seconds()
+               if last else None)
+    except Exception:
+        age = None
+    if age is not None and age <= ALERT_REPEAT_S:
+        return
+    stale = [o for rows in (orders.get("accounts") or {}).values()
+             for o in rows
+             if o.get("balance", 0) > 0 and o.get("trade_date")
+             and o["trade_date"] < now.strftime("%Y-%m-%d")]
+    detail = "; ".join(
+        f"{o.get('symbol')} {o.get('side')} {o.get('vol')}@"
+        f"{_fmt(o.get('price'))} ({o.get('trade_date')})"
+        for o in stale[:5])
+    text = (f"[settrade-orders] {n} stale open order(s) on SETtrade "
+            f"(working since before today): {detail}. "
+            f"Check WMA order status.")
+    if _send_alert(text):
+        st["orders_alerted_at"] = now.isoformat()
+        STATE_PATH.write_text(json.dumps(st, indent=1, ensure_ascii=False))
+        say(f"stale-order alert sent (n={n})")
 
 
 def fail_state(exc: Exception):
@@ -836,6 +1299,7 @@ def main() -> int:
         write_outputs(live, catalog)
         mddb = mddb_push(live, catalog)
         save_state(live, catalog, mddb)
+        _alert_stale_orders(live)
         if mddb.get("errors"):
             say(f"mddb: {mddb['put']} put / {mddb.get('delete', 0)} del, "
                 f"{len(mddb['errors'])} error(s): {mddb['errors'][0]}")

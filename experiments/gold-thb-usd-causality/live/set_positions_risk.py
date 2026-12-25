@@ -92,12 +92,14 @@ def _positions():
             continue
         if max_age is not None and not _doc_fresh(doc, max_age):
             continue
-        merged = next((a for a in doc.get("accounts", [])
-                       if a.get("account") == "merged"), None)
-        if merged is None:
-            continue
-        return (merged.get("positions", []),
-                float(merged.get("mkt_value_thb") or 0))
+        # accounts[] is per-account since OPS-3333 (was a single
+        # "merged" entry) — union positions across all of them.
+        positions = []
+        total_mv = 0.0
+        for a in doc.get("accounts", []):
+            positions.extend(a.get("positions") or [])
+            total_mv += float(a.get("mkt_value_thb") or 0)
+        return positions, total_mv
     return [], 0.0
 
 
