@@ -1,7 +1,7 @@
 id: ada-voice-speaker-gate-ambient-audio-bef-e5a1d0
 title: 'ada-voice: speaker-gate ambient audio before Gemini turns (phantom-speech fix)'
 column: doing
-updated: 2026-12-25 16:44
+updated: 2026-12-25 16:46
 priority: high
 tags:
 - ada-voice
@@ -198,6 +198,13 @@ comms:
   text: 'implemented option A pre-gate: backend/speaker_gate.py (hold|pass|drop state machine off|shadow|enforce),
     speaker_id on_chunk hook + 6-tuple identify_scored_ex exposing media scores, pwa_server send-path routing +
     /api/health counters. 12 new gate tests + speaker suite green (127), tool-lint clean; full pytest running.'
+- at: 2026-12-25 16:46
+  from: devin
+  text: 'DONE (code). Option A pre-gate implemented in ada-voice-wt worktree, branch dispatch/20261225-162146-problem-ada-answers-background
+    (local only — remote publish is dispatch-guard blocked; merge-sweep/operator must land it, then run the repo
+    deploy script on idc03). speaker_gate.py hold|pass|drop + ADA_SPEAKER_GATE=off|shadow|enforce; speaker_id on_chunk
+    hook + identify_scored_ex exposes media scores on ambiguous chunks; /api/health speaker_gate counters. Verified:
+    12 new gate tests, 127 speaker '
 ref: ADA-3341
 spec_verified: '2026-12-25'
 ansible: 'na: ada-voice python code change only, no host/service config'
