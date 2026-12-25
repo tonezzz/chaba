@@ -1,0 +1,58 @@
+id: disk-remediate-hf-v1-refs-aware-cache-prune
+title: 'disk-remediate: add HF v1 refs-aware cache prune and explicit cache mode'
+column: backlog
+updated: 2026-12-25 09:07
+spec_verified: '2026-12-25'
+ansible: ansible/playbooks/disk-remediate.yml
+tags:
+- ansible
+- disk
+- tony-omen
+- cache
+spec: 'Verified during OPS-3254 on 2026-12-25: disk-remediate.yml cannot finish explicit approved cache cleanup
+  because Tier-1 tasks are pressure-gated and it has no Hugging Face cache prune. HF hub v1 uses sharded blobs/<2hex>/<hash>
+  plus <hash>.refs backreferences; scanning top-level blobs/10 as a blob is a false positive. Add an opt-in explicit
+  cache mode and a safe HF prune that only removes real blob files with missing/empty .refs (plus sidecars), never
+  shard dirs. Include npm _npx handling. Evidence: tony-omen correct scan found one 2-byte orphan, not 5.6G. Held
+  backlog/queue:false to avoid colliding with the just-closed cleanup.'
+action:
+  type: dispatch
+  repo: chaba
+ref: MED-3305
+comms:
+- at: 2026-12-25 09:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 09:07
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 09:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares correct,
+    dir, orphan, prune, remove)'
+- at: 2026-12-25 09:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares cleanup,
+    npm, remove)'
+- at: 2026-12-25 09:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cache-hygiene-weekly-20261222'' (backlog/idle shares cache, npm)'
+- at: 2026-12-25 09:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''disk-orphan-data-audit-20261222'' (backlog/idle shares dir, orphan)'
+- at: 2026-12-25 09:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v39-locked-window-remainder'' (backlog/idle shares
+    finish)'
+- at: 2026-12-25 09:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares cleanup, false)'
+- at: 2026-12-25 09:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mail-tidy-ai-triage-junk'' (backlog/idle shares false, positive)'
+- at: 2026-12-25 09:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-retired-coldcopy-delete'' (backlog/idle shares cleanup,
+    dir)'
