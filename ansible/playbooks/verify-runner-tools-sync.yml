@@ -55,9 +55,13 @@
     # required=true, everything else is leaf (update-only, absence
     # tolerated). devin-dispatch-watch joined the set as a leaf.
     tool_manifest: "{{ lookup('file', playbook_dir ~ '/../../scripts/devin/runner-tooling.manifest.json') | from_json }}"
-    runner_tools: "{{ [{'src': v.source, 'dest': v.dest, 'required': (v['class'] | default('leaf')) == 'required'} for v in tool_manifest.tools.values()] }}"
-    runner_rsync_opts: "{{ ['--dry-run', '--itemize-changes'] + (runner_tools | map(attribute='dest') | map('regex_replace', '^', '--include=') | list) + ['--exclude=*'] }}"
-    runner_required_names: "{{ runner_tools | selectattr('required') | map(attribute='dest') | map('regex_escape') | join('|') }}"
+    # NOTE: no inline dict-comprehension here — this ansible-core's Jinja
+    # rejects `[{...} for v in ...]` ("expected token ',', got 'for'"),
+    # which fataled the guard on tony-omen 2026-12-25. Consumers loop
+    # tool_manifest.tools|dict2items directly; required-ness is
+    # class=='required' (absent class = leaf, same as before).
+    runner_rsync_opts: "{{ ['--dry-run', '--itemize-changes'] + (tool_manifest.tools.values() | map(attribute='dest') | map('regex_replace', '^', '--include=') | list) + ['--exclude=*'] }}"
+    runner_required_names: "{{ tool_manifest.tools.values() | selectattr('class', 'equalto', 'required') | map(attribute='dest') | map('regex_escape') | join('|') }}"
 
   tasks:
     - name: Validate the sync policy against its JSON Schema
@@ -93,14 +97,14 @@
 
     - name: Stage canonical tool copies under their installed names
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../{{ item.src }}"
-        dest: "{{ guard_stage_dir }}/{{ item.dest }}"
+        src: "{{ playbook_dir }}/../../{{ item.value.source }}"
+        dest: "{{ guard_stage_dir }}/{{ item.value.dest }}"
         mode: "0755"
       delegate_to: localhost
       run_once: true
-      loop: "{{ runner_tools }}"
+      loop: "{{ tool_manifest.tools | dict2items }}"
       loop_control:
-        label: "{{ item.dest }}"
+        label: "{{ item.key }}"
 
     - name: Dry-run compare — one rsync connection per host
       ansible.posix.synchronize:
