@@ -1,7 +1,7 @@
 id: settrade-fills-blotter-e-report-doc-endp-925304
 title: SETtrade fills blotter + e-report doc endpoint discovery
 column: backlog
-updated: 2026-12-26 02:02
+updated: 2026-12-26 02:04
 priority: medium
 tags:
 - settrade
@@ -23,16 +23,16 @@ spec: 'Follow-up to settrade-aihub-coverage-expansion (OPS-3333). Live probing 2
   pattern; verify by reading back non-empty deal data for a known trade date.'
 action:
   type: dispatch
-  status: queued
+  status: failed
   queued_at: 1798225379
   task_class: summary
   executor: kk_mac_local
   repo: chaba
-  attempts: 1
-  last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
-    the slot'
-  result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
-    slot'
+  attempts: 2
+  last_failure: 'start failed: OpenCode admission requires a complete action.lane_envelope; unstaged dispatch is
+    held'
+  result: 'start failed: OpenCode admission requires a complete action.lane_envelope; unstaged dispatch is held'
+  runner: tony-omen
 comms:
 - at: 2026-12-25 22:59
   from: chaba
@@ -117,6 +117,13 @@ comms:
 - at: 2026-12-26 02:02
   from: chaba
   text: 'idc03 retry backoff: fail 2/3 — next claim not before 12-26 03:02'
+- at: 2026-12-26 02:04
+  from: tony-omen
+  text: claimed
+- at: 2026-12-26 02:04
+  from: tony-omen
+  text: 'finished (failed): start failed: OpenCode admission requires a complete action.lane_envelope; unstaged
+    dispatch is held — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 ref: KNB-3393
 claim:
-  since: 2026-12-26 02:02
+  since: 2026-12-26 02:04
