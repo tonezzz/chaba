@@ -1,0 +1,48 @@
+title: Phase-0 unified sleeve tapes — every candidate book on one daily mark-only NAV basis
+subtitle: OPS-2712 phase 0 of trading-meta-policy-chess-layer — position tape per sleeve for the meta-policy board
+icon: flask
+
+card: trading-meta-policy-chess-layer
+date: 2026-12-25
+report:
+  status: completed
+  completed_at: "2026-12-25"
+  dispatch: dispatch/20261225-230837-phase-0-unify-the-board-align-
+  summary: |
+    Phase 0 of the meta-policy card: aligned the candidate books onto a
+    common daily mark-only NAV basis so phases 1-3 (regime map, switching
+    rules, portfolio sim + oracle bound) consume one tape schema.
+
+    Deliverables (docs/reports/trading-strategy-eval/sleeve-tapes/):
+    - sleeve_tapes.py builder (experiments/trading-strategy-eval/) —
+      loads the set_pit_stocks TR panel + cost_model_v2 panel once,
+      emits nav.csv + positions.csv per sleeve.
+    - manifest.json — per-sleeve source, selection vs mark price basis,
+      cost basis, stats, conventions, and an honest not_covered list.
+    - README.md — tape formats, per-sleeve basis notes, verification,
+      regenerate command.
+    - oracle-bound-smoke.{json,md} — all six tapes parse through
+      stress_replay.py oracle-bound; regime_flips violations on the four
+      regime-less tapes are expected pre-Phase-1 (the regime column binds
+      the Phase-3 combined meta-policy tape, not sleeve inputs).
+
+    Sleeves taped (6): sector-mom12 (+638.3% TR re-mark, regime gate +
+    invested verified 239/239 vs canonical ledger, daily-ret corr 0.989),
+    sector-mom12-ls (+237.5%, monthly-ret corr 0.987 vs v2 LS ledger;
+    borrow 3.5%/yr + roll 10bp on top of cost-v2), vi-quality-value
+    (+2.6% TR re-mark of committed pit:v1abs selections, cost-v2 at
+    entries), mai-dual-mom (+75.1%) and mai-dual-mom-sma200 (+97.3%)
+    (verbatim ledger re-emit — MAI index has no TR series), gold-thb-bh
+    (+1223.6% XAU-spliced x USDTHB, the switching asset leg).
+
+    Conventions: nav=1.0 at first tape date; decision-close weights earn
+    next day; positions.csv is signed fraction of same-day NAV;
+    60-row ffill delist carry. Selection logic stays on each sleeve's
+    canonical basis — only mark + costs are re-based.
+
+    Not covered (documented in manifest): intraday books, trend-donchian
+    family (needs canonical-cell pick), donchian-overlay (exposure
+    overlay not a book), mai-ord100-flat (forward ledger on tony-dell),
+    dead/reject registry entries, unscored hypotheses, expansion sleeves.
+
+    Phases 1-4 of the card remain for follow-on dispatches.
