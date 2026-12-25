@@ -45,6 +45,19 @@ devin-task unit, and whose task dir proves the run ended >1h ago earns
 one card comm naming the stranded file count. At reap time the loss is
 disclosed again in the salvage comm — warn early, admit at the end.
 
+Outcome-doc auto-land (card dispatch-closeout-outcome-landing-gap,
+OPS-2755): the 2026-12-19 incident stranded 3 tony-macbook dispatches
+~6.5h because dispatch-outcome-*.md sat uncommitted in dead worktrees
+and `worktree remove --force` would have dropped them. Every sweep
+pass now also lands outcome docs for provably-ended runs (>2h, no
+active unit): uncommitted dispatch-outcome*.md files are committed
+(just those paths — never `add -A`, unrelated dirty files stay
+uncommitted) and HEAD is salvage-pushed to wip/dispatch/<tid> so the
+doc is reachable on an origin ref. Already-committed-but-unpushed
+heads touching the outcome glob get the same push without a new
+commit. Inside the 2h grace or with no outcome exposure the pass is a
+no-op; dry-run prints WOULD.
+
 Scheduled path (card OPS-1036): runner-agent's wt_sweep_pass invokes
 sweep(..., apply=True) once per RUNNER_WT_SWEEP_S (default 24h) on every
 runner host — no separate unit needed, the pass rides the already-
@@ -139,6 +152,116 @@ def evidence_dir(task_id: str) -> Path | None:
 # A run that ended this recently may still be inside the runner's
 # close-out (checkpoint+merge) — don't warn on it yet.
 DIRTY_WARN_GRACE_S = 3600
+
+# Outcome docs get a longer grace than the dirty warn: close-out's own
+# checkpoint+push normally lands them within minutes of exit, so 2h of
+# silence means the abnormal-end path — safe to commit+salvage.
+OUTCOME_LAND_GRACE_S = float(
+    os.environ.get("DISPATCH_OUTCOME_LAND_GRACE_S", str(2 * 3600)))
+OUTCOME_NAME_RE = re.compile(r"^dispatch-outcome.*\.md$")
+
+
+def outcome_pending(wt: Path) -> list:
+    """Root-level dispatch-outcome*.md with uncommitted changes
+    (untracked or modified) — the docs `worktree remove --force` drops.
+    Only bare filenames qualify: nested paths (docs/dispatch-outcomes/)
+    are archival, not session scratch."""
+    r = sh(["git", "-C", str(wt), "status", "--porcelain=v1",
+            "--untracked-files=all"], timeout=30)
+    if r.returncode != 0:
+        return []
+    out = []
+    for ln in (r.stdout or "").splitlines():
+        if len(ln) < 4:
+            continue
+        path = ln[3:].strip().strip('"')
+        if " -> " in path:
+            path = path.split(" -> ")[-1]
+        if "/" not in path and OUTCOME_NAME_RE.match(path):
+            out.append(path)
+    return sorted(set(out))
+
+
+def _unpushed_outcome_touch(root: Path, sha: str) -> bool:
+    """HEAD has commits touching dispatch-outcome*.md that no origin
+    ref reaches — committed docs stranded on a local-only head."""
+    r = sh(["git", "-C", str(root), "log", "--format=", "--name-only",
+            sha, "--not", "--remotes=origin", "--",
+            "dispatch-outcome*.md"], timeout=30)
+    if r.returncode != 0:
+        return False
+    return any("/" not in ln.strip()
+               and OUTCOME_NAME_RE.match(ln.strip())
+               for ln in (r.stdout or "").splitlines())
+
+
+def land_outcome_docs(wt: Path, tid: str, tag: str,
+                      task_root: Path | None, apply: bool,
+                      fetched: set, now: float) -> None:
+    """OPS-2755 auto-land: for a provably-ended run past the grace
+    window, commit uncommitted dispatch-outcome*.md (those paths only)
+    and salvage-push HEAD to wip/dispatch/<tid> — the doc becomes
+    reachable on origin instead of dying with the tree. Also pushes an
+    already-committed head whose unpushed commits touch the outcome
+    glob. Keep-on-doubt everywhere: no task dir, no end stamp, live
+    unit, fresh end, or git failure all no-op."""
+    td = task_dir(tid, task_root)
+    if td is None:
+        return
+    ended = ended_epoch(td)
+    if ended is None or now - ended < OUTCOME_LAND_GRACE_S \
+            or unit_active(tid):
+        return
+    pending = outcome_pending(wt)
+    root = repo_root(wt)
+    sha = head_sha(wt) if root else ""
+    unpushed_touch = bool(root and sha) and \
+        not on_origin(root, sha, fetched) and \
+        _unpushed_outcome_touch(root, sha)
+    if not pending and not unpushed_touch:
+        return
+    age_h = (now - ended) / 3600
+    if not apply:
+        print(f"  WOULD {tag} — land {len(pending)} uncommitted "
+              f"outcome doc(s)" + (" + push unpushed outcome commits"
+                                   if unpushed_touch else ""))
+        return
+    if pending:
+        r = sh(["git", "-C", str(wt), "add", "--"] + pending, timeout=60)
+        if r.returncode != 0:
+            print(f"  FAIL  {tag} — outcome add: "
+                  f"{(r.stderr or r.stdout).strip()[:120]}")
+            return
+        msg = (f"dispatch outcome landing: {tid} "
+               f"({len(pending)} doc(s), OPS-2755)")
+        r = sh(["git", "-C", str(wt), "commit", "-q", "-m", msg],
+               timeout=60)
+        if r.returncode != 0:
+            print(f"  FAIL  {tag} — outcome commit: "
+                  f"{(r.stderr or r.stdout).strip()[:120]}")
+            return
+        sha = head_sha(wt)
+    if not root or not sha:
+        print(f"  SKIP  {tag} — no repo root/HEAD after outcome commit")
+        return
+    if on_origin(root, sha, fetched):
+        print(f"  KEEP  {tag} — outcome docs already reachable on origin")
+        return
+    ref = salvage_push(root, sha, tid)
+    if not ref:
+        print(f"  FAIL  {tag} — outcome-doc head {sha[:8]} salvage "
+              "push failed (origin unreachable?)")
+        return
+    cid = card_for_task(task_root, tid)
+    note = (f"dispatch-outcome-landing (OPS-2755): {wt.name} ended "
+            f"{age_h:.0f}h ago — committed {len(pending)} uncommitted "
+            f"outcome doc(s)" + ("; pushed head carrying unpushed "
+                                 "outcome commits" if unpushed_touch
+                                 and not pending else "") +
+            f"; head {sha[:8]} → origin {ref}. Outcome doc reachable "
+            "on an origin ref — merge-sweep/close-out can find it.")
+    print(f"  LAND  {tag} — {note.split(': ', 1)[-1]}")
+    note_salvage(cid, note)
 
 
 def task_dir(task_id: str, task_root: Path | None) -> Path | None:
@@ -337,6 +460,10 @@ def sweep(base: Path, days: float, task_root: Path, apply: bool) -> int:
         # Dirty-ended warning runs at ANY age — the forensic window
         # below only governs reaping, not the early warning.
         warn_dirty_ended(wt, tid, tag, task_root, apply)
+        # OPS-2755: outcome docs auto-land at ANY age too — waiting for
+        # the 3d reap window is exactly how the 2026-12-19 dispatches
+        # stranded. >2h ended grace inside land_outcome_docs.
+        land_outcome_docs(wt, tid, tag, task_root, apply, fetched, now)
 
         if wt.stat().st_mtime > cutoff:
             print(f"  KEEP  {tag} — inside {days}d forensic window")

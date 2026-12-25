@@ -91,6 +91,10 @@ class SweepGateTest(unittest.TestCase):
         self.repo = self.tmp / "runner-repo"
         subprocess.run(["git", "clone", "-q", str(self.origin),
                         str(self.repo)], capture_output=True)
+        # the outcome-landing commit needs an identity; worktrees share
+        # the repo's local config
+        git(self.repo, "config", "user.name", "t")
+        git(self.repo, "config", "user.email", "t@t")
         self.base = self.tmp / "worktrees"
         self.base.mkdir()
         self.tasks = self.tmp / "tasks"
@@ -280,6 +284,95 @@ class SweepGateTest(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             self.mod.sweep(self.base, 99.0, self.tasks, True)
         self.assertNotIn("WARN", buf.getvalue())
+
+    # ---- outcome-doc auto-land (OPS-2755) ----
+
+    def _wip_ref(self, tid: str) -> str:
+        r = git(self.origin, "rev-parse",
+                f"refs/heads/wip/dispatch/{tid}")
+        return r.stdout.strip() if r.returncode == 0 else ""
+
+    def _wip_has_doc(self, tid: str, name: str) -> bool:
+        ref = self._wip_ref(tid)
+        if not ref:
+            return False
+        r = git(self.origin, "cat-file", "-e", f"{ref}:{name}")
+        return r.returncode == 0
+
+    def test_outcome_doc_uncommitted_lands_on_origin(self):
+        tid = f"{TID}-ocland"
+        wt = self._mk_wt(tid)
+        doc = f"dispatch-outcome-{tid}.md"
+        (wt / doc).write_text("# outcome\n")
+        (wt / "other.txt").write_text("unrelated dirty\n")
+        self._ended_meta(tid)  # ended 3h ago — past 2h land grace
+        out = self._sweep()    # days=0.0: reap-eligible too
+        self.assertIn("LAND", out)
+        self.assertTrue(self._wip_has_doc(tid, doc), out)
+        # ONLY the outcome doc was committed — unrelated dirt stays
+        # uncommitted in the (reaped) tree's last commit scope; prove
+        # via the salvage commit message on the wip head
+        head = self._wip_ref(ttid := tid)
+        lg = git(self.origin, "log", "-1", "--format=%s", head)
+        self.assertIn("outcome landing", lg.stdout)
+        self.assertTrue(any("OPS-2755" in t for _, t in self.notes))
+
+    def test_outcome_doc_inside_grace_not_landed(self):
+        tid = f"{TID}-ocgrace"
+        wt = self._mk_wt(tid)
+        doc = f"dispatch-outcome-{tid}.md"
+        (wt / doc).write_text("# outcome\n")
+        self._ended_meta(tid, hours_ago=1.5)  # >1h warn, <2h land grace
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.mod.sweep(self.base, 99.0, self.tasks, True)
+        out = buf.getvalue()
+        self.assertIn("WARN", out)          # dirty warn still fires
+        self.assertNotIn("LAND", out)
+        self.assertFalse(self._wip_has_doc(tid, doc))
+        self.assertTrue((wt / doc).is_file())  # still uncommitted
+
+    def test_outcome_doc_committed_unpushed_lands(self):
+        tid = f"{TID}-ocpush"
+        wt = self._mk_wt(tid)
+        doc = f"dispatch-outcome-{tid}.md"
+        (wt / doc).write_text("# outcome\n")
+        git(wt, "add", doc)
+        git(wt, "-c", "user.name=t", "-c", "user.email=t@t",
+            "commit", "-qm", "session work")
+        self._ended_meta(tid)
+        out = self._sweep()
+        self.assertIn("LAND", out)
+        self.assertTrue(self._wip_has_doc(tid, doc), out)
+
+    def test_non_outcome_dirty_no_land(self):
+        tid = f"{TID}-ocnone"
+        wt = self._dirty_wt(tid)  # leftover.txt only
+        self._ended_meta(tid)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.mod.sweep(self.base, 99.0, self.tasks, True)
+        out = buf.getvalue()
+        self.assertIn("WARN", out)
+        self.assertNotIn("LAND", out)
+        self.assertEqual(self._wip_ref(tid), "")
+
+    def test_outcome_land_dry_run(self):
+        tid = f"{TID}-ocdry"
+        wt = self._mk_wt(tid)
+        doc = f"dispatch-outcome-{tid}.md"
+        (wt / doc).write_text("# outcome\n")
+        self._ended_meta(tid)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.mod.sweep(self.base, 99.0, self.tasks, False)
+        out = buf.getvalue()
+        self.assertIn("WOULD", out)
+        self.assertNotIn("LAND", out)
+        self.assertFalse(self._wip_has_doc(tid, doc))
+        # and nothing was committed in the worktree
+        st = git(wt, "status", "--porcelain", doc)
+        self.assertTrue(st.stdout.strip().startswith("??"))
 
 
 class LaunchdActiveTest(unittest.TestCase):
