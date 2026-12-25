@@ -1,7 +1,7 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
-column: backlog
-updated: 2026-12-26 03:12
+column: doing
+updated: 2026-12-26 03:31
 priority: medium
 tags:
 - ops
@@ -29,13 +29,13 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798219878
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 evin-task-20261226-002931-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261226-002931-evidence-2026-12-23-card-gemin.service: Consumed 3.692s CPU time over 4.160s wall
     clock time, 307.2M memory peak.'
@@ -47,14 +47,8 @@ action:
   result: 'exit=1 evin-task-20261226-002931-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261226-002931-evidence-2026-12-23-card-gemin.service: Consumed 3.692s CPU time over 4.160s wall
     clock time, 307.2M memory peak.'
+  runner: tony-omen
 comms:
-- at: 2026-12-24 08:10
-  from: chaba
-  text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
-    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-24 08:15
-  from: chaba
-  text: 'tony-macbook defers: staggered release window (~208s left)'
 - at: 2026-12-24 08:19
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -818,8 +812,15 @@ comms:
 - at: 2026-12-26 03:12
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-26 03:31
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-26 03:31
+  from: tony-omen
+  text: claimed
 ref: OPS-3134
 claim:
-  since: 2026-12-26 00:28
+  since: 2026-12-26 03:31
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/litellm-idc02-migration.yml
