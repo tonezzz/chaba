@@ -23,9 +23,14 @@
 #     holds the db AND post-cleanup headroom must exceed db size +
 #     disk_devin_vacuum_headroom_gib (VACUUM needs ~1x db temp space);
 #   * pressure-based: when needs_fix is true (>= ceiling or < free floor),
-#     Tier-1 cleanup runs regardless of per-cache caps (caps are report hints).
+#     Tier-1 cleanup runs regardless of per-cache caps (caps are report hints);
 #     a consistent sqlite-backup copy is written to sessions.db.pre-vacuum
 #     immediately before VACUUM (added 2026-12-07 — live-db safety);
+#   * `-e disk_explicit_cache_cleanup=true` additionally opts into the
+#     user-cache classes without waiting for pressure, but still requires
+#     disk_remediate_apply=true and --limit. HF pruning stays explicit-only:
+#     it removes only real blob files with missing/empty .refs sidecars,
+#     never shard directories or referenced model blobs (MED-3305);
 #   * thresholds come from docs/ssot/infrastructure/ssot.audit.hosts.yml
 #     (max_root_disk_percent, default 90) plus the 15 GiB absolute floor
 #     shared with the mddb-backup guard;
@@ -42,6 +47,9 @@
 #     --check --diff --limit tony-dell
 #   ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
 #     --limit tony-dell -e disk_remediate_apply=true
+#   ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
+#     --limit tony-omen -e disk_remediate_apply=true \
+#     -e disk_explicit_cache_cleanup=true
 #
 # macOS hosts get an audit-only play (read-only df); the Linux fix tasks are
 # tagged `fix` so `--skip-tags fix` is an additional safety net.
@@ -52,6 +60,8 @@
 
   vars:
     disk_remediate_apply: false
+    disk_explicit_cache_cleanup: false  # user caches even when no pressure; still requires apply
+    disk_hf_orphan_min_age_days: 1  # conservative age gate against active HF downloads
     disk_cleanup_tier: 1            # T1 only by policy; T2/T3 report-only
     disk_min_free_gib: 15
     disk_root_max_pct_default: 90
@@ -148,7 +158,8 @@
           "{{ disk_home }}/.cache/pnpm" \
           /var/cache/apt/archives \
           /var/tmp \
-          /var/log; do
+          /var/log \
+          "{{ disk_home }}/.npm/_npx"; do
           if [ -e "$p" ]; then
             du -sk "$p" 2>/dev/null | awk '{print $1}' || echo 0
           else
@@ -172,13 +183,19 @@
         disk_apt_kib: "{{ (disk_du.stdout_lines[5] | default('0')) | int }}"
         disk_tmp_kib: "{{ (disk_du.stdout_lines[6] | default('0')) | int }}"
         disk_log_kib: "{{ (disk_du.stdout_lines[7] | default('0')) | int }}"
+        disk_npm_npx_kib: "{{ (disk_du.stdout_lines[8] | default('0')) | int }}"
 
     # shell (not command): `command -v` is a shell builtin — under the
     # command module it exits rc=2 with empty stdout, which silently
     # gated EVERY tool-dependent T1 task off fleet-wide (latent bug
     # found 2026-12-13 adding the podman probe; only pip/pytest ran).
     - name: Locate available cleanup tools
-      ansible.builtin.shell: "command -v {{ item }}"  # noqa command-instead-of-shell
+      ansible.builtin.shell: >-
+        if [ "{{ item }}" = uv ]; then
+          command -v uv || { [ -x "{{ disk_home }}/.local/bin/uv" ] && printf '%s\n' "{{ disk_home }}/.local/bin/uv"; };
+        else
+          command -v {{ item }};
+        fi  # noqa command-instead-of-shell
       check_mode: false
       loop: [uv, npm, pnpm, go, journalctl, apt-get, podman, fuser]
       changed_when: false
@@ -378,6 +395,46 @@
         disk_devin_db_in_use: "{{ (disk_devin_fuser.rc | default(1) | int) == 0 }}"
         disk_root_owned_count: "{{ disk_root_owned.stdout | default('') | length }}"
 
+    # MED-3305: Hugging Face hub v1 stores real payload files as
+    # blobs/<2hex>/<hash> with <hash>.refs backreferences. The shard
+    # directories themselves are never deletion candidates. This scan is
+    # deliberately conservative: missing/empty .refs plus an age gate;
+    # non-empty stale .refs are kept rather than guessed.
+    - name: Scan HF v1 cache for unreferenced blob files (projection)
+      ansible.builtin.shell: |
+        set -u
+        hub="{{ disk_home }}/.cache/huggingface/hub"
+        count=0
+        bytes=0
+        if [ -d "$hub/blobs" ]; then
+          while IFS= read -r -d '' f; do
+            [ -s "$f.refs" ] && continue
+            sz=$(stat -c %s "$f" 2>/dev/null || echo 0)
+            count=$((count + 1))
+            bytes=$((bytes + sz))
+            echo "HF_ORPHAN $f $sz"
+          done < <(find "$hub/blobs" -type f ! -name '*.lock' ! -name '*.refs' -mtime +{{ disk_hf_orphan_min_age_days | int }} -print0 2>/dev/null)
+        fi
+        echo "HF_ORPHAN_COUNT=$count"
+        echo "HF_ORPHAN_BYTES=$bytes"
+      args:
+        executable: /bin/bash
+      check_mode: false  # read-only projection — must run in --check too
+      changed_when: false
+      failed_when: false
+      register: disk_hf_scan
+
+    - name: Parse HF orphan projection
+      ansible.builtin.set_fact:
+        disk_hf_orphan_count: >-
+          {{ (disk_hf_scan.stdout | default('')
+             | regex_search('HF_ORPHAN_COUNT=\d+') | default('=0'))
+             | regex_replace('^[A-Z_]+=|[^0-9]', '', 'g') | int(0) }}
+        disk_hf_orphan_bytes: >-
+          {{ (disk_hf_scan.stdout | default('')
+             | regex_search('HF_ORPHAN_BYTES=\d+') | default('=0'))
+             | regex_replace('^[A-Z_]+=|[^0-9]', '', 'g') | int(0) }}
+
     - name: Compute disk level
       ansible.builtin.set_fact:
         disk_level: >-
@@ -395,6 +452,13 @@
           {{ (disk_root_pct | int) >= (disk_root_max_pct | float)
              or (disk_root_avail_gib | float) < (disk_min_free_gib | float) }}
 
+    - name: Compute user-cache cleanup applicability
+      ansible.builtin.set_fact:
+        disk_user_cache_apply: >-
+          {{ (disk_remediate_apply | bool)
+             and ((disk_needs_fix | bool)
+                  or (disk_explicit_cache_cleanup | bool)) }}
+
     - name: Report assessment (dry-run by default)
       ansible.builtin.debug:
         msg:
@@ -405,10 +469,13 @@
             needs_fix={{ disk_needs_fix }} tier={{ disk_cleanup_tier }}
           - >-
             uv={{ disk_uv_kib }}KiB pip={{ disk_pip_kib }}KiB go={{ disk_go_kib }}KiB
-            npm={{ disk_npm_kib }}KiB pnpm={{ disk_pnpm_kib }}KiB apt={{ disk_apt_kib }}KiB
+            npm={{ disk_npm_kib }}KiB npx={{ disk_npm_npx_kib }}KiB
+            pnpm={{ disk_pnpm_kib }}KiB apt={{ disk_apt_kib }}KiB
             tmp={{ disk_tmp_kib }}KiB log={{ disk_log_kib }}KiB
             chrome-sw={{ disk_chrome_sw_kib }}KiB
-            devin-db={{ (disk_devin_db_bytes / 1048576) | round(1) }}MiB
+            hf-orphans={{ disk_hf_orphan_count }} files ~{{
+            ((disk_hf_orphan_bytes | int) / 1048576) | round(1) }}MiB
+            devin-db={{ ((disk_devin_db_bytes | int) / 1048576) | round(1) }}MiB
             (sessions.db idle={{ disk_devin_db_idle }}
             in_use={{ disk_devin_db_in_use }}
             — VACUUM only when idle + headroom allows)
@@ -416,6 +483,7 @@
             (root-owned files need sudo — escalate, never auto-delete)
           - >-
             apply={{ disk_remediate_apply }}
+            explicit_cache={{ disk_explicit_cache_cleanup }}
             (false = dry run; Tier-1 rebuildable/ephemeral + T2 safe-only
             worktree GC; other T2/T3 never auto-deleted)
           - >-
@@ -456,8 +524,15 @@
               'needs_fix': disk_needs_fix | bool,
               'applied': false,
               'recommended_tier': 1 if (disk_level | trim) in ['high','crit'] else 0,
-              'cleanup_policy': {'auto_apply_tier': 1, 'eligible': 'infra_linux_only'},
-              'sizes_kib': {'uv': disk_uv_kib|int, 'pip': disk_pip_kib|int, 'go': disk_go_kib|int, 'npm': disk_npm_kib|int, 'pnpm': disk_pnpm_kib|int, 'apt': disk_apt_kib|int, 'tmp': disk_tmp_kib|int, 'log': disk_log_kib|int}
+              'cleanup_policy': {'auto_apply_tier': 1, 'eligible': 'infra_linux_only',
+                                 'explicit_cache_cleanup': disk_explicit_cache_cleanup | bool,
+                                 'hf_prune_explicit_only': true},
+              'sizes_kib': {'uv': disk_uv_kib|int, 'pip': disk_pip_kib|int,
+                            'go': disk_go_kib|int, 'npm': disk_npm_kib|int,
+                            'npm_npx': disk_npm_npx_kib|int,
+                            'pnpm': disk_pnpm_kib|int, 'apt': disk_apt_kib|int,
+                            'tmp': disk_tmp_kib|int, 'log': disk_log_kib|int},
+              'hf_orphans': {'count': disk_hf_orphan_count|int, 'bytes': disk_hf_orphan_bytes|int}
             } | to_nice_json
           }}
       delegate_to: localhost
@@ -475,7 +550,7 @@
     # `uv cache clean --force` remains the manual deep-reset). Verified
     # on tony-omen: 27 GiB reclaimed with the lock still held, services
     # unaffected.
-    - name: Prune uv cache (T1, pressure-based)
+    - name: Prune uv cache (T1, pressure-or-explicit)
       ansible.builtin.shell: "{{ disk_uv_bin }} cache prune --force"
       args:
         executable: /bin/bash
@@ -483,26 +558,24 @@
       changed_when: disk_uv_clean.rc == 0
       failed_when: false
       when:
-        - disk_needs_fix | bool
-        - disk_remediate_apply | bool
+        - disk_user_cache_apply | bool
         - not ansible_check_mode
         - disk_uv_bin | length > 0
         - (disk_uv_kib | int) > 1024
       tags: [fix]
 
-    - name: Purge pip cache (T1, pressure-based)
+    - name: Purge pip cache (T1, pressure-or-explicit)
       ansible.builtin.command: python3 -m pip cache purge
       register: disk_pip_purge
       changed_when: true
       failed_when: false
       when:
-        - disk_needs_fix | bool
-        - disk_remediate_apply | bool
+        - disk_user_cache_apply | bool
         - not ansible_check_mode
         - (disk_pip_kib | int) > 1024
       tags: [fix]
 
-    - name: Clean go-build cache (T1, pressure-based)
+    - name: Clean go-build cache (T1, pressure-or-explicit)
       ansible.builtin.command: "{{ disk_go_bin }} clean -cache"
       environment:
         HOME: "{{ disk_home }}"
@@ -510,14 +583,13 @@
       changed_when: true
       failed_when: false
       when:
-        - disk_needs_fix | bool
-        - disk_remediate_apply | bool
+        - disk_user_cache_apply | bool
         - not ansible_check_mode
         - disk_go_bin | length > 0
         - (disk_go_kib | int) > 1024
       tags: [fix]
 
-    - name: Clean npm cache (T1, pressure-based)
+    - name: Clean npm cache (T1, pressure-or-explicit)
       ansible.builtin.command: "{{ disk_npm_bin }} cache clean --force"
       environment:
         HOME: "{{ disk_home }}"
@@ -525,14 +597,53 @@
       changed_when: true
       failed_when: false
       when:
-        - disk_needs_fix | bool
-        - disk_remediate_apply | bool
+        - disk_user_cache_apply | bool
         - not ansible_check_mode
         - disk_npm_bin | length > 0
         - (disk_npm_kib | int) > 1024
       tags: [fix]
 
-    - name: Prune pnpm store (T1, pressure-based)
+    # npm's own cache cleaner does not clear npx's package-install
+    # cache (OPS-3254: 1.7G on tony-omen). This is a fixed per-user
+    # rebuildable cache path, never a glob.
+    - name: Remove npm npx cache (T1, pressure-or-explicit)
+      ansible.builtin.file:
+        path: "{{ disk_home }}/.npm/_npx"
+        state: absent
+      register: disk_npm_npx_clean
+      when:
+        - disk_user_cache_apply | bool
+        - not ansible_check_mode
+        - (disk_npm_npx_kib | int) > 1024
+      tags: [fix]
+
+    # MED-3305: HF v1 shard dirs like blobs/10 are containers, not
+    # orphans. Delete only real files selected by the same conservative
+    # missing/empty-.refs + age rule as the projection; re-scan inside the
+    # apply task and re-check .refs immediately before each rm.
+    - name: Prune unreferenced HF v1 blob files (explicit-cache only)
+      ansible.builtin.shell: |
+        set -u
+        hub="{{ disk_home }}/.cache/huggingface/hub"
+        [ -d "$hub/blobs" ] || exit 0
+        while IFS= read -r -d '' f; do
+          [ -s "$f.refs" ] && continue
+          echo "$f"
+          rm -f -- "$f" "$f.lock" "$f.refs"
+        done < <(find "$hub/blobs" -type f ! -name '*.lock' ! -name '*.refs' -mtime +{{ disk_hf_orphan_min_age_days | int }} -print0 2>/dev/null)
+      args:
+        executable: /bin/bash
+      register: disk_hf_prune
+      changed_when: (disk_hf_prune.stdout | trim | length) > 0
+      failed_when: false
+      when:
+        - disk_explicit_cache_cleanup | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - (disk_hf_orphan_count | int) > 0
+      tags: [fix]
+
+    - name: Prune pnpm store (T1, pressure-or-explicit)
       ansible.builtin.command: "{{ disk_pnpm_bin }} store prune"
       environment:
         HOME: "{{ disk_home }}"
@@ -540,8 +651,7 @@
       changed_when: true
       failed_when: false
       when:
-        - disk_needs_fix | bool
-        - disk_remediate_apply | bool
+        - disk_user_cache_apply | bool
         - not ansible_check_mode
         - disk_pnpm_bin | length > 0
         - (disk_pnpm_kib | int) > 1024
@@ -785,7 +895,7 @@
       changed_when: false
       register: disk_df_after
       when:
-        - disk_needs_fix | bool
+        - (disk_needs_fix | bool) or (disk_explicit_cache_cleanup | bool)
         - disk_remediate_apply | bool
         - not ansible_check_mode
 
@@ -896,9 +1006,12 @@
               'applied': (disk_remediate_apply | bool and not ansible_check_mode),
               'recommended_tier': 1 if ((disk_level_after | default(disk_level)) | trim) in ['high','crit'] else 0,
               'cleanup_policy': {'auto_apply_tier': 1, 'eligible': 'infra_linux_only',
+                                 'explicit_cache_cleanup': disk_explicit_cache_cleanup | bool,
+                                 'hf_prune_explicit_only': true,
                                  't2_worktree_gc_safe_only': true},
               'worktree_gc': {'would_rm': disk_wtgc_would_rm | int,
-                              'projected_kib': disk_wtgc_projected_kib | int}
+                              'projected_kib': disk_wtgc_projected_kib | int},
+              'hf_orphans_before': {'count': disk_hf_orphan_count|int, 'bytes': disk_hf_orphan_bytes|int}
             } | to_nice_json
           }}
       delegate_to: localhost

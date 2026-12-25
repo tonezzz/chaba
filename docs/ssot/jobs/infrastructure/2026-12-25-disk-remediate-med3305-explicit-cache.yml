@@ -1,0 +1,88 @@
+id: 2026-12-25-disk-remediate-med3305-explicit-cache
+title: disk-remediate MED-3305 explicit cache mode + HF v1 refs-aware prune
+card: disk-remediate-hf-v1-refs-aware-cache-prune
+ref: MED-3305; OPS-3254 tony-omen cache cleanup evidence
+date: 2026-12-25
+status: implemented; local syntax/check/fixture validation passed; PR pending
+
+context: |
+  OPS-3254 verified that disk-remediate.yml could not finish an explicitly
+  approved cache cleanup when the host was no longer under disk pressure:
+  the Tier-1 user-cache tasks were all pressure-gated, npm _npx was not
+  measured or removed, uv could be missed when present only at
+  ~/.local/bin/uv, and the playbook had no Hugging Face cache prune.
+  The same incident corrected a dangerous false positive: HF hub v1 uses
+  sharded blobs/<2hex>/<hash> entries with <hash>.refs backreferences, so
+  top-level shard directories such as blobs/10 are containers, not orphan
+  blobs. The correct tony-omen scan found one 2-byte orphan, not 5.6G.
+
+implementation: |
+  ansible/playbooks/disk-remediate.yml:
+
+  - added disk_explicit_cache_cleanup=false plus
+    disk_hf_orphan_min_age_days=1;
+  - added disk_user_cache_apply = disk_remediate_apply AND (pressure OR
+    explicit-cache opt-in), then reused that gate for uv/pip/go/npm/pnpm
+    user-cache tasks;
+  - added ~/.npm/_npx to the size projection and an exact-path removal task
+    because npm cache clean does not clear npx's package-install cache;
+  - added uv tool discovery fallback to ~/.local/bin/uv when uv is absent
+    from PATH;
+  - added a read-only HF v1 orphan projection that scans only regular files
+    under blobs/, excludes .lock/.refs sidecars, requires missing/empty
+    .refs, and applies the age gate;
+  - added an explicit-only HF prune that re-scans and re-checks .refs
+    immediately before each deletion. It uses rm -f on the selected file
+    plus its .lock/.refs sidecars only; it never uses rm -rf and never
+    selects shard directories;
+  - re-probes root after explicit-cache applies even when needs_fix=false;
+  - exposes explicit_cache, npm_npx, and hf_orphans in assessment and
+    post-remediation status JSON.
+
+  docs/runbooks/disk-pressure-ansible-remediate.md now documents the
+  explicit mode and the narrowed safety boundary.
+  tests/ops/test_disk_remediate_cache_cleanup.py executes the shipped scan
+  and prune shell snippets against a temporary HF fixture.
+
+safety: |
+  No mutation happens by default. disk_remediate_apply=true still requires
+  --limit through the existing guard, and ansible_check_mode still skips all
+  mutation tasks. The explicit flag widens only per-user cache classes;
+  apt/journal/tmp/podman/Chrome/worktree-GC/sessions.db behavior remains
+  pressure-gated. HF pruning is stricter: explicit-only, age-gated, regular
+  files only, missing/empty .refs only, re-checked immediately before rm.
+  Fresh downloads, non-empty stale .refs, shard directories, and referenced
+  model blobs are retained.
+
+verification: |
+  - python3 yaml.safe_load parse: 2 plays, 58 tasks, YAML OK.
+  - ansible-core 2.17.14 ansible-playbook -i inventory/hosts.yml
+    playbooks/disk-remediate.yml --syntax-check: clean.
+  - local minimal-inventory --check --diff --limit localhost: rc=0,
+    27 ok / 0 failed / 0 changed; assessment reported
+    explicit_cache=False and hf-orphans=0.
+  - same check run with -e disk_remediate_apply=true
+    -e disk_explicit_cache_cleanup=true: rc=0, 28 ok / 0 failed /
+    0 changed; mutation tasks skipped as required in check mode.
+  - real dry-run (no --check, apply=false) on localhost: rc=0,
+    30 ok / 0 failed; both normalized status JSON writes rendered
+    successfully. The generated localhost.status.json test artifact was
+    removed afterward.
+  - ansible-lint 26.11.1 local run: no disk-remediate fatal violations;
+    the run's single fatal is the pre-existing unrelated
+    playbooks/earlyoom-deploy.yml jinja[invalid] template error.
+  - python3 -m unittest tests.ops.test_disk_remediate_cache_cleanup -v:
+    4/4 pass. Fixture proof: old unreferenced blob plus empty .refs/.lock
+    removed; referenced blob, fresh blob, and shard directory preserved.
+  - python3 scripts/ops/check-ansible-jinja-literals.py: rc=0.
+
+notes: |
+  The local VM has ansible-core 2.17.14 because only Python 3.10 is
+  installed; this exposed stricter set_fact string typing in the assessment
+  arithmetic. The changed report expressions cast byte counts with |int
+  before division, making them robust across controller versions.
+
+rollback: |
+  Revert the playbook/runbook/test/docs commit. No host mutation is caused
+  by the code change itself; any future cache deletion remains rebuildable
+  cache loss only.
