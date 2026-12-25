@@ -1,6 +1,6 @@
 id: settrade-fills-blotter-e-report-doc-endp-925304
 title: SETtrade fills blotter + e-report doc endpoint discovery
-column: backlog
+column: doing
 updated: 2026-12-26 06:58
 priority: medium
 tags:
@@ -23,17 +23,18 @@ spec: 'Follow-up to settrade-aihub-coverage-expansion (OPS-3333). Live probing 2
   pattern; verify by reading back non-empty deal data for a known trade date.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798243099
   task_class: summary
   executor: kk_mac_local
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'start failed: OpenCode admission requires a complete action.lane_envelope; unstaged dispatch is
     held'
   sweep:
     zero_commit: 2026-12-26 05:58
     zero_commit_streak: 1
+  runner: idc03
 comms:
 - at: 2026-12-25 22:59
   from: chaba
@@ -224,7 +225,13 @@ comms:
 - at: 2026-12-26 06:58
   from: tony
   text: retry requested
+- at: 2026-12-26 06:58
+  from: idc03
+  text: claimed
+- at: 2026-12-26 06:58
+  from: chaba
+  text: 'kk_mac_local declined (ineligible: heartbeat_stale,disk_low) — running the next lane'
 ref: KNB-3393
 claim:
-  since: 2026-12-26 05:58
+  since: 2026-12-26 06:58
 review_kind: verify
