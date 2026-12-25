@@ -1,7 +1,7 @@
 id: openchamber-litellm-budget-error-hint
 title: 'OpenChamber: make LiteLLM budget_exceeded errors self-explanatory (free ocb key hint)'
 column: backlog
-updated: 2026-12-25 16:06
+updated: 2026-12-25 17:31
 brief: LiteLLM 422 budget_exceeded surfaces in OpenChamber as a bare 'Budget has been exceeded! Key=ocb' — add a
   reminder that ocb is the free/shared OpenChamber gateway key and how to fix it.
 priority: low
@@ -87,4 +87,11 @@ comms:
   from: chaba
   text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
     — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 17:31
+  from: devin
+  text: 'DONE 2026-12-25 (OPS-3344): shipped as openchamber-error-hints.patch in stacks/idc02/openchamber/ (commit
+    42ace491ec6 on master). translate-v2.js toServerError now preserves response.body+retryAfterMs and rewrites
+    LiteLLM budget_exceeded into a hint naming the key — ocb gets ''(the shared/free OpenChamber gateway key, not
+    a paid-provider quota)'' + raise/reset options + claude-agent bypass note. Verified live: applied to @openchamber/web@2.11.0
+    on idc02, node --check OK, openchamber.service restar'
 spec_verified: '2026-12-25'
