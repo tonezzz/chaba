@@ -8,6 +8,9 @@
 name: img-gen-bench-t4
 needs:
   gpu_gb: 14         # T4 (doc-render-ss1 used the same floor)
+  ram_gb: 40         # qwen-image needs ~40GB MemAvailable (prep guard);
+                     # std Colab T4 has ~12.7GB total — gate here so the
+                     # pack SKIPs instead of FAILing prep every drain
   disk_gb: 40        # ~33GB model pull + staging
   egress_only_ok: true
 timeout_s: 10800     # 33GB pull + engine load + up to 20 gens (3h hard cap)
