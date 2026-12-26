@@ -1,7 +1,7 @@
 id: converge-digest-fleet
 title: Ansible converge digest — fleet drift (--check --diff)
 column: review
-updated: 2026-12-25 07:50
+updated: 2026-12-26 07:43
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675) ran the safe converge playbooks with --check
   --diff across the fleet and found pending changes. ONE card batches every host (was per-host cards — card kanban-review-heap-auto-triage);
   each comment is prefixed by host and lists the playbook, the would-change tasks, diff excerpts and the exact apply
@@ -403,6 +403,82 @@ comms:
 - at: 2026-12-25 07:50
   from: chaba
   text: "[converge-check 2026-12-25 07:20] tony-omen — 9 playbook(s) would change:\n- tony-omen-user-services.yml:
+    error — playbook rc=2 (see journal)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/tony-omen-user-services.yml
+    --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-devin-mcp-config.yml: drift — {\\\"google-home\\\":
+    [\\\"oauthClientId\\\", \\\"oauthClientSecret\\\"]} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY
+    [auto-apply skipped: verdict-on"
+- at: 2026-12-26 07:43
+  from: chaba
+  text: "[converge-check 2026-12-26 07:20] consultant verdicts on con01 (advisory — deterministic policy unchanged;
+    totals 137 calls / 19 agree / 14 disagree / 104 errors):\n  - jobs-units-converge.yml: consult=answer (consult-flash,
+    DISAGREES w/ policy) — Routine deployment of systemd job units and re-arming of timers with the playbook as
+    the declared source of truth."
+- at: 2026-12-26 07:43
+  from: chaba
+  text: "[converge-check 2026-12-26 07:20] con01 — 4 playbook(s) would change:\n- systemd-governance.yml: error
+    — /home/tony/.local/bin/ansible-playbook timed out (>420s)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/systemd-governance.yml --limit con01 -e systemd_governance_apply=true\n- jobs-units-converge.yml:
+    drift — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: service restart/reload in 'Re-arm wedged r"
+- at: 2026-12-26 07:43
+  from: chaba
+  text: '[converge-check 2026-12-26 07:20] auto-apply results on idc02:
+
+    - auto-applied idc02-base.yml@idc02 — verified clean (file)
+
+    - auto-applied jobs-units-converge.yml@idc02 — verified clean (copy)'
+- at: 2026-12-26 07:43
+  from: chaba
+  text: "[converge-check 2026-12-26 07:20] idc02 — 5 playbook(s) would change:\n- systemd-governance.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/open-jev.s"
+- at: 2026-12-26 07:43
+  from: chaba
+  text: '[converge-check 2026-12-26 07:20] auto-apply results on idc03:
+
+    - auto-applied jobs-units-converge.yml@idc03 but drift remains (recheck=drift)'
+- at: 2026-12-26 07:43
+  from: chaba
+  text: '[converge-check 2026-12-26 07:20] auto-apply results on mn01:
+
+    - auto-applied jobs-units-converge.yml@mn01 — verified clean (copy)'
+- at: 2026-12-26 07:43
+  from: chaba
+  text: "[converge-check 2026-12-26 07:20] mn01 — 4 playbook(s) would change:\n- systemd-governance.yml: drift —
+    in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/ada-nest-he"
+- at: 2026-12-26 07:43
+  from: chaba
+  text: '[converge-check 2026-12-26 07:20] auto-apply results on tony-dell:
+
+    - auto-applied jobs-units-converge.yml@tony-dell but drift remains (recheck=drift)'
+- at: 2026-12-26 07:43
+  from: chaba
+  text: "[converge-check 2026-12-26 07:20] consultant verdicts on tony-dell (advisory — deterministic policy unchanged;
+    totals 138 calls / 19 agree / 15 disagree / 104 errors):\n  - jobs-units-converge.yml: consult=answer (consult-flash,
+    DISAGREES w/ policy) — The drift involves routine rendering of job units for which the playbook is the declared
+    source of truth."
+- at: 2026-12-26 07:43
+  from: chaba
+  text: "[converge-check 2026-12-26 07:20] tony-dell — 6 playbook(s) would change:\n- deploy-devin-mcp-config.yml:
+    drift — {} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY [auto-apply skipped: verdict-only
+    drift, no parsed changes]\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/deploy-devin-mcp-config.yml
+    --limit tony-dell -e mcp_config_apply=true\n- systemd-governance.yml: error — /home/tony/.local/bin/ansible-playbook
+    timed out (>420s)\n    fix: cd ~/Casca"
+- at: 2026-12-26 07:43
+  from: chaba
+  text: "[converge-check 2026-12-26 07:20] consultant verdicts on tony-omen (advisory — deterministic policy unchanged;
+    totals 144 calls / 20 agree / 20 disagree / 104 errors):\n  - deploy-nesttools-surfaces.yml: consult=answer
+    (consult-flash, DISAGREES w/ policy) — No drift was detected as the check report shows 0 changed tasks.\n  -
+    jobs-units-converge.yml: consult=answer (consult-flash, DISAGREES w/ policy) — The changes are routine updates
+    to systemd job units and their associated timers, which are ful"
+- at: 2026-12-26 07:43
+  from: chaba
+  text: "[converge-check 2026-12-26 07:20] tony-omen — 9 playbook(s) would change:\n- tony-omen-user-services.yml:
     error — playbook rc=2 (see journal)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/tony-omen-user-services.yml
     --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-devin-mcp-config.yml: drift — {\\\"google-home\\\":
     [\\\"oauthClientId\\\", \\\"oauthClientSecret\\\"]} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY
