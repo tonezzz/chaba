@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-26 13:25
+updated: 2026-12-26 14:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,34 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 07:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: backlog-spec-enrich (Backlog spec enrichment (thin cards -> drafted
-    spec | owner ask)) — timer-no-next-elapse — journal: 9 attempt(s), 9 success(es), consec-fail=0'
-  req: jhs-idc03-backlog-spec-enrich-new-e13
-- at: 2026-12-21 07:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
-    approval -> prod deploy)) — timer-no-next-elapse — journal: 647 attempt(s), 646 success(es), consec-fail=0'
-  req: jhs-idc03-deploy-preflight-new-e19
-- at: 2026-12-21 07:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: news-flood (Hourly flood-news refresh) — consecutive-failures:3
-    — journal: 59 attempt(s), 26 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "news-flood", "service_result":
-    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "T'''
-  req: jhs-idc03-news-flood-new-e8
-- at: 2026-12-21 07:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: ops-health-report (Ops health report every 15min) — consecutive-failures:4
-    — journal: 236 attempt(s), 118 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "ops-health-report",
-    "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
-    "mddb_er'''
-  req: jhs-idc03-ops-health-report-new-e10
-- at: 2026-12-21 07:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: scenario-runner-drift-check (Ada scenario-runner deployed drift
-    check (idc03)) — timer-no-next-elapse — journal: 57 attempt(s), 57 success(es), consec-fail=0'
-  req: jhs-idc03-scenario-runner-drift-check-new-e4
 - at: 2026-12-21 07:24
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
@@ -1080,5 +1052,29 @@ comms:
     "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
     "mddb'''
   req: jhs-idc03-media-inbox-update-kk-new-e15
+- at: 2026-12-26 14:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
+    approval -> prod deploy)) — timer-no-next-elapse — journal: 434 attempt(s), 434 success(es), consec-fail=0'
+  req: jhs-idc03-deploy-preflight-new-e29
+- at: 2026-12-26 14:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse
+    — journal: 157 attempt(s), 149 success(es), consec-fail=0'
+  req: jhs-idc03-kanban-sync-new-e34
+- at: 2026-12-26 14:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: scenario-runner-drift-check (Ada scenario-runner deployed drift
+    check (idc03)) — timer-no-next-elapse — journal: 39 attempt(s), 39 success(es), consec-fail=0'
+  req: jhs-idc03-scenario-runner-drift-check-new-e5
+- at: 2026-12-26 14:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-cam-wall-pull-vps-rec-e41
+- at: 2026-12-26 14:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-idc03-media-inbox-update-kk-rec-e16
 action:
   status: done
