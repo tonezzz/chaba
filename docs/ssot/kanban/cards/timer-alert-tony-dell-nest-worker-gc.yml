@@ -1,0 +1,24 @@
+id: timer-alert-tony-dell-nest-worker-gc
+title: Timer nest-worker-gc on tony-dell unarmed — no next elapse
+column: backlog
+updated: 2026-12-26 18:28
+priority: high
+auto_done_when:
+- job_green:nest-worker-gc@tony_dell
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`nest-worker-gc.timer` on `tony-dell` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-26 18:12. Fix: `systemctl --user restart nest-worker-gc.timer` on the host (jobs-units-converge
+  re-arms these on its next apply). See CMS `timer-timeline-tony-dell`.'
+ref: OPS-3459
+comms:
+- at: 2026-12-26 18:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-26 18:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-takeout-nest-pack-worker'' (backlog/done
+    shares nest, worker)'
