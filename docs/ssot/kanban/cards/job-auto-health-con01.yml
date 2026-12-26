@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-26 15:25
+updated: 2026-12-26 16:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,21 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-13 15:25
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on con01 (5 job(s)):
-
-    - chaba-system-report: consecutive-failures:8 (consec=8, failing since 2026-12-06)
-
-    - doc-mirror: timer-no-next-elapse (consec=0, failing since 2026-12-13)
-
-    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
-
-    - tool-events-emit-devin: units-missing:tool-events-emit-devin.service,tool-events-emit-devin.timer (consec=0,
-    failing since 2026-12-08)
-
-    - tool-events-emit-opencode: units-missing:tool-events-emit-opencode'
-  req: jhs-con01-summary-2026-12-13
 - at: 2026-12-13 15:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
@@ -1171,5 +1156,9 @@ comms:
   text: '[job-health-sweep] NEW failure on con01: immich-slip-watch (Immich slip watcher (iPhone photos -> slip
     classify -> gdrive filing)) — timer-no-next-elapse — journal: 387 attempt(s), 386 success(es), consec-fail=0'
   req: jhs-con01-immich-slip-watch-new-e5
+- at: 2026-12-26 16:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: immich-slip-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-con01-immich-slip-watch-rec-e6
 action:
   status: done
