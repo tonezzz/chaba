@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-26 17:27
+updated: 2026-12-26 18:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,29 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 10:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
-    auto-reply) — timer-no-next-elapse — journal: 247 attempt(s), 247 success(es), consec-fail=0'
-  req: jhs-idc03-wiki-talk-watch-new-e12
-- at: 2026-12-21 10:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
-    — journal: 61 attempt(s), 61 success(es), consec-fail=0'
-  req: jhs-idc03-wp-news-digest-new-e14
-- at: 2026-12-21 11:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
-    30s)) — timer-no-next-elapse — journal: 1326 attempt(s), 1325 success(es), consec-fail=0'
-  req: jhs-idc03-cam-wall-pull-vps-new-e37
-- at: 2026-12-21 11:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-wiki-talk-watch-rec-e13
-- at: 2026-12-21 11:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-wp-news-digest-rec-e15
 - at: 2026-12-21 12:28
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
@@ -1079,5 +1056,33 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: house-timeline — was failing (consecutive-failures:3), now green.'
   req: jhs-idc03-house-timeline-rec-e5
+- at: 2026-12-26 18:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-kk (Media inbox page family (kk lane)) — consecutive-failures:6
+    — journal: 157 attempt(s), 129 success(es), consec-fail=6 — last error: ''{"ok": true, "job": "media-inbox-update-kk",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb'''
+  req: jhs-idc03-media-inbox-update-kk-new-e17
+- at: 2026-12-26 18:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-tony (Media inbox page family (tony lane))
+    — consecutive-failures:6 — journal: 157 attempt(s), 129 success(es), consec-fail=6 — last error: ''{"ok": true,
+    "job": "media-inbox-update-tony", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "md'''
+  req: jhs-idc03-media-inbox-update-tony-new-e10
+- at: 2026-12-26 18:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: tmp-reaper (/tmp job-scratch reaper — pattern 24h / generic 7d,
+    pressure-escalated, live-proc gated) — timer-no-next-elapse — journal: 6 attempt(s), 6 success(es), consec-fail=0'
+  req: jhs-idc03-tmp-reaper-new-e2
+- at: 2026-12-26 18:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
+    auto-reply) — timer-no-next-elapse — journal: 155 attempt(s), 155 success(es), consec-fail=0'
+  req: jhs-idc03-wiki-talk-watch-new-e15
+- at: 2026-12-26 18:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-cam-wall-pull-vps-rec-e42
 action:
   status: done
