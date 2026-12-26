@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-26 12:05
+updated: 2026-12-26 12:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,10 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 06:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-deploy-preflight-rec-e19
 - at: 2026-12-21 06:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: jev-lane-probe — was failing (timer-no-next-elapse), now green.'
@@ -1076,5 +1072,9 @@ comms:
   text: 'review-sweep(job-auto-health): still failing — job-health-sweep @idc03 last_run=2026-12-26T11:25:44+07:00
     121 job(s), 8 failing: deploy-preflight, digest-engine-fleet-health, fleet-jobs-report, god-benchmark-wiki-refresh,
     job-run-distill, llm-usage-digest, nlm-queue-watch, prune-old-docs. Card stays in review.'
+- at: 2026-12-26 12:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e29
 action:
   status: done
