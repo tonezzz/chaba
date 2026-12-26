@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
-column: done
-updated: 2026-12-26 09:25
+column: review
+updated: 2026-12-26 11:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,19 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: mn01.'
 ref: OPS-1688
 comms:
-- at: 2026-12-14 21:27
-  from: devin
-  text: 'Investigated 2026-12-14 by SubQ on mn01 (via con01 ssh), findings are stale: job-health-sweep.timer is
-    active with NextElapse 2026-12-14 20:26 and its last run succeeded (19:26, result=success) - the ''timer-no-next-elapse
-    since 2026-12-06'' line no longer holds. The three tool-events-emit-{ada-ocb,devin,opencode} timers are disabled/inactive,
-    which matches the intentional fleet-wide state (the same finding was closed as done on idc02/idc03). No action
-    needed on mn01; closing.'
-- at: 2026-12-14 21:27
-  from: devin
-  text: closed by devin
-- at: 2026-12-14 22:27
-  from: chaba
-  text: moved done -> review
 - at: 2026-12-14 22:27
   from: chaba
   text: '[job-health-sweep] 1 job(s) failing again on mn01 — card reopened.'
@@ -788,5 +775,16 @@ comms:
 - at: 2026-12-26 09:25
   from: chaba
   text: closed by chaba
+- at: 2026-12-26 11:23
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-26 11:23
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on mn01 — card reopened.'
+- at: 2026-12-26 11:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
+    sessions) — timer-no-next-elapse — journal: 2011 attempt(s), 2011 success(es), consec-fail=0'
+  req: jhs-mn01-devin-dispatch-watch-new-e57
 action:
   status: done
