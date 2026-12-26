@@ -557,6 +557,10 @@ comms:
     logs: TONY completed a full authed Navidrome UI session 12-25 19:35-23:32 (tonezzzz@gmail.com — /app/, cover
     art, getNowPlaying polling) = authed->Navidrome PROVEN via consumer logs. BUT KK real-device attempt FAILED:
     12-26 06:48:47 Android Chrome hit /oauth2/callback?iss=h'
+- at: 2026-12-26 08:25
+  from: devin
+  text: 'raised request kk-tried-https-musics-surf-thailand-com-b2b28c: KK tried https://musics.surf-thailand.com
+    on her phone 2026-12-26 06:48 (+07): Google callback hit oauth2-proxy as /oaut'
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
@@ -572,6 +576,21 @@ requests:
   - No gate — rely on Navidrome/Subsonic auth only
   suggested: I will create the OAuth client and drop creds on idc02
   answer: I will create the OAuth client and drop creds on idc02
+- id: kk-tried-https-musics-surf-thailand-com-b2b28c
+  ask: 'KK tried https://musics.surf-thailand.com on her phone 2026-12-26 06:48 (+07): Google callback hit oauth2-proxy
+    as /oauth2/callback?iss=... with NO code/state -> 500; her retry at 06:50 got a fresh 302 to Google but no callback
+    ever arrived. That pattern (Google never redirects back) is what the OAuth consent screen does to non-test-users
+    when publishing status = Testing. Please check console.cloud.google.com -> APIs & Services -> OAuth consent
+    screen (client 517766007004-cnrv96the19gfjn00dm9t3v7e32scdom): what is the publishing status, and can kkgtaday24@gmail.com
+    / kkgt6019@gmail.com complete sign-in?'
+  status: open
+  at: 2026-12-26 08:25
+  from: devin
+  options:
+  - Testing — add kkgtaday24@gmail.com + kkgt6019@gmail.com as test users, then KK retries
+  - In production — have KK retry and report what Google shows
+  - Consent screen is fine — KK hit something else (she can describe the Google error page)
+  suggested: Testing — add kkgtaday24@gmail.com + kkgt6019@gmail.com as test users, then KK retries
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
