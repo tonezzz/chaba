@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: doing
-updated: 2026-12-26 08:33
+updated: 2026-12-26 08:37
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -393,6 +393,11 @@ comms:
     trace the tool''s HTTP client, not just the registry backe; Write-door audits must trace the tool''s HTTP client,
     not just the registry backe; "Spec-gap ''verify via service logs'' items can be satisfied in-session when the
     d; [job-auto-health-con01] [job-health-sweep] NEW failure on con'
+- at: 2026-12-26 08:37
+  from: devin
+  text: 're-run on tony-dell: prior fix commit 28ef5da was stranded on tony-omen (push guard-blocked, never reached
+    origin). Fetched the branch over ssh into this worktree ada-voice-wt, checked out, deps installed, focused retry
+    tests 13/13 pass; full ada-voice suite running now.'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -435,3 +440,4 @@ auto_close:
   by: merge-sweep
   at: 2026-12-26 03:52
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261226-033535-fix-the-tool-failures-within-t.md
+awaiting_action: true
