@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-26 05:26
+updated: 2026-12-26 09:28
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,11 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-13 14:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: takeout-nest-pack-worker (Takeout-nest pack worker — con01) —
-    timer-no-next-elapse — journal: 5208 attempt(s), 5208 success(es), consec-fail=0'
-  req: jhs-con01-takeout-nest-pack-worker-new-e17
 - at: 2026-12-13 14:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (timer-no-next-elapse), now green.'
@@ -1166,5 +1161,15 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: ada-flood-news — was failing (consecutive-failures:5), now green.'
   req: jhs-con01-ada-flood-news-rec-e23
+- at: 2026-12-26 09:28
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on con01 (3 job(s)):
+
+    - audit-edge-upstreams: consecutive-failures:58 (consec=58, failing since 2026-12-18)
+
+    - mddb-cms-vector-reindex: consecutive-failures:6 (consec=6, failing since 2026-12-21)
+
+    - retry-storm-watch: timer-no-next-elapse (consec=0, failing since 2026-12-22)'
+  req: jhs-con01-summary-2026-12-26
 action:
   status: done
