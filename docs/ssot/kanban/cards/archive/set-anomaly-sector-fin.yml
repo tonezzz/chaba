@@ -1,8 +1,8 @@
-id: set-anomaly-sector-comm
-title: 'SET anomaly 2026-12-24: sector-momfit-cluster — 3 momentum-fit (mom6>0) gainers in sector COMM across 3
-  runs since 2026-12-17'
+id: set-anomaly-sector-fin
+title: 'SET anomaly 2026-12-24: sector-momfit-cluster — 3 momentum-fit (mom6>0) gainers in sector FIN across 2 runs
+  since 2026-12-17'
 column: done
-updated: 2026-12-25 00:32
+updated: 2026-12-27 04:23
 brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
   noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
 priority: low
@@ -14,7 +14,7 @@ tags:
 - hypothesis
 spec: 'Recurring SET anomaly detected by set-anomaly-scan on 2026-12-24.
 
-  - sector-momfit-cluster: 3 momentum-fit (mom6>0) gainers in sector COMM across 3 runs since 2026-12-17
+  - sector-momfit-cluster: 3 momentum-fit (mom6>0) gainers in sector FIN across 2 runs since 2026-12-17
 
 
   Context (regime6m gate / dual-momentum): FLAT (SET mom6 -7.6%), dual-mom long=False
@@ -57,18 +57,22 @@ action:
   executor: devin
   lane: free_lane
   status: done
-  queued_at: 1798119123
+  queued_at: 1798119134
   runner: con01
   attempts: 1
-  task_id: 20261225-002045-recurring-set-anomaly-detected
+  task_id: 20261225-010704-recurring-set-anomaly-detected
   sweep:
-    stale_running: 2026-12-25 00:31
+    stale_running: 2026-12-25 01:16
   verified: true
-ref: OPS-3235
+ref: OPS-3237
 comms:
 - at: 2026-12-24 20:32
   from: chaba
-  text: 'auto-card from set-anomaly-scan (trigger: sector-comm)'
+  text: 'auto-card from set-anomaly-scan (trigger: sector-fin)'
+- at: 2026-12-24 20:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-anomaly-sector-cons'' (backlog/queued shares adjudicated, carry,
+    cluster, con, evaluate, fit)'
 - at: 2026-12-24 20:32
   from: chaba
   text: 'possible duplicate/overlap: live card ''ansible-runner-tools-drift'' (backlog/idle shares detected)'
@@ -93,9 +97,6 @@ comms:
 - at: 2026-12-24 20:32
   from: chaba
   text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares holding)'
-- at: 2026-12-24 20:32
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares rejected)'
 - at: 2026-12-24 20:32
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.28 > 1.5)'
@@ -137,65 +138,67 @@ comms:
 - at: 2026-12-24 21:31
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.78 > 0.75)'
-- at: 2026-12-25 00:19
+- at: 2026-12-25 00:29
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-25 00:53
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 01:05
   from: con01
   text: claimed
-- at: 2026-12-25 00:21
+- at: 2026-12-25 01:07
   from: chaba
-  text: started devin-task-20261225-002045-recurring-set-anomaly-detected on con01 (dispatch executor=devin)
-- at: 2026-12-25 00:21
+  text: started devin-task-20261225-010704-recurring-set-anomaly-detected on con01 (dispatch executor=devin)
+- at: 2026-12-25 01:07
   from: chaba
   text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
-    D; Sibling sector-momfit-cluster cards (ENERG/INSUR/PROP filed 2026-12-23 alongside; [recurring-set-gainer-loser-anomaly-scan-823be4]
-    primer injected 8 lesson(s): Di; [set-anomaly-sector-insur] primer injected 8 lesson(s): Sibling sector-momfit-cl;
-    [set-anomaly-sector-prop] primer injected 8 lesson(s): Sibling sector-momfit-clu; Sector-momfit-cluster R1 events
-    are regime-gated like everyth'
-- at: 2026-12-25 00:22
+    D; [set-anomaly-sector-comm] primer injected 8 lesson(s): [edge-exhaust-gate-4-tool; Sibling sector-momfit-cluster
+    cards (ENERG/INSUR/PROP filed 2026-12-23 alongside; [recurring-set-gainer-loser-anomaly-scan-823be4] primer
+    injected 8 lesson(s): Di; [set-anomaly-sector-insur] primer injected 8 lesson(s): Sibling sector-momfit-cl;
+    [set-anomaly-sector-prop] primer injected 8 lesson(s): Siblin'
+- at: 2026-12-25 01:08
   from: devin
-  text: 'done: R1 sector-momfit-cluster already adjudicated by set-sector-momfit-cluster-2026-12-22 eval (no new
-    tradeable edge). Added COMM addendum — repeat-up sec fwd21 +0.19% vs +2.26% all-sector baseline, below average;
-    members are sector_laggard, regime FLAT. Verdict: close, no registry change. Deliverables in docs/reports/set-sector-momfit-cluster-2026-12-22.{md,json}
-    (comm_clusters block) + dispatch-outcome doc.'
-- at: 2026-12-25 00:31
+  text: 'Verdict: close — already adjudicated. FIN per-sector addendum added to set-sector-momfit-cluster-2026-12-22.{md,json}
+    (fin_clusters): repeat-up sec fwd21 +0.48% vs +2.26% all-sector mean — weakest sector cut yet; dn-regime cluster
+    days -6.24%. Today''s BYDH/FNS pops are dead_cat mom6<0, not the momfit cluster members; dead-cat reversion
+    stays REJECTED (OPS-2638). Regime FLAT gates all sims to zero. No registry change. Outcome doc: dispatch-outcome-20261225-010704-recurring-set-anomaly-detected.md'
+- at: 2026-12-25 01:16
   from: chaba
-  text: 'merge-sweep: devin-task-20261225-002045-recurring-set-anomaly-detected no longer active on con01 but card
+  text: 'merge-sweep: devin-task-20261225-010704-recurring-set-anomaly-detected no longer active on con01 but card
     still says running — sweeping its branch'
-- at: 2026-12-25 00:31
+- at: 2026-12-25 01:16
   from: chaba
-  text: 'merge-sweep: merged 5fd9a29c (dispatch/20261225-002045-recurring-set-anomaly-detected from con01) -> origin/master
-    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261225-002045-recurring-set-anomaly-detected.md)
+  text: 'merge-sweep: merged 3ceea05d (dispatch/20261225-010704-recurring-set-anomaly-detected from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261225-010704-recurring-set-anomaly-detected.md)
     — auto-closed'
-- at: 2026-12-25 00:31
+- at: 2026-12-25 01:16
   from: local
-  text: 'pub milestone: card verified: set-anomaly-sector-comm on idc03 — merged 5fd9a29c (dispatch/20261225-002045-recurring-set-anomaly-detected
-    from con01) -> origin/master — verified — auto- — merged 5fd9a29c (dispatch/20261225-002045-recurring-set-anomaly-detected
-    from con01) -> origin/master — verified — auto-closed [evt-48f6a94a5efb792d]'
-- at: 2026-12-25 00:31
+  text: 'pub milestone: card verified: set-anomaly-sector-fin on idc03 — merged 3ceea05d (dispatch/20261225-010704-recurring-set-anomaly-detected
+    from con01) -> origin/master — verified — auto- — merged 3ceea05d (dispatch/20261225-010704-recurring-set-anomaly-detected
+    from con01) -> origin/master — verified — auto-closed [evt-9cbf8f667c870647]'
+- at: 2026-12-25 01:16
   from: chaba
-  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-002045-recurring-set-anomaly-detected,
-    branch dispatch/20261225-002045-recurring-set-anomaly-detected on con01'
-- at: 2026-12-25 00:32
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-010704-recurring-set-anomaly-detected,
+    branch dispatch/20261225-010704-recurring-set-anomaly-detected on con01'
+- at: 2026-12-25 01:17
+  from: chaba
+  text: 'merge-sweep: dispatch/20261225-010704-recurring-set-anomaly-detected already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261225-010704-recurring-set-anomaly-detected.md) — auto-closed'
+- at: 2026-12-25 01:17
+  from: local
+  text: 'pub milestone: card verified: set-anomaly-sector-fin on idc03 — dispatch/20261225-010704-recurring-set-anomaly-detected
+    already in origin/master — verified — auto-closed — dispatch/20261225-010704-recurring-set-anomaly-detected
+    already in origin/master — verified — auto-closed [evt-be615a2e5058ac0e]'
+- at: 2026-12-25 01:17
   from: chaba
   text: ran under executor=devin provider=devin model=swe-2-flash-medium
-- at: 2026-12-25 00:32
-  from: chaba
-  text: pushed dispatch/20261225-002045-recurring-set-anomaly-detected to origin
-- at: 2026-12-25 00:32
-  from: chaba
-  text: dispatch/20261225-002045-recurring-set-anomaly-detected already in origin/master (ancestor check after merge
-    failure)
-- at: 2026-12-25 00:32
-  from: chaba
-  text: 'merge-sweep: dispatch/20261225-002045-recurring-set-anomaly-detected already in origin/master — marked
-    verified (exit_code=0; outcome doc dispatch-outcome-20261225-002045-recurring-set-anomaly-detected.md) — auto-closed'
-- at: 2026-12-25 00:32
-  from: local
-  text: 'pub milestone: card verified: set-anomaly-sector-comm on idc03 — dispatch/20261225-002045-recurring-set-anomaly-detected
-    already in origin/master — verified — auto-closed — dispatch/20261225-002045-recurring-set-anomaly-detected
-    already in origin/master — verified — auto-closed [evt-cd767f9c7ca33e71]'
+- at: 2026-12-27 04:23
+  from: tony
+  text: archived (2d in done, verified)
 claim:
-  since: 2026-12-25 00:19
+  since: 2026-12-25 01:05
 auto_close:
   by: merge-sweep
-  at: 2026-12-25 00:31
-  note: verified — exit_code=0; outcome doc dispatch-outcome-20261225-002045-recurring-set-anomaly-detected.md
+  at: 2026-12-25 01:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261225-010704-recurring-set-anomaly-detected.md

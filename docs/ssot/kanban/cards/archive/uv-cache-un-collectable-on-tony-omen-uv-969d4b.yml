@@ -1,7 +1,7 @@
 id: uv-cache-un-collectable-on-tony-omen-uv-969d4b
 title: uv cache un-collectable on tony-omen — `uv run` daemons hold .lock forever (50G and growing ~7.6G/day)
 column: done
-updated: 2026-12-25 01:17
+updated: 2026-12-27 04:23
 brief: 'Found during OPS-2762 disk-alert dispatch: `uv cache clean` on tony-omen fails — .cache/uv/.lock is held
   open by long-lived `uv run openjev serve` processes (PID 3330/3384, ports 8777/8778, up since Dec-6). disk-remediate.yml''s
   UV_LOCK_TIMEOUT=5 purge hits the same wall, so the ~50G uv cache can never be reclaimed while those services live,
@@ -257,6 +257,9 @@ comms:
     ports 8777/8778), so option (c) materialized-venv is already deployed for openjev. uv cache clean still blocks:
     current .lock holder is PID 3288516 ''uv tool uvx git+https://github.com/googlecolab/colab-mcp'' (colab-mcp
     MCP server, long-running). Implication: ANY long-lived uvx/uv-run'
+- at: 2026-12-27 04:23
+  from: tony
+  text: archived (2d in done, verified)
 spec_verified: '2026-12-19'
 action:
   type: dispatch
