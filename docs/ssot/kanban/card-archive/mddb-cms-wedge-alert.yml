@@ -452,3 +452,20 @@ comms:
   from: chaba
   text: '[2026-12-20 00:04] POST-RESTART OK — /health 200 AND write canary ok within 120s of the restart (health+write
     ok). bbolt replay + vector rebuild window (~1-3min) is expected; episode closes on the next ok probe.'
+- at: 2026-12-20 00:19
+  from: chaba
+  text: '[2026-12-20 00:19] WEDGE SUSPECTED — mddb-cms.service probes failing 7 consecutive runs (write-canary curl
+    rc=28 curl: (28) Operation timed out after 10003 milliseconds with 0 bytes received (10.0s), ~14min at 2min
+    cadence) | cms embed queue depth=17/4000 dropped=0. Signature of the 2026-12-14 incident: process alive but
+    TCP accept queue full — every :11027 client times out while systemd shows active(running). The 2026-12-15 variant
+    (MEM-2549): /health 200 while /v1/add wedged — the write canary'
+- at: 2026-12-20 00:21
+  from: chaba
+  text: '[2026-12-20 00:21] still failing — 8 consecutive probe runs (write-canary curl rc=28 curl: (28) Operation
+    timed out after 10002 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=23/4000 dropped=0).'
+- at: 2026-12-20 00:23
+  from: chaba
+  text: '[2026-12-20 00:23] AUTO-RESTART — 9 consecutive probe failures (write-canary curl rc=28 curl: (28) Operation
+    timed out after 10002 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=20/4000 dropped=0).
+    Issued ''systemctl --user restart mddb-cms.service'' (restart ok; restart #2 today, cap 6). Polling /health
+    + write canary for 120s…'
