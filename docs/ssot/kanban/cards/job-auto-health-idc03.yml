@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-26 20:28
+updated: 2026-12-26 21:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,23 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 14:29
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:9), now green.'
-  req: jhs-idc03-chaba-tony-ideas-rec-e16
-- at: 2026-12-21 14:29
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (consecutive-failures:20), now green.'
-  req: jhs-idc03-kanban-sync-rec-e25
-- at: 2026-12-21 14:29
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-tony — was failing (consecutive-failures:129),
-    now green.'
-  req: jhs-idc03-media-inbox-update-tony-rec-e7
-- at: 2026-12-21 14:30
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: ops-health-report — was failing (consecutive-failures:19), now green.'
-  req: jhs-idc03-ops-health-report-rec-e11
 - at: 2026-12-21 15:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: chaba-nag (Chaba nag — repeat pending-decision pushes) — consecutive-failures:3
@@ -1083,5 +1066,25 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wiki-talk-watch-rec-e16
+- at: 2026-12-26 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 920 attempt(s), 920 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e43
+- at: 2026-12-26 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: news-flood (Hourly flood-news refresh) — consecutive-failures:3
+    — journal: 42 attempt(s), 38 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "news-flood", "service_result":
+    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "T'''
+  req: jhs-idc03-news-flood-new-e10
+- at: 2026-12-26 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
+    auto-reply) — timer-no-next-elapse — journal: 167 attempt(s), 167 success(es), consec-fail=0'
+  req: jhs-idc03-wiki-talk-watch-new-e16
+- at: 2026-12-26 21:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e31
 action:
   status: done
