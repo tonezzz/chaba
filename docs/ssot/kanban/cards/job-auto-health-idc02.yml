@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-26 12:24
+updated: 2026-12-26 13:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,23 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-19 23:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: cms-publish-site (CMS -> www static publish (every 15min)) — consecutive-failures:3
-    — journal: 261 attempt(s), 147 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "cms-publish-site",
-    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
-    "mddb_erro'''
-  req: jhs-idc02-cms-publish-site-new-e4
-- at: 2026-12-20 00:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: cms-publish-site — was failing (consecutive-failures:3), now green.'
-  req: jhs-idc02-cms-publish-site-rec-e5
-- at: 2026-12-20 03:24
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on idc02 (1 job(s)):
-
-    - ansible-audit-board: consecutive-failures:3 (consec=3, failing since 2026-12-08)'
-  req: jhs-idc02-summary-2026-12-20
 - at: 2026-12-20 04:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
@@ -985,5 +968,20 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-cam-wall-pull-vps-rec-e58
+- at: 2026-12-26 13:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1088 attempt(s), 1088 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e58
+- at: 2026-12-26 13:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 52 attempt(s), 49 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e46
+- at: 2026-12-26 13:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 52 attempt(s), 52 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e57
 action:
   status: done
