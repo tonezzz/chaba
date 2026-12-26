@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-26 16:24
+updated: 2026-12-26 17:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,21 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 09:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:4), now green.'
-  req: jhs-idc03-chaba-tony-ideas-rec-e15
-- at: 2026-12-21 09:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: news-flood — was failing (consecutive-failures:4), now green.'
-  req: jhs-idc03-news-flood-rec-e9
-- at: 2026-12-21 10:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
-    — consecutive-failures:3 — journal: 124 attempt(s), 49 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "chaba-tony-ideas", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_err'''
-  req: jhs-idc03-chaba-tony-ideas-new-e15
 - at: 2026-12-21 10:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
@@ -1078,5 +1063,21 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wiki-talk-watch-rec-e15
+- at: 2026-12-26 17:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 835 attempt(s), 835 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e41
+- at: 2026-12-26 17:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: mddb-cms-wedge-watchdog (mddb-cms wedge watchdog (:11027 health
+    + write-canary probes -> alert + gated auto-restart)) — consecutive-failures:12 — journal: 1135 attempt(s),
+    984 success(es), consec-fail=12 — last error: ''{"ok": true, "job": "mddb-cms-wedge-watchdog", "service_result":
+    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "md'''
+  req: jhs-idc03-mddb-cms-wedge-watchdog-new-e12
+- at: 2026-12-26 17:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: house-timeline — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-house-timeline-rec-e5
 action:
   status: done
