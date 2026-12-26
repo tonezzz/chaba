@@ -1,119 +1,177 @@
-id: ada-guest-lane-provision-guest-chaba-bac-8ebc3d
-title: 'ada-guest lane: provision guest Chaba backend for chaba-phone Guest persona'
+id: fleet-tooling-catalog-v2-unify-runner-to-4bb113-spec-gap
+title: 'fleet-tooling-catalog-v2-unify-runner-to-4bb113: spec-gap remainder (1 item(s))'
 column: done
-updated: 2026-12-24 21:25
-spec: 'Backend half of card chaba-phone-persona-icon-menu (OPS-3126). The chaba-phone app v0.8.0 ships a Guest persona
-  tile rendering ''soon'' until ADA_API_KEY_GUEST is baked — this card provisions the lane it points at.
+updated: 2026-12-27 04:23
+brief: 'Auto-carded by merge-sweep: dispatch 20261223-152826-context-verified-2026-12-23-on covered only part of
+  fleet-tooling-catalog-v2-unify-runner-to-4bb113''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of fleet-tooling-catalog-v2-unify-runner-to-4bb113 — spec_coverage gap declared by dispatch 20261223-152826-context-verified-2026-12-23-on
+  (outcome doc dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md).
+
+  Parent card: docs/ssot/kanban/cards/fleet-tooling-catalog-v2-unify-runner-to-4bb113.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=fleet-tooling-catalog-v2-unify-runner-to-4bb113 sig=0d41a970416d59da run=1
 
 
-  Follow the checklist in docs/kb/chaba-guest-service.md ''Standing up a guest lane'' verbatim:
+  UNCOVERED SPEC ITEMS:
 
-  1. New ada-guest.service on idc03 — same pwa_server.py ExecStart pattern as ada-ha-tony/ada-kk, own port (~8010
-  next free), EnvironmentFile=~/.config/secrets/ada-guest.env.
-
-  2. Env: CHABA_MEMORY=1 (file-backed guest memory, NOT MDDB banks), ADA_PWA_NAME=''Chaba — guests'', Gemini key
-  from the shared FREE pool only (never a per-lane paid key), ADA_EXCLUDED_TOOLS extended only if a read leaks.
-
-  3. HA credentials = the real fence: dedicated svc-chaba-guest HA account on tony-ha with entity allowlist (lights/media/common
-  areas) — never the owner token. Zero-HA-token lane is an acceptable v1 per the checklist''s open decision.
-
-  4. Dedicated ada-ha-guest-keys.json for device pairing.
-
-  5. No bank/CMS envs — guest mode ignores MDDB banks by design.
-
-  6. Add ada-guest to deploy-ada.sh SERVICES + ssot.jobs.yml entry (job-card done-when: rendered unit exists + timer/service
-  active evidence).
-
-  7. Cgroup caps: MemoryMax=512M CPUQuota=50% drop-in.
-
-  8. Do NOT add a guest persona to LINE_NAME_BACKENDS.
+  - DONE WHEN: manifest v2 single catalog; uncataloged audit on existing schedule; contract tests pass; one full
+  converge+audit cycle drift:false
 
 
-  Done-when: WS endpoint live (pick route e.g. /apps/ha/ada-guest/ws matching the other lanes), a minted device
-  key delivered to tony-omen ~/.gradle/gradle.properties as ADA_API_KEY_GUEST, chaba-phone rebuilt with the Guest
-  tile live, and one guest-mode smoke session verified (enroll speaker -> ada_remember kind=guest -> recall). Open
-  decisions on the KB doc (guest device surface, HA allowlist vs zero-token) default to: zero HA token v1, chaba-phone
-  is the guest surface.'
+  --- parent spec (context) ---
+
+  CONTEXT (verified 2026-12-23 on tony-dell): the runner-tool layer already has a working control plane — scripts/devin/runner-tooling.manifest.json
+  pins sha256 for 7 dispatch tools; ansible/playbooks/deploy-runner-tools.yml converges them to ~/.local/bin (checksum-gated
+  + post-deploy hash assert); runner-tools-converge.timer (2h, per-host local scope + tony-dell fleet pass) heals
+  drift; sync-runner-tools.sh heals on every git-safe-pull tick; audit-runner-tools.yml + runner-drift-rearm.py
+  audit->card; verify-runner-tools-sync.yml (ansible-runner-tool-guard job) previews drift daily and already distinguishes
+  required-vs-leaf tools. Last converge 2026-12-23 12:13 rc=0 drift:false.
+
+
+  GAPS: (1) only 7 of ~114 ~/.local/bin entries on tony-dell are pinned — cast-*, chaba-*, deploy-*, backup scripts
+  etc. are deployed by other playbooks or by hand with no content pin and no drift audit; (2) three overlapping
+  catalogs: runner-tooling.manifest.json (sha pins), docs/ssot/infrastructure/ssot.software-versions.yml (5 versioned
+  tools: opencode_standalone, opencode_cli_npm, openchamber_web, devin_cli, devin_desktop), ssot.host-software.yml
+  (capability probes); (3) write paths are undeclared per tool (ansible copy | repo-sync hook | runner-agent _self_update
+  | manual); (4) ''in manifest'' != ''managed'' because leaf tools are deliberately unpinned.
+
+
+  WORK:
+
+  1. Generalize scripts/devin/runner-tooling.manifest.json into a fleet tooling catalog (rename or version-bump;
+  keep schemaVersion discipline). Proposed per-tool fields: {source, dest, sha256, hosts|scope, class: required|leaf|catalog-only,
+  delivery: ansible|repo-sync|self-update|manual, probe?, update_policy?}. Migrate the existing 7 entries unchanged
+  (same pins — do NOT recompute).
+
+  2. Add an UNCATALOGED-BINARY audit (report-only): probe lists ~/.local/bin per managed host, subtracts manifest
+  dests + known package-managed names (pip/npm/pipx/ansible/pipx globals), emits findings to runner-drift-rearm
+  or a report artifact for human classification (pin / declare leaf / remove). Must never auto-delete.
+
+  3. Reference (not duplicate) the 5 ssot.software-versions.yml tools in the catalog — single listing, keep their
+  probe/policy fields where they live; catalog holds the pointer.
+
+  4. Declare delivery: per tool and have audit-runner-tools.yml (or a sibling) verify installed bytes match the
+  declared path''s expectation; drift on a ''manual'' tool is report-only.
+
+  5. Update tests/board/test_runner_tooling_contract.py and any manifest consumers (sync-runner-tools.sh, runner-tools-converge.sh,
+  deploy/audit/verify playbooks, runner-fleet-health.py) for the v2 schema — backward-compatible read of v1 during
+  migration is fine.
+
+
+  CONSTRAINTS: ansible stays the actuator (no control-plane rewrite — assessed and rejected: drift is convergence/process,
+  not language). Do not change pin values. Leaf-tool semantics (update-only, never bootstrapped) must be preserved
+  — encode class explicitly. All probes stdlib bash/python3 (hosts have no yaml guarantee). Card mutations via board-api
+  only.
+
+
+  DONE WHEN: manifest v2 is the single catalog for managed ~/.local/bin tools; uncataloged-binary audit runs report-only
+  on the existing audit schedule; contract tests pass; one full converge+audit cycle shows drift:false.'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798091975
-  lane: free_lane
-  lane_source: kw
-  executor: devin
   repo: chaba
-  attempts: 1
-  runner: tony-dell
-  task_id: 25691224-203528-backend-half-of-card-chaba-pho
+  status: done
+  queued_at: 1798107003
+  lane: devin
+  lane_source: fallback
+  attempts: 2
+  result: 'exit=1 -task-20261224-165830-remainder-of-fleet-tooling-cat.service: Failed with result ''exit-code''.
+    | devin-task-20261224-165830-remainder-of-fleet-tooling-cat.service: Consumed 32.999s CPU time over 10min 17.244s
+    wall clock time, 1G memory peak.'
+  last_failure: 'exit=1 -task-20261224-165830-remainder-of-fleet-tooling-cat.service: Failed with result ''exit-code''.
+    | devin-task-20261224-165830-remainder-of-fleet-tooling-cat.service: Consumed 32.999s CPU time over 10min 17.244s
+    wall clock time, 1G memory peak.'
+  runner: idc02
+  task_id: 20261225-000334-remainder-of-fleet-tooling-cat
   sweep:
-    stale_running: 2026-12-24 21:15
+    stale_running: 2026-12-25 00:15
   verified: true
 comms:
-- at: 2026-12-23 13:34
-  from: chaba
-  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-23 14:30
-  from: chaba
-  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
-- at: 2026-12-23 14:30
-  from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-23 14:30
-  from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-23 14:30
-  from: chaba
-  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-23 14:31
-  from: chaba
-  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
-- at: 2026-12-23 14:31
-  from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-23 14:31
-  from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-23 14:32
-  from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-23 14:33
-  from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-23 15:00
-  from: chaba
-  text: 'tony-dell defers: staggered release window (~184s left)'
-- at: 2026-12-23 15:00
-  from: chaba
-  text: 'tony-macbook defers: staggered release window (~239s left)'
-- at: 2026-12-23 15:00
-  from: chaba
-  text: 'mn01 defers: staggered release window (~30s left)'
-- at: 2026-12-23 15:04
-  from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-23 15:04
-  from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-23 15:04
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-23 15:27
-  from: chaba
-  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-23 15:59
   from: chaba
-  text: 'idc03 defers: fleet devin-lane gate: fleet devin concurrency cap reached — another session holds the slot'
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-tooling-catalog-v2-unify-runner-to-4bb113'' (review/done
+    shares 4bb113, bin, software, tooling, uncataloged, unify)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares etc, overlapping,
+    unify)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-host-software-alert'' (backlog/idle shares capability,
+    software)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares copy, deployed,
+    etc, rename, web)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, git, managed, sibling)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares declare, deployed, undeclared)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: auto-carded from fleet-tooling-catalog-v2-unify-runner-to-4bb113's spec_coverage gap — dispatch 20261223-152826-context-verified-2026-12-23-on
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md)
+    carry the context
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.84 > 0.7)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-23 16:00
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-23 16:00
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
 - at: 2026-12-23 16:02
   from: chaba
   text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:04
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-23 16:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-23 16:09
   from: chaba
   text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
@@ -130,32 +188,22 @@ comms:
   from: chaba
   text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-23 16:19
+- at: 2026-12-23 16:18
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 16:20
   from: chaba
   text: 'con01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-23 17:00
+- at: 2026-12-23 16:22
   from: chaba
-  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
-    the card stays queued for a Linux runner (executor=opencode/script serve here)'
-- at: 2026-12-23 17:00
-  from: chaba
-  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
-- at: 2026-12-23 17:01
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.12 > 0.7)'
-- at: 2026-12-23 17:01
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
-- at: 2026-12-23 17:03
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-23 17:09
   from: chaba
-  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-23 17:44
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 18:02
   from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.89 > 0.7)'
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-23 18:18
   from: chaba
   text: 'mn01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a valid
@@ -176,50 +224,50 @@ comms:
   from: chaba
   text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-23 21:25
+- at: 2026-12-23 22:00
   from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-23 21:43
+  text: 'idc03 defers: host overloaded (5m load/core 1.53 > 0.7)'
+- at: 2026-12-23 22:07
   from: chaba
-  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-23 22:09
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 22:10
   from: chaba
   text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
     not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 - at: 2026-12-23 22:10
   from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-23 22:10
-  from: chaba
   text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-23 22:11
   from: chaba
   text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:12
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
 - at: 2026-12-23 22:16
   from: chaba
   text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-23 22:28
+- at: 2026-12-23 22:29
   from: chaba
   text: 'con01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 22:32
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.95 > 0.8)'
 - at: 2026-12-23 22:57
   from: chaba
   text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
     set ansible: <playbook path> or `na: <reason>`'
-- at: 2026-12-23 23:01
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.48 > 0.7)'
 - at: 2026-12-23 23:03
   from: chaba
   text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-23 23:45
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.80 > 0.7)'
 - at: 2026-12-24 00:07
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
@@ -234,11 +282,11 @@ comms:
     disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 - at: 2026-12-24 00:29
   from: chaba
-  text: 'con01 defers: host overloaded (5m load/core 2.13 > 1.6)'
-- at: 2026-12-24 00:29
-  from: chaba
   text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 00:29
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.13 > 1.6)'
 - at: 2026-12-24 00:32
   from: chaba
   text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
@@ -255,15 +303,9 @@ comms:
   from: chaba
   text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-24 02:12
-  from: chaba
-  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 02:19
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-24 02:30
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
 - at: 2026-12-24 03:45
   from: chaba
   text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
@@ -298,7 +340,10 @@ comms:
   from: chaba
   text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-23T21:15:23Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-24 04:10
+- at: 2026-12-24 04:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.92 > 0.7)'
+- at: 2026-12-24 04:11
   from: chaba
   text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
     not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
@@ -315,51 +360,51 @@ comms:
   text: 'tony-dell defers: staggered release window (~165s left)'
 - at: 2026-12-24 04:15
   from: chaba
-  text: 'mn01 defers: staggered release window (~55s left)'
+  text: 'mn01 defers: staggered release window (~54s left)'
 - at: 2026-12-24 04:16
   from: chaba
-  text: 'tony-macbook defers: staggered release window (~239s left)'
+  text: 'tony-macbook defers: staggered release window (~238s left)'
 - at: 2026-12-24 04:16
   from: chaba
-  text: 'idc02 defers: staggered release window (~186s left)'
+  text: 'idc02 defers: staggered release window (~185s left)'
 - at: 2026-12-24 04:16
   from: chaba
-  text: 'con01 defers: staggered release window (~65s left)'
+  text: 'tony-omen defers: staggered release window (~142s left)'
 - at: 2026-12-24 04:16
   from: chaba
-  text: 'tony-omen defers: staggered release window (~145s left)'
+  text: 'con01 defers: staggered release window (~58s left)'
 - at: 2026-12-24 04:16
   from: chaba
   text: 'idc03 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 - at: 2026-12-24 04:18
   from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-24 04:19
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 04:18
   from: chaba
-  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 04:19
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 04:19
   from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 04:20
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-24 04:24
+- at: 2026-12-24 04:27
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-24 04:28
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 04:29
   from: chaba
   text: 'con01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-24 05:02
+- at: 2026-12-24 05:18
   from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.00 > 0.7)'
-- at: 2026-12-24 05:46
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.88 > 0.7)'
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
 - at: 2026-12-24 06:21
   from: chaba
   text: 'mn01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a valid
@@ -367,6 +412,9 @@ comms:
 - at: 2026-12-24 06:54
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-24 07:44
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
 - at: 2026-12-24 07:44
   from: chaba
   text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
@@ -379,16 +427,16 @@ comms:
   text: 'mn01 defers: staggered release window (~37s left)'
 - at: 2026-12-24 08:14
   from: chaba
-  text: 'con01 defers: staggered release window (~88s left)'
+  text: 'con01 defers: staggered release window (~84s left)'
 - at: 2026-12-24 08:15
   from: chaba
-  text: 'idc02 defers: staggered release window (~186s left)'
+  text: 'idc02 defers: staggered release window (~185s left)'
 - at: 2026-12-24 08:15
   from: chaba
-  text: 'tony-macbook defers: staggered release window (~207s left)'
+  text: 'tony-macbook defers: staggered release window (~206s left)'
 - at: 2026-12-24 08:16
   from: chaba
-  text: 'tony-omen defers: staggered release window (~90s left)'
+  text: 'tony-omen defers: staggered release window (~88s left)'
 - at: 2026-12-24 08:16
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -407,7 +455,7 @@ comms:
 - at: 2026-12-24 08:23
   from: chaba
   text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
-- at: 2026-12-24 08:29
+- at: 2026-12-24 08:34
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 08:38
@@ -423,24 +471,20 @@ comms:
   from: chaba
   text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-24 09:04
+- at: 2026-12-24 10:01
   from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+  text: 'idc03 defers: host overloaded (5m load/core 1.33 > 0.7)'
 - at: 2026-12-24 10:02
   from: chaba
   text: 'kk-mac defers: host overloaded (5m load/core 1.97 > 1.2)'
-- at: 2026-12-24 10:04
-  from: chaba
-  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
-    the card stays queued for a Linux runner (executor=opencode/script serve here)'
-- at: 2026-12-24 10:10
-  from: chaba
-  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
-    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 - at: 2026-12-24 10:11
   from: chaba
   text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 10:11
+  from: chaba
+  text: 'tony-macbook notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 - at: 2026-12-24 10:12
   from: chaba
   text: 'tony-dell notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
@@ -455,16 +499,13 @@ comms:
 - at: 2026-12-24 10:23
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 10:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.79 > 0.7)'
 - at: 2026-12-24 10:29
   from: chaba
   text: 'con01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-24 11:02
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.86 > 0.7)'
-- at: 2026-12-24 12:11
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.83 > 0.7)'
 - at: 2026-12-24 12:17
   from: chaba
   text: 'tony-omen notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
@@ -478,13 +519,13 @@ comms:
   from: chaba
   text: 'tony-omen notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-24 12:59
+- at: 2026-12-24 12:57
   from: chaba
-  text: 'idc03 defers: fleet devin-lane gate: fleet devin concurrency cap reached — another session holds the slot'
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
 - at: 2026-12-24 13:16
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
-- at: 2026-12-24 14:18
+- at: 2026-12-24 14:17
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 14:19
@@ -493,45 +534,74 @@ comms:
 - at: 2026-12-24 14:19
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-24 14:30
+- at: 2026-12-24 14:41
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-24 15:12
+- at: 2026-12-24 15:17
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 15:19
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
-- at: 2026-12-24 15:26
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
 - at: 2026-12-24 15:27
   from: chaba
   text: 'tony-macbook defers: host overloaded (5m load/core 1.31 > 1.0)'
-- at: 2026-12-24 15:52
+- at: 2026-12-24 15:53
   from: devin
-  text: 'card stamped: ansible=ansible/playbooks/ada-guest-lane.yml by devin: 2026-12-24 hygiene sweep: ansible-first
+  text: 'card stamped: ansible=ansible/playbooks/deploy-runner-tools.yml by devin: 2026-12-24 hygiene sweep: ansible-first
     disposition triage'
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-24 15:53
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
 - at: 2026-12-24 15:59
   from: chaba
   text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
-- at: 2026-12-24 16:05
-  from: chaba
-  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
-    the card stays queued for a Linux runner (executor=opencode/script serve here)'
 - at: 2026-12-24 16:22
   from: chaba
   text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-24 16:25
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-24 by devin: 2026-12-24 hygiene sweep: spec references re-verified
+    during queue triage'
+- at: 2026-12-24 16:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.11 > 0.7)'
 - at: 2026-12-24 16:48
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-12-24 17:03
+- at: 2026-12-24 16:57
+  from: mn01
+  text: claimed
+- at: 2026-12-24 16:58
   from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.57 > 0.7)'
+  text: started devin-task-20261224-165830-remainder-of-fleet-tooling-cat on mn01 (dispatch)
+- at: 2026-12-24 16:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): Manifest-pinned tool playbooks (deploy-devin-dispatch*.yml) are cheap to fully
+    v; [fleet-tooling-catalog-v2-unify-runner-to-4bb113] primer injected 8 lesson(s): M; "runner-tools-converge.timer
+    fires every 2h per host; each host''s runner-drift-r; runner-agent `_self_update()` ignores the manifest pin
+    (mtime-guard only) while ; [fleet-tooling-catalog-v2-unify-runner-to-4bb113] DONE (commit f40a459e05c + out;
+    [runner-tooling-catalog-gaps] primer injected 8 lesson(s): "r'
+- at: 2026-12-24 17:06
+  from: devin
+  text: 'starting remainder verify on mn01: DONE-WHEN items only — manifest v2 single catalog, uncataloged audit
+    on schedule, contract tests, one converge+audit cycle drift:false. Checking live state + running contract tests.'
+- at: 2026-12-24 17:10
+  from: mn01
+  text: 'finished (failed): exit=1 -task-20261224-165830-remainder-of-fleet-tooling-cat.service: Failed with result
+    ''exit-code''. | devin-task-202612 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-24 17:10
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261224-165830-remainder-of-fleet-tooling-cat (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-24 17:10
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-24 17:40'
 - at: 2026-12-24 17:10
   from: chaba
   text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
@@ -542,11 +612,11 @@ comms:
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-24 17:10
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-24T10:40:39Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-24 17:10
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-24T10:40:39Z)
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-24 17:11
   from: chaba
@@ -594,16 +664,16 @@ comms:
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-24 17:42
   from: chaba
-  text: 'idc02 defers: staggered release window (~202s left)'
+  text: 'idc02 defers: staggered release window (~201s left)'
 - at: 2026-12-24 17:42
   from: chaba
-  text: 'con01 defers: staggered release window (~72s left)'
+  text: 'con01 defers: staggered release window (~65s left)'
 - at: 2026-12-24 17:42
   from: chaba
-  text: 'tony-omen defers: staggered release window (~146s left)'
+  text: 'tony-omen defers: staggered release window (~143s left)'
 - at: 2026-12-24 17:42
   from: chaba
-  text: 'tony-macbook defers: staggered release window (~199s left)'
+  text: 'tony-macbook defers: staggered release window (~195s left)'
 - at: 2026-12-24 17:46
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -628,28 +698,25 @@ comms:
 - at: 2026-12-24 17:54
   from: chaba
   text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
-- at: 2026-12-24 18:23
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
 - at: 2026-12-24 18:27
   from: chaba
   text: 'idc02 defers: staggered release window (~233s left)'
 - at: 2026-12-24 18:27
   from: chaba
-  text: 'con01 defers: staggered release window (~100s left)'
-- at: 2026-12-24 18:27
-  from: chaba
   text: 'tony-macbook defers: staggered release window (~245s left)'
 - at: 2026-12-24 18:27
   from: chaba
-  text: 'tony-dell defers: staggered release window (~124s left)'
+  text: 'con01 defers: staggered release window (~95s left)'
+- at: 2026-12-24 18:27
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~123s left)'
 - at: 2026-12-24 18:30
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 18:31
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-24 18:31
+- at: 2026-12-24 18:32
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 18:32
@@ -665,121 +732,83 @@ comms:
 - at: 2026-12-24 19:26
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
-- at: 2026-12-24 20:34
-  from: tony-dell
+- at: 2026-12-24 19:35
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-24 20:48
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 21:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.78 > 0.75)'
+- at: 2026-12-24 22:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.59 > 0.7)'
+- at: 2026-12-24 22:29
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-24 22:51
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 00:02
+  from: idc02
   text: claimed
-- at: 2026-12-24 20:35
+- at: 2026-12-25 00:03
   from: chaba
-  text: started devin-task-25691224-203528-backend-half-of-card-chaba-pho on tony-dell (dispatch executor=devin)
-- at: 2026-12-24 20:35
+  text: started devin-task-20261225-000334-remainder-of-fleet-tooling-cat on idc02 (dispatch)
+- at: 2026-12-25 00:03
   from: chaba
-  text: 'primer injected 8 lesson(s): "mn-ha-dev is a Home Assistant instance, not an ada backend — the ada lab
-    lane i; Gemini Live provider caps surface as ws {type:error, stage:provider_connect, cod; runbook docs/kb/ada-persona-map.md:
-    Ada persona map — who exists, where they liv; "Gemini Live provider caps arrive as ws error frame {stage:provider_connect,
-    cod; tony-dell `~/.local/share/devin/ada-audit-marker` was ~15d stale; session-audit ; "hub persona bases are
-    absolute idc03 URLs, so a missing /app'
-- at: 2026-12-24 20:41
+  text: 'primer injected 8 lesson(s): Manifest-pinned tool playbooks (deploy-devin-dispatch*.yml) are cheap to fully
+    v; [fleet-tooling-catalog-v2-unify-runner-to-4bb113] primer injected 8 lesson(s): M; [fleet-tooling-catalog-v2-unify-runner-to-4bb113]
+    DONE (commit f40a459e05c + out; [runner-tooling-catalog-gaps] primer injected 8 lesson(s): [runner-tooling-catal;
+    "runner-tools-converge.timer fires every 2h per host; each host''s runner-drift-r; job timeout bumps in ssot.jobs.yml
+    only take effect on the li'
+- at: 2026-12-25 00:11
   from: devin
-  text: 'dispatch started (tony-dell worktree). Plan: ada-guest.service on idc03 :8011, CHABA_MEMORY=1, zero HA
-    token v1, free-pool Gemini key, dedicated keys file; then SERVICES list + ssot.services.yml/routes registry
-    updates, device key to omen gradle.properties, chaba-phone rebuild, guest smoke session.'
-- at: 2026-12-24 21:11
-  from: devin
-  text: 'DONE (backend half) — ada-guest.service live on idc03 :8011, CHABA_MEMORY=1, zero HA token v1, free-pool
-    Gemini, 512M/50% caps, dedicated keys file. guest-phone key minted -> omen gradle.properties ADA_API_KEY_GUEST;
-    chaba-phone APK rebuilt on omen (/tmp/chaba-phone-v090-guest.apk, key baked). Guest smoke verified end-to-end:
-    enroll pending -> ada_remember kind=guest staged+approved -> recall returned iced tea. Registries committed
-    on dispatch branch: SERVICES map, ssot.services.yml, persona-lan'
-- at: 2026-12-24 21:12
+  text: 'DONE — all four DONE-WHEN clauses verified live. manifest v2 single catalog merged (schemaVersion 2: 10
+    pins + deploys + 5 external pointers + package_managed; local-bin-deploys retired). Uncataloged audit confirmed
+    on the existing 2h runner-tools-converge schedule — UNCATALOGED findings flowing to runner-tooling-catalog-gaps
+    (fp=1bab91edd4a50ab7 idc03 12-24 20:15, fp=090de086405e92ff tony-macbook 22:12), report-only. Contract tests:
+    found+fixed one real defect — test_tooling_catalog.py hardcode'
+- at: 2026-12-25 00:15
   from: chaba
-  text: 'raised request job-input-ada-guest-lane-provision-guest-chaba-bac-8ebc3d-1798121526: Job needs your input:
-    Operator action needed: add the tailnet path mount for the ada-guest lane (dispatch guard blocks t'
-- at: 2026-12-24 21:12
+  text: 'merge-sweep: devin-task-20261225-000334-remainder-of-fleet-tooling-cat no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-25 00:16
   from: chaba
-  text: 'needs input: Operator action needed: add the tailnet path mount for the ada-guest lane (dispatch guard
-    blocks tailnet serve changes — only the operator changes the network).'
-- at: 2026-12-24 21:13
-  from: tony
-  text: 'answered job-input-ada-guest-lane-provision-guest-chaba-bac-8ebc3d-1798121526: answer — Answer — reply
-    in chat'
-- at: 2026-12-24 21:13
-  from: chaba
-  text: answer delivered to running session 25691224-203528-backend-half-of-card-chaba-pho on tony-dell
-- at: 2026-12-24 21:14
-  from: ada
-  text: 'answer received — resuming: answer — Answer — reply in chat'
-- at: 2026-12-24 21:14
-  from: chaba
-  text: comment delivered to running session 25691224-203528-backend-half-of-card-chaba-pho on tony-dell
-- at: 2026-12-24 21:15
-  from: chaba
-  text: 'merge-sweep: devin-task-25691224-203528-backend-half-of-card-chaba-pho no longer active on tony-dell but
-    card still says running — sweeping its branch'
-- at: 2026-12-24 21:15
-  from: chaba
-  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691224-203528-backend-half-of-card-chaba-pho,
-    branch dispatch/25691224-203528-backend-half-of-card-chaba-pho on tony-dell'
-- at: 2026-12-24 21:15
-  from: chaba
-  text: 'merge-sweep: dispatch/25691224-203528-backend-half-of-card-chaba-pho already in origin/master — marked
-    verified (exit_code=0; outcome doc dispatch-outcome-25691224-203528-backend-half-of-card-chaba-pho.md) — held
-    in review (spec coverage incomplete — dispatch-outcome-25691224-203528-backend-half-of-card-chaba-pho.md declares
-    not-done/partial: "WS endpoint live at /apps/ha/ada-guest/ws")'
-- at: 2026-12-24 21:15
-  from: chaba
-  text: 'merge-sweep: merged 785d1186 (dispatch/25691224-203528-backend-half-of-card-chaba-pho from tony-dell) ->
-    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691224-203528-backend-half-of-card-chaba-pho.md)
-    — held in review (spec coverage incomplete — dispatch-outcome-25691224-203528-backend-half-of-card-chaba-pho.md
-    declares not-done/partial: "WS endpoint live at /apps/ha/ada-guest/ws")'
-- at: 2026-12-24 21:15
+  text: 'merge-sweep: merged dbbc5242 (dispatch/20261225-000334-remainder-of-fleet-tooling-cat from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261225-000334-remainder-of-fleet-tooling-cat.md)
+    — auto-closed'
+- at: 2026-12-25 00:16
   from: local
-  text: 'pub milestone: card verified: ada-guest-lane-provision-guest-chaba-bac-8ebc3d on idc03 — dispatch/25691224-203528-backend-half-of-card-chaba-pho
-    already in origin/master — verified — held in review (spec cover — dispatch/25691224-203528-backend-half-of-card-chaba-pho
-    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-256912 [evt-9ec83eb07f3bfd95]'
-- at: 2026-12-24 21:15
-  from: local
-  text: 'pub milestone: card verified: ada-guest-lane-provision-guest-chaba-bac-8ebc3d on idc03 — merged 785d1186
-    (dispatch/25691224-203528-backend-half-of-card-chaba-pho from tony-dell) -> origin/master — verified — h — merged
-    785d1186 (dispatch/25691224-203528-backend-half-of-card-chaba-pho from tony-dell) -> origin/master — verified
-    — held in review (spec coverage incomplete  [evt-f682135e5cae2034]'
-- at: 2026-12-24 21:16
+  text: 'pub milestone: card verified: fleet-tooling-catalog-v2-unify-runner-to-4bb113-spec-gap on idc03 — merged
+    dbbc5242 (dispatch/20261225-000334-remainder-of-fleet-tooling-cat from idc02) -> origin/master — verified —
+    auto- — merged dbbc5242 (dispatch/20261225-000334-remainder-of-fleet-tooling-cat from idc02) -> origin/master
+    — verified — auto-closed [evt-9b3575a27ced56e0]'
+- at: 2026-12-25 00:16
   from: chaba
-  text: 'resume failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
-    slot — job holds for a human'
-- at: 2026-12-24 21:18
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-000334-remainder-of-fleet-tooling-cat,
+    branch dispatch/20261225-000334-remainder-of-fleet-tooling-cat on idc02'
+- at: 2026-12-25 00:19
   from: chaba
-  text: 'answer-sweep: ''answer — Answer — reply in chat'' resolves job-input-ada-guest-lane-provision-guest-chaba-bac-8ebc3d-1798121526
-    — no board action (option ''answer'' action=none)'
-- at: 2026-12-24 21:25
+  text: ran under executor=devin provider=devin
+- at: 2026-12-25 00:19
   from: chaba
-  text: 'merge guard: no session branch/worktree for 25691224-203528-backend-half-of-card-chaba-pho — nothing to
-    verify'
-- at: 2026-12-24 21:25
+  text: pushed dispatch/20261225-000334-remainder-of-fleet-tooling-cat to origin
+- at: 2026-12-25 00:19
+  from: chaba
+  text: dispatch/20261225-000334-remainder-of-fleet-tooling-cat already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-27 04:23
   from: tony
-  text: closed by tony
-- at: 2026-12-24 21:25
-  from: chaba
-  text: session hollow-horne… hidden on tony-dell
-ref: ADA-3133
-spec_verified: '2026-12-23'
+  text: archived (2d in done, verified)
+ref: OPS-3173
+ansible: ansible/playbooks/deploy-runner-tools.yml
+spec_verified: '2026-12-24'
 claim:
-  since: 2026-12-24 20:34
-ansible: ansible/playbooks/ada-guest-lane.yml
-requests:
-- id: job-input-ada-guest-lane-provision-guest-chaba-bac-8ebc3d-1798121526
-  ask: 'Job needs your input: Operator action needed: add the tailnet path mount for the ada-guest lane (dispatch
-    guard blocks tailnet serve changes — only the operator changes the network).'
-  status: answered
-  at: 2026-12-24 21:12
-  from: chaba
-  options:
-  - id: answer
-    label: Answer — reply in chat
-    action: none
-  - id: hold
-    label: Hold — leave blocked
-    action: hold
-  suggested: answer
-  answer: answer — Answer — reply in chat
-  executed: 2026-12-24 none
-review_kind: verify
+  since: 2026-12-25 00:02
+auto_close:
+  by: merge-sweep
+  at: 2026-12-25 00:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261225-000334-remainder-of-fleet-tooling-cat.md
