@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
-column: backlog
-updated: 2026-12-26 08:21
+column: doing
+updated: 2026-12-26 08:32
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -380,6 +380,9 @@ comms:
 - at: 2026-12-26 08:21
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-26 08:32
+  from: con01
+  text: claimed
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -404,19 +407,19 @@ spec: 'Fix the tool failures within the ada-voice repository where tool calls an
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798242988
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-26 03:52
+  runner: con01
 claim:
-  since: 2026-12-26 03:34
+  since: 2026-12-26 08:32
 auto_close:
   by: merge-sweep
   at: 2026-12-26 03:52
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261226-033535-fix-the-tool-failures-within-t.md
-awaiting_action: true
