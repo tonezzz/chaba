@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
-column: review
-updated: 2026-12-26 12:05
+column: done
+updated: 2026-12-26 12:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,15 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: mn01.'
 ref: OPS-1688
 comms:
-- at: 2026-12-15 04:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
-    sessions) — timer-no-next-elapse — journal: 1610 attempt(s), 1610 success(es), consec-fail=0'
-  req: jhs-mn01-devin-dispatch-watch-new-e17
-- at: 2026-12-15 05:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on mn01: devin-dispatch-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-mn01-devin-dispatch-watch-rec-e18
 - at: 2026-12-15 12:23
   from: chaba
   text: '[job-health-sweep] still-failing summary on mn01 (1 job(s)):
@@ -787,5 +778,12 @@ comms:
   from: chaba
   text: 'review-sweep(job-auto-health): still failing — job-health-sweep @mn01 last_run=2026-12-26T11:23:29+07:00
     11 job(s), 1 failing: devin-dispatch-watch. Card stays in review.'
+- at: 2026-12-26 12:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on mn01: devin-dispatch-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-mn01-devin-dispatch-watch-rec-e58
+- at: 2026-12-26 12:25
+  from: chaba
+  text: closed by chaba
 action:
   status: done
