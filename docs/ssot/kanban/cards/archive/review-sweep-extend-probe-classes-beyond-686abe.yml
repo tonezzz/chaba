@@ -1,0 +1,302 @@
+id: review-sweep-extend-probe-classes-beyond-686abe
+title: 'review-sweep: extend probe classes beyond disk-auto (timer-alert, job-health, backup, runner-auto)'
+column: done
+updated: 2026-12-27 04:23
+priority: high
+tags:
+- kanban
+- board-hygiene
+- automation
+spec: 'review-sweep.py (scripts/ops/) currently auto-closes only disk-auto-* cards via df probe. Extend the same
+  probe->close-with-evidence pattern to the mechanical review-card classes that dominate the column:
+
+
+  - timer-alert-<host>-<unit>: probe systemctl on host — close if timer active + last result success; annotate if
+  still failing.
+
+  - job-auto-health-<host>: probe journald/job-runs for the listed jobs — close when all recovered, else update
+  still-failing summary.
+
+  - backup-auto-freshness: probe /backup-heartbeat — close when all repos green.
+
+  - runner-auto-<host>: re-run the dispatch bootstrap checks — close when passing.
+
+
+  Close means do=close with a [verify] evidence comm naming the probe and values. Cards without a clear probe stay
+  skipped (counted). DO NOT touch spec-gap/dispatch cards — those belong to merge-sweep/verify-closeout.
+
+
+  DONE: next review-sweep run closes or annotates every mechanical review card; review column shrinks to cards genuinely
+  needing human judgment; count-by-class comm posted to this card.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798205812
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 re/devin-dispatch/tasks/20261225-210917-review-sweep-py-scripts-ops-cu/transcript.json | devin-task-20261225-210917-review-sweep-py-scripts-ops-cu.service:
+    Consumed 1min 5.847s CPU time over 7min 38.352s wall clock time, 483.2M memory peak.'
+  last_failure: 'exit=1 ask-20261225-203428-review-sweep-py-scripts-ops-cu.service: Failed with result ''exit-code''.
+    | devin-task-20261225-203428-review-sweep-py-scripts-ops-cu.service: Consumed 4.815s CPU time over 1min 35.797s
+    wall clock time, 318.1M memory peak.'
+  runner: mn01
+  task_id: 20261225-210917-review-sweep-py-scripts-ops-cu
+  verified: true
+  sweep:
+    stale_running: 2026-12-25 21:22
+comms:
+- at: 2026-12-25 20:01
+  from: chaba
+  text: classified as free_lane (kw:probe* conf 1.00)
+- at: 2026-12-25 20:01
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-25 20:01
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 20:01
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares count, freshness, human,
+    judgment, mechanical, needing)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares mechanical, skipped)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-profile-closeout-lifecycle-mismatch'' (backlog/idle shares
+    closeout, success)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''backup-auto-freshness'' (review/done shares backup, freshness,
+    green, heartbeat, success)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares backup, counted,
+    freshness, still)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares else, human, stay)'
+- at: 2026-12-25 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares currently,
+    touch)'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-25T13:31:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.66 > 0.7)'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 2.66 > 0.7)'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:03
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 2.59 > 0.8)'
+- at: 2026-12-25 20:06
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:08
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 20:09
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:32
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~146s left)'
+- at: 2026-12-25 20:32
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~220s left)'
+- at: 2026-12-25 20:32
+  from: chaba
+  text: 'con01 defers: staggered release window (~69s left)'
+- at: 2026-12-25 20:32
+  from: chaba
+  text: 'mn01 defers: staggered release window (~6s left)'
+- at: 2026-12-25 20:33
+  from: mn01
+  text: claimed
+- at: 2026-12-25 20:34
+  from: chaba
+  text: started devin-task-20261225-203428-review-sweep-py-scripts-ops-cu on mn01 (dispatch executor=devin)
+- at: 2026-12-25 20:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): timer-no-next-elapse on a ROTATING subset of jobs with consec-fail=0 and full
+    su; "A dispatch claim can be in flight when merge-sweep auto-closes the card seconds; [backup-auto-freshness]
+    [backup-freshness-watch] RECOVERED: restic-mn01-sdb — wa; [backup-auto-freshness] [backup-freshness-watch] still-failing
+    summary (3 repo(s; [backup-auto-freshness] [backup-freshness-watch] still-failing summary (4 repo(s; [backup-auto-freshness]
+    [backup-freshness-watch] still-failin'
+- at: 2026-12-25 20:36
+  from: mn01
+  text: 'finished (failed): exit=1 ask-20261225-203428-review-sweep-py-scripts-ops-cu.service: Failed with result
+    ''exit-code''. | devin-task-20261225 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-25 20:36
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261225-203428-review-sweep-py-scripts-ops-cu (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-25 20:37
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-25 20:37
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-25 21:07'
+- at: 2026-12-25 20:37
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-25 20:37
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T14:06:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:37
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T14:06:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:37
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T14:06:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:37
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-25T14:06:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:37
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T14:06:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:38
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T14:06:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:38
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T14:06:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:47
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.87 > 1.6)'
+- at: 2026-12-25 21:07
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~165s left)'
+- at: 2026-12-25 21:07
+  from: chaba
+  text: 'idc02 defers: staggered release window (~204s left)'
+- at: 2026-12-25 21:07
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~158s left)'
+- at: 2026-12-25 21:08
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~204s left)'
+- at: 2026-12-25 21:08
+  from: mn01
+  text: claimed
+- at: 2026-12-25 21:09
+  from: chaba
+  text: started devin-task-20261225-210917-review-sweep-py-scripts-ops-cu on mn01 (dispatch executor=devin)
+- at: 2026-12-25 21:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-sweep-extend-probe-classes-beyond-686abe] primer injected 8 lesson(s):
+    t; timer-no-next-elapse on a ROTATING subset of jobs with consec-fail=0 and full su; [review-sweep-extend-probe-classes-beyond-686abe]
+    finished (failed): exit=1 ask-; "A dispatch claim can be in flight when merge-sweep auto-closes the card seconds;
+    [backup-auto-freshness] [backup-freshness-watch] RECOVERED: restic-mn01-sdb — wa; [backup-auto-freshness] [backup-freshness-watch]
+    still-failin'
+- at: 2026-12-25 21:16
+  from: devin
+  text: 'review-sweep extended to all mechanical classes + live verification run from the dispatch worktree. Count-by-class
+    (14 review cards scanned): disk-auto 3 unreachable (kk-mac offline — ssh timeout, same as runner-auto-kk-mac);
+    timer-alert 1 clear->closed (idc02-ansible-repo-sync-tooling, Result=success+timer active); job-auto-health
+    4 still-failing annotated (con01/idc02/idc03/tony-dell — live failing sets posted); backup-auto-freshness 1
+    still-failing annotated (27 repos checked); runner-auto 4 '
+- at: 2026-12-25 21:16
+  from: devin
+  text: done — committed 96b866239b9 on dispatch/20261225-210917-review-sweep-py-scripts-ops-cu (scripts/ops/review-sweep.py
+    + ssot.jobs.yml note + dispatch-outcome doc). Live verification run already closed 5 mechanical review cards
+    with [verify] comms and annotated the 5 still-failing; count-by-class posted above. Next scheduled idc03 run
+    picks up the merged script.
+- at: 2026-12-25 21:22
+  from: mn01
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261225-210917-review-sweep-py-scripts-ops-cu/transcript.json
+    | devin-task-20261225-2109'
+- at: 2026-12-25 21:22
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-25 21:22
+  from: chaba
+  text: pushed dispatch/20261225-210917-review-sweep-py-scripts-ops-cu to origin
+- at: 2026-12-25 21:22
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-25 21:22
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-25 21:22
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-25 21:22
+  from: chaba
+  text: auto-merged a755806f (dispatch/20261225-210917-review-sweep-py-scripts-ops-cu) → origin/master
+- at: 2026-12-25 21:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-210917-review-sweep-py-scripts-ops-cu,
+    branch dispatch/20261225-210917-review-sweep-py-scripts-ops-cu'
+- at: 2026-12-25 21:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261225-210917-review-sweep-py-scripts-ops-cu no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-25 21:22
+  from: chaba
+  text: 'merge-sweep: dispatch/20261225-210917-review-sweep-py-scripts-ops-cu already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261225-210917-review-sweep-py-scripts-ops-cu.md) — auto-closed'
+- at: 2026-12-25 21:22
+  from: local
+  text: 'pub milestone: card verified: review-sweep-extend-probe-classes-beyond-686abe on idc03 — dispatch/20261225-210917-review-sweep-py-scripts-ops-cu
+    already in origin/master — verified — auto-closed — dispatch/20261225-210917-review-sweep-py-scripts-ops-cu
+    already in origin/master — verified — auto-closed [evt-3df523d78fb8f8ea]'
+- at: 2026-12-27 04:23
+  from: tony
+  text: archived (1d in done, verified)
+ref: KNB-3374
+claim:
+  since: 2026-12-25 21:08
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-25 21:22
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261225-210917-review-sweep-py-scripts-ops-cu.md

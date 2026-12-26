@@ -1,0 +1,174 @@
+id: trading-stress-puzzle-replay-suite
+title: Stress-puzzle replay suite — fixed crisis episodes as regression tests
+column: done
+updated: 2026-12-27 04:23
+brief: 'god-survivor-stress-2026-12-18 was a one-off batch. Promote it to a reusable suite: fixed historical episodes
+  every candidate and every meta-policy (OPS-2712) must replay. Pairs/correlation strategies specifically fail when
+  correlations -> 1 in crashes; regime classifiers must not whipsaw. Cheap to build, high reuse.'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- stress
+- regression
+spec: 'Define a frozen episode catalog (JSON): 2020-02/03 COVID crash, 2022 bear leg, 2015 China deval, SET-specific
+  stress windows (extract from set_pit_stocks panel — e.g. 2014 coup, 2020 crash, 2024-25 political volatility).
+  For each episode: window bounds, expected regime labels, benchmark stats. Harness replays any candidate''s position
+  tape through each episode and reports: net return, maxDD, turnover, regime-label flips (whipsaw count), correlation-to-benchmark
+  inside episode. Wire as a required section in the scorecard schema for new variants; meta-policy oracle bound
+  (OPS-2712 phase 3) must include per-episode breakdown.'
+ref: OPS-2715
+comms:
+- at: 2026-12-19 18:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 21:24
+  from: chaba
+  text: classified as devin (fallback conf 0.21)
+- at: 2026-12-24 21:24
+  from: tony
+  text: queued for processing
+- at: 2026-12-24 21:24
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 21:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.68 > 0.7)'
+- at: 2026-12-24 21:25
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 21:25
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.58 > 0.7)'
+- at: 2026-12-24 21:25
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 21:26
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-24 21:28
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 21:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.78 > 0.75)'
+- at: 2026-12-24 21:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-24 21:32
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 22:01
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 22:18
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 23:54
+  from: con01
+  text: claimed
+- at: 2026-12-24 23:55
+  from: chaba
+  text: started devin-task-20261224-235519-define-a-frozen-episode-catalo on con01 (dispatch)
+- at: 2026-12-24 23:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): "The watchdog''s 120s immunity test pauses pokes on schedule (first ~5min
+    after d; CAR window sets that include t0 contaminate pre/post-ex drift tests with the mec; Placebo candidate
+    anchors must be filtered by panel viability (es.car''s ≥30-obs ; [timer-alert-tony-omen-chaba-pytest-suite]
+    ### Card evidence: `chaba-pytest-suit; [trading-execution-realism-capacity] primer injected 8 lesson(s): `wave1-scoreca;
+    [trading-wave2-replacement-god-tournament] primer injected 8 '
+- at: 2026-12-25 00:01
+  from: devin
+  text: 'dispatch started (con01): recon done — scorecard schema + score_wave1.py + ledger tapes identified; building
+    stress-episodes.json catalog + stress_replay.py harness next'
+- at: 2026-12-25 00:07
+  from: devin
+  text: 'done: frozen catalog stress-episodes.json (6 episodes: covid-2020, bear-2022, china-deval-2015 + SET 2014-coup/2020-covid/2024-25-political
+    w/ set_pit_stocks panel stats) + stress_replay.py harness (net/maxDD/turnover/regime-flips/bench-corr per episode)
+    + scorecard-schema stress_episodes now REQUIRED + score_wave1.py emits it (verified end-to-end). Baseline replay
+    of all 86 candidate tapes committed at docs/reports/trading-strategy-eval/stress-replay-2026-12-24.{json,md};
+    runbook docs/kb/stress'
+- at: 2026-12-25 00:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261224-235519-define-a-frozen-episode-catalo no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-25 00:16
+  from: chaba
+  text: 'merge-sweep: merged f96a7829 (dispatch/20261224-235519-define-a-frozen-episode-catalo from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261224-235519-define-a-frozen-episode-catalo.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261224-235519-define-a-frozen-episode-catalo.md
+    declares not-done/partial: "meta-policy oracle bound (OPS-2712 phase 3) must include per")'
+- at: 2026-12-25 00:16
+  from: local
+  text: 'pub milestone: card verified: trading-stress-puzzle-replay-suite on idc03 — merged f96a7829 (dispatch/20261224-235519-define-a-frozen-episode-catalo
+    from con01) -> origin/master — verified — held — merged f96a7829 (dispatch/20261224-235519-define-a-frozen-episode-catalo
+    from con01) -> origin/master — verified — held in review (spec coverage incomplete — di [evt-fe7c81dba3cba8ba]'
+- at: 2026-12-25 00:17
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-25 00:17
+  from: chaba
+  text: pushed dispatch/20261224-235519-define-a-frozen-episode-catalo to origin
+- at: 2026-12-25 00:17
+  from: chaba
+  text: dispatch/20261224-235519-define-a-frozen-episode-catalo already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-25 00:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261224-235519-define-a-frozen-episode-catalo,
+    branch dispatch/20261224-235519-define-a-frozen-episode-catalo'
+- at: 2026-12-25 00:17
+  from: chaba
+  text: 'merge-sweep: dispatch/20261224-235519-define-a-frozen-episode-catalo already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261224-235519-define-a-frozen-episode-catalo.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-20261224-235519-define-a-frozen-episode-catalo.md declares
+    not-done/partial: "meta-policy oracle bound (OPS-2712 phase 3) must include per")'
+- at: 2026-12-25 00:17
+  from: local
+  text: 'pub milestone: card verified: trading-stress-puzzle-replay-suite on idc03 — dispatch/20261224-235519-define-a-frozen-episode-catalo
+    already in origin/master — verified — held in review (spec cover — dispatch/20261224-235519-define-a-frozen-episode-catalo
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-202612 [evt-4339bea1b7f38a8e]'
+- at: 2026-12-25 00:32
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261224-235519-define-a-frozen-episode-catalo.md
+    declares not-done/partial: "meta-policy oracle bound (OPS-2712 phase 3) must include per")'
+- at: 2026-12-25 00:32
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as trading-stress-puzzle-replay-suite-spec-gap
+    (1 item(s): meta-policy oracle bound (OPS-2712 phase 3) must include per-episode breakdown)'
+- at: 2026-12-25 13:41
+  from: tony
+  text: '[verify] OPS-2715 st=done, ver=True; remainder split into trading-stress-puzzle-replay-suite-spec-gap.'
+- at: 2026-12-25 13:41
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261224-235519-define-a-frozen-episode-catalo — nothing to
+    verify'
+- at: 2026-12-25 13:41
+  from: tony
+  text: closed by tony
+- at: 2026-12-25 13:41
+  from: chaba
+  text: session quartz-maple… hidden on con01
+- at: 2026-12-27 04:23
+  from: tony
+  text: archived (1d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798122258
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261224-235519-define-a-frozen-episode-catalo
+  sweep:
+    stale_running: 2026-12-25 00:16
+    close_held: 2026-12-25 00:32
+    spec_cov_carded: trading-stress-puzzle-replay-suite-spec-gap
+  verified: true
+claim:
+  since: 2026-12-24 23:54
+review_kind: verify

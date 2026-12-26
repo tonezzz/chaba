@@ -1,0 +1,469 @@
+id: ada-voice-prod-deploy-gate-c9a48b
+title: ada-voice prod deploy gate — notify-durability remainder (preflight carrier)
+column: done
+updated: 2026-12-27 04:23
+priority: medium
+tags:
+- deploy
+- ada-voice
+- ops
+spec: 'VERIFICATION-ONLY dispatch — this card exists to carry the deploy: {target: ada-voice-prod} gate (OPS-1116).
+  When it reaches review/done, deploy-preflight raises request deploy-ada-voice-prod-deploy-gate-c9a48b (approve/hold/abort);
+  on approve it runs the canonical ada-voice deploy script on idc03 itself (ff-merge origin/main, mass-delete/tool-lint/pytest
+  gates, /ws drain ADA_DRAIN_S=45, restart all 7 units, /api/health verify).
+
+
+  Your job is state verification, NOT deployment:
+
+  1. ssh idc03 ''cd ~/CascadeProjects/ada-voice && git log --oneline -1 && git status --short'' — record checkout
+  HEAD (expected c92da94 or later; origin/main was 95204b1 at filing).
+
+  2. git merge-base --is-ancestor acfcf6a origin/main && git merge-base --is-ancestor c92da94 origin/main — confirm
+  notify-durability L1-L4 + prime fix are merged.
+
+  3. Gates: python3 scripts/tool-lint.py (fast, always); .venv pytest ONLY if origin/main code changed since 95204b1
+  (last green: 2241p/8s/33sub on 95204b1 via /home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests/
+  -x -q).
+
+  4. ssh idc03: for u in ada-ha-tony ada-ai-kraut ada-tg-relay-kk ada-tg-relay-mn ada-kk ada-line-relay ada-tg-relay;
+  do systemctl --user show $u -p ActiveEnterTimestamp --value; done — if ALL are newer than 2026-12-25 10:23 the
+  deploy already ran; say so prominently (the gate request can then be held/aborted).
+
+  5. curl http://127.0.0.1:8002/api/health on idc03 — record active_sessions (the deploy script drains sessions
+  itself; just note it).
+
+
+  HARD RULES: do NOT run the canonical deploy script or any deploy-* script (dispatch-guard blocks it by design
+  — promotion needs the operator gate); do NOT systemctl restart/stop any prod unit; do NOT push. Deploy execution
+  belongs to deploy-preflight after Tony approves — your outcome doc + spec_coverage is the whole deliverable. Work
+  only inside your dispatch worktree; commit outcome doc there (no push — merge-sweep owns landing).'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: done
+  queued_at: 1798184409
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-25 14:32
+    merge_err: 2026-12-25 14:33
+  result: 'exit=0 .title=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691225-190428-verification-only-dispatch-thi.service:
+    Consumed 3min 279ms CPU time over 5min 12.286s wall clock time, 2G memory peak, 375.7M memory swap peak.'
+  runner: tony-dell
+  task_id: 25691225-190428-verification-only-dispatch-thi
+  verified: true
+deploy:
+  target: ada-voice-prod
+  note: 'Carries the deploy: gate for origin/main -> idc03 prod. Content: notify-durability L1-L4 acfcf6a + prime
+    silent-context c92da94 + docs to 95204b1. Remainder of spec-gap card ada-voice-notify-durability-across-gemin-c9a48b-spec-gap;
+    operator reserved the deploy twice (07:36, 10:42) but it has not exe'
+  status: deployed
+  preflight:
+    at: 2026-12-25 14:36
+    merge_sha: null
+    files: '?'
+    tests: see card comms (close-out gate)
+    comms_tail:
+    - 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261225-142007-verification-only-dispatch-thi/transcript.json
+      | dev'
+    - ran under executor=devin provider=devin model=swe-2-flash-medium
+    - pushed dispatch/20261225-142007-verification-only-dispatch-thi to origin
+    - 'test gate timed out — docs-only diff merged anyway (gate: timeout-override)'
+    - auto-merged ce7fa11e (dispatch/20261225-142007-verification-only-dispatch-thi) → origin/main
+    - 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-142007-verification-only-dispatch-thi,
+      bra'
+  request_id: deploy-ada-voice-prod-deploy-gate-c9a48b
+  deployed_at: 2026-12-25 19:30
+  deploy_rc: 0
+  verify:
+    ok: true
+    status: 200
+    body_head: '{"ok":true,"conversation_memory":{"summary_cached":false,"summary_ts":0.0,"recall_running":false,"gemini":{"keys_configured":1,"exhausted_key_models":0,"reset_at":"2026-12-26T15:00:00+07:00","simulate'
+comms:
+- at: 2026-12-25 11:22
+  from: chaba
+  text: classified as free_lane (jevos conf 0.88)
+- at: 2026-12-25 11:22
+  from: chaba
+  text: lane_envelope not staged (foreign-repo) — fell back to executor=devin
+- at: 2026-12-25 11:22
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 11:22
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a-spec-gap-7b565a''
+    (backlog/queued shares c9a48b, durability, notify)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a48b'' (review/done
+    shares c9a48b, durability, notify)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a48b-spec-gap'' (doing/running
+    shares c9a48b, durability, notify)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-persona-split-leftovers'' (backlog/idle shares 8002, relay)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-fleet-python-tooling-standard'' (backlog/idle shares python,
+    venv)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares deployment, http,
+    reach)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares head, line, value)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-25 11:22
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-25, ansible=na: verification-only dispatch — deploy execution is owned
+    by deploy-preflight a by devin: stamp verified infra refs + ansible disposition at create'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.71 > 0.7)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.96 > 0.7)'
+- at: 2026-12-25 11:22
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.18 > 0.8)'
+- at: 2026-12-25 11:23
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 11:23
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 11:23
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 11:27
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.76 > 1.5)'
+- at: 2026-12-25 11:29
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 11:47
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 12:55
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T06:25:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 12:56
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T06:25:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 12:56
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T06:25:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 12:58
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~27m left)'
+- at: 2026-12-25 13:04
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T06:25:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 13:25
+  from: chaba
+  text: 'idc02 defers: staggered release window (~242s left)'
+- at: 2026-12-25 13:26
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~208s left)'
+- at: 2026-12-25 13:27
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~106s left)'
+- at: 2026-12-25 13:30
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T07:00:16Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 13:30
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-25 13:30
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-25 13:31
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T07:00:16Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 13:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T07:00:16Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 13:32
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T07:00:16Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 14:01
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~231s left)'
+- at: 2026-12-25 14:01
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~126s left)'
+- at: 2026-12-25 14:04
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 14:04
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 14:05
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 14:18
+  from: tony-omen
+  text: claimed
+- at: 2026-12-25 14:20
+  from: chaba
+  text: started devin-task-20261225-142007-verification-only-dispatch-thi on tony-omen (dispatch executor=devin)
+- at: 2026-12-25 14:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A re-queued ''needs design'' card whose chain already landed resolves fastest
+    as ; [install-ada-voice-drop-29-ada-market-quo-b1ee0c] DONE — drop 29 deployed to pro; "dispatch-guard blocks
+    git push AND board-api mutations vary by session — chaba-; [fix-jev-retrain-post-deploy-health-check-715d1d]
+    verified closeout sweep: the o; [ops-deploy-ada-ha-tony-20261221] merge-sweep: zero-commit retry 2/2 — verified
+    ; [timer-alert-idc03-board-janitor] diagnosed via idc03-uncarde'
+- at: 2026-12-25 14:20
+  from: devin
+  text: 'VERIFICATION-ONLY dispatch started: checking idc03 checkout HEAD, unit restart times, /api/health, and
+    local gates.'
+- at: 2026-12-25 14:21
+  from: devin
+  text: 'VERIFICATION COMPLETE — deploy has NOT run; gate still needed. idc03 checkout=c92da94 (clean), origin/main=aafb5a5
+    (delta docs-only). acfcf6a+c92da94 confirmed ancestors of origin/main. tool-lint clean; pytest skipped (no code
+    delta since 95204b1 green). Units: 5/7 last started 2026-12-24 15:52-15:53 — BEFORE acfcf6a (16:01) — running
+    stale code; only ada-kk (08:18) + ada-ha-tony (10:23:30) restarted today on c92da94. /api/health: ok, degraded:false,
+    active_sessions:0. Recommend APPROVE on deplo'
+- at: 2026-12-25 14:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261225-142007-verification-only-dispatch-thi no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-25 14:33
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261225-142007-verification-only-dispatch-thi failed: push: fatal: could
+    not read Username for ''https://github.com'': No such device or address — 1 commit(s) not in origin/main: work
+    stranded, not merged'
+- at: 2026-12-25 14:33
+  from: tony-omen
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261225-142007-verification-only-dispatch-thi/transcript.json
+    | devin-task-2026122'
+- at: 2026-12-25 14:33
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-25 14:33
+  from: chaba
+  text: pushed dispatch/20261225-142007-verification-only-dispatch-thi to origin
+- at: 2026-12-25 14:33
+  from: chaba
+  text: 'test gate timed out — docs-only diff merged anyway (gate: timeout-override)'
+- at: 2026-12-25 14:33
+  from: chaba
+  text: auto-merged ce7fa11e (dispatch/20261225-142007-verification-only-dispatch-thi) → origin/main
+- at: 2026-12-25 14:33
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-142007-verification-only-dispatch-thi,
+    branch dispatch/20261225-142007-verification-only-dispatch-thi'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'raised request deploy-ada-voice-prod-deploy-gate-c9a48b: Deploy ada-voice-prod-deploy-gate-c9a48b to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/deploy-ada.sh'
+- at: 2026-12-25 14:36
+  from: chaba
+  text: 'deploy gate: preflight done — approval request deploy-ada-voice-prod-deploy-gate-c9a48b raised (default
+    hold)'
+- at: 2026-12-25 14:39
+  from: tony
+  text: 'answered deploy-ada-voice-prod-deploy-gate-c9a48b: approve — run the deploy now'
+- at: 2026-12-25 14:39
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-25 14:40
+  from: tony
+  text: queued for processing
+- at: 2026-12-25 14:42
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.86 > 1.6)'
+- at: 2026-12-25 17:06
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-25 17:22
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 17:22
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-25 17:22
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.22 > 0.7)'
+- at: 2026-12-25 17:22
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-25 17:22
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 17:24
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 17:24
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 17:26
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-25 17:33
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-25 18:01
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 18:20
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 19:03
+  from: tony-dell
+  text: claimed
+- at: 2026-12-25 19:04
+  from: chaba
+  text: started devin-task-25691225-190428-verification-only-dispatch-thi on tony-dell (dispatch executor=devin)
+- at: 2026-12-25 19:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-voice-prod-deploy-gate-c9a48b] merge-sweep: landing devin-task-20261225-142;
+    "A re-queued ''needs design'' card whose chain already landed resolves fastest as ; "dispatch-guard blocks git
+    push AND board-api mutations vary by session — chaba-; [install-ada-voice-drop-29-ada-market-quo-b1ee0c] DONE
+    — drop 29 deployed to pro; [ada-voice-prod-deploy-gate-c9a48b] primer injected 8 lesson(s): "A re-queued ''n;
+    [fix-jev-retrain-post-deploy-health-check-715d1d] verified cl'
+- at: 2026-12-25 19:04
+  from: devin
+  text: 'verification-only dispatch starting: checking idc03 HEAD, ancestry, unit timestamps, health'
+- at: 2026-12-25 19:09
+  from: devin
+  text: 'VERIFIED: deploy already ran. idc03 checkout=155c6039=origin/main tip (clean), acfcf6a+c92da94 ancestors
+    confirmed, tool-lint clean, pytest 2259p/5s/33sub green, all 7 units restarted 19:01-19:02 +07 (>10:23 threshold),
+    :8002 health ok active_sessions=0. Gate request deploy-ada-voice-prod-deploy-gate-c9a48b should be HELD/ABORTED
+    — approving would redeploy. Outcome doc committed in worktree: dispatch-outcome-25691225-190428-verification-only-dispatch-thi.md'
+- at: 2026-12-25 19:14
+  from: tony-dell
+  text: 'finished (ok): exit=0 .title=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691225-190428-verification-only'
+- at: 2026-12-25 19:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-25 19:14
+  from: chaba
+  text: pushed dispatch/25691225-190428-verification-only-dispatch-thi to origin
+- at: 2026-12-25 19:14
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 281.1s)
+- at: 2026-12-25 19:14
+  from: chaba
+  text: auto-merged 6bddca1c (dispatch/25691225-190428-verification-only-dispatch-thi) → origin/main
+- at: 2026-12-25 19:14
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691225-190428-verification-only-dispatch-thi,
+    branch dispatch/25691225-190428-verification-only-dispatch-thi'
+- at: 2026-12-25 19:22
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-25 19:23
+  from: chaba
+  text: 'deploy gate: approved — running ~/.local/bin/deploy-ada.sh on idc03'
+- at: 2026-12-25 19:30
+  from: chaba
+  text: "deploy gate: DEPLOYED — rc=0 verify=True\n  Enable tracemalloc to get traceback where the object was allocated.\n
+    \ See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.\n\n--
+    Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2264 passed, 73 warnings, 33 subtests
+    passed in 344.78s (0:05:44)\n[deploy] drain: no live ws sessions\n[deploy] restarting: ada-ha-tony ada-ai-kraut
+    ada-tg-relay-kk ada-tg-relay-mn ada-kk ada-line-relay ada-tg-relay"
+- at: 2026-12-27 04:23
+  from: tony
+  text: archived (1d in done, verified)
+ref: OPS-3326
+spec_verified: '2026-12-25'
+ansible: 'na: verification-only dispatch — deploy execution is owned by deploy-preflight after Tony approves; no
+  ansible surface'
+claim:
+  since: 2026-12-25 19:03
+review_kind: verify
+requests:
+- id: deploy-ada-voice-prod-deploy-gate-c9a48b
+  ask: 'Deploy ada-voice-prod-deploy-gate-c9a48b to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/deploy-ada.sh
+
+    rollback: git revert the merge commit on ada-voice (see comms)
+
+    verify: GET http://127.0.0.1:8002/api/health must return ok
+
+
+    Preflight: merge=? files=? tests=see card comms (close-out gate)'
+  status: answered
+  at: 2026-12-25 14:36
+  from: chaba
+  options:
+  - approve — run the deploy now
+  - hold — keep merged, do not deploy
+  - abort — do not deploy
+  suggested: hold — keep merged, do not deploy
+  answer: approve — run the deploy now
+  executed: 2026-12-25 queue (already queued)
+auto_close:
+  by: merge-sweep
+  at: 2026-12-25 19:22
+  note: verified — evidence checks green, closing itself
