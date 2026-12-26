@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
 column: review
-updated: 2026-12-26 14:50
+updated: 2026-12-26 15:04
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -20,12 +20,6 @@ help: 'Manual check: curl -m8 http://100.102.134.91:11027/health. Remediate: ssh
   mddb-cms.service'' (bbolt replay + vector rebuild ~1-3min).'
 ref: OPS-2368
 comms:
-- at: 2026-12-20 01:49
-  from: chaba
-  text: '[2026-12-20 01:49] AUTO-RESTART — 9 consecutive probe failures (write-canary curl rc=28 curl: (28) Operation
-    timed out after 10002 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=30/4000 dropped=0).
-    Issued ''systemctl --user restart mddb-cms.service'' (restart ok; restart #6 today, cap 6). Polling /health
-    + write canary for 120s…'
 - at: 2026-12-20 01:50
   from: chaba
   text: '[2026-12-20 01:50] POST-RESTART OK — /health 200 AND write canary ok within 120s of the restart (health+write
@@ -886,6 +880,10 @@ comms:
   text: '[2026-12-26 14:50] POST-RESTART STILL FAILING — probes not green within 120s (last: health ok, write curl
     rc=28 curl: (28) Operation timed out after 10003 milliseconds with 0 bytes received (10.0s)). Cooldown 1200s
     + daily cap 12 bound further attempts; check journalctl --user -u mddb-cms.service on idc03.'
+- at: 2026-12-26 15:04
+  from: chaba
+  text: '[2026-12-26 15:04] still failing — 16 consecutive probe runs (write-canary curl rc=28 curl: (28) Operation
+    timed out after 10003 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=0/4000 dropped=0).'
 action:
   status: done
 spec_verified: '2026-12-19'
