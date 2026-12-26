@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
-column: review
-updated: 2026-12-26 07:26
+column: done
+updated: 2026-12-26 07:27
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -20,12 +20,6 @@ help: 'Manual check: curl -m8 http://100.102.134.91:11027/health. Remediate: ssh
   mddb-cms.service'' (bbolt replay + vector rebuild ~1-3min).'
 ref: OPS-2368
 comms:
-- at: 2026-12-19 15:12
-  from: chaba
-  text: '[2026-12-19 15:12] AUTO-RESTART — 3 consecutive probe failures (write-canary curl rc=28 curl: (28) Operation
-    timed out after 10001 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=1/4000 dropped=0).
-    Issued ''systemctl --user restart mddb-cms.service'' (restart ok; restart #4 today, cap 6). Polling /health
-    + write canary for 120s…'
 - at: 2026-12-19 15:13
   from: chaba
   text: '[2026-12-19 15:13] POST-RESTART OK — /health 200 AND write canary ok within 120s of the restart (health+write
@@ -923,6 +917,9 @@ comms:
   from: chaba
   text: '[2026-12-26 07:26] POST-RESTART OK — /health 200 AND write canary ok within 120s of the restart (health+write
     ok). bbolt replay + vector rebuild window (~1-3min) is expected; episode closes on the next ok probe.'
+- at: 2026-12-26 07:27
+  from: chaba
+  text: closed by chaba
 action:
   status: done
 spec_verified: '2026-12-19'
