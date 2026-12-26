@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-26 15:25
+updated: 2026-12-26 16:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,29 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 08:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: scenario-runner-drift-check — was failing (timer-no-next-elapse),
-    now green.'
-  req: jhs-idc03-scenario-runner-drift-check-rec-e5
-- at: 2026-12-21 08:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-wp-news-digest-rec-e14
-- at: 2026-12-21 09:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-standard-drift (Standard-drift digest -> CMS standard-drift)
-    — consecutive-failures:3 — journal: 62 attempt(s), 30 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "chaba-standard-drift", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_'''
-  req: jhs-idc03-chaba-standard-drift-new-e9
-- at: 2026-12-21 09:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: market-news-refresh (Hourly market-report news block refresh (:10))
-    — consecutive-failures:3 — journal: 61 attempt(s), 40 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "market-news-refresh", "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_e'''
-  req: jhs-idc03-market-news-refresh-new-e4
 - at: 2026-12-21 09:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:4), now green.'
@@ -1080,5 +1057,26 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: scenario-runner-drift-check — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-idc03-scenario-runner-drift-check-rec-e6
+- at: 2026-12-26 16:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: focus-dispatcher-overnight (Chaba Overnight Focus Review) — zero-successes:1
+    attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error:
+    ''{"ok": true, "job": "focus-dispatcher-overnight", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, '''
+  req: jhs-idc03-focus-dispatcher-overnight-new-e4
+- at: 2026-12-26 16:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (consecutive-failures:5), now
+    green.'
+  req: jhs-idc03-media-inbox-update-kk-rec-e17
+- at: 2026-12-26 16:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-tony — was failing (consecutive-failures:5),
+    now green.'
+  req: jhs-idc03-media-inbox-update-tony-rec-e10
+- at: 2026-12-26 16:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-wiki-talk-watch-rec-e15
 action:
   status: done
