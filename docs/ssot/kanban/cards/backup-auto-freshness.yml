@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-25 21:14
+updated: 2026-12-26 12:05
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -540,6 +540,13 @@ comms:
     - repo:devin-probe-test: undeclared-heartbeat-repo — board-api holds heartbeats f'
   req: bfw-summary-2026-12-25
 - at: 2026-12-25 21:14
+  from: chaba
+  text: 'review-sweep(backup-auto-freshness): still failing — backup-heartbeat: 27 repo(s) checked, 3 failing —
+    job:dell-restic-lab@tony_dell: undeclared-backup-job — ssot.jobs.yml declares dell-restic-lab on tony_dell but
+    ; monitor-backup-heartbeat-watchdog: no-heartbeat — producer never reported (dead timer/host or heartbeat hook
+    not in; repo:devin-probe-test: undeclared-heartbeat-repo — board-api holds heartbeats for ''devin-probe-test''
+    no. Card stays in review.'
+- at: 2026-12-26 12:05
   from: chaba
   text: 'review-sweep(backup-auto-freshness): still failing — backup-heartbeat: 27 repo(s) checked, 3 failing —
     job:dell-restic-lab@tony_dell: undeclared-backup-job — ssot.jobs.yml declares dell-restic-lab on tony_dell but
