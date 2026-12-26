@@ -1,0 +1,91 @@
+id: settrade-fills-blotter-e-report-doc-endp-925304-spec-gap
+title: 'settrade-fills-blotter-e-report-doc-endp-925304: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-26 10:28
+brief: 'Auto-carded by merge-sweep: dispatch 20261226-100245-follow-up-to-settrade-aihub-co covered only part of
+  settrade-fills-blotter-e-report-doc-endp-925304''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of settrade-fills-blotter-e-report-doc-endp-925304 — spec_coverage gap declared by dispatch 20261226-100245-follow-up-to-settrade-aihub-co
+  (outcome doc dispatch-outcome-20261226-100245-follow-up-to-settrade-aihub-co.md).
+
+  Parent card: docs/ssot/kanban/cards/settrade-fills-blotter-e-report-doc-endp-925304.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=settrade-fills-blotter-e-report-doc-endp-925304 sig=fb4c1c1ae4442937 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - verify by reading back non-empty deal data for a known trade date
+
+
+  --- parent spec (context) ---
+
+  Follow-up to settrade-aihub-coverage-expansion (OPS-3333). Live probing 2026-12-25 established: (1) order blotter
+  now captured via GET https://apigw.settrade.com/api/fis/v5/016/accounts/{acct}/orders + /portfolios — working.
+  (2) Deal/fill blotter NOT yet: fis/v5 deal-summary/by-symbol returns 200 with valid schema (fees + dealSummaryList)
+  but empty for every param combo tried (tradeDate/settlementDate/from-to/pageSize/symbol); seos/v5 deals 404, seos
+  account-scoped deal-summary 403 Invalid front type (acct is FIS front). Bundle shows getInvestorDeals -> /api/seos/v{4,5}/{broker}/deals?accountNo=&orderNo=&lastTradeId=&pageSize=
+  and mktrep variants — investor-path resolution unresolved. (3) ereport API exposes only client-account-info (v1/v3/v4);
+  contract notes/e-statements are NOT in this API — e-reporting docs likely live on SET external e-reporting portal.
+  TASK: drive the logged-in WMA tab via AI Hub to the Trade Report / Deal Summary / Order History and E-Reporting
+  pages (navigate or click through menus), capture the exact XHR endpoints+params from performance entries or bridge
+  capture, then (a) wire daily fills into a settrade fill feed to replace the stale settrade-email-sync (quiet since
+  2025-10-14), (b) determine whether contract notes/e-statements are fetchable for corporate actions/dividends.
+  Constraints: read-only page navigation, no order placement; reuse scripts/settrade_aihub_portfolio.py REST-in-eval
+  pattern; verify by reading back non-empty deal data for a known trade date.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798255714
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-26 10:28
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-26 10:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-26 10:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-26 10:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-26 10:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-26 10:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-coverage-expansion'' (review/done shares account,
+    acct, aihub, blotter, coverage, expansion)'
+- at: 2026-12-26 10:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-fills-blotter-e-report-doc-endp-925304'' (review/done
+    shares 925304, aihub, blotter, endp, endpoint, fill)'
+- at: 2026-12-26 10:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (review/done shares com, email, endpoint,
+    expose, http)'
+- at: 2026-12-26 10:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares capture, client,
+    gen, hub)'
+- at: 2026-12-26 10:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, fill, history,
+    likely, pattern, symbol)'
+- at: 2026-12-26 10:28
+  from: chaba
+  text: auto-carded from settrade-fills-blotter-e-report-doc-endp-925304's spec_coverage gap — dispatch 20261226-100245-follow-up-to-settrade-aihub-co
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261226-100245-follow-up-to-settrade-aihub-co.md)
+    carry the context
+ref: OPS-3452
