@@ -1,0 +1,20 @@
+id: timer-alert-tony-dell-log-shipper-severe
+title: Timer log-shipper-severe on tony-dell unarmed — no next elapse
+column: backlog
+updated: 2026-12-26 17:28
+priority: high
+auto_done_when:
+- job_green:log-shipper-severe@tony_dell
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`log-shipper-severe.timer` on `tony-dell` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-26 17:12. Fix: `systemctl --user restart log-shipper-severe.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-dell`.'
+ref: OPS-3456
+comms:
+- at: 2026-12-26 17:28
+  from: devin
+  text: card captured via board-api
