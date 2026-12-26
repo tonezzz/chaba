@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-26 14:24
+updated: 2026-12-26 16:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,17 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-20 05:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: cms-publish-site — was failing (consecutive-failures:5), now green.'
-  req: jhs-idc02-cms-publish-site-rec-e6
-- at: 2026-12-20 06:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: home-catalog (Weekly /home/tony catalog -> reports/home-catalog
-    + board report) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
-    consec-fail=1 — last error: ''{"ok": true, "job": "home-catalog", "service_result": "exit-code", "rc": 2, "jsonl":
-    "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": '''
-  req: jhs-idc02-home-catalog-new-e1
 - at: 2026-12-20 06:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: local-bin-census (Weekly fleet ~/.local/bin census -> reports/local-bin
@@ -979,5 +968,15 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc02-opencode-models-verify-rec-e58
+- at: 2026-12-26 16:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 50 attempt(s), 48 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e47
+- at: 2026-12-26 16:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 50 attempt(s), 50 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e58
 action:
   status: done
