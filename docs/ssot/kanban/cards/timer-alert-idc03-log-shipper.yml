@@ -1,7 +1,7 @@
 id: timer-alert-idc03-log-shipper
 title: Timer log-shipper on idc03 unarmed — no next elapse
 column: backlog
-updated: 2026-12-26 17:49
+updated: 2026-12-26 17:59
 priority: high
 auto_done_when:
 - job_green:log-shipper@idc03
@@ -27,5 +27,10 @@ comms:
 - at: 2026-12-26 17:49
   from: tony
   text: moved done -> backlog
+- at: 2026-12-26 17:59
+  from: devin
+  text: '[still suspicious] `log-shipper.timer` on `idc03` is enabled+active but has NO next elapse on either clock
+    (active-elapsed / Trigger:n/a) — last trigger 12-26 17:42. Fix: `systemctl --user restart log-shipper.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
 action:
   status: done
