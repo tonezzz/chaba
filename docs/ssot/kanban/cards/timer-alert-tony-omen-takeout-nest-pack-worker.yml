@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-takeout-nest-pack-worker
 title: Timer takeout-nest-pack-worker on tony-omen unarmed — no next elapse
-column: backlog
-updated: 2026-12-26 06:38
+column: done
+updated: 2026-12-26 07:48
 priority: high
 auto_done_when:
 - job_green:takeout-nest-pack-worker@tony_omen
@@ -10,8 +10,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`takeout-nest-pack-worker.timer` on `tony-omen` is enabled+active but has NO next elapse on either
-  clock (active-elapsed / Trigger:n/a) — last trigger 12-25 01:42. Fix: `systemctl --user restart takeout-nest-pack-worker.timer`
+note: '`takeout-nest-pack-worker.timer` on `tony-omen` is enabled+active but has NO next elapse on either clock
+  (active-elapsed / Trigger:n/a) — last trigger 12-25 01:42. Fix: `systemctl --user restart takeout-nest-pack-worker.timer`
   on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
 ref: OPS-3260
 comms:
@@ -20,8 +20,8 @@ comms:
   text: card captured via board-api
 - at: 2026-12-25 01:52
   from: chaba
-  text: 'possible duplicate/overlap: live card ''timer-alert-tony-omen-cam-frame-refresh'' (backlog/idle
-    shares elapse, unarmed)'
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-omen-cam-frame-refresh'' (backlog/idle shares
+    elapse, unarmed)'
 - at: 2026-12-25 02:32
   from: devin
   text: '[auto-resolved] last run result=success at 12-25 02:26 — closing (timer-sentinel KNB-0577)'
@@ -42,10 +42,9 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-25 04:52
   from: devin
-  text: '[still suspicious] `takeout-nest-pack-worker.timer` on `tony-omen` is enabled+active but has
-    NO next elapse on either clock (active-elapsed / Trigger:n/a) — last trigger 12-25 04:42. Fix: `systemctl
-    --user restart takeout-nest-pack-worker.timer` on the host (jobs-units-converge re-arms these on its
-    next apply). See CMS `timer-timeline-tony-omen`.'
+  text: '[still suspicious] `takeout-nest-pack-worker.timer` on `tony-omen` is enabled+active but has NO next elapse
+    on either clock (active-elapsed / Trigger:n/a) — last trigger 12-25 04:42. Fix: `systemctl --user restart takeout-nest-pack-worker.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
 - at: 2026-12-25 05:32
   from: devin
   text: '[auto-resolved] last run result=success at 12-25 05:26 — closing (timer-sentinel KNB-0577)'
@@ -130,10 +129,16 @@ comms:
 - at: 2026-12-26 07:24
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-26 07:48
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-26 07:42 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-26 07:48
+  from: tony
+  text: closed by tony
 action:
   status: done
-spec: 'Goal: Fix the unarmed takeout-nest-pack-worker.timer on host tony-omen by restarting it via systemd
-  user mode. Host: tony-omen. Repo: chaba. Constraints: Execute the command systemctl --user restart takeout-nest-pack-worker.timer
-  on tony-omen; jobs-units-converge will re-arm it on the next apply. Testable done-condition: Verify
-  via systemctl --user status takeout-nest-pack-worker.timer or journalctl on tony-omen that the timer
-  is active and has a valid next elapse time.'
+spec: 'Goal: Fix the unarmed takeout-nest-pack-worker.timer on host tony-omen by restarting it via systemd user
+  mode. Host: tony-omen. Repo: chaba. Constraints: Execute the command systemctl --user restart takeout-nest-pack-worker.timer
+  on tony-omen; jobs-units-converge will re-arm it on the next apply. Testable done-condition: Verify via systemctl
+  --user status takeout-nest-pack-worker.timer or journalctl on tony-omen that the timer is active and has a valid
+  next elapse time.'
