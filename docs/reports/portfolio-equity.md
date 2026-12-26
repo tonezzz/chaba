@@ -1,11 +1,11 @@
 # Portfolio equity curve
 
-latest **2026-12-25**: total ~**฿4,164,226** (gold ฿2,980,185 · funds ฿661,739 · cash ฿365,946 · SET — [settrade-aihub-streaming] · paper VI-TH ฿998,498 · VI-US $102,192)
+latest **2026-12-26**: total ~**฿4,164,226** (gold ฿2,980,185 · funds ฿661,739 · cash ฿365,946 · SET — [settrade-aihub-streaming] · paper VI-TH ฿998,498 · VI-US $102,192)
 
 | window | Δ total | Δ% |
 |---|---|---|
-| 1d | ฿165,996 | +4.15% |
-| 7d | ฿121,728 | +3.01% |
+| 1d | ฿0 | +0.00% |
+| 7d | ฿89,904 | +2.21% |
 | 30d | — | — |
 
 | date | total ฿ | gold | funds | cash | SET | SET src | VI-TH ฿ | VI-US $ |
@@ -20,5 +20,6 @@ latest **2026-12-25**: total ~**฿4,164,226** (gold ฿2,980,185 · funds ฿66
 | 2026-12-22 | ฿4,030,055 | ฿3,002,370 | ฿661,739 | ฿365,946 | — | tns-statement+settlement-sync | ฿998,498 | $102192 |
 | 2026-12-23 | ฿3,998,231 | ฿2,970,546 | ฿661,739 | ฿365,946 | — | tns-statement+settlement-sync | ฿998,498 | $102192 |
 | 2026-12-25 | ฿4,164,226 | ฿2,980,185 | ฿661,739 | ฿365,946 | — | settrade-aihub-streaming | ฿998,498 | $102192 |
+| 2026-12-26 | ฿4,164,226 | ฿2,980,185 | ฿661,739 | ฿365,946 | — | settrade-aihub-streaming | ฿998,498 | $102192 |
 
 _rebuilt daily by portfolio_equity_curve.py from docs/reports/portfolio-pulse-*.json — real money only in `total_thb`; VI-US kept in USD (no FX conversion)._
