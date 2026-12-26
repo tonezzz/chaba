@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-26 21:14) of `caddy-inode-watch.service` on `idc02` result=exit-code — investigate journal:
-  `journalctl --user -u caddy-inode-watch.service` on the host. See CMS `timer-timeline-idc02`.'
+note: 'Last run (12-26 21:14) of `caddy-inode-watch.service` on `idc02` result=exit-code — investigate
+  journal: `journalctl --user -u caddy-inode-watch.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: OPS-3465
 comms:
 - at: 2026-12-26 21:19
@@ -16,15 +16,26 @@ comms:
   text: card captured via board-api
 - at: 2026-12-26 21:19
   from: chaba
-  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares caddy,
-    inode)'
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle
+    shares caddy, inode)'
 - at: 2026-12-26 21:19
   from: chaba
-  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares caddy, inode)'
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares
+    caddy, inode)'
 - at: 2026-12-26 21:19
   from: chaba
   text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares caddy)'
 - at: 2026-12-26 21:29
   from: devin
-  text: '[still suspicious] Last run (12-26 21:14) of `caddy-inode-watch.service` on `idc02` result=exit-code —
-    investigate journal: `journalctl --user -u caddy-inode-watch.service` on the host. See CMS `timer-timeline-idc02`.'
+  text: '[still suspicious] Last run (12-26 21:14) of `caddy-inode-watch.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u caddy-inode-watch.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-27 01:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Investigate the failure of the user systemd timer `caddy-inode-watch.service` on host idc02, which
+  exited with a non-zero code on 2026-12-26 21:14. Target host: idc02. Target repo: chaba (fleet ops domain
+  covering host services, systemd, and journal logs). Constraints: inspect the journal using `journalctl
+  --user -u caddy-inode-watch.service` on idc02, review CMS `timer-timeline-idc02`, and check for potential
+  overlap with existing stale inode or caddy backlog cards. Testable done-condition: document the root
+  cause of the exit-code failure in the card comments or fix the underlying issue so that `systemctl --user
+  status caddy-inode-watch.service` reports a clean run or the failure cause is fully diagnosed.'
