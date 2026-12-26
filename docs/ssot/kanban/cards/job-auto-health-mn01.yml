@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
 column: review
-updated: 2026-12-26 11:23
+updated: 2026-12-26 12:05
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,9 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: mn01.'
 ref: OPS-1688
 comms:
-- at: 2026-12-14 22:27
-  from: chaba
-  text: '[job-health-sweep] 1 job(s) failing again on mn01 — card reopened.'
 - at: 2026-12-15 04:27
   from: chaba
   text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
@@ -786,5 +783,9 @@ comms:
   text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
     sessions) — timer-no-next-elapse — journal: 2011 attempt(s), 2011 success(es), consec-fail=0'
   req: jhs-mn01-devin-dispatch-watch-new-e57
+- at: 2026-12-26 12:05
+  from: chaba
+  text: 'review-sweep(job-auto-health): still failing — job-health-sweep @mn01 last_run=2026-12-26T11:23:29+07:00
+    11 job(s), 1 failing: devin-dispatch-watch. Card stays in review.'
 action:
   status: done
