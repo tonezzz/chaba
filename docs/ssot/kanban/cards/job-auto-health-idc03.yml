@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-27 01:25
+updated: 2026-12-27 02:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,19 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-21 19:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-cam-wall-pull-vps-rec-e39
-- at: 2026-12-21 19:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-starboard-tracker — was failing (consecutive-failures:7),
-    now green.'
-  req: jhs-idc03-chaba-starboard-tracker-rec-e9
-- at: 2026-12-21 19:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: house-timeline — was failing (consecutive-failures:48), now green.'
-  req: jhs-idc03-house-timeline-rec-e4
 - at: 2026-12-21 19:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (consecutive-failures:163),
@@ -1075,5 +1062,24 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (consecutive-failures:30), now
     green.'
   req: jhs-idc03-media-inbox-update-kk-rec-e18
+- at: 2026-12-27 02:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
+    approval -> prod deploy)) — timer-no-next-elapse — journal: 425 attempt(s), 425 success(es), consec-fail=0'
+  req: jhs-idc03-deploy-preflight-new-e31
+- at: 2026-12-27 02:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse
+    — journal: 154 attempt(s), 126 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "kanban-sync",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_error": "'''
+  req: jhs-idc03-kanban-sync-new-e36
+- at: 2026-12-27 02:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-kk (Media inbox page family (kk lane)) — consecutive-failures:7
+    — journal: 156 attempt(s), 98 success(es), consec-fail=7 — last error: ''{"ok": true, "job": "media-inbox-update-kk",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb'''
+  req: jhs-idc03-media-inbox-update-kk-new-e18
 action:
   status: done
