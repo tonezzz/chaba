@@ -389,3 +389,19 @@ comms:
   from: chaba
   text: '[2026-12-19 18:39] still failing — 16 consecutive probe runs (write-canary curl rc=28 curl: (28) Operation
     timed out after 10001 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=113/4000 dropped=0).'
+- at: 2026-12-19 19:11
+  from: chaba
+  text: '[2026-12-19 19:11] still failing — 32 consecutive probe runs (write-canary curl rc=28 curl: (28) Operation
+    timed out after 10002 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=233/4000 dropped=0).'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:10
+  from: devin
+  text: '2026-12-19 ~20:10 ICT — manual intervention by Devin session (Tony-approved). Diagnosis: not a wedge bug,
+    embed throughput collapse. idc03 has no GPU; ollama nomic-embed-text runs CPU-only under load-avg ~12 (mddbd
+    189% CPU, jev-serve + llama-server competing); single embed probe took ~8s. /v1/add handlers each need an embed
+    -> 39min handlers -> write timeouts. Embed queue was in-memory at depth 430/4000 growing ~+200/hr; restart wiped
+    it (depth now 0, writes flowing: canary /v1/add 200 in 0.65s'

@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
-column: done
-updated: 2026-12-26 12:56
+column: review
+updated: 2026-12-26 13:10
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -20,22 +20,6 @@ help: 'Manual check: curl -m8 http://100.102.134.91:11027/health. Remediate: ssh
   mddb-cms.service'' (bbolt replay + vector rebuild ~1-3min).'
 ref: OPS-2368
 comms:
-- at: 2026-12-19 19:11
-  from: chaba
-  text: '[2026-12-19 19:11] still failing — 32 consecutive probe runs (write-canary curl rc=28 curl: (28) Operation
-    timed out after 10002 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=233/4000 dropped=0).'
-- at: 2026-12-19 20:02
-  from: devin
-  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
-    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
-    (declared-or-dead), HA entities via ssot.command-truth'
-- at: 2026-12-19 20:10
-  from: devin
-  text: '2026-12-19 ~20:10 ICT — manual intervention by Devin session (Tony-approved). Diagnosis: not a wedge bug,
-    embed throughput collapse. idc03 has no GPU; ollama nomic-embed-text runs CPU-only under load-avg ~12 (mddbd
-    189% CPU, jev-serve + llama-server competing); single embed probe took ~8s. /v1/add handlers each need an embed
-    -> 39min handlers -> write timeouts. Embed queue was in-memory at depth 430/4000 growing ~+200/hr; restart wiped
-    it (depth now 0, writes flowing: canary /v1/add 200 in 0.65s'
 - at: 2026-12-19 20:11
   from: chaba
   text: '[2026-12-19 20:11] RECOVERED — /health + write canary back to ok after 61 consecutive failure(s) (no restart
@@ -908,6 +892,19 @@ comms:
 - at: 2026-12-26 12:56
   from: chaba
   text: closed by chaba
+- at: 2026-12-26 13:10
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-26 13:10
+  from: chaba
+  text: '[cms-wedge-watchdog] wedge reappeared — card reopened.'
+- at: 2026-12-26 13:10
+  from: chaba
+  text: '[2026-12-26 13:10] WEDGE SUSPECTED — mddb-cms.service probes failing 3 consecutive runs (write-canary curl
+    rc=28 curl: (28) Operation timed out after 10002 milliseconds with 0 bytes received (10.0s), ~6min at 2min cadence)
+    | cms embed queue depth=0/4000 dropped=0. Signature of the 2026-12-14 incident: process alive but TCP accept
+    queue full — every :11027 client times out while systemd shows active(running). The 2026-12-15 variant (MEM-2549):
+    /health 200 while /v1/add wedged — the write canary e'
 action:
   status: done
 spec_verified: '2026-12-19'
