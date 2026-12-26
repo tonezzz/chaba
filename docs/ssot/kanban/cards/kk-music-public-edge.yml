@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
-column: backlog
-updated: 2026-12-26 08:17
+column: doing
+updated: 2026-12-26 08:21
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -534,6 +534,12 @@ comms:
 - at: 2026-12-26 08:17
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-26 08:21
+  from: tony-omen
+  text: claimed
+- at: 2026-12-26 08:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
@@ -552,19 +558,19 @@ requests:
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798242998
   lane: free_lane
   lane_source: jevos
   executor: devin
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-26 03:22
     close_held: 2026-12-26 03:37
     spec_cov_carded: kk-music-public-edge-spec-gap
+  runner: tony-omen
 claim:
-  since: 2026-12-26 03:17
+  since: 2026-12-26 08:21
 spec_verified: '2026-12-26'
 review_kind: verify
-awaiting_action: true
