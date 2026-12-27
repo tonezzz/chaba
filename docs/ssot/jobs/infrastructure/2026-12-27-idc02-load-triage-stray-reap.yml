@@ -111,7 +111,16 @@ deploy_install:
   first_runs: "stray-process-reaper every 15m (report-only); ollama-embed-spin-guard every 10m with --apply"
 
 follow_ups:
-  - "Fix the root cause of the /api/embed 400 loop (scripts/embed/embed-lane.py or Weaviate vectorizer batch/input-size clamping); guard only bounds the damage."
+  - >-
+    Root cause of the /api/embed 400 loop: idc03's embed-pool-shim races
+    every /api/embed across all upstreams (incl. idc02 :11434) and cancels
+    losers by shutting down their socket while ollama is still computing
+    (scripts/nest/embed-pool-shim.py _call/_abort_inflight). Each cancelled
+    call shows up as a 400 ("srv stop: cancel task"), and llama.cpp's
+    embedding runner has been observed to keep spinning at 100% CPU with
+    zero connections after such cancellations. Guard only bounds the
+    damage; consider capacity-aware routing (skip saturated/slow idc02 or
+    single upstream when idle) or a newer ollama image.
   - "Optionally promote stray-process-reaper --apply for pty children older than a longer threshold (e.g. 4h) once the guard has a clean week."
 
 rollback: >-
