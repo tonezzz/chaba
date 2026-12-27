@@ -1,7 +1,7 @@
 id: immich-public-edge-photos
 title: Public HTTPS endpoint for Immich photos (photos.surf-thailand.com)
 column: review
-updated: 2026-12-26 20:21
+updated: 2026-12-28 05:31
 brief: Expose Immich on con01 to the public internet at https://photos.surf-thailand.com so Tony/KK can reach the
   photo library from anywhere without Tailscale. Sibling of kk-music-public-edge (musics.surf-thailand.com) — same
   edge pattern, shares the oauth2-proxy deployment.
@@ -490,6 +490,12 @@ comms:
 - at: 2026-12-26 20:21
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-28 05:31
+  from: tony
+  text: 'answered done-when-is-a-human-test-on-a-phone-wit-2125b5: Works — Immich loads on mobile data'
+- at: 2026-12-28 05:31
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 requests:
 - id: auth-gate-for-photos-surf-thailand-com-i-abc7e5
   ask: 'Auth gate for photos.surf-thailand.com: Immich has its own login already. Gate with the same oauth2-proxy/Google
@@ -506,7 +512,7 @@ requests:
   ask: 'DONE WHEN is a human test: on a phone with mobile data (Wi-Fi OFF), open https://photos.surf-thailand.com
     — expect Google sign-in (tony/kk account), then Immich web UI; optionally add the same URL as a server in the
     Immich mobile app (its own /api login, Google gate is bypassed for /api/*). What happened?'
-  status: open
+  status: answered
   at: 2026-12-26 08:16
   from: devin
   options:
@@ -516,6 +522,7 @@ requests:
   - Haven't tested yet
   suggested: Works — Immich loads on mobile data
   escalated_at: 2026-12-26 20:21
+  answer: Works — Immich loads on mobile data
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
