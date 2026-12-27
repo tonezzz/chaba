@@ -1693,6 +1693,128 @@ class Case(unittest.TestCase):
              "master:file.txt"], capture_output=True, text=True)
         self.assertEqual(r.stdout, "master-version\n")
 
+    # ------------------------------------------- cross-repo patch relay
+    # the 2026-12-26 ada-voice strand: a chaba dispatch nested an
+    # ada-voice worktree, the fix was relayed via board-api
+    # /patch-relay as a bundle (push guard-blocked), but
+    # inbox_relay only consumes bundles into the card's resolved repo
+    # — a bundle whose sidecar repo differs from action.repo was a
+    # dead letter. sweep_stranded_branches now scans patch-inbox per
+    # merge candidate and lands the head in the sidecar's repo.
+
+    def _foreign_repo(self, name="ada-voice"):
+        """A second origin+served+runner triple standing in for a
+        non-chaba dispatch repo. Returns (origin, served, runner, wt)
+        with wt on branch dispatch/<name>-tid."""
+        origin = self.tmp / f"{name}-origin.git"
+        origin.mkdir()
+        r = subprocess.run(["git", "init", "-q", "--bare", "-b",
+                            "master", str(origin)],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        seed = self.tmp / f"{name}-seed"
+        subprocess.run(["git", "clone", "-q", str(origin), str(seed)],
+                       capture_output=True)
+        commit(seed, "file.txt", "base\n", "base")
+        r = git(seed, "push", "-q", "-u", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        served = self.tmp / f"{name}-served"
+        subprocess.run(["git", "clone", "-q", str(origin), str(served)],
+                       capture_output=True)
+        git(served, "config", "user.name", "t")
+        git(served, "config", "user.email", "t@t")
+        runner = self.tmp / f"{name}-runner"
+        subprocess.run(["git", "clone", "-q", str(origin), str(runner)],
+                       capture_output=True)
+        branch = f"dispatch/{name}-tid"
+        wt = self.tmp / f"dispatch-wt-{name}"
+        r = git(runner, "worktree", "add", "-q", str(wt), "-b",
+                branch, "origin/master")
+        assert r.returncode == 0, r.stderr
+        return origin, served, runner, wt, branch
+
+    def _relay_bundle_for(self, cid, wt, branch, repo_name,
+                          base="master"):
+        head = git(wt, "rev-parse", "HEAD").stdout.strip()
+        inbox = self.tmp / "dispatch" / "patch-inbox"
+        inbox.mkdir(parents=True, exist_ok=True)
+        b = dr.export_bundle(wt, "origin/master", head, ref="HEAD",
+                             out_dir=inbox)
+        self.assertIn("path", b, b)
+        name = f"{cid}-{head[:10]}.bundle"
+        b["path"].rename(inbox / name)
+        (inbox / (name + ".json")).write_text(json.dumps(
+            {"repo": repo_name, "branch": branch, "base": base,
+             "head": head, "task_id": f"{repo_name}-tid",
+             "exit_code": "0", "host": "no-push-runner"}))
+        return head
+
+    def test_relay_bundle_lands_in_sidecar_repo(self):
+        # headline: verified review-column card (the ada-voice card's
+        # exact shape — action.repo=chaba, bundle repo=ada-voice)
+        # gets its relayed head merged into the FOREIGN served
+        # checkout's origin, merge-only, card untouched.
+        origin2, served2, _runner2, wt2, branch = \
+            self._foreign_repo()
+        commit(wt2, "drivefix.py", "x=1\n", "ada-voice work")
+        self._relay_bundle_for("foreign-card", wt2, branch, "ada-voice")
+        ms.SERVED = {"chaba": str(self.served),
+                     "ada-voice": str(served2)}
+        card = self.write_card(
+            cid="foreign-card", column="review",
+            action={"type": "dispatch", "status": "done",
+                    "task_id": "ada-voice-tid", "repo": "chaba",
+                    "verified": True})
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertTrue(ms.sweep_stranded_branches(
+                [card], {}, dry=False,
+                by_id={"foreign-card": card}))
+        r = subprocess.run(
+            ["git", "--git-dir", str(origin2), "show",
+             "master:drivefix.py"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        c = self.read_card("foreign-card")
+        self.assertEqual(c["column"], "review")
+        self.assertIs(c["action"].get("verified"), True)
+        self.assertTrue(any("landed stranded verified-work" in
+                            m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+
+    def test_relay_bundle_wrong_repo_not_consumed(self):
+        # a bundle keyed to ada-voice must not be fetched into the
+        # chaba checkout — and with no ada-voice merge candidate the
+        # sweep is a no-op for it.
+        _o, _s, _r, wt2, branch = self._foreign_repo()
+        commit(wt2, "drivefix.py", "x=1\n", "ada-voice work")
+        self._relay_bundle_for("foreign-card", wt2, branch, "ada-voice")
+        card = self.write_card(
+            cid="foreign-card", column="done",
+            action={"type": "dispatch", "status": "done",
+                    "task_id": "ada-voice-tid", "repo": "chaba",
+                    "verified": True})
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertFalse(ms.sweep_stranded_branches(
+                [card], {}, dry=False,
+                by_id={"foreign-card": card}))
+        # nothing leaked into the chaba origin either
+        self.assertFalse(self.remote_has("master", "drivefix.py"))
+
+    def test_inbox_relay_skips_foreign_repo_bundle(self):
+        # sweep_card's own relay fallback must refuse a bundle whose
+        # sidecar repo isn't the resolved checkout's repo — fetching
+        # it would import a foreign history into chaba.
+        _o, served2, _r, wt2, branch = self._foreign_repo()
+        commit(wt2, "drivefix.py", "x=1\n", "ada-voice work")
+        self._relay_bundle_for("test-card", wt2, branch, "ada-voice")
+        ms.SERVED = {"chaba": str(self.served),
+                     "ada-voice": str(served2)}
+        # a chaba-resolved repo + a foreign-repo bundle -> no probe
+        self.assertEqual(ms.inbox_relay(self.served,
+                                        {"id": "test-card"}), {})
+        # sanity: the same bundle IS visible to the ada-voice checkout
+        probe = ms.inbox_relay(served2, {"id": "test-card"})
+        self.assertTrue(probe.get("head"), probe)
+
     def test_branch_repo_ambiguity_holds_for_human(self):
         # two known repos' origins carry the same branch ref — the
         # sweep must NOT guess which repo to land into.

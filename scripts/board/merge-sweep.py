@@ -153,7 +153,12 @@ _merge_head lane, so a pushed-but-unmerged branch can't strand when
 the session-identity chain (task_id -> probe -> repo) is broken.
 done+verified dispatch cards get the merge-only _merge_verified_strand
 lane (card ada-voice-stranded-dispatch-branch-5055f33 — a card can
-auto-close before the pass maps its branch).
+auto-close before the pass maps its branch). The same pass also
+consumes patch-relay bundles per sidecar repo (_inbox_bundle_refs +
+_reconcile_relay_bundle): a runner that can't push relays its head
+through board-api, and a bundle for a repo other than the card's
+resolved repo would otherwise never land (the 2026-12-26 ada-voice
+data-size/connection fix sat in patch-inbox ~48h).
 
 Env: CHABA_REPO (cards checkout), MERGE_SWEEP_TARGETS
 ("chaba=/p,ada-voice=/q"), MERGE_SWEEP_HOSTS ("tony-omen,mn01"),
@@ -1975,6 +1980,7 @@ def inbox_relay(repo: Path, card: dict) -> dict:
                        key=lambda p: p.stat().st_mtime, reverse=True)
     except OSError:
         return {}
+    self_name = _repo_name_for(repo)
     for b in cands:
         meta = {}
         try:
@@ -1983,6 +1989,13 @@ def inbox_relay(repo: Path, card: dict) -> dict:
         except Exception:
             pass
         want = str(meta.get("head") or "")
+        # a bundle relayed for a different repo must not be fetched
+        # into this checkout — its objects would import a foreign
+        # history. _inbox_bundle_refs owns cross-repo consumption.
+        mrepo = str(meta.get("repo") or "")
+        if mrepo and self_name \
+                and dr.canon_repo(mrepo) != dr.canon_repo(self_name):
+            continue
         refs = [ln.split()[-1] for ln in
                 sh(["git", "-C", str(repo), "bundle", "list-heads",
                     str(b)], timeout=30).stdout.splitlines()
@@ -2002,6 +2015,68 @@ def inbox_relay(repo: Path, card: dict) -> dict:
                              "default_branch": meta.get("base")},
                     "relay": b.name}
     return {}
+
+
+def _repo_name_for(path: Path) -> str:
+    """Merge-candidate name owning checkout `path` ("" when unknown) —
+    lets inbox_relay refuse a bundle whose sidecar repo isn't this
+    checkout's repo instead of importing a foreign history."""
+    rp = str(Path(path).expanduser())
+    for name, p in _merge_candidates():
+        if str(p) == rp:
+            return name
+    return ""
+
+
+def _inbox_bundle_refs(name: str) -> list:
+    """[(cid, branch, sha, bundle_path)] — patch-relay bundles whose
+    sidecar repo canon-matches merge candidate `name`. inbox_relay
+    only fires inside sweep_card for the card's resolved repo, so a
+    relayed head for a DIFFERENT repo (the 2026-12-26 ada-voice
+    data-size/connection fix — card repo=chaba, bundle repo=ada-voice)
+    would sit in patch-inbox forever; this is the consumer that lands
+    it through the same stranded-branch lanes. Bundles without a
+    sidecar repo are skipped — repo can't be proven."""
+    d = dr.dispatch_dir() / "patch-inbox"
+    try:
+        files = sorted(d.glob("*.bundle"),
+                       key=lambda p: p.stat().st_mtime)
+    except OSError:
+        return []
+    out = []
+    for b in files:
+        try:
+            meta = json.loads(
+                (b.parent / (b.name + ".json")).read_text()) or {}
+        except Exception:
+            continue
+        if dr.canon_repo(str(meta.get("repo") or "")) \
+                != dr.canon_repo(name):
+            continue
+        stem = b.name[:-len(".bundle")]
+        # board-api names bundles <card-id>-<head10>.bundle
+        cid = stem[:-11] if len(stem) > 11 else stem
+        out.append((cid, str(meta.get("branch") or ""),
+                    str(meta.get("head") or ""), b))
+    return out
+
+
+def _fetch_bundle_head(repo: Path, bundle: Path, sha: str) -> str:
+    """Fetch a relayed bundle's head into `repo`; returns the fetched
+    sha ("" on fetch failure or head mismatch — never trusts the
+    sidecar alone)."""
+    refs = [ln.split()[-1] for ln in
+            sh(["git", "-C", str(repo), "bundle", "list-heads",
+                str(bundle)], timeout=30).stdout.splitlines()
+            if ln.split()]
+    for ref in refs or ["HEAD"]:
+        if sh(["git", "-C", str(repo), "fetch", "-q", str(bundle), ref],
+              timeout=180).returncode != 0:
+            continue
+        got = dr._rev_parse(repo, "FETCH_HEAD")
+        if got == sha:
+            return got
+    return ""
 
 
 # ------------------------------------------------- tmp worktree hygiene
@@ -3770,7 +3845,7 @@ def _strand_note(card: dict, tag: str, text: str,
 
 def _merge_verified_strand(card: dict, branch: str, sha: str,
                            repo: Path, name: str, base: str,
-                           dry: bool) -> bool:
+                           dry: bool, head: str | None = None) -> bool:
     """Land an unmerged origin dispatch/* head for a card that is
     already done+verified (the 2026-12-19 ada-ocb-eval strand: the
     dispatch nested an ada-voice worktree inside a chaba dispatch —
@@ -3784,7 +3859,8 @@ def _merge_verified_strand(card: dict, branch: str, sha: str,
     declared repo by construction. True when the board changed."""
     cid = card.get("id") or "?"
     base_ref = f"origin/{base}"
-    head = fetch_origin_branch(repo, branch)
+    if head is None:
+        head = fetch_origin_branch(repo, branch)
     if not head or head != sha:
         return False  # moved since the ref scan — next pass
     m = dr.merge_state(repo, head, base_ref)
@@ -3841,6 +3917,59 @@ def _merge_verified_strand(card: dict, branch: str, sha: str,
         f"merge-sweep: landing verified strand {branch} on {name} "
         f"failed: {res.get('error') or 'unknown'} — {left} commit(s) "
         f"not in {base_ref}: work still stranded", dry)
+
+
+def _reconcile_relay_bundle(cid: str, branch: str, sha: str,
+                            bundle: Path, repo: Path, name: str,
+                            base: str, branch_cards: dict,
+                            active: dict, dry: bool,
+                            by_id: dict | None) -> bool:
+    """Land one patch-relay bundle into its sidecar repo — the
+    cross-repo half of runner-push-cred-gap. Card resolution: the
+    bundle filename's <cid> prefix via by_id first (filename is
+    board-api's <card-id>-<head10>.bundle), then the branch<->card
+    join the origin-ref scan uses. Verified cards ride the merge-only
+    _merge_verified_strand lane (same rule as origin strands — a
+    review-column verified card's relayed head is still delivered
+    work); live in-scope cards ride _merge_head. The action.repo pin
+    does NOT gate: the sidecar repo is where the objects live.
+    True when the board changed."""
+    card = by_id.get(cid) if by_id else None
+    if card is None:
+        card = branch_cards.get(branch or "")
+    if card is None or _act(card).get("type") != "dispatch":
+        return False
+    if str(card.get("column") or "") == "parked":
+        return False
+    a = _act(card)
+    head = _fetch_bundle_head(repo, bundle, sha)
+    if not head:
+        return False  # unfetchable/mismatched bundle — next pass
+    if a.get("verified") is True \
+            and str(card.get("column") or "") in (
+                "doing", "review", "done", "verified"):
+        return _merge_verified_strand(
+            card, branch or f"patch-relay/{sha[:10]}", sha, repo, name,
+            base, dry, head=head)
+    if str(card.get("column") or "") not in ("doing", "review"):
+        return False  # backlog/terminal-unverified — not this lane
+    st = a.get("status")
+    if st in ("queued", "starting"):
+        return False
+    tid = branch[len("dispatch/"):] \
+        if branch.startswith("dispatch/") \
+        else str(a.get("task_id") or "")
+    if st == "running" and tid in active:
+        return False  # in-flight — the zombie lane watches it
+    if st == "failed" and a.get("verified") is not True:
+        return False  # unverified partial work is never auto-merged
+    probe = {"head": head, "branch": branch, "worktree": "",
+             "wt_exists": False, "dirty": 0,
+             "repo_root": str(repo), "meta": {},
+             "relay": bundle.name}
+    return _merge_head(card, probe, name, repo,
+                       str(a.get("runner") or ""), tid, head, base,
+                       f"origin/{base}", dry, by_id)
 
 
 def sweep_stranded_branches(cards: list, active: dict, dry: bool,
@@ -3906,6 +4035,15 @@ def sweep_stranded_branches(cards: list, active: dict, dry: bool,
                 card, probe, name, repo,
                 str(a.get("runner") or ""), tid, head, base,
                 f"origin/{base}", dry, by_id)
+        # patch-relay bundles keyed to THIS repo (card
+        # runner-push-cred-gap): a runner that can't push POSTs its
+        # head to board-api /patch-relay; without this pass a bundle
+        # for a repo other than the card's resolved repo is a dead
+        # letter (the 2026-12-26 ada-voice fix stranded ~48h).
+        for cid, branch, sha, bundle in _inbox_bundle_refs(name):
+            changed |= _reconcile_relay_bundle(
+                cid, branch, sha, bundle, repo, name, base,
+                branch_cards, active, dry, by_id)
     if orphans:
         print(f"merge-sweep: {orphans} unmerged origin dispatch/* "
               "branch(es) map to no in-scope card — left alone")
