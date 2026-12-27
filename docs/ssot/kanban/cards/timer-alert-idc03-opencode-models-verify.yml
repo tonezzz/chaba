@@ -1,0 +1,20 @@
+id: timer-alert-idc03-opencode-models-verify
+title: Timer opencode-models-verify on idc03 unarmed — no next elapse
+column: backlog
+updated: 2026-12-27 13:39
+priority: high
+auto_done_when:
+- job_green:opencode-models-verify@idc03
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`opencode-models-verify.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-27 13:29. Fix: `systemctl --user restart opencode-models-verify.timer` on the
+  host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+ref: OPS-3493
+comms:
+- at: 2026-12-27 13:39
+  from: devin
+  text: card captured via board-api
