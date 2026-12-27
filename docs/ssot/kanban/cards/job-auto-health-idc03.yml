@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-27 12:04
+updated: 2026-12-27 13:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,26 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-23 03:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: mddb-backup — was failing (zero-successes:2 attempt(s), 0 success(es)
-    in journal window), now green.'
-  req: jhs-idc03-mddb-backup-rec-e10
-- at: 2026-12-23 03:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: or-key-watch — was failing (zero-successes:1 attempt(s), 0 success(es)
-    in journal window), now green.'
-  req: jhs-idc03-or-key-watch-rec-e2
-- at: 2026-12-23 04:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: device-telemetry-prune (Device telemetry retention prune (7d))
-    — timer-no-next-elapse — journal: 1 attempt(s), 1 success(es), consec-fail=0'
-  req: jhs-idc03-device-telemetry-prune-new-e11
-- at: 2026-12-23 04:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: report-distill (Report distill (L1 bank -> L2 domain digests))
-    — timer-no-next-elapse — journal: 1 attempt(s), 1 success(es), consec-fail=0'
-  req: jhs-idc03-report-distill-new-e1
 - at: 2026-12-23 04:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:3), now green.'
@@ -1097,5 +1077,24 @@ comms:
     122 job(s), 22 failing: ada-memory-merge-proposals, chaba-archive-digest, chaba-cms-regen, chaba-kanban-brief,
     chaba-standard-drift, chaba-starboard-tracker, chaba-tony-ideas, fleet-jobs-report, focus-dispatcher-overnight,
     god-benchmark-wiki-refresh. Card stays in review.'
+- at: 2026-12-27 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: devin-session-mining (Devin session mining — cross-session pattern
+    report) — timer-no-next-elapse'
+  req: jhs-idc03-devin-session-mining-new-e1
+- at: 2026-12-27 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: scenario-runner-drift-check (Ada scenario-runner deployed drift
+    check (idc03)) — timer-no-next-elapse — journal: 38 attempt(s), 38 success(es), consec-fail=0'
+  req: jhs-idc03-scenario-runner-drift-check-new-e6
+- at: 2026-12-27 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
+    — journal: 38 attempt(s), 38 success(es), consec-fail=0'
+  req: jhs-idc03-wp-news-digest-new-e21
+- at: 2026-12-27 13:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-wiki-talk-watch-rec-e19
 action:
   status: done
