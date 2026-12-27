@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-28 01:28
+updated: 2026-12-28 02:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,9 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-24 11:52
-  from: tony
-  text: closed by tony
 - at: 2026-12-24 12:28
   from: chaba
   text: moved done -> review
@@ -1082,5 +1079,10 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: news-flood — was failing (consecutive-failures:19), now green.'
   req: jhs-idc03-news-flood-rec-e12
+- at: 2026-12-28 02:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-starboard-tracker — was failing (consecutive-failures:40),
+    now green.'
+  req: jhs-idc03-chaba-starboard-tracker-rec-e14
 action:
   status: done
