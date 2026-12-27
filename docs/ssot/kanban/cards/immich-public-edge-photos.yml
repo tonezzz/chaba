@@ -1,7 +1,7 @@
 id: immich-public-edge-photos
 title: Public HTTPS endpoint for Immich photos (photos.surf-thailand.com)
-column: doing
-updated: 2026-12-28 05:51
+column: review
+updated: 2026-12-28 05:56
 brief: Expose Immich on con01 to the public internet at https://photos.surf-thailand.com so Tony/KK can reach the
   photo library from anywhere without Tailscale. Sibling of kk-music-public-edge (musics.surf-thailand.com) — same
   edge pattern, shares the oauth2-proxy deployment.
@@ -546,6 +546,12 @@ comms:
     /api/auth/login ->400 real Immich validation. Zero repo changes — edge shipped 2026-12-22. Housekeeping: unblocked
     spec-gap card (ansible=na + spec_verified stamped, coverage evidence posted — it can verify-and-close as no-op).
     Outcome doc: dispatch-outcome-25691228-054822-goal-open'
+- at: 2026-12-28 05:56
+  from: tony-dell
+  text: 'finished (ok): exit=0 pencontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691228-054822-goal-open-https'
+- at: 2026-12-28 05:56
+  from: chaba
+  text: ran under executor=devin provider=devin
 requests:
 - id: auth-gate-for-photos-surf-thailand-com-i-abc7e5
   ask: 'Auth gate for photos.surf-thailand.com: Immich has its own login already. Gate with the same oauth2-proxy/Google
@@ -576,7 +582,7 @@ requests:
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798410827
   lane: devin
   lane_source: fallback
@@ -586,12 +592,12 @@ action:
     stale_running: 2026-12-25 21:52
     close_held: 2026-12-25 22:07
     spec_cov_carded: immich-public-edge-photos-spec-gap
-  result: 'exit=0 /share/devin-dispatch/tasks/20261226-081455-goal-open-https-photos-surf-th/transcript.json | devin-task-20261226-081455-goal-open-https-photos-surf-th.service:
-    Consumed 10.782s CPU time over 1min 49.575s wall clock time, 496.3M memory peak.'
+  result: 'exit=0 pencontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691228-054822-goal-open-https-photos-surf-th.service:
+    Consumed 36.687s CPU time over 1min 35.472s wall clock time, 1.2G memory peak, 17.5M memory swap peak.'
   runner: tony-dell
   task_id: 25691228-054822-goal-open-https-photos-surf-th
+  verified: true
 claim:
   since: 2026-12-28 05:47
-  session: 25691228-054822-goal-open-https-photos-surf-th
 review_kind: verify
 awaiting_action: true
