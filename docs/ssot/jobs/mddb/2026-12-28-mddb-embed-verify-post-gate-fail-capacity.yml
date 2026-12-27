@@ -1,0 +1,85 @@
+---
+title: "mddb-embed verify — first post-OPS-3224 measurement: queue axis PASS (max 25) but write axes FAIL on host capacity; 12 watchdog restarts hit daily cap"
+subtitle: >
+  2026-12-28 ~06:05-06:20 +07: dispatch
+  25691228-060639-remainder-of-mddb-embed-throug. First measurement after
+  the OPS-3224 gate cleared (embed-pool-overflow-tier-redundancy-repair
+  done 2026-12-27 04:23, >24h settled so the trailing-24h window is fully
+  post-repair). Ran scripts/mddb/verify-add-bar.py --host idc03 --since
+  "24 hours ago" manually ~4h before the declared mddb-embed-verify-gated
+  job's daily 10:00 fire. Result: FAIL on two of three axes — but the
+  failure MOVED. Queue depth is now healthy (n=190 samples, p50=0,
+  p95=11, max=25, zero >=100 violations — was peak 200 pre-repair), while
+  the write path is saturated: 713/716 canary probes FAIL, all-probe
+  p95=10.0s (FAIL floor), only 3 ok probes all day (2.6s/6.6s/7.5s — two
+  of three already >5s), 12 watchdog-issued restarts (daily cap
+  MDDB_CMS_MAX_RESTARTS_PER_DAY=12 exhausted, cap_notified), 10032
+  write-timeout warnings in mddb-cms journal. Live /v1/health on
+  :11027 shows writeAdmission{inflight:16,limit:16,refused:7414} — the
+  writegate backpressure is live and absorbing exactly as designed
+  (fast 503+Retry-After instead of 39-min blocking handlers; the canary
+  now fails FAST at ~5s with http=503 rather than timing out at 10s).
+  Root cause is host capacity, not the embed path: idc03 (4C/16G) runs
+  THREE mddbd instances (mddb-cms :11027, mddb primary :11023, mddb-ops
+  :11026) plus jev serve + doc-archive + netdata + tailscaled; load
+  ~9.5-10, ~85% CPU busy, 3.3G/4G swap used, ~500MB/s write IO. mddb-ops
+  journal is a continuous "TTL cleanup expired" stream deleting the
+  known host-logs expired backlog (~626k docs per the 12-22 card) —
+  298 CPU-min since yesterday. This is the idc03-capacity decision that
+  has been pending since the parent's 12-20 request; OPS-3224 repaired
+  the embed-pool axis only. Escalated to Tony via board request on the
+  spec-gap card: keep daily gated verify (self-reports PASS on
+  recovery) vs amend/close the verify item vs capacity work first.
+icon: database-alert
+status: verify-fail-on-capacity-awaiting-tony-decision
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window_measured: "2026-12-27 ~06:07 -> 2026-12-28 ~06:07 +07 (trailing 24h, fully post-OPS-3224) — FAIL"
+
+method: |
+  python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+  "24 hours ago" (ssh journalctl on idc03 user units);
+  curl http://100.102.134.91:11027/v1/health (writeAdmission counters);
+  ssh idc03: cat watchdog state.json, systemctl --user list-timers,
+  journalctl -u mddb-cms.service/-u mddb-cms-wedge-watchdog.service/
+  -u mddb-ops.service/-u mddb.service, top/vmstat/pidstat, per-PID
+  /proc/<pid>/cgroup to map the three mddbd processes to units.
+
+results:
+  verdict:
+    overall: FAIL
+    p95_add_under_5s: "fail — all-probe p95=10.0s; 713/716 probes FAIL; ok p50=6.6 p95=7.5 max=7.5"
+    queue_depth_under_100: "pass — n=190 p50=0 p95=11 max=25 violations=0 (OPS-3224 repair effective)"
+    zero_watchdog_restarts: "fail — 12 restarts (daily cap hit); cms starts=12; write_timeout_warnings=10032"
+  live_state:
+    mddb_cms_health: "writeAdmission{inflight:16,limit:16,refused:7414} durable=true 2.19.14; vectorIndexCheckpoints fromDisk=19 rebuilt=0"
+    watchdog_state: "last_ok_at=2026-12-28 04:05, last_restart_at=04:48, restarts_today=12, cap_notified=true, close_pending=true"
+    host: "load ~9.5-10 on 4 cores; mem 8.5G used/1G free + 3.3G swap; bo ~500MB/s; mddbd x3 (cms 81%CPU, ops 66%CPU/298min, primary 10%CPU) + jev 43%CPU"
+    mddb_ops: "continuous TTL cleanup expired on host-logs (idc02 shard visible in tail) — the 626k-doc expired backlog from ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222"
+  diagnosis: >
+    The embed-pool repair (OPS-3224) fixed the queue axis — embed
+    upstreams are able again so the queue drains (max 25 vs 200).
+    What remains is pure host oversubscription: every /v1/add still
+    serializes through the single bbolt writer on a box at ~90% CPU
+    with swap pressure; writes hold admission slots for minutes, the
+    16-slot gate saturates, and both external canaries and INTERNAL
+    embed/FTS stores get 503'd (journal: 'failed to store embedding
+    ... write admission saturated' across ada-cms-pages,
+    ada-cms-automation, mddb-cms-wedge-watchdog canary). The watchdog
+    restart loop (12/day cap) adds rebuild storms on top. This is the
+    capacity decision flagged since 2026-12-20 — not an embed-path
+    regression.
+
+followups:
+  - "Board request raised on mddb-embed-throughput-idc03-spec-gap: keep gated verify vs amend/close vs capacity-first."
+  - "Capacity work already carded elsewhere: ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937 (backlog), restart-cadence-evidence-2026-12 (backlog), mddb-fork-collection-embed-policy-scalab-45de73 (backlog)."
+  - "mddb-embed-verify-gated.timer still armed daily 10:00 +07 on idc03 (NEXT 2026-12-28 10:04:58) — will post its own [verify-bar] verdict and re-queue the card; expected repeat-FAIL until capacity lands."
+
+risks:
+  - "Each daily FAIL verdict re-queues the card -> ~1 dispatch/day burn until capacity lands or Tony amends/closes. The spec-gap auto-card recursion has the same effect."
+  - "writeAdmission 503s also hit mddb-cms's OWN embed/FTS store path — embeddings for writes during saturation are deferred to the retry queue (maxAttempts=50), not lost, but FTS 'batch indexing failed, retrying per document' churn adds load."
