@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-27 07:27
+updated: 2026-12-27 09:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,11 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-13 21:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: immich-slip-watch (Immich slip watcher (iPhone photos -> slip
-    classify -> gdrive filing)) — timer-no-next-elapse — journal: 587 attempt(s), 587 success(es), consec-fail=0'
-  req: jhs-con01-immich-slip-watch-new-e2
 - at: 2026-12-13 22:23
   from: chaba
   text: '[job-health-sweep] NEW failure on con01: takeout-nest-pack-worker (Takeout-nest pack worker — con01) —
@@ -1159,5 +1154,12 @@ comms:
     "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
     "mddb_error"'''
   req: jhs-con01-ada-flood-news-new-e23
+- at: 2026-12-27 09:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: doc-mirror (Hourly doc-archive -> HA www mirror (runs on con01
+    since 2026-10-22)) — consecutive-failures:3 — journal: 42 attempt(s), 30 success(es), consec-fail=3 — last error:
+    ''{"ok": true, "job": "doc-mirror", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error": "U'''
+  req: jhs-con01-doc-mirror-new-e33
 action:
   status: done
