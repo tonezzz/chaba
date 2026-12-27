@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-27 17:23
+updated: 2026-12-27 18:28
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,30 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-23 12:26
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on idc03 (6 job(s)):
-
-    - board-janitor: consecutive-failures:25 (consec=25, failing since 2026-12-23)
-
-    - chaba-bge-education-shadow: consecutive-failures:4 (consec=4, failing since 2026-12-19)
-
-    - chaba-kanban-brief: consecutive-failures:86 (consec=86, failing since 2026-12-19)
-
-    - god-benchmark-wiki-refresh: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing
-    since 2026-12-19)
-
-    - llm-usage-digest: zero-successes:1 attempt(s), 0 succes'
-  req: jhs-idc03-summary-2026-12-23
-- at: 2026-12-23 12:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: prune-old-docs — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-prune-old-docs-rec-e10
-- at: 2026-12-23 13:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: backlog-spec-enrich (Backlog spec enrichment (thin cards -> drafted
-    spec | owner ask)) — timer-no-next-elapse — journal: 7 attempt(s), 7 success(es), consec-fail=0'
-  req: jhs-idc03-backlog-spec-enrich-new-e14
 - at: 2026-12-23 14:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: backlog-spec-enrich — was failing (timer-no-next-elapse), now green.'
@@ -1092,5 +1068,18 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: yomi-update-all — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-yomi-update-all-rec-e10
+- at: 2026-12-27 18:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-cam-wall-pull-vps-rec-e48
+- at: 2026-12-27 18:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: scenario-runner-drift-check — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-idc03-scenario-runner-drift-check-rec-e8
+- at: 2026-12-27 18:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-wiki-talk-watch-rec-e20
 action:
   status: done
