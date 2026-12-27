@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-28 03:26
+updated: 2026-12-28 04:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,21 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-22 20:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
-    now green.'
-  req: jhs-tony_dell-opencode-models-verify-rec-e43
-- at: 2026-12-22 20:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: secrets-vault-sync — was failing (consecutive-failures:5), now
-    green.'
-  req: jhs-tony_dell-secrets-vault-sync-rec-e2
-- at: 2026-12-22 21:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: devnest-capacity-broker — was failing (consecutive-failures:8),
-    now green.'
-  req: jhs-tony_dell-devnest-capacity-broker-rec-e17
 - at: 2026-12-22 21:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: jevnest-kk-mac-capacity-producer — was failing (consecutive-failures:8),
@@ -1089,5 +1074,22 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-tony_dell-opencode-models-verify-rec-e63
+- at: 2026-12-28 04:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: chaba-cached-videos (yt-live media cache -> CMS cached-videos-report)
+    — consecutive-failures:4 — journal: 101 attempt(s), 36 success(es), consec-fail=4 — last error: ''{"ok": true,
+    "job": "chaba-cached-videos", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_e'''
+  req: jhs-tony_dell-chaba-cached-videos-new-e5
+- at: 2026-12-28 04:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: chaba-data-sync (Shared data tier — nightly mirror of gitignored
+    lab datasets for dispatch worktrees) — timer-no-next-elapse — journal: 2 attempt(s), 2 success(es), consec-fail=0'
+  req: jhs-tony_dell-chaba-data-sync-new-e0
+- at: 2026-12-28 04:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: log-shipper-severe-mha (Log shipper severe pull — michael-ha
+    via ha-cli) — timer-no-next-elapse — journal: 50 attempt(s), 50 success(es), consec-fail=0'
+  req: jhs-tony_dell-log-shipper-severe-mha-new-e9
 action:
   status: done
