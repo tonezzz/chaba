@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-27 11:27
+updated: 2026-12-27 12:04
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,13 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-23 03:28
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: board-janitor (Board Janitor Tick (runs all kanban sweeps)) —
-    consecutive-failures:3 — journal: 159 attempt(s), 45 success(es), consec-fail=3 — last error: ''board-janitor
-    tick complete: merge-sweep=timeout, answer-sweep=ok, request-sweep=ok, lab-review-sweep=ok, backlog-audit=ok,
-    review-digest=ok, kanban-stats=ok'''
-  req: jhs-idc03-board-janitor-new-e10
 - at: 2026-12-23 03:28
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: mddb-backup — was failing (zero-successes:2 attempt(s), 0 success(es)
@@ -1098,5 +1091,11 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
     auto-reply) — timer-no-next-elapse — journal: 146 attempt(s), 146 success(es), consec-fail=0'
   req: jhs-idc03-wiki-talk-watch-new-e18
+- at: 2026-12-27 12:04
+  from: chaba
+  text: 'review-sweep(job-auto-health): still failing — job-health-sweep @idc03 last_run=2026-12-27T11:27:52+07:00
+    122 job(s), 22 failing: ada-memory-merge-proposals, chaba-archive-digest, chaba-cms-regen, chaba-kanban-brief,
+    chaba-standard-drift, chaba-starboard-tracker, chaba-tony-ideas, fleet-jobs-report, focus-dispatcher-overnight,
+    god-benchmark-wiki-refresh. Card stays in review.'
 action:
   status: done
