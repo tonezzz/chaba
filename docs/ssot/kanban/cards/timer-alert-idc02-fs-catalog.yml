@@ -1,7 +1,7 @@
 id: timer-alert-idc02-fs-catalog
 title: Timer fs-catalog on idc02 failing
 column: backlog
-updated: 2026-12-27 07:49
+updated: 2026-12-28 06:33
 priority: high
 auto_done_when:
 - job_green:fs-catalog@idc02
@@ -10,8 +10,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-27 07:23) of `fs-catalog.service` on `idc02` result=exit-code — investigate journal:
-  `journalctl --user -u fs-catalog.service` on the host. See CMS `timer-timeline-idc02`.'
+note: 'Last run (12-27 07:23) of `fs-catalog.service` on `idc02` result=exit-code — investigate journal: `journalctl
+  --user -u fs-catalog.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: OPS-3490
 comms:
 - at: 2026-12-27 07:39
@@ -19,13 +19,18 @@ comms:
   text: card captured via board-api
 - at: 2026-12-27 07:49
   from: devin
-  text: '[still suspicious] Last run (12-27 07:23) of `fs-catalog.service` on `idc02` result=exit-code
-    — investigate journal: `journalctl --user -u fs-catalog.service` on the host. See CMS `timer-timeline-idc02`.'
+  text: '[still suspicious] Last run (12-27 07:23) of `fs-catalog.service` on `idc02` result=exit-code — investigate
+    journal: `journalctl --user -u fs-catalog.service` on the host. See CMS `timer-timeline-idc02`.'
 - at: 2026-12-28 01:21
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Goal: Investigate the failure of fs-catalog.service on idc02 by inspecting its systemd journal.
-  Host: idc02. Repo: chaba. Constraints: Only use the commands and information provided in the card context,
-  specifically journalctl --user -u fs-catalog.service on idc02, and reference the CMS timer-timeline-idc02.
-  Testable done-condition: The journal logs for fs-catalog.service on idc02 have been investigated and
-  the root cause of the exit-code failure is documented.'
+- at: 2026-12-28 06:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-28: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-idc02-fs-catalog (backlog, OPS-3490) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
+spec: 'Goal: Investigate the failure of fs-catalog.service on idc02 by inspecting its systemd journal. Host: idc02.
+  Repo: chaba. Constraints: Only use the commands and information provided in the card context, specifically journalctl
+  --user -u fs-catalog.service on idc02, and reference the CMS timer-timeline-idc02. Testable done-condition: The
+  journal logs for fs-catalog.service on idc02 have been investigated and the root cause of the exit-code failure
+  is documented.'
