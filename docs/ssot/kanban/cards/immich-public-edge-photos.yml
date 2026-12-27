@@ -1,7 +1,7 @@
 id: immich-public-edge-photos
 title: Public HTTPS endpoint for Immich photos (photos.surf-thailand.com)
 column: doing
-updated: 2026-12-28 05:48
+updated: 2026-12-28 05:49
 brief: Expose Immich on con01 to the public internet at https://photos.surf-thailand.com so Tony/KK can reach the
   photo library from anywhere without Tailscale. Sibling of kk-music-public-edge (musics.surf-thailand.com) — same
   edge pattern, shares the oauth2-proxy deployment.
@@ -533,6 +533,12 @@ comms:
     that works: `--skip-auth-route=^/api/` keeps the m; [kk-music-public-edge] DONE (verify+diagnose). Outcome doc:
     dispatch-outcome-202; oauth2-proxy + Immich pattern that works: `--skip-auth-route=^/api/` keeps the m; Post-auth
     upstream proof without credentials: curl the tailne'
+- at: 2026-12-28 05:49
+  from: devin
+  text: 'verify pass 3 2026-12-28 ~05:50 +07: DONE WHEN now MET — Tony answered the phone-test request 05:31: "Works
+    — Immich loads on mobile data". Fresh live re-verify this session: / ->302 Google OAuth (client 517766007004-...scdom,
+    correct redirect_uri), /api/server/ping pong, /api/server/version v4.0.1, POST /api/auth/login ->400 real Immich
+    validation (app login path alive). Spec fully covered; outcome doc on dispatch branch.'
 requests:
 - id: auth-gate-for-photos-surf-thailand-com-i-abc7e5
   ask: 'Auth gate for photos.surf-thailand.com: Immich has its own login already. Gate with the same oauth2-proxy/Google
