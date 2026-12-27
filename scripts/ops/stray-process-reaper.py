@@ -19,7 +19,9 @@ Rules (both scoped to descendants of an opencode-pty daemon):
 
 Default is report-only + deduped board-api /inbox alert (never kills).
 Pass --apply to SIGTERM (SIGKILL after --grace seconds) flagged processes,
-deepest-first so a child stops before its wrapper shell.
+deepest-first so a child stops before its wrapper shell. --apply-min-age
+(e.g. 4h) gates termination by age: younger findings still alert but are
+left alone (2026-12-27 follow-up: only auto-kill strays older than 4h).
 
 Exit 0 on a completed check (findings ride the inbox; --no-alert with
 findings exits 1, matching embed-upstream-watch); nonzero only when an
@@ -198,6 +200,25 @@ def recently_alerted(st, cond):
         return False
 
 
+def parse_duration(value):
+    """'4h' / '90m' / '30s' / '3600' -> seconds (int)."""
+    s = str(value).strip().lower()
+    if not s:
+        return 0
+    mult = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+    if s[-1] in mult:
+        return int(float(s[:-1]) * mult[s[-1]])
+    return int(float(s))
+
+
+def apply_targets(findings, min_age_s):
+    """(eligible, held) split for --apply --apply-min-age."""
+    min_age_s = int(min_age_s or 0)
+    eligible = [f for f in findings if f[2] >= min_age_s]
+    held = [f for f in findings if f[2] < min_age_s]
+    return eligible, held
+
+
 def apply_kills(findings, grace):
     """SIGTERM flagged pids (deepest-first), SIGKILL survivors. Returns ok."""
     ok = True
@@ -233,6 +254,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true",
                     help="SIGTERM/SIGKILL flagged processes (default: report only)")
+    ap.add_argument("--apply-min-age", default="0",
+                    help="with --apply, only terminate findings at least this "
+                         "old (e.g. 4h; default 0 = all flagged)")
     ap.add_argument("--no-alert", action="store_true",
                     help="do not post to board-api /inbox (exit 1 on findings)")
     ap.add_argument("--grace", type=int, default=10)
@@ -254,28 +278,53 @@ def main():
         print("stray-process-reaper: clean — no runaway opencode-pty children")
         return 0
 
+    min_age_s = parse_duration(args.apply_min_age)
+    eligible, held = apply_targets(findings, min_age_s) if args.apply else (
+        [], findings)
+    eligible_pids = {f[0] for f in eligible}
+
     by_rule = {}
     for pid, ppid, age, cpu, rule, depth, cmd in findings:
+        status = ("terminate" if pid in eligible_pids
+                  else f"held(age<{min_age_s}s)" if args.apply else "report")
         print(f"FLAG rule={rule} pid={pid} ppid={ppid} age={age}s "
-              f"cpu={cpu:.1f}% depth={depth} cmd={cmd!r}")
+              f"cpu={cpu:.1f}% depth={depth} action={status} cmd={cmd!r}")
+        suffix = (" [terminated]" if pid in eligible_pids
+                  else f" [held: age<{min_age_s}s]" if args.apply else "")
         by_rule.setdefault(rule, []).append(
-            f"pid={pid} ppid={ppid} age={age}s cpu={cpu:.1f}% cmd={cmd[:120]}")
+            f"pid={pid} ppid={ppid} age={age}s cpu={cpu:.1f}% cmd={cmd[:120]}"
+            + suffix)
 
     rc = 0
     if args.apply:
-        if not apply_kills(findings, args.grace):
-            rc = 1
+        if eligible:
+            if not apply_kills(eligible, args.grace):
+                rc = 1
+        else:
+            print(f"nothing old enough to terminate (apply-min-age={min_age_s}s)")
+        if held:
+            print(f"{len(held)} finding(s) younger than apply-min-age="
+                  f"{min_age_s}s held for review; findings ride the inbox")
     else:
         print("report-only (pass --apply to terminate); findings ride the inbox")
 
     alerts = st.setdefault("alerts", {})
     for rule, lines in by_rule.items():
+        n_held = sum(1 for f in held if f[4] == rule)
+        n_term = sum(1 for f in findings
+                     if f[4] == rule and f[0] in eligible_pids)
+        if args.apply and n_term:
+            action = (f"terminated {n_term} by --apply"
+                      + (f"; {n_held} younger than {min_age_s}s held"
+                         if n_held else ""))
+        elif args.apply:
+            action = f"held — younger than apply-min-age {min_age_s}s"
+        else:
+            action = ("run `ansible-playbook playbooks/runner-host-hygiene.yml "
+                      "--limit idc02 -e hygiene_stray_reap_approved=true` to kill")
         text = (f"stray-process-reaper on {os.uname().nodename}: {len(lines)} "
                 f"runaway opencode-pty child(ren) [{rule}] — "
-                + " | ".join(lines[:4])
-                + (" — run `ansible-playbook playbooks/runner-host-hygiene.yml "
-                   "--limit idc02 -e hygiene_stray_reap_approved=true` to kill"
-                   if not args.apply else " — terminated by --apply"))
+                + " | ".join(lines[:4]) + f" — {action}")
         if args.no_alert:
             if not args.apply:
                 rc = 1

@@ -77,5 +77,50 @@ class ScanRules(unittest.TestCase):
         self.assertEqual(self.run_scan(table), [])
 
 
+class ApplyMinAge(unittest.TestCase):
+    def test_parse_duration(self):
+        self.assertEqual(mod.parse_duration("4h"), 14400)
+        self.assertEqual(mod.parse_duration("90m"), 5400)
+        self.assertEqual(mod.parse_duration("30s"), 30)
+        self.assertEqual(mod.parse_duration("3600"), 3600)
+        self.assertEqual(mod.parse_duration("0"), 0)
+
+    def test_apply_targets_splits_by_age(self):
+        findings = [
+            (21, 20, 14440, 82.0, "long-pty-child", 2, "python -"),
+            (30, 10, 700, 0.0, "recursive-home-scan", 1, "bash -c glob"),
+        ]
+        eligible, held = mod.apply_targets(findings, 14400)
+        self.assertEqual([f[0] for f in eligible], [21])
+        self.assertEqual([f[0] for f in held], [30])
+
+    def test_main_holds_younger_findings_even_with_apply(self):
+        import io
+        import tempfile
+        calls = []
+        findings = [
+            (21, 20, 14440, 82.0, "long-pty-child", 2, "python -"),
+            (30, 10, 700, 0.0, "recursive-home-scan", 1, "bash -c glob"),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            state = str(Path(td) / "state.json")
+            orig = (mod.scan, mod.apply_kills, mod.file_inbox, sys.argv,
+                    sys.stdout)
+            mod.scan = lambda: findings
+            mod.apply_kills = lambda fs, grace: calls.append([f[0] for f in fs]) or True
+            mod.file_inbox = lambda text, priority="high": True
+            sys.argv = ["stray-process-reaper.py", "--apply",
+                        "--apply-min-age", "4h", "--state", state]
+            sys.stdout = io.StringIO()
+            try:
+                rc = mod.main()
+            finally:
+                (mod.scan, mod.apply_kills, mod.file_inbox, sys.argv,
+                 sys.stdout) = orig
+        self.assertEqual(rc, 0)
+        # only the 4h+ finding was terminated; the 700s scan was held
+        self.assertEqual(calls, [[21]])
+
+
 if __name__ == "__main__":
     unittest.main()

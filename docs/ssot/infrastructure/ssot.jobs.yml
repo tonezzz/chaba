@@ -8050,7 +8050,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   note: 'OPS-2077 bridge — see idc03 entry for full spec; fleet-shared
     identical unit.'
 - id: stray-process-reaper
-  name: Stray runaway process reaper — flag opencode-pty children stuck >1h / recursive home scans (report-only + inbox)
+  name: Stray runaway process reaper — flag opencode-pty children stuck >1h / recursive home scans (auto-kill >4h)
   host: idc02
   dispatch: systemd
   emit_run: true
@@ -8059,7 +8059,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   timeout: 2m
   cwd: '%h/CascadeProjects/chaba'
   condition_path: '%h/CascadeProjects/chaba/scripts/ops/stray-process-reaper.py'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/stray-process-reaper.py
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/stray-process-reaper.py --apply --apply-min-age 4h
   note: '2026-12-27 idc02 load triage (docs/ssot/jobs/infrastructure/2026-12-27-idc02-load-triage-stray-reap.yml):
     an OpenChamber chat shell (opencode-pty daemon child, session from Dec 14)
     ran glob.glob("/home/tony/**/...", recursive=True) for 10h47m at ~82% CPU
@@ -8068,9 +8068,11 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Rule 2 recursive-home-scan: cmdline carries glob.glob( + recursive=True +
     /home/ or find /home/ and lifetime >= 10m (catches the wrapper bash -c that
     holds the heredoc). Scoped to descendants of opencode-pty daemons only.
-    Report-only by default: deduped board-api inbox alert (6h per rule);
-    termination is gated via ansible runner-host-hygiene.yml
-    -e hygiene_stray_reap_approved=true (also runs this detection).'
+    Every 15m: findings younger than apply-min-age (4h) are held + deduped
+    board-api inbox alert (6h per rule); findings older than 4h get SIGTERM
+    (SIGKILL after 10s grace) deepest-first and still alert. The hygiene
+    playbook (runner-host-hygiene.yml -e hygiene_stray_reap_approved=true)
+    remains the immediate manual kill path.'
 - id: ollama-embed-spin-guard
   name: Ollama embed runner idle-spin guard — restart llama-server --embedding at high CPU with zero ESTABLISHED conns
   host: idc02

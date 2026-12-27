@@ -55,11 +55,14 @@ evidence_after:
 
 changes:
   scripts:
-    - scripts/ops/stray-process-reaper.py — scans descendants of opencode-pty
+    - >-
+      scripts/ops/stray-process-reaper.py — scans descendants of opencode-pty
       daemons; rule long-pty-child (age >= 60m AND lifetime CPU >= 50%) and
       recursive-home-scan (glob.glob + recursive=True + /home/ or find /home/,
-      age >= 10m, catches the wrapper bash -c); report-only + deduped board-api
-      /inbox alert by default, --apply SIGTERM->SIGKILL deepest-first.
+      age >= 10m, catches the wrapper bash -c); deduped board-api /inbox alert.
+      Promoted 2026-12-27: --apply --apply-min-age 4h terminates only findings
+      older than 4h (SIGTERM->SIGKILL deepest-first); younger findings are
+      held + alerted. Tests: 11 passed (incl. apply-min-age split + main hold).
     - scripts/ops/ollama-embed-spin-guard.py — finds llama-server --embedding,
       samples CPU 3s, counts ESTABLISHED conns on :11434 (host ss + container
       /proc/net/tcp); spin = CPU >= 50% and conns == 0; after 2 consecutive
@@ -121,7 +124,9 @@ follow_ups:
     zero connections after such cancellations. Guard only bounds the
     damage; consider capacity-aware routing (skip saturated/slow idc02 or
     single upstream when idle) or a newer ollama image.
-  - "Optionally promote stray-process-reaper --apply for pty children older than a longer threshold (e.g. 4h) once the guard has a clean week."
+  - >-
+    Watch the stray-process-reaper auto-kill (>4h) alerts for a week and tune
+    the age threshold down if it catches only true strays.
 
 rollback: >-
   git revert the ssot.jobs.yml entries + generated units + scripts/playbook
