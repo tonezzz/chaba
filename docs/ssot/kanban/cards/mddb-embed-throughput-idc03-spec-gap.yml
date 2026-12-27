@@ -54,10 +54,6 @@ action:
 comms:
 - at: 2026-12-24 17:11
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-24T10:41:15Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-24 17:11
-  from: chaba
   text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-24T10:41:15Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-24 17:12
@@ -775,6 +771,10 @@ comms:
     queue_depth_under_100=PASS (n=190, p50=0, max=25, 0 violations — OPS-3224 repair effective). zero_watchdog_restarts=fail
     (12 restarts = daily cap hit; 10032 write-timeout warnings). Live /v1/health: writeAdmission{inflight:16,limit:16,refused:7414}
     — backpressure absorbing as'
+- at: 2026-12-28 06:10
+  from: devin
+  text: 'raised request ops-3224-gate-cleared-done-12-27-04-23-2-aeb9ee: OPS-3224 gate cleared (done 12-27 04:23,
+    >24h settled) — first post-gate verify just measured FAIL, but the failure move'
 ref: OPS-2769
 claim:
   since: 2026-12-28 06:06
@@ -826,6 +826,26 @@ requests:
   - Close on write-path evidence — queue depth tracking moves to OPS-3224/embed-upstream-watch
   suggested: OPS-3224 first — lift hold, dispatch pool repair, then re-arm verify (recommended)
   answer: OPS-3224 first — lift hold, dispatch pool repair, then re-arm verify (recommended)
+- id: ops-3224-gate-cleared-done-12-27-04-23-2-aeb9ee
+  ask: 'OPS-3224 gate cleared (done 12-27 04:23, >24h settled) — first post-gate verify just measured FAIL, but
+    the failure moved: queue axis now PASS (max 25 vs peak 200 pre-repair) while write axes fail on host capacity
+    — 713/716 canary probes FAIL, all-probe p95=10.0s, 12 watchdog restarts (daily cap hit). idc03 4C/16G runs 3x
+    mddbd + jev + doc-archive at load ~9.5 with 3.3G swap used; mddb-ops is burning CPU draining the known host-logs
+    TTL backlog. writeAdmission is live and fast-failing (503 in ~5s) — the embed-path fixes are verified working;
+    what remains is the idc03 capacity decision pending since 12-20. Each daily FAIL re-queues a dispatch (~1/day
+    burn) until the host recovers or the bar is amended. How should the verify item close?'
+  status: open
+  at: 2026-12-28 06:10
+  from: devin
+  options:
+  - 'Keep gated verify running — capacity is the blocker; daily 10:00 job keeps measuring and self-reports PASS
+    when idc03 recovers (capacity remediation continues via existing backlog cards: hostlogs collapse, restart-cadence)'
+  - Amend the verify bar — accept writeAdmission fast-503 as healthy-under-saturation, or scope the bar to queue+restart
+    axes only
+  - Close on deployed evidence — writegate live + queue axis green + watchdog bounded; declare verify satisfied-by-design,
+    residual capacity tracked on the hostlogs/restart-cadence cards
+  suggested: 'Keep gated verify running — capacity is the blocker; daily 10:00 job keeps measuring and self-reports
+    PASS when idc03 recovers (capacity remediation continues via existing backlog cards: hostlogs collapse, restart-cadence)'
 review_kind: verify
 spec_verified: '2026-12-24'
 ansible: 'na: mddb-cms queue/backpressure code research; no repeatable host configuration yet'
