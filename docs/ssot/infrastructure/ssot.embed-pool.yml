@@ -67,6 +67,12 @@ pool:
   model_space: bge-m3                          # pool serves bge-m3 1024d only
   timeout_s: 16                                # EMBED_POOL_TIMEOUT_S (OPS-1521)
   defer_after_ms: 2500                         # EMBED_POOL_DEFER_AFTER_MS
+  # Race-loser cancellation is OFF (2026-12-27 idc02 load triage): shutting
+  # down a loser socket mid-embed made ollama log 400 and can leave
+  # llama.cpp's embedding runner spinning at 100% CPU with zero connections.
+  # Losers now finish and discard their response; only hedge/defer calls
+  # pay the extra CPU. Flip true to restore the old immediate-abort path.
+  abort_losers: false                            # EMBED_POOL_ABORT_LOSERS
   # Half-open recovery probe (2026-12-23 wedge fix, card
   # embed-pool-shim-dead-upstream-marks-neve-ba5d78): the shim probes one
   # parked (dead/slow-evicted) upstream per interval with a tiny embed —

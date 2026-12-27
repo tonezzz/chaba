@@ -54,12 +54,14 @@ class DeferTier(unittest.TestCase):
     def setUp(self):
         self._saved = {k: getattr(shim, k) for k in
                        ("UPSTREAMS", "DEFER_UPSTREAMS", "DEFER_AFTER_S",
-                        "TIMEOUT", "DEAD_AFTER", "DEAD_COOLDOWN_S")}
+                        "TIMEOUT", "DEAD_AFTER", "DEAD_COOLDOWN_S",
+                        "ABORT_LOSERS")}
         self._stats_saved = dict(shim._stats)
         shim.TIMEOUT = 5
         shim.DEAD_AFTER = 99
         shim.DEAD_COOLDOWN_S = 60
         shim.DEFER_AFTER_S = 0.4
+        shim.ABORT_LOSERS = False
 
     def tearDown(self):
         for k, v in self._saved.items():
@@ -129,11 +131,31 @@ class DeferTier(unittest.TestCase):
         self.assertEqual(shim._stats[slow_p2]["consec"], 0)
         self.assertEqual(shim._stats[fast_p]["wins"], 1)
 
-    def test_loser_socket_is_shut_down_at_connect_time(self):
-        """Proves the cancellation is socket-level, not just a response
-        handle close. ollama sends headers only AFTER computing, so a loser
-        has no response object to close — its raw socket must be shut down.
-        This test fails with any fix that only closes urllib responses."""
+    def test_loser_sockets_not_shut_down_by_default(self):
+        """Default (ABORT_LOSERS=False): losing requests are allowed to
+        finish upstream instead of being cancelled by socket shutdown.
+        Cancelling mid-compute embeds made ollama log 400 and could leave
+        llama.cpp's embed runner spinning (2026-12-27 idc02 triage)."""
+        calls = []
+        real_abort = shim._abort_inflight
+        shim._abort_inflight = lambda *a: calls.append(a)
+        try:
+            fast_p, _ = _stub(0.05, 1)
+            slow_p2, _ = _stub(0.5, 9)
+            self._wire([fast_p, slow_p2], [])
+            u, st, _ = shim._race("/api/embed", b"{}")
+            self.assertEqual(st, 200)
+            self.assertEqual(u, fast_p)
+            time.sleep(0.2)
+            self.assertEqual(calls, [], "loser was aborted with ABORT_LOSERS off")
+            self.assertEqual(shim._stats[slow_p2]["fails"], 0)
+        finally:
+            shim._abort_inflight = real_abort
+
+    def test_loser_socket_shutdown_opt_in(self):
+        """ABORT_LOSERS=True restores the old socket-level cancellation
+        escape hatch (raw socket shutdown because ollama sends headers only
+        AFTER computing; a response-handle close alone cannot unblock)."""
         captured = {}
         real_abort = shim._abort_inflight
 
@@ -143,6 +165,7 @@ class DeferTier(unittest.TestCase):
             return real_abort(winner_sock, sockets)
 
         shim._abort_inflight = spy
+        shim.ABORT_LOSERS = True
         try:
             fast_p, _ = _stub(0.05, 1)
             slow_p2, _ = _stub(3.0, 9)
@@ -151,15 +174,11 @@ class DeferTier(unittest.TestCase):
             self.assertEqual(st, 200)
             self.assertEqual(u, fast_p)
             time.sleep(0.2)
-            # The winner removes its own socket from the list on completion,
-            # so what remains at cancellation time are the losers.
             self.assertGreaterEqual(len(captured["sockets"]), 1)
             losers = [s for s, _ in captured["sockets"]
                       if s is not captured["winner"]]
             self.assertTrue(losers, "no losing socket was captured")
             for s in losers:
-                # A shut-down socket rejects sends immediately; with the
-                # old code the loser's socket stayed open for the full 3s.
                 with self.assertRaises(OSError):
                     s.send(b"x")
         finally:

@@ -64,6 +64,14 @@ Config (env):
   EMBED_POOL_PROBE_TIMEOUT_S   per-probe timeout              (default 12)
   EMBED_POOL_PROBE_MODEL   model field for probe embeds       (default
                         bge-m3:latest — pool model_space)
+  EMBED_POOL_ABORT_LOSERS   shut down in-flight loser sockets as soon as
+                        a winner answers (default false). Aborting a loser
+                        mid-compute makes ollama log 400 and has been
+                        observed to leave llama.cpp's embed runner spinning
+                        at 100% CPU with zero connections (2026-12-27 idc02
+                        triage) — so losers finish and their responses are
+                        discarded by default. Set 1/true to restore the old
+                        CPU-saving cancel behavior.
 
 Endpoints:
   POST /api/embed            raced across all upstreams, first 200 wins
@@ -133,6 +141,18 @@ PROBE_INTERVAL_S = float(os.environ.get("EMBED_POOL_PROBE_INTERVAL_S",
                                         "30"))
 PROBE_TIMEOUT_S = float(os.environ.get("EMBED_POOL_PROBE_TIMEOUT_S", "12"))
 PROBE_MODEL = os.environ.get("EMBED_POOL_PROBE_MODEL", "bge-m3:latest")
+
+
+def _env_bool(name, default=False):
+    v = os.environ.get(name)
+    if v is None:
+        return default
+    return v.strip().lower() in ("1", "true", "yes", "on")
+
+
+# Default OFF — see docstring: only-closing-socket cancellation leaves
+# llama.cpp embedding runners spinning after a cancelled task.
+ABORT_LOSERS = _env_bool("EMBED_POOL_ABORT_LOSERS", False)
 _PROBE_BODY = json.dumps({"model": PROBE_MODEL, "input": "ok"}).encode()
 _probe_idx = [0]
 
@@ -387,11 +407,14 @@ def _race(path, body, lane=None):
                         _stats[u]["slow_until"] = 0.0
                     _stats[u]["slow"] = slow
                 stop.set()
-                # Cancel the losers NOW, not at the 8s timeout. Their
-                # exceptions are ignored because stop is set, so a lost
-                # race is not recorded as an upstream failure (that bug
-                # kept con01 in permanent dead-cooldown).
-                _abort_inflight(sock, sockets)
+                # Optionally cancel the losers NOW, not at the timeout.
+                # Default is NOT to shut down sockets: a cancelled
+                # mid-compute embed makes ollama log 400 and can leave
+                # llama.cpp's runner spinning (2026-12-27 idc02 triage).
+                # Losers finish and are discarded; stop-set workers never
+                # record a win/fail after cancellation.
+                if ABORT_LOSERS:
+                    _abort_inflight(sock, sockets)
                 q.append((u, st, data))
             else:
                 _record(u, False)
@@ -434,9 +457,12 @@ def _race(path, body, lane=None):
             pending.remove(p)
             spawn(p[1])
         time.sleep(0.02)
-    # No winner: abort everything still in flight before returning 504.
+    # No winner: return 504. Callers that opted into ABORT_LOSERS also
+    # shut down everything still in flight; by default sockets are left
+    # to hit their own TIMEOUT and finish normally (no cancel-spin).
     stop.set()
-    _abort_inflight(None, sockets)
+    if ABORT_LOSERS:
+        _abort_inflight(None, sockets)
     for t in threads:
         t.join(timeout=0.1)
     return (None, 504, b'{"error":"no upstream answered in time"}')
@@ -541,6 +567,7 @@ class H(BaseHTTPRequestHandler):
                  "defer_upstreams": DEFER_UPSTREAMS,
                  "defer_after_ms": int(DEFER_AFTER_S * 1000),
                  "timeout_s": TIMEOUT, "lane": LANE,
+                 "abort_losers": ABORT_LOSERS,
                  "slow_ms": SLOW_MS, "slow_after": SLOW_AFTER,
                  "probe_interval_s": PROBE_INTERVAL_S,
                  "probe_timeout_s": PROBE_TIMEOUT_S,

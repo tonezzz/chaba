@@ -93,8 +93,26 @@ changes:
       speech-model .staging-* dirs and .downloads files; remove them when
       hygiene_prune_approved=true; summary reports stray_pty/stray_reaped/stale_speech.
 
+  embed_pool_fix:
+    - >-
+      Root cause fixed 2026-12-27: embed-pool-shim raced /api/embed across
+      upstreams and cancelled losers by shutting down their sockets while
+      ollama was computing (scripts/nest/embed-pool-shim.py
+      _abort_inflight). Each cancelled call logged a 400 ("srv stop: cancel
+      task") and could leave llama.cpp's embedding runner spinning at 100%
+      CPU with zero connections. New EMBED_POOL_ABORT_LOSERS knob defaults
+      false: losers finish upstream and their responses are discarded;
+      opt-in true restores socket-shutdown cancellation. Rendered in
+      ssot.embed-pool.yml (abort_losers: false) -> drop-in env
+      EMBED_POOL_ABORT_LOSERS=0 on idc03; /health reports abort_losers.
+    - >-
+      Tests: pytest tests/embed/test_pool_shim_defer.py
+      tests/ops/test_embed_pool_capacity.py tests/ops/test_embed_pool_render.py
+      -> 40 passed (losers not aborted by default; opt-in abort still works;
+      render emits EMBED_POOL_ABORT_LOSERS=0).
+
 verification:
-  unit_tests: "pytest tests/ops/test_stray_process_reaper.py tests/ops/test_ollama_embed_spin_guard.py -> 8 passed"
+  unit_tests: "pytest tests/ops/test_stray_process_reaper.py tests/ops/test_ollama_embed_spin_guard.py -> 11 passed"
   script_smoke: >-
     on idc02: stray-process-reaper.py --no-alert -> clean; ollama-embed-spin-guard.py
     --no-alert -> clean runners=1 hot=0 established=0
@@ -114,16 +132,6 @@ deploy_install:
   first_runs: "stray-process-reaper every 15m (report-only); ollama-embed-spin-guard every 10m with --apply"
 
 follow_ups:
-  - >-
-    Root cause of the /api/embed 400 loop: idc03's embed-pool-shim races
-    every /api/embed across all upstreams (incl. idc02 :11434) and cancels
-    losers by shutting down their socket while ollama is still computing
-    (scripts/nest/embed-pool-shim.py _call/_abort_inflight). Each cancelled
-    call shows up as a 400 ("srv stop: cancel task"), and llama.cpp's
-    embedding runner has been observed to keep spinning at 100% CPU with
-    zero connections after such cancellations. Guard only bounds the
-    damage; consider capacity-aware routing (skip saturated/slow idc02 or
-    single upstream when idle) or a newer ollama image.
   - >-
     Watch the stray-process-reaper auto-kill (>4h) alerts for a week and tune
     the age threshold down if it catches only true strays.

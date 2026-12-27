@@ -81,6 +81,9 @@ def render_content(doc: dict) -> str:
         body += f"Environment=EMBED_POOL_TIMEOUT_S={pool['timeout_s']}\n"
     if pool.get("defer_after_ms") is not None:
         body += f"Environment=EMBED_POOL_DEFER_AFTER_MS={pool['defer_after_ms']}\n"
+    if pool.get("abort_losers") is not None:
+        body += ("Environment=EMBED_POOL_ABORT_LOSERS="
+                 f"{1 if pool['abort_losers'] else 0}\n")
     cap = pool.get("capacity") or {}
     if cap:
         # Phase 2 capacity weighting — only emitted when the manifest

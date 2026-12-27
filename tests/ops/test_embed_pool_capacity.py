@@ -221,6 +221,7 @@ class RenderCapacityEnvTest(unittest.TestCase):
         self.assertIn("EMBED_POOL_CAPACITY_DEFER_MS=4000", content)
         self.assertIn("EMBED_POOL_SAT_LOAD_CORE=2.0", content)
         self.assertIn("EMBED_POOL_SAT_QUEUE_DEPTH=8", content)
+        self.assertIn("EMBED_POOL_ABORT_LOSERS=0", content)
 
     def test_capacity_absent_means_no_env(self):
         import copy
