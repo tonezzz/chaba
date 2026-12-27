@@ -10,8 +10,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-27 05:57) of `bank-inspect.service` on `tony-dell` result=timeout — investigate journal: `journalctl
-  --user -u bank-inspect.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-27 05:57) of `bank-inspect.service` on `tony-dell` result=timeout — investigate journal:
+  `journalctl --user -u bank-inspect.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: OPS-3478
 comms:
 - at: 2026-12-27 06:08
@@ -25,5 +25,15 @@ comms:
   text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdc'' (review/idle shares inspect)'
 - at: 2026-12-27 06:19
   from: devin
-  text: '[still suspicious] Last run (12-27 05:57) of `bank-inspect.service` on `tony-dell` result=timeout — investigate
-    journal: `journalctl --user -u bank-inspect.service` on the host. See CMS `timer-timeline-tony-dell`.'
+  text: '[still suspicious] Last run (12-27 05:57) of `bank-inspect.service` on `tony-dell` result=timeout
+    — investigate journal: `journalctl --user -u bank-inspect.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-27 13:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Investigate why the user-level systemd timer/service `bank-inspect.service` on host `tony-dell`
+  timed out during its run on 12-27 at 05:57 by querying the host journal via `journalctl --user -u bank-inspect.service`,
+  and cross-reference the CMS `timer-timeline-tony-dell`. Target repo: chaba (fleet ops covering host
+  services, systemd, and journals). Done-condition: root cause of the timeout is identified in the journal
+  logs and documented in the CMS or card comments, with a plan or fix applied if applicable. Constraints:
+  strictly operate on `tony-dell` using user-level systemd commands without inventing unrelated paths
+  or hostnames.'
