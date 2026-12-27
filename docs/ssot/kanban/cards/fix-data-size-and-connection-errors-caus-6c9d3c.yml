@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: doing
-updated: 2026-12-28 05:33
+updated: 2026-12-28 05:40
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -467,6 +467,13 @@ comms:
     bundle sits unconsumed in idc03 patch-inbox — merge-sweep only consumes relays into the card repo (chaba), foreign-repo
     bundles are dead letters. Plan: re-verify ada-voice tests here, then patch merge-sweep to consume repo-keyed
     patch-inbox bundles so the relay actually lands.'
+- at: 2026-12-28 05:40
+  from: devin
+  text: 'done: re-verified ada-voice fix 28ef5da in worktree (test_transient_retry 13/13, full suite 2267 passed/0
+    failed). Found the real strand: relayed bundle repo=ada-voice was never consumed — inbox_relay only fetches
+    into the card repo (chaba). Fixed in chaba adc3fccd: sweep_stranded_branches now scans patch-inbox per merge
+    candidate and lands sidecar-repo bundles via the verified-strand/_merge_head lanes; inbox_relay refuses foreign-repo
+    bundles. tests/board/test_merge_sweep.py 122 passed. Once ad'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -513,3 +520,4 @@ auto_close:
   at: 2026-12-26 03:52
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261226-033535-fix-the-tool-failures-within-t.md
 review_kind: verify
+awaiting_action: true
