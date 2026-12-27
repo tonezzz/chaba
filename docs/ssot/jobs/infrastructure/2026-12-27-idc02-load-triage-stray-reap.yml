@@ -1,0 +1,121 @@
+id: 2026-12-27-idc02-load-triage-stray-reap
+title: "idc02 load triage: kill stuck opencode-pty glob, restart idle-spinning ollama embed runner, add guard jobs + hygiene sweep"
+date: 2026-12-27
+host: idc02
+status: remediated live — load 7.97 -> 2.45, CPU PSI 74% -> 4.3%; guard jobs + hygiene extension declared/rendered, units install via jobs-units-converge
+
+summary: >-
+  2026-12-27 investigation of sustained load ~7 on idc02's 4 cores (CPU PSI
+  some avg10 74%) found two persistent CPU hogs plus a 06:30-06:35 timer
+  burst. (1) A stuck OpenChamber chat shell under the opencode-pty daemon
+  (session from Dec 14) had run `glob.glob('/home/tony/**/SET50_100_H1_2005.xls',
+  recursive=True)` for 10h47m at ~82% CPU, walking the whole home tree.
+  (2) The ollama container's `llama-server --embedding` (bge-m3) burned 100%
+  CPU for 1d11h with zero ESTABLISHED connections to :11434; its log ended
+  2026-12-26 23:34 with /api/embed 400s from the podman container gateway (each 400 hits
+  `srv stop: cancel task`, leaving the slot idle while the process spins).
+  Killed the glob tree and restarted ollama.service: load fell to 2.45 and CPU
+  PSI to 4.3%. Codified detection/remediation as two idc02 guard jobs
+  (stray-process-reaper, ollama-embed-spin-guard) and extended
+  runner-host-hygiene.yml with the stray-process probe/gated kill and stale
+  sherpa-onnx speech-model staging cleanup.
+
+evidence_before:
+  load: "7.97 / 6.61 / 6.32 (4 cores)"
+  cpu_psi: "some avg10=74.25% avg60=53.91% avg300=34.88%"
+  memory: "15Gi total, 9.0Gi available, swap 3.6Gi used of 8.0Gi"
+  stray_glob:
+    pid: 2012191
+    parent: "2012124 bash -c F=$(find /home/tony -maxdepth 8 -iname 'SET50_100_H1_2005.xls' ...); python <<EOF glob.glob('/home/tony/**/SET50_100_H1_2005.xls', recursive=True) EOF"
+    pty_daemon: "1909300 opencode-pty daemon (child of opencode serve 375939); cwd = openchamber chat session-a2a28b30-... (2026-12-14)"
+    elapsed: "10h47m+, ~81.7% CPU (single thread)"
+  ollama_spin:
+    pid: 7735
+    cmd: "/usr/lib/ollama/llama-server --model ... --embedding -c 4096 -np 1 --context-shift (container ollama, conmon 4725 / ollama serve 4727)"
+    elapsed: "1d11h, 100% CPU (4 threads ~25%), 4.6% mem"
+    connections: "0 ESTABLISHED to :11434 (host ss + container /proc/net/tcp)"
+    last_log: "2026-12-26 23:34:54 POST /api/embed 400 1.33s from the podman container gateway, preceded by srv stop: cancel task"
+  timer_burst: >-
+    06:30-06:35 overlap: ansible process-catalog.yml + process-catalog-report.py,
+    managed-coverage.py (~50%), superseded-branch-audit.py, four job-emit.py
+    jobs at once, git merge-base hooks, rclone chat copy, tar/bzip2 extracting
+    sherpa-onnx-nemo-parakeet-ultra-int8-2026-12-09, embedding-service-gpu.py
+    (14%), litellm (20%), runner-agent.timer every minute.
+
+remediation:
+  - "kill 2012191 2012124 -> both gone (bash wrapper + python glob)"
+  - "systemctl --user restart ollama.service -> container up, no llama-server runner loaded, idle"
+  - "no rebuild/quadlet change needed; temporary residue in speech-models .staging/.downloads was already gone by 12:34"
+
+evidence_after:
+  load: "2.45 / 3.06 / 2.81"
+  cpu_psi: "some avg10=4.31% avg60=9.88% avg300=13.56%"
+  memory: "15Gi total, 10Gi available, swap 3.0Gi used"
+  ollama: "podman ps: ollama Up; ollama ps: empty (no runner); guard smoke: runners=1 hot=0 established=0"
+
+changes:
+  scripts:
+    - scripts/ops/stray-process-reaper.py — scans descendants of opencode-pty
+      daemons; rule long-pty-child (age >= 60m AND lifetime CPU >= 50%) and
+      recursive-home-scan (glob.glob + recursive=True + /home/ or find /home/,
+      age >= 10m, catches the wrapper bash -c); report-only + deduped board-api
+      /inbox alert by default, --apply SIGTERM->SIGKILL deepest-first.
+    - scripts/ops/ollama-embed-spin-guard.py — finds llama-server --embedding,
+      samples CPU 3s, counts ESTABLISHED conns on :11434 (host ss + container
+      /proc/net/tcp); spin = CPU >= 50% and conns == 0; after 2 consecutive
+      ticks restarts ollama.service (--apply), verifies active, files deduped
+      inbox alert, resets streak. State ~/.local/state/ollama-embed-spin-guard.json.
+    - tests/ops/test_stray_process_reaper.py, tests/ops/test_ollama_embed_spin_guard.py
+      — 8 unit tests covering detection rules, streak/restart/alert and resets.
+  ssot_jobs:
+    - docs/ssot/infrastructure/ssot.jobs.yml — jobs stray-process-reaper
+      (idc02, every 15m, report-only) and ollama-embed-spin-guard (idc02,
+      every 10m, --apply), both systemd/emit_run/condition_path.
+    - systemd/generated/idc02/{stray-process-reaper,ollama-embed-spin-guard}.{service,timer}
+      — rendered manifests.
+    - docs/ssot/generated/jobs.idc02.yml — catalog regenerated (56 jobs).
+  ansible:
+    - >-
+      ansible/playbooks/runner-host-hygiene.yml — both plays now probe
+      opencode-pty stray children via scripts/ops/stray-process-reaper.py
+      --no-alert (check_mode:false); gated --apply kill when
+      hygiene_stray_reap_approved=true and not check mode; find stale (>2d)
+      speech-model .staging-* dirs and .downloads files; remove them when
+      hygiene_prune_approved=true; summary reports stray_pty/stray_reaped/stale_speech.
+
+verification:
+  unit_tests: "pytest tests/ops/test_stray_process_reaper.py tests/ops/test_ollama_embed_spin_guard.py -> 8 passed"
+  script_smoke: >-
+    on idc02: stray-process-reaper.py --no-alert -> clean; ollama-embed-spin-guard.py
+    --no-alert -> clean runners=1 hot=0 established=0
+  render: "render-jobs.py --check -> OK 585 jobs, 8 hosts; render-jobs.py --host idc02 + render-jobs-catalog.py written"
+  ansible_lint: "runner-host-hygiene.yml -> 0 failures, 2 warnings (pre-existing systemctl command idiom)"
+  ansible_check: >-
+    ansible-playbook --check --diff --limit idc02 playbooks/runner-host-hygiene.yml
+    -> ok=9 changed=0 failed=0 skipped=3; summary stray_pty=0 stray_reaped=0 stale_speech=0
+
+deploy_install:
+  manifest: "docs/ssot/infrastructure/ssot.jobs.yml (jobs stray-process-reaper, ollama-embed-spin-guard)"
+  install_path: >-
+    committed systemd/generated/idc02 units land via jobs-units-converge.yml
+    (COPY ungated + ACTIVATE gated on jobs_units_apply=true) on the next
+    converge-check pass after chaba-repo-sync pulls master; manual equivalent:
+    ansible-playbook playbooks/jobs-units-converge.yml --limit idc02 -e jobs_units_apply=true
+  first_runs: "stray-process-reaper every 15m (report-only); ollama-embed-spin-guard every 10m with --apply"
+
+follow_ups:
+  - "Fix the root cause of the /api/embed 400 loop (scripts/embed/embed-lane.py or Weaviate vectorizer batch/input-size clamping); guard only bounds the damage."
+  - "Consider timer stagger (RandomizedDelaySec) for the :30-:35 hourly cluster (process-catalog, managed-coverage, syncs, job-emit batch) on 4-core idc02."
+  - "Optionally promote stray-process-reaper --apply for pty children older than a longer threshold (e.g. 4h) once the guard has a clean week."
+
+rollback: >-
+  git revert the ssot.jobs.yml entries + generated units + scripts/playbook
+  changes and re-run render-jobs.py --host idc02; or on idc02:
+  systemctl --user disable --now stray-process-reaper.timer
+  ollama-embed-spin-guard.timer and remove the 4 unit files. Guards are
+  additive; no host state besides the two state JSON files under
+  ~/.local/state/.
+
+lessons:
+  - "High lifetime-average CPU on a pty child is an honest runaway signal; the wrapper bash -c carries the heredoc so the recursive-home-scan rule catches it before the child alone would."
+  - "llama-server embedding can spin at 100% after client-aborted/canceled tasks while reporting all slots idle — resource probes must combine CPU with actual ESTABLISHED connections, not API health alone."

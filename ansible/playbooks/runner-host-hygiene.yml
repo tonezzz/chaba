@@ -5,13 +5,23 @@
 #   - Root disk headroom dropping below the 2048 MB runner-agent floor
 #   - Runaway ~/.local/share/opencode/shell/**/*.out files (e.g. 115 GB grep /)
 #   - Missing pytest on runner PATH (causes merge-sweep test-gate holds)
+#   - Stuck runaway OpenChamber chat shells under an opencode-pty daemon
+#     (long-lived high-CPU children, recursive /home scans — 2026-12-27 idc02
+#     load triage: one glob('/home/tony/**', recursive=True) ran 10h47m at
+#     ~82% CPU; detection rules live in scripts/ops/stray-process-reaper.py)
+#   - Stale sherpa-onnx speech-model staging/download residue under
+#     ~/.config/openchamber/speech-models (>2d; failed model downloads)
 #
 # Default is read-only audit/report. Pass -e hygiene_prune_approved=true to
-# remove closed oversized (>500M) or stale (>7d) opencode shell .out files.
+# remove closed oversized (>500M) or stale (>7d) opencode shell .out files
+# and stale (>2d) speech-model .staging-* / .downloads residue.
+# Pass -e hygiene_stray_reap_approved=true to SIGTERM/SIGKILL flagged runaway
+# opencode-pty children (the probe always runs; --check never kills).
 #
 # Usage (from ansible/):
 #   ansible-playbook playbooks/runner-host-hygiene.yml --check --diff --limit idc02
 #   ansible-playbook playbooks/runner-host-hygiene.yml --limit idc02 -e hygiene_prune_approved=true
+#   ansible-playbook playbooks/runner-host-hygiene.yml --limit idc02 -e hygiene_stray_reap_approved=true
 
 - name: Runner host hygiene on portable hosts (best-effort)
   hosts: portable:!disabled
@@ -21,9 +31,12 @@
 
   vars:
     hygiene_prune_approved: false
+    hygiene_stray_reap_approved: false
     opencode_shell_dir: "~/.local/share/opencode/shell"
     opencode_max_size: "500m"
     opencode_max_age: "7d"
+    speech_models_dir: "~/.config/openchamber/speech-models"
+    speech_staging_max_age: "2d"
     min_root_avail_mb: 2048
 
   tasks:
@@ -78,12 +91,64 @@
         - hygiene_prune_approved | bool
         - (item.mtime | float) < ((ansible_facts['date_time']['epoch'] | default(lookup('pipe', 'date +%s')) | float) - 300)
 
+    - name: Probe runaway opencode-pty children (stray-process-reaper)
+      ansible.builtin.script: >-
+        {{ playbook_dir }}/../../scripts/ops/stray-process-reaper.py --no-alert
+      register: stray_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Terminate runaway opencode-pty children (when hygiene_stray_reap_approved=true)
+      ansible.builtin.script: >-
+        {{ playbook_dir }}/../../scripts/ops/stray-process-reaper.py --no-alert --apply
+      register: stray_reap
+      changed_when: true
+      when:
+        - hygiene_stray_reap_approved | bool
+        - not ansible_check_mode
+        - (stray_probe.stdout_lines | default([]) | select('search', '^FLAG ') | list | length) > 0
+
+    - name: Find stale speech-model staging dirs (>2d)
+      ansible.builtin.find:
+        paths: "{{ speech_models_dir }}"
+        recurse: false
+        patterns: ".staging-*"
+        file_type: directory
+        age: "{{ speech_staging_max_age }}"
+      register: stale_speech_staging
+      check_mode: false
+      failed_when: false
+
+    - name: Find stale speech-model download files (>2d)
+      ansible.builtin.find:
+        paths: "{{ speech_models_dir }}/.downloads"
+        recurse: false
+        patterns: "*"
+        file_type: any
+        age: "{{ speech_staging_max_age }}"
+      register: stale_speech_downloads
+      check_mode: false
+      failed_when: false
+
+    - name: Remove stale speech-model staging/download residue (when hygiene_prune_approved=true)
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ (stale_speech_staging.files | default([])) + (stale_speech_downloads.files | default([])) }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when: hygiene_prune_approved | bool
+
     - name: Report hygiene summary
       ansible.builtin.debug:
         msg: >-
           {{ inventory_hostname }}: avail_mb={{ (root_df.stdout_lines[-1] | regex_replace('[^0-9]', '')) }}
           (floor={{ min_root_avail_mb }}) | oversized_out={{ oversized_opencode.matched | default(0) }}
           | stale_out={{ stale_opencode.matched | default(0) }}
+          | stray_pty={{ stray_probe.stdout_lines | default([]) | select('search', '^FLAG ') | list | length }}
+          | stray_reaped={{ stray_reap.get('stdout_lines', []) | select('search', '^(terminated|killed|gone) ') | list | length }}
+          | stale_speech={{ (stale_speech_staging.files | default([]) | length) + (stale_speech_downloads.files | default([]) | length) }}
           | pytest={{ 'yes' if pytest_bin.rc == 0 else 'MISSING' }}
           | runner-agent={{ runner_state.stdout | trim }}
 
@@ -94,9 +159,12 @@
 
   vars:
     hygiene_prune_approved: false
+    hygiene_stray_reap_approved: false
     opencode_shell_dir: "~/.local/share/opencode/shell"
     opencode_max_size: "500m"
     opencode_max_age: "7d"
+    speech_models_dir: "~/.config/openchamber/speech-models"
+    speech_staging_max_age: "2d"
     min_root_avail_mb: 2048
 
   tasks:
@@ -151,11 +219,63 @@
         - hygiene_prune_approved | bool
         - (item.mtime | float) < ((ansible_facts['date_time']['epoch'] | default(lookup('pipe', 'date +%s')) | float) - 300)
 
+    - name: Probe runaway opencode-pty children (stray-process-reaper)
+      ansible.builtin.script: >-
+        {{ playbook_dir }}/../../scripts/ops/stray-process-reaper.py --no-alert
+      register: stray_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Terminate runaway opencode-pty children (when hygiene_stray_reap_approved=true)
+      ansible.builtin.script: >-
+        {{ playbook_dir }}/../../scripts/ops/stray-process-reaper.py --no-alert --apply
+      register: stray_reap
+      changed_when: true
+      when:
+        - hygiene_stray_reap_approved | bool
+        - not ansible_check_mode
+        - (stray_probe.stdout_lines | default([]) | select('search', '^FLAG ') | list | length) > 0
+
+    - name: Find stale speech-model staging dirs (>2d)
+      ansible.builtin.find:
+        paths: "{{ speech_models_dir }}"
+        recurse: false
+        patterns: ".staging-*"
+        file_type: directory
+        age: "{{ speech_staging_max_age }}"
+      register: stale_speech_staging
+      check_mode: false
+      failed_when: false
+
+    - name: Find stale speech-model download files (>2d)
+      ansible.builtin.find:
+        paths: "{{ speech_models_dir }}/.downloads"
+        recurse: false
+        patterns: "*"
+        file_type: any
+        age: "{{ speech_staging_max_age }}"
+      register: stale_speech_downloads
+      check_mode: false
+      failed_when: false
+
+    - name: Remove stale speech-model staging/download residue (when hygiene_prune_approved=true)
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ (stale_speech_staging.files | default([])) + (stale_speech_downloads.files | default([])) }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when: hygiene_prune_approved | bool
+
     - name: Report hygiene summary
       ansible.builtin.debug:
         msg: >-
           {{ inventory_hostname }}: avail_mb={{ (root_df.stdout_lines[-1] | regex_replace('[^0-9]', '')) }}
           (floor={{ min_root_avail_mb }}) | oversized_out={{ oversized_opencode.matched | default(0) }}
           | stale_out={{ stale_opencode.matched | default(0) }}
+          | stray_pty={{ stray_probe.stdout_lines | default([]) | select('search', '^FLAG ') | list | length }}
+          | stray_reaped={{ stray_reap.get('stdout_lines', []) | select('search', '^(terminated|killed|gone) ') | list | length }}
+          | stale_speech={{ (stale_speech_staging.files | default([]) | length) + (stale_speech_downloads.files | default([]) | length) }}
           | pytest={{ 'yes' if pytest_bin.rc == 0 else 'MISSING' }}
           | runner-agent={{ runner_state.stdout | trim }}

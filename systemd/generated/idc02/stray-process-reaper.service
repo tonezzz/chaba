@@ -1,0 +1,10 @@
+[Unit]
+Description=Stray runaway process reaper — flag opencode-pty children stuck >1h / recursive home scans (report-only + inbox) (job:stray-process-reaper, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/ops/stray-process-reaper.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=120
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/stray-process-reaper.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job stray-process-reaper --host idc02 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

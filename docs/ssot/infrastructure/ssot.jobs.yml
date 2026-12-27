@@ -8044,6 +8044,48 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py
   note: 'OPS-2077 bridge — see idc03 entry for full spec; fleet-shared
     identical unit.'
+- id: stray-process-reaper
+  name: Stray runaway process reaper — flag opencode-pty children stuck >1h / recursive home scans (report-only + inbox)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  every: 15min
+  persistent: true
+  timeout: 2m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/stray-process-reaper.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/stray-process-reaper.py
+  note: '2026-12-27 idc02 load triage (docs/ssot/jobs/infrastructure/2026-12-27-idc02-load-triage-stray-reap.yml):
+    an OpenChamber chat shell (opencode-pty daemon child, session from Dec 14)
+    ran glob.glob("/home/tony/**/...", recursive=True) for 10h47m at ~82% CPU
+    (load 7.97 on 4 cores, CPU PSI some avg10 74%) until killed manually. Rule 1
+    long-pty-child: lifetime >= 60m AND lifetime-averaged CPU >= 50% of a core.
+    Rule 2 recursive-home-scan: cmdline carries glob.glob( + recursive=True +
+    /home/ or find /home/ and lifetime >= 10m (catches the wrapper bash -c that
+    holds the heredoc). Scoped to descendants of opencode-pty daemons only.
+    Report-only by default: deduped board-api inbox alert (6h per rule);
+    termination is gated via ansible runner-host-hygiene.yml
+    -e hygiene_stray_reap_approved=true (also runs this detection).'
+- id: ollama-embed-spin-guard
+  name: Ollama embed runner idle-spin guard — restart llama-server --embedding at high CPU with zero ESTABLISHED conns
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  every: 10min
+  persistent: true
+  timeout: 2m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/ollama-embed-spin-guard.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/ollama-embed-spin-guard.py --apply
+  note: '2026-12-27 idc02 load triage: ollama llama-server --embedding (bge-m3)
+    burned 100% CPU for 1d11h with zero ESTABLISHED connections to :11434. Logs
+    showed /api/embed 400s from the podman container gateway (the 400 path does srv stop: cancel
+    task, after which the slot reports idle but the process keeps spinning).
+    Each tick samples runner CPU over 3s and counts ESTABLISHED conns on :11434
+    (host ss + container /proc/net/tcp); spin = CPU >= 50% AND conns == 0.
+    After 2 consecutive ticks (~10-20m) it restarts ollama.service (--apply),
+    verifies active, files a deduped board-api inbox alert and resets the streak.
+    Read-only dry run: omit --apply. State ~/.local/state/ollama-embed-spin-guard.json.'
 - id: data-census
   name: Data census — snapshot estate shape for catalog (OPS-1989)
   host: tony_dell
