@@ -71,8 +71,15 @@ changes:
     - docs/ssot/infrastructure/ssot.jobs.yml — jobs stray-process-reaper
       (idc02, every 15m, report-only) and ollama-embed-spin-guard (idc02,
       every 10m, --apply), both systemd/emit_run/condition_path.
+    - >-
+      docs/ssot/infrastructure/ssot.jobs.yml — idc02 06:30 herd spread:
+      opencode-models-verify-publish jitter=7min, litellm-restart jitter=10min,
+      trip-wiki-refresh jitter=15min, process-catalog jitter=20min,
+      ansible-audit-board jitter=25min, superseded-branch-audit (idc02)
+      jitter=30min (renderer default is 5min; RandomizedDelaySec 0..N).
     - systemd/generated/idc02/{stray-process-reaper,ollama-embed-spin-guard}.{service,timer}
-      — rendered manifests.
+      — rendered manifests; plus the six 06:30 timer units re-rendered with
+      their RandomizedDelaySec overrides.
     - docs/ssot/generated/jobs.idc02.yml — catalog regenerated (56 jobs).
   ansible:
     - >-
@@ -105,7 +112,6 @@ deploy_install:
 
 follow_ups:
   - "Fix the root cause of the /api/embed 400 loop (scripts/embed/embed-lane.py or Weaviate vectorizer batch/input-size clamping); guard only bounds the damage."
-  - "Consider timer stagger (RandomizedDelaySec) for the :30-:35 hourly cluster (process-catalog, managed-coverage, syncs, job-emit batch) on 4-core idc02."
   - "Optionally promote stray-process-reaper --apply for pty children older than a longer threshold (e.g. 4h) once the guard has a clean week."
 
 rollback: >-
