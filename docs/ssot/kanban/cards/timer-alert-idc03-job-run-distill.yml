@@ -1,7 +1,7 @@
 id: timer-alert-idc03-job-run-distill
 title: Timer job-run-distill on idc03 failing
 column: backlog
-updated: 2026-12-28 06:40
+updated: 2026-12-28 06:50
 priority: high
 tags:
 - timer-alert
@@ -271,6 +271,10 @@ comms:
   text: '[still suspicious] `job-run-distill.timer` on `idc03` is enabled+active but has NO next elapse on either
     clock (active-elapsed / Trigger:n/a) — last trigger 12-28 06:29. Fix: `systemctl --user restart job-run-distill.timer`
     on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+- at: 2026-12-28 06:50
+  from: devin
+  text: '[still suspicious] Last run (12-28 06:29) of `job-run-distill.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u job-run-distill.service` on the host. See CMS `timer-timeline-idc03`.'
 spec: Investigate why the user systemd service `job-run-distill.service` timed out on host `idc03` during the last
   run at 2026-12-13 06:34. Target host is idc03, and the matching repo for fleet ops, systemd services, and timers
   is `chaba`. Constraints include running the investigation via SSH on `idc03` using `journalctl --user -u job-run-distill.service`
