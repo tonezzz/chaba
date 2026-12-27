@@ -39,8 +39,10 @@ The regenerated `lyapunov-vol-surrogate-validation.json` is byte-identical to
 the seeded commit — `git status` clean, fully reproducible on idc02.
 
 A full screen re-run (`--jobs 4`, lab data staged into gitignored `data/`
-from the tony-dell shared tier: set/mai/xau_usd/usd_thb.csv) was launched on
-idc02 to regenerate the study report in-repo; see "Full re-run" below.
+from the tony-dell shared tier: set/mai/xau_usd/usd_thb.csv) completed on
+idc02 and reproduced the committed study — obs λ inside every surrogate
+band, conclusions unchanged (only Monte-Carlo noise in surrogate summary
+stats). Refreshed reports committed as `e8ece21` on `main`.
 
 **Dispatch registration (partial, host-local):** appended
 `trading-research /home/tony/CascadeProjects/trading-research main` to
@@ -68,15 +70,14 @@ ssh idc02 'cd ~/CascadeProjects/trading-research && .venv/bin/python \
 # selftest PASSED — 9/9
 ```
 
-## Full re-run (idc02, background at write time)
+## Full re-run (idc02 — completed)
 
 `lyapunov_vol_surrogate.py --jobs 4` over SET/MAI/XAU-THB daily returns with
-the staged tier data — expected to reproduce the committed
-`lyapunov-vol-surrogate-2026-12-26.*` report (obs λ inside every surrogate
-band; only signflip fully preserves vol clustering). If it completes before
-close-out the refreshed report JSONs/MD are committed on idc02 `main`;
-otherwise the seeded committed report stands and the re-run is reproducible
-on demand.
+the staged tier data finished clean (~8 min on 4 cores) and reproduced the
+committed `lyapunov-vol-surrogate-2026-12-26.*` report: obs λ median inside
+every surrogate band in all 9 asset×m cells; only the random-sign surrogate
+fully preserves real vol clustering. Committed on idc02 `main` as `e8ece21`;
+bare origin `trading-research.git` updated to match.
 
 ## spec_coverage
 
