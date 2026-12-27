@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-27 10:25
+updated: 2026-12-27 11:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,14 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-22 23:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-kanban-sync-rec-e29
-- at: 2026-12-23 01:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:7), now green.'
-  req: jhs-idc03-board-janitor-rec-e10
 - at: 2026-12-23 03:28
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: board-janitor (Board Janitor Tick (runs all kanban sweeps)) —
@@ -1094,5 +1086,17 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wiki-talk-watch-rec-e18
+- at: 2026-12-27 11:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: ada-memory-merge-proposals (Ada memory merge proposals (weekly
+    recommend)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''{"ok": true, "job": "ada-memory-merge-proposals", "service_result": "timeout",
+    "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,'''
+  req: jhs-idc03-ada-memory-merge-proposals-new-e1
+- at: 2026-12-27 11:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
+    auto-reply) — timer-no-next-elapse — journal: 146 attempt(s), 146 success(es), consec-fail=0'
+  req: jhs-idc03-wiki-talk-watch-new-e18
 action:
   status: done
