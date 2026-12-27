@@ -1,7 +1,7 @@
 id: shadow-eval-prune-stale-worktrees
 title: shadow_eval prune_runs leaves stale git worktree registrations
 column: backlog
-updated: 2026-12-24 22:17
+updated: 2026-12-28 06:33
 brief: 'scripts/devnest/shadow_eval.py prune_runs() deletes run dirs with shutil.rmtree but never ''git worktree
   remove'' — each run holds 2 registered worktrees (l0+opencode arms) + shadow/* branches, so pruning orphans ~2
   worktree entries + 2 branches per run in the host repo. cmd_clean is the correct per-run path (worktree remove
@@ -78,4 +78,9 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 06:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-28: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card shadow-eval-prune-stale-worktrees (backlog, OPS-3200) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
