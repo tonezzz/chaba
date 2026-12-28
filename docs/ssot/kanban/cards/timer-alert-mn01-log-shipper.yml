@@ -1,7 +1,7 @@
 id: timer-alert-mn01-log-shipper
 title: Timer log-shipper on mn01 failing
 column: backlog
-updated: 2026-12-28 19:11
+updated: 2026-12-28 19:20
 priority: high
 tags:
 - timer-alert
@@ -11,10 +11,6 @@ note: 'Last run (11-20 22:54) of `log-shipper.service` on `mn01` result=timeout 
   --user -u log-shipper.service` on the host. See CMS `timer-timeline-mn01`.'
 ref: OPS-0006
 comms:
-- at: 2026-11-23 14:08
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
 - at: 2026-11-23 14:19
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -736,6 +732,10 @@ comms:
   text: '[still suspicious] `log-shipper.timer` on `mn01` is enabled+active but has NO next elapse on either clock
     (active-elapsed / Trigger:n/a) — last trigger 12-28 18:59. Fix: `systemctl --user restart log-shipper.timer`
     on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-mn01`.'
+- at: 2026-12-28 19:20
+  from: devin
+  text: '[still suspicious] Last run (12-28 18:59) of `log-shipper.service` on `mn01` result=exit-code — investigate
+    journal: `journalctl --user -u log-shipper.service` on the host. See CMS `timer-timeline-mn01`.'
 action:
   status: done
 spec: Investigate the timeout failure of `log-shipper.service` on host mn01 by checking the systemd journal via
