@@ -1,7 +1,7 @@
 id: runner-agent-reverify-held-opencode-cards
 title: Runner-agent re-verification sweep for held opencode:profile-run closeouts
-column: backlog
-updated: 2026-12-28 18:01
+column: review
+updated: 2026-12-28 18:05
 priority: high
 tags:
 - opencode-lane
@@ -35,5 +35,16 @@ comms:
 - at: 2026-12-28 18:01
   from: tony
   text: 'card stamped: spec_verified=2026-12-28, ansible=na: code+tests only by tony: stamp claimable flags'
+- at: 2026-12-28 18:05
+  from: devin
+  text: 'IMPLEMENTED + DEPLOYED: reverify_pass added to runner-agent main() (f3a9529be32 on master). Scans local
+    devin-dispatch taskdirs for opencode:profile-run metas lacking profile-verified.json, re-runs finish_profile_dispatch
+    for cards still owed verified, comments outcome; bounded at 3 attempts/taskdir, skips running tasks/verified
+    cards/active claims. Manifest pin bumped; 149 contract tests green. Live on mn01 (repo-sync 18:04 + bin refresh
+    confirmed). Note: merge-sweep still owns the final verifi'
+- at: 2026-12-28 18:05
+  from: devin
+  text: moved backlog -> review
 spec_verified: '2026-12-28'
 ansible: 'na: code+tests only'
+review_kind: verify
