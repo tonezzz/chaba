@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: backlog
-updated: 2026-12-29 00:06
+updated: 2026-12-29 03:06
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -23,19 +23,13 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: failed
-  queued_at: 1798466777
+  status: queued
+  queued_at: 1798488373
   executor: devin
-  attempts: 2
-  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261228-172737-add-a-circuit-breaker-to-the-s/transcript.json
-    | devin-task-20261228-172737-add-a-circuit-breaker-to-the-s.service: Consumed 16min 31.752s CPU time, 826.4M
-    memory peak, 0B memory swap peak.'
+  attempts: 0
   sweep:
     conflict_sig: ea0224a03496|scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py
     zero_commit_streak: 0
-  runner: con01
-  task_id: 20261228-235140-add-a-circuit-breaker-to-the-s
-  verified: false
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
 comms:
 - at: 2026-12-28 17:03
@@ -271,6 +265,13 @@ comms:
 - at: 2026-12-29 00:06
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-29 03:06
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 03:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
