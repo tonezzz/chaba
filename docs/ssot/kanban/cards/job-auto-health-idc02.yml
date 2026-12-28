@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-28 07:27
+updated: 2026-12-28 09:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,21 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-22 04:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-opencode-models-verify-rec-e40
-- at: 2026-12-22 05:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    timer-no-next-elapse — journal: 85 attempt(s), 84 success(es), consec-fail=1 — last error: ''idc02: 770 shipped
-    (910 lines matched, 1327 dups capped, 1 failed)'''
-  req: jhs-idc02-log-shipper-new-e32
-- at: 2026-12-22 06:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-log-shipper-rec-e33
 - at: 2026-12-22 07:23
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: ansible-audit-board — was failing (consecutive-failures:3), now
@@ -985,5 +970,18 @@ comms:
     last error: ''{"ok": true, "job": "litellm-ledger", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
     "mddb": null, "mddb_error"'''
   req: jhs-idc02-litellm-ledger-new-e2
+- at: 2026-12-28 09:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 52 attempt(s), 52 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e67
+- at: 2026-12-28 09:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cms-publish-site — was failing (consecutive-failures:8), now green.'
+  req: jhs-idc02-cms-publish-site-rec-e13
+- at: 2026-12-28 09:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e55
 action:
   status: done
