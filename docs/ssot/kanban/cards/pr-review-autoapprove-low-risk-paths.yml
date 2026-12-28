@@ -1,7 +1,7 @@
 id: pr-review-autoapprove-low-risk-paths
 title: Auto-approve/auto-merge PRs touching low-risk paths only
 column: backlog
-updated: 2026-12-28 11:42
+updated: 2026-12-28 18:08
 brief: 'PR review is the fleet merge bottleneck: green PRs sit overnight waiting for a human click (PRs #450-454,
   #463-464 all queued on review). Ruleset master-pr-ci-gate requires 1 approving review + ci-gate; auto-merge is
   already armed fleet-wide by scripts/audits/pr-auto-merge.py, so the only missing piece is the approval.'
@@ -55,5 +55,12 @@ comms:
   from: tony
   text: 'card stamped: spec_verified=2026-12-28, ansible=na — analysis/design card; fix lands via normal dispatch
     by tony: stamp ansible disposition + spec_verified per board-api lint'
+- at: 2026-12-28 18:08
+  from: devin
+  text: 'Implemented in PR #470: scripts/audits/pr-path-autoapprove.py — approves open non-draft PRs only when the
+    whole diff matches fail-closed allowlist (docs/**, **/*.md, reports/**, scripts/devin/rust-bench/**, runner-tooling.manifest.json);
+    refuses >300-file diffs; dedupes per head sha. Registered as 15m job on tony_omen beside pr-auto-merge. CREDENTIAL
+    FINDING: every fleet PR is authored by tonezzz, and GitHub does not count self-approvals or GITHUB_TOKEN approvals
+    — so the existing github-mcp.env'
 spec_verified: '2026-12-28'
 ansible: na — analysis/design card; fix lands via normal dispatch
