@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: doing
-updated: 2026-12-28 17:30
+updated: 2026-12-28 18:05
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -128,6 +128,13 @@ comms:
   text: dispatch started — designing breaker on lane_gate metrics ledger (per-card same-reason streak) hooked into
     _claimable + executor_defer_reason; will also exclude _infra_failure records from review() safety-critical count
     (smaller than window-bounding)
+- at: 2026-12-28 18:05
+  from: devin
+  text: done — commit 5a53ee48a03 on dispatch/20261228-172737-add-a-circuit-breaker-to-the-s. _lane_breaker_defer()
+    holds opencode-lane claims after 3 consecutive same-reason ledger failures (missing_artifact/unverified_exit/tool_denial/mutating_command/verifier_peek),
+    posts the held-for-review defer comm via note_defer, resets on verifier_pass or re-arm comms; wired into _claimable
+    on both opencode routes + executor_defer_reason mirror, pool-scoped like _staged_lane_defer. lane_gate review()
+    bad-list n
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
