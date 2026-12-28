@@ -215,6 +215,37 @@ if [ -f "$CONF_SRC" ]; then
             && say "repos.conf absent under $DISPATCH_DIR — devin-dispatch builtin table in use (sync scripts/devin/dispatch-repos.conf if this host dispatches the full set)" \
             || info "no dispatch dir — repos.conf audit skipped"
     else
+        # Auto-heal alias rows only: a canonical row qualifies when its
+        # name+branch is absent locally but the same path+branch exists
+        # under a different name (e.g. ada-pi -> ada-voice). Appending the
+        # canonical line just adds a name->checkout mapping for a repo the
+        # host already has — it can never add a repo or remove a row.
+        # Primary rows and deliberate host omissions stay review-only.
+        _heal="$(python3 - "$CONF_SRC" "$CONF_DEST" <<'PYEOF'
+import sys
+def rows(p):
+    out = []
+    for ln in open(p):
+        s = ln.split('#', 1)[0].split()
+        if len(s) >= 3:
+            out.append((s[0], s[1], s[2], ln.rstrip('\n')))
+    return out
+canon = rows(sys.argv[1])
+dest = rows(sys.argv[2])
+dest_nb = {(n, b) for n, _, b, _ in dest}
+for n, p, b, ln in canon:
+    if (n, b) in dest_nb:
+        continue
+    if any(dp == p and db == b and dn != n for dn, dp, db, _ in dest):
+        print(ln)
+PYEOF
+)"
+        if [ -n "$_heal" ]; then
+            [ -s "$CONF_DEST" ] && [ -n "$(tail -c1 "$CONF_DEST")" ] && echo >> "$CONF_DEST"
+            printf '%s\n' "$_heal" >> "$CONF_DEST"
+            say "repos.conf: appended missing alias row(s) — canonical path+branch already present locally:"
+            printf '%s\n' "$_heal"
+        fi
         _diff="$(diff <(_repos_names "$CONF_SRC") <(_repos_names "$CONF_DEST") 2>/dev/null || true)"
         if [ -n "$_diff" ]; then
             say "repos.conf repo set differs from canonical (per-host tables are legal — review only):"$'\n'"$_diff"
