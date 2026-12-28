@@ -20,6 +20,15 @@ another measurement session. After posting it also re-queues the card
 (/action do=queue) so the verdict wakes a dispatch promptly instead of
 waiting for a human re-arm — do=queue is a no-op on already
 queued/running cards, and is skipped when the card is already done.
+
+One suppression (added 2026-12-28): a FAIL verdict does NOT re-queue
+while the card still has unresolved requests[] entries. A dispatch
+cannot advance a verify item that is blocked on a human decision — it
+can only re-declare not-done, which is exactly the ~14-dispatch burn
+loop this card hit while the close-path request sat open. The verdict
+comment still lands daily so evidence keeps accumulating; PASS and
+MEASURE-ERROR verdicts always wake, and FAIL wakes again once every
+request is answered/closed.
 Read-only apart from that queue verb: journalctl via verify-add-bar.py
 + board-api POST /comment + POST /action. No service, unit, or data
 changes.
@@ -164,22 +173,54 @@ def post(api: str, card: str, text: str) -> None:
     print(f"posted to {card}: HTTP {status} {body!r}")
 
 
-def wake(api: str, card: str) -> None:
-    """Re-queue the card so the verdict gets a dispatch without waiting
-    for a human re-arm. Skips a done card (a human may have closed it
-    after the verdict was measured) and any non-queueable state —
-    do=queue itself no-ops on queued/running."""
+def get_card(api: str, card: str) -> dict | None:
+    """Best-effort card fetch; None on any failure or missing id —
+    callers treat None as 'unknown' and keep the fail-open behavior
+    (queue anyway / no suppression)."""
     try:
         with urllib.request.urlopen(
                 f"{api.rstrip('/')}/card/{card}", timeout=15) as r:
             d = json.loads(r.read())
         c = d.get("card", d) if isinstance(d, dict) else {}
-        if str(c.get("column") or "") == "done":
-            print("wake: card already done — not re-queueing")
-            return
-    except Exception as e:
-        print(f"wake: card fetch failed ({e}) — queueing anyway",
+        return c if isinstance(c, dict) and c.get("id") else None
+    except Exception:
+        return None
+
+
+def unresolved_requests(card: dict) -> list:
+    """requests[] entries still awaiting an answer. Resolved set matches
+    board-api: status in {answered, closed}; anything else — including a
+    missing status on YAML-written requests — counts as open."""
+    return [r for r in (card.get("requests") or [])
+            if isinstance(r, dict)
+            and r.get("status") not in ("answered", "closed")]
+
+
+def wake(api: str, card: str, verdict: str = "",
+         card_state: dict | None = None) -> None:
+    """Re-queue the card so the verdict gets a dispatch without waiting
+    for a human re-arm. Skips a done card (a human may have closed it
+    after the verdict was measured) and any non-queueable state —
+    do=queue itself no-ops on queued/running.
+
+    FAIL suppression: with verdict=FAIL and unresolved requests[] on
+    the card, skip the re-queue — the dispatch could only re-declare
+    not-done on a human-blocked item. The verdict comment is already
+    posted, so evidence keeps landing; the wake path resumes on PASS,
+    MEASURE-ERROR (verdict != FAIL), or once requests are resolved."""
+    c = card_state if card_state is not None else get_card(api, card)
+    if c is None:
+        print("wake: card fetch failed — queueing anyway",
               file=sys.stderr)
+    elif str(c.get("column") or "") == "done":
+        print("wake: card already done — not re-queueing")
+        return
+    elif verdict == "FAIL" and unresolved_requests(c):
+        n = len(unresolved_requests(c))
+        print(f"wake: FAIL verdict + {n} unresolved request(s) on card "
+              "— skipping re-queue (decision pending; verdict comment "
+              "already posted)")
+        return
     try:
         status, rbody = _post_json(api, "action",
                                    {"id": card, "do": "queue",
@@ -203,10 +244,22 @@ def main() -> int:
 
     bar = find_bar()
     d, rc, err = measure(bar, a.since)
+    overall = str(((d or {}).get("verdict") or {}).get("overall")
+                  or "").upper()
+    # FAIL + unresolved request -> the wake would only burn a dispatch
+    # that re-declares not-done on a human-blocked item. Pre-fetch once
+    # so the suppression is visible on the verdict comment itself.
+    card_state = get_card(a.api, a.card) if overall == "FAIL" else None
+    blocked = bool(card_state and unresolved_requests(card_state))
     text = build_comment(d, rc, err, a.card, a.since)
+    if blocked:
+        text += ("\nRe-queue suppressed: unresolved request(s) on card "
+                 "— a dispatch cannot advance the verify item until "
+                 "answered; daily verdicts continue.")
     if a.dry_run:
         print(text)
-        print("\n[dry-run] would POST /comment then /action do=queue")
+        print("\n[dry-run] would POST /comment then /action do=queue"
+              + (" (suppressed)" if blocked else ""))
         return 0
     try:
         post(a.api, a.card, text)
@@ -214,7 +267,7 @@ def main() -> int:
         print(f"board-api post failed: {e}", file=sys.stderr)
         print(text, file=sys.stderr)
         return 1
-    wake(a.api, a.card)
+    wake(a.api, a.card, verdict=overall, card_state=card_state)
     return 0
 
 

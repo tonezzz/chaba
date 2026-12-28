@@ -30,7 +30,10 @@ At fire time:
      no card spam, no dispatch burn.
   2. Once the gate is satisfied, hand off to verify-add-bar-post.py,
      which measures the trailing 24h, posts the [verify-bar] verdict to
-     the spec-gap card, and re-queues it.
+     the spec-gap card, and re-queues it — except that a FAIL verdict
+     skips the re-queue while the card has unresolved requests[]
+     entries (a dispatch could only re-declare not-done on a
+     human-blocked item; see verify-add-bar-post.py wake()).
 
 Arm cap: GATE_MAX_ARMS daily re-arms (default 14, ~/.local/state/
 mddb-embed-verify-gated/arms.json) — past the cap the script measures
