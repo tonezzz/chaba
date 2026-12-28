@@ -1,7 +1,7 @@
 id: opencode-lane-profile-model-routing
 title: 'opencode lane: per-profile default model + missing_artifact auto-retry'
 column: doing
-updated: 2026-12-28 17:39
+updated: 2026-12-28 17:45
 brief: 'Production gap found by OPS-3540/3548 proof runs: free_lane''s single lane-table model (litellm/agent-local
   = kk-mac qwen3:8b) is too weak for doc-draft''s message-mode artifact contract (missing_artifact x2 on mn01),
   while gemini-3.5-flash-lite verifier-passes but pokes denied tools. Today the only fix is every card pinning action.model
@@ -159,6 +159,13 @@ comms:
   from: devin
   text: dispatch started — implementing profile model.default_for_lane precedence (doc-draft->flash-lite) + on_fail=retry_stronger
     in opencode_profiles cmd_run
+- at: 2026-12-28 17:45
+  from: devin
+  text: done — both changes landed on dispatch/20261228-173335-two-changes-a-per-profile-mode (e6f4917b26d + outcome
+    doc 0db5ed4c45e). A) model.default_for_lane precedence in _lane_envelope_plan + _start_opencode_lane lockstep;
+    doc-draft free_lane -> litellm/gemini-3.5-flash-lite (verified live via _lane_envelope_plan), ops-readonly unchanged.
+    B) on_fail=retry_stronger retries once on missing_artifact/unverified_exit with next-cheapest stronger same-provider
+    allowed model (escalation_retry_models, PRICE
 ref: OPS-3550
 spec_verified: '2026-12-28'
 ansible: 'na: code change in dispatch_repos/runner-agent lane model resolution; no host config'
