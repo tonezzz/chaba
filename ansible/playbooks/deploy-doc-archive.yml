@@ -89,7 +89,7 @@
       ansible.builtin.copy:
         src: "{{ da_src_dir }}/{{ item }}"
         dest: "{{ da_app_dir }}/{{ item }}"
-        mode: "0644"
+        mode: "{{ '0755' if item.endswith('.sh') else '0644' }}"
       loop: "{{ da_files }}"
       loop_control:
         label: "{{ item }}"
