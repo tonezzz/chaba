@@ -1,0 +1,109 @@
+id: litellm-raw-paid-fallbacks-20261228
+title: "LiteLLM router fallbacks for raw paid gemini model_names — hard-fail -> degraded chains"
+card: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
+ref: OPS-2731 (evidence card gemini-api-paused-by-spend-caps-gcp-budg-a771a4)
+host: mn01 (dispatch worktree); deploy+probes on idc02 over tailnet ssh
+date: 2026-12-28
+status: deployed-verified
+
+context: >
+  Evidence doc docs/ssot/jobs/infrastructure/2026-12-23-gemini-paid-cap-
+  pause-assessment.yml recorded that while paid project
+  gen-lang-client-0854236591 is spend-capped, raw model_name callers of
+  gemini-3.1-pro / gemini-3.5-flash / gemini-3.1-flash-lite-image
+  hard-fail with "no fallback model group was found" (~1368 fails each)
+  while job-class aliases degrade through router_settings.fallbacks.
+  Re-verified live 2026-12-28 ~11:28Z: the spend cap is ON AGAIN (all
+  three raw names returned the no-fallback 429 pre-change).
+
+change:
+  file: stacks/idc02/litellm/config.yaml (canonical; deploys to
+    idc02:~/.config/litellm/config.yaml)
+  commit: 9b6567003df on dispatch/20261228-182453-*
+  entries:
+    gemini-3.5-flash: >-
+      chat-class chain verbatim — [gemini-3.5-flash-free, cf-qwen38-27b,
+      cf-gpt-oss-120b, or-gemini-3.5-flash, gemini-3.5-flash-lite-free,
+      or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2].
+      Same paid primary deployment as the chat alias, so the degraded
+      path is identical by construction. `summary` stays bare on
+      purpose (recursion into the reordered summary chain is the
+      designed escape, same as chat).
+    gemini-3.1-pro: >-
+      [gemini-3.1-pro-free, cf-qwen38-27b, cf-gpt-oss-120b,
+      or-gemini-3.1-pro-preview, gemini-3.5-flash-lite-free,
+      or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
+      — pro-tier raw name has no job class; same-model legs lead
+      (pro-free $0 pool first, paid OR pro next), then the chat-class
+      degrade tail. NOTE: the card spec said "no free gemini leg" but
+      gemini-3.1-pro-free DOES exist in model_list (8 GEMINI_FREE_KEYS
+      legs, $0) — included as first leg; it is daily-capped often but
+      cooldown-parked, and it is the best-fidelity $0 pro route.
+    gemini-3.1-flash-lite-image: >-
+      image-class chain minus itself — [{model: gemini-3.1-flash-image,
+      disable_fallbacks: true}, or-gemini-3.1-flash-image]. The
+      flash-image leg is dict-pinned because that group has its OWN
+      fallbacks entry ([lite-image, or-image]) which would recurse
+      straight back into this group mid-chain (litellm resolves
+      fallbacks recursively — bare legs re-expand their own chains).
+  recursion_check: >-
+    gemini-3.5-flash / gemini-3.1-pro chains contain no leg that has its
+    own fallbacks entry except `summary` (intended). lite-image ->
+    flash-image is pinned so no cycle; the pre-existing image alias
+    chain's bare lite-image leg now expands into the new lite-image
+    chain — terminates at or-gemini-3.1-flash-image, verified live.
+
+deploy:
+  method: >-
+    surgical scp of repo config.yaml -> idc02:~/.config/litellm/
+    config.yaml (md5-verified f0441778f5febc3d0a45d7b8fad78834 == repo
+    file), pre-change byte copy kept at
+    idc02:~/.config/litellm/config.yaml.bak-20261228-rawfallbacks
+    (md5 99f4ef8c3bcaa529f379f389380dc83a == prior live == prior repo
+    HEAD). Live was byte-identical to repo HEAD before the push — no
+    live-only drift. Then `systemctl --user restart litellm.service`
+    on idc02; liveliness 200 after ~70s (HealthStartPeriod=90s).
+  rollback: >-
+    cp config.yaml.bak-20261228-rawfallbacks back over config.yaml on
+    idc02 + systemctl --user restart litellm.service. Repo revert =
+    git revert 9b6567003df.
+
+verify_2026-12-28:
+  probes: "LITELLM_KEY_ADA (unrestricted models={}) via idc02 :4000"
+  before: "all 3 raw names -> HTTP 429 'monthly spending cap' + 'no
+    fallback model group was found' (~2.5s each)"
+  after:
+    gemini-3.5-flash: "HTTP 200 in 10.9s — SpendLogs: paid group +
+      gemini-3.5-flash-free failed (cap + free-pool saturation), served
+      by or-gemini-3.5-flash (openrouter/google/gemini-3.5-flash,
+      success, $7.05e-05)"
+    gemini-3.1-pro: "HTTP 200 in 11.2s — gemini-3.1-pro +
+      gemini-3.1-pro-free failed, served by or-gemini-3.1-pro-preview
+      (openrouter/google/gemini-3.1-pro-preview, success, $9.4e-05)"
+    gemini-3.1-flash-lite-image: "HTTP 200 in 9.2s via
+      /v1beta/models/...:generateContent — lite-image paid leg failed,
+      served by or-gemini-3.1-flash-image (success)"
+  regression: >-
+    chat alias chat/completions -> HTTP 200 in 5.9s (OR flash leg);
+    image alias generateContent -> HTTP 200 in 10.7s — the image
+    class's bare lite-image fallback leg now expands the new
+    lite-image chain and still terminates at the OR image leg.
+  spendlogs_evidence: >-
+    LiteLLM_SpendLogs rows 2026-12-28 11:32-11:33Z show per-attempt
+    model_group status for every hop: gemini-3.5-flash(-free) failure
+    -> or-gemini-3.5-flash success; gemini-3.1-pro(-free) failure ->
+    or-gemini-3.1-pro-preview success; gemini-3.1-flash-lite-image
+    failure -> or-gemini-3.1-flash-image success.
+
+notes:
+  - "Paid legs were already in router cooldown (allowed_fails:2,
+    cooldown_time:300) from pre-change failures, so post-restart probes
+    skipped straight to fallback legs — the no-fallback error is gone
+    and SpendLogs proves which leg served."
+  - "cf-qwen38-27b/cf-gpt-oss-120b legs did not appear in the probe
+    chains — CF free-neuron daily allocation was already exhausted
+    (2026-12-23 assessment compounding-degradation note); they remain
+    correctly ordered for when the pool resets."
+  - "or-* legs are paid OpenRouter — degraded raw-name callers now burn
+    OR bench-key spend during a GCP cap. That is the designed trade
+    (better degraded than dead); bench key has $30/week limit."
