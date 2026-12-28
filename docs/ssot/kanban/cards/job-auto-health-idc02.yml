@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-28 09:23
+updated: 2026-12-28 10:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,20 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-22 07:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: ansible-audit-board — was failing (consecutive-failures:3), now
-    green.'
-  req: jhs-idc02-ansible-audit-board-rec-e3
-- at: 2026-12-22 07:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: litellm-ledger — was failing (consecutive-failures:4), now green.'
-  req: jhs-idc02-litellm-ledger-rec-e2
-- at: 2026-12-22 12:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    timer-no-next-elapse — journal: 75 attempt(s), 73 success(es), consec-fail=0'
-  req: jhs-idc02-log-shipper-new-e33
 - at: 2026-12-22 13:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
@@ -983,5 +969,33 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-log-shipper-rec-e55
+- at: 2026-12-28 10:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify-publish (OpenCode models status -> wiki
+    page ocb-models-status (daily 06:30)) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal:
+    2 attempt(s), 0 success(es), consec-fail=2 — last error: ''{"ok": true, "job": "opencode-models-verify-publish",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": nu'''
+  req: jhs-idc02-opencode-models-verify-publish-new-e1
+- at: 2026-12-28 10:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: process-catalog (Daily fleet process census -> reports/process-catalog
+    + board report) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s), 0 success(es),
+    consec-fail=2 — last error: ''{"ok": true, "job": "process-catalog", "service_result": "exit-code", "rc": 2,
+    "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error'''
+  req: jhs-idc02-process-catalog-new-e1
+- at: 2026-12-28 10:24
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (9 job(s)):
+
+    - ansible-audit-board: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-24)
+
+    - ansible-repo-sync-recover: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing
+    since 2026-12-27)
+
+    - fs-catalog: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since 2026-12-27)
+
+    - home-catalog: zero-successes:1 attempt(s), 0 success(es) in journal window ('
+  req: jhs-idc02-summary-2026-12-28
 action:
   status: done
