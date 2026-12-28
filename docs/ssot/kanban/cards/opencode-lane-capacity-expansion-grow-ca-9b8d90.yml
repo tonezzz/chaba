@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-28 23:28
+updated: 2026-12-28 23:32
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -309,6 +309,13 @@ comms:
     after per-profile gate verification; gs-capture-eval pins target_host=idc02 (kornia upstream is idc02-only);
     default_for_lane added where agent-local not allowed; board_views draft door mirrored. Phase 3 BLOCKED live:
     idc02 lane_gate review recommends ROLLBACK '
+- at: 2026-12-28 23:32
+  from: devin
+  text: 'attempt 2 DONE — branch dispatch/20261228-225754-phase-1-pool-expansion-no-code (commits b01d1695456 cherry-pick
+    + b7d03a5e404 + 4d720634f1c outcome). Prior merge conflict RESOLVED: manifest pin recomputed vs merged runner-agent;
+    merge vs origin/master verified clean. Phase 2 DONE: info-find+mddb-sequence+gs-capture-eval staged (gs pins
+    idc02 via new target_host.allowed handling — also fixes paid-frontier pool-claim bug); board_views door mirrored;
+    369 tests green. Phase 3 BLOCKED live: idc02 la'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
