@@ -1,7 +1,7 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
 column: doing
-updated: 2026-12-28 18:29
+updated: 2026-12-28 18:35
 priority: medium
 tags:
 - ops
@@ -50,9 +50,6 @@ action:
   runner: mn01
   task_id: 20261228-182453-evidence-2026-12-23-card-gemin
 comms:
-- at: 2026-12-25 08:21
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
 - at: 2026-12-25 08:21
   from: chaba
   text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
@@ -812,6 +809,12 @@ comms:
     3 raw names 429 + no-fallback error, verified via ada key probes). Designing chains: gemini-3.5-flash mirrors
     chat ordering; gemini-3.1-pro gets pro-free -> cf pair -> or-pro -> lite-free/or-lite -> summary -> tail; gemini-3.1-flash-lite-image
     gets image-class chain with flash-image leg pinned disable_fallbacks (it has its own entry -> would recurse).'
+- at: 2026-12-28 18:35
+  from: devin
+  text: 'DONE + deployed + verified live. Commits on dispatch/20261228-182453-evidence-2026-12-23-card-gemin: 9b6567003df
+    (config.yaml fallbacks x3 + ssot.llm-gateway.yml real_name_deployments), ab049e7063b (job doc docs/ssot/jobs/infrastructure/2026-12-28-litellm-raw-paid-fallbacks.yml),
+    3bb3ef85c46 (dispatch-outcome). Chains: gemini-3.5-flash=chat chain verbatim; gemini-3.1-pro=[pro-free,cf pair,or-pro,lite-free,or-lite,summary,colab,llama3.2]
+    (spec said no free gemini leg but gemini-3.1-pro-free exist'
 ref: OPS-3134
 claim:
   since: 2026-12-28 18:24
