@@ -1832,7 +1832,20 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
 
         def _cfg_for(mid):
             c = ocp.render_config(dict(env, model=mid), prof)
-            c.pop("_allowfile", None)
+            allowfile = c.pop("_allowfile", None)
+            if allowfile:
+                aname_fn = getattr(
+                    ocp, "agent_name",
+                    lambda p: re.sub(r"[^a-z0-9-]", "-", str(p).lower()),
+                )
+                af_path = rd / f"allowlist.{aname_fn(prof['id'])}.json"
+                if (not af_path.is_file()
+                        or json.loads(af_path.read_text()) != allowfile):
+                    return None
+                for srv in (c.get("mcp") or {}).get("servers", {}).values():
+                    envblk = srv.get("environment") or {}
+                    if "MCP_ALLOWFILE" in envblk:
+                        envblk["MCP_ALLOWFILE"] = str(af_path)
             return c
         if not any(actual_cfg == _cfg_for(m) for m in ok_models):
             raise ValueError("profile config differs from the admitted permissions")

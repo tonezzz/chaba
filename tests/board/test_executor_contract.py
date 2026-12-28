@@ -723,6 +723,43 @@ class StagedProfileDispatchTest(unittest.TestCase):
         (self.rd / "run.json").write_text(json.dumps(self.run))
         self.assertFalse(self.finish()[0])
 
+    def test_staged_closeout_accepts_mcp_allowfile_rewritten_by_render_bundle(self):
+        self.closeout_fixture()
+        allowfile = {"allowed": ["mcp_health"]}
+        base_rc = self.ocp.render_config
+
+        def rc_with_allowfile(e, p):
+            c = base_rc(e, p)
+            c["_allowfile"] = json.loads(json.dumps(allowfile))
+            c["mcp"] = {
+                "servers": {
+                    "mcp-debug-readonly": {
+                        "type": "local",
+                        "command": ["python3", "mcp-allowlist.py"],
+                        "environment": {
+                            "MCP_ALLOWFILE": "allowlist.ops-readonly.json"
+                        },
+                        "codemode": False,
+                    }
+                }
+            }
+            return c
+
+        self.fake.render_config = rc_with_allowfile
+        self.fake.agent_name = self.ocp.agent_name
+        cfg = rc_with_allowfile(self.frozen, self.prof)
+        cfg.pop("_allowfile")
+        af_path = self.rd / f"allowlist.{self.ocp.agent_name(self.prof['id'])}.json"
+        af_path.write_text(json.dumps(allowfile, indent=1))
+        cfg["mcp"]["servers"]["mcp-debug-readonly"]["environment"]["MCP_ALLOWFILE"] = str(af_path)
+        (self.rd / "opencode.json").write_text(json.dumps(cfg))
+        ok, notes = self.finish()
+        self.assertTrue(ok, notes)
+
+        # tampered allowlist must fail closeout
+        af_path.write_text(json.dumps({"allowed": ["mcp_health", "mcp_raw"]}, indent=1))
+        self.assertFalse(self.finish()[0])
+
     def test_rejects_incomplete_or_independent_or_supervised_contract(self):
         del self.env["rollback"]
         with self.assertRaises(ValueError):
