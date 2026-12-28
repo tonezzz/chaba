@@ -1,7 +1,7 @@
 id: staged-closeout-min-stage-envelope-mismatch
 title: Staged profile closeout rejects min-stage envelopes — env.stage floor vs executed lane stage
-column: backlog
-updated: 2026-12-28 17:14
+column: review
+updated: 2026-12-28 17:17
 priority: high
 tags:
 - opencode-lane
@@ -51,5 +51,16 @@ comms:
   from: tony
   text: 'card stamped: spec_verified=2026-12-28, ansible=na: runner-agent verify logic + tests only by tony: stamp
     claimable flags for OPS-3553 bug card'
+- at: 2026-12-28 17:17
+  from: devin
+  text: 'FIX LANDED on master as 5c4f1cd480e (branch feat/staged-closeout-stage-floor, worktree chaba-wt-opencode-expand).
+    finish_profile_dispatch now treats env.stage as a floor via lane_gate.STAGE_ORDER — executed admit/metric stage
+    must be >= envelope stage; all other frozen-identity fields stay strict. New test test_staged_closeout_accepts_min_stage_floor
+    covers S1-envelope/S3-execution pass + S0-below-floor reject. 172 contract/tooling tests pass; manifest pin
+    bumped same-commit. REMAINING: mn01 pic'
+- at: 2026-12-28 17:17
+  from: devin
+  text: moved backlog -> review
 spec_verified: '2026-12-28'
 ansible: 'na: runner-agent verify logic + tests only'
+review_kind: verify
