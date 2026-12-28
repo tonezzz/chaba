@@ -1,0 +1,67 @@
+id: idc03-ada-voice-push-cred-gap
+title: idc03 cannot push ada-voice — merge-sweep strands every ada-voice dispatch
+column: backlog
+updated: 2026-12-28 19:18
+spec: 'idc03 (merge-sweep host) has no GitHub credential authorized for tonezzz/ada-voice: origin is https with
+  no credential helper, gh absent, and none of its ssh keys match the repo deploy keys (idc02-runner-ada, omen''s
+  pushed, tony-macbook runner — all read_only=false). Every ada-voice dispatch delivered via patch-relay or dispatch
+  branch fails at merge_strict push with "could not read Username for https://github.com" (seen 2026-12-28 on card
+  fix-data-size-and-connection-errors-caus-6c9d3c, strand-err:28ef5da842ca). Fix options: (a) generate a deploy
+  key on idc03 and add it to the ada-voice repo with write access, wire an ssh host alias (e.g. gh-ada → git@github.com)
+  and set remote.origin.pushurl on ~/CascadeProjects/ada-voice; (b) move merge-sweep for ada-voice to a host that
+  holds a deploy key. Done when a test push/merge to ada-voice origin succeeds from idc03.'
+note: Found by dispatch 20261228-185715 (card fix-data-size-and-connection-errors-caus-6c9d3c re-run 4). Decision
+  requested on that card; this card tracks the durable fix.
+ref: ADA-3568
+comms:
+- at: 2026-12-28 19:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-data-size-and-connection-errors-caus-6c9d3c'' (doing/running
+    shares 6c9d3c, cau, connection, error, size)'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares access, connection,
+    origin)'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-merge-fix-app-update-surviva-670a00-spec-gap'' (backlog/queued
+    shares com, github, tonezzz)'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-system-data-size-connection-errors-i-955305'' (backlog/idle
+    shares connection, error, size)'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares authorized,
+    helper, ssh)'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares false, move)'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, false, ssh)'
+- at: 2026-12-28 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    git)'
+awaiting_action: true
