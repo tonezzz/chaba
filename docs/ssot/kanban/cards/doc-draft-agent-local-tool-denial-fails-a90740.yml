@@ -1,7 +1,7 @@
 id: doc-draft-agent-local-tool-denial-fails-a90740
 title: 'doc-draft + agent-local: tool_denial fails verified-pass lane runs'
 column: backlog
-updated: 2026-12-28 16:42
+updated: 2026-12-28 16:49
 spec: 'Found during OPS-3530 Phase-1 pool proof (card opencode-doc-draft-pool-proof-20261228, 2026-12-28). Two independent
   hosts ran the staged doc-draft envelope to verdict=pass + artifact_landed=true, yet the unit exited 1 and the
   card recorded ''finished (failed)''.
@@ -46,50 +46,10 @@ action:
   queued_at: 1798449447
   lane: free_lane
   lane_source: kw
-  executor: opencode
-  agent_profile: ops-readonly
-  task_class: report
-  artifact: evals/opencode-lane/out/doc-draft-agent-local-tool-denial-fails-a90740.json
-  lane_envelope:
-    id: doc-draft-agent-local-tool-denial-fails-a90740
-    card: doc-draft-agent-local-tool-denial-fails-a90740
-    task_class: report
-    stage: S1
-    target_host: idc02
-    executor: opencode
-    profile: ops-readonly
-    model: litellm/agent-local
-    provider: litellm
-    unattended: true
-    mcp_allowlist:
-    - mcp_debug
-    - mcp_health
-    - mcp_get_file
-    - mcp_read_ssot
-    - mcp_search_ssot
-    - mcp_ssot_query
-    - mcp_ssot_get
-    - mcp_mddb_doc
-    allowed_paths:
-    - evals/opencode-lane/out/
-    - reports/
-    artifact:
-      path: evals/opencode-lane/out/doc-draft-agent-local-tool-denial-fails-a90740.json
-      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
-    verifier:
-      type: held_out_py
-      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
-    escalation:
-      on_fail: manual
-      allowed_on_fail:
-      - manual
-      max_retries: 1
-    rollback:
-      kind: none
-    heartbeat:
-      required: true
-      stale_s: 300
-    timeout_s: 420
+  executor: devin
+  lane_stall:
+    qts: 1798449447
+    fb_at: 1798451320
 comms:
 - at: 2026-12-28 16:17
   from: chaba
@@ -201,4 +161,15 @@ comms:
 - at: 2026-12-28 16:42
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.89 > 0.75)'
+- at: 2026-12-28 16:48
+  from: chaba
+  text: 'lane stall: envelope doc-draft-agent-local-tool-denial-fails-a90740 unserved — queued >30m targeting idc02
+    executor=opencode'
+- at: 2026-12-28 16:48
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, artifact) — executor=devin;
+    the card rejoins the devin claim queue'
+- at: 2026-12-28 16:49
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 10.02 > 1.2)'
 ref: OPS-3545
