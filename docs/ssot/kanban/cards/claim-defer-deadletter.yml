@@ -1,7 +1,7 @@
 id: claim-defer-deadletter
 title: Runner claim-starvation dead-letter
 column: backlog
-updated: 2026-12-28 19:29
+updated: 2026-12-28 20:06
 brief: 'OPS-3521 sat silently deferred (executor=opencode, no lane_envelope) — every runner deferred forever, nothing
   escalated; KNB-3541 fixes queue-time refusal but claim-time starvation on hand-edited/legacy cards remains. In
   runner-agent claim loop: track consecutive defer count+reason per card (debou'
@@ -53,5 +53,12 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-28, ansible=na: repo/script work only; no host or service changes by
     devin: multi-session efficiency batch'
+- at: 2026-12-28 20:06
+  from: devin
+  text: 'Done inline (master e446469663e). note_defer now persists a consecutive-same-reason counter (n) + starved
+    flag in gpu-defer.json across oneshot runs; deterministic kinds (executor,unclaimable,ansible-gate,push — env
+    RUNNER_STARVE_KINDS) self-escalate to awaiting_action + one-time ''[starvation: N consecutive defers]'' comms
+    at RUNNER_STARVE_N=30 (env). defer_clear(cid) on successful claim resets the window; reason change resets n.
+    Transient kinds (cap/ratelimit/stale/gpu/devin-lane/waiting/blocked'
 spec_verified: '2026-12-28'
 ansible: 'na: repo/script work only; no host or service changes'
