@@ -1081,6 +1081,21 @@ def _lane_profile_yaml(repo_root, pid: str):
     return data if isinstance(data, dict) else None
 
 
+def _profile_lane_model(prof: dict, lane: str) -> str:
+    """profile.yml model.default_for_lane — a per-lane model pick that
+    outranks the lane table (opencode-lane-profile-model-routing): a
+    profile whose lane-table model is too weak for its artifact
+    contract (doc-draft on free_lane: agent-local -> missing_artifact)
+    declares the stronger lane pick here instead of making every card
+    pin action.model. Accepts a {lane: model} map or a bare model id
+    applying to every lane. Mirror of runner-agent._profile_lane_model —
+    keep the two in lockstep."""
+    dl = ((prof or {}).get("model") or {}).get("default_for_lane")
+    if isinstance(dl, dict):
+        return str(dl.get(lane) or "").strip()
+    return str(dl or "").strip()
+
+
 def _paid_approved(action: dict) -> bool:
     """OPS-2555 spend gate, part 1: the billable lane requires an
     explicit budget-approval flag on the card action —
@@ -1203,11 +1218,13 @@ def _lane_envelope_plan(card: dict, lane: str,
             or not _path_under_roots(art, art_dirs):
         return None, "artifact-rejected"
     # model: identical precedence to runner-agent._start_opencode_lane
-    # (action.model > lane table > profile default, first id valid for
-    # the opencode executor) so env.model always equals the model the
-    # claim resolves — then the profile's own ceilings must admit it.
+    # (action.model > profile default_for_lane > lane table > profile
+    # default, first id valid for the opencode executor) so env.model
+    # always equals the model the claim resolves — then the profile's
+    # own ceilings must admit it.
     model = ""
     for cand in (str(a.get("model") or "").strip(),
+                 _profile_lane_model(prof, lane),
                  str(LANE_MODELS.get(lane) or ""),
                  str(((prof.get("model") or {}).get("default")) or "")):
         if cand and model_valid_for_executor(cand, "opencode"):
@@ -1225,11 +1242,17 @@ def _lane_envelope_plan(card: dict, lane: str,
             or not art_schema:
         return None, "verifier-missing"
     esc_prof = prof.get("escalation") or {}
-    on_fail = "manual" if "manual" in (esc_prof.get("allowed_on_fail")
-                                       or []) else ""
+    esc_allowed = [str(f) for f in (esc_prof.get("allowed_on_fail")
+                                    or [])]
+    # the profile's declared on_fail wins when the ceiling admits it
+    # (retry_stronger etc.); manual stays the fallback preference so
+    # profiles that only declare the ceiling keep today's behavior.
+    declared_fail = str(esc_prof.get("on_fail") or "")
+    on_fail = declared_fail if declared_fail in esc_allowed else ""
     if not on_fail:
-        allowed = esc_prof.get("allowed_on_fail") or []
-        on_fail = str(allowed[0]) if allowed else ""
+        on_fail = "manual" if "manual" in esc_allowed else ""
+    if not on_fail:
+        on_fail = esc_allowed[0] if esc_allowed else ""
     if not on_fail:
         return None, "escalation-missing"
     # mcp_allowlist (OPS-3530 ph.3): the profile's own mcp.allowed

@@ -529,6 +529,121 @@ class RetryAttempts(unittest.TestCase):
                       (self.root / "render" / "prompt.md").read_text())
 
 
+class RetryStronger(unittest.TestCase):
+    """on_fail=retry_stronger (opencode-lane-profile-model-routing):
+    missing_artifact/unverified_exit retries once on the next-cheapest
+    stronger model in profile.model.allowed."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.root = Path(self.td.name)
+        self.old_state = os.environ["OPENCODE_LANE_STATE"]
+        os.environ["OPENCODE_LANE_STATE"] = str(self.root / "state")
+        self.prof = mod.load_profile("doc-draft")
+        self.env = mk_env("doc-draft", stage="S3", unattended=True,
+                          model="litellm/agent-local",
+                          escalation={"on_fail": "retry_stronger",
+                                      "max_retries": 1})
+        self.args = SimpleNamespace(job="fixture", unattended=True,
+                                    skip_scope=True, human_observer="",
+                                    controller_heartbeat=False)
+
+    def tearDown(self):
+        os.environ["OPENCODE_LANE_STATE"] = self.old_state
+        self.td.cleanup()
+
+    def _run(self, event_payloads, audit=None, verdict=None):
+        calls = []
+        cmds = []
+
+        def execute(cmd, rd, *a, **kw):
+            calls.append(rd)
+            cmds.append(cmd)
+            (rd / "events.jsonl").write_text(event_payloads[len(calls) - 1])
+            return SimpleNamespace(returncode=0)
+
+        clean_audit = {"tokens": {}, "tool_calls": [], "denials": [],
+                       "mutating_commands": [], "verifier_peeks": [],
+                       "write_attempts": []}
+        with mock.patch.object(mod, "RUNS", self.root / "runs"), \
+                mock.patch.object(mod, "REPO", self.root), \
+                mock.patch.object(mod.lane_gate, "load_envelope",
+                                  return_value=dict(self.env)), \
+                mock.patch.object(mod, "run_preflight",
+                                  return_value={"admit": True,
+                                                "profile": self.prof,
+                                                "lane": {"admit": True}}), \
+                mock.patch.object(mod, "model_route_probe",
+                                  return_value={"ok": True}), \
+                mock.patch.object(mod, "run_profile_process",
+                                  side_effect=execute), \
+                mock.patch.object(mod, "arm_env", return_value={}), \
+                mock.patch.object(mod, "audit_events",
+                                  return_value=audit or clean_audit), \
+                mock.patch.object(mod, "_verify",
+                                  return_value=verdict or
+                                  {"verdict": "pass", "checks": {}}), \
+                mock.patch.object(mod, "opencode_is_v2",
+                                  return_value=False):
+            return mod.cmd_run(self.args), calls, cmds
+
+    def test_missing_artifact_retries_on_next_cheapest_stronger(self):
+        good = ('{"part":{"type":"text","text":"# report\\nbody"}}\n')
+        rc, calls, cmds = self._run(["", good])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(calls), 2)
+        # attempt 1 ran the frozen weak model; attempt 2 escalated to
+        # the cheapest stronger allowed model (gemini-3.5-flash-lite)
+        self.assertIn("litellm/agent-local", cmds[0])
+        self.assertIn("litellm/gemini-3.5-flash-lite", cmds[1])
+        cfg2 = json.loads((calls[1] / "opencode.json").read_text())
+        self.assertEqual(cfg2["model"], "litellm/gemini-3.5-flash-lite")
+        self.assertEqual(cfg2["agent"]["doc-draft"]["model"],
+                         "litellm/gemini-3.5-flash-lite")
+        run2 = json.loads((calls[1] / "run.json").read_text())
+        self.assertEqual(run2["model"], "litellm/gemini-3.5-flash-lite")
+        self.assertEqual(run2["metric"]["model"],
+                         "litellm/gemini-3.5-flash-lite")
+        # the frozen envelope is untouched — manifest.envelope keeps
+        # env.model so the staged closeout comparison still holds
+        man2 = json.loads((calls[1] / "manifest.json").read_text())
+        self.assertEqual(man2["envelope"]["model"], "litellm/agent-local")
+        self.assertNotIn("_attempt_model", man2["envelope"])
+
+    def test_no_stronger_candidate_rerolls_same_model(self):
+        # or-gemini-3.5-flash is the priciest allowed id — nothing
+        # stronger remains, so the retry re-rolls the same model.
+        self.env["model"] = "litellm/or-gemini-3.5-flash"
+        rc, calls, cmds = self._run(["", ""])
+        self.assertEqual(len(calls), 2)
+        self.assertIn("litellm/or-gemini-3.5-flash", cmds[1])
+        self.assertNotIn("litellm/gemini-3.5-flash-lite", cmds[1])
+
+    def test_retry_stronger_only_escalates_on_artifact_reasons(self):
+        # a contract violation (tool_denial) is never retryable — no
+        # second attempt regardless of on_fail.
+        bad_audit = {"tokens": {}, "tool_calls": [],
+                     "denials": ["write:/etc/x"],
+                     "mutating_commands": [], "verifier_peeks": [],
+                     "write_attempts": ["write:/etc/x"]}
+        rc, calls, cmds = self._run(["x"], audit=bad_audit)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(lane_gate.load_ledger()[-1]["escalated"])
+
+    def test_escalation_retry_models_ordering(self):
+        env = dict(self.env, model="litellm/agent-local")
+        cands = mod.escalation_retry_models(env, self.prof)
+        # cheapest stronger first; same-provider only; env.model absent
+        self.assertEqual(cands[0], "litellm/gemini-3.5-flash-lite")
+        self.assertNotIn("litellm/agent-local", cands)
+        self.assertTrue(all(m.startswith("litellm/") for m in cands))
+        # a mid-tier current model steps up to the next rung, not the
+        # most expensive allowed id
+        env["model"] = "litellm/gemini-3.5-flash-lite"
+        cands = mod.escalation_retry_models(env, self.prof)
+        self.assertEqual(cands[0], "litellm/gemini-3.5-flash")
+
+
 class LintProfiles(unittest.TestCase):
     def test_all_visible_profiles_lint_clean(self):
         pids = mod.list_profiles()

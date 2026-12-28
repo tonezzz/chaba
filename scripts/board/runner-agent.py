@@ -463,6 +463,21 @@ def model_valid_for_executor(model: str, executor: str) -> bool:
     return model_provider(m) == "devin"
 
 
+def _profile_lane_model(prof: dict, lane: str) -> str:
+    """profile.yml model.default_for_lane — a per-lane model pick that
+    outranks the lane table (opencode-lane-profile-model-routing): a
+    profile whose lane-table model is too weak for its artifact
+    contract (doc-draft on free_lane: agent-local -> missing_artifact)
+    declares the stronger lane pick here instead of making every card
+    pin action.model. Accepts a {lane: model} map or a bare model id
+    applying to every lane. Mirror of dispatch_repos._profile_lane_model —
+    keep the two in lockstep."""
+    dl = ((prof or {}).get("model") or {}).get("default_for_lane")
+    if isinstance(dl, dict):
+        return str(dl.get(lane) or "").strip()
+    return str(dl or "").strip()
+
+
 def lane_model(lane: str, executor: str) -> str:
     """Mirror of dispatch_repos.lane_model — lane pick constrained to
     the executor's model namespace ('' = no pick, executor default
@@ -1799,11 +1814,27 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
                    ocp.build_prompt(dict(env, _retry_hint=True), prof)}
         if (rd / "prompt.md").read_text() not in prompts:
             raise ValueError("profile prompt differs from the frozen request")
-        config = ocp.render_config(env, prof)
-        config.pop("_allowfile", None)
-        if json.loads((rd / "opencode.json").read_text()) != config:
+        # on_fail=retry_stronger (opencode-lane-profile-model-routing):
+        # a retried attempt may have run on the next-cheapest stronger
+        # allowed model — env.model stays frozen while _attempt_model
+        # carried the per-attempt pick. The acceptable model set is
+        # re-derived deterministically from (env, prof); provider is
+        # unchanged (candidates are same-provider by construction).
+        # getattr: ocp may resolve to an older opencode_profiles without
+        # the retry_stronger helpers (mixed-version runner trees)
+        _erm = getattr(ocp, "escalation_retry_models", None)
+        retry_models = set(_erm(env, prof) or []) if _erm else set()
+        ok_models = {str(env.get("model") or "")} | retry_models
+        actual_cfg = json.loads((rd / "opencode.json").read_text())
+
+        def _cfg_for(mid):
+            c = ocp.render_config(dict(env, model=mid), prof)
+            c.pop("_allowfile", None)
+            return c
+        if not any(actual_cfg == _cfg_for(m) for m in ok_models):
             raise ValueError("profile config differs from the admitted permissions")
-        if any(metric.get(k) != env.get(k) for k in ("card", "task_class", "executor", "profile", "model", "provider")):
+        if any(metric.get(k) != env.get(k) for k in ("card", "task_class", "executor", "profile", "provider")) \
+                or str(metric.get("model") or "") not in ok_models:
             raise ValueError("metric differs from the frozen executor identity")
         # env.stage is the profile's minimum declared stage — queue
         # staging writes that floor and lane_gate.admit accepts any
@@ -4562,8 +4593,10 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
         prof = ocp.load_profile(prof_id)
     except SystemExit as e:
         return "", "", f"profile {prof_id}: {e}"
-    # model precedence: explicit action.model > lane table > the
-    # profile's declared default — the contract's model always wins.
+    # model precedence: explicit action.model > profile
+    # default_for_lane > lane table > the profile's declared default —
+    # identical to dispatch_repos._lane_envelope_plan so the staged
+    # envelope's env.model always equals what the claim resolves.
     # Provider/executor namespaces must match
     # (devin-executor-model-routing): opencode takes provider/model
     # ids, so a bare devin id (e.g. a devin lane pick persisted by an
@@ -4571,6 +4604,7 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
     # launched into an unknown-model failure.
     model = ""
     for cand in (str(a.get("model") or "").strip(),
+                 _profile_lane_model(prof, lane),
                  str(LANE_MODELS.get(lane) or ""),
                  str(((prof.get("model") or {}).get("default")) or "")):
         if cand and model_valid_for_executor(cand, "opencode"):
