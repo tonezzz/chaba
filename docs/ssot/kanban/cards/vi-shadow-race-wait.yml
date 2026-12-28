@@ -1,7 +1,7 @@
 id: vi-shadow-race-wait
 title: 'VI shadow race: re-register dividend-owner + v1-no-quality as shadow variants; verdict 2027-02-15'
 column: backlog
-updated: 2026-12-28 04:00
+updated: 2026-12-28 14:45
 priority: high
 tags:
 - vi
@@ -91,6 +91,57 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
     — doing means a live claim exists'
+- at: 2026-12-28 14:45
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-28 14:45
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 lane_pool=con01/idc02 executor=opencode)
+- at: 2026-12-28 14:45
+  from: devin
+  text: queued for processing
 action:
   sweep:
     stalled_claim: 2026-12-27 03:50
+  type: dispatch
+  status: queued
+  queued_at: 1798443957
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/vi-shadow-race-wait.json
+  lane_envelope:
+    id: vi-shadow-race-wait
+    card: vi-shadow-race-wait
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/vi-shadow-race-wait.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+claim: {}
