@@ -1748,7 +1748,7 @@ def cmd_s0(args):
         m["artifact_landed"] = art.is_file()
         m["escalated"] = rec.get("verdict") not in ("pass",) and \
             (env.get("escalation") or {}).get("on_fail") in \
-            ("manual", "devin", "retry_then_manual")
+            ("manual", "devin", "retry_then_manual", "retry_stronger")
         fr = None
         if den:
             fr = "tool_denial"

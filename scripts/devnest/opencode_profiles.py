@@ -69,7 +69,8 @@ DENIED_BUILTIN_AGENTS = ["build", "plan", "general"]
 # envelopes may only strengthen
 VERIFIER_RANK = {"command": 1, "held_out_py": 2, "independent_devin": 3}
 
-ON_FAIL = {"manual", "devin", "retry_then_manual", "hold"}
+ON_FAIL = {"manual", "devin", "retry_then_manual", "hold",
+           "retry_stronger"}
 ROLLBACK_KINDS = {"none", "worktree-drop", "git-revert", "file-restore",
                   "disable-lane"}
 # profile rollback floor -> acceptable envelope kinds
@@ -170,6 +171,13 @@ def lint_profile(prof: dict) -> list:
     if m.get("tier") == "strong" and m.get("default") \
             and m["default"] not in lane_gate.STRONG_MODELS:
         errs.append(f"weak_model_default:{m.get('default')}")
+    dfl = m.get("default_for_lane")
+    if dfl is not None:
+        vals = list(dfl.values()) if isinstance(dfl, dict) else [dfl]
+        allowed_ids = [str(x) for x in (m.get("allowed") or [])]
+        for v in vals:
+            if allowed_ids and str(v) not in allowed_ids:
+                errs.append(f"bad_value:model.default_for_lane:{v}")
     if not isinstance(prof.get("providers"), list) or \
             not prof["providers"]:
         errs.append("bad_value:providers must be a non-empty list")
@@ -337,9 +345,15 @@ def render_config(env: dict, prof: dict) -> dict:
     perm = {k: v for k, v in (prof.get("permission") or {}).items()
             if k != "bash"}
     perm["bash"] = bash
+    # _attempt_model is the retry_stronger per-attempt override
+    # (opencode-lane-profile-model-routing) — underscore-prefixed so it
+    # stays out of manifest.envelope and the frozen-envelope closeout
+    # still compares equal; the closeout re-derives the same candidate
+    # set via escalation_retry_models().
+    run_model = str(env.get("_attempt_model") or env["model"])
     agent = {
         "mode": (prof.get("agent") or {}).get("mode", "primary"),
-        "model": env["model"],
+        "model": run_model,
         "description": str(prof.get("description") or "")[:160],
         "prompt": agent_prompt(env, prof),
         "tools": dict(prof.get("tools") or {}),
@@ -347,7 +361,7 @@ def render_config(env: dict, prof: dict) -> dict:
     }
     cfg = {
         "$schema": "https://opencode.ai/config.json",
-        "model": env["model"],
+        "model": run_model,
         "agent": {a: {"disable": True} for a in DENIED_BUILTIN_AGENTS},
         # doom_loop must be "deny", not "ask": profile runs are
         # non-interactive (`opencode run`), so an "ask" can never be
@@ -1288,6 +1302,72 @@ RETRYABLE_FAILURES = {
     "missing_artifact", "unverified_exit", "timeout", "executor_error"}
 MAX_RUN_ATTEMPTS = 4          # hard ceiling regardless of declared budget
 
+# on_fail=retry_stronger (opencode-lane-profile-model-routing): on a
+# missing_artifact/unverified_exit outcome the retry runs on the
+# next-cheapest STRONGER model in profile.model.allowed instead of
+# re-rolling the same weak model. Candidates stay inside the frozen
+# envelope's provider (env.provider) so provider_cost/metric identity
+# checks keep holding; cost order comes from lane_gate.PRICE_TABLE
+# with free/local aliases cheapest and unpriced litellm/or-*/openrouter
+# ids treated as paid.
+RETRY_STRONGER_REASONS = {"missing_artifact", "unverified_exit"}
+
+
+def _model_provider(model: str) -> str:
+    m = str(model or "").strip()
+    return m.split("/", 1)[0] if "/" in m else ""
+
+
+def _model_cost_key(model: str):
+    inp, outp = lane_gate.PRICE_TABLE.get(str(model or ""), (None, None))
+    if inp is not None or outp is not None:
+        return (1, float(inp or 0) + float(outp or 0))
+    s = str(model or "")
+    if any(t in s for t in ("free", "agent-local", "ollama", "qwen",
+                            "big-pickle")):
+        return (0, 0.0)
+    if s.startswith(("litellm/or-", "openrouter/")):
+        return (2, 1.0)
+    return (1, 0.5)
+
+
+def escalation_retry_models(env: dict, prof: dict) -> list:
+    """Ordered stronger-model candidates for on_fail=retry_stronger —
+    every profile.model.allowed entry on the envelope's provider that
+    costs strictly more than env.model, cheapest first. Deterministic
+    from (env, prof) alone so the staged closeout can re-derive the
+    exact set a run was permitted to escalate into."""
+    allowed = ((prof.get("model") or {}).get("allowed")) or []
+    cur = str(env.get("model") or "")
+    provider = str(env.get("provider") or _model_provider(cur))
+    cur_key = _model_cost_key(cur)
+    cands = []
+    for i, raw in enumerate(allowed):
+        m = str(raw or "").strip()
+        if not m or m == cur:
+            continue
+        if _model_provider(m) != provider:
+            continue
+        if provider not in (prof.get("providers") or []):
+            continue
+        key = _model_cost_key(m)
+        if key > cur_key:
+            cands.append((key, i, m))
+    cands.sort()
+    return [m for _, _, m in cands]
+
+
+def _retry_escalation_model(env: dict, prof: dict,
+                            tried: set) -> str:
+    """Next untried stronger model for this retry attempt, or '' when
+    the profile's allowed set has no stronger untried candidate (the
+    retry then re-rolls the same model — still bounded by
+    escalation.max_retries)."""
+    for m in escalation_retry_models(env, prof):
+        if m not in tried:
+            return m
+    return ""
+
 
 def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
     """One admitted profile execution: render -> run -> audit -> verify
@@ -1327,6 +1407,13 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
             timeout = int(fmeta.get("timeout_s") or 420)
         else:
             timeout = 420
+    # retry_stronger override — _attempt_model is runner-local state
+    # (underscore key, stripped from manifest.envelope); env["model"]
+    # stays the frozen contract value. The metric records the model
+    # that ACTUALLY ran — the staged closeout accepts env.model ∪
+    # escalation_retry_models().
+    attempt_model = str(env.get("_attempt_model") or env["model"])
+    m["model"] = attempt_model
     oenv = dict(os.environ)
     oenv.update(arm_env(env))
     oenv["OPENCODE_CONFIG"] = str(rd / "opencode.json")
@@ -1335,11 +1422,11 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
         cmd.append("--standalone")
     else:
         cmd += ["--dir", str(project_dir)]
-    cmd += ["--model", str(env["model"]),
+    cmd += ["--model", attempt_model,
             "--agent", agent_name(prof["id"]), prompt]
     rec = {"exit_code": None, "error": None}
     exec_cwd = project_dir
-    if str(env.get("model") or "") == "litellm/agent-local":
+    if attempt_model == "litellm/agent-local":
         exec_cwd = instruction_free_cwd(project_dir, rd)
     watch_start = time.monotonic()
     try:
@@ -1433,10 +1520,12 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
     m["escalated"] = bool(
         fr and not m["verifier_pass"] and
         (attempt == max_attempts or fr not in RETRYABLE_FAILURES) and
-        esc.get("on_fail") in ("manual", "devin", "retry_then_manual"))
+        esc.get("on_fail") in ("manual", "devin", "retry_then_manual",
+                               "retry_stronger"))
     lane_gate.record_metric(m)
 
     run = {"job": env["id"], "profile": prof["id"], "at": now_iso(),
+           "model": attempt_model,
            "verification_status": "pending_independent" if pending_review else "complete",
            "admit": pre["lane"], "run_dir": str(rd), "attempt": attempt,
            "retry_hint": bool(env.get("_retry_hint")),
@@ -1517,6 +1606,8 @@ def cmd_run(args):
                          .get("max_retries") or 0),
                      MAX_RUN_ATTEMPTS - 1)
     run, rc = None, 1
+    esc = env.get("escalation") or {}
+    tried_models = {str(env.get("model") or "")}
     for attempt in range(1, budget + 2):
         run, rc = _run_attempt(env, prof, pre, args, attempt, observer,
                                max_attempts=budget + 1)
@@ -1528,6 +1619,23 @@ def cmd_run(args):
         # staged closeout re-derives it from the frozen envelope, so it
         # stays inside the admission contract
         env["_retry_hint"] = True
+        env.pop("_attempt_model", None)
+        # on_fail=retry_stronger: artifact-contract failures re-roll on
+        # the next-cheapest stronger allowed model (bounded by the same
+        # max_retries budget — the envelope plan caps it at 1). The
+        # route probe re-runs on the candidate so a dead stronger route
+        # can't burn the single retry slot.
+        if esc.get("on_fail") == "retry_stronger" and \
+                fr in RETRY_STRONGER_REASONS:
+            nxt = _retry_escalation_model(env, prof, tried_models)
+            if nxt:
+                # a probe-dead candidate is still "tried" — the next
+                # retry steps to the following stronger model rather
+                # than re-probing the same dead route
+                tried_models.add(nxt)
+                if model_route_probe(
+                        dict(env, model=nxt)).get("ok"):
+                    env["_attempt_model"] = nxt
     f = lane_gate.inflight_dir() / f"{env['id']}.json"
     if f.is_file():
         f.unlink()

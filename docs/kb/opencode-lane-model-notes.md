@@ -52,6 +52,28 @@ gate); LiteLLM routes `ollama-*-kkmac` point at the shim. The old
 disabled fallback — it flapped ~19k restarts against a sleeping member
 device and nothing consumes :11445 anymore.
 
+## Model resolution order (2026-12-28, card opencode-lane-profile-model-routing)
+
+Queue-time staging (`dispatch_repos._lane_envelope_plan`) and the claim
+mirror (`runner-agent._start_opencode_lane`) resolve the run model as:
+
+`action.model` > `profile.model.default_for_lane[lane]` >
+`LANE_MODELS[lane]` > `profile.model.default`
+
+— first candidate valid for the opencode executor, then the profile's
+`model.allowed`/`providers` ceilings must admit it. `default_for_lane`
+exists so a profile whose lane-table pick is too weak declares its own
+lane pick in profile.yml instead of every card pinning `action.model`.
+Today only `doc-draft` sets it (`free_lane: litellm/gemini-3.5-flash-lite`)
+because `litellm/agent-local` died `missing_artifact` x2 on the
+OPS-3540/3548 proof runs; `ops-readonly` keeps `agent-local`.
+
+`escalation.on_fail: retry_stronger` (doc-draft) retries once on
+`missing_artifact`/`unverified_exit` with the next-cheapest *stronger*
+model in `profile.model.allowed` (same provider, cost-ordered via
+`lane_gate.PRICE_TABLE`) before recording failure — bounded by
+`escalation.max_retries` (capped at 1 by the envelope plan).
+
 ## Verifier weakness found (OPS-1014, resolved 2026-11-24)
 
 The `doc-draft` verifier passed a doc that ignored the task brief

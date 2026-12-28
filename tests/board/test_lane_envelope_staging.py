@@ -502,9 +502,13 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
 
     def test_doc_draft_profile_stages_via_agent_profile(self):
         """OPS-3530: doc-draft joined the staged set — a card pinning
-        action.agent_profile=doc-draft on free_lane gets an envelope
-        (report class, cheap model resolving to the lane-table
-        agent-local default now that the profile allows it)."""
+        action.agent_profile=doc-draft on free_lane gets an envelope.
+        opencode-lane-profile-model-routing: the profile's
+        model.default_for_lane outranks the lane table, so the envelope
+        resolves gemini-3.5-flash-lite (agent-local was too weak —
+        missing_artifact x2 on the OPS-3540/3548 proof runs), and the
+        profile's declared escalation.on_fail=retry_stronger flows into
+        the envelope."""
         card = _card(action={"type": "dispatch", "lane": "free_lane",
                              "agent_profile": "doc-draft"})
         plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
@@ -512,8 +516,9 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
         env = plan["envelope"]
         self.assertEqual(env["profile"], "doc-draft")
         self.assertEqual(env["task_class"], "report")
-        self.assertEqual(env["model"], "litellm/agent-local")
+        self.assertEqual(env["model"], "litellm/gemini-3.5-flash-lite")
         self.assertEqual(env["mcp_allowlist"], [])
+        self.assertEqual(env["escalation"]["on_fail"], "retry_stronger")
         self.assertEqual(plan["action"]["agent_profile"], "doc-draft")
 
     def test_doc_draft_declared_model_pin_wins(self):
