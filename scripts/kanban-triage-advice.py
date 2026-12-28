@@ -45,15 +45,27 @@ ACTIONS = {
 }
 
 def classify(comms):
+    # scan newest-first for the most recent specific actionable blocker
     found = []
     for c in comms:
         t = c.get("text", "") if isinstance(c, dict) else str(c)
         for name, rx in RULES:
             if rx.search(t) and name not in found:
                 found.append(name)
-    primary = next((c for c in PRIORITY if c in found), "needs_human")
+    # prefer the most recent specific blocker (newest-first) over host_overload
+    primary = "needs_human"
+    for c in reversed(comms):
+        t = c.get("text", "") if isinstance(c, dict) else str(c)
+        for name, rx in RULES:
+            if name != "host_overload" and rx.search(t):
+                primary = name
+                break
+        if primary != "needs_human":
+            break
+    if primary == "needs_human":
+        primary = next((c for c in PRIORITY if c in found), "needs_human")
     ev = []
-    for c in comms:
+    for c in reversed(comms):
         t = str(c.get("text","")) if isinstance(c, dict) else str(c)
         if primary != "needs_human" and any(n==primary and rx.search(t) for n,rx in RULES):
             ev.append(t[:180])
@@ -74,7 +86,7 @@ def load_card(ref):
 def triage_one(d):
     a = d.get("action") or {}
     comms = [c for c in (d.get("comms") or []) if isinstance(c, dict)]
-    tail = comms[-10:]
+    tail = comms[-15:]
     classes, primary, ev = classify(tail)
     return {"ok": True, "ref": d.get("ref"), "id": d.get("id"),
             "title": str(d.get("title",""))[:120], "column": d.get("column"),
