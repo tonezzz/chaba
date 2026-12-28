@@ -2,7 +2,7 @@ id: ops-jump-risk-scores-tier-gap
 title: set_jump_risk_scores.csv stranded in tony-dell local tier — not in canonical source, never syncs to satellite
   tiers
 column: backlog
-updated: 2026-12-28 17:21
+updated: 2026-12-28 20:14
 priority: medium
 tags:
 - ops
@@ -88,3 +88,10 @@ comms:
   from: chaba
   text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
     — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 20:14
+  from: devin
+  text: 'FIXED 2026-12-28 ~20:10 ICT: copied all set_jump_* artifacts (abs2+up+dn scores/reports + 3 eval JSONs)
+    from tier into canonical tony-dell exec checkout experiments/gold-thb-usd-causality/data/. Verified _jump_score_map
+    now resolves 29 names repo-first. Next chaba-data-sync propagates to all host tiers; --delete can no longer
+    strand them. Root cause of recurrence: research runs wrote --out to the tier instead of canonical data dir —
+    consider adding a guard/comment in set_jump_hazard.py docs.'
