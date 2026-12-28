@@ -1,0 +1,70 @@
+id: opencode-lane-research-profile-gap
+title: 'opencode lane gap: no staged profile can run real research — ops-readonly only emits host probes'
+column: backlog
+updated: 2026-12-28 16:13
+priority: medium
+tags:
+- dispatch
+- opencode
+- lane
+- infra
+spec: 'Evidence 2026-12-28: first production opencode dispatch (OPS-3536, envelope profile=ops-readonly stage=S1)
+  ran 2min on con01 and produced evals/opencode-lane/out/*.json containing ONLY a host-health fixture (uptime/load/mem/disk/failed_units)
+  — the profile contract ignores the card spec. STAGED_LANE_PROFILES includes ssot-research/storage-dryrun/paid-frontier-report
+  but LANE_PROFILES maps only free_lane->ops-readonly and paid_frontier->paid-frontier-report, so no queue path
+  reaches a research-capable profile. Options: (a) map a lane (e.g. new research_lane or free_lane variant) to ssot-research
+  profile with allowed_paths covering the data dirs these tasks need; (b) extend ops-readonly contract to accept
+  spec-driven read+report tasks; (c) accept that opencode lane is probe-only and document it. Decide + implement
+  smallest viable step.'
+ref: OPS-3544
+comms:
+- at: 2026-12-28 16:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares driven, envelope,
+    free, queue, real, staged)'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/idle shares json, mem,
+    storage)'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares accept, mem, queue)'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares extend, mem,
+    storage)'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares produced, production, variant)'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares ran, task)'
+- at: 2026-12-28 16:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-free-lane-default-model-dead'' (backlog/idle shares envelope,
+    free, map, staged)'
+awaiting_action: true
