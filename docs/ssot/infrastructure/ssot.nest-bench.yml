@@ -149,19 +149,21 @@ domains:
     # pseudocode + unit tests, stage-2 converts to target language;
     # metric = compile-fix iterations vs direct spec->code.
     corpus: >-
-      Kanban dispatch cards as spec->code pairs: card spec/brief ->
-      dispatch worktree diff -> merged outcome (docs/ssot/kanban/cards/
-      + git history; ~300+ candidates). Rust-flavored subset from the
-      rust/board-scan ports. Split golden (frozen regression) / hard
-      (spec-gap remainders) / adversarial (borrow-checker-failure cases).
-    status: spec           # corpus extraction can start in parallel;
-                           # no scorer yet — scorer+ corpus land together
-                           # (failure_rule below)
+      LANDED 2026-12-28 (OPS-3547): evals/nestcode/extract_corpus.py pairs
+      dispatch task_ids with card spec / prompt.txt and emits net
+      base..head diffs — corpus/pairs-20261228.jsonl = 1005 pairs (255
+      card-matched, 399 with prompt). Caveats in evals/nestcode/README.md:
+      merged-only survivorship (all done), ops-task-heavy prompts, zero
+      .rs records in v1. Rust-flavored subset still needs a code-shaped
+      source; golden/hard/adversarial split not yet applied.
+    status: harness       # corpus + scorer skeleton landed; suite split
+                           # and first full bench sweep pending (OPS-3566)
     scorer: >-
-      planned: scripts/bench/nestcode/ (score.py pattern per
-      card-judgment) — first-pass compile rate (cargo check / pytest),
-      compile-fix iterations to green, generated-test pass rate,
-      wall-time + token cost per accepted artifact (OPS-3522 metrics).
+      LANDED 2026-12-28 (OPS-3566): evals/nestcode/run_eval.py — stage-1
+      {pseudocode,tests[]} JSON -> stage-2 impl+tests -> pytest / cargo
+      test in scratch/. Smoke-verified llama3.2:1b->3b. Planned next:
+      compile-fix iteration loop, token-cost capture, golden/hard/
+      adversarial split per OPS-3522 metrics.
     eval_home: >-
       evals/nestcode/ for arm packets (manifest/results/report/verdict
       per docs/kb/ncm-jev-nest-exploration-procedure.md packet
