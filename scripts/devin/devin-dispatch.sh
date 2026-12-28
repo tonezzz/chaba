@@ -22,7 +22,8 @@
 # repos.conf exists. Worktrees are always cut from origin/<default_branch>
 # — never the checkout's current branch (a checkout parked on a stale
 # branch used to poison every dispatch on that repo).
-# Env: DISPATCH_PERMISSION_MODE (default smart), DISPATCH_DIR, DEVIN_BIN.
+# Env: DISPATCH_PERMISSION_MODE (default smart), DISPATCH_DIR, DEVIN_BIN,
+# DISPATCH_SANDBOX=1 (opt-in `devin --sandbox`; see _sandbox_scopes_write).
 #
 # Permission modes (devin --help): auto = read-only only, accept-edits =
 # +workspace edits, smart = +model-judged actions, dangerous = all tools.
@@ -381,6 +382,94 @@ _dispatch_guard_write() { # worktree
   _git_exclude_add "$wt" '.devin/hooks.v1.json'
 }
 
+# --- Optional OS sandbox (DISPATCH_SANDBOX=1) ------------------------------
+# `devin --sandbox` runs exec tool calls inside a bwrap+seccomp sandbox
+# (fail-closed when bwrap/socat are missing). Verified 2026-12-28 (card
+# devin-sandbox-partial-containment-acp-review-blocked, probes on
+# tony-dell 3000.18.13):
+#   * sandbox sessions offer ONLY permission-mode autonomous — the script
+#     overrides PERMISSION_MODE when the flag is on;
+#   * writable paths = workspace + granted Write() scopes, so we pre-grant
+#     the worktree, the task dir and the git dirs via
+#     .devin/config.local.json (gitignored, project-local);
+#   * /tmp inside the sandbox is the HOST /tmp (shared) — and systemd
+#     namespace properties (PrivateTmp, TemporaryFileSystem,
+#     PrivateDevices, PrivateNetwork) ALL break bwrap's userns creation on
+#     Ubuntu (apparmor_restrict_unprivileged_userns=1), so sandboxed units
+#     must NOT get *Private* props via DISPATCH_UNIT_PROPS;
+#   * hosts without bwrap+socat (con01, idc02, idc03 as of 2026-12-28)
+#     hard-fail — the preflight below refuses the launch instead.
+# Extra write scopes: DISPATCH_SANDBOX_EXTRA_SCOPES="Write(/a/**) Write(/b)".
+_sandbox_scopes_write() { # worktree taskdir
+  local wt="$1" taskdir="$2"
+  [ -d "$wt" ] || return 0
+  # Never write .devin/config.local.json into $HOME, /, or a non-repo dir —
+  # a `resume` session's cwd can be anything and a stray config there would
+  # leak Write() scopes into unrelated future sessions.
+  local wt_real home_real
+  wt_real="$(cd "$wt" && pwd -P)"
+  home_real="$(cd "$HOME" && pwd -P)"
+  if [ "$wt_real" = "$home_real" ] || [ "$wt_real" = "/" ]; then
+    return 0
+  fi
+  [ -e "$wt_real/.git" ] || return 0
+  DISPATCH_SANDBOX_EXTRA_SCOPES="${DISPATCH_SANDBOX_EXTRA_SCOPES:-}" \
+    python3 - "$wt" "$taskdir" <<'PY' || \
+    echo "warn: sandbox scope write failed for $wt" >&2
+import json, os, subprocess, sys
+wt, taskdir = sys.argv[1], sys.argv[2]
+
+def _git(*args):
+    try:
+        r = subprocess.run(["git", "-C", wt] + list(args),
+                           capture_output=True, text=True, timeout=15)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except Exception:
+        return ""
+
+paths = [wt, taskdir]
+for args in (["rev-parse", "--absolute-git-dir"],
+             ["rev-parse", "--path-format=absolute", "--git-common-dir"]):
+    p = _git(*args)
+    if p:
+        paths.append(os.path.realpath(p))
+scopes = ["Write(%s/**)" % p for p in dict.fromkeys(paths)]
+extra = os.environ.get("DISPATCH_SANDBOX_EXTRA_SCOPES", "")
+scopes += [s for s in extra.split() if s.startswith("Write(")]
+if not scopes:
+    sys.exit(0)
+
+cfg_path = os.path.join(wt, ".devin", "config.local.json")
+data = {}
+if os.path.exists(cfg_path):
+    try:
+        data = json.load(open(cfg_path))
+    except Exception:
+        data = {}
+if not isinstance(data, dict):
+    data = {}
+perms = data.setdefault("permissions", {})
+if not isinstance(perms, dict):
+    perms = data["permissions"] = {}
+allow = perms.setdefault("allow", [])
+if not isinstance(allow, list):
+    allow = perms["allow"] = []
+added = [s for s in scopes if s not in allow]
+allow.extend(added)
+os.makedirs(os.path.dirname(cfg_path), exist_ok=True)
+tmp = cfg_path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+os.replace(tmp, cfg_path)
+if added:
+    print("sandbox scopes: +%s -> %s" % (added, cfg_path))
+PY
+  # Keep the harness-written local config out of the dispatch branch
+  # (same .git/info/exclude mechanism as hooks.v1.json).
+  _git_exclude_add "$wt" '.devin/config.local.json'
+}
+
 _devin_run() { # unit worktree prompt_file extra-args...
   local unit="$1" wt="$2" prompt="$3"; shift 3
   # Model preflight BEFORE systemd-run (devin-executor-model-routing):
@@ -412,11 +501,32 @@ _devin_run() { # unit worktree prompt_file extra-args...
   local -a data_dir_env=()
   local data_dir="${CHABA_DATA_DIR:-$HOME/CascadeProjects/chaba-data}"
   [ -d "$data_dir" ] && data_dir_env=(--setenv=DATA_DIR="$data_dir")
+  # DISPATCH_SANDBOX=1 -> `devin --sandbox` (bwrap+seccomp). See the
+  # _sandbox_scopes_write comment for the verified contract. TMPDIR and
+  # XDG_CACHE_HOME are redirected into the task dir so package/build
+  # caches stay inside the granted Write() scopes instead of hitting
+  # read-only $HOME inside the sandbox.
+  local -a sandbox_env=()
+  if [ "${DISPATCH_SANDBOX:-0}" = "1" ]; then
+    command -v bwrap >/dev/null 2>&1 && command -v socat >/dev/null 2>&1 || {
+      echo "devin-dispatch: DISPATCH_SANDBOX=1 but bwrap/socat missing on this host — refusing (sandbox fails closed)" >&2
+      exit 1
+    }
+    local task_dir; task_dir="$(dirname "$prompt")"
+    mkdir -p "$task_dir/tmp" "$task_dir/xdg-cache"
+    _sandbox_scopes_write "$wt" "$task_dir"
+    # Sandbox sessions only offer permission-mode autonomous.
+    PERMISSION_MODE="autonomous"
+    sandbox_env=(--setenv=DEVIN_SANDBOX=1 \
+                 --setenv=TMPDIR="$task_dir/tmp" \
+                 --setenv=XDG_CACHE_HOME="$task_dir/xdg-cache")
+  fi
   # shellcheck disable=SC2086
   systemd-run --user --unit="$unit" --working-directory="$wt" --collect \
     ${DISPATCH_UNIT_PROPS:-} \
     --setenv=HOME="$HOME" --setenv=PATH="$PATH" \
     --setenv=DEVIN_BIN="$DEVIN_BIN" --setenv=PERMISSION_MODE="$PERMISSION_MODE" \
+    ${sandbox_env[@]+"${sandbox_env[@]}"} \
     ${DISPATCH_GUARD:+--setenv=DISPATCH_GUARD="$DISPATCH_GUARD"} \
     ${DISPATCH_GUARD_ALLOW:+--setenv=DISPATCH_GUARD_ALLOW="$DISPATCH_GUARD_ALLOW"} \
     ${MODEL:+--setenv=DEVIN_MODEL="$MODEL"} \
@@ -428,6 +538,7 @@ _devin_run() { # unit worktree prompt_file extra-args...
       while :; do \
         rc=0; \
         "$DEVIN_BIN" -p --permission-mode "$PERMISSION_MODE" \
+          ${DEVIN_SANDBOX:+--sandbox} \
           ${DEVIN_MODEL:+--model "$DEVIN_MODEL"} \
           --respect-workspace-trust false --prompt-file "$PROMPT" "$@" \
           2>&1 | tee "$TASK_DIR/run.$attempt.log"; \
@@ -451,6 +562,14 @@ cmd_start() {
   # leave a stray dispatch-wt-*/dispatch/* pair behind.
   if [[ -n ${MODEL:-} && ${DEVIN_MODEL_PREFLIGHT:-1} != 0 ]]; then
     _model_preflight "$MODEL" || exit $?
+  fi
+  # Same fail-fast for DISPATCH_SANDBOX before the worktree exists —
+  # _devin_run re-checks, but a refusal there would strand the worktree.
+  if [ "${DISPATCH_SANDBOX:-0}" = "1" ]; then
+    command -v bwrap >/dev/null 2>&1 && command -v socat >/dev/null 2>&1 || {
+      echo "devin-dispatch: DISPATCH_SANDBOX=1 but bwrap/socat missing on this host — refusing (sandbox fails closed)" >&2
+      exit 1
+    }
   fi
   local root="${REPOS[$repo]:-}"
   [[ -n $root && -d $root ]] || { echo "unknown repo '$repo' (allowed: ${!REPOS[*]})" >&2; exit 1; }

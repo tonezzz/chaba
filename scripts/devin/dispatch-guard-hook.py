@@ -26,6 +26,14 @@ Denied by default
   * systemctl start/stop/restart/disable/... on system units (no --user)
   * ansible-playbook without --check
 
+PostToolUse audit (added 2026-12-28, card
+devin-sandbox-partial-containment-acp-review-blocked): the same script is
+also wired as a PostToolUse hook (matcher covers exec/write/edit-shaped
+tools). It never blocks — it appends one `decision=observe` line per call
+recording tool name, success/error and a redacted/truncated argument
+summary, giving dispatch lanes a post-hoc "what did the session touch"
+trail alongside the PreToolUse deny log.
+
 Escape hatch (both required, every use logged as allow-escape):
   DISPATCH_GUARD_ALLOW=1 in the session environment
   AND the marker file  $TASK_DIR/approved-push  (name: approved-push)
@@ -60,6 +68,10 @@ MARKER_NAME = "approved-push"
 LOG_FALLBACK = "/tmp/dispatch-guard.log"
 CARD_PATH = "docs/ssot/kanban/cards"
 HOOK_ENTRY_MATCHER = "^(exec|write_to_process)$"
+# PostToolUse audit covers the mutation-capable tool surface: shell exec,
+# file writes/edits. Read-only tools (read/grep/glob) stay out to keep the
+# log readable.
+POSTTOOLUSE_MATCHER = "^(exec|write_to_process|write|edit|notebook_edit)$"
 
 # ---------------------------------------------------------------------------
 # logging helpers
@@ -289,6 +301,28 @@ def _extract_command(payload: dict) -> str:
     return ""
 
 
+def _posttooluse_summary(payload: dict) -> str:
+    """One-line audit summary for a PostToolUse payload."""
+    tool = str(payload.get("tool_name") or "?")
+    tool_input = payload.get("tool_input")
+    hint = ""
+    if isinstance(tool_input, dict):
+        for key in ("command", "file_path", "notebook_path", "path",
+                    "input"):
+            value = tool_input.get(key)
+            if isinstance(value, str) and value.strip():
+                hint = value
+                break
+    resp = payload.get("tool_response")
+    status = ""
+    if isinstance(resp, dict):
+        status = "ok" if resp.get("success") else "FAIL"
+        err = resp.get("error")
+        if isinstance(err, str) and err.strip():
+            status += ":" + _short(err)
+    return "tool=%s %s %s" % (tool, status, _short(hint))
+
+
 # ---------------------------------------------------------------------------
 # hook mode
 # ---------------------------------------------------------------------------
@@ -306,6 +340,16 @@ def hook_main() -> int:
         return 0
     if (os.environ.get("DISPATCH_GUARD") or "").lower() == "off":
         _log("allow", "off-switch", _extract_command(payload))
+        return 0
+    # PostToolUse payloads carry tool_response (PreToolUse never does);
+    # hook_event_name is the documented field but treat the payload shape
+    # as authoritative so a version skew cannot turn audit into a block.
+    if payload.get("hook_event_name") == "PostToolUse" or \
+            (payload.get("hook_event_name") is None
+             and "tool_response" in payload):
+        # Audit only — PostToolUse can inject context but never blocks a
+        # call that already ran; keep it a pure observer.
+        _log("observe", "posttooluse", _posttooluse_summary(payload))
         return 0
     cmd = _extract_command(payload)
     if not cmd:
@@ -328,6 +372,17 @@ def _hook_command() -> str:
     return "python3 " + shlex.quote(os.path.abspath(__file__))
 
 
+def _wired(entries_key: str, data: dict) -> bool:
+    for entry in data.get(entries_key) or []:
+        if not isinstance(entry, dict):
+            continue
+        for hook in entry.get("hooks") or []:
+            if isinstance(hook, dict) and \
+                    "dispatch-guard-hook" in str(hook.get("command", "")):
+                return True
+    return False
+
+
 def install_main(worktree: str) -> int:
     path = os.path.join(worktree, ".devin", "hooks.v1.json")
     data = {}
@@ -344,23 +399,33 @@ def install_main(worktree: str) -> int:
         sys.stderr.write(
             "dispatch-guard: %s is not a JSON object - left untouched\n" % path)
         return 1
+    command = _hook_command()
+    changed = False
     pre = data.setdefault("PreToolUse", [])
     if not isinstance(pre, list):
         sys.stderr.write(
             "dispatch-guard: %s PreToolUse is not a list - left untouched\n" % path)
         return 1
-    command = _hook_command()
-    for entry in pre:
-        if not isinstance(entry, dict):
-            continue
-        for hook in entry.get("hooks") or []:
-            if isinstance(hook, dict) and \
-                    "dispatch-guard-hook" in str(hook.get("command", "")):
-                print("dispatch-guard: already wired in %s" % path)
-                return 0
-    pre.append({"matcher": HOOK_ENTRY_MATCHER,
-                "hooks": [{"type": "command", "command": command,
-                           "timeout": 10}]})
+    if _wired("PreToolUse", data):
+        print("dispatch-guard: already wired in %s" % path)
+    else:
+        pre.append({"matcher": HOOK_ENTRY_MATCHER,
+                    "hooks": [{"type": "command", "command": command,
+                               "timeout": 10}]})
+        changed = True
+    post = data.setdefault("PostToolUse", [])
+    if not isinstance(post, list):
+        sys.stderr.write(
+            "dispatch-guard: %s PostToolUse is not a list - left untouched\n"
+            % path)
+        return 1
+    if not _wired("PostToolUse", data):
+        post.append({"matcher": POSTTOOLUSE_MATCHER,
+                     "hooks": [{"type": "command", "command": command,
+                                "timeout": 10}]})
+        changed = True
+    if not changed:
+        return 0
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:

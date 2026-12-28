@@ -1,0 +1,147 @@
+id: devnest-devin-sandbox-acp-review-decision
+title: devin dispatch — sandbox adoption decision + ACP review unblock + PostToolUse audit
+date: 2026-12-28
+domain: devnest
+card: devin-sandbox-partial-containment-acp-review-blocked
+ref: DEV-1709
+status: done
+summary: >-
+  Follow-ups to the 2026-12-18 feature probes. (a) DECISION: adopt
+  `devin --sandbox` for unattended dispatch, opt-in via
+  DISPATCH_SANDBOX=1 (wired in scripts/devin/devin-dispatch.sh), with the
+  /tmp-sharing caveat documented — PrivateTmp does NOT fix it (breaks
+  bwrap on Ubuntu). (b) ACP review agent UNBLOCKED: the session/new stall
+  is MCP warm-up; a scrubbed HOME without mcp_config.json completes it in
+  ~3.7s. Delivered scripts/devin/acp-review.py, verified end-to-end.
+  (c) PostToolUse audit hook wired next to the existing PreToolUse guard.
+
+decision_sandbox:
+  verdict: adopt-opt-in
+  rationale: >-
+    --sandbox + --permission-mode autonomous ran unattended cleanly on
+    tony-dell (exit 0, no prompts, ~11-32s). It adds real OS-level
+    containment: $HOME outside the workspace is read-only (EROFS) and a
+    socat network proxy stands ready for domain filtering. Opt-in rather
+    than default because host prerequisites and scope semantics differ.
+  contract:
+    permission_mode: autonomous
+      note: >-
+        Sandbox sessions offer ONLY autonomous (Normal/AcceptEdits/Smart/
+        Bypass are hidden). devin-dispatch.sh overrides PERMISSION_MODE
+        when DISPATCH_SANDBOX=1.
+    writable_paths: >-
+      workspace + granted Write() scopes. The dispatch script pre-grants
+      Write(<worktree>/**), Write(<taskdir>/**), Write(<gitdir>/**) and
+      Write(<git-common-dir>/**) via <worktree>/.devin/config.local.json
+      (gitignored via .git/info/exclude). Extra scopes:
+      DISPATCH_SANDBOX_EXTRA_SCOPES="Write(/a/**) ...".
+    edit_write_tools: >-
+      edit/write tools run in the CLI process OUTSIDE the sandbox and
+      still prompt — the pre-granted Write() scopes cover the dispatch
+      surface; anything else needs an extra scope or the session falls
+      back to shell (sandboxed).
+    tmpdir_redirect: >-
+      TMPDIR and XDG_CACHE_HOME are pointed into the task dir so
+      package/build caches stay inside granted scopes instead of hitting
+      read-only $HOME.
+  caveats:
+    - >-
+      /tmp IS SHARED: the sandbox bind-mounts the host /tmp read-write;
+      a sandboxed session can write /tmp paths visible to the whole host
+      (re-verified 2026-12-28 on tony-dell, devin 3000.18.13).
+    - >-
+      PrivateTmp CANNOT close the gap: systemd-run units with ANY
+      namespace property (PrivateTmp, TemporaryFileSystem,
+      PrivateDevices, PrivateNetwork) make bwrap fail with "No
+      permissions to create a new namespace" on Ubuntu
+      (kernel.apparmor_restrict_unprivileged_userns=1; the
+      bwrap-userns-restrict AppArmor profile only attaches in the plain
+      session context). Plain `systemd-run --user` works. Do NOT add
+      *Private* props to DISPATCH_UNIT_PROPS for sandboxed units.
+    - >-
+      Host prerequisites: bwrap+socat required, fail-closed. Present:
+      tony-dell, tony-omen, mn01. Absent: con01, idc02, idc03 — the
+      dispatch preflight refuses DISPATCH_SANDBOX=1 there (install
+      bubblewrap+socat via ansible to enable).
+    - >-
+      User-level Write() grants widen the sandbox: tony-omen's user
+      config allows Write(~/CascadeProjects/chaba), so a sandboxed
+      session there can still write the main chaba checkout. Per-host
+      config review needed before enabling on omen.
+    - >-
+      Network filtering (sandbox.allowed_domains) exists but docs call
+      it unstable — not enabled.
+  enable: >-
+    DISPATCH_SANDBOX=1 devin-dispatch start <repo> "<task>" on a host
+    with bwrap+socat. Staged rollout recommended: one host first
+    (tony-dell), watch a real dispatch, then fleet.
+
+acp_review_unblock:
+  verdict: unblocked
+  root_cause: >-
+    `devin acp --agent-type review` stalls in session/new (>240s, never
+    answers) when the user MCP config loads — warm-up of the ~17-23
+    user-scope MCP servers blocks session creation. NOT agent-specific
+    plumbing: initialize handshakes fine and summarizer sessions work.
+  fix: >-
+    Run the ACP server with a scrubbed HOME containing NO
+    mcp_config.json. scripts/devin/acp-review.py builds that HOME per
+    run: real ~/.local symlinked (credentials.toml, sessions.db,
+    plugins resolve normally — review sessions stay visible in
+    `devin list`), ~/.config/devin/config.json copied, mcp_config.json
+    deliberately absent. Project-scope .devin/mcp_config*.json in the
+    reviewed cwd still applies.
+  evidence:
+    - >-
+      tony-omen 3000.18.13, scratch HOME: SESSION_NEW_ELAPSED=3.7s,
+      review turn completed in ~8s with a correct "reject" verdict on a
+      seeded off-by-one diff.
+    - >-
+      con01 3000.18.13 via scripts/devin/acp-review.py: end-to-end run
+      produced a correct review of an uncommitted calc.py change.
+    - >-
+      XDG_CONFIG_HOME scrub does NOT work — devin still stalls; the
+      mcp_config path is HOME-derived, not XDG_CONFIG_HOME-derived.
+      HOME scrub is the working mechanism.
+  usage: >-
+    python3 scripts/devin/acp-review.py --cwd <worktree>
+    [--model swe-2-1-medium] [--prompt "..."] [--timeout 600]
+    Prints the assembled review text; exit 0 on end_turn, 2 on
+    session/new timeout, 3 on protocol error. Auto-answers ACP
+    session/request_permission with an allow option (review agent is
+    read-only by design).
+  followup: >-
+    Wire into merge-sweep/QC as a free independent reviewer — separate
+    card; the transport and review quality are proven.
+
+hooks_posttooluse:
+  verdict: wired
+  what: >-
+    dispatch-guard-hook.py now also serves PostToolUse (matcher
+    ^(exec|write_to_process|write|edit|notebook_edit)$): one
+    decision=observe line per call in dispatch-guard.log with tool name,
+    success/error and a redacted 200-char argument summary. Never
+    blocks. _dispatch_guard_write installs both events idempotently.
+  verified: >-
+    /tmp scratch install + simulated payloads: observe lines logged,
+    exit 0; PreToolUse deny unchanged (git-push still rc=2); reinstall
+    idempotent.
+
+files_changed:
+  - scripts/devin/devin-dispatch.sh        # DISPATCH_SANDBOX=1 opt-in
+  - scripts/devin/dispatch-guard-hook.py   # PostToolUse audit + install
+  - scripts/devin/acp-review.py            # new: ACP review driver
+
+followups:
+  - >-
+    merge-sweep/QC integration of acp-review.py as independent reviewer
+    (card to file).
+  - >-
+    con01/idc02/idc03 need bubblewrap+socat (ansible) before
+    DISPATCH_SANDBOX can be enabled there.
+  - >-
+    tony-omen user config Write(~/CascadeProjects/chaba) widens sandbox
+    scope — review before enabling DISPATCH_SANDBOX on omen.
+  - >-
+    upstream: PrivateTmp compatibility with devin --sandbox on Ubuntu
+    (bwrap userns denial inside systemd namespace units).
