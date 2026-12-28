@@ -1,7 +1,7 @@
 id: opencode-doc-draft-pool-proof-20261228
 title: 'doc-draft staged-lane proof: pool host table (OPS-3530)'
-column: doing
-updated: 2026-12-28 16:13
+column: backlog
+updated: 2026-12-28 16:15
 brief: Live proof that doc-draft admission + 4-host pool work end-to-end. Draft a short markdown note listing the
   opencode staged-lane pool hosts and their stage.
 priority: low
@@ -24,7 +24,7 @@ action:
   - idc02
   - con01
   - S3
-  status: running
+  status: failed
   queued_at: 1798449150
   executor: opencode
   task_class: report
@@ -60,8 +60,12 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 2
-  last_failure: 'start failed: opencode executor: list indices must be integers or slices, not str'
-  result: 'start failed: opencode executor: list indices must be integers or slices, not str'
+  last_failure: 'exit=1 evin-task-opencode-doc-draft-pool-proof-20261228-1798449153.service: Failed with result
+    ''exit-code''. | devin-task-opencode-doc-draft-pool-proof-20261228-1798449153.service: Consumed 22.027s CPU
+    time, 395.6M memory peak, 0B memory swap peak.'
+  result: 'exit=1 evin-task-opencode-doc-draft-pool-proof-20261228-1798449153.service: Failed with result ''exit-code''.
+    | devin-task-opencode-doc-draft-pool-proof-20261228-1798449153.service: Consumed 22.027s CPU time, 395.6M memory
+    peak, 0B memory swap peak.'
   runner: con01
   task_id: opencode-doc-draft-pool-proof-20261228-1798449153
   sweep:
@@ -295,8 +299,11 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-opencode-doc-draft-pool-proof-20261228-1798448942
     on con01 — if the work was never pushed it may be gone'
+- at: 2026-12-28 16:15
+  from: con01
+  text: 'finished (failed): exit=1 evin-task-opencode-doc-draft-pool-proof-20261228-1798449153.service: Failed with
+    result ''exit-code''. | devin-task — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 spec_verified: '2026-12-28'
 ansible: 'na: read-only opencode lane proof artifact under evals/opencode-lane/out/; no host configuration'
 claim:
   since: 2026-12-28 16:12
-  session: opencode-doc-draft-pool-proof-20261228-1798449153
