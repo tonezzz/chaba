@@ -2376,11 +2376,13 @@ def _claimable(card: dict) -> tuple:
     if ex == "claude" and executor_auto(a) \
             and not claude_auto_served(a):
         # Classifier-routed (executor_source) claude card this host
-        # can't serve — the card never declared claude, so it falls
-        # back to the normal lane gates below (try-first, like
-        # kk_mac_local). A declared executor=claude (no
-        # executor_source) stays fail-closed in the branch below.
-        ex = ""
+        # can't serve — the card never declared claude and carries no
+        # staged lane_envelope (board-api returns early on claude_route),
+        # so fall back to devin instead of hitting the unstaged-opencode
+        # hold (try-first). If an envelope is somehow staged, clear ex
+        # so the opencode lane can still serve it. A declared
+        # executor=claude (no executor_source) stays fail-closed below.
+        ex = "devin" if not isinstance(a.get("lane_envelope"), dict) else ""
     typ = a.get("type") or "dispatch"
     if ex and typ != "dispatch" and not (ex == "script" and typ == "script"):
         # executor contract routes dispatch-typed cards; on a
@@ -2672,10 +2674,10 @@ def executor_defer_reason(card: dict) -> str:
             return conflict + " (no attempt burned)"
     if ex == "claude" and executor_auto(a) \
             and not claude_auto_served(a):
-        # auto-routed claude this host can't serve — judged as an
-        # undeclared card below (it takes the normal lanes, so there
-        # is no claude defer note to leave)
-        ex = ""
+        # auto-routed claude this host can't serve — fall back to devin
+        # when no lane_envelope is staged so it never deadlocks in the
+        # unstaged-opencode hold
+        ex = "devin" if not isinstance(a.get("lane_envelope"), dict) else ""
     if ex == "opencode":
         missing = []
         if not OPENCODE_LANES:
@@ -5067,15 +5069,17 @@ def start_task(card: dict, typ: str) -> tuple:
         ex = str(a.get("executor") or "").strip()
         if ex == "claude" and executor_auto(a) \
                 and not claude_auto_served(a):
-            # Classifier-routed claude this host can't serve — the
-            # claim gate already fell back to the normal lanes; run
-            # them under this same claim. The card never declared
-            # claude, so no contract breaks.
+            # Classifier-routed claude this host can't serve — fall back
+            # to devin when no lane_envelope is staged so it never hits
+            # the unstaged-opencode hold (the card never declared claude,
+            # so no contract breaks).
+            fallback = ("devin" if not isinstance(a.get("lane_envelope"), dict)
+                        else "")
             api("/comment", {"id": cid, "from": "chaba",
-                             "text": "claude auto-route not servable "
-                                     "on this host — running the next "
-                                     "lane"})
-            ex = ""
+                             "text": f"claude auto-route not servable "
+                                     f"on this host — falling back to "
+                                     f"{fallback or 'next lane'}"})
+            ex = fallback
         if ex == "kk_mac_local":
             # Try-first contract (kk-mac-jev-adapter-integration): the
             # bounded lane gets one shot; every decline falls back to
@@ -6149,8 +6153,9 @@ def claim_executor(card: dict) -> str:
     if ex == "claude" and executor_auto(a) \
             and not claude_auto_served(a):
         # same try-first fallback for classifier-routed claude pins —
-        # the claim runs the normal (local) lanes on this host
-        ex = ""
+        # fall back to devin when no lane_envelope is staged so quota
+        # gating matches _claimable/start_task
+        ex = "devin" if not isinstance(a.get("lane_envelope"), dict) else ""
     if ex == "nlm_batch" or \
             (not ex and str(a.get("lane") or "") == "nlm_batch"):
         return "nlm_batch"
