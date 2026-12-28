@@ -1,7 +1,7 @@
 id: doc-draft-agent-local-tool-denial-fails-a90740
 title: 'doc-draft + agent-local: tool_denial fails verified-pass lane runs'
 column: backlog
-updated: 2026-12-28 17:14
+updated: 2026-12-28 17:18
 spec: 'Found during OPS-3530 Phase-1 pool proof (card opencode-doc-draft-pool-proof-20261228, 2026-12-28). Two independent
   hosts ran the staged doc-draft envelope to verdict=pass + artifact_landed=true, yet the unit exited 1 and the
   card recorded ''finished (failed)''.
@@ -50,6 +50,7 @@ action:
   lane_stall:
     qts: 1798449447
     fb_at: 1798451320
+    parked: true
 comms:
 - at: 2026-12-28 16:17
   from: chaba
@@ -184,4 +185,13 @@ comms:
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 17:18
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-28 17:18
+  from: local
+  text: 'pub alert: card stalled: doc-draft-agent-local-tool-denial-fails-a90740 on idc03 — lane stall: fallback
+    route unserved — parked — lane stall: fallback route unserved — parked [evt-239dcadcf90e118a]'
 ref: OPS-3545
+awaiting_action: true
