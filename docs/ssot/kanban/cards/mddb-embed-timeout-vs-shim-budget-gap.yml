@@ -1,7 +1,7 @@
 id: mddb-embed-timeout-vs-shim-budget-gap
 title: mddb embed deadline tighter than embed-pool-shim budget — writes queue faster than drain under upstream degradation
 column: backlog
-updated: 2026-12-28 09:08
+updated: 2026-12-28 21:21
 brief: mddb-cms wedged 5h because embed deadline < shim defer+timeout; align timeouts or add queue shedding.
 priority: high
 spec_verified: '2026-12-28'
@@ -78,3 +78,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares canary, change, held,
     latency, search)'
+- at: 2026-12-28 21:21
+  from: devin
+  text: 'FIX SHIPPED + DEPLOYED. Root cause refined during implementation: the wedge amplifier was not the embed
+    timeout itself but a hot requeue loop — PutChunks failing on write-admission saturation took the jobFailed path,
+    requeued immediately, and re-embedded every chunk each pass (journal ''attempts=N maxAttempts=50''). Fix (mddb-fork
+    fix/embed-store-park-mem3515 -> merged into feat/vector-skip-embed-skip-collections @d06757e9): new jobStoreFailed
+    outcome parks store-refused jobs for MDDB_EMBEDDING_ST'
