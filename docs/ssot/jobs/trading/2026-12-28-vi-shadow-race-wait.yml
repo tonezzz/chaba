@@ -1,0 +1,79 @@
+title: 'vi-shadow-race-wait: re-register dividend-owner + v1-no-quality shadow variants (mark-only) + seed'
+subtitle: scripts/vi-paper.py SHADOW_VARIANTS re-registration lost in 12-19 -> 12-24 checkout churn
+icon: chart
+
+decision:
+  summary: >
+    Card vi-shadow-race-wait (OPS-3304). Two evidence-backed scorer
+    variants were NOT racing: dividend-owner (vi-eval 2026-12-16 row 1:
+    +14.1% net excess, IC 0.188, DSR 0.90) and v1-no-quality (row 5:
+    +10.6% net excess, IC 0.229) — both beat live v1 (+6.7%, Sharpe
+    0.37). Root cause confirmed: the 2026-12-25 registration on
+    origin/lead/vi-cards-20261225 (commit 6ba1ac52005, "vi: register
+    dividend-owner + v1-no-quality shadow variants...") was NEVER
+    merged to master — `git merge-base --is-ancestor` returns false —
+    so the entries were absent from SHADOW_VARIANTS and the variants
+    never entered ledger['shadow']. This dispatch re-registers both
+    as scorer-only, mark-only SHADOW_VARIANTS entries (sector_cap
+    None, no new option keys) and seeds them via `vi-paper.py
+    seed-shadow` so forward evidence accrues from the next refresh.
+  what_changed: >
+    scripts/vi-paper.py: two SHADOW_VARIANTS entries appended after
+    v1-exccre — {"id": "dividend-owner", "scorer": "dividend-owner",
+    "sector_cap": None} and {"id": "v1-no-quality", "scorer":
+    "v1-no-quality", "sector_cap": None}. Scorer-string variants only:
+    vi-score.py already implements both scorers (--scorer choices
+    include dividend-owner / v1-no-quality; compute_metrics/score/
+    intrinsic_value all accept the scorer param). No new variant
+    OPTION keys, so none of the three extra touch points apply:
+    (a) live_select's v1 fast-path guard keys on scorer=="v1" +
+    absent options — a promoted dividend-owner/v1-no-quality spec
+    correctly falls through to shadow_select (scorer != "v1");
+    (b) sector-fetch triggers fire only on sector_cap/
+    sector_exclude — these variants need no sector data;
+    (c) period['shadow'] echo already carries scorer/sector_cap —
+    both fields present. Live selector/book untouched — mark-only,
+    no costs/cash, per the card constraint.
+    docs/reports/vi-paper-ledger.json: +39 lines — ledger['shadow']
+    gains dividend-owner {nav0=nav=1,000,000 THB, date 2026-12-28,
+    names=[TOP,IRPC,PTTGC,BBL,SAWAD,RCL,SPALI,AP,IVL].BK} (rule=gate,
+    n=9) and v1-no-quality {nav=1M, 16 names starting
+    PTTEP,SPRC,PTT,TFG,THAI,AMATA,OR,TOP...} (rule=top-quintile —
+    gate produced only 4 names <MIN_GATE 5, standard fallback).
+    Seed ran in the dispatch worktree against the exec checkout's
+    warm caches via data/ symlinks (vi-score/vi-backtest/vi-paper ->
+    ~/CascadeProjects/chaba/data/*); 79/79 names scored+barred
+    (THCOM.BK no price, same as the 2026-12-26 v1-exccre seed). No
+    period entry, no rebalance, no report — mark-only by design.
+  promotion_path: >
+    Forward evidence: first tracked period_ret lands at the
+    2027-02-15 quarterly refresh (next scheduled vi-paper-refresh,
+    Feb/May/Aug/Nov-15 05:30 +07 on tony-dell exec checkout). The
+    pre-registered PROMO_* bar is unchanged: PROMO_MIN_REFRESHES=4,
+    PROMO_WINDOW=4, PROMO_MIN_QUARTER_WINS=3, PROMO_RETIRE_GAP_PP=15
+    — quarterly cadence => earliest promotion eligibility ~2027-11-15
+    refresh; first head-to-head shadow-vs-live comparison readable
+    at 2027-02-15. promotion_review runs automatically every refresh
+    and AUTO_PROMOTE=True means a fired bar switches live_selector
+    that same refresh (kill-switch VI_AUTO_PROMOTE=0); retire flags
+    apply mechanically. The card's step-3/4 verdict (compare shadow
+    NAV vs live v1 at 2027-02-15; file promotion card or
+    retire/diagnose) is tracked by this card's open spec items —
+    spec_coverage marks them not-done (future-dated) so the sweep
+    cards the remainder.
+
+verification:
+  - "python3 -c json.load ledger -> shadow['dividend-owner'/'v1-no-quality'] present, nav==nav0, 9/16 names, date 2026-12-28"
+  - "git diff ledger = +39 lines, shadow block only; periods still 2 (last 2026-12-13), positions/cash untouched"
+  - "python3 scripts/vi-paper.py status -> promotion review lists both ids 'keep-racing — 0 refreshes'"
+  - "pytest tests/ -k 'vi_paper or shadow' -> 81 passed, 1 skipped"
+  - "seed-shadow output: 'seeded shadow dividend-owner: rule=gate n=9 nav=1,000,000'; 'seeded shadow v1-no-quality: rule=top-quintile n=16'"
+
+notes: >
+  The lost original commit 6ba1ac52005 on origin/lead/vi-cards-20261225
+  also carried v1-minhold2 (card vi-turnover-target OPS-3298, needs
+  enforce_min_hold machinery) and a vi-evaluate.py BASE_COST change
+  (OPS-3297) — deliberately NOT ported here; those belong to their
+  own cards. lead/vi-cards-20261225 remains unmerged; if it ever
+  merges, expect a trivial SHADOW_VARIANTS conflict resolved by
+  keeping both entry sets.
