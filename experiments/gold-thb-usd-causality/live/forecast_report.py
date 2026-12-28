@@ -19,6 +19,8 @@ import hashlib
 import json
 import math
 import sys
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -1195,18 +1197,33 @@ def render_tg(agg, theories, preds=None):
 
 
 def cms_publish(md):
-    """Upsert the stable CMS page via board-api /report create."""
+    """Upsert the stable CMS page via board-api /report create.
+
+    /report also regenerates the CMS index, so a write can legitimately
+    exceed a short API timeout even when board-api health is fast. The
+    slug-keyed create is idempotent, making one retry safe (OPS-2564).
+    """
     body = json.dumps({
         "slug": CMS_SLUG, "title": CMS_TITLE,
         "content_md": md,
         "meta": {"domain": "finance", "confidence": "medium",
                  "written_by": "forecast_report.py"},
     }).encode()
-    req = urllib.request.Request(
-        BOARD_API, data=body,
-        headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read())
+    for attempt in (1, 2):
+        req = urllib.request.Request(
+            BOARD_API, data=body,
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or attempt == 2:
+                raise
+        except (TimeoutError, urllib.error.URLError):
+            if attempt == 2:
+                raise
+        time.sleep(3)
+    raise RuntimeError("cms_publish retry loop exited unexpectedly")
 
 
 def tg_send_summary(text):
