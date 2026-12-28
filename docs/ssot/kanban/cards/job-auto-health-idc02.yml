@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-28 05:27
+updated: 2026-12-28 07:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,15 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-22 01:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
-    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 81 attempt(s), 81 success(es), consec-fail=0'
-  req: jhs-idc02-opencode-models-verify-new-e39
-- at: 2026-12-22 01:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: ada-ocb-eval — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-ada-ocb-eval-rec-e6
 - at: 2026-12-22 04:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
@@ -980,5 +971,19 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc02-opencode-models-verify-rec-e67
+- at: 2026-12-28 07:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cms-publish-site (CMS -> www static publish (every 15min)) — consecutive-failures:4
+    — journal: 203 attempt(s), 128 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "cms-publish-site",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_erro'''
+  req: jhs-idc02-cms-publish-site-new-e12
+- at: 2026-12-28 07:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: litellm-ledger (Daily LiteLLM spend ledger to CMS (07:10 +07 —
+    off the 05:55 bench chain)) — consecutive-failures:3 — journal: 4 attempt(s), 1 success(es), consec-fail=3 —
+    last error: ''{"ok": true, "job": "litellm-ledger", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error"'''
+  req: jhs-idc02-litellm-ledger-new-e2
 action:
   status: done
