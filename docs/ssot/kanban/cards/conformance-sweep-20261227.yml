@@ -1,7 +1,7 @@
 id: conformance-sweep-20261227
 title: 'conformance-sweep 20261227: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2026-12-29 04:28
+column: review
+updated: 2026-12-29 04:30
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -40,11 +40,15 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798382077
   runner: mn01
   attempts: 1
   task_id: 20261229-042600-ssot-conformance-sweep-analyze
+  result: 'exit=0 l/share/devin-dispatch/tasks/20261229-042600-ssot-conformance-sweep-analyze/transcript.json |
+    devin-task-20261229-042600-ssot-conformance-sweep-analyze.service: Consumed 23.000s CPU time over 2min 6.552s
+    wall clock time, 391.8M memory peak.'
+  verified: true
 ref: AUD-3498
 comms:
 - at: 2026-12-27 21:34
@@ -558,8 +562,15 @@ comms:
   text: 'no-op: all 5 units already audited + recorded — verdicts committed in 6adc79b9f03 (2026-12-29 03:34), cv|
     comms on conformance-frontier, memory-prepare drift already carded as MEM-3524 (backlog). Re-running record
     would only duplicate register comms. Outcome doc: dispatch-outcome-20261229-042600-ssot-conformance-sweep-analyze.md'
+- at: 2026-12-29 04:30
+  from: mn01
+  text: 'finished (ok): exit=0 l/share/devin-dispatch/tasks/20261229-042600-ssot-conformance-sweep-analyze/transcript.json
+    | devin-task-20261229'
+- at: 2026-12-29 04:30
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 ansible: 'na: read-only SSOT-vs-code analysis; verdicts via board-api conformance-frontier, drift carded — no host/service
   config'
 claim:
   since: 2026-12-29 04:25
-  session: 20261229-042600-ssot-conformance-sweep-analyze
+review_kind: verify
