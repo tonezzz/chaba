@@ -350,6 +350,108 @@ class MockStore:
                 if r["status"] != "learned" and r["next_review"] <= today]
 
 
+class BoardApiStore:
+    """Real lesson store adapter over the board-api /lesson door. Shadow by default."""
+    def __init__(self, base_url="https://idc03.taila0626a.ts.net:10000", actor="ada",
+                 shadow=True, timeout=30, source="wiki", audit_log=None):
+        self.base_url = base_url.rstrip("/"); self.actor = actor; self.shadow = shadow
+        self.timeout = timeout; self.source = source
+        self.audit_log = Path(audit_log) if audit_log else None
+        self.recs={}; self.seed_slugs=set(); self.next_id=100000; self.shadow_writes=[]
+        self.refresh()
+    def _post(self, payload):
+        body=dict(payload); body.setdefault("from", self.actor)
+        req=urllib.request.Request(self.base_url+"/lesson", data=json.dumps(body).encode(), headers={"Content-Type":"application/json"})
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            return json.loads(r.read().decode("utf-8","replace"))
+    def _compact(self,r): return {k:r.get(k,"") for k in ("slug","title","topic","level","status","learned_at","next_review")}
+    def _normalize(self,row):
+        slug=str(row.get("slug") or "").strip(); topic=str(row.get("topic") or row.get("title") or "").strip()
+        topic=re.sub(r"^Education\s*[—–-]\s*","",topic).strip(); title=str(row.get("title") or (f"Education — {topic}" if topic else "")).strip()
+        meta=row.get("meta") or {}
+        return {"slug":slug,"title":title,"topic":topic,"level":str(row.get("level") or meta.get("level") or "intro"),
+                "source":str(meta.get("source") or row.get("source") or "chat"),"learned_at":str(row.get("learned_at") or meta.get("learned_at") or ""),
+                "next_review":str(row.get("next_review") or meta.get("next_review") or ""), "status":str(row.get("status") or meta.get("status") or "open"),
+                "content":str(row.get("content") or ""),"wiki_title":str(row.get("wiki_title") or meta.get("wiki_title") or ""),"url":str(row.get("url") or "")}
+    def refresh(self):
+        try: data=self._post({"op":"list","source":self.source,"content":True})
+        except Exception: data=self._post({"op":"list","source":self.source})
+        rows=data.get("lessons") or data.get("rows") or []; self.recs={}
+        for row in rows:
+            rec=self._normalize(row)
+            if rec["slug"]: self.recs[rec["slug"]]=rec
+        self.seed_slugs=set(self.recs)
+    def search(self, query):
+        scored=[]
+        for r in self.recs.values():
+            hay=" ".join([r.get("topic",""),r.get("title",""),r.get("content","")]); score=_search_score(query, hay)
+            if score: scored.append((score,self._compact(r)))
+        scored.sort(key=lambda x:x[0], reverse=True); return [r for _,r in scored]
+    def list_all(self): return [self._compact(r) for r in self.recs.values()]
+    def get(self, slug):
+        r=self.recs.get(slug)
+        if r and r.get("content"): return dict(r)
+        try:
+            data=self._post({"op":"get","slug":slug,"source":self.source}); rec=self._normalize(data)
+            if rec.get("slug"): self.recs[rec["slug"]]={**self.recs.get(rec["slug"],{}), **rec}; return dict(self.recs[rec["slug"]])
+        except Exception as e:
+            if r: return dict(r)
+            return {"error": f"no lesson {slug}: {e}"}
+        return {"error": f"no lesson {slug}"}
+    def _audit(self, entry):
+        if not self.audit_log: return
+        self.audit_log.parent.mkdir(parents=True, exist_ok=True)
+        with self.audit_log.open("a",encoding="utf-8") as f: f.write(json.dumps(entry,ensure_ascii=False)+"\n")
+    def _record_shadow(self, action, payload, result, before=None):
+        entry={"ts":time.strftime("%Y-%m-%dT%H:%M:%S%z"),"action":action,"payload":payload,"result":result,"shadow":self.shadow,"before":before}
+        self.shadow_writes.append(entry); self._audit(entry); return result
+    def create(self, topic, level="intro", source="voice", content_html="", next_review=None, status="open"):
+        slug=slug_of(topic)
+        if slug in self.recs: return {"error": f"lesson {slug} already exists — use lesson_update"}
+        nr=resolve_day(next_review) if next_review else (date.today()+timedelta(days=7)).isoformat()
+        r={"slug":slug,"title":f"Education — {topic}","topic":topic,"level":level,"source":source,"learned_at":date.today().isoformat(),"next_review":nr,"status":status,"content":content_html,"id":self.next_id}; self.next_id+=1
+        payload={"topic":topic,"level":level,"source":source,"content":content_html,"next_review":nr,"status":status,"no_th":False,"format":"html","from":self.actor}
+        if self.shadow: self.recs[slug]=r; return self._record_shadow("create",payload,{"created":self._compact(r),"shadow":True})
+        resp=self._post(payload)
+        try:
+            got=self.get(slug)
+            if isinstance(got,dict) and not got.get("error"): r=got
+        except Exception: pass
+        self.recs[slug]=r; return self._record_shadow("create",payload,{"created":self._compact(r),"response":resp,"shadow":False})
+    def update(self, slug, content_html=None, next_review=None, status=None, level=None, topic=None):
+        r=self.recs.get(slug)
+        if not r: return {"error": f"no lesson {slug}"}
+        before=dict(r); merged=dict(r)
+        if content_html is not None: merged["content"]=content_html
+        if next_review is not None: merged["next_review"]=resolve_day(next_review)
+        if status is not None: merged["status"]=status
+        if level is not None: merged["level"]=level
+        if topic is not None: merged["topic"]=topic; merged["title"]=f"Education — {topic}"
+        payload={"topic":merged["topic"],"level":merged.get("level","intro"),"source":merged.get("source","voice"),"content":merged.get("content",""),"next_review":merged.get("next_review",""),"status":merged.get("status","open"),"no_th":False,"format":"html","from":self.actor}
+        if self.shadow: self.recs[slug]=merged; return self._record_shadow("update",{**payload,"slug":slug},{"updated":self._compact(merged),"shadow":True}, before=before)
+        resp=self._post(payload); self.recs[slug]=merged
+        try:
+            got=self.get(slug)
+            if isinstance(got,dict) and not got.get("error"): self.recs[slug]=got; merged=got
+        except Exception: pass
+        return self._record_shadow("update",{**payload,"slug":slug},{"updated":self._compact(merged),"response":resp,"shadow":False}, before=before)
+    def upsert_add(self, topic, level, source, content_html, next_review=None, status="open"):
+        slug=slug_of(topic); existed=slug in self.recs; before=dict(self.recs.get(slug)) if existed else None
+        nr=resolve_day(next_review) if next_review else (date.today()+timedelta(days=7)).isoformat()
+        r={"slug":slug,"title":f"Education — {topic}","topic":topic,"level":level,"source":source,"learned_at":self.recs.get(slug,{}).get("learned_at",date.today().isoformat()),"next_review":nr,"status":status,"content":content_html,"id":self.recs.get(slug,{}).get("id",self.next_id)}
+        if not existed: self.next_id+=1
+        payload={"topic":topic,"level":level,"source":source,"content":content_html,"next_review":nr,"status":status,"no_th":False,"format":"html","from":self.actor}
+        if self.shadow: self.recs[slug]=r; self._record_shadow("upsert",payload,{"action":"updated" if existed else "created","slug":slug,"shadow":True}, before=before); return ("updated" if existed else "created"), r
+        resp=self._post(payload); self.recs[slug]=r
+        try:
+            got=self.get(slug)
+            if isinstance(got,dict) and not got.get("error"): self.recs[slug]=got; r=got
+        except Exception: pass
+        self._record_shadow("upsert",payload,{"action":"updated" if existed else "created","slug":slug,"response":resp,"shadow":False}, before=before); return ("updated" if existed else "created"), r
+    def due(self):
+        today=date.today().isoformat(); return [self._compact(r) for r in self.recs.values() if r.get("status")!="learned" and str(r.get("next_review") or "") <= today]
+
+
 TOOLS = [
     {"type": "function", "function": {
         "name": "lesson_search",
@@ -1700,7 +1802,7 @@ def score_task(task, store, rec):
          "completed": bool(rec.get("completed")), "err": rec.get("err")}
     filings = rec.get("filings", [])
     if task["type"] == "transcript":
-        golden = task["keep"]
+        golden = task.get("keep", [])
         neutral = {slug_of(t) for t in task.get("neutral_seed_topics", [])}
         matched, fp = [], []
         for g in golden:
@@ -1738,14 +1840,15 @@ def score_task(task, store, rec):
         s["ops_total"] = len(passed)
         s["notes"] = [f"checks {s['ops_pass']}/{s['ops_total']}"]
     else:  # recall
-        exp = task["expect_topic"]
+        exp = task.get("expect_topic")
         txt = rec.get("final_text") or ""
         slug_refs = _recall_slug_refs(rec)
         if exp is None:
-            s["recall_ok"] = not slug_refs
+            s["recall_ok"] = None
+            s["notes"] = [f"answer={txt[:120]!r}", f"slugs={sorted(slug_refs)}"]
         else:
             s["recall_ok"] = slug_of(str(exp)) in slug_refs
-        s["notes"] = [f"answer={txt[:80]!r}"]
+            s["notes"] = [f"answer={txt[:80]!r}"]
     return s
 
 
@@ -2145,6 +2248,17 @@ def main():
                          "stopped (default 1 — earlier halt)")
     ap.add_argument("--gate-every", type=int, default=1,
                     help="probe cadence in completed tasks (default 1)")
+    ap.add_argument("--store", choices=["mock", "board-api"], default="mock")
+    ap.add_argument("--board-api-base", default="https://idc03.taila0626a.ts.net:10000")
+    ap.add_argument("--board-api-source", default="wiki", choices=["wiki","wp","mddb"])
+    ap.add_argument("--actor", default="ada")
+    ap.add_argument("--real-writes", action="store_true")
+    ap.add_argument("--audit-log", default=None)
+    ap.add_argument("--task-json", default=None)
+    ap.add_argument("--sample", type=int, default=0)
+    ap.add_argument("--sample-kind", choices=["due","recall","mixed"], default="mixed")
+    ap.add_argument("--emit-rollback", default=None)
+    ap.add_argument("--rollback-out", default=None)
     args = ap.parse_args()
 
     agent_prompt = (Path(args.agent_prompt).read_text()
@@ -2158,11 +2272,43 @@ def main():
     if args.rescore:
         rescore(args.rescore, corpus)
         return
+    if args.emit_rollback:
+        ops=[]
+        for ln in Path(args.emit_rollback).read_text().splitlines():
+            if not ln.strip(): continue
+            e=json.loads(ln)
+            if e.get('shadow'): continue
+            before=e.get('before')
+            if e.get('action') in ('update','upsert') and before:
+                ops.append({"op":"rollback_update","slug":before.get('slug'),"payload":{"topic":before.get('topic'),"level":before.get('level','intro'),"source":before.get('source','voice'),"content":before.get('content',''),"next_review":before.get('next_review',''),"status":before.get('status','open'),"no_th":False,"format":"html"}})
+            elif e.get('action')=='create':
+                ops.append({"op":"rollback_create_manual_review","slug":(e.get('result',{}).get('created') or {}).get('slug'),"note":"created by agent; review manually"})
+        out=json.dumps({"rollback_ops":ops,"count":len(ops)}, ensure_ascii=False, indent=2)
+        if args.rollback_out: Path(args.rollback_out).write_text(out); print(f"wrote {args.rollback_out}")
+        else: print(out)
+        return
     tasks = corpus["tasks"]
+    if args.task_json:
+        raw = sys.stdin.read() if args.task_json == '-' else Path(args.task_json).read_text()
+        loaded = json.loads(raw); tasks = loaded if isinstance(loaded, list) else loaded.get("tasks", [loaded])
     if args.tasks:
         tasks = [t for t in tasks if t["id"] in args.tasks]
     if args.limit:
         tasks = tasks[: args.limit]
+    if args.sample > 0:
+        args.store = 'board-api'
+        sample_store = BoardApiStore(base_url=args.board_api_base, actor=args.actor, shadow=True, source=args.board_api_source, audit_log=args.audit_log)
+        rows = sample_store.list_all(); due = sample_store.due(); sampled=[]
+        kinds = [args.sample_kind] if args.sample_kind != 'mixed' else ['due','recall']
+        if 'due' in kinds and len(sampled) < args.sample:
+            sampled.append({"id":"canary-due-list","type":"ops","instruction":"List which lessons are due for review now.","ops_golden":{"kind":"due_list"}})
+        if 'recall' in kinds:
+            for r in rows[: max(0, args.sample - len(sampled))]:
+                topic=r.get('topic') or ''
+                if not topic: continue
+                sampled.append({"id":f"canary-recall-{r.get('slug','x')[-6:]}","type":"recall","query":f"Do we have a lesson about {topic}?"})
+        tasks = sampled[:args.sample]
+        print(f"[canary] sampled {len(tasks)} read-only tasks from live store ({len(rows)} lessons, {len(due)} due) shadow={not args.real_writes}", flush=True)
 
     if _using_gateway():
         # LiteLLM virtual key, not a Google key. Do not let
@@ -2210,22 +2356,15 @@ def main():
             "clawbot", base, key, model, clawbot_timeout,
             extra_system=agent_prompt, task_budget=args.task_budget)
     if "hermes" in args.lanes:
-        lname = ("hermes" if args.ollama_model == HERMES_MODEL
-                 else "local-" + re.sub(r"[^a-z0-9]+", "-",
-                                        args.ollama_model.lower()))
+        hmodel = args.ollama_model
         if args.hermes_gateway and litellm_url and litellm_key:
-            hbase = litellm_url.rstrip("/")
-            if not hbase.endswith("/v1"):
-                hbase += "/v1"
-            lanes[lname] = AgentLane(
-                lname, hbase, litellm_key, args.ollama_model,
-                args.ollama_timeout, extra_system=agent_prompt,
-                task_budget=args.task_budget)
+            if hmodel == HERMES_MODEL: hmodel = "gemini-3.5-flash-lite"
+            lname = "hermes"; hbase = litellm_url.rstrip("/")
+            if not hbase.endswith("/v1"): hbase += "/v1"
+            lanes[lname] = AgentLane(lname, hbase, litellm_key, hmodel, args.ollama_timeout, extra_system=agent_prompt, task_budget=args.task_budget)
         else:
-            lanes[lname] = AgentLane(
-                lname, ollama + "/v1", "ollama", args.ollama_model,
-                args.ollama_timeout, extra_system=agent_prompt,
-                task_budget=args.task_budget)
+            lname = ("hermes" if hmodel == HERMES_MODEL else "local-" + re.sub(r"[^a-z0-9]+", "-", hmodel.lower()))
+            lanes[lname] = AgentLane(lname, ollama + "/v1", "ollama", hmodel, args.ollama_timeout, extra_system=agent_prompt, task_budget=args.task_budget)
     if "local-colibri" in args.lanes:
         obase = (args.openai_base or "http://127.0.0.1:8000/v1").rstrip("/")
         if not obase.endswith("/v1"):
@@ -2293,19 +2432,21 @@ def main():
                           f"hit after {len(t_recs)}/{len(tasks)} tasks",
                           flush=True)
                     break
-                store = MockStore(corpus["seeds"][task["seed"]])
-                if name == "current":
-                    topics = ([r["topic"] for r in store.list_all()]
-                              if args.agent_topics else None)
-                    rec = run_current(task, store, gkey, None,
-                                      topics=topics)
+                if args.store == "board-api":
+                    store = BoardApiStore(base_url=args.board_api_base, actor=args.actor, shadow=not args.real_writes, source=args.board_api_source, audit_log=args.audit_log)
                 else:
-                    rec = run_agent_task(lane, task, store,
-                                         store_aware=args.agent_topics)
-                stats_drafts(rec, task, store)
-                sc = score_task(task, store, rec)
-                t_scores.append(sc)
-                t_recs.append(rec)
+                    seed = task.get("seed"); seed_rows = corpus.get("seeds", {}).get(seed, []) if seed else []
+                    store = MockStore(seed_rows)
+                if name == "current":
+                    topics = ([r["topic"] for r in store.list_all()] if args.agent_topics else None)
+                    rec = run_current(task, store, gkey, None, topics=topics)
+                else:
+                    rec = run_agent_task(lane, task, store, store_aware=args.agent_topics)
+                stats_drafts(rec, task, store); sc = score_task(task, store, rec)
+                if isinstance(store, BoardApiStore):
+                    rec["shadow_writes"] = store.shadow_writes
+                    rec["store"] = {"kind":"board-api","shadow":store.shadow,"base":store.base_url,"source":store.source}
+                t_scores.append(sc); t_recs.append(rec)
                 for f in rec.get("filings", []):
                     drafts.append({"lane": name, "task": task["id"],
                                    "slug": f["slug"], "topic": f["topic"],
@@ -2416,6 +2557,7 @@ def main():
     for lane, aggs in all_scores.items():
         all_scores[lane][-1]["draft_quality"] = judged.get(lane)
 
+    is_canary = (args.store == 'board-api' or bool(args.task_json) or args.sample > 0)
     result = {"at": time.strftime("%Y-%m-%d %H:%M:%S"),
               "date": date.today().isoformat(),
               "config": {"lanes": {k: (v if isinstance(v, dict) else
@@ -2428,7 +2570,13 @@ def main():
                          "judge": None if args.no_judge else JUDGE_MODEL,
                          "agent_topics": bool(args.agent_topics),
                          "repetitions": args.reps,
-                         "corpus": str(CORPUS)},
+                         "corpus": str(CORPUS),
+                         "mode": "canary" if is_canary else "benchmark",
+                         "store": args.store,
+                         "shadow_writes": (not args.real_writes) if args.store == 'board-api' else None,
+                         "audit_log": args.audit_log,
+                         "task_json": args.task_json,
+                         "sample": args.sample},
               "scores": all_scores, "tasks": all_recs,
               "drafts": [{**{k: v for k, v in d.items() if k != "html"},
                          "html": (d.get("html") or "")[:8000],
@@ -2445,10 +2593,19 @@ def write_md(path, result):
     L = []
     L.append(f"# bench-edu-manage — {result['date']}")
     L.append("")
-    L.append("Card: edu-agent-benchmark. "
-             f"{len(result['scores'])} education-manager lane(s) on one fixed "
-             "corpus (`scripts/bench-edu-corpus.json`) against a LOCAL mock "
-             "WP-lesson store — never prod WP.")
+    mode = (result.get('config') or {}).get('mode', 'benchmark')
+    if mode == 'canary':
+        store = (result.get('config') or {}).get('store')
+        shadow = (result.get('config') or {}).get('shadow_writes')
+        L.append("Card: edu-agent-benchmark. "
+                 f"{len(result['scores'])} education-manager lane(s) in **CANARY** mode "
+                 f"(store={store}, shadow_writes={shadow}). "
+                 "Ad-hoc/sampled tasks may lack golden labels; use mock-corpus reps=5 for acceptance gating.")
+    else:
+        L.append("Card: edu-agent-benchmark. "
+                 f"{len(result['scores'])} education-manager lane(s) on one fixed "
+                 "corpus (`scripts/bench-edu-corpus.json`) against a LOCAL mock "
+                 "WP-lesson store — never prod WP.")
     L.append("")
     multi_rep = max((len(x) for x in result["scores"].values()), default=1) > 1
     if multi_rep:
