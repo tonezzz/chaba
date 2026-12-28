@@ -1803,12 +1803,25 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
         config.pop("_allowfile", None)
         if json.loads((rd / "opencode.json").read_text()) != config:
             raise ValueError("profile config differs from the admitted permissions")
-        if any(metric.get(k) != env.get(k) for k in ("card", "stage", "task_class", "executor", "profile", "model", "provider")):
+        if any(metric.get(k) != env.get(k) for k in ("card", "task_class", "executor", "profile", "model", "provider")):
             raise ValueError("metric differs from the frozen executor identity")
+        # env.stage is the profile's minimum declared stage — queue
+        # staging writes that floor and lane_gate.admit accepts any
+        # envelope stage <= the lane's current stage, so the executed
+        # stage recorded in admit/metric may legitimately sit above it
+        # (OPS-3553: every admitted profile declares S1-S3, so every
+        # queue-staged envelope carries stage=S1 while lanes run S3).
+        order = ocp.lane_gate.STAGE_ORDER
+        if env.get("stage") not in order:
+            raise ValueError("envelope stage outside lane stage order")
+        floor_idx = order.index(env["stage"])
+
+        def _ge_floor(stage):
+            return stage in order and order.index(stage) >= floor_idx
         if (run.get("verification_status") != "complete" or run.get("exit_code") != 0
                 or (run.get("admit") or {}).get("admit") is not True
-                or (run.get("admit") or {}).get("stage") != env["stage"]
-                or metric.get("stage") != env["stage"] or metric.get("card") != cid
+                or not _ge_floor((run.get("admit") or {}).get("stage"))
+                or not _ge_floor(metric.get("stage")) or metric.get("card") != cid
                 or metric.get("job_id") != env["id"] or metric.get("failure_reason")
                 or metric.get("verifier_pass") is not True or metric.get("artifact_landed") is not True
                 or metric.get("tool_denials") != 0 or metric.get("escalated") is not False):

@@ -663,6 +663,7 @@ class StagedProfileDispatchTest(unittest.TestCase):
             render_config=self.ocp.render_config, build_prompt=self.ocp.build_prompt,
             artifact_matches_snapshot=self.ocp.artifact_matches_snapshot,
             lane_gate=types.SimpleNamespace(lint_envelope=self.ocp.lane_gate.lint_envelope,
+                STAGE_ORDER=self.ocp.lane_gate.STAGE_ORDER,
                 load_stage=lambda: {}, qualification_ledger=lambda st: self.records),
             audit_events=lambda *a: {}, _verify=lambda *a: {"verdict": "pass"})
 
@@ -696,6 +697,24 @@ class StagedProfileDispatchTest(unittest.TestCase):
         self.assertFalse(self.finish()[0])
         (self.rd / "prompt.md").write_text(prompt)
         self.meta["verifier_sha256"] = "wrong"
+        self.assertFalse(self.finish()[0])
+
+    def test_staged_closeout_accepts_min_stage_floor(self):
+        # OPS-3553: queue staging writes env.stage = the profile's
+        # minimum declared stage; the lane executes at its current
+        # stage, so admit/metric stage may sit ABOVE the envelope floor.
+        self.env["stage"] = "S1"
+        self.closeout_fixture()
+        self.metric["stage"] = "S3"
+        self.records[0]["stage"] = "S3"
+        self.run["admit"]["stage"] = "S3"
+        (self.rd / "run.json").write_text(json.dumps(self.run))
+        ok, notes = self.finish()
+        self.assertTrue(ok, notes)
+        # but a stage BELOW the envelope floor still fails
+        self.metric["stage"] = "S0"
+        self.records[0]["stage"] = "S0"
+        (self.rd / "run.json").write_text(json.dumps(self.run))
         self.assertFalse(self.finish()[0])
 
     def test_staged_closeout_never_passes_on_exit_zero_alone(self):
