@@ -1,0 +1,36 @@
+id: staged-closeout-contract-snapshot-not-live-card
+title: 'Staged closeout: validate frozen contract snapshot, not live card'
+column: backlog
+updated: 2026-12-28 18:51
+priority: medium
+tags:
+- opencode-lane
+- runner-agent
+- refactor
+ref: KNB-3564
+comms:
+- at: 2026-12-28 18:51
+  from: devin
+  text: 'Weakpoint identified 2026-12-28 during OPS-3553 work: finish_profile_dispatch calls prepare_profile_dispatch(card,
+    ..., closeout=True) which re-validates the CURRENT card action against the frozen dispatch-time envelope and
+    requires dict equality ("card contract changed after admission"). Any legit post-dispatch card edit — comms
+    touching action fields, re-queue, request answers that mutate action — fails closeout and holds verified forever
+    (now self-heals via KNB-3558 reverify, but the hold is '
+- at: 2026-12-28 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-usd-pressure-strict-validation'' (backlog/idle shares frozen,
+    validate)'
+- at: 2026-12-28 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-adb-ansible-connection-plugin'' (backlog/idle shares frozen)'
+- at: 2026-12-28 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares snapshot, staged)'
+- at: 2026-12-28 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    closeout, staged)'
+- at: 2026-12-28 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-profile-closeout-lifecycle-mismatch'' (backlog/idle shares
+    closeout, staged)'
