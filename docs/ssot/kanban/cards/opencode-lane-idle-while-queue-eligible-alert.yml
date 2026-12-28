@@ -1,7 +1,7 @@
 id: opencode-lane-idle-while-queue-eligible-alert
 title: Alert when staged lane is idle while eligible cards wait
-column: backlog
-updated: 2026-12-28 19:06
+column: review
+updated: 2026-12-28 19:32
 priority: medium
 tags:
 - opencode-lane
@@ -49,5 +49,16 @@ comms:
   from: tony
   text: 'card stamped: spec_verified=2026-12-28, ansible=na: probe code + optional SSOT job entry by tony: stamp
     claimable flags for AUD-3565'
+- at: 2026-12-28 19:32
+  from: devin
+  text: 'PROBE LANDED: e029278da1e on master — scripts/ops/lane-idle-check.py. Evaluates queued lane-routed cards
+    (lane_envelope / executor=opencode / lane=free_lane) against per-host lane activity (metrics.jsonl newest record
+    + heartbeat mtime, one ssh round-trip per pool host; stage>=S1, reachable, not killed = capable). Exit 2 on
+    alert, JSON verdict, --post <card> comments via board-api, --idle-s tunable (default 4h). Verified live against
+    the real pool: 4 capable hosts, newest activity ~2.7h, zero el'
+- at: 2026-12-28 19:32
+  from: devin
+  text: moved backlog -> review
 spec_verified: '2026-12-28'
 ansible: 'na: probe code + optional SSOT job entry'
+review_kind: verify
