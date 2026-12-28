@@ -4233,9 +4233,11 @@ def finish_kk_mac_lane(cid: str, ent: dict, card: dict) -> tuple:
 # empty mcp allowlist + cheap tier + artifact dirs inside the staged
 # roots, so it satisfies the queue-staged envelope contract as-is.
 # Other profiles that merely declare stages:[S3] (gs-capture-eval,
-# mddb-sequence, info-find) stay unadmitted: they need a non-empty
-# mcp_allowlist the queue staging hardcodes to [], until their own
-# cards approve them (and the envelope plan learns to carry one).
+# mddb-sequence, info-find) stay unadmitted: the OPS-3530 ph.3
+# allowlist plumbing (envelope mcp_allowlist = prof.mcp.allowed ∩
+# stage tools, mcp_ok = subset-of-profile-ceiling) can now derive their
+# non-empty allowlists, but each still needs its own per-profile
+# approval card before joining this set.
 S3_STAGED_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
                       "paid-frontier-report", "doc-draft"}
 # OPS-1025: ops-remote-read is admitted under its own bounds — the
@@ -4271,9 +4273,18 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
         raise ValueError("lane envelope differs from the declared executor/card/host/model/class")
     remote_read = prof["id"] in S3_REMOTE_READ_PROFILES
     mcp_allow = env.get("mcp_allowlist")
-    mcp_ok = (mcp_allow == [] if not remote_read else
-              isinstance(mcp_allow, list) and bool(mcp_allow)
-              and S3_REMOTE_READ_MCP in mcp_allow)
+    if remote_read:
+        mcp_ok = (isinstance(mcp_allow, list) and bool(mcp_allow)
+                  and S3_REMOTE_READ_MCP in mcp_allow)
+    else:
+        # OPS-3530 ph.3: the envelope may carry any subset of the
+        # profile's own mcp.allowed ceiling — queue staging writes
+        # prof.mcp.allowed ∩ stage-permitted tools (was hardcoded []).
+        # check_envelope below re-verifies the same profile bound and
+        # lane_gate.admit() the stage bound at claim.
+        prof_mcp = set((prof.get("mcp") or {}).get("allowed") or [])
+        mcp_ok = (isinstance(mcp_allow, list)
+                  and all(t in prof_mcp for t in mcp_allow))
     env_subj = _canon_host(env.get("subject_host"))
     act_subj = _canon_host(a.get("subject_host"))
     subject_ok = ((env_subj in ("", _host_key())
@@ -4303,7 +4314,8 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
                          "(" + "/".join(sorted(S3_STAGED_PROFILES)) + ")"
                          " and ops-remote-read remote diagnoses with a "
                          "declared matching subject_host + mcp_debug "
-                         "allowlist")
+                         "allowlist; non-remote mcp_allowlist entries "
+                         "must stay within the profile's mcp.allowed")
     # OPS-2555 hard gate — author-staged envelopes bypass claim
     # routing, so approval + daily cap re-check here at start.
     if _paid_dispatch(card, model):

@@ -854,12 +854,46 @@ class StagedProfileAdmissionTest(unittest.TestCase):
             with self.subTest(profile=pid):
                 self.assertEqual(self._try(pid, f, tc)["profile"], pid)
 
+    def test_non_remote_allowlist_must_stay_within_profile_ceiling(self):
+        """OPS-3530 ph.3: for non-remote profiles mcp_ok is 'every
+        allowlisted tool is in the profile's mcp.allowed' (was ==[]).
+        A subset of the ceiling passes; a lane-legal tool outside the
+        profile's own allowed set fails — the envelope may narrow the
+        profile, never widen it."""
+        mod = _load("runner-agent.py")
+        mod.HOST = "idc02"
+        ocp = mod.oc_profiles_module()
+        prof = ocp.load_profile("ops-readonly")
+        env = ocp.lane_gate.load_envelope(
+            REPO / "evals/opencode-lane/jobs/p1-ops-readonly-idc02.yaml")
+        env.update(id="job", card="ex-card", stage="S3",
+                   profile="ops-readonly")
+        card = _card(executor="opencode", agent_profile="ops-readonly",
+                     model=env["model"], task_class="report",
+                     target_host="idc02",
+                     artifact=env["artifact"]["path"], lane_envelope=env)
+        # a non-empty subset of the profile ceiling is admitted
+        env["mcp_allowlist"] = ["mcp_debug"]
+        out = mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                           env["model"], ocp)
+        self.assertEqual(out["profile"], "ops-readonly")
+        # lane_gate.LANE_MCP_TOOLS member but outside THIS profile's
+        # mcp.allowed — the ceiling check refuses the widening
+        env["mcp_allowlist"] = ["mcp_files_list"]
+        with self.assertRaises(ValueError):
+            mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                         env["model"], ocp)
+        # a non-list allowlist is not a valid narrowing either
+        env["mcp_allowlist"] = "mcp_debug"
+        with self.assertRaises(ValueError):
+            mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                         env["model"], ocp)
+
     def test_rejects_s3_profiles_outside_the_approved_set(self):
         # gs-capture-eval declares stages:[S1,S2,S3] but stays outside
-        # S3_STAGED_PROFILES (OPS-3530 admitted doc-draft only): its
-        # envelope carries a non-empty mcp_allowlist the staged window
-        # can't derive, so prepare must refuse until its own card
-        # approves it.
+        # S3_STAGED_PROFILES: the OPS-3530 ph.3 plumbing can now derive
+        # its non-empty mcp_allowlist, yet the admitted-set check still
+        # refuses it until its own per-profile approval card lands.
         with self.assertRaises(ValueError):
             self._try("gs-capture-eval", "p1-gs-capture-eval-idc02.yaml",
                       "read_only")
