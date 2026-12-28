@@ -9,17 +9,17 @@ surfaced for ~3 days.
 
 Verdict (exit 0 = healthy, exit 2 = idle-alert condition):
   - eligible_waiting > 0  (queued cards routed to the opencode lane)
-  - every pool host's newest lane activity older than --idle-s
+  - every pool host's newest lane activity older than idle_s
     (metrics.jsonl newest record, else newest heartbeat mtime)
   - at least one pool host at stage >= S1 and not killed
 
-Usage:
-  lane-idle-check.py [--idle-s 14400] [--json]
-  lane-idle-check.py --post <card-id>   # comment the verdict on a card
+Runs standalone (`--idle-s`, `--post`, `--json`) and as a board-janitor
+sub-check via tick(cards=...). Under janitor it posts a transition
+comment to ALERT_CARD only when the verdict flips — never nags.
 
 Pool membership mirrors dispatch_repos.STAGED_LANE_HOSTS +
-OPENCODE_STAGED_LANE_HOSTS env override. Runs from any host with
-board-api + ssh reachability to the pool (designed for idc03).
+OPENCODE_STAGED_LANE_HOSTS env override. Designed for idc03 (board-api
++ ssh reachability to the pool).
 """
 from __future__ import annotations
 
@@ -28,7 +28,9 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -38,6 +40,13 @@ BOARD_API = os.environ.get(
 # mirror of dispatch_repos.STAGED_LANE_HOSTS — keep in sync
 STAGED_LANE_HOSTS = frozenset({"idc02", "con01", "mn01", "tony-omen"})
 STAGE_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5"]
+IDLE_S = float(os.environ.get("LANE_IDLE_S", 4 * 3600))
+ALERT_CARD = os.environ.get(
+    "LANE_IDLE_ALERT_CARD",
+    "opencode-lane-idle-while-queue-eligible-alert")
+STATE_FILE = Path(os.environ.get(
+    "LANE_IDLE_STATE",
+    Path.home() / ".local/state/lane-idle-check.json"))
 
 # one ssh round-trip per host: stage + newest metric/heartbeat ages
 HOST_PROBE = r'''
@@ -133,10 +142,13 @@ def lane_activity_age_s(host: dict) -> float | None:
     return min(ages) if ages else None
 
 
-def evaluate(idle_s: float) -> dict:
-    cards = (api_get("/cards") or {}).get("cards") or []
+def evaluate(cards: list[dict] | None = None,
+             idle_s: float = IDLE_S) -> dict:
+    if cards is None:
+        cards = (api_get("/cards") or {}).get("cards") or []
     waiting = eligible_waiting(cards)
-    hosts = [probe_host(h) for h in pool_hosts()]
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        hosts = list(ex.map(probe_host, pool_hosts()))
     capable = [h for h in hosts
                if h.get("reachable") and not h.get("killed")
                and STAGE_ORDER.index(h.get("stage", "S0")) >= 1]
@@ -153,22 +165,43 @@ def evaluate(idle_s: float) -> dict:
             "capable_hosts": [h["host"] for h in capable]}
 
 
-def main() -> int:
+def _verdict_line(v: dict) -> str:
+    return ("lane-idle-check: "
+            + ("ALERT — " if v["idle_alert"] else "clear — ")
+            + f"eligible_waiting={len(v['eligible_waiting'])} "
+            + f"newest_activity={v['newest_lane_activity_age_s']}s "
+            + f"capable={v['capable_hosts']}")
+
+
+def _load_state() -> dict:
+    try:
+        return json.loads(STATE_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def _save_state(v: dict) -> None:
+    try:
+        STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        STATE_FILE.write_text(json.dumps(
+            {"last_alert": v["idle_alert"], "at": v["at"],
+             "newest_activity_age_s": v["newest_lane_activity_age_s"],
+             "eligible_waiting": len(v["eligible_waiting"])}))
+    except OSError:
+        pass
+
+
+def cli() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--idle-s", type=float, default=4 * 3600)
+    ap.add_argument("--idle-s", type=float, default=IDLE_S)
     ap.add_argument("--post", metavar="CARD_ID",
                     help="comment the verdict on this card")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
-    v = evaluate(args.idle_s)
+    v = evaluate(idle_s=args.idle_s)
     if args.post:
-        api_post("/comment", {
-            "id": args.post, "from": "chaba",
-            "text": ("lane-idle-check: " +
-                     ("ALERT — " if v["idle_alert"] else "ok — ")
-                     + f"eligible_waiting={len(v['eligible_waiting'])} "
-                     f"newest_activity={v['newest_lane_activity_age_s']}s "
-                     f"capable={v['capable_hosts']}")})
+        api_post("/comment", {"id": args.post, "from": "chaba",
+                              "text": _verdict_line(v)})
     print(json.dumps(v, indent=1) if args.json else
           f"idle_alert={v['idle_alert']} "
           f"waiting={len(v['eligible_waiting'])} "
@@ -176,5 +209,26 @@ def main() -> int:
     return 2 if v["idle_alert"] else 0
 
 
+def main(cards: list[dict] | None = None) -> int:
+    """board-janitor sub-check entry — returns process rc.
+
+    Posts a transition comment to ALERT_CARD only when the verdict
+    flips (alert <-> clear); steady-state runs stay silent."""
+    # always evaluate against live board-api state — repo card files
+    # lag the board by the kanban-commit cadence and 'queued' is the
+    # live column that matters
+    v = evaluate()
+    prev = _load_state().get("last_alert")
+    if v["idle_alert"] != prev:
+        try:
+            api_post("/comment", {"id": ALERT_CARD, "from": "chaba",
+                                  "text": _verdict_line(v)})
+        except Exception as e:
+            print(f"lane-idle-check: alert post failed: {e}",
+                  file=sys.stderr)
+    _save_state(v)
+    return 2 if v["idle_alert"] else 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

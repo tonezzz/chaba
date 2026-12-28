@@ -12,6 +12,8 @@ Sweeps run in this order:
   4. backlog-audit
   5. review-digest
   6. kanban-stats
+  7. lane-idle-check (AUD-3565 — posts transition comments to
+     LANE_IDLE_ALERT_CARD only when the idle verdict flips)
 
 merge-sweep was removed 2026-12-25: it has a dedicated merge-sweep.service
 (TimeoutStartSec=1200, ~9min real runtime) — the 180s janitor sub-check
@@ -40,6 +42,7 @@ SWEEPS = [
     ("backlog-audit", "scripts/ops/backlog-audit.py"),
     ("review-digest", "scripts/board/review-digest.py"),
     ("kanban-stats", "scripts/board/kanban-stats.py"),
+    ("lane-idle-check", "scripts/ops/lane-idle-check.py"),
 ]
 
 
