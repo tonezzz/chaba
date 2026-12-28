@@ -1,0 +1,55 @@
+id: git-safe-pull-stale-index-lock-reaper
+title: 'git-safe-pull: reap stale .git/index.lock so syncs cannot wedge for days'
+column: backlog
+updated: 2026-12-28 16:57
+brief: chaba-served-mirror-sync failed every hour for 3 days (consec=56) because a zero-byte .git/index.lock left
+  by a crashed git process on 2026-12-25 19:22 made every git pull --rebase --autostash die at Cannot autostash.
+  The mirror fell 12,782 commits behind before manual removal fixed it. Nothing detected or reaped the stale lock.
+priority: high
+tags:
+- git
+- sync
+- recurrence-preventer
+- tony-dell
+spec: 'Add a stale index.lock reaper to scripts/git-safe-pull.sh, alongside _gc_hygiene: before the pull phase,
+  if $GITDIR/index.lock exists and is older than SAFE_PULL_INDEX_LOCK_MIN_AGE_S (default 3600 — git never legitimately
+  holds index.lock anywhere near that long; it is an O_EXCL create held only for index writes), rename it to index.lock.reaped-$TS
+  (preserve, never delete — same pattern as gc.log reaping) and log loudly to stderr/journal. Worktree-aware via
+  the existing GITDIR_ABS. Do NOT reap index.lock.reaped-* files or locks younger than the threshold. Verify: plant
+  a fake old lock in a scratch worktree, run git-safe-pull.sh, confirm reap + pull proceeds; confirm a fresh lock
+  is left alone.'
+ref: OPS-3549
+comms:
+- at: 2026-12-28 16:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares held, threshold)'
+- at: 2026-12-28 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''incremental-mirror-pattern-for-growing-jobs'' (backlog/idle shares
+    because, mirror, pattern, wedge)'
+- at: 2026-12-28 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares nothing,
+    old, rename, write)'
+- at: 2026-12-28 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, commit, git)'
+- at: 2026-12-28 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-timeout-vs-shim-budget-gap'' (backlog/idle shares because,
+    wedge, write)'
+- at: 2026-12-28 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares behind, left,
+    nothing)'
+- at: 2026-12-28 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares hygiene,
+    scratch)'
+- at: 2026-12-28 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares exist, held)'
