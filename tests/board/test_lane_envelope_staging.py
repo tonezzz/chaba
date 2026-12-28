@@ -467,6 +467,39 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
                          "litellm/gemini-3.5-flash")
         self.assertEqual(plan["envelope"]["provider"], "litellm")
 
+    def test_mcp_allowlist_is_profile_allowed_narrowed_to_stage(self):
+        """OPS-3530 ph.3: env.mcp_allowlist = prof.mcp.allowed filtered
+        to lane_gate-permitted tools for the declared stage — the
+        Phase-2 hardcoded [] is gone. Every staged profile's ceiling
+        sits inside LANE_MCP_TOOLS, so the filter is currently a
+        pass-through; it exists so a profile can never stage a tool
+        the stage forbids."""
+        import sys as _sys
+        _sys.path.insert(0, str(REPO / "scripts" / "devnest"))
+        try:
+            import lane_gate
+        finally:
+            _sys.path.remove(str(REPO / "scripts" / "devnest"))
+        card = _card(action={"type": "dispatch", "lane": "free_lane"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        env = plan["envelope"]
+        prof = self.dr._lane_profile_yaml(REPO, env["profile"])
+        want = [str(t) for t in
+                ((prof.get("mcp") or {}).get("allowed") or [])]
+        self.assertEqual(env["mcp_allowlist"], want)
+        self.assertTrue(want)   # ops-readonly's ceiling is non-empty
+        permitted = set(lane_gate.STAGES[env["stage"]]["mcp_tools"])
+        self.assertTrue(set(env["mcp_allowlist"]) <= permitted)
+        # the queue-staged signature still recognizes the envelope —
+        # lane_stall_check's devin fallback depends on it
+        card["action"].update(plan["action"])
+        self.assertTrue(self.dr.lane_envelope_queue_staged(card))
+        # a hand-narrowed author allowlist does NOT inherit the
+        # classifier signature
+        env["mcp_allowlist"] = env["mcp_allowlist"][:1]
+        self.assertFalse(self.dr.lane_envelope_queue_staged(card))
+
     def test_doc_draft_profile_stages_via_agent_profile(self):
         """OPS-3530: doc-draft joined the staged set — a card pinning
         action.agent_profile=doc-draft on free_lane gets an envelope

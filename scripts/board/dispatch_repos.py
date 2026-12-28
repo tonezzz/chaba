@@ -902,20 +902,41 @@ def staged_lane_primary() -> str:
 # stage, so staged cards survive lane demotions instead of pinning to
 # whatever stage happened to be current at queue time.
 STAGED_STAGE_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5"]
+# lane_gate.LANE_MCP_TOOLS mirror (scripts/devnest/lane_gate.py) —
+# the read-only + gs-eval ceiling every stage S1+ permits; S0's
+# mcp_tools is [] (fixture shadow only). The staged envelope's
+# mcp_allowlist is the profile's mcp.allowed narrowed to this set for
+# the declared stage — admit() denied_tool-checks the same list.
+STAGED_LANE_MCP_TOOLS = [
+    "mcp_debug", "mcp_health", "mcp_get_file", "mcp_read_ssot",
+    "mcp_search_ssot", "mcp_ssot_query", "mcp_ssot_get", "mcp_mddb_doc",
+    "mcp_files_list", "mcp_files_stat", "mcp_files_search",
+    "mcp_files_tree",
+    "inspect_image_set", "match_views", "propose_foreground_masks",
+    "score_capture_manifest", "compare_gs_runs",
+]
+
+
+def _staged_stage_mcp_tools(stage: str) -> list:
+    """lane_gate.STAGES[stage].mcp_tools mirror — S0 admits no MCP."""
+    return [] if str(stage) == "S0" else list(STAGED_LANE_MCP_TOOLS)
+
+
 # task classes the standard (non-remote-read) staged window admits —
 # mirror of prepare_profile_dispatch's `classes` for non-remote-read.
 STAGED_LANE_CLASSES = ("read_only", "report")
 # Profiles prepare_profile_dispatch admits under the staged pool
 # window — mirror of runner-agent.S3_STAGED_PROFILES. doc-draft joined
 # 2026-12-28 (OPS-3530): read-only tools, empty mcp allowlist, artifact
-# dirs cover the staged out/ root, cheap tier — it fits the current
-# envelope contract with no MCP-allowlist plumbing. Anything else
-# (ops-remote-read needs a declared subject_host + mcp_debug
-# allowlist the queue can't derive; info-find/mddb-sequence/
-# gs-capture-eval need non-empty mcp_allowlist the queue staging
-# hardcodes to []; supervised/pilot profiles aren't
-# unattended-staged) keeps the claim hold until its own card
-# approves it.
+# dirs cover the staged out/ root, cheap tier. The MCP-allowlist
+# plumbing landed the same day (env.mcp_allowlist = prof.mcp.allowed
+# narrowed to the stage's permitted tools), but gs-capture-eval /
+# info-find / mddb-sequence stay OUT of this set until their own
+# per-profile approval cards land — queue staging would now derive a
+# valid non-empty allowlist for them, yet prepare_profile_dispatch's
+# admitted-set check still holds them. ops-remote-read keeps its own
+# bounds (declared subject_host + mcp_debug allowlist); supervised /
+# pilot profiles aren't unattended-staged.
 STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
                         "paid-frontier-report", "doc-draft"}
 # lane_gate.STAGE_ALLOWED_ROOTS[S3] mirror — allowed_paths entries must
@@ -1201,6 +1222,15 @@ def _lane_envelope_plan(card: dict, lane: str,
         on_fail = str(allowed[0]) if allowed else ""
     if not on_fail:
         return None, "escalation-missing"
+    # mcp_allowlist (OPS-3530 ph.3): the profile's own mcp.allowed
+    # ceiling narrowed to the tools the envelope's declared stage
+    # permits — replaces the Phase-2 hardcoded []. prepare_profile_
+    # dispatch's mcp_ok + check_envelope re-verify the profile bound;
+    # lane_gate.admit() denied_tool-checks the stage bound at claim.
+    stage_mcp = set(_staged_stage_mcp_tools(env_stage))
+    raw_mcp = (prof.get("mcp") or {}).get("allowed")
+    mcp_allow = ([str(t) for t in raw_mcp if str(t) in stage_mcp]
+                 if isinstance(raw_mcp, list) else [])
     try:
         max_retries = max(0, min(1, int(esc_prof.get("max_retries")
                                     if esc_prof.get("max_retries") is not None
@@ -1220,7 +1250,7 @@ def _lane_envelope_plan(card: dict, lane: str,
         "model": model,
         "provider": model_provider(model),
         "unattended": True,
-        "mcp_allowlist": [],
+        "mcp_allowlist": mcp_allow,
         "allowed_paths": [d for d in art_dirs
                           if _path_under_roots(d, STAGED_LANE_ROOTS)],
         "artifact": {"path": art, "schema": art_schema},
@@ -1325,7 +1355,9 @@ def lane_envelope_queue_staged(card: dict) -> bool:
         pool cards open to every pool host; a pool member named here
         is an explicit narrowing pin — e.g. the subject_host case);
       - envelope.executor == 'opencode', envelope.target_host canon
-        inside the pool, unattended is True, mcp_allowlist == [];
+        inside the pool, unattended is True, mcp_allowlist equal to
+        the queue-staged derivation (prof.mcp.allowed narrowed to the
+        declared stage's permitted tools — [] for mcp-less profiles);
       - envelope.profile inside STAGED_LANE_PROFILES.
 
     An author envelope deviates on at least one of these; the stall
@@ -1347,8 +1379,29 @@ def lane_envelope_queue_staged(card: dict) -> bool:
         return False
     if env.get("unattended") is not True:
         return False
-    if env.get("mcp_allowlist") != []:
+    allow = env.get("mcp_allowlist")
+    if not isinstance(allow, list):
         return False
+    # Recompute the queue-staged derivation — prof.mcp.allowed
+    # narrowed to the declared stage's permitted tools — so a
+    # hand-narrowed author allowlist can't inherit the classifier
+    # signature. When the profile yaml can't be read (stripped runner
+    # trees) fall back to the lane ceiling: every entry must still be
+    # a lane_gate-permitted tool.
+    prof = _lane_profile_yaml(
+        Path(__file__).resolve().parents[2],
+        str(env.get("profile") or ""))
+    if prof is None:
+        if any(str(t) not in STAGED_LANE_MCP_TOOLS for t in allow):
+            return False
+    else:
+        stage_tools = set(_staged_stage_mcp_tools(
+            str(env.get("stage") or "")))
+        raw = (prof.get("mcp") or {}).get("allowed")
+        want = ([str(t) for t in raw if str(t) in stage_tools]
+                if isinstance(raw, list) else [])
+        if [str(t) for t in allow] != want:
+            return False
     return str(env.get("profile") or "") in STAGED_LANE_PROFILES
 
 
