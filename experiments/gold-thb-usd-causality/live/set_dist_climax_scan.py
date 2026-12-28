@@ -186,6 +186,11 @@ def save_state(path, state):
         .isoformat()
     state["events"] = [e for e in state.get("events", [])
                        if e.get("date", "") >= cutoff]
+    # dedupe by (symbol,date) — pre-fix runs appended duplicates
+    dedup = {}
+    for e in state["events"]:
+        dedup[(e.get("symbol"), e.get("date"))] = e
+    state["events"] = list(dedup.values())
     state["runs"] = state.get("runs", [])[-30:]
     p.write_text(json.dumps(state, indent=1))
 
@@ -261,9 +266,9 @@ def main():
     rm.write_text(render_md(report))
     print(f"report -> {rj}", file=sys.stderr)
 
-    # persist events + run record
-    for e in events:
-        state["events"].append(e)
+    # persist NEW events only — same (symbol,date) re-fires on weekends/
+    # stale-bar days must not double-count the regime gate
+    state["events"].extend(new_events)
     state["runs"].append({"date": today, "n_events": len(events),
                           "n_new": len(new_events), "regime_ok": ok})
     save_state(state_path, state)
