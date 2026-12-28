@@ -2111,3 +2111,101 @@ reaudit_delta_2026-12-28-19xx:
     no_action, 0 unresolved, deploy-registry drift clean, kk-mac
     audited for the first time. Report-only: no manifest or host
     mutations.
+
+reaudit_delta_2026-12-29-01xx:
+  context: >-
+    Twenty-second dispatch on the card — claimed on tony-omen at 01:22,
+    ~5h after the 19xx wave merged verified. Card re-spawned from the
+    report page; spec fp=9f6b961eaaa2eec7 is still con01's stable
+    single-host fingerprint — REPRODUCED EXACTLY this wave by local
+    recompute over con01's current 10-name finding set (byte-identical
+    to baseline and to con01's 16:09 self JSON). This pass covers the
+    12-28 ~20xx -> 12-29 ~01xx gap. kk-mac is UNREACHABLE this wave
+    (ssh connect timeout — flaky member device; it was covered for the
+    first time last wave), so coverage is 7 verbatim-audited hosts +
+    chaba-phone hop check. chaba-phone ~/.local/bin verified EMPTY (0
+    entries) via the dell->honor-phone :8022 hop — unchanged.
+  method: >-
+    Fresh --audit-context catalog generated from this worktree (12
+    tools / 67 deploys / 5 external). Name-coverage BYTE-IDENTICAL to
+    the 19xx catalog (tools dests, deploys dest+hosts, external bins
+    all diff-empty); only two pin sha256s rotated — runner-agent
+    39a7d4bbb11a->dead76c43939 (commit 865fea0887f 20:09) and
+    devin-dispatch 7f39ebe64340->00eb0595f2c0 (commit 3c45ad92e95
+    22:43) — zero deploy want_sha256 changes. Verbatim audit-block
+    re-runs ~01:2x-01:4x on all 7 reachable hosts (playbook python
+    block re-verified unchanged vs the extracted audit_block.py).
+    CROSS-CHECK: tony-dell's 22:11 fleet JSON name-sets IDENTICAL to
+    verbatim re-runs on all 5 hosts it covers (idc02/idc03/mn01/
+    tony-macbook/tony-omen); con01's 16:09 self JSON reproduces the
+    spec fingerprint exactly. CRD pair sha256 re-verified on all 4 CRD
+    hosts.
+  totals: >-
+    ZERO DELTA. Report-class findings byte-identical to the 19xx
+    baseline on every covered host: tony-omen 85, tony-dell 68, idc02
+    36, tony-macbook 17, idc03 16, con01 10, mn01 8 — 240 host-findings
+    / 160 unique names across 7 audited surfaces + chaba-phone (0).
+    (173/254 last wave included kk-mac's first-coverage 14 findings /
+    ~13 unique names — absent this wave, not resolved.) Token
+    histogram: 232 UNCATALOGED + 8 MISSING-INFO; 0 DRIFT-INFO, 0
+    UNJUDGED, 0 MISSING-DEST, 0 actionable DRIFT fleet-wide — the
+    19xx wave's 3 actionable DRIFTs fully converged (runner-agent@
+    tony-macbook now OK on the new pin; kk-mac unverifiable while
+    unreachable). Deploy-registry drift remains CLEAN.
+  delta:
+    - 'NO NEW NAMES — every report-class finding on all 7 reachable
+      hosts is byte-identical to reaudit_delta_2026-12-28-19xx; all
+      carry standing verdicts (classification queue stays COMPLETE,
+      0 unclassified).'
+    - 'Pin convergence confirmed: runner-agent dead76c43939 +
+      devin-dispatch 00eb0595f2c0 installed==pin on ALL 7 reachable
+      hosts within ~3h of the 20:09/22:43 commits — self-update/
+      repo-sync worked as designed; no runner-tool-drift-fleet card
+      needed.'
+    - 'kk-mac coverage LOST this wave: ssh connect timeout (member
+      device flaky — reachable 19:51 yesterday, down again 01:2x).
+      Its 14 report-class findings + 2 DRIFT-watch items are
+      unverifiable until it comes back; last wave''s verdicts stand.
+      Worth noting kk-mac flaps in/out of reachability across waves.'
+    - 'caddy-inode-watch@idc02 still broken-from-birth: 203/EXEC on
+      the 5-min timer as of 01:24 today (~2.2 days, zero successes);
+      /usr/local/bin/caddy-inode-watch still absent, ~/.local/bin
+      copy still present. OPS-3465 owns the repair — unchanged.'
+    - 'CRD pair sha UNCHANGED fleet-wide: crd-apply-wallpaper.sh
+      c855db6c736b + crd-host-overlay.py 0ce4e4220333 installed==repo
+      on all 4 CRD hosts (omen/dell/macbook/mn01) — declare_leaf
+      verdicts hold; deploys entries still pending the OPS-3185 apply
+      pass (manifest still at 67 deploys).'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged.'
+    - 'emergency-watchdog.py MISSING-INFO on all 7 POSIX hosts —
+      by-design digest-only absence, no_action verdict holds.'
+    - 'chaba-phone ~/.local/bin verified EMPTY (0 entries) via the
+      dell->honor-phone :8022 hop — reachable this wave, unchanged.'
+  infra_note: >-
+    Self-JSON landscape: tony-dell's converge timer wrote a fresh
+    5-host fleet JSON at 22:11 (idc02/idc03/mn01/tony-macbook/
+    tony-omen — tony-dell and con01 audit via their own paths; con01
+    self-wrote 16:09). idc02/tony-macbook self JSONs are stale
+    (12-25) but their verbatim re-runs match fleet coverage. idc03/
+    mn01/tony-omen never self-write (ansible-less) — verbatim runs
+    remain the only current source there. The card comms fingerprint
+    is per-host-subset by design: spec fp=9f6b961eaaa2eec7 ==
+    con01-only findings (verified by recompute), while the 7-host
+    verbatim fleet fp is c19d451ff79b86d9 — host-subset effect, not
+    new findings.
+  coverage: >-
+    0 unclassified report-class findings across all 8 audited
+    surfaces this wave (7 verbatim hosts + chaba-phone) — every
+    current UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries
+    a verdict in this document. kk-mac is the only coverage gap
+    (unreachable, verdicts from 19xx stand). Apply phase (OPS-3185)
+    remains unblocked with the byte-verified declare_leaf backlog
+    unchanged (crd-apply-wallpaper.sh, crd-host-overlay.py,
+    ollama-l7-proxy.py).
+  verdict: >-
+    Classification queue remains COMPLETE — ZERO delta vs the 19xx
+    wave on all reachable hosts, 0 new names to classify, deploy-
+    registry drift clean, all pin rotations converged fleet-wide
+    within ~3h. kk-mac unreachable this wave (coverage gap, not a
+    finding). Report-only: no manifest or host mutations.
