@@ -170,6 +170,49 @@ class DispatchGuardTest(unittest.TestCase):
             capture_output=True, text=True, env=dict(self.env), timeout=30)
         self.assertEqual(result.returncode, 0)
 
+    # -- PostToolUse audit -------------------------------------------------
+
+    def run_raw(self, obj: dict):
+        return subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=json.dumps(obj),
+            capture_output=True, text=True, env=dict(self.env), timeout=30)
+
+    def test_posttooluse_audits_and_never_blocks(self):
+        # Even a would-be-denied command only gets an observe line — the
+        # tool already ran; PreToolUse had its chance to block.
+        result = self.run_raw({
+            "hook_event_name": "PostToolUse", "tool_name": "exec",
+            "tool_input": {"command": "git push origin x"},
+            "tool_response": {"success": False, "output": "",
+                              "error": "rejected"},
+            "tool_use_id": "t1"})
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("decision=observe", self.log_lines()[-1])
+        self.assertIn("rule=posttooluse", self.log_lines()[-1])
+        self.assertIn("tool=exec", self.log_lines()[-1])
+
+    def test_posttooluse_payload_shape_without_event_name(self):
+        # tool_response is the authoritative PostToolUse signal — a
+        # version that omits hook_event_name must not fall into the
+        # PreToolUse deny path.
+        result = self.run_raw({
+            "tool_name": "write",
+            "tool_input": {"file_path": "/tmp/x.txt"},
+            "tool_response": {"success": True, "output": "", "error": None}})
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("rule=posttooluse", self.log_lines()[-1])
+
+    def test_posttooluse_write_tool_logged(self):
+        result = self.run_raw({
+            "hook_event_name": "PostToolUse", "tool_name": "edit",
+            "tool_input": {"file_path": "/wt/foo.py"},
+            "tool_response": {"success": True, "output": "", "error": None}})
+        self.assertEqual(result.returncode, 0)
+        line = self.log_lines()[-1]
+        self.assertIn("tool=edit", line)
+        self.assertIn("/wt/foo.py", line)
+
 
 class DispatchGuardInstallTest(unittest.TestCase):
     def setUp(self):
@@ -207,6 +250,15 @@ class DispatchGuardInstallTest(unittest.TestCase):
         self.assertEqual(data["UserPromptSubmit"], [])
         self.assertEqual(len(data["PreToolUse"]), 2)
         self.assertEqual(data["PreToolUse"][0], existing["PreToolUse"][0])
+
+    def test_install_wires_posttooluse_audit(self):
+        self.assertEqual(self.install().returncode, 0)
+        data = json.loads(self.hooks.read_text())
+        post = data["PostToolUse"]
+        self.assertEqual(len(post), 1)
+        self.assertEqual(post[0]["matcher"],
+                         "^(exec|write_to_process|write|edit|notebook_edit)$")
+        self.assertIn(str(HOOK), post[0]["hooks"][0]["command"])
 
     def test_install_is_idempotent(self):
         self.assertEqual(self.install().returncode, 0)
