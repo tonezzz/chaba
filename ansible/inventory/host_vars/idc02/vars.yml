@@ -2,6 +2,20 @@
 docker_enabled: true
 runner_cap: 3
 runner_max_load_pc: 1.5
+# runner-agent lane drop-ins (playbooks/runner-lane.yml). idc02's
+# OPENCODE_LANES/OPENCODE_BIN live in hand-managed jev-lane.conf +
+# opencode-v2.conf (ADA-1174) — NOT redeclared here. This dict replaces
+# the group_vars/all runner_lane_dropins, so ansible-gate.conf must be
+# mirrored (OPS-3150).
+runner_lane_dropins:
+  ansible-gate.conf:
+  - KANBAN_ANSIBLE_GATE=strict
+  # OPS-3530 staged-lane pool pin (2026-12-28): explicit env mirror of
+  # dispatch_repos.STAGED_LANE_HOSTS — idc02/con01/mn01/tony-omen all
+  # serve lane_envelope claims at S3. Env-only rollback: shrink the
+  # list and re-run runner-lane.yml.
+  staged-lane-pool.conf:
+  - OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen
 # Netdata streaming: send every chart to the tony-omen parent (fleet
 # default — only idc03 filters, see its host_vars). Managed by
 # playbooks/netdata-streaming.yml.
