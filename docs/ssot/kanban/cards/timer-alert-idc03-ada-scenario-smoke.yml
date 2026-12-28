@@ -1,6 +1,6 @@
 id: timer-alert-idc03-ada-scenario-smoke
 title: Timer ada-scenario-smoke on idc03 failing
-column: backlog
+column: doing
 updated: 2026-12-28 19:44
 priority: high
 tags:
@@ -54,6 +54,9 @@ comms:
 - at: 2026-12-28 19:44
   from: chaba
   text: 'kk-mac retry backoff: fail 1/3 — next claim not before 12-28 20:14'
+- at: 2026-12-28 19:44
+  from: idc02
+  text: claimed
 spec: 'Investigate the failure of the user systemd timer and service `ada-scenario-smoke.service` on host `idc03`
   where the last run at 12-16 07:00 resulted in an exit-code failure. Host: idc03. Repo: chaba. Constraints: Inspect
   the journal using `journalctl --user -u ada-scenario-smoke.service` on idc03 and cross-reference CMS `timer-timeline-idc03`.
@@ -63,7 +66,7 @@ spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798461842
   lane: free_lane
   lane_source: timer-alert
@@ -112,8 +115,9 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'start failed: opencode executor: list indices must be integers or slices, not str'
   last_failure: 'start failed: opencode executor: list indices must be integers or slices, not str'
+  runner: idc02
 claim:
   since: 2026-12-28 19:44
