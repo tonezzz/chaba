@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-28 07:20
+updated: 2026-12-28 08:50
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -594,5 +594,10 @@ comms:
   text: '[backup-freshness-watch] NEW finding: restic-tony-macbook-sdb (restic@macbook) — stale — last_ok 50.0h
     ago > 50h limit — heartbeat-age=50.04h snapshot-age=0.03h'
   req: bfw-restic-tony-macbook-sdb-new-e3
+- at: 2026-12-28 08:50
+  from: chaba
+  text: '[backup-freshness-watch] RECOVERED: restic-tony-macbook-sdb — was failing (stale — last_ok 50.0h ago >
+    50h limit), now green.'
+  req: bfw-restic-tony-macbook-sdb-rec-e4
 action:
   status: done
