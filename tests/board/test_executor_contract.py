@@ -717,6 +717,20 @@ class StagedProfileDispatchTest(unittest.TestCase):
         (self.rd / "run.json").write_text(json.dumps(self.run))
         self.assertFalse(self.finish()[0])
 
+    def test_staged_closeout_ignores_post_dispatch_spec_edit(self):
+        # KNB-3564: "task" re-derives from the live card spec — a
+        # post-dispatch spec edit is content, not contract drift.
+        self.closeout_fixture()
+        self.card["spec"] = "spec edited after dispatch"
+        ok, notes = self.finish()
+        self.assertTrue(ok, notes)
+
+    def test_staged_closeout_still_rejects_envelope_drift(self):
+        # but a mutated lane_envelope field IS contract drift
+        self.closeout_fixture()
+        self.card["action"]["lane_envelope"]["stage"] = "S2"
+        self.assertFalse(self.finish()[0])
+
     def test_staged_closeout_never_passes_on_exit_zero_alone(self):
         self.closeout_fixture()
         self.run["admit"]["admit"] = False

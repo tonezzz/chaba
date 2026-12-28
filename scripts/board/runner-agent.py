@@ -1794,9 +1794,18 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
     try:
         env = meta["lane_envelope"]
         prof = ocp.load_profile(env["profile"])
-        if prepare_profile_dispatch(card, env["id"], prof, env["model"],
-                                    ocp, closeout=True) != env:
-            raise ValueError("card contract changed after admission")
+        returned = prepare_profile_dispatch(card, env["id"], prof,
+                                            env["model"], ocp,
+                                            closeout=True)
+        # KNB-3564: compare the contract fields, not the whole dict —
+        # "task" is re-derived from the LIVE card spec/title, so a
+        # post-dispatch spec edit must not fail closeout. Every other
+        # field is executor-contract evidence and stays strict.
+        drift = {k for k in set(returned) | set(env)
+                 if k != "task" and returned.get(k) != env.get(k)}
+        if drift:
+            raise ValueError("card contract changed after admission: "
+                             + ",".join(sorted(drift)))
         if int((taskdir / "exit_code").read_text()) != 0:
             raise ValueError("profile controller did not exit successfully")
         result = json.loads((taskdir / "profile-result.json").read_text())
