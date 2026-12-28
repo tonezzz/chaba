@@ -209,7 +209,11 @@ class SweepPlanTest(unittest.TestCase):
         spec.loader.exec_module(mod)
         return mod
 
-    def test_cap_takes_oldest_unverified_done_only(self):
+    def test_cap_takes_oldest_verified_done_only(self):
+        # Verified-only cap pass (Tony 2026-12-25, 80dc7dba14d): unverified
+        # done cards are never cap-archived — over-cap boards stay over
+        # cap. A verified card too fresh for the verified pass but older
+        # than cap_days is the only cap-eligible shape.
         with tempfile.TemporaryDirectory() as td:
             def put(cid, **kw):
                 c = _card(**kw)
@@ -217,19 +221,20 @@ class SweepPlanTest(unittest.TestCase):
                 Path(td, f"{cid}.yml").write_text(yaml.safe_dump(c))
             old = lambda d: (dt.datetime.now() - dt.timedelta(days=d)
                              ).strftime("%Y-%m-%d %H:%M")
-            put("v1", verified=True)
+            put("v-cap", verified=True, updated=old(40))
+            put("v-mid", verified=True, updated=old(2))
             put("u-old", verified=False, updated=old(40))
             put("u-mid", verified=False, updated=old(20))
-            put("u-fresh", verified=False, updated=old(1))
             put("live", column="backlog", verified=False)
             mod = self._sweep(td)
             try:
-                total, verified, capped = mod.plan(7.0, 2)
+                total, verified, capped = mod.plan(
+                    7.0, 2, cap_days=1.0, auto_days=7.0)
             finally:
                 os.environ.pop("KANBAN_CARD_DIR", None)
             self.assertEqual(total, 5)
-            self.assertEqual([c["id"] for c in verified], ["v1"])
-            self.assertEqual([c["id"] for c in capped], ["u-old", "u-mid"])
+            self.assertEqual([c["id"] for c in verified], ["v-cap"])
+            self.assertEqual([c["id"] for c in capped], ["v-mid"])
 
     def test_exempt_cards_never_plan_on_either_pass(self):
         with tempfile.TemporaryDirectory() as td:
@@ -246,15 +251,18 @@ class SweepPlanTest(unittest.TestCase):
                 tags=["eval-fixture"])
             put("fx-field", verified=True, updated=old(40),
                 archive_exempt=True)
+            put("v-old", verified=True, updated=old(40))
             put("u-old", verified=False, updated=old(20))
             mod = self._sweep(td)
             try:
                 total, verified, capped = mod.plan(7.0, 0)
             finally:
                 os.environ.pop("KANBAN_CARD_DIR", None)
-            self.assertEqual(total, 3)
-            self.assertEqual(verified, [])
-            self.assertEqual([c["id"] for c in capped], ["u-old"])
+            self.assertEqual(total, 4)
+            self.assertEqual([c["id"] for c in verified], ["v-old"])
+            # verified-only cap pass: u-old is unverified (never
+            # cap-archived) and the exempt verified card stays out too
+            self.assertEqual(capped, [])
 
     def test_request_carries_days_to_the_write_door(self):
         with tempfile.TemporaryDirectory() as td:
@@ -327,9 +335,11 @@ class SweepPlanTest(unittest.TestCase):
                              ["timer-alert-old", "job-auto-old"])
             self.assertTrue(all(c["min_days"] == 2.0 and not c["cap"]
                                 for c in verified))
-            # over = 8 - 2 - 4 = 2 -> picks oldest remaining >= 1.0d (norm-v-2d, norm-u-2d)
+            # over = 8 - 2 - 4 = 2 -> verified-only cap picks oldest
+            # remaining verified >= 1.0d (norm-v-2d, cms-auto-fresh);
+            # norm-u-2d is unverified and can never be cap-archived
             self.assertEqual([c["id"] for c in capped],
-                             ["norm-v-2d", "norm-u-2d"])
+                             ["norm-v-2d", "cms-auto-fresh"])
             self.assertTrue(all(c["min_days"] == 1.0 and c["cap"]
                                 for c in capped))
 
