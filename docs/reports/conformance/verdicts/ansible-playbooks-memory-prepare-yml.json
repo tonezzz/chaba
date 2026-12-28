@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/memory-prepare.yml",
+  "purpose": "Prepare half of the memory-recall benchmark: on session_capture hosts (tony-dell, tony-omen, idc03) ensure chaba-render-memory.timer is enabled+active and force one fresh render-memory.py run, then assert artifacts/report are clean.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Good preflight chain: asserts chaba_repo_path defined, resolves ~ against remote HOME, stats scripts/chaba/render-memory.py before mutating.",
+    "Post-run verification is real: asserts context.md/report.yml/memory-report.json exist and memory-report.json has zero errors and zero over_hard profiles.",
+    "session_capture group exists in ansible/inventory/hosts.yml with exactly tony-dell/tony-omen/idc03; chaba_repo_path + chaba_render_timer_enabled group_vars present in ansible/inventory/group_vars/session_capture.yml.",
+    "Aligns with declared state: chaba-render-memory is a declared job in ssot.jobs.yml (three host entries, --if-stale exec) and render profiles/budgets live in docs/ssot/chaba/ssot.chaba.memory.yml — the playbook converges hosts toward declared SSOT state rather than inventing config.",
+    "ansible-playbook --syntax-check --check clean (2026-12-29)."
+  ],
+  "drift_or_risk": [
+    "Mutates hosts with NO apply/approved gate and no card_id: systemctl --user enable/start chaba-render-memory.timer plus a forced render-memory.py run that writes ~/.local/share/chaba/* on every session_capture host. ssot.ansible-change-procedure.yml states 'Read-only by default; mutations require explicit approval, rollback, producer+consumer verification' and var_contract.gated_apply expects card_id traceability for gated applies. Counter-argument: mutations are idempotent convergence to declared state and the header documents schedule-safe intent — but that exemption is not codified in the SSOT.",
+    "Render run is forced (no --if-stale) on every invocation — safe but generates a recall-ledger inject event per run; on a schedule this could spam the ledger if wired to a timer without care (currently ad-hoc/manual per header).",
+    "Prior verdicts flip-flopped (drift 2026-12-25 -> conformant 12-26/12-27 -> drift recorded 2026-12-28 with card memory-prepare-yml-lacks-gated-apply-con-f802b6 / MEM-3524 in backlog). The divergence is unresolved: either add the gate or codify the prepare_exception in ssot.ansible-change-procedure.yml."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "memory-prepare-yml-lacks-gated-apply-con-f802b6", "note": "Existing open card (MEM-3524, backlog) already covers this exact finding — do not duplicate. Fix options on card: (a) add memory_prepare_apply/memory_prepare_card_id gate mirroring immich-upgrade.yml, or (b) codify an explicit prepare/converge-class exemption in ssot.ansible-change-procedure.yml."}
+  ],
+  "children": [],
+  "evidence": "read playbook end-to-end; verified session_capture group + group_vars + chaba-render-memory job entries + ssot.chaba.memory.yml exist; ansible-playbook --syntax-check --check OK; compared mutation tasks vs var_contract.gated_apply / 'read-only by default' gate; cross-checked prior sweep verdicts and open card MEM-3524"
+}

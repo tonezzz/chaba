@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/immich-upgrade.yml",
+  "purpose": "Gated actuator for the con01 Immich stack: probe/check default, gated apply (backup -> quadlet converge -> image pull -> ordered restart -> post-verify).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Probe/check-only default (immich_upgrade_apply=false) with pre_tasks assert requiring immich_upgrade_card_id when apply=true — matches var_contract.gated_apply traceability intent.",
+    "Never mutates image tags itself; sources canonical quadlets under stacks/con01/immich-*/ (all 5 files incl. immich.network verified present in repo).",
+    "Real backup before mutation (quadlets, units, containers.txt, pg_dumpall.gz, card_id.txt) and post-verify covers API ping/version, search-metadata contract, DB counts, extensions, mounts, slip-watch timer.",
+    "Secrets handled correctly: immich.env sourced on-host only, post-verify task no_log:true, no secret values printed.",
+    "Target host con01 exists in ansible/inventory/hosts.yml and ssot.host-software.yml capability list (python3, venv, python_ml, ollama_bge_m3, opencode, devin_cli) — consistent. con01 is absent from ssot.host-roles.yml hosts: map, but that file only catalogs the 4 chaba workstation/laptop/mac hosts, not infra servers; not a playbook defect.",
+    "ansible-playbook --syntax-check --check clean (2026-12-29)."
+  ],
+  "drift_or_risk": [
+    "Card-id var is namespaced (immich_upgrade_card_id) rather than the literal card_id/card_ref in var_contract.gated_apply — scripts/ops/ansible-ledger.py only extracts key=='card_id', so ansible-run.sh board_notify will not auto-comment gated applies on the card. Same systemic pattern as kk-mac-gdrive-backup (kk_backup_card_id); playbook-level traceability is enforced, ledger-level is not.",
+    "Heavy use of raw command/shell modules is consistent with repo style for podman/systemctl orchestration; changed_when heuristics on podman pull are reasonable."
+  ],
+  "verdict": "conformant",
+  "followups": [
+    {"kind": "lesson", "ref": "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml", "note": "Consider aligning ledger-visible traceability: either accept *_card_id in ansible-ledger.py or standardize on literal card_id in var_contract — currently 5+ playbooks use namespaced card-id vars invisible to board_notify."}
+  ],
+  "children": [],
+  "evidence": "read playbook end-to-end; verified stacks/con01/immich-*/ quadlets + immich.network exist; con01 in inventory + host-software; ansible-playbook --syntax-check --check OK; compared vs ssot.ansible-change-procedure.yml var_contract/prep_plan_apply_verify and ssot.host-roles/host-software"
+}

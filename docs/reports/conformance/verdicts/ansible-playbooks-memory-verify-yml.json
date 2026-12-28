@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/memory-verify.yml",
+  "purpose": "Read-only verification of Chaba memory context on session_capture hosts: context.md freshness/fresh-run recency, hard-limit size, agent section, clean memory-report.json, active render timer, readable recall ledger; opt-in collect of recall benchmark artifacts to controller.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Fully read-only on hosts: single python3 probe over ssh-style shell + asserts; nothing written on targets — inside the change-procedure 'read-only diagnosis' exclusion.",
+    "Reads the size budget from docs/ssot/chaba/ssot.chaba.memory.yml via lookup at runtime (memory_hard_limit) — SSOT-driven, not hardcoded; verified the file exists and carries render.profiles.devin.limits.",
+    "Nuanced freshness check: uses chaba-render-memory.service ExecMainExitTimestamp rather than context.md mtime, correctly handling render-memory --if-stale semantics — matches the declared job exec in ssot.jobs.yml.",
+    "Collect tag gathers recall benchmark artifacts (ablation/judge/fleet-metrics) to controller-only paths under ~/.local/share/chaba/recall/verify-collect/<host>/ — supports the memory-recall-benchmark card without mutating hosts.",
+    "session_capture group + gather_facts:false (efficient) consistent with inventory; designed to run under ansible-audit-board/timer-sentinel per header.",
+    "ansible-playbook --syntax-check --check clean (2026-12-29)."
+  ],
+  "drift_or_risk": [
+    "Minor: controller-side collect writes files on the ansible controller (localhost) — acceptable, documented, tag-gated; not host mutation.",
+    "Assert on service_result allows '' (never-run) to pass the Result check but the recency assert then requires exit_epoch empty-or-recent — coherent; edge case where service never ran AND exit_epoch empty passes recency but context.md existence assert still gates."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read playbook end-to-end; verified ssot.chaba.memory.yml + session_capture group_vars + ssot.jobs.yml chaba-render-memory entries; all target-side tasks are probes/asserts; ansible-playbook --syntax-check --check OK"
+}
