@@ -3157,6 +3157,49 @@ def _defer_norm(reason: str) -> str:
     return re.sub(r"\d+(?:\.\d+)?", "#", reason)
 
 
+# KNB-3574 starvation dead-letter: deterministic defer kinds counted
+# across runner passes (DEFER_FILE persists between oneshot runs).
+# After STARVE_N consecutive observations of the SAME normalized reason
+# the card gets awaiting_action + a one-time starvation comms marker —
+# claim-time starvation on hand-edited/legacy cards stops being silent
+# (the OPS-3521 executor-without-envelope incident). Transient kinds
+# (cap, ratelimit, stale, gpu, devin-lane, waiting, blocked-by) never
+# escalate — they resolve themselves.
+STARVE_N = int(os.environ.get("RUNNER_STARVE_N", "30"))
+STARVE_KINDS = {k.strip() for k in os.environ.get(
+    "RUNNER_STARVE_KINDS",
+    "executor,unclaimable,ansible-gate,push").split(",") if k.strip()}
+
+
+def _defer_load() -> dict:
+    try:
+        return json.loads(DEFER_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def _defer_save(log: dict) -> None:
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        DEFER_FILE.write_text(json.dumps(log, indent=1))
+    except OSError:
+        pass
+
+
+def defer_clear(cid: str) -> None:
+    """Drop all defer counters for a card — call on successful claim so a
+    recovered-then-requeued card earns a fresh starvation window."""
+    if not cid:
+        return
+    log = _defer_load()
+    keys = [k for k in log if k == cid or k.startswith(f"{cid}:")]
+    if not keys:
+        return
+    for k in keys:
+        log.pop(k, None)
+    _defer_save(log)
+
+
 def note_defer(card: dict, kind: str, reason: str,
                awaiting: bool = False, verb: str = "defers") -> None:
     """Comment a defer/refuse — at most once per GPU_DEFER_SECS per
@@ -3165,30 +3208,39 @@ def note_defer(card: dict, kind: str, reason: str,
     reserved for deterministic gaps a human must fix (a card no
     declared runner can serve), never for per-host refusals. `verb`
     is the comms prefix — 'defers' for refusals, 'notes' for gate
-    explanations where the claim still proceeds."""
+    explanations where the claim still proceeds. Deterministic kinds
+    (STARVE_KINDS) self-escalate to awaiting after STARVE_N consecutive
+    same-reason observations — once per starvation episode."""
     cid = card.get("id") or ""
     key = f"{cid}:{kind}"
-    try:
-        log = json.loads(DEFER_FILE.read_text())
-    except Exception:
-        log = {}
+    log = _defer_load()
     ent = log.get(key) or {}
     now = int(time.time())
     nreason = _defer_norm(reason)
-    if _defer_norm(str(ent.get("reason") or "")) == nreason and \
-            now - int(ent.get("at", 0)) < GPU_DEFER_SECS:
+    same = _defer_norm(str(ent.get("reason") or "")) == nreason \
+        and ent.get("reason") is not None
+    if not same:
+        ent = {"at": 0, "reason": nreason, "n": 0, "starved": 0}
+    n = int(ent.get("n") or 0) + 1
+    starve = (kind in STARVE_KINDS and n >= STARVE_N
+              and not ent.get("starved"))
+    if same and now - int(ent.get("at", 0)) < GPU_DEFER_SECS:
+        ent["n"] = n
+        log[key] = ent
+        _defer_save(log)
         return
     body = {"id": cid, "from": "chaba",
             "text": f"{HOST} {verb}: {reason}"}
-    if awaiting:
+    if starve:
+        body["text"] += (f" [starvation: {n} consecutive defers — "
+                         "needs a human look]")
+    if awaiting or starve:
         body["awaiting_action"] = True
     api("/comment", body)
-    log[key] = {"at": now, "reason": nreason}
-    try:
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        DEFER_FILE.write_text(json.dumps(log, indent=1))
-    except OSError:
-        pass
+    ent.update({"at": now, "reason": nreason, "n": n,
+                "starved": 1 if (ent.get("starved") or starve) else 0})
+    log[key] = ent
+    _defer_save(log)
 
 
 # --- ADA-0024: needs-input / job-ledger helpers -----------------------
@@ -6736,6 +6788,7 @@ def claim_pass(st: dict) -> bool:
             if lane_held:
                 devin_lane_release(cid)
             continue  # lost the race or rejected — next card
+        defer_clear(cid)  # KNB-3574: fresh starvation window if re-queued
         unit, tid, err = start_task(card, typ)
         if err:
             if lane_held:

@@ -102,6 +102,11 @@ Standard workflow for ending a session when the user asks to finish/close.
 8. Push (only if asked — except handoff entries/packets consumed by another session/host, which must be pushed)
    - Push to `origin` for the current branch only when the user explicitly asks for it
      ('push', 'push/etc.', or similar).
+   - Worktree sessions landing on master: rebase onto `origin/master` first
+     (`git fetch origin && git rebase origin/master`), then
+     `scripts/git-safe-push.sh <dir> master` — the explicit dest arg pins
+     HEAD:master and the rebase target, avoiding stale-@{upstream} traps
+     (KNB-3573). Rebase-early at session start is the normal/build-mode rule.
    - Report the remote tracking status.
 
 9. Close

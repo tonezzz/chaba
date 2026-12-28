@@ -517,7 +517,7 @@ ACTION_KEYS = ("type", "repo", "host", "labels", "button", "model",
                "subject_host", "llm_key_alias", "lane_envelope", "nlm_notebook",
                "nlm_source_file", "nlm_source_text", "nlm_source_url",
                "verify_contains", "verify_sections", "verify_regex",
-               "verify_min_terms")
+               "verify_min_terms", "touched_paths")
 
 # --- write gate (card board-api-auth) ------------------------------------
 LOOPBACK_NETS = [ip_network("127.0.0.0/8"), ip_network("::1/128")]
@@ -2041,6 +2041,81 @@ def queue_starve_warn(card: dict) -> str:
     return ""
 
 
+# KNB-3575 auto touched-paths: cheap heuristic extraction over card
+# spec/brief/title at create time -> action.touched_paths (advisory,
+# never gates). Queue-time collision hint compares queued/running
+# cards' touched sets. False positives expected — it's a hint layer,
+# not a parser.
+TOUCHED_PATH_RE = re.compile(
+    r"(?<![\w/.-])((?:scripts|docs|ansible|rust|evals|experiments|"
+    r"stacks|infra|playbooks|deploy|systemd|tests|tools|apps|www|"
+    r"config|bin)/[A-Za-z0-9_./@-]+)")
+TOUCHED_HOST_RE = re.compile(
+    r"\b(idc\d{2}|con\d{2}|mn\d{2}|tony-[a-z0-9-]+|kk-[a-z0-9-]+)\b")
+
+
+def extract_touched_paths(*texts) -> list:
+    """Repo-relative path + host tokens found in free text, deduped.
+    Hosts are stored as 'host:<name>' so they can't collide with paths."""
+    out = set()
+    for t in texts:
+        if not t:
+            continue
+        for m in TOUCHED_PATH_RE.finditer(str(t)):
+            p = m.group(1).rstrip(".,;:)\"'")
+            # strip trailing glob/ext noise beyond a sane depth
+            parts = [x for x in p.split("/") if x]
+            if 2 <= len(parts) <= 8:
+                out.add("/".join(parts))
+        for m in TOUCHED_HOST_RE.finditer(str(t)):
+            out.add("host:" + m.group(1))
+    return sorted(out)[:40]
+
+
+def _card_touched(card: dict) -> set:
+    a = _act(card)
+    tp = a.get("touched_paths")
+    if isinstance(tp, list):
+        return {str(x) for x in tp}
+    # legacy card without the field — extract live (cheap regex)
+    return set(extract_touched_paths(
+        card.get("title"), card.get("brief"), card.get("spec")))
+
+
+def queue_collision_warn(card: dict) -> str:
+    """KNB-3575: at queue time, warn when another queued/running card's
+    auto-extracted touched_paths overlap this card's — the batch-queue
+    collision check (efficient-queue-planning-standard) made visible
+    without manual spec reading. '' when no overlap or nothing to
+    compare. Advisory only — never blocks the queue."""
+    mine = _card_touched(card)
+    if not mine:
+        return ""
+    cid = str(card.get("id") or "")
+    try:
+        others = load_cards().get("cards") or []
+    except Exception:
+        return ""
+    hits = []
+    for oc in others:
+        if oc is card or str(oc.get("id") or "") == cid:
+            continue
+        oa = _act(oc)
+        if str(oa.get("status") or "") not in ("queued", "running"):
+            continue
+        shared = sorted(mine & _card_touched(oc))
+        if shared:
+            hits.append((str(oc.get("id") or "?"), shared[:3]))
+        if len(hits) >= 4:
+            break
+    if not hits:
+        return ""
+    detail = "; ".join(f"{i} ({', '.join(p)})" for i, p in hits[:4])
+    return ("NOTE: possible file/host overlap with active card(s): "
+            + detail
+            + " — auto-extracted hints, verify before parallel dispatch")
+
+
 def queue_unclaimable_warn(card: dict) -> str:
     """dispatch-claim-eligibility-visibility (OPS-1097): a queued card
     whose labels/pins/push no declared runner satisfies starves
@@ -2391,6 +2466,9 @@ def do_action(card: dict, verb: str, frm: str,
         comms_add(card, frm, "queued for processing")
         warn = queue_starve_warn(card)
         uncl = queue_unclaimable_warn(card)
+        col = queue_collision_warn(card)
+        if col:
+            comms_add(card, "chaba", col)
         if uncl:
             comms_add(card, "chaba", uncl)
             card["awaiting_action"] = True
@@ -4656,6 +4734,11 @@ def do_create(body: dict, frm: str) -> dict:
                 raise ValueError("action.model must be a model id "
                                  "([a-zA-Z0-9._/-], max 80)")
             card["action"]["model"] = model
+        # KNB-3575: advisory touched-paths snapshot for queue collision
+        # hints — heuristic, stored at the door, never gates anything
+        tp = extract_touched_paths(title, brief, spec)
+        if tp:
+            card["action"]["touched_paths"] = tp
     dep = body.get("deploy")
     if dep is not None:
         # deploy-preflight contract (OPS-1116): the write door used to
@@ -4695,6 +4778,11 @@ def do_create(body: dict, frm: str) -> dict:
         else:
             a["status"] = "queued"
             dr.stamp_queued(a)
+            # KNB-3575: queue-time touched-paths snapshot even when the
+            # spawn carried no action block (spawn-and-queue path)
+            tp = extract_touched_paths(title, brief, spec)
+            if tp:
+                a["touched_paths"] = tp
             # same queue-time classification as /action do=queue (OPS-0838 +
             # kk-mac-auto-lane-classifier) — a spawn-and-queue gets the same
             # route pins instead of silently bypassing classification
@@ -4738,6 +4826,7 @@ def do_create(body: dict, frm: str) -> dict:
                      "closure); pass queue:false to file unarmed"})
     warn = queue_starve_warn(card)
     uncl = queue_unclaimable_warn(card)
+    colw = queue_collision_warn(card)
     bbw = blocked_by_warn(card)
     # schema warnings (card-schema-program-registry-validation): unknown
     # program / bad column / stale spec_verified — non-blocking during
@@ -4761,6 +4850,9 @@ def do_create(body: dict, frm: str) -> dict:
     if warn:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": warn})
+    if colw:
+        card["comms"].append({"at": now(), "from": "chaba",
+                              "text": colw})
     if bbw:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": bbw})

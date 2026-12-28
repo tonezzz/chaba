@@ -15,6 +15,10 @@ modes:
       - Use the todo tool for multi-step work.
       - Implement, edit, and run commands when the request is clear.
       - Validate and commit completed work.
+      - Repo-work sessions: `git fetch origin && git rebase origin/master`
+        when picking up card work (KNB-3573) — divergence discovered at
+        push time costs a giant rebase + conflicts; rebase early, rebase
+        often. Push to master via `scripts/git-safe-push.sh <dir> master`.
 
   - id: plan
     name: Plan
@@ -35,6 +39,10 @@ modes:
       - Use the todo tool to track progress.
       - Ask for confirmation before destructive operations (rm, force pushes, etc.).
       - Validate and commit completed work.
+      - Repo-work sessions: `git fetch origin && git rebase origin/master`
+        when picking up card work (KNB-3573); master pushes go through
+        `scripts/git-safe-push.sh <dir> master` (explicit dest — never
+        rely on @{upstream} on session worktrees).
 
   - id: review
     name: Review

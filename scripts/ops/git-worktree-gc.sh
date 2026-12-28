@@ -42,6 +42,12 @@
 #      WT_SALVAGE=~/wt-salvage     WT_SALVAGE_DAYS=30
 #      WT_GC_REPOS="..."           WT_GC_MERGED_FP=1  WT_GC_PUSHED_FP=1
 #      WT_GC_SAFE_ONLY=0           DRY_RUN=1 to report without removing
+#      WT_GC_LIVE_HOURS=24         live-session guard: worktrees that are a
+#                                  Devin session's working_directory (or in
+#                                  its workspace_dirs) with activity inside
+#                                  this window are never removed, and any
+#                                  worktree with file activity inside the
+#                                  window skips the merged fast-path
 set -u
 RETAIN="${WT_GC_RETAIN_DAYS:-7}"
 DISPATCH_RETAIN="${WT_GC_DISPATCH_RETAIN_DAYS:-3}"
@@ -52,8 +58,36 @@ MERGED_FP="${WT_GC_MERGED_FP:-1}"
 PUSHED_FP="${WT_GC_PUSHED_FP:-1}"
 SAFE_ONLY="${WT_GC_SAFE_ONLY:-0}"
 DRY="${DRY_RUN:-0}"
+LIVE_HOURS="${WT_GC_LIVE_HOURS:-24}"
 SELF="$(cd "$(dirname "$PWD")" && pwd)/$(basename "$PWD")"
 mkdir -p "$SALVAGE"
+
+# --- live-session guard (OPS-3571) ---------------------------------------
+# Devin CLI keeps a sessions.db with working_directory + workspace_dirs +
+# last_activity_at (unix epoch). A worktree that is (or contains) an active
+# session's directory must never be reaped — removing a live session's cwd
+# breaks its file tools mid-run. Sessions idle > LIVE_HOURS don't protect.
+SESS_DB="$HOME/.local/share/devin/cli/sessions.db"
+PROTECT=""
+if [ -f "$SESS_DB" ] && command -v sqlite3 >/dev/null 2>&1; then
+  cutoff=$(( $(date +%s) - LIVE_HOURS * 3600 ))
+  PROTECT=$(sqlite3 "$SESS_DB" "
+    SELECT working_directory FROM sessions
+     WHERE last_activity_at > $cutoff
+    UNION
+    SELECT je.value FROM sessions s, json_each(s.workspace_dirs) je
+     WHERE s.last_activity_at > $cutoff;" 2>/dev/null | sort -u)
+fi
+
+# cheap file-activity probe: any file touched inside the live window?
+# bounded by timeout; on timeout we assume ACTIVE (safe side).
+worktree_active() { # <wt>
+  [ -d "$1" ] || return 1
+  timeout 15 find "$1" -xdev \
+    \( -name .git -o -name node_modules -o -name target \) -prune -o \
+    -type f -newermt "@$(( $(date +%s) - LIVE_HOURS * 3600 ))" \
+    -print -quit 2>/dev/null | grep -q .
+}
 
 # Card-settled check for the pushed fast-path: the worktree's dispatch
 # card (matched by `dispatch/<tid>` / `devin-task-<tid>` in card comms)
@@ -119,13 +153,24 @@ for repo in $REPOS; do
     [ "$wt" = "$repo" ] && continue                      # main worktree
     [ "$wt" = "$SELF" ] && { echo "SKIP self: $wt"; continue; }
     [ -d "$wt" ] || continue                             # pruned above
+    # live-session guard: active Devin session dir or recent file
+    # activity -> never a removal candidate this run
+    if [ -n "$PROTECT" ] && printf '%s\n' "$PROTECT" | grep -qxF "$wt"; then
+      echo "SKIP live-session: $wt"; continue
+    fi
     head=$(git -C "$wt" rev-parse HEAD 2>/dev/null || echo "")
     # merged fast-path: HEAD contained in default branch + fully clean
-    # -> nothing left to lose, drop now (skips retention wait)
+    # + no file activity inside the live window -> nothing left to lose,
+    # drop now (skips retention wait). worktree_active also covers agents
+    # that cd into a worktree without registering it as workspace_dirs.
     if [ -n "$base" ] && [ -n "$head" ]; then
       if git -C "$repo" merge-base --is-ancestor "$head" "$base" 2>/dev/null; then
         mdirty=$(git -C "$wt" status --porcelain 2>/dev/null | wc -l)
         if [ "$mdirty" -eq 0 ]; then
+          if worktree_active "$wt"; then
+            echo "SKIP merged-active: $wt (files touched <${LIVE_HOURS}h)"
+            continue
+          fi
           [ "$DRY" = 1 ] && { echo "WOULD-RM merged-clean: $wt"; continue; }
           git -C "$repo" worktree remove "$wt" 2>/dev/null \
             && echo "REMOVED merged-clean: $wt"
@@ -141,7 +186,8 @@ for repo in $REPOS; do
     if [ "$PUSHED_FP" = 1 ] && [ "$have_cards" = 1 ] \
        && [ "${bname#dispatch-wt-}" != "$bname" ] && [ -n "$head" ]; then
       pdirty=$(git -C "$wt" status --porcelain 2>/dev/null | wc -l)
-      if [ "$pdirty" -eq 0 ] && card_settled "$repo" "${bname#dispatch-wt-}"; then
+      if [ "$pdirty" -eq 0 ] && ! worktree_active "$wt" \
+         && card_settled "$repo" "${bname#dispatch-wt-}"; then
         if [ "$lsremote_ready" = 0 ]; then
           lsremote_shas=$(git -C "$repo" ls-remote origin 2>/dev/null \
                           | awk '{print $1}')

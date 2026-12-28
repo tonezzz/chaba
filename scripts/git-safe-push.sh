@@ -10,7 +10,10 @@
 # the upstream branch or the remote's default branch; fails fast if
 # neither is resolvable.
 #
-# Usage:  git-safe-push.sh [repo-dir]
+# Usage:  git-safe-push.sh [repo-dir] [dest-ref]
+#         dest-ref (e.g. master) pushes HEAD:<dest> and rebases onto
+#         origin/<dest> — use for worktree sessions merging to master,
+#         where the checked-out branch's own upstream is the WRONG target.
 # Env:    SAFE_PUSH_ATTEMPTS   retry count (default 4)
 #         SAFE_PULL_UPSTREAM   upstream ref (default: @{upstream})
 # Exit:   0 pushed; 1 gave up (manual resolution needed)
@@ -30,6 +33,7 @@ export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}"
 
 REPO="${1:-$PWD}"
+DEST_ARG="${2:-}"
 cd "$REPO" || exit 2
 HERE="$(dirname "$0")"
 ATTEMPTS="${SAFE_PUSH_ATTEMPTS:-4}"
@@ -38,7 +42,13 @@ REMOTE="${REMOTE:-origin}"
 BRANCH="$(git branch --show-current)"
 DEST=""
 
-if [ -n "$BRANCH" ]; then
+if [ -n "$DEST_ARG" ]; then
+  # explicit destination (KNB-3573): HEAD:<dest>, rebase onto origin/<dest>.
+  # sidesteps ambiguous @{upstream} on session worktrees whose branch
+  # tracks a stale feature ref.
+  DEST="${DEST_ARG#origin/}"
+  PUSH_SPEC="HEAD:$DEST"
+elif [ -n "$BRANCH" ]; then
   PUSH_SPEC="$BRANCH"
 else
   # Detached HEAD (dispatch worktrees): `git branch --show-current` is
@@ -67,8 +77,10 @@ fi
 # believes work shipped when nothing did (OPS-2248, exec-checkout trap).
 # Warn loudly; still push — callers may use this just to sync.
 AHEAD_REF="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null)"
-if [ -z "$AHEAD_REF" ] && [ -n "$DEST" ]; then
+if [ -n "$DEST" ]; then
   AHEAD_REF="$REMOTE/$DEST"
+elif [ -z "$AHEAD_REF" ] && [ -n "$BRANCH" ]; then
+  AHEAD_REF="$REMOTE/$BRANCH"
 fi
 if [ -n "$AHEAD_REF" ]; then
   AHEAD="$(git rev-list --count "$AHEAD_REF..HEAD" 2>/dev/null || echo '?')"
