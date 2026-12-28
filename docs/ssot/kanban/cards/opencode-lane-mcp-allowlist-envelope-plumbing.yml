@@ -1,7 +1,7 @@
 id: opencode-lane-mcp-allowlist-envelope-plumbing
 title: 'opencode lane: carry profile mcp.allowed into staged lane_envelope.mcp_allowlist'
-column: doing
-updated: 2026-12-28 15:44
+column: review
+updated: 2026-12-28 15:51
 brief: 'Unblocks admitting info-find/mddb-sequence/gs-capture-eval to the staged pool. Today _lane_envelope_plan
   hardcodes mcp_allowlist=[] and prepare_profile_dispatch requires ==[] for non-remote profiles, so any profile
   with mcp.allowed tools can never be queue-staged. Change: derive mcp_allowlist from profile mcp.allowed (bounded
@@ -20,12 +20,15 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798446490
   executor: devin
   runner: tony-dell
   attempts: 1
   task_id: 25691228-153550-in-scripts-board-dispatch-repo
+  result: 'exit=0 tainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691228-153550-in-scripts-board-dispatch-repo.service:
+    Consumed 2min 30.468s CPU time over 8min 41.165s wall clock time, 1G memory peak, 561.8M memory swap peak.'
+  verified: false
 comms:
 - at: 2026-12-28 15:28
   from: chaba
@@ -119,7 +122,22 @@ comms:
     the derivation; runner-tooling pins bumped same-commit. All 14 profiles verified ⊆ LANE_MCP_TOOLS + stage mcp_tools
     — gs-capture-eval/info-find/mddb-sequence need only per-profile approval cards now. 624 tests green; no upstream
     file overlap. Outcome doc: dispatch-outcome-25691228-153550-'
+- at: 2026-12-28 15:51
+  from: tony-dell
+  text: 'finished (ok): exit=0 tainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691228-153550-in-scripts-board-di'
+- at: 2026-12-28 15:51
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-28 15:51
+  from: chaba
+  text: pushed dispatch/25691228-153550-in-scripts-board-dispatch-repo to origin
+- at: 2026-12-28 15:51
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-28 15:51
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-3539
 claim:
   since: 2026-12-28 15:34
-  session: 25691228-153550-in-scripts-board-dispatch-repo
+review_kind: verify
