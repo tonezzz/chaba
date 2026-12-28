@@ -1,0 +1,80 @@
+id: mddb-embed-timeout-vs-shim-budget-gap
+title: mddb embed deadline tighter than embed-pool-shim budget — writes queue faster than drain under upstream degradation
+column: backlog
+updated: 2026-12-28 09:08
+brief: mddb-cms wedged 5h because embed deadline < shim defer+timeout; align timeouts or add queue shedding.
+priority: high
+spec_verified: '2026-12-28'
+ansible: 'na: mddb config/code change in mddb-fork repo — deploy path is the mddb release flow, not ansible'
+tags:
+- mddb
+- embed-pool
+- wedge
+- idc03
+- reliability
+spec: 'Root cause of the 2026-12-28 mddb-cms wedge (alert card mddb-cms-wedge-alert, ~5h down, 12/12 watchdog restarts
+  exhausted): embed-pool-shim defer tier worked as designed (:11436 answered in ~2.6s = defer_after 2500ms + upstream),
+  but mddb''s embed call deadline is tighter than the shim''s EMBED_POOL_TIMEOUT_S=16 + defer latency, so when the
+  primary upstream (tony-omen, load ~14) saturates, /v1/add writes queue faster than they drain → write admission
+  16/16 saturated → search slots (cap 4) all held by slow vector queries → full :11027 wedge.
+
+
+  EVIDENCE: podman logs ''embedding attempt failed ... :11436/api/embed context deadline exceeded''; ''search rejected:
+  concurrency limit reached inUse=4 capacity=4''; state.json consecutive_failures=147.
+
+
+  FIX OPTIONS (pick one):
+
+  (a) align mddb embed timeout with shim reality — raise the embed HTTP client timeout in mddbd config/env to >16s+defer,
+  OR
+
+  (b) enlarge mddb embed queue / write-admission limit so bursts absorb instead of wedging, OR
+
+  (c) add queue-depth-aware shedding: when embed queue > N, accept writes with skipEmbeddings=true rather than stalling
+  (mddb already supports skipEmbeddings per the watchdog canary).
+
+
+  VERIFY: stress-test by pausing omen ollama briefly and confirming /v1/add keeps draining (queue grows but health
+  stays 200).
+
+
+  DONE WHEN: mddb survives a primary-upstream outage without wedging; config change deployed via normal mddb-fork
+  flow.'
+ref: MEM-3515
+comms:
+- at: 2026-12-28 09:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 09:08
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 09:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 09:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 09:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-28 09:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-28 09:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares 11027, accept, attempt,
+    cap, client, full)'
+- at: 2026-12-28 09:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares after,
+    cap, full, instead, raise, restart)'
+- at: 2026-12-28 09:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, fork,
+    instead, restart, vector)'
+- at: 2026-12-28 09:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares canary, change, held,
+    latency, search)'
