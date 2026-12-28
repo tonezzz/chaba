@@ -1,0 +1,99 @@
+id: opencode-lane-profile-model-routing
+title: 'opencode lane: per-profile default model + missing_artifact auto-retry'
+column: backlog
+updated: 2026-12-28 17:03
+brief: 'Production gap found by OPS-3540/3548 proof runs: free_lane''s single lane-table model (litellm/agent-local
+  = kk-mac qwen3:8b) is too weak for doc-draft''s message-mode artifact contract (missing_artifact x2 on mn01),
+  while gemini-3.5-flash-lite verifier-passes but pokes denied tools. Today the only fix is every card pinning action.model
+  — doesn''t scale.'
+priority: high
+tags:
+- opencode-lane
+- models
+- dispatch
+spec: 'Two changes:
+
+
+  A) Per-profile model resolution in dispatch_repos._lane_envelope_plan + runner-agent._start_opencode_lane mirror:
+  extend precedence to action.model > profile.model.default-for-lane > LANE_MODELS[lane] > profile.model.default.
+  Concretely: doc-draft cards on free_lane should resolve litellm/gemini-3.5-flash-lite (already in its model.allowed)
+  instead of agent-local; ops-readonly can keep agent-local. Implement as a small PROFILE_LANE_MODEL override map
+  or read profile.yml model.default when lane model not in profile allowed — pick whichever is smaller; keep the
+  two files in lockstep.
+
+
+  B) Escalation retry: profiles declare escalation.on_fail=manual today; add support for on_fail=retry_stronger
+  — on missing_artifact/unverified_exit failure reasons, retry once with the next-cheapest allowed model in profile.model.allowed
+  before recording failure. Keep it bounded (max_retries already capped at 1 in envelope plan).
+
+
+  Verify: unit tests in tests/board/test_lane_envelope_staging.py + tests/devnest/test_opencode_profiles.py; live
+  proof = re-run doc-draft card without action.model pin and confirm envelope resolves flash-lite.'
+action:
+  type: dispatch
+  repo: chaba
+  lane: free_lane
+  status: queued
+  queued_at: 1798452212
+  executor: devin
+comms:
+- at: 2026-12-28 17:03
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-28 17:03
+  from: devin
+  text: 'filed from OPS-3530 session — production-readiness gap #1'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228-b'' (review/done shares
+    3540, artifact, draft, flash, lite, local)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares bounded, confirm,
+    map, max)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares bounded, envelope,
+    free, verifier)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-router-fallbacks-for-raw-paid-ge-4e2ece'' (backlog/queued
+    shares flash, gemini, lite, litellm)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228'' (backlog/failed shares
+    draft, proof, table)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-research-profile-gap'' (backlog/idle shares profile,
+    readonly)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares change, single,
+    small, today)'
+ref: OPS-3550
+awaiting_action: true
