@@ -1,0 +1,65 @@
+id: 2026-12-29-trading-research-repo-idc02
+title: "trading-research repo live on idc02 — dedicated quant-research home per owner directive 2026-12-22"
+date: 2026-12-29
+host: idc02
+status: live — verified 2026-12-29 (git log + --selftest 9/9 PASS re-run over ssh from mn01); canonical dispatch-repos registration pending SYS-3441
+
+summary: >-
+  Tony answered twice on lyapunov-follow-up-volatility-preserving-5245b1
+  (2026-12-22): "Create a new dedicated trading/research repository in the
+  infrastructure and assign the card to it on an appropriate host." Gen-3
+  dispatch 25691228-062006 (tony-dell, merged 2026-12-28) stood the repo up
+  on idc02 and seeded it from chaba a32bfb64e79. This entry is the durable
+  trail; the repo itself lives outside chaba.
+
+layout:
+  bare_origin: "idc02:~/CascadeProjects/trading-research.git (branch main, HEAD -> refs/heads/main)"
+  exec_checkout: "idc02:~/CascadeProjects/trading-research (.git/chaba-role=exec; origin -> local bare repo so dispatch worktrees clone/fetch/push without external creds)"
+  venv: "idc02:~/CascadeProjects/trading-research/.venv (python 3.12; numpy/pandas/scipy/arch — idc02 has no shared research venv)"
+  contents:
+    - "research/lyapunov_screen.py + research/lyapunov_vol_surrogate.py (AAFT / GARCH(1,1) / EWMA / random-sign surrogates; --data/--out default to repo-relative data/ and reports/edge-exhaust/)"
+    - "reports/edge-exhaust/ — committed study outputs incl. lyapunov-vol-surrogate-validation.json"
+    - "README.md, requirements.txt, .gitignore"
+  commits:
+    - "cdbb06c seed: lyapunov surrogate-null research from chaba a32bfb64e79"
+    - "e8ece21 reports: regenerate lyapunov-vol-surrogate study on idc02 (full screen, jobs=4)"
+
+verification:
+  selftest: >-
+    ssh idc02 'cd ~/CascadeProjects/trading-research && .venv/bin/python
+    research/lyapunov_vol_surrogate.py --selftest --out reports/edge-exhaust'
+    -> selftest PASSED 9/9 (determinism, marginal + vol-clustering
+    preservation per surrogate, chaos-detection power on logistic map,
+    GARCH-null calibration). Re-run independently 2026-12-29 from mn01;
+    regenerated validation JSON byte-identical, git status clean.
+  result: >-
+    obs lambda inside every surrogate band at median level across
+    SET/MAI/XAU-THB daily returns — vol clustering fully explains the
+    phase-null lambda excess; chaos verdict stays dead. Only the
+    random-sign (|r|-preserving) surrogate fully preserves real vol
+    clustering (LB-Q on r^2: obs 64.1, signflip 64.0, garch 11.6).
+
+registration:
+  done_host_local: >-
+    idc02 ~/.local/share/devin-dispatch/repos.conf carries
+    'trading-research /home/tony/CascadeProjects/trading-research main' —
+    repo=trading-research cards can target idc02 now.
+  pending_canonical: >-
+    chaba-side registration remains with SYS-3441 trading-research-repo-create
+    (backlog): scripts/devin/dispatch-repos.conf, dispatch_repos.py
+    BUILTIN_REPOS/REPO_META, ssot.repos.yml, REPO_TESTS merge gate, fleet-wide
+    conf sync, plus the GitHub-remote/backup decision. Deliberately NOT done
+    in the creating dispatch — registry-sync tests would trip and cards could
+    route to hosts lacking the checkout.
+
+relationship_to_chaba: >-
+  chaba experiments/gold-thb-usd-causality/research/lyapunov_vol_surrogate.py
+  + docs/reports/edge-exhaust/lyapunov-vol-surrogate-2026-12-26.* remain the
+  canonical merged copies (a32bfb64e79); trading-research is the designated
+  long-term home for trading/quant research per the owner directive. Future
+  research cards should target repo=trading-research once SYS-3441 lands.
+
+cards:
+  - lyapunov-follow-up-volatility-preserving-5245b1        # done 2026-12-28
+  - lyapunov-follow-up-volatility-preserving-5245b1-spec-gap  # verify-only close 2026-12-29
+  - trading-research-repo-create                          # SYS-3441, backlog — canonical registration residual
