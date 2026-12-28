@@ -59,6 +59,7 @@ import concurrent.futures
 import datetime as dt
 import json
 import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
@@ -79,6 +80,16 @@ PAGE_SLUG = "ocb-models-status"
 DISABLE_FAIL = int(os.environ.get("VERIFY_DISABLE_FAIL", "3"))
 ENABLE_OK = int(os.environ.get("VERIFY_ENABLE_OK", "2"))
 TIMEOUT = int(os.environ.get("VERIFY_TIMEOUT_S", "45"))
+SLOW_INTERVAL_S = int(os.environ.get("VERIFY_SLOW_INTERVAL_S", "21600"))
+
+SLOW_PROBE_MODELS = frozenset({
+    "gemini-3.5-flash-free",
+    "gemini-3.1-pro-free",
+    "gemini-3.1-pro",
+    "or-gemini-3.1-pro-preview",
+    "or-gemini-2.5-flash",
+})
+SLOW_PROBE_PREFIXES = ("consult-", "or-claude-")
 
 DEFAULT_LITELLM_BASE = "http://100.102.134.91:4000/v1"
 PROBE_KEY_ENVS = ("VERIFY_LITELLM_KEY", "LITELLM_PROBE_KEY")
@@ -281,6 +292,49 @@ def is_non_chat(mid: str) -> bool:
     return mid in NON_CHAT or "embed" in mid
 
 
+def is_slow_probe(mid: str, rec: dict) -> bool:
+    """True for quota-scarce, paid, or chronically-failing routes that
+    should only be re-probed once per SLOW_INTERVAL_S."""
+    if mid in SLOW_PROBE_MODELS or mid.startswith(SLOW_PROBE_PREFIXES):
+        return True
+    return int(rec.get("fails") or 0) >= DISABLE_FAIL
+
+
+_MDDB_ROW_RE = re.compile(
+    r"^\|\s*`([^`]+)`\s*\|\s*([a-z_]+)\s*\|\s*(.*?)\s*\|$", re.M)
+
+
+def fetch_mddb_host_statuses(host: str) -> dict[str, tuple[str, str]]:
+    """Read the newest ocb-model-verify doc for `host` from MDDB and
+    parse its markdown table into {ref: (status, detail)}."""
+    payload = json.dumps({"collection": COLLECTION, "limit": 50}).encode()
+    req = urllib.request.Request(
+        MDDB_URL + "/search", data=payload,
+        headers={"Content-Type": "application/json"})
+    try:
+        docs = json.loads(urllib.request.urlopen(req, timeout=30).read())
+    except Exception as e:
+        sys.stderr.write(f"from-mddb fetch failed ({host}): {e}\n")
+        return {}
+    if isinstance(docs, dict):
+        docs = docs.get("documents") or docs.get("results") or []
+    best = None
+    for d in docs:
+        h = ((d.get("meta") or {}).get("host") or [d.get("key", "?")])[0]
+        if h != host:
+            continue
+        if best is None or (d.get("updated_at") or "") > \
+                (best.get("updated_at") or ""):
+            best = d
+    if not best:
+        return {}
+    body = best.get("content_md") or best.get("contentMd") or ""
+    out: dict[str, tuple[str, str]] = {}
+    for ref, status, detail in _MDDB_ROW_RE.findall(body):
+        out[ref.strip()] = (status.strip(), detail.replace("\\|", "|").strip())
+    return out
+
+
 def gateway_health(base: str) -> tuple[bool, str]:
     """GET {base}/health/liveliness (base minus /v1). -> (ok, detail)."""
     root = base[:-3] if base.endswith("/v1") else base
@@ -327,82 +381,162 @@ def file_gateway_alert(detail: str, st: dict) -> None:
         sys.stderr.write(f"gateway alert post failed: {e}\n")
 
 
-def run_verify(probe_all: bool = False) -> dict:
+def run_verify(probe_all: bool = False, from_mddb: str = "") -> dict:
     lit_base, lit_key, key_source = litellm_creds_with_source()
     models = collect_models((lit_base, lit_key))
     st = load_state()
     results = []
+    probe_mode = f"from-mddb:{from_mddb}" if from_mddb else "active"
+    now = dt.datetime.now(dt.timezone.utc)
 
-    # Gateway gate: one cheap health probe up front; alert on failure
-    # but still run the model probes — their failures are the evidence.
-    gw_ok, gw_detail = gateway_health(lit_base)
-    if not gw_ok:
-        file_gateway_alert(gw_detail, st)
+    # Consumer mode reads litellm/* statuses published by the single
+    # active prober (e.g. idc02) instead of hammering the gateway from
+    # every host. Non-litellm local endpoints still probe locally.
+    mddb_map: dict[str, tuple[str, str]] = {}
+    if from_mddb:
+        mddb_map = fetch_mddb_host_statuses(from_mddb)
+        gw_ok = bool(mddb_map)
+        gw_detail = (f"from-mddb:{from_mddb}" if gw_ok
+                     else f"from-mddb:{from_mddb} empty")
+    else:
+        # Gateway gate: one cheap health probe up front; alert on failure
+        # but still run the model probes — their failures are the evidence.
+        gw_ok, gw_detail = gateway_health(lit_base)
+        if not gw_ok:
+            file_gateway_alert(gw_detail, st)
 
-    def one(m):
+    if probe_all and not from_mddb:
+        models += unregistered_routes(models, lit_base, lit_key)
+
+    # Deduplicate active upstream probes by (base, mid) so a model
+    # present in both opencode.json and opencode-serve/opencode.json
+    # sends only one HTTP request per run.
+    pending_probes: dict[tuple[str, str], tuple[str, str, str, int]] = {}
+    planned: list[tuple[dict, str, str, bool, tuple[str, str] | None]] = []
+
+    for m in models:
+        ref = m["ref"]
+        rec = st.setdefault(ref, {"fails": 0, "oks": 0,
+                                  "auto_disabled": False})
         if m.get("skip"):
-            return m["ref"], "skip", m["skip"], None
-        # Intentionally-disabled entries (manual curation, internal
-        # ada lanes like tool-call/consult-*/embedding that were never
-        # picker models) are not probed — a bare "hi" chat call is
-        # meaningless for them and the fail noise drowns real signal.
-        # --probe-all-routes overrides for report-only backend-lane
-        # coverage; toggling is still impossible for these entries.
-        if (m["disabled"] and not st.get(m["ref"], {}).get("auto_disabled")
+            planned.append((m, "skip", m["skip"], False, None))
+            continue
+        if (m["disabled"] and not rec.get("auto_disabled")
                 and not probe_all):
-            return m["ref"], "off", "disabled in config", m
+            planned.append((m, "off", "disabled in config", False, None))
+            continue
         if is_non_chat(m["mid"]):
-            return m["ref"], "skip", "non-chat route", m
-        if m["pid"] == "litellm":
-            status, detail = probe_openai(m["base"], m["mid"], m["key"])
-        else:
-            status, detail = probe_openai(m["base"], m["mid"], "",
-                                          timeout=30)
-        return m["ref"], status, detail, m
+            planned.append((m, "skip", "non-chat route", False, None))
+            continue
+        if from_mddb and m["pid"] == "litellm":
+            hit = mddb_map.get(ref)
+            if hit is None:
+                planned.append((m, "skip",
+                                f"from-mddb:{from_mddb} unavailable",
+                                False, None))
+            else:
+                planned.append((m, hit[0], hit[1], False, None))
+            continue
+        # Slow-interval cache check for active probes only.
+        if not from_mddb and SLOW_INTERVAL_S > 0 and \
+                is_slow_probe(m["mid"], rec):
+            lp = rec.get("last_probe")
+            ls = rec.get("last_status")
+            if lp and ls:
+                try:
+                    age_s = (now - dt.datetime.fromisoformat(lp)).total_seconds()
+                except ValueError:
+                    age_s = SLOW_INTERVAL_S + 1
+                if 0 <= age_s < SLOW_INTERVAL_S:
+                    detail = f"cached ({int(age_s // 60)}m): {rec.get('detail', '')}"[:100]
+                    planned.append((m, ls, detail, True, None))
+                    continue
+        pkey = (m["base"], m["mid"])
+        if pkey not in pending_probes:
+            key = m["key"] if m["pid"] == "litellm" else ""
+            tout = TIMEOUT if m["pid"] == "litellm" else 30
+            pending_probes[pkey] = (m["base"], m["mid"], key, tout)
+        planned.append((m, "", "", False, pkey))
 
-    with concurrent.futures.ThreadPoolExecutor(8) as ex:
-        for ref, status, detail, m in ex.map(one, models):
-            rec = st.setdefault(ref, {"fails": 0, "oks": 0,
-                                      "auto_disabled": False})
-            rec["last"] = dt.datetime.now(dt.timezone.utc).isoformat()
-            rec["detail"] = detail or ""
-            if status == "ok":
-                rec["oks"] += 1
-                rec["fails"] = 0
-            elif status == "fail":
-                rec["fails"] += 1
-                rec["oks"] = 0
-            # key_denied/skip: neutral — neither counts toward toggles
-            entry = {"ref": ref, "status": status, "detail": detail,
-                     "was_disabled": m["disabled"] if m else None,
-                     "path": m["path"] if m else ""}
+    probe_results: dict[tuple[str, str], tuple[str, str]] = {}
+    if pending_probes:
+        keys = list(pending_probes.keys())
+        with concurrent.futures.ThreadPoolExecutor(8) as ex:
+            futs = [ex.submit(probe_openai, *pending_probes[k]) for k in keys]
+            for k, fut in zip(keys, futs):
+                probe_results[k] = fut.result()
+
+    now_iso = now.isoformat()
+    # Group all config paths per ref so a toggle applies uniformly to both
+    # opencode.json and opencode-serve/opencode.json while counting fails/oks
+    # only ONCE per run (never double-counting a deduplicated probe).
+    ref_paths: dict[str, list[dict]] = {}
+    for m, _s, _d, _c, _pk in planned:
+        if m.get("path"):
+            ref_paths.setdefault(m["ref"], []).append(m)
+    updated_refs: set[str] = set()
+
+    for m, status, detail, cached, pkey in planned:
+        ref = m["ref"]
+        rec = st.setdefault(ref, {"fails": 0, "oks": 0,
+                                  "auto_disabled": False})
+        if pkey is not None:
+            status, detail = probe_results[pkey]
+            rec["last_probe"] = now_iso
+            rec["last_status"] = status
+        rec["last"] = now_iso
+        first_for_ref = ref not in updated_refs
+        if first_for_ref:
+            updated_refs.add(ref)
+            if not cached:
+                rec["detail"] = detail or ""
+                if status == "ok":
+                    rec["oks"] += 1
+                    rec["fails"] = 0
+                elif status == "fail":
+                    rec["fails"] += 1
+                    rec["oks"] = 0
+        # key_denied/skip/cached: neutral — never increments counters or toggles
+        entry = {"ref": ref, "status": status, "detail": detail,
+                 "was_disabled": m["disabled"] if m else None,
+                 "path": m["path"] if m else ""}
+        if cached:
+            entry["cached"] = True
+        if first_for_ref and not cached and m.get("path"):
             # auto-disable: enabled entry that keeps failing
-            if (m and not m["disabled"] and status == "fail"
+            if (not m["disabled"] and status == "fail"
                     and rec["fails"] >= DISABLE_FAIL
                     and not rec["auto_disabled"]):
-                if set_disabled(m["path"], m["pid"], m["mid"], True):
+                toggled_any = False
+                for pm in ref_paths.get(ref, []):
+                    if set_disabled(pm["path"], pm["pid"], pm["mid"], True):
+                        toggled_any = True
+                if toggled_any:
                     rec["auto_disabled"] = True
                     entry["toggled"] = "disabled"
             # auto-enable: only what we disabled, after sustained success
-            elif (m and m["disabled"] and rec["auto_disabled"]
+            elif (m["disabled"] and rec["auto_disabled"]
                     and status == "ok" and rec["oks"] >= ENABLE_OK):
-                if set_disabled(m["path"], m["pid"], m["mid"], False):
+                toggled_any = False
+                for pm in ref_paths.get(ref, []):
+                    if set_disabled(pm["path"], pm["pid"], pm["mid"], False):
+                        toggled_any = True
+                if toggled_any:
                     rec["auto_disabled"] = False
                     entry["toggled"] = "enabled"
                     entry["was_disabled"] = True
-            results.append(entry)
-
-    if probe_all:
-        models += unregistered_routes(models, lit_base, lit_key)
+        results.append(entry)
 
     counts = {"ok": 0, "fail": 0, "key_denied": 0, "skip": 0, "off": 0}
     for r in results:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
     toggled = [r for r in results if r.get("toggled")]
     report = {"host": os.uname().nodename.split(".")[0],
-              "ts": dt.datetime.now(dt.timezone.utc).isoformat(),
+              "ts": now_iso,
               "gateway_ok": gw_ok,
+              "probe_mode": probe_mode,
               "probe_key_source": key_source,
+              "probes_sent": len(pending_probes),
               "counts": counts, "toggled": toggled, "results": results}
     save_state(st)
     mddb_post_doc(report)
@@ -438,6 +572,7 @@ def unregistered_routes(models: list, base: str,
 def mddb_post_doc(report: dict) -> None:
     lines = [f"# OpenCode model verify — {report['host']}", "",
              f"Gateway health: {'OK' if report.get('gateway_ok') else 'FAIL'} · "
+             f"Mode: {report.get('probe_mode', 'active')} · "
              f"Probe key source: {report.get('probe_key_source', 'legacy')} · "
              f"Run {report['ts']} — ok {report['counts'].get('ok',0)} · "
              f"fail {report['counts'].get('fail',0)} · "
@@ -523,6 +658,10 @@ def main() -> int:
                     help="also probe intentionally-disabled map entries "
                          "and config.yaml routes absent from maps "
                          "(report-only backend-lane coverage)")
+    ap.add_argument("--from-mddb", default="",
+                    help="consume litellm/* statuses from this host's "
+                         "latest MDDB ocb-model-verify doc instead of "
+                         "probing the gateway directly")
     args = ap.parse_args()
     if args.publish:
         print(json.dumps(run_publish(), indent=1))
@@ -542,9 +681,12 @@ def main() -> int:
                                    timeout=30)
             print(f"{st:10} {m['ref']:44} {det[:70]}")
         return 0
-    report = run_verify(probe_all=args.probe_all_routes)
+    report = run_verify(probe_all=args.probe_all_routes,
+                        from_mddb=args.from_mddb)
     print(json.dumps({k: report[k] for k in
-                      ("host", "ts", "gateway_ok", "counts", "toggled")},
+                      ("host", "ts", "gateway_ok", "probe_mode",
+                       "probe_key_source", "probes_sent", "counts",
+                       "toggled")},
                      indent=1))
     return 0
 

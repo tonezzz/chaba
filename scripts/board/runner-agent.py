@@ -748,6 +748,9 @@ RETRY_REARM_MAX = int(os.environ.get("RUNNER_RETRY_REARM_MAX", "2"))
 RATELIMIT_FILE = STATE_DIR / "ratelimit.json"
 RATELIMIT_COOLDOWN_S = int(os.environ.get(
     "RUNNER_RATELIMIT_COOLDOWN_S", "1800"))
+CLAIM_REJECT_FILE = STATE_DIR / "claim-rejects.json"
+CLAIM_REJECT_TTL_S = int(os.environ.get(
+    "RUNNER_CLAIM_REJECT_TTL_S", "900"))
 RATE_LIMIT_PAT = re.compile(
     r"(rate[ _-]?limit(?:ed|_error| error)?|too many requests|"
     r"\b429\b|\b529\b|resource.?exhaust|quota (?:exceeded|exhausted)|"
@@ -5888,13 +5891,60 @@ def _fleet_brake_cache_write(families: dict) -> None:
         pass
 
 
+def _claim_reject_load() -> dict:
+    try:
+        data = json.loads(CLAIM_REJECT_FILE.read_text())
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _claim_reject_skip(card: dict) -> bool:
+    """True if this card recently returned 'not claimable' and neither its
+    `updated` timestamp nor CLAIM_REJECT_TTL_S has changed."""
+    cid = str(card.get("id") or "")
+    if not cid:
+        return False
+    ent = _claim_reject_load().get(cid)
+    if not isinstance(ent, dict):
+        return False
+    try:
+        until = float(ent.get("until") or 0)
+    except (TypeError, ValueError):
+        return False
+    if time.time() >= until:
+        return False
+    return str(ent.get("updated") or "") == str(card.get("updated") or "")
+
+
+def _claim_reject_record(card: dict, reason: str) -> None:
+    cid = str(card.get("id") or "")
+    if not cid:
+        return
+    now = time.time()
+    data = _claim_reject_load()
+    # Prune expired entries opportunistically.
+    data = {k: v for k, v in data.items()
+            if isinstance(v, dict) and float(v.get("until") or 0) > now}
+    data[cid] = {
+        "until": now + CLAIM_REJECT_TTL_S,
+        "updated": str(card.get("updated") or ""),
+        "reason": str(reason)[:140],
+    }
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        CLAIM_REJECT_FILE.write_text(json.dumps(data))
+    except OSError:
+        pass
+
+
 def fleet_brake_post(family: str, sig: str, unit: str) -> None:
     """Best-effort POST to board-api /brake (advisory). Never raises,
     never blocks the finish path. Outside the card flock."""
     if not FLEET_BRAKE_ENABLED:
         return
     body = {"host": HOST, "family": family, "sig": str(sig)[:120],
-            "ttl_s": RATELIMIT_COOLDOWN_S}
+            "ttl_s": RATELIMIT_COOLDOWN_S, "escalate": True}
     try:
         req = urllib.request.Request(
             API + "/brake", data=json.dumps(body).encode(),
@@ -6554,6 +6604,8 @@ def claim_pass(st: dict) -> bool:
                 print(f"{cid}: waiting-cards warn — {hold}")
         if not cid:
             continue
+        if _claim_reject_skip(card):
+            continue
         reason = gpu_preflight(card)
         if reason:
             note_gpu_defer(card, reason)
@@ -6663,7 +6715,11 @@ def claim_pass(st: dict) -> bool:
         if resp.get("error"):
             # rejections (lost race, already running on a stale view)
             # and lost responses were previously invisible in the journal
-            print(f"{cid}: claim POST failed: {resp['error'][:160]}")
+            err_msg = str(resp["error"])
+            print(f"{cid}: claim POST failed: {err_msg[:160]}")
+            if "not claimable" in err_msg.lower():
+                _claim_reject_record(card, err_msg)
+                note_defer(card, "claim-rejected", err_msg[:160])
             if lane_held:
                 devin_lane_release(cid)
             continue  # lost the race or rejected — next card

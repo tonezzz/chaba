@@ -549,18 +549,35 @@ def eval_gcp_quotas(dump: dict) -> Dict[str, Any]:
     return {"status": status, "findings": findings}
 
 
+_RESET_UNIT_S = {"day": 86400, "hour": 3600, "minute": 60}
+
+
+def _parse_reset_s(text: str, label: str) -> Optional[int]:
+    m = re.search(
+        re.escape(label) + r"[^\n]{0,60}?Resets in\s+(\d+)\s*(day|hour|minute)s?",
+        text, re.I)
+    if not m:
+        return None
+    return int(m.group(1)) * _RESET_UNIT_S[m.group(2).lower()]
+
+
 def eval_devin_usage(dump: dict) -> Dict[str, Any]:
     text = _text_of(dump)
     findings: Dict[str, Any] = {}
     status = "ok"
-    for label, key in (("Daily quota", "daily_quota_pct"),
-                       ("Weekly quota", "weekly_quota_pct")):
+    for label, key, rkey in (
+            ("Daily quota", "daily_quota_pct", "daily_reset_s"),
+            ("Weekly quota", "weekly_quota_pct", "weekly_reset_s")):
         m = re.search(re.escape(label) + r"[^\n%]{0,60}?(\d+)%\s*used", text, re.I)
         if m:
             findings[key] = int(m.group(1))
-    m = re.search(r"Remaining balance\s*\$([0-9.]+)", text, re.I)
+        rs = _parse_reset_s(text, label)
+        if rs is not None:
+            findings[rkey] = rs
+    m = re.search(r"Remaining balance\s*(-?)\s*\$([0-9.]+)", text, re.I)
     if m:
-        findings["remaining_balance_usd"] = float(m.group(1))
+        val = float(m.group(2))
+        findings["remaining_balance_usd"] = -val if m.group(1) == "-" else val
     m = re.search(r"On-demand usage[^\n$]{0,120}?\$([0-9.]+)", text, re.I)
     if m:
         findings["on_demand_usage_usd"] = float(m.group(1))
@@ -590,6 +607,46 @@ EVALUATORS = {
 }
 
 SEVERITY = {"ok": 0, "warn": 1, "crit": 2, "error": 3}
+
+
+def _sync_devin_brake(tgt: Target, report: Dict[str, Any]) -> None:
+    """Arm a quota-scoped fleet brake via board-api /brake when Devin's
+    included weekly or daily quota is 100% used and no on-demand balance
+    remains. Fail-open: errors log to stderr and never alter sweep exit."""
+    check = next((c for c in report.get("checks", [])
+                  if c.get("slug") == "devin_usage"), None)
+    if not check:
+        return
+    findings = check.get("findings") or {}
+    bal = findings.get("remaining_balance_usd")
+    no_bal = (bal is None or bal <= 0)
+    wq = findings.get("weekly_quota_pct")
+    dq = findings.get("daily_quota_pct")
+    reason = ""
+    ttl_s = 0
+    if wq is not None and wq >= 100 and no_bal:
+        reason = "weekly_quota_100"
+        ttl_s = max(1800, int(findings.get("weekly_reset_s") or 86400))
+        sig = f"weekly quota {wq}% (bal {bal}, ttl {ttl_s}s)"
+    elif dq is not None and dq >= 100 and no_bal:
+        reason = "daily_quota_100"
+        ttl_s = max(1800, int(findings.get("daily_reset_s") or 3600))
+        sig = f"daily quota {dq}% (bal {bal}, ttl {ttl_s}s)"
+    if not reason:
+        return
+    body = {
+        "host": socket.gethostname().split(".")[0],
+        "family": "devin",
+        "source": "quota",
+        "ttl_s": ttl_s,
+        "sig": sig[:120],
+    }
+    try:
+        ok = bool(tgt.board_post("/brake", body))
+    except Exception as e:
+        sys.stderr.write(f"devin brake post failed: {e}\n")
+        ok = False
+    report["devin_brake"] = {"armed": ok, "ttl_s": ttl_s, "reason": reason}
 
 
 def _file_findings_alerts(tgt: Target, report: Dict[str, Any]) -> None:
@@ -802,6 +859,8 @@ def main() -> int:
 
     if worst in (1, 2):
         _file_findings_alerts(tgt, report)
+    if not args.no_eval:
+        _sync_devin_brake(tgt, report)
 
     tgt.write_state(report)
     print(json.dumps(report, indent=2))

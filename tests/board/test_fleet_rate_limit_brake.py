@@ -205,6 +205,42 @@ class FleetBrakeRunnerTest(unittest.TestCase):
             fams = m.fleet_brake_read()
         self.assertIn("devin", fams)
 
+    def test_claim_reject_backoff_skips_until_updated_or_expired(self):
+        """'not claimable' response backs off repeat devin-lane/claim calls."""
+        m = self.m
+        m.CLAIM_REJECT_FILE = m.STATE_DIR / "claim-rejects.json"
+        m.CLAIM_REJECT_TTL_S = 900
+        card = self._queued_card("c-bad", ex="devin", lane="devin")
+        card["updated"] = "2026-12-28 10:00"
+        m._claimable = lambda c: ("dispatch", "")
+        m.DEVIN_LANE_ON = True
+        acquires = []
+        m.devin_lane_acquire = lambda cid: (acquires.append(cid) or (True, ""))
+        m.devin_lane_release = lambda cid, ok=None: None
+        claims = []
+
+        def fake_api(path, body=None):
+            if path == "/cards":
+                return {"cards": [card]}
+            if path == "/action" and isinstance(body, dict) and body.get("do") == "claim":
+                claims.append(body.get("id"))
+                return {"error": "not claimable — ansible: missing"}
+            return {"ok": True}
+
+        m.api = fake_api
+        m.claim_pass({})
+        self.assertEqual(acquires, ["c-bad"])
+        self.assertEqual(claims, ["c-bad"])
+        # Second pass with unchanged `updated`: skipped before devin_lane_acquire.
+        m.claim_pass({})
+        self.assertEqual(len(acquires), 1)
+        self.assertEqual(len(claims), 1)
+        # Card updated -> backoff clears and claim is retried.
+        card["updated"] = "2026-12-28 10:05"
+        m.claim_pass({})
+        self.assertEqual(len(acquires), 2)
+        self.assertEqual(len(claims), 2)
+
 
 class FleetBrakeBoardApiTest(unittest.TestCase):
     """Board-api /brake state helpers (no HTTP server, direct calls)."""
@@ -217,11 +253,14 @@ class FleetBrakeBoardApiTest(unittest.TestCase):
         self._tmpdir = tempfile.TemporaryDirectory()
         self._saved = {k: getattr(self.api, k) for k in (
             "BRAKE_FILE", "READY_STATE_DIR",
-            "FLEET_BRAKE_DEFAULT_TTL_S", "FLEET_BRAKE_MAX_TTL_S")}
+            "FLEET_BRAKE_DEFAULT_TTL_S", "FLEET_BRAKE_MAX_TTL_S",
+            "FLEET_BRAKE_QUOTA_MAX_TTL_S", "FLEET_BRAKE_ESCALATE_WINDOW_S")}
         self.api.READY_STATE_DIR = Path(self._tmpdir.name)
         self.api.BRAKE_FILE = self.api.READY_STATE_DIR / "fleet-brake.json"
         self.api.FLEET_BRAKE_DEFAULT_TTL_S = 1800
         self.api.FLEET_BRAKE_MAX_TTL_S = 7200
+        self.api.FLEET_BRAKE_QUOTA_MAX_TTL_S = 7 * 86400
+        self.api.FLEET_BRAKE_ESCALATE_WINDOW_S = 14400
 
     def tearDown(self):
         for k, v in self._saved.items():
@@ -260,6 +299,56 @@ class FleetBrakeBoardApiTest(unittest.TestCase):
     def test_invalid_host_rejected(self):
         with self.assertRaises(ValueError):
             self.api.do_brake({"host": "../bad", "family": "devin"})
+
+    def test_quota_brake_ttl_and_preserved_against_shorter_ratelimit(self):
+        res = self.api.do_brake({
+            "host": "tony-dell", "family": "devin",
+            "source": "quota", "ttl_s": 2 * 86400, "sig": "weekly 100%"})
+        ent = res["families"]["devin"]
+        self.assertEqual(ent["source"], "quota")
+        self.assertGreater(ent["ttl_s"], 7200)
+        self.assertAlmostEqual(ent["until"] - ent["at"], 2 * 86400, delta=2)
+        # Shorter normal ratelimit POST must not shrink active quota hold.
+        res2 = self.api.do_brake({
+            "host": "idc02", "family": "devin",
+            "ttl_s": 1800, "sig": "429"})
+        self.assertEqual(res2["families"]["devin"]["source"], "quota")
+        self.assertEqual(res2["families"]["devin"]["until"], ent["until"])
+
+    def test_escalate_scales_and_resets_on_clear(self):
+        t0 = 1_800_000_000.0
+        with mock.patch.object(self.api.time, "time", return_value=t0):
+            r1 = self.api.do_brake({
+                "host": "idc02", "family": "devin",
+                "ttl_s": 1800, "escalate": True, "sig": "429"})
+        self.assertEqual(r1["families"]["devin"]["ttl_s"], 1800)
+        self.assertEqual(r1["families"]["devin"]["consec"], 1)
+        # Rapid duplicate within 60s doesn't double-escalate.
+        with mock.patch.object(self.api.time, "time", return_value=t0 + 10):
+            rd = self.api.do_brake({
+                "host": "mn01", "family": "devin",
+                "ttl_s": 1800, "escalate": True, "sig": "429"})
+        self.assertEqual(rd["families"]["devin"]["ttl_s"], 1800)
+        with mock.patch.object(self.api.time, "time", return_value=t0 + 1900):
+            r2 = self.api.do_brake({
+                "host": "idc02", "family": "devin",
+                "ttl_s": 1800, "escalate": True, "sig": "429"})
+        self.assertEqual(r2["families"]["devin"]["ttl_s"], 3600)
+        self.assertEqual(r2["families"]["devin"]["consec"], 2)
+        with mock.patch.object(self.api.time, "time", return_value=t0 + 5600):
+            r3 = self.api.do_brake({
+                "host": "idc02", "family": "devin",
+                "ttl_s": 1800, "escalate": True, "sig": "429"})
+        self.assertEqual(r3["families"]["devin"]["ttl_s"], 7200)
+        self.assertEqual(r3["families"]["devin"]["consec"], 3)
+        # Clear resets escalation history.
+        self.api.do_brake({"host": "idc02", "family": "devin", "clear": True})
+        with mock.patch.object(self.api.time, "time", return_value=t0 + 5700):
+            r4 = self.api.do_brake({
+                "host": "idc02", "family": "devin",
+                "ttl_s": 1800, "escalate": True, "sig": "429"})
+        self.assertEqual(r4["families"]["devin"]["ttl_s"], 1800)
+        self.assertEqual(r4["families"]["devin"]["consec"], 1)
 
 
 if __name__ == "__main__":

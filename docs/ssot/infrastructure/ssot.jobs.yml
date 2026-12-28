@@ -2505,19 +2505,12 @@ jobs:
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/verify-opencode-models.py --probe-all-routes
-  note: 'card opencode-models-verify (2026-12-05) - hourly live probe of
-    every model in the local opencode maps (runner + serve picker),
-    through the same OpenAI-compatible endpoints opencode uses.
-    sync-opencode-models checks route REGISTRATION drift; this job
-    checks whether routes actually ANSWER - 402 billing, dead workers,
-    deprecated upstreams. Hysteresis auto-toggle: DISABLE_FAIL=3
-    consecutive failures sets disabled:true, ENABLE_OK=2 successes
-    re-enables ONLY entries this job disabled (manual curation is
-    never resurrected). 403/key_denied is neutral (per-key route
-    views). Results -> MDDB ocb-model-verify/<host>; the 06:30
-    opencode-models-verify-publish job aggregates them into the
-    ada-cms-pages wiki page ocb-models-status.'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/verify-opencode-models.py --from-mddb idc02
+  note: 'card opencode-models-verify (2026-12-05) - consumer mode (2026-12-28):
+    reads litellm/* statuses from idc02''s MDDB ocb-model-verify doc instead
+    of re-probing the gateway from every host (5x probe reduction). Non-litellm
+    local endpoints still probe locally; hysteresis auto-toggle unchanged.
+    Results -> MDDB ocb-model-verify/<host>.'
 - id: opencode-models-verify
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: idc03
@@ -2527,19 +2520,12 @@ jobs:
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/verify-opencode-models.py --probe-all-routes
-  note: 'card opencode-models-verify (2026-12-05) - hourly live probe of
-    every model in the local opencode maps (runner + serve picker),
-    through the same OpenAI-compatible endpoints opencode uses.
-    sync-opencode-models checks route REGISTRATION drift; this job
-    checks whether routes actually ANSWER - 402 billing, dead workers,
-    deprecated upstreams. Hysteresis auto-toggle: DISABLE_FAIL=3
-    consecutive failures sets disabled:true, ENABLE_OK=2 successes
-    re-enables ONLY entries this job disabled (manual curation is
-    never resurrected). 403/key_denied is neutral (per-key route
-    views). Results -> MDDB ocb-model-verify/<host>; the 06:30
-    opencode-models-verify-publish job aggregates them into the
-    ada-cms-pages wiki page ocb-models-status.'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/verify-opencode-models.py --from-mddb idc02
+  note: 'card opencode-models-verify (2026-12-05) - consumer mode (2026-12-28):
+    reads litellm/* statuses from idc02''s MDDB ocb-model-verify doc instead
+    of re-probing the gateway from every host (5x probe reduction). Non-litellm
+    local endpoints still probe locally; hysteresis auto-toggle unchanged.
+    Results -> MDDB ocb-model-verify/<host>.'
 - id: opencode-models-verify
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: con01
@@ -2549,19 +2535,12 @@ jobs:
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/verify-opencode-models.py --probe-all-routes
-  note: 'card opencode-models-verify (2026-12-05) - hourly live probe of
-    every model in the local opencode maps (runner + serve picker),
-    through the same OpenAI-compatible endpoints opencode uses.
-    sync-opencode-models checks route REGISTRATION drift; this job
-    checks whether routes actually ANSWER - 402 billing, dead workers,
-    deprecated upstreams. Hysteresis auto-toggle: DISABLE_FAIL=3
-    consecutive failures sets disabled:true, ENABLE_OK=2 successes
-    re-enables ONLY entries this job disabled (manual curation is
-    never resurrected). 403/key_denied is neutral (per-key route
-    views). Results -> MDDB ocb-model-verify/<host>; the 06:30
-    opencode-models-verify-publish job aggregates them into the
-    ada-cms-pages wiki page ocb-models-status.'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/verify-opencode-models.py --from-mddb idc02
+  note: 'card opencode-models-verify (2026-12-05) - consumer mode (2026-12-28):
+    reads litellm/* statuses from idc02''s MDDB ocb-model-verify doc instead
+    of re-probing the gateway from every host (5x probe reduction). Non-litellm
+    local endpoints still probe locally; hysteresis auto-toggle unchanged.
+    Results -> MDDB ocb-model-verify/<host>.'
 - id: opencode-models-verify
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: tony_omen
@@ -2571,19 +2550,12 @@ jobs:
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/verify-opencode-models.py --probe-all-routes
-  note: 'card opencode-models-verify (2026-12-05) - hourly live probe of
-    every model in the local opencode maps (runner + serve picker),
-    through the same OpenAI-compatible endpoints opencode uses.
-    sync-opencode-models checks route REGISTRATION drift; this job
-    checks whether routes actually ANSWER - 402 billing, dead workers,
-    deprecated upstreams. Hysteresis auto-toggle: DISABLE_FAIL=3
-    consecutive failures sets disabled:true, ENABLE_OK=2 successes
-    re-enables ONLY entries this job disabled (manual curation is
-    never resurrected). 403/key_denied is neutral (per-key route
-    views). Results -> MDDB ocb-model-verify/<host>; the 06:30
-    opencode-models-verify-publish job aggregates them into the
-    ada-cms-pages wiki page ocb-models-status.'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/verify-opencode-models.py --from-mddb idc02
+  note: 'card opencode-models-verify (2026-12-05) - consumer mode (2026-12-28):
+    reads litellm/* statuses from idc02''s MDDB ocb-model-verify doc instead
+    of re-probing the gateway from every host (5x probe reduction). Non-litellm
+    local endpoints still probe locally; hysteresis auto-toggle unchanged.
+    Results -> MDDB ocb-model-verify/<host>.'
 - id: opencode-models-verify-publish
   name: OpenCode models status -> wiki page ocb-models-status (daily 06:30)
   host: idc02

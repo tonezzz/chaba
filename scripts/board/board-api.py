@@ -5527,6 +5527,10 @@ FLEET_BRAKE_DEFAULT_TTL_S = int(os.environ.get(
     "BOARD_API_FLEET_BRAKE_DEFAULT_TTL_S", "1800"))
 FLEET_BRAKE_MAX_TTL_S = int(os.environ.get(
     "BOARD_API_FLEET_BRAKE_MAX_TTL_S", "7200"))
+FLEET_BRAKE_QUOTA_MAX_TTL_S = int(os.environ.get(
+    "BOARD_API_FLEET_BRAKE_QUOTA_MAX_TTL_S", str(7 * 86400)))
+FLEET_BRAKE_ESCALATE_WINDOW_S = int(os.environ.get(
+    "BOARD_API_FLEET_BRAKE_ESCALATE_WINDOW_S", "14400"))
 
 # --- backup-producer heartbeats (backup-freshness-heartbeat) -------------
 # Push model: every backup producer POSTs its own outcome after each run
@@ -9006,25 +9010,57 @@ def do_brake(body: dict) -> dict:
     active = _brake_active(state, now_ts)
     if clear_all:
         state["families"] = {}
+        state["history"] = {}
         active = {}
         msg = f"fleet brake cleared (all) by {host}"
     elif clear:
         (state.get("families") or {}).pop(family, None)
+        (state.get("history") or {}).pop(family, None)
         active = _brake_active(state, now_ts)
         msg = f"fleet brake cleared for {family} by {host}"
     else:
+        source = str(body.get("source") or "").strip()[:32]
+        is_quota = (source == "quota")
+        max_ttl = FLEET_BRAKE_QUOTA_MAX_TTL_S if is_quota else FLEET_BRAKE_MAX_TTL_S
         try:
-            ttl = int(body.get("ttl_s", FLEET_BRAKE_DEFAULT_TTL_S))
+            base_ttl = int(body.get("ttl_s", FLEET_BRAKE_DEFAULT_TTL_S))
         except (TypeError, ValueError):
-            ttl = FLEET_BRAKE_DEFAULT_TTL_S
-        ttl = max(1, min(ttl, FLEET_BRAKE_MAX_TTL_S))
+            base_ttl = FLEET_BRAKE_DEFAULT_TTL_S
+        consec = 1
+        hist = state.setdefault("history", {})
+        if not is_quota and bool(body.get("escalate")):
+            prev = hist.get(family) if isinstance(hist.get(family), dict) else {}
+            prev_at = float(prev.get("last_at") or 0)
+            prev_consec = int(prev.get("consec") or 0)
+            if prev_at and (now_ts - prev_at) <= FLEET_BRAKE_ESCALATE_WINDOW_S:
+                # Rapid same-window duplicates (within 60s) don't double-escalate.
+                consec = prev_consec if (now_ts - prev_at) < 60 else prev_consec + 1
+            else:
+                consec = 1
+            hist[family] = {"consec": consec, "last_at": now_ts}
+            ttl = base_ttl * (2 ** min(consec - 1, 2))
+        else:
+            ttl = base_ttl
+        ttl = max(1, min(ttl, max_ttl))
         sig = str(body.get("sig") or "")[:120]
-        ent = {"until": now_ts + ttl, "sig": sig, "by": host,
-               "at": now_ts, "ttl_s": ttl}
-        state.setdefault("families", {})[family] = ent
+        existing = active.get(family) if isinstance(active.get(family), dict) else {}
+        if (not is_quota
+                and existing.get("source") == "quota"
+                and float(existing.get("until") or 0) > now_ts + ttl):
+            # Do not let a shorter runner-reported rate-limit overwrite a
+            # longer active quota-exhaustion brake.
+            ent = existing
+            msg = (f"fleet brake preserved for {family} (quota hold until "
+                   f"{int(existing['until'])} > +{ttl}s from {host})")
+        else:
+            ent = {"until": now_ts + ttl, "sig": sig, "by": host,
+                   "at": now_ts, "ttl_s": ttl,
+                   "source": source or "ratelimit", "consec": consec}
+            state.setdefault("families", {})[family] = ent
+            msg = (f"fleet brake armed for {family} by {host} "
+                   f"(ttl={ttl}s, source={ent['source']}, "
+                   f"consec={consec}, sig={sig or '?'})")
         active = _brake_active(state, now_ts)
-        msg = (f"fleet brake armed for {family} by {host} "
-               f"(ttl={ttl}s, sig={sig or '?'})")
     _brake_save(state)
     sys.stderr.write("board-api brake: %s\n" % msg)
     # lane-state accounting is advisory — a brake op must never fail

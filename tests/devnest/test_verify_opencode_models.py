@@ -196,6 +196,130 @@ class ProbeKeyCase(unittest.TestCase):
         self.assertNotIn("super-secret-probe-value",
                          posted[0]["contentMd"])
 
+    def test_deduplicates_probes_across_two_configs(self):
+        os.environ["VERIFY_LITELLM_KEY"] = "probe-key"
+        c1 = self.home / ".config/opencode/opencode.json"
+        c2 = self.home / ".config/opencode-serve/opencode.json"
+        for p in (c1, c2):
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(
+                {"provider": {"litellm": {"models": {"shared-model": {}}}}}))
+        seen = []
+
+        def fake_probe(base, mid, key="", timeout=mod.TIMEOUT):
+            seen.append((base, mid))
+            return "fail", "HTTP 500"
+
+        state_path = self.root / "state.json"
+        with mock.patch.object(mod, "CONFIGS", [c1, c2]), \
+                mock.patch.object(mod, "STATE", state_path), \
+                mock.patch.object(mod, "DISABLE_FAIL", 2), \
+                mock.patch.object(mod, "SLOW_INTERVAL_S", 0), \
+                mock.patch.object(mod, "gateway_health",
+                                  return_value=(True, "HTTP 200")), \
+                mock.patch.object(mod, "probe_openai",
+                                  side_effect=fake_probe), \
+                mock.patch.object(mod.urllib.request, "urlopen",
+                                  return_value=io.BytesIO(b"{}")):
+            r1 = mod.run_verify()
+            r2 = mod.run_verify()
+
+        # One upstream HTTP probe per run (2 runs total), never double-counted.
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(r1["probes_sent"], 1)
+        self.assertEqual(r1["toggled"], [])
+        self.assertEqual(r2["probes_sent"], 1)
+        self.assertEqual(r2["toggled"][0]["toggled"], "disabled")
+        self.assertTrue(json.loads(c1.read_text())["provider"]["litellm"]
+                        ["models"]["shared-model"]["disabled"])
+        self.assertTrue(json.loads(c2.read_text())["provider"]["litellm"]
+                        ["models"]["shared-model"]["disabled"])
+
+    def test_from_mddb_avoids_litellm_probes_and_probes_local(self):
+        cfg = self.home / ".config/opencode/opencode.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text(json.dumps({"provider": {
+            "litellm": {"models": {"m-ok": {}, "m-fail": {}}},
+            "omen-llamacpp": {
+                "options": {"baseURL": "http://omen:8080/v1"},
+                "models": {"local-m": {}}}}}))
+        mddb_doc = {
+            "key": "idc02",
+            "updated_at": "2026-12-28T10:00:00Z",
+            "meta": {"host": ["idc02"]},
+            "contentMd": (
+                "| model | status | detail |\n|---|---|---|\n"
+                "| `litellm/m-ok` | ok |  |\n"
+                "| `litellm/m-fail` | fail | HTTP 429 |\n"
+            ),
+        }
+        seen = []
+
+        def fake_probe(base, mid, key="", timeout=mod.TIMEOUT):
+            seen.append((base, mid))
+            return "ok", ""
+
+        def fake_urlopen(req, timeout=None):
+            if req.full_url.endswith("/search"):
+                return io.BytesIO(json.dumps({"documents": [mddb_doc]}).encode())
+            return io.BytesIO(b"{}")
+
+        with mock.patch.object(mod, "CONFIGS", [cfg]), \
+                mock.patch.object(mod, "STATE", self.root / "state.json"), \
+                mock.patch.object(mod, "gateway_health",
+                                  side_effect=AssertionError("no gw probe in consumer mode")), \
+                mock.patch.object(mod, "probe_openai",
+                                  side_effect=fake_probe), \
+                mock.patch.object(mod.urllib.request, "urlopen",
+                                  side_effect=fake_urlopen):
+            r = mod.run_verify(from_mddb="idc02")
+
+        self.assertEqual(r["probe_mode"], "from-mddb:idc02")
+        self.assertEqual(seen, [("http://omen:8080/v1", "local-m")])
+        by_ref = {x["ref"]: x["status"] for x in r["results"]}
+        self.assertEqual(by_ref["litellm/m-ok"], "ok")
+        self.assertEqual(by_ref["litellm/m-fail"], "fail")
+        self.assertEqual(by_ref["omen-llamacpp/local-m"], "ok")
+
+    def test_slow_interval_throttles_then_reprobes(self):
+        import datetime as dt
+        os.environ["VERIFY_LITELLM_KEY"] = "probe-key"
+        cfg = self.home / ".config/opencode/opencode.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text(json.dumps(
+            {"provider": {"litellm": {"models": {"gemini-3.5-flash-free": {}}}}}))
+        state_path = self.root / "state.json"
+        calls = []
+
+        def fake_probe(base, mid, key="", timeout=mod.TIMEOUT):
+            calls.append(mid)
+            return "ok", ""
+
+        with mock.patch.object(mod, "CONFIGS", [cfg]), \
+                mock.patch.object(mod, "STATE", state_path), \
+                mock.patch.object(mod, "SLOW_INTERVAL_S", 21600), \
+                mock.patch.object(mod, "gateway_health",
+                                  return_value=(True, "HTTP 200")), \
+                mock.patch.object(mod, "probe_openai",
+                                  side_effect=fake_probe), \
+                mock.patch.object(mod.urllib.request, "urlopen",
+                                  return_value=io.BytesIO(b"{}")):
+            r1 = mod.run_verify()
+            r2 = mod.run_verify()
+            # Age last_probe past SLOW_INTERVAL_S -> must re-probe.
+            st = json.loads(state_path.read_text())
+            old_ts = (dt.datetime.now(dt.timezone.utc)
+                      - dt.timedelta(seconds=22000)).isoformat()
+            st["litellm/gemini-3.5-flash-free"]["last_probe"] = old_ts
+            state_path.write_text(json.dumps(st))
+            r3 = mod.run_verify()
+
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(r1["probes_sent"], 1)
+        self.assertEqual(r2["probes_sent"], 0)
+        self.assertTrue(r2["results"][0].get("cached"))
+        self.assertEqual(r3["probes_sent"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
