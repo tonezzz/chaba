@@ -2923,6 +2923,19 @@ def do_claim(card: dict, body: dict) -> str:
     host = (body.get("host") or "").strip()
     if not host:
         raise ValueError("claim needs host")
+    # Host-level claim deny (ssot.kanban.yml execution.concurrency.
+    # runner_claim_deny) — for runners that can't be fixed remotely
+    # (member devices, stale builds). Refused silently: a denied host
+    # polls every tick, so a comms note per refusal would be pure spam;
+    # the reason lives in the SSOT entry and runner-agent's /ready
+    # verdicts. Checked before every card-level gate — the host can't
+    # claim ANY card while denied.
+    deny = dr.claim_denied_hosts()
+    deny_why = deny.get(dr.canon_host(host)) if deny else None
+    if deny_why:
+        raise ValueError(
+            f"not claimable — {host} is claim-denied "
+            f"(runner_claim_deny: {deny_why})")
     # Claim-time routing consistency (OPS-2612): a staged lane_envelope
     # whose executor disagrees with the card's routing is classifier
     # output gone stale — e.g. /card-set re-pinned executor=devin on

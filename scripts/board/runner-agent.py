@@ -2364,6 +2364,17 @@ def _claimable(card: dict) -> tuple:
     The gate order IS claimable(); the reason feeds /ready verdicts so
     the board can say *why* a card waits instead of silently starving."""
     a = _act(card)
+    # Host-level claim deny (ssot.kanban.yml runner_claim_deny) —
+    # mirror of board-api do_claim's refusal so a denied host defers
+    # with a board-visible reason instead of claiming cards the API
+    # would refuse anyway. dr_module() is None on hosts without a
+    # chaba checkout — fail open there (the API door still enforces).
+    dr = dr_module()
+    cdh = getattr(dr, "claim_denied_hosts", None) if dr else None
+    deny = cdh() if cdh else {}
+    deny_why = deny.get(_host_key()) if deny else None
+    if deny_why:
+        return "", f"host claim-denied (runner_claim_deny: {deny_why})"
     # KNB-0036 follow-through: the claim queue is column-scoped. A stale
     # action.status=queued on a done/review/lab card (finish-less
     # close-outs and do_move leave exactly that) is off-queue — never

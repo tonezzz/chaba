@@ -2839,6 +2839,40 @@ def fleet_capabilities(ssot: Path | None = None) -> dict:
     return fleet
 
 
+_CLAIM_DENY_CACHE: dict = {}
+
+
+def claim_denied_hosts(ssot: Path | None = None) -> dict:
+    """{canon_host: reason} from execution.concurrency.runner_claim_deny
+    in ssot.kanban.yml — hosts whose claims the board refuses outright.
+
+    For runners that can't be fixed remotely (member devices with no
+    ssh/deploy path, e.g. kk-mac's stale launchd runner-agent): the
+    deny is enforced at the atomic /claim door in board-api do_claim
+    and mirrored client-side in runner-agent._claimable so a current
+    runner defers with a board-visible note instead of hammering.
+    mtime+signature-cached like fleet_capabilities; {} on any
+    read/parse failure or a non-dict value — a schema hiccup must
+    never wedge the claim fleet."""
+    path = ssot or kanban_ssot_path()
+    try:
+        mtime = path.stat().st_mtime
+        import yaml  # lazy — same constraint as fleet_capabilities
+        raw = _find_key(yaml.safe_load(path.read_text()) or {},
+                        "runner_claim_deny")
+    except Exception:
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    sig = tuple(sorted((str(k), str(v)) for k, v in raw.items()))
+    hit = _CLAIM_DENY_CACHE.get(str(path))
+    if hit and hit[0] == (mtime, sig):
+        return hit[1]
+    out = {canon_host(h): str(r) for h, r in raw.items() if str(h).strip()}
+    _CLAIM_DENY_CACHE[str(path)] = ((mtime, sig), out)
+    return out
+
+
 def blocker_released(card: dict | None) -> bool:
     """blocked_by release predicate shared by every claim gate —
     kanban-dispatch._blocker_released, runner-agent.blocker_released
