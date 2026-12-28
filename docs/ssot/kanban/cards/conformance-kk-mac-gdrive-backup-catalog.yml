@@ -1,0 +1,96 @@
+id: conformance-kk-mac-gdrive-backup-catalog
+title: 'conformance: kk-mac-gdrive-backup.yml — gated-apply card_id gap + uncataloged timer'
+column: backlog
+updated: 2026-12-28 10:52
+priority: low
+tags:
+- conformance
+- ansible
+- drift
+spec: 'Conformance verdict drift on ansible/playbooks/kk-mac-gdrive-backup.yml (verdict: docs/reports/conformance/verdicts/ansible-playbooks-kk-mac-gdrive-backup-yml.json,
+  frontier unit ansible/playbooks/kk-mac-gdrive-backup.yml). Two findings vs docs/ssot/infrastructure/ssot.ansible-change-procedure.yml:
+
+
+  1. GATED-APPLY TRACEABILITY: playbook mutates under kk_external_retire_apply / kk_mac_backup_apply but has NO
+  card_id/card_ref assert. var_contract.gated_apply + prep_plan_apply_verify.stages.apply.required_vars mandate
+  card_id or card_ref on every gated apply (OPS-1424 decision 3A). Fix: add a pre_tasks assert like immich-upgrade.yml
+  lines 44-50 requiring card id when either apply flag is true (accept -e kk_backup_card_id or reuse a shared card_id
+  var).
+
+
+  2. TIMER CATALOG GAP: play 3 installs kk-mac-gdrive-backup.{service,timer} on tony-dell via inline copy content:
+  — no ssot.jobs.yml job, no ansible/files/tony-dell/ unit, so scripts/ops/timer-catalog-audit.py classifies it
+  UNKNOWN. Already listed in focus-inbox/2026-12-27-081434-timer-catalog-audit.yml under tony-dell uncataloged timers.
+  Fix (pick one): (a) move unit content to ansible/files/tony-dell/kk-mac-gdrive-backup.{service,timer} and copy
+  from there; (b) add an ssot.jobs.yml job entry; (c) add kk-mac-gdrive-backup.timer to ANSIBLE_MANAGED in timer-catalog-audit.py
+  with a comment citing this playbook. Option (a) is preferred — codified bytes beat inline content for auditability.
+
+
+  Verify: ansible-playbook --check --diff --limit tony-macbook,kk-mac,tony-dell still clean; timer-catalog-audit.py
+  no longer reports the timer UNKNOWN.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798429956
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-28 10:52
+  from: chaba
+  text: classified as free_lane (kw:installs conf 1.00)
+- at: 2026-12-28 10:52
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-28 10:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares apply, change, comment,
+    diff, playbook, task)'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-gdrive-backup-yml-gated-applies-l-9acdee'' (backlog/idle
+    shares apply, backup, gated, gdrive, mac, traceability)'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares either, flag, line,
+    move, pre)'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares contract,
+    like, move, pre)'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares already, like,
+    play)'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''repurpose-sda-wd-750g-usb-as-storage-red-a046e7'' (backlog/idle
+    shares backup, gdrive, reuse)'
+- at: 2026-12-28 10:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares plan, reuse)'
+ref: OPS-3526
+awaiting_action: true
