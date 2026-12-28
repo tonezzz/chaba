@@ -36,6 +36,9 @@ playbooks/openchamber-update.yml   # npm @openchamber/web + @opencode/cli + patc
 playbooks/tool-versions-probe.yml  # read-only fleet software-version probe -> reports + MDDB digest (daily via ansible-audit-board)
 playbooks/software-update.yml      # umbrella actuator: resolves latest, imports policy:auto playbooks
 playbooks/verify-host-software.yml # read-only R7 capability audit vs ssot.host-software.yml
+playbooks/network-drift-audit.yml  # read-only LAN drift audit — default route,
+                                   # 192.168.x addrs, wifi SSID vs network_drift
+                                   # expectations (daily via ansible-audit-board)
 playbooks/unit-lifecycle.yml   # gated start/stop/restart/enable/disable/mask/unmask of one
                                # systemd unit (user|system); probe by default,
                                # apply needs unit_lifecycle_apply+card_id+--limit
@@ -253,6 +256,25 @@ ansible-playbook playbooks/archive-offload.yml --limit idc02 \
 ansible-playbook playbooks/archive-offload.yml --limit idc02 \
   -e offload_apply=true -e offload_card=OPS-XXXX \
   -e offload_prune=/path/to/subdir-only   # optional; default = src
+
+# Fleet LAN network-drift audit (read-only; probes workstations+portable)
+ansible-playbook playbooks/network-drift-audit.yml --check --diff
+ansible-playbook playbooks/network-drift-audit.yml
+ansible-playbook playbooks/network-drift-audit.yml --limit tony-omen
+
+# network-drift-audit specifics:
+#   - Detects the 2026-12-28 Archer-AP drift class: stale 192.168.0.x/1.x
+#     leases alongside the home net, wrong/unreachable default gateway,
+#     off-home-net always-on hosts, non-home wifi SSIDs.
+#   - Expectations: playbooks/vars/network-drift-defaults.yml
+#     (expected_cidr/gateway/anchors/home_ssids/always_on); per-host
+#     overrides via host_vars `<host>/vars.yml` `network_drift:` map
+#     (tony-dell + tony-omen set always_on: true).
+#   - Deltas are DRIFT: (board alert) or NOTE: (portable off-net,
+#     transient anchor loss); artifacts land in
+#     reports/ansible-benchmark/network-drift/<host>.yml.
+#   - Board notify dedupes on fp=<host:count> like audit-fleet-services;
+#     card id ansible-network-drift.
 
 # Fleet MCP verification audit (read-only; tailnet/MCP config required on host)
 ansible-playbook playbooks/audit-mcp-verify.yml --check --diff

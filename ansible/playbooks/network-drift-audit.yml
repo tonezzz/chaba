@@ -1,0 +1,415 @@
+---
+# network-drift-audit.yml — LAN network-state drift audit (read-only).
+#
+# Detects the drift class behind the 2026-12-28 Archer C5 AP-mode
+# incident (card network-drift-audit-playbook): clients silently holding
+# stale 192.168.0.x leases, a dead preferred default route, wrong-subnet
+# WiFi roams — none of which any service audit sees.
+#
+# Per home-LAN host (workstations + portable, Linux only) a single JSON
+# probe collects: default route, all global IPv4 addrs, connected WiFi
+# SSIDs, and ping results to the gateway + Archer AP anchor. The
+# controller-side diff then flags:
+#   DRIFT — retired/foreign 192.168.x addr alongside the home subnet,
+#           off-home-net on an always-on host, wrong/unreachable default
+#           gateway, unreachable gateway.
+#   NOTE  — portable host legitimately off-net, Archer anchor down
+#           (transient AP reboot), WiFi SSID outside the home set.
+#
+# Expectations live in `network_drift` (play vars defaults + per-host
+# host_vars override):
+#   expected_cidr, gateway, anchors, home_ssids, always_on
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/network-drift-audit.yml
+#   ansible-playbook playbooks/network-drift-audit.yml --limit tony-omen
+#
+# Artifacts: reports/ansible-benchmark/network-drift/<inventory_host>.yml
+# (controller-side, gitignored like reports/ansible-benchmark/services/).
+# Scheduled daily via the canonical idc02 ansible-audit-board lane.
+
+- name: Probe LAN network state on home-LAN hosts
+  hosts: workstations:portable:!macos:!disabled:!phones
+  gather_facts: false
+  become: false
+  strategy: free
+  vars_files:
+    - vars/network-drift-defaults.yml
+  vars:
+    benchmark_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/network-drift"
+    network_drift_merged: >-
+      {{ network_drift_defaults
+         | combine(hostvars[inventory_hostname].network_drift | default({})) }}
+
+  tasks:
+    - name: Probe network state (single round-trip, JSON out)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import ipaddress, json, os, subprocess
+
+        def sh(c, timeout=15):
+            try:
+                p = subprocess.run(["bash", "-c", c], capture_output=True,
+                                   text=True, timeout=timeout)
+                return p.stdout
+            except Exception:
+                return ""
+
+        # Default route — lowest metric wins.
+        routes = []
+        for line in sh("ip -4 route show default").splitlines():
+            p = line.split()
+            try:
+                routes.append({
+                    "gw": p[p.index("via") + 1],
+                    "dev": p[p.index("dev") + 1],
+                    "metric": int(p[p.index("metric") + 1]) if "metric" in p else 0,
+                })
+            except (ValueError, IndexError):
+                pass
+        routes.sort(key=lambda r: r["metric"])
+
+        # All global-scope IPv4 addrs per interface.
+        addrs = {}
+        for line in sh("ip -4 -o addr show").splitlines():
+            if "inet" not in line or "scope global" not in line:
+                continue
+            p = line.split()
+            try:
+                i = p.index("inet")
+            except ValueError:
+                continue
+            iface = p[1].split("@")[0]
+            addrs.setdefault(iface, []).append(p[i + 1])
+
+        # Tag 192.168.0.0/16 addrs (the LAN space that drifted) with
+        # home-subnet membership; tailscale/CGNAT/docker stay out of scope.
+        net = None
+        try:
+            net = ipaddress.ip_network(os.environ.get("ND_CIDR", ""))
+        except ValueError:
+            pass
+        lan_space = ipaddress.ip_network("192.168.0.0/16")
+        # Virtual/overlay ifaces legitimately carry 192.168.x (libvirt
+        # virbr0=192.168.122.x, docker bridges, tailscale) — exclude.
+        import re
+        virt_re = re.compile(
+            r"^(lo|virbr|docker|br-|veth|cni|podman|libvirt|lxc|tun|tap|"
+            r"wg|tailscale|zt|vmnet|vboxnet|docker0|virbr)")
+        lan_addrs = []
+        for iface, lst in addrs.items():
+            if virt_re.match(iface):
+                continue
+            for a in lst:
+                try:
+                    ip = ipaddress.ip_interface(a).ip
+                except ValueError:
+                    continue
+                if ip in lan_space:
+                    lan_addrs.append({
+                        "iface": iface, "addr": a,
+                        "home": bool(net and ip in net),
+                    })
+
+        # Connected WiFi SSIDs (nmcli absent on non-NM hosts -> empty).
+        wifi = []
+        for line in sh("nmcli -t -f active,ssid dev wifi").splitlines():
+            if ":" not in line:
+                continue
+            active, _, ssid = line.partition(":")
+            if active == "yes" and ssid:
+                wifi.append({"ssid": ssid})
+
+        # Anchor reachability — plain ping, 1s timeout each.
+        def ping(ip):
+            try:
+                return subprocess.run(
+                    ["ping", "-c1", "-W1", ip],
+                    capture_output=True, timeout=5).returncode == 0
+            except Exception:
+                return False
+
+        anchors = json.loads(os.environ.get("ND_ANCHORS", "[]"))
+        ping_results = {ip: ping(ip) for ip in anchors}
+
+        print(json.dumps({
+            "default_route": routes[0] if routes else None,
+            "routes": routes,
+            "addrs": addrs,
+            "lan_addrs": lan_addrs,
+            "wifi": wifi,
+            "ping": ping_results,
+        }))
+        PYEOF
+      environment:
+        ND_ANCHORS: "{{ network_drift_merged.anchors | to_json }}"
+        ND_CIDR: "{{ network_drift_merged.expected_cidr }}"
+      register: probe
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+
+    - name: Store snapshot for the controller-side diff
+      ansible.builtin.set_fact:
+        netprobe: "{{ probe.stdout | from_json }}"
+      when: probe.stdout is defined and probe.stdout | length > 0
+      ignore_unreachable: true
+
+    - name: Mark unreachable hosts so the diff still renders a report
+      ansible.builtin.set_fact:
+        netprobe: {"unreachable": true}
+      when: not (probe.stdout is defined and probe.stdout | length > 0)
+      ignore_unreachable: true
+
+- name: Diff snapshots against network_drift expectations (controller-side)
+  # Hosts pattern mirrors play 1 so --limit keeps this play non-empty;
+  # every task delegates to localhost + run_once (same trick as
+  # audit-fleet-services.yml).
+  hosts: workstations:portable:!macos:!disabled:!phones
+  gather_facts: false
+  become: false
+  vars_files:
+    - vars/network-drift-defaults.yml
+  vars:
+    benchmark_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/network-drift"
+    audited_hosts: >-
+      {{ groups['workstations'] | default([])
+         + groups['portable'] | default([])
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | difference(groups['phones'] | default([]))
+         | unique | sort }}
+    board_notify: false
+    board_api_base: "https://idc03.taila0626a.ts.net:10000"
+    board_from: "devin"
+
+  tasks:
+    - name: Ensure the report dir exists
+      ansible.builtin.file:
+        path: "{{ benchmark_out }}"
+        state: directory
+        mode: "0755"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Render per-host network-drift reports (probed hosts only)
+      ansible.builtin.template:
+        src: network-drift-report.j2
+        dest: "{{ benchmark_out }}/{{ target }}.yml"
+        mode: "0644"
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        loop_var: target
+      when: hostvars[target].netprobe is defined
+      run_once: true
+      delegate_to: localhost
+
+    - name: Show delta counts per host
+      ansible.builtin.debug:
+        msg: >-
+          {{ item }}: {{ (lookup('file', benchmark_out + '/' + item + '.yml')
+             | from_yaml).deltas | length }} delta(s)
+      loop: "{{ audited_hosts }}"
+      when: hostvars[item].netprobe is defined
+      run_once: true
+      delegate_to: localhost
+
+    - name: Compute network-drift summary and fingerprint
+      ansible.builtin.set_fact:
+        netdrift_hosts: >-
+          {%- set out = [] -%}
+          {%- for h in audited_hosts -%}
+            {%- if hostvars[h].netprobe is defined -%}
+            {%- set rpt = (lookup('file', benchmark_out + '/' + h + '.yml', errors='ignore') | default('', true)) -%}
+            {%- if rpt -%}
+              {%- set y = rpt | from_yaml -%}
+              {%- set deltas = y.get('deltas', []) -%}
+              {%- set drift = deltas | select('match', '^DRIFT') | list -%}
+              {%- if drift | length > 0 -%}
+                {%- set _ = out.append({'host': h, 'count': (drift | length)}) -%}
+              {%- endif -%}
+            {%- endif -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ out }}
+        netdrift_fingerprint: >-
+          {%- set out = [] -%}
+          {%- for h in audited_hosts -%}
+            {%- if hostvars[h].netprobe is defined -%}
+            {%- set rpt = (lookup('file', benchmark_out + '/' + h + '.yml', errors='ignore') | default('', true)) -%}
+            {%- if rpt -%}
+              {%- set y = rpt | from_yaml -%}
+              {%- set drift = (y.get('deltas', []) | select('match', '^DRIFT') | list) -%}
+              {%- if drift | length > 0 -%}
+                {%- set _ = out.append(h ~ ':' ~ (drift | length)) -%}
+              {%- endif -%}
+            {%- endif -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ out | join('|') }}
+      run_once: true
+      delegate_to: localhost
+
+    - name: Notify board-api when network drift found
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/card"
+        method: POST
+        body_format: json
+        status_code: [200, 201, 400]
+        return_content: true
+        body:
+          id: ansible-network-drift
+          title: "Ansible audit: LAN network drift detected"
+          column: backlog
+          action: {type: manual}
+          from: "{{ board_from }}"
+          spec: >-
+            Read-only network-drift-audit detected LAN route/IP/SSID drift vs
+            network_drift expectations (home net 192.168.2.0/24, gw 192.168.2.1).
+            Hosts: {{ netdrift_hosts | map(attribute='host') | join(', ') }}.
+            Report dir: reports/ansible-benchmark/network-drift/. No remediation performed.
+      when:
+        - board_notify | bool
+        - (netdrift_hosts | length) > 0
+      register: netdrift_card
+      run_once: true
+      delegate_to: localhost
+
+    - name: Fail on unexpected network-drift card create error
+      ansible.builtin.fail:
+        msg: "board-api /card create failed: {{ netdrift_card.content | default('') }}"
+      when:
+        - board_notify | bool
+        - (netdrift_hosts | length) > 0
+        - netdrift_card.status not in [200, 201]
+        - "'already exists' not in (netdrift_card.content | default(''))"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Fetch network-drift card for comment dedupe
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/card/ansible-network-drift"
+        method: GET
+        return_content: true
+        status_code: [200, 404]
+      register: netdrift_card_for_comment
+      run_once: true
+      delegate_to: localhost
+      when:
+        - board_notify | bool
+        - (netdrift_hosts | length) > 0
+
+    - name: Compute network-drift comment dedupe
+      ansible.builtin.set_fact:
+        netdrift_comment_text: >-
+          network-drift-audit: {{ netdrift_hosts | length }} host(s) with DRIFT deltas.
+          fp={{ netdrift_fingerprint }}. {{ netdrift_hosts | to_json }}
+        netdrift_comment_is_dup: >-
+          {{
+            (netdrift_card_for_comment.status | default(404)) == 200
+            and (
+              ((netdrift_card_for_comment.json.card.comms | default([]))
+                | selectattr('from', 'equalto', board_from)
+                | selectattr('text', 'defined')
+                | selectattr('text', 'search', 'fp=' ~ (netdrift_fingerprint | regex_escape))
+                | list | length) > 0
+            )
+          }}
+      run_once: true
+      delegate_to: localhost
+      when:
+        - board_notify | bool
+        - (netdrift_hosts | length) > 0
+
+    - name: Comment network-drift summary
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/comment"
+        method: POST
+        body_format: json
+        status_code: [200, 201]
+        body:
+          id: ansible-network-drift
+          from: "{{ board_from }}"
+          text: "{{ netdrift_comment_text }}"
+      when:
+        - board_notify | bool
+        - (netdrift_hosts | length) > 0
+        - not (netdrift_comment_is_dup | default(false) | bool)
+      run_once: true
+      delegate_to: localhost
+
+    - name: Fetch network-drift card for cleared check
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/card/ansible-network-drift"
+        method: GET
+        return_content: true
+        status_code: [200, 404]
+      register: netdrift_card_for_cleared
+      run_once: true
+      delegate_to: localhost
+      when:
+        - board_notify | bool
+        - (netdrift_hosts | length) == 0
+
+    - name: Compute network-drift cleared comment
+      ansible.builtin.set_fact:
+        netdrift_cleared_comment: >-
+          network-drift-audit: all clear, no DRIFT hosts. fp=cleared.
+        netdrift_cleared_needed: >-
+          {{
+            (netdrift_card_for_cleared.status | default(404)) == 200
+            and (
+              (
+                (netdrift_card_for_cleared.json.card.comms | default([]))
+                  | selectattr('from', 'equalto', board_from)
+                  | selectattr('text', 'defined')
+                  | selectattr('text', 'search', 'fp=')
+                  | list
+              ) | length > 0
+            )
+            and (
+              'fp=cleared' not in (
+                (
+                  (netdrift_card_for_cleared.json.card.comms | default([]))
+                    | selectattr('from', 'equalto', board_from)
+                    | selectattr('text', 'defined')
+                    | selectattr('text', 'search', 'fp=')
+                    | list | last
+                ).text | default('')
+              )
+            )
+          }}
+      run_once: true
+      delegate_to: localhost
+      when:
+        - board_notify | bool
+        - (netdrift_hosts | length) == 0
+
+    - name: Comment network-drift cleared
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/comment"
+        method: POST
+        body_format: json
+        status_code: [200, 201]
+        body:
+          id: ansible-network-drift
+          from: "{{ board_from }}"
+          text: "{{ netdrift_cleared_comment }}"
+      when:
+        - board_notify | bool
+        - (netdrift_hosts | length) == 0
+        - netdrift_cleared_needed | default(false) | bool
+      run_once: true
+      delegate_to: localhost
+
+    - name: Show kanban notify summary
+      ansible.builtin.debug:
+        msg:
+          board_notify: "{{ board_notify }}"
+          drift_hosts: "{{ netdrift_hosts | map(attribute='host') | list }}"
+          fingerprint: "{{ netdrift_fingerprint }}"
+          comment_skipped_as_dup: "{{ netdrift_comment_is_dup | default(false) }}"
+          cleared_comment_posted: "{{ netdrift_cleared_needed | default(false) }}"
+      when: board_notify | bool
+      run_once: true
+      delegate_to: localhost

@@ -62,6 +62,7 @@ PLAYBOOKS=(
   audit-aihub-bridge
   audit-container-env
   audit-vault-slots
+  network-drift-audit
 )
 
 cd "$ANSIBLE_DIR" || exit 2

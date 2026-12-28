@@ -1,0 +1,77 @@
+{# network-drift-report.j2 — per-host LAN drift report.
+   Context: target (inventory_hostname), hostvars, network_drift_defaults.
+   Probe JSON lives at hostvars[target].netprobe (see
+   playbooks/network-drift-audit.yml play 1). Deltas are prefixed DRIFT:
+   (counts toward the board alert) or NOTE: (informational — portable
+   hosts off-net, transient anchor loss, non-home WiFi). #}
+{%- set nd = network_drift_defaults | combine(hostvars[target].network_drift | default({})) -%}
+{%- set ns = namespace(deltas=[]) -%}
+{%- set snap = hostvars[target].netprobe | default({}) -%}
+{%- if snap.unreachable | default(false) -%}
+{%-   if nd.always_on | bool -%}
+{%-     set _ = ns.deltas.append("DRIFT: host unreachable via ssh — always-on host, empty probe") -%}
+{%-   else -%}
+{%-     set _ = ns.deltas.append("NOTE: host unreachable via ssh — portable/asleep tolerated") -%}
+{%-   endif -%}
+{%- else -%}
+{%-   set lan = snap.lan_addrs | default([]) -%}
+{%-   set on_net = lan | selectattr('home') | list -%}
+{%-   set foreign = lan | rejectattr('home') | list -%}
+{%-   if on_net | length > 0 -%}
+{%-     for f in foreign -%}
+{%-       set _ = ns.deltas.append(
+            "DRIFT: stale-subnet-ip " ~ f.addr ~ " on " ~ f.iface
+            ~ " alongside home net " ~ nd.expected_cidr) -%}
+{%-     endfor -%}
+{%-   elif foreign | length > 0 -%}
+{%-     set sev = 'DRIFT' if (nd.always_on | bool) else 'NOTE' -%}
+{%-     set _ = ns.deltas.append(
+          sev ~ ": off-home-net — foreign 192.168 addrs "
+          ~ (foreign | map(attribute='addr') | join(','))
+          ~ " and no addr in " ~ nd.expected_cidr) -%}
+{%-   else -%}
+{%-     set sev = 'DRIFT' if (nd.always_on | bool) else 'NOTE' -%}
+{%-     set _ = ns.deltas.append(
+          sev ~ ": off-home-net — no 192.168 addr and none in "
+          ~ nd.expected_cidr) -%}
+{%-   endif -%}
+{%-   if on_net | length > 0 -%}
+{%-     set gw = nd.gateway -%}
+{%-     set dr = snap.default_route -%}
+{%-     if dr is none -%}
+{%-       set _ = ns.deltas.append("DRIFT: no default route while on " ~ nd.expected_cidr) -%}
+{%-     elif dr.gw != gw -%}
+{%-       set _ = ns.deltas.append(
+            "DRIFT: default gw " ~ dr.gw ~ " via " ~ dr.dev
+            ~ " metric " ~ dr.metric ~ " != expected " ~ gw) -%}
+{%-     endif -%}
+{%-     if (snap.ping | default({})).get(gw) == false -%}
+{%-       set _ = ns.deltas.append("DRIFT: gateway " ~ gw ~ " unreachable (ping fail)") -%}
+{%-     endif -%}
+{%-     for a in (nd.anchors | default([])) -%}
+{%-       if a != gw and (snap.ping | default({})).get(a) == false -%}
+{%-         set _ = ns.deltas.append("NOTE: anchor " ~ a ~ " unreachable (AP reboot?)") -%}
+{%-       endif -%}
+{%-     endfor -%}
+{%-     for w in (snap.wifi | default([])) -%}
+{%-       if w.ssid not in (nd.home_ssids | default([])) -%}
+{%-         set _ = ns.deltas.append(
+              "NOTE: wifi ssid " ~ w.ssid ~ " not in home_ssids") -%}
+{%-       endif -%}
+{%-     endfor -%}
+{%-   endif -%}
+{%- endif -%}
+host: "{{ target }}"
+probed: true
+drift_expectations:
+  expected_cidr: "{{ nd.expected_cidr }}"
+  gateway: "{{ nd.gateway }}"
+  always_on: "{{ nd.always_on }}"
+probe:
+{{ (hostvars[target].netprobe | default({})) | to_nice_yaml(indent=2) | indent(2, true) }}
+deltas:
+{% for d in ns.deltas %}
+  - {{ d | to_json }}
+{% else %}
+  []
+{% endfor %}

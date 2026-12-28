@@ -1,0 +1,28 @@
+# network-drift-defaults.yml — shared expectations for
+# playbooks/network-drift-audit.yml. Per-host overrides go in
+# inventory/host_vars/<host>/vars.yml as a `network_drift:` mapping
+# (keys merge over these defaults via `combine`).
+#
+# expected_cidr — the home LAN subnet hosts should hold an addr in.
+# gateway      — expected default-route gateway while on that net.
+# anchors      — extra IPs pinged per host (gateway is always checked
+#                separately); failures are NOTE-level (AP reboots are
+#                transient). Keep the gateway out of anchors or it is
+#                pinged twice harmlessly.
+# home_ssids    — SSIDs considered "home"; connected wifi outside this
+#                set is NOTE-level.
+# always_on    — host should never legitimately be off the home net
+#                (always-on LAN hosts). Portable laptops leave false:
+#                off-net probes degrade to NOTE.
+network_drift_defaults:
+  expected_cidr: "192.168.2.0/24"
+  gateway: "192.168.2.1"
+  anchors:
+    - "192.168.2.1"
+    - "192.168.2.200"   # tony-archer-c5 AP (docs/kb/tplink-archer-c5-admin-api.md)
+  home_ssids:
+    - TONY-WIFI_2.4G
+    - TONY-WIFI_5G
+    - TP-Link_C4DC
+    - TP-Link_C4DC_5G
+  always_on: false
