@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
 column: doing
-updated: 2026-12-28 21:37
+updated: 2026-12-28 22:44
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -15,9 +15,6 @@ spec: 'Follow-ups: (a) decide if sandbox is adopted for unattended dispatch with
   next per the feature-gap report devin-feature-gap-2026-12-18.md.'
 ref: DEV-1709
 comms:
-- at: 2026-12-25 00:30
-  from: chaba
-  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-25 01:00'
 - at: 2026-12-25 00:30
   from: chaba
   text: 'merge-sweep: zero-commit x18 consecutive — no delivered work — head is an old base commit — nothing committed;
@@ -780,6 +777,13 @@ comms:
   text: 'attempt on con01: recovered the feature-gap + probe reports from chaba git history (276b77684ac on idc02
     tony-projects). Plan: retest ACP review agent on tony-omen (now devin 3000.18.13, was 3000.17.20 at probe time),
     decide sandbox adoption incl. /tmp caveat, then wire remaining hooks.'
+- at: 2026-12-28 22:44
+  from: devin
+  text: 'DONE (attempt on con01, prior fails were ~4s unit crashes not work failures). (a) sandbox ADOPTED as opt-in
+    DISPATCH_SANDBOX=1 — /tmp host-shared confirmed, PrivateTmp impossible (breaks bwrap userns under apparmor_restrict_unprivileged_userns=1),
+    mitigated via TMPDIR/XDG redirect + per-path Write scopes + bwrap preflight; host-gated (no bwrap on con01/idc02/idc03).
+    (b) ACP review UNBLOCKED — root cause was MCP warm-up (aws-lambda plugin); new scripts/devin/acp-review.py runs
+    review agent under '
 action:
   type: dispatch
   status: running
