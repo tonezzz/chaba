@@ -55,6 +55,9 @@ customizations are:
 - Keyless/Nominatim geocode fallback behavior.
 - Thai Flood Hub inundation layers and local layer registrations.
 - Sorted registry order and small UI fixes such as the clean-view toggle.
+- iOS browser-mode constraint: `apple-mobile-web-app-capable=no` and
+  `mobile-web-app-capable=no`; getUserMedia does not work in the standalone
+  home-screen PWA, so the page must open in mobile Safari.
 - Post-build production patches codified in `scripts/gev/patch-gev-dist.sh`
   and `stacks/web/scripts/gev-patch-dist.mjs`.
 - In-page tour/player support and the external `gev-cmd` command contract.
@@ -137,6 +140,14 @@ expected failures. If upstream intentionally changed schemas/tool pins,
 regenerate the pin/snapshot through the project's own tooling and record what
 changed. Do not blanket-ignore failures.
 
+Known tony-dell resource caveat: the very large `src/ui/contextPanel.test.mjs`
+can hit Node's default approximately-2 GB old-space ceiling on this host even
+when every assertion passes. The accepted verification pattern is to rerun that
+one file with `node --max-old-space-size=4096 ... --test
+src/ui/contextPanel.test.mjs`; record both the aggregate-suite OOM and the
+isolated pass/fail counts in the evidence. A missing assertion, not merely the
+OOM, remains a real failure.
+
 Regenerate/check the Gemini bridge tool declaration snapshot when the tool
 surface changed:
 
@@ -195,9 +206,16 @@ base, iOS mic capability metas, service-worker registration expectations, and
 Stage the patched dist into a chaba worktree, not the live/job checkout:
 
 ```bash
-rsync -a \
+# vite-plugin-cesium follows the /apps/gev/ base and emits
+# dist/apps/gev/cesium/, while index.html correctly references the deployed
+# root /apps/gev/cesium/. Rehome that generated Cesium tree during staging;
+# do not commit the nested dist/apps/gev/ prefix.
+rsync -a --exclude='/apps/' \
   ~/gods-eye-view-upstream-YYYY-MM-DD/dist/ \
   /path/to/chaba-worktree/stacks/web/public/apps/gev/
+rsync -a \
+  ~/gods-eye-view-upstream-YYYY-MM-DD/dist/apps/gev/cesium/ \
+  /path/to/chaba-worktree/stacks/web/public/apps/gev/cesium/
 ```
 
 Do not use `rsync --delete` as the default. The staged app contains local
