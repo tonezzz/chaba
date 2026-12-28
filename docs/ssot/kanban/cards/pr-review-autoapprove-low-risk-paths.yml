@@ -1,0 +1,53 @@
+id: pr-review-autoapprove-low-risk-paths
+title: Auto-approve/auto-merge PRs touching low-risk paths only
+column: backlog
+updated: 2026-12-28 11:42
+brief: 'PR review is the fleet merge bottleneck: green PRs sit overnight waiting for a human click (PRs #450-454,
+  #463-464 all queued on review). Ruleset master-pr-ci-gate requires 1 approving review + ci-gate; auto-merge is
+  already armed fleet-wide by scripts/audits/pr-auto-merge.py, so the only missing piece is the approval.'
+priority: medium
+tags:
+- ci
+- pr-review
+- efficiency
+spec: 'Implement path-scoped auto-approval: a workflow (or extend pr-auto-merge.py) that submits an approving review
+  ONLY when the PR diff touches an allowlist (docs/**, *.md, reports/**, scripts/devin/rust-bench/**, manifest-only
+  changes). BLOCKED on credential decision: GITHUB_TOKEN approvals do not count toward required reviews — needs
+  either (a) a machine-user PAT stored as repo secret AUTO_APPROVE_TOKEN, or (b) fixing Devin Autoapprover coverage
+  for tonezzz/chaba (/devin review comments never posted on #463/#464). Status checks still gate the merge; the
+  approval only satisfies the review count. Decide credential path first.'
+ref: OPS-3527
+comms:
+- at: 2026-12-28 11:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares change, comment, diff,
+    human)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares approve, coverage,
+    extend, user)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    already, human, required)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares allowlist, either, still)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares credential, human,
+    secret)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares touch,
+    touching)'
