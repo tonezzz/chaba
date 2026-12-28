@@ -2,7 +2,7 @@ id: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
 title: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
   drain'
 column: done
-updated: 2026-12-28 17:29
+updated: 2026-12-28 18:35
 priority: high
 tags:
 - mddb
@@ -696,6 +696,12 @@ comms:
     on idc03. Delete drain relaunched (pid 2301414): 40k/184k keys sent, deleted=28 REAL, notFound=39,472 — i.e.
     the expired backlog was already removed by the weekend''s drains + nightly sweeps; remaining keys are stale-snapshot
     residue. host-logs doc count unverifiable vi'
+- at: 2026-12-28 18:35
+  from: devin
+  text: 'GOMEMLIMIT probe shipped durably: PR #469 merged to master (stacks/idc03/mddb-ops/mddb-ops.container 1300MiB
+    -> 4096MiB). Live quadlet on idc03 already at 4096MiB since 2026-12-28 ~16:05 ICT — repo and live now converge;
+    next quadlet converge will not revert. Delete-latency probe remains inconclusive (backlog drained; notFound
+    batches are index-probe bound on the 24G file, not GC bound). Durable regrowth issue tracked on MEM-3288.'
 requests:
 - id: mddb-ops-host-logs-delete-path-is-collap-efac3c
   ask: mddb-ops host-logs delete path is collapsed (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs
