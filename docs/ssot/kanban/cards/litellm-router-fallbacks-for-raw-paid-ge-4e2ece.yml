@@ -1,7 +1,7 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
-column: backlog
-updated: 2026-12-28 18:23
+column: doing
+updated: 2026-12-28 18:24
 priority: medium
 tags:
 - ops
@@ -29,13 +29,13 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798456584
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1  devin-task-20261228-181608-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261228-181608-evidence-2026-12-23-card-gemin.service: Consumed 4.007s CPU time over 4.672s wall
     clock time, 243M memory peak.'
@@ -47,15 +47,8 @@ action:
   result: 'exit=1  devin-task-20261228-181608-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261228-181608-evidence-2026-12-23-card-gemin.service: Consumed 4.007s CPU time over 4.672s wall
     clock time, 243M memory peak.'
+  runner: mn01
 comms:
-- at: 2026-12-25 08:20
-  from: chaba
-  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
-    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
-- at: 2026-12-25 08:20
-  from: chaba
-  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
-    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
 - at: 2026-12-25 08:20
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 3.50 > 0.7)'
@@ -805,8 +798,14 @@ comms:
 - at: 2026-12-28 18:23
   from: chaba
   text: 'idc02 defers: staggered release window (~199s left)'
+- at: 2026-12-28 18:24
+  from: mn01
+  text: claimed
+- at: 2026-12-28 18:24
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 ref: OPS-3134
 claim:
-  since: 2026-12-28 18:12
+  since: 2026-12-28 18:24
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/litellm-idc02-migration.yml
