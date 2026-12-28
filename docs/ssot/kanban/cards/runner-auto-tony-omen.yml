@@ -2,20 +2,13 @@ id: runner-auto-tony-omen
 title: Runner host `tony-omen` fails 6 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on tony-omen that will strand dispatch cards. Read the note,
   fix on the host, close the card.
-column: review
+column: done
 review_kind: triage
 generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: medium
-note: 'Failing: chaba clone 2188 commits behind origin/master (limit 200); runner-agent: checkout sha 5369010ce441c376
-  != pin 2148a88117a947b2 — chaba clone is stale/divergent; ~/.local/bin/runner-agent sha 026971e7ccc57a13 != pin
-  2148a88117a947b2 — installed build is stale; dispatch-repos: checkout sha 56879b695e72d568 != pin 8199609e928c52d1
-  — chaba clone is stale/divergent; ~/.local/bin/dispatch-repos sha d052bc89dd816f7e != pin 8199609e928c52d1 — installed
-  build is stale; ~/.local/bin/runner-agent sha 026971e7ccc57a13 != repo 2148a88117a947b2 — installed copy drifted;
-  redeploy. Info: chaba origin is fetch-only (by design — no push creds); merge-sweep salvage path verified; ada-voice:
-  push probe ok — declare push:ada-voice in RUNNER_LABELS for the fast path (live probe still gates); sunsynk-card:
-  push probe ok — declare push:sunsynk-card in RUNNER_LABELS for the fast path (live probe still g'
+note: 'Auto-recovered 2026-12-28: all bootstrap checks pass.'
 help: 'Per-check fixes:
 
   - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
@@ -47,7 +40,7 @@ help: 'Per-check fixes:
 
   - runner-agent: Usually self-heals within one chaba-repo-sync tick (sync-runner-tools.sh via git-safe-pull). Manual:
   scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent && ssh <host> chmod +x ~/.local/bin/runner-agent'
-updated: 2026-12-28 12:05
+updated: '2026-12-28'
 comms:
 - at: 2026-12-25 21:15
   from: chaba
