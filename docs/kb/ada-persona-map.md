@@ -71,7 +71,7 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
 | Channel | Mapping |
 |---|---|
 | **PWA / tailnet** | `/` + `/apps/ha/ada-tony` → :8002 **Ada** · `/apps/ha/ada-chaba` → :8008 **Chaba** (household) · `/apps/ha/ada-kk` → :8007 · `/apps/ha/ada-michael`+`/ai/kraut` → :8003 · `/apps/ha/ada-ha` → :8006 lab |
-| **Chaba App** (Android `dev.chaba.phone`) | persona picker → CHABA :8002 (now answers as **Ada** — tile label still says Chaba, app-side rename pending) · KAELWTA :8007 · GUEST :8011 · ADA_DEV omen:8005 |
+| **Chaba App** (Android `dev.chaba.phone`) | home PersonaRow → ADA :8002 (Tony) · HOUSE :8008 (Chaba household) · KAELWTA :8007 (KK) · KRAUT :8003 (Michael, mn-ha) · GUEST :8011 · Triage/ADA_LAB :8006 — all `homeRow` since vc10x (2026-12-28) |
 | **LINE** (`LINE_NAME_BACKENDS`, idc03 line-bot.env) | `@ada`→:8002 **Ada** · `@chaba`→:8008 **Chaba** · `@kaewta`→:8007 · `kaewta-cms`/`kaewta-dev`/`chaba-dev`/`ada-dev`→omen:8009/:8005 · default persona `kaewta` · `LINE_NAME_TH`: kaewta:แก้วตา, chaba:ชบา |
 | **LINE groups** | tony-ha group pinned `chaba` (:8008); kk-ha multihome mention-routed (unaddressed→kaewta) |
 | **Telegram** | per-lane tg-relay units (main→:8002, kk, mn) — **no relay for :8008 yet** |
@@ -97,16 +97,20 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
   released as vc98 `0.9.98+9a1e2cb` via publish-apk.sh): **ada**→:8002
   (Tony personal, label "Ada"), **house**→:8008 (household Chaba —
   NEW tile, key = :8008 `ADA_API_KEY`), **kaewta**→:8007, **guest**→:8011
-  (key baked, device-scoped to `chaba-phone`), **ada_lab**→:8006.
+  (key baked, device-scoped to `chaba-phone`), **ada_lab**→:8006,
+  **kraut**→:8003 `/apps/ha/ada-michael` (mn-ha upstream,
+  `person.michael_nakvachara`; claimants tony/michael — added
+  2026-12-28, `ADA_API_KEY_KRAUT` baked on omen gradle.properties,
+  verified 200 on `/apps/ha/ada-michael/api/health`).
   ADA_DEV folded into ADA_LAB; retired ids `chaba`/`ada_dev` migrate
-  via `Persona.byId` LEGACY_IDS. All 5 keys verified baked on omen
+  via `Persona.byId` LEGACY_IDS. All 6 keys baked on omen
   `~/.gradle/gradle.properties` (hash-matched against the lane key
   stores on idc03).
 - Voice icons: monogram avatars — colored circle + first letter,
   `avatarColor` ARGB on the `Persona` enum (single source for the
   home PersonaRow AND the voice-chat avatar; the old duplicated
   `personaAvatarColor`/`chatAvatarColor` when-blocks are gone).
-- Two claim-gated selectors: home `PersonaRow` (5 tiles) and module
+- Two claim-gated selectors: home `PersonaRow` (6 tiles) and module
   tiles `voice-ada|voice-house|voice-kaewta|voice-ada-lab` — both go
   through `IdentityGate.claimFor` → `PersonaBus.arm` (`voice_armed`
   pref; persona tap is the ONLY voice-on gesture).
@@ -117,6 +121,15 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
 - Tests: 48 JVM unit tests (`./gradlew :app:testDebugUnitTest`) —
   lane contract, claim logic, module personaId guard (ModulesTest).
   TESTING.md §F = TC-F1..F6.
+
+**phoneapp control surface**: Termux `phoneapp.py` (:8000 → edge
+`/apps/phoneapp/`) now serves an MCP endpoint at `POST /mcp`
+(JSON-RPC 2.0, plain JSON — no SSE). Tools: `phone_status`,
+`board_attention`, `board_cards`, `board_comment`, `board_card`,
+`board_action`, `board_request`, `board_respond`, `inbox_add`,
+`compose_status` — OpenChamber/Antigravity point their MCP client at
+`https://tony-dell.taila0626a.ts.net/apps/phoneapp/mcp` (deploy via
+`phone-node.yml phone_action=deploy-app`, gated on card_id).
 
 **Ada Hub / PWA**: hub fronts :8002/:8003/:8007 — no :8008 tab yet.
 
