@@ -1,0 +1,17 @@
+[Unit]
+Description=Read-only kanban triage advice door (L0 classifier, no board mutation)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/CascadeProjects/chaba-tony-dell
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/triage-advice-door.py
+Environment=TRIAGE_ADVICE_BIND=100.102.134.91
+Environment=TRIAGE_ADVICE_PORT=8793
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=30
+
+[Install]
+WantedBy=default.target
