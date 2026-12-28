@@ -1,0 +1,67 @@
+id: opencode-lane-mcp-allowlist-envelope-plumbing
+title: 'opencode lane: carry profile mcp.allowed into staged lane_envelope.mcp_allowlist'
+column: backlog
+updated: 2026-12-28 15:28
+brief: 'Unblocks admitting info-find/mddb-sequence/gs-capture-eval to the staged pool. Today _lane_envelope_plan
+  hardcodes mcp_allowlist=[] and prepare_profile_dispatch requires ==[] for non-remote profiles, so any profile
+  with mcp.allowed tools can never be queue-staged. Change: derive mcp_allowlist from profile mcp.allowed (bounded
+  by lane_gate stage mcp_tools permit list), keep [] for empty-allowed profiles, extend tests.'
+priority: medium
+tags:
+- opencode-lane
+- staged-dispatch
+spec: 'In scripts/board/dispatch_repos.py _lane_envelope_plan: set env.mcp_allowlist = prof.mcp.allowed (filtered
+  to lane_gate-permitted tools for the stage) instead of hardcoded []. Mirror check in runner-agent.prepare_profile_dispatch:
+  mcp_ok for non-remote profiles becomes ''every allowlisted tool is in profile mcp.allowed'' rather than ''==[]''.
+  Verify each candidate profile''s tools are within LANE_MCP_TOOLS/stage mcp_tools. Update tests/board/test_lane_envelope_staging.py
+  + test_executor_contract.py. Context: OPS-3530 Phase 2 admitted doc-draft (empty mcp allowlist) only; the three
+  MCP-needing profiles remain held until this lands + per-profile approval.'
+action:
+  type: dispatch
+  repo: chaba
+  lane: free_lane
+  status: queued
+  queued_at: 1798446490
+  executor: devin
+comms:
+- at: 2026-12-28 15:28
+  from: chaba
+  text: lane_envelope not staged (code-intent) — fell back to executor=devin
+- at: 2026-12-28 15:28
+  from: devin
+  text: filed from OPS-3530 session — discovered while widening STAGED_LANE_PROFILES
+- at: 2026-12-28 15:28
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-28 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-28 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares approval, bounded,
+    envelope, held, queue, staged)'
+- at: 2026-12-28 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admitted, change,
+    today)'
+- at: 2026-12-28 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares approval, land,
+    plan)'
+- at: 2026-12-28 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares env, pool, require)'
+- at: 2026-12-28 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-profile-closeout-lifecycle-mismatch'' (backlog/idle shares
+    profile, stage, staged)'
+- at: 2026-12-28 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares carry, require)'
+ref: OPS-3539
