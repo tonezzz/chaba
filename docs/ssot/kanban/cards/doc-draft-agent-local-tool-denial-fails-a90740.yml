@@ -1,7 +1,7 @@
 id: doc-draft-agent-local-tool-denial-fails-a90740
 title: 'doc-draft + agent-local: tool_denial fails verified-pass lane runs'
 column: doing
-updated: 2026-12-29 05:07
+updated: 2026-12-29 05:09
 spec: 'Found during OPS-3530 Phase-1 pool proof (card opencode-doc-draft-pool-proof-20261228, 2026-12-28). Two independent
   hosts ran the staged doc-draft envelope to verdict=pass + artifact_landed=true, yet the unit exited 1 and the
   card recorded ''finished (failed)''.
@@ -424,6 +424,13 @@ comms:
     finished (failed): start failed: staged; [opencode-lane-profile-model-routing] primer injected 8 lesson(s):
     [opencode-doc; [set-session-intraday-jump-retest] First real opencode-lane dispatch (16:04 con0; [ada-opencode-approval-probe]
     finished (failed): start failed'
+- at: 2026-12-29 05:09
+  from: devin
+  text: 'investigated: root cause confirmed — agent-local runs from instruction_free_cwd scratch (no docs/ symlink),
+    probes hit external_directory denials, classify_failure_reason returns tool_denial before verifier check. Fix
+    already half-landed: default_for_lane free_lane->gemini-3.5-flash-lite (e6f4917b26d) + r2 proof card verified
+    pass on mn01. This dispatch removes litellm/agent-local from doc-draft model.allowed so explicit pins fail model-not-admitted->devin
+    fallback instead of a guaranteed-fail r'
 ref: OPS-3545
 ansible: 'na: opencode lane repo code fix (scratch cwd/tool_denial); no host/service config'
 claim:
