@@ -10,7 +10,8 @@
 // stacks/web/public/apps/gev/assets/.
 //
 // Patches:
-//   api      "/api/...     -> "/apps/gev/api/...     (string literals only)
+//   api      "/api/...     -> "/apps/gev/api/...     (string literals only,
+//            except the shared input-bridge service, which stays at /api/input-bridge)
 //   models   "/models/...  -> "/apps/gev/models/...  (string literals only)
 //   msaa     msaaSamples:4 -> UA-gated 1 on iPad/iPhone (WebGL crash)
 //   playback voice controller plays inbound binary PCM16@24k frames,
@@ -40,11 +41,16 @@ const PLAY_METHODS =
   'stopGeminiAudio(){try{if(this.playSrcs)for(const t of this.playSrcs.splice(0))try{t.stop()}catch{};' +
   'this.playNext=0}catch{}}';
 
+const withoutSharedApiEndpoints = s =>
+  s.replace(/(['"`])\/api\/input-bridge\//g, '$1/__shared_api__/');
+
 const PATCHES = [
   {
     name: 'api prefix',
-    appliedIf: s => !/['"`]\/api\//.test(s),
-    apply: s => s.replace(/(['"`])\/api\//g, '$1/apps/gev/api/'),
+    appliedIf: s => !/['"`]\/api\//.test(withoutSharedApiEndpoints(s)),
+    apply: s => s
+      .replace(/(['"`])\/api\//g, '$1/apps/gev/api/')
+      .replace(/(['"`])\/apps\/gev\/api\/input-bridge\//g, '$1/api/input-bridge/'),
   },
   {
     name: 'models prefix',
@@ -61,7 +67,7 @@ const PATCHES = [
   {
     name: 'voice binary listener',
     anchor: 'addEventListener("message",i=>{if(this.ws===n&&typeof i.data=="string")',
-    appliedIf: s => s.includes('i.data instanceof ArrayBuffer'),
+    appliedIf: s => s.includes('instanceof ArrayBuffer') && s.includes('playGeminiAudio('),
     // regex, not a literal: the JSON temp var is renamed by the minifier on
     // every rebuild (was `s`, then `o` in index-Bd5DfCi5) — capture it.
     apply: s => s.replace(
@@ -74,14 +80,14 @@ const PATCHES = [
   {
     name: 'voice playback methods',
     anchor: 'shortcutVisibilityHandler=null}}',
-    appliedIf: s => s.includes('playGeminiAudio(t){'),
+    appliedIf: s => /playGeminiAudio\(\w+\)\{/.test(s),
     apply: s => s.replace('shortcutVisibilityHandler=null}}',
       'shortcutVisibilityHandler=null}' + PLAY_METHODS + '}'),
   },
   {
     name: 'interrupted flush',
     anchor: 'async handleGeminiMessage(t){t.type==="status"||(',
-    appliedIf: s => s.includes('t.type==="interrupted"?this.stopGeminiAudio()'),
+    appliedIf: s => /\.type===["']interrupted["']/.test(s) && s.includes('stopGeminiAudio()'),
     apply: s => s.replace('async handleGeminiMessage(t){t.type==="status"||(',
       'async handleGeminiMessage(t){t.type==="interrupted"?this.stopGeminiAudio():' +
       't.type==="status"||('),
@@ -89,7 +95,7 @@ const PATCHES = [
   {
     name: 'cleanup playback',
     anchor: 'cleanupSession(){var t;if(this.closingAfterDone=!1,',
-    appliedIf: s => s.includes('this.playCtx&&(this.playCtx.close()'),
+    appliedIf: s => s.includes('playCtx.close()'),
     apply: s => s.replace('cleanupSession(){var t;if(this.closingAfterDone=!1,',
       'cleanupSession(){var t;if(this.stopGeminiAudio&&this.stopGeminiAudio(),' +
       'this.playCtx&&(this.playCtx.close().catch(()=>{}),this.playCtx=null),' +
