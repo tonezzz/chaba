@@ -1,0 +1,72 @@
+id: opencode-lane-card-circuit-breaker
+title: 'opencode lane: per-card circuit breaker on repeated executor failures'
+column: backlog
+updated: 2026-12-28 17:03
+brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
+  those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
+  card must not be able to dominate the safety-critical failure counts.
+priority: high
+tags:
+- opencode-lane
+- reliability
+- dispatch
+spec: 'Add a circuit breaker to the staged-lane claim path (runner-agent executor_defer_reason / _staged_lane_defer
+  area + board-api card state): when a card accumulates N>=3 consecutive opencode-executor failures with the same
+  failure_reason (missing_artifact, unverified_exit, tool_denial, mutating_command, verifier_peek), stop claiming
+  it on the lane and stamp a board-visible defer comm (''lane circuit breaker: N consecutive <reason> failures —
+  held for review'') instead of burning attempts. Reset the counter on verifier_pass or manual retry. Mirror the
+  existing transient-defer pattern (no attempt burned). Also consider excluding infra-flake reasons from lane_gate
+  review()''s safety-critical count or bounding the review window — evaluate which is smaller; the breaker alone
+  may suffice since storms stop accruing records. Verify with unit tests in tests/board/test_executor_contract.py
+  or a new test file; live check = dryrun2-style storm can''t recur.'
+action:
+  type: dispatch
+  repo: chaba
+  lane: free_lane
+  status: queued
+  queued_at: 1798452220
+  executor: devin
+comms:
+- at: 2026-12-28 17:03
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-28 17:03
+  from: devin
+  text: 'filed from OPS-3530 session — production-readiness gap #2'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    count, safety, storm, window)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares alone, defer,
+    instead, window)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares held, staged,
+    verifier)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares count,
+    critical, repeated)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-timeout-vs-shim-budget-gap'' (backlog/idle shares defer,
+    reliability)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-profile-model-routing'' (backlog/queued shares artifact,
+    contract, pass, retry, single, verifier)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares before,
+    manual, visible, window)'
+- at: 2026-12-28 17:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares denial, pass, retry)'
+ref: OPS-3551
