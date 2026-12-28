@@ -85,8 +85,9 @@ homes:
     public_url: null
     voice_backend: null
     planned: true                    # card ha-dev-instances — blocked
-    note: NOT ada-dev.service (idc03 :8005) — that unit is ada-ai's live
-      backend, a layer-2 thing
+    note: NOT ada-dev.service — that unit is ada-ai's live
+      backend on tony-omen :8005 (idc03 twin retired 2026-11-27),
+      a layer-2 thing
 
 # ---------------------------------------------------------------------------
 # LAYER 2 — Voice personas (one backend per home; ada-voice on idc03)
@@ -122,15 +123,20 @@ personas:
     tailnet: https://idc03.taila0626a.ts.net/apps/ha/ada-kk
     home: kk-ha
     keys: [gemini-ada-kk, litellm-vkey-kk, ada-device-keys]
-    dev_backend: ada-kk-dev.service  # = kaewta-ai-dev — live on idc03 :8009, free key
+    dev_backend: ada-kk-dev.service  # = kaewta-ai-dev — live on tony-omen :8009 (migrated 2026-11-18, idc03 twin retired 2026-11-27), free key
   - id: ada-ai
     label: Ada — lab/dev persona
     unit: ada-dev.service
-    host: idc03
-    listen: 127.0.0.1:8005
-    tailnet: https://idc03.taila0626a.ts.net/apps/ha/ada-dev
+    host: tony-omen               # migrated idc03->omen 2026-11-18 (SYS-0151);
+                                  # idc03 twin disabled 2026-11-27 (OPS-1511) — do NOT re-enable there
+    listen: 100.75.102.88:8005    # tailnet-IP bind only — no serve mount by design
+    tailnet: http://100.75.102.88:8005
     home: ada-ha
     keys: [gemini-ada, litellm-vkey-bench]
+    note: "Second lab instance ada-ha-ada.service stays on idc03 :8006
+      (ADA_INSTANCE_ID=ada, 'Ada Lab') — the card ada-dev-service-retire-
+      or-start verified 2026-12-29 that the dev lane lives on omen while
+      the idc03 unit is the retired twin."
 # ---------------------------------------------------------------------------
 # LAYER 3 — Edge & messaging plumbing (how traffic reaches personas)
 # ---------------------------------------------------------------------------
@@ -250,7 +256,7 @@ rename_map:
   paths:
     from: "/apps/ha/<name>"        # /apps/ha/ada-tony, /apps/ha/ada-michael, /apps/ha/ada-kk, /apps/ha/ada-dev, /apps/ha/ada-ha
     to: "/ai/<role>"               # /ai/kraut LIVE since 2026-10-16 (alias grace — old path kept)
-    mounts_are: "tailscale serve on idc03 (NOT caddy): https://idc03.taila0626a.ts.net -> /=>:8002, /ai/kraut=>:8003, /apps/ha/{ada-tony=>:8002, ada-michael=>:8003, ada-ha=>:8006, ada-kk=>:8007, ada-dev=>:8005}"
+    mounts_are: "tailscale serve on idc03 (NOT caddy): https://idc03.taila0626a.ts.net -> /=>:8002, /ai/kraut=>:8003, /apps/ha/{ada-tony=>:8002, ada-michael=>:8003, ada-ha=>:8006, ada-kk=>:8007} — /apps/ha/ada-dev=>:8005 RETIRED 2026-12-12 (backend on tony-omen, tailnet-IP bind, no mount)"
     consumer_edges:
       - "idc02 Caddyfile rewrites /chatui* + /ada-ws/{tony,michael,dev,kk} -> /apps/ha/ada-* on idc03 — must change WITH the idc03 mounts or PWAs 404"
       - "idc03 Caddyfile app.surf-thailand.com handle_path /apps/ha/ada-tony/* -> :8002 (public edge)"
@@ -269,7 +275,7 @@ rename_map:
     - "cutover: alias grace chosen in practice (old serve path kept alongside /ai/kraut)"
     - "OPEN scheme reconfirm — family-first ada-ai-<role> (deployed) vs persona-first <role>-ai (stale card spec); request on card 2026-11-23"
     - "OPEN ada-chaba :8008 disposition — keep vs re-role under the map (collision with :8002's ada-ai-chaba target)"
-    - "OPEN ada-ha-ada :8006 disposition — second lab, not in original map"
+    - "OPEN ada-ha-ada :8006 disposition — second lab, not in original map (kept as 'Ada Lab' per card ada-dev-service-retire-or-start, verified 2026-12-29)"
     - "OPEN kaewta :8004 collision — obsidian vault server occupies it; move obsidian or keep :8007"
 
 notes:

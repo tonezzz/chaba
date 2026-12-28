@@ -160,8 +160,14 @@ LANES = {
         # collections; the unit's journald is the ONLY dev-attributing
         # signal, which is why the dev timer runs BEFORE tony's — a sid
         # visible to both claims dev, matching the decision.
-        "hosts": ["idc03"],
-        "units": {"idc03": ["ada-dev", "ada-kk-dev", "ada-pi-pwa"]},
+        # 2026-12-29 (card ada-dev-service-retire-or-start): ada-dev +
+        # ada-kk-dev migrated idc03 -> tony-omen 2026-11-18 (idc03 twins
+        # disabled 2026-11-27, OPS-1511) — their transcripts and journals
+        # now live on omen; idc03 entries kept for the retired units'
+        # residual journals/transcripts still inside the lookback windows.
+        "hosts": ["idc03", "tony-omen"],
+        "units": {"idc03": ["ada-dev", "ada-kk-dev", "ada-pi-pwa"],
+                  "tony-omen": ["ada-dev", "ada-kk-dev"]},
         "sid_collections": ["ada-ha-recall-summary-dev",
                             "ada-ha-actions-dev",
                             "ada-ha-recall-summary-kk-dev",
