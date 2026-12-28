@@ -11893,6 +11893,30 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     that checkout first). Sunday 19:10 ICT is after the Friday close and
     clear of the weekday scan jobs; persistent=true catches missed weeks.
     Research data collection only — no alerts or trading action.'
+- id: trading-exploration-catalog
+  name: Trading exploration catalog — weekly unified Idea->Theory rollup + CMS publish (Sun 08:15)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 08:15:00 Asia/Bangkok'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/trading/exploration-catalog.py'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/exploration-catalog.py --publish
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/exploration-catalog-commit.sh
+  note: 'Weekly unified trading catalog rollup following
+    trading-lifecycle-sweep (Sun 08:00). Runs
+    scripts/trading/exploration-catalog.py --publish to aggregate all
+    five trading catalogs plus ssot.jobs.yml and live board cards onto
+    the 7-step Idea->Theory crosswalk
+    (docs/ssot/trading-exploration-catalog.yml), writes
+    docs/reports/trading-lifecycle/exploration-catalog.{md,json}, and
+    publishes the CMS page trading-exploration-catalog. ExecStart[1]
+    exploration-catalog-commit.sh pathspec-commits+pushes the two
+    generated artifacts (trl-sweep-commit.sh twin). On-demand read-only
+    audit lives in ansible/playbooks/trading-catalog-audit.yml.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

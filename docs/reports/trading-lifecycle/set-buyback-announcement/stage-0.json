@@ -1,0 +1,25 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "set-buyback-announcement",
+  "strategy": "set-buyback-announcement",
+  "stage": 0,
+  "verdict": "pass",
+  "metrics": {
+    "graveyard_search": {
+      "query": "share buyback treasury stock announcement drift SET",
+      "backend": "strategy-registry dead/retire/reject scan + docs/reports/edge-exhaust/*.md",
+      "hits": 0,
+      "not_a_rerun_justification": "No prior buyback-announcement strategy exists in strategy-registry.json or edge-exhaust reports. Distinct from dead set-pead (earnings surprise reverses after d0), dividend_declaration (sub-cost ex-date fade), stock-mom6 (price-momentum PIT artifact), and set-daily-gainer-ls (unborrowable dead-cat short leg)."
+    },
+    "event_source": "experiments/event-store/events/buyback.jsonl",
+    "n_events": 106
+  },
+  "reproduce_cmd": "python3 experiments/event-corporate-political/study.py  # event study source; OPS-2704",
+  "data_snapshot": {
+    "window": ["2022-02-18", "2026-10-30"],
+    "sources": ["experiments/event-store/events/buyback.jsonl"]
+  },
+  "cost_model_version": "flat-15bps-side",
+  "created": "2026-12-28",
+  "notes": "TRL stage-0 IDEA promoting event-taxonomy class `buyback` (OPS-2704 PROMOTE: m1p21 +5.28% CAR) into formal strategy evaluation."
+}

@@ -1193,10 +1193,10 @@ def build_pages():
             "Phase-1 cell summary (all 24 cells in " + _TL_DIR + ")",
             "{| class=\"wikitable sortable\"\n! Expression !! Cells !! "
             "Best cell !! Ret !! Sharpe !! maxDD !! NWt !!\n|-\n"
-            "| idx-set50 || 6 || n55-low20 || +7.1% || 0.12 || −28.1% || −0.54 |\n|-\n"
-            "| idx-set100 || 6 || n55-low20 || +26.0% || 0.30 || −20.6% || −0.10 |\n|-\n"
-            "| idx-mai (untradable) || 6 || n120-low20 || +50.8% || 0.58 || −18.5% || +2.18 |\n|-\n"
-            "| basket-ew || 6 || n120-low20 || +23.0% || 0.31 || −25.9% || −0.16 |\n|}\n"
+            "| idx-set50 || 6 || n55-low20 || +7.1% || 0.12 || −28.1% || −0.54\n|-\n"
+            "| idx-set100 || 6 || n55-low20 || +26.0% || 0.30 || −20.6% || −0.10\n|-\n"
+            "| idx-mai (untradable) || 6 || n120-low20 || +50.8% || 0.58 || −18.5% || +2.18\n|-\n"
+            "| basket-ew || 6 || n120-low20 || +23.0% || 0.31 || −25.9% || −0.16\n|}\n"
             "<small>''Every tradeable cell NWt<0 vs own benchmark; bench "
             "ret +18.65% (set100) / +23.44% (set50) / −60.08% (mai). "
             "Full per-cell table + DSR ordinals: " + _TL_REPORT +
@@ -1267,9 +1267,9 @@ def build_pages():
             "Index-leg phase-1 summary",
             "{| class=\"wikitable\"\n! Expression !! Best cell !! Ret !! "
             "Sharpe !! maxDD !! NWt !! DSR !!\n|-\n"
-            "| idx-set50 || n55-low20 || +7.1% || 0.12 || −28.1% || −0.54 || 0.002 |\n|-\n"
-            "| idx-set100 || n55-low20 || +26.0% || 0.30 || −20.6% || −0.10 || 0.011 |\n|-\n"
-            "| idx-mai (untradable) || n120-low20 || +50.8% || 0.58 || −18.5% || +2.18 || 0.090 |\n|}\n"
+            "| idx-set50 || n55-low20 || +7.1% || 0.12 || −28.1% || −0.54 || 0.002\n|-\n"
+            "| idx-set100 || n55-low20 || +26.0% || 0.30 || −20.6% || −0.10 || 0.011\n|-\n"
+            "| idx-mai (untradable) || n120-low20 || +50.8% || 0.58 || −18.5% || +2.18 || 0.090\n|}\n"
             "<small>''All 18 cells NWt<0 on set50/set100; only MAI legs "
             "positive (untradable). Full table: " + _TL_REPORT +
             "''</small>")],
@@ -1341,10 +1341,10 @@ def build_pages():
             "Phase-1 cell summary (all 8 cells in " + _TL_DIR + ")",
             "{| class=\"wikitable\"\n! Expression !! L20 ret/SR !! "
             "L60 ret/SR !!\n|-\n"
-            "| idx-set50 || −38.7% / −0.57 || −29.2% / −0.48 |\n|-\n"
-            "| idx-set100 || −34.6% / −0.49 || −19.4% / −0.31 |\n|-\n"
-            "| idx-mai (untradable) || −23.5% / −0.29 || +2.6% / +0.07 |\n|-\n"
-            "| basket-ew || −31.7% / −0.41 || +4.3% / +0.09 |\n|}\n"
+            "| idx-set50 || −38.7% / −0.57 || −29.2% / −0.48\n|-\n"
+            "| idx-set100 || −34.6% / −0.49 || −19.4% / −0.31\n|-\n"
+            "| idx-mai (untradable) || −23.5% / −0.29 || +2.6% / +0.07\n|-\n"
+            "| basket-ew || −31.7% / −0.41 || +4.3% / +0.09\n|}\n"
             "<small>''NW-t negative on every tradeable cell; DSR 0.0 on "
             "all 8. Full table: " + _TL_REPORT + "''</small>")],
         source_files=["experiments/trading-strategy-eval/trendline_eval.py",
@@ -1430,11 +1430,11 @@ def build_pages():
             "{| class=\"wikitable\"\n! Expression !! Ret !! CAGR !! "
             "Sharpe !! maxDD !! NWt !! DSR !! entries !!\n|-\n"
             "| idx-set50 || +11.5% || +1.0% || 0.15 || −37.0% || "
-            "−0.47 || 0.0025 || 75 |\n|-\n"
+            "−0.47 || 0.0025 || 75\n|-\n"
             "| idx-set100 || +12.7% || +1.1% || 0.16 || −34.2% || "
-            "−0.34 || 0.0028 || 72 |\n|-\n"
+            "−0.34 || 0.0028 || 72\n|-\n"
             "| idx-mai (untradable) || +101.8% || +6.6% || 0.73 || "
-            "−18.5% || +3.25 || 0.183 || 63 |\n|}\n"
+            "−18.5% || +3.25 || 0.183 || 63\n|}\n"
             "<small>''Window 2016-01-04 → 2026-12-18 (cap); bench "
             "+23.4%/+18.7%/−60.1%. MAI leg is signal-quality only — "
             "no tradable proxy. Full table + trials ordinals: "

@@ -78,6 +78,8 @@ CROSS_LINKS: dict[tuple[str, str], str] = {
     ("event-taxonomy", "earnings_surprise"): "set-pead",
     ("idea-register", "news-event-promoted-car"): "news-event-promoted-car",
     ("event-taxonomy", "news_event"): "news-event-promoted-car",
+    ("strategy-registry", "set-buyback-announcement"): "set-buyback-announcement",
+    ("event-taxonomy", "buyback"): "set-buyback-announcement",
 }
 
 # Known job mappings: job_id -> canonical_id
@@ -735,7 +737,7 @@ def build_catalog(
 
         if verdict == "PROMOTE":
             step, trl_s = 5, 5
-            if eclass not in reg_ids:
+            if eclass not in reg_ids and cid not in reg_ids:
                 event_promote_not_in_trl.append(eclass)
             next_action = "Run cost-model + tradability/dedup robustness check and register in strategy-registry.json before paper."
         elif verdict in ("NULL", "KILL"):

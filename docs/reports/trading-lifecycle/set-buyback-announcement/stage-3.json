@@ -1,0 +1,36 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "set-buyback-announcement",
+  "strategy": "set-buyback-announcement",
+  "stage": 3,
+  "verdict": "marginal",
+  "metrics": {
+    "median_cost_bps_side": 23.7,
+    "cost_panel_fallbacks": 0,
+    "e1_h21_all_v2_1x_pct": 2.47,
+    "e1_h21_all_v2_2x_pct": 1.98,
+    "e1_h21_ge10m_v2_1x_pct": 1.93,
+    "e1_h21_ge25m_v2_1x_pct": -0.17,
+    "e2_h21_all_v2_1x_pct": 1.96,
+    "e2_h21_all_v2_2x_pct": 1.48,
+    "e2_h21_all_era1_pct": 0.227,
+    "e2_h21_all_era2_pct": 2.71,
+    "e2_h21_ge25m_v2_1x_pct": -0.24,
+    "slot_book_e1_h21_all_sharpe": 0.603,
+    "slot_book_e2_h21_all_sharpe": 0.524,
+    "caveats": [
+      ">=25M THB/day slice collapses to -0.17% (E1) / -0.24% (E2) net under cost-model-v2 1x — edge lives in small/mid-cap names",
+      "Modest event-level t-stats (E1 t=1.57, E2 t=1.35) and hit rates (47-50%)",
+      "Era 1 (2022-01..2024-06) is weak/flat; bulk of drift comes from Era 2 (2024-07..2026-12)"
+    ]
+  },
+  "reproduce_cmd": "/home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python experiments/trading-strategy-eval/buyback_tradability_eval.py",
+  "data_snapshot": {
+    "window": ["2022-01-04", "2026-12-25"],
+    "sources": ["experiments/event-store/events/buyback.jsonl", "set_pit_stocks_tr", "data/cost-model-v2/cost_panel.pkl"]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-28",
+  "notes": "Held at marginal (not pass) despite surviving cost-model-v2 1x/2x and >=10M floor on the full cohort, because >=25M THB/day liquidity collapses negative and era-1 is weak. Next owed stage: stage-4 BOOK + stage-5 STRESS (or small-cap forward paper tracking).",
+  "evidence": ["docs/reports/trading-strategy-eval/buyback-tradability-2026-12-28.md", "docs/reports/trading-strategy-eval/buyback-tradability-2026-12-28.json"]
+}
