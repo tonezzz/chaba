@@ -1,7 +1,7 @@
 id: opencode-lane-mcp-allowlist-envelope-plumbing
 title: 'opencode lane: carry profile mcp.allowed into staged lane_envelope.mcp_allowlist'
 column: doing
-updated: 2026-12-28 15:42
+updated: 2026-12-28 15:44
 brief: 'Unblocks admitting info-find/mddb-sequence/gs-capture-eval to the staged pool. Today _lane_envelope_plan
   hardcodes mcp_allowlist=[] and prepare_profile_dispatch requires ==[] for non-remote profiles, so any profile
   with mcp.allowed tools can never be queue-staged. Change: derive mcp_allowlist from profile mcp.allowed (bounded
@@ -112,6 +112,13 @@ comms:
     mcp_ok = subset-of-profile-ceiling for non-remote; lane_envelope_queue_staged signature recomputes the derivation.
     All 14 profiles verified: mcp.allowed ⊆ LANE_MCP_TOOLS and ⊆ each declared stage mcp_tools. 624 tests green.
     Committing + outcome doc next.'
+- at: 2026-12-28 15:44
+  from: devin
+  text: 'done — committed 1f46c53 on dispatch/25691228-153550-in-scripts-board-dispatch-repo. env.mcp_allowlist
+    = prof.mcp.allowed ∩ stage mcp_tools; mcp_ok = subset-of-profile-ceiling; queue_staged signature recomputes
+    the derivation; runner-tooling pins bumped same-commit. All 14 profiles verified ⊆ LANE_MCP_TOOLS + stage mcp_tools
+    — gs-capture-eval/info-find/mddb-sequence need only per-profile approval cards now. 624 tests green; no upstream
+    file overlap. Outcome doc: dispatch-outcome-25691228-153550-'
 ref: OPS-3539
 claim:
   since: 2026-12-28 15:34
