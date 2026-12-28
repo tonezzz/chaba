@@ -92,3 +92,27 @@ into the agent prompt, so the spec prose must still say what to write;
 verify_* only enforces it. Declare strings/terms only a correct
 deliverable contains — but the gate stays mechanical, so **doc quality
 still needs human review at card closeout**.
+
+## agent-local scratch cwd vs repo-read profiles (2026-12-29, card doc-draft-agent-local-tool-denial-fails-a90740)
+
+`litellm/agent-local` runs from `instruction_free_cwd()`'s scratch cwd
+(`/tmp/opencode-lane-cwd/<run>` — only `scripts/` + `evals/` symlinked,
+deliberate: keeps the 81KB AGENTS.md out of the first-token path,
+OPS-1363). `docs/` is NOT linked, so any profile whose contract needs
+repo reads outside those two trees cannot be served by agent-local:
+the agent's probes hit `external_directory` denials, and
+`classify_failure_reason()` returns `tool_denial` BEFORE the
+verifier/landed checks — a mechanically-verified artifact still exits 1
+(OPS-3530 pool proof: idc02 + con01 2026-12-28, verdict=pass +
+artifact_landed=true yet `finished (failed)`).
+
+Fix landed in two parts: `doc-draft.model.default_for_lane.free_lane =
+litellm/gemini-3.5-flash-lite` (non-agent-local models keep the real
+worktree cwd) verified live by the r2 proof card on mn01 (exit=0,
+verdict=pass, tool_denials=0); and `litellm/agent-local` was REMOVED
+from doc-draft `model.allowed` so an explicit `action.model` pin now
+fails `model-not-admitted` at envelope staging -> devin fallback,
+instead of staging a guaranteed-fail run. Rule of thumb: a profile
+that must read repo `docs/` (or any root outside scripts/+evals/) must
+not list `litellm/agent-local` in `model.allowed` unless
+`instruction_free_cwd()` grows that root.

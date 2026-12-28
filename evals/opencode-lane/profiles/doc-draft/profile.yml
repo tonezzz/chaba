@@ -35,9 +35,17 @@ model:
   - litellm/gemini-3.5-flash
   - litellm/or-free-nemotron-nano
   - litellm/ollama-qwen38b-kkmac
-  # OPS-3530: free_lane's lane-table model — queue-staged doc-draft
-  # cards without an explicit action.model resolve to it.
-  - litellm/agent-local
+  # litellm/agent-local deliberately NOT allowed (card
+  # doc-draft-agent-local-tool-denial-fails-a90740): agent-local runs
+  # from instruction_free_cwd()'s scratch cwd (/tmp/opencode-lane-cwd,
+  # only scripts/+evals/ symlinked — no docs/), so the repo-read this
+  # profile's contract needs is unreachable; the agent's probes hit
+  # external_directory denials and classify_failure_reason returns
+  # tool_denial even when the verifier passes (OPS-3530 pool proof,
+  # idc02+con01 2026-12-28). Unpinned free_lane cards resolve
+  # gemini-3.5-flash-lite via model.default_for_lane above; an explicit
+  # agent-local pin now fails model-not-admitted -> devin fallback
+  # instead of a guaranteed-fail lane run.
 providers:
 - litellm
 agent:
