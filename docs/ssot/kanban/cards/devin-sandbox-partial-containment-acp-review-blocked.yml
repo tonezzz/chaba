@@ -1,6 +1,6 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
-column: backlog
+column: doing
 updated: 2026-12-28 21:03
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
@@ -15,10 +15,6 @@ spec: 'Follow-ups: (a) decide if sandbox is adopted for unattended dispatch with
   next per the feature-gap report devin-feature-gap-2026-12-18.md.'
 ref: DEV-1709
 comms:
-- at: 2026-12-24 22:51
-  from: chaba
-  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
 - at: 2026-12-25 00:23
   from: tony-omen
   text: claimed
@@ -780,15 +776,18 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 21:03
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798466558
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-19 17:34
     zero_commit: 2026-12-28 18:13
@@ -797,7 +796,8 @@ action:
   last_failure: 'exit=1 evin-task-20261228-191915-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
     | devin-task-20261228-191915-follow-ups-a-decide-if-sandbox.service: Consumed 3.374s CPU time over 3.939s wall
     clock time, 291.6M memory peak.'
+  runner: con01
 claim:
-  since: 2026-12-28 19:18
+  since: 2026-12-28 21:03
 spec_verified: '2026-12-19'
 ansible: 'na: evaluation/probe and runner code research; no repeatable host configuration yet'
