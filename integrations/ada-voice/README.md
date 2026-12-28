@@ -2642,7 +2642,10 @@ applied upstream.
 
 ## Drop 34 — memory_search bank=all single-embed fan-out (MEM-3128)
 
-**Status: STAGED, verified, NOT yet applied upstream.** Spec item carried
+**Status: STAGED, verified, NOT yet applied upstream.** Re-verified
+clean vs `origin/main` @ `a5bf705` on 2026-12-29 (dispatch
+20261229-010128) — the original staging was vs `950d767`; the patch
+content is unchanged, only hunk offsets moved. Spec item carried
 over from card `embed-path-boot-persistence-ada-memory-s-e962c1`
 (done-when 4, optional) — remainder card
 `embed-path-boot-persistence-ada-memory-s-e962c1-spec-gap`, impl card
@@ -2702,9 +2705,9 @@ text-query vs precomputed-vector; `model=bge-m3 dims=1024`).
 
 1. `cd <ada-voice> && git apply \
    <chaba>/integrations/ada-voice/backend/memory_ops.single-embed-fanout.patch`
-   — base `origin/main` @ `950d767` (verified `git apply --check`
-   clean); if it no longer applies, re-dispatch rather than
-   hand-merging.
+   — base `origin/main` @ `a5bf705` (verified `git apply --check`
+   clean 2026-12-29; previously `950d767`); if it no longer applies,
+   re-dispatch rather than hand-merging.
 2. `cp <chaba>/integrations/ada-voice/tests/test_memory_search_single_embed.py \
    tests/test_memory_search_single_embed.py`
 3. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest
@@ -2718,18 +2721,29 @@ text-query vs precomputed-vector; `model=bge-m3 dims=1024`).
 
 ### Verified
 
-- Patch `git apply --check` clean vs ada-voice `origin/main` @ `950d767`;
-  applied tree compiles.
-- `pytest tests/test_memory_search_single_embed.py` — **9/9 pass**;
-  regression: `test_memory_banks.py test_memory_fts_first.py
-  test_memory_pending.py test_mddb_client.py
-  test_memory_recall_extras.py test_memory_write_guard.py` — 186 pass;
-  `test_tool_runner.py test_bge_memory_shadow.py` — 311 pass;
-  `test_rerank_refine.py test_memory_digest.py` — 16 pass.
-- LIVE smoke (2026-12-24, real MddbClient + real planes): bank=all over
-  leader+cms+ops banks issued **exactly 1** embed-pool call (1024-dim
-  bge-m3), cms bank returned real vector hits, ops bank correctly
-  degraded-by-design; elapsed 0.59s warm.
+- Patch `git apply --check` clean vs ada-voice `origin/main` @ `a5bf705`
+  (re-verified 2026-12-29; originally staged vs `950d767`); applied
+  tree compiles.
+- `pytest tests/test_memory_search_single_embed.py` — **9/9 pass** on
+  `a5bf705`; regression on the patched tree @ `a5bf705`:
+  `test_memory_banks test_memory_fts_first test_memory_pending
+  test_mddb_client test_memory_recall_extras test_memory_write_guard
+  test_tool_runner test_bge_memory_shadow test_rerank_refine
+  test_memory_digest` — **517 pass** (2026-12-29).
+- LIVE smoke (2026-12-29, real `MddbClient` + real planes, person.tony
+  registry = 25 banks, background hooks stubbed): `bank=all` —
+  UNPATCHED (`ADA_MEMORY_SINGLE_EMBED=0`) issued **17–19**
+  embed-pool-shim wins per query (N server-side embeds, cold mddb
+  cache); PATCHED issued **exactly 1** client `/api/embed` + shim
+  wins delta **1**, elapsed 5.34s→1.24s / 1.55s→1.16s; merged top-5
+  identical (one run differed only by a same-score tie swap on two
+  `infrastructure-ssot` docs at 0.5667 — same docs, same scores);
+  `degraded_planes=['ops']` identical both paths.
+- Recall A/B on the recall-canary question set (2026-12-29): all 11
+  canary queries × their target collections — **16/16
+  vector-searches byte-identical** (key+score to 5dp) between
+  server-side embed and precomputed `queryVector`; `recall-canary.py`
+  itself: **12/12 pass**.
 - mddb server side needs NO change — `queryVector` already shipped
   (verified live on deployed `2.19.14-quantpersist`/`vectorskip`
   images). The earlier card's open question "does mddb accept a

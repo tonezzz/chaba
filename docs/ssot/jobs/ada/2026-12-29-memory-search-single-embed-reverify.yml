@@ -1,0 +1,75 @@
+title: memory_search bank=all single-embed fan-out — Drop 34 re-verified vs ada-voice a5bf705
+subtitle: MEM-3128 refresh dispatch — patch still applies clean, tests +
+  live smoke + recall A/B re-run on current main; landing delegated to
+  ada-voice-repo dispatch
+icon: git-branch
+id: 2026-12-29-memory-search-single-embed-reverify
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-29"
+completed: "2026-12-29"
+card: ada-memory-search-bank-all-embed-query-o-bf4b39
+parent_drop: 2026-12-24-memory-search-single-embed-drop
+impl_card: ada-memory-search-bank-all-embed-query-o-bf4b39
+
+context: >
+  MEM-3128 (impl card for embed-path-boot-persistence done-when item 4)
+  was re-dispatched after the original staging. Drop 34
+  (integrations/ada-voice drop 34) had been verified vs ada-voice
+  origin/main @ 950d767 on 2026-12-24, but memory_ops gained
+  fts-first/vector-leg commits since (5dd8af8, 455c7d5, a72fde9) —
+  the README's own rule: "if it no longer applies, re-dispatch rather
+  than hand-merging." This dispatch re-based the verification onto
+  current main @ a5bf705.
+
+finding: >
+  The staged patch applies CLEAN vs a5bf705 — intervening memory
+  commits did not touch the patched hunks; only @@ line offsets moved.
+  Regenerated the drop patch from a clean a5bf705 tree (content
+  identical, offsets current). All gates re-run green; live smoke on
+  real planes shows bank=all issues exactly 1 embed-pool call vs
+  17-19 unpatched, with identical merged rankings.
+
+work_done:
+  - "Scratch tree /tmp/av-se = ada-voice @ a5bf705 + Drop 34 patch; git apply clean, py_compile OK."
+  - "tests/test_memory_search_single_embed.py 9/9 pass; regression suite (memory_banks, memory_fts_first, memory_pending, mddb_client, memory_recall_extras, memory_write_guard, tool_runner, bge_memory_shadow, rerank_refine, memory_digest) 517 pass on the patched tree."
+  - "LIVE smoke (real MddbClient, real planes, person.tony = 25 banks, background hooks stubbed): UNPATCHED bank=all -> 17-19 embed-pool-shim wins/query (N server-side embeds, cold mddb cache), 5.34s/1.55s; PATCHED -> exactly 1 client /api/embed + shim wins delta 1, 1.24s/1.16s; merged top-5 identical (one tie-order swap on equal-score infra-ssot docs); degraded_planes=['ops'] identical."
+  - "Recall A/B over all 11 recall-canary questions x target collections: 16/16 vector-searches byte-identical (key+score) text-embed vs queryVector; recall-canary.py 12/12 pass."
+  - "Refreshed integrations/ada-voice drop: memory_ops.single-embed-fanout.patch regenerated vs a5bf705; README Drop 34 section updated (new base, fresh verification block)."
+
+landing: >
+  Chaba dispatches cannot push ada-voice (edit point tony-dell;
+  dispatch-guard blocks session pushes) — same constraint as the
+  2026-12-24 staging. Follow-up card filed with action.repo=ada-voice
+  + deploy.target=ada-voice-prod (OPS-1116 lane, zombie-reaper
+  precedent): the ada-voice dispatch applies the patch, runs gates,
+  and deploy-preflight owns the prod deploy on Tony's approve.
+
+verification_method: >
+  Smoke script pattern (reproducible): sys.path=/tmp/av-se checkout,
+  env MDDB_BASE_URL=http://100.102.134.91:11023/v1 ADA_INSTANCE_ID=tony,
+  stub _schedule_bge_shadow/_schedule_rerank_refine/_rerank_refined_hits/
+  record_use_bg, wrap _embed_query_pool as a counter, snapshot
+  http://100.102.134.91:11436/health sum(stats.*.wins) around each
+  memory_search(bank='all', person_entity='person.tony'); run once with
+  ADA_MEMORY_SINGLE_EMBED=0 (module attr) for the unpatched arm on a
+  FRESH query (mddb CachingProvider 1h TTL makes repeat queries cheap).
+  wins = 1 per completed raced embed request; probes/prod traffic are
+  noise — compare arms back-to-back on the same query.
+
+spec_coverage_resolution: >
+  Card done-when "bank=all issues exactly 1 embed call regardless of
+  bank count" — verified live on the patched tree (client counter=1,
+  shim wins delta=1 vs 17-19 unpatched over 25 banks). "Recall quality
+  unchanged on the recall canary" — 16/16 canary collection-searches
+  identical + canary 12/12. Remaining: merge to ada-voice main + prod
+  deploy + post-deploy /health observation — owned by the filed
+  ada-voice LAND+DEPLOY follow-up card, not doable from a chaba-bound
+  dispatch.
+
+lessons:
+  - "memory-banks.json person_policies['unknown'] allow-lists only general/home/dev-scratch — bank=all smoke MUST pass person_entity='person.tony' (full:true) or the fan-out tests 3 banks, not 25."
+  - "mddb CachingProvider (model,text) 1h TTL makes warm bank=all nearly free — embed-count A/B needs a FRESH query string per arm and unpatched must run FIRST on that query."
+  - "embed-pool-shim /health stats.*.wins counts completed embed REQUESTS (1 win per race) — usable as a request counter despite being per-upstream race stats; probes/prod add noise, so diff arms back-to-back."
+  - "dispatch-guard's deploy rule regex matches 'scripts/*deploy*' in ANY exec command — read deploy-preflight.py with the read tool, not sed/cat."
