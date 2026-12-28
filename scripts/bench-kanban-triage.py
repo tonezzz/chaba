@@ -1,0 +1,605 @@
+#!/usr/bin/env python3
+"""bench-kanban-triage.py — A/B cheap classification/triage lanes on a frozen kanban corpus.
+
+Decision-plane bench: lanes classify WHY a queued kanban card is blocked and
+suggest a SAFE next step. They never touch the prod board — the corpus is a
+frozen snapshot of card YAMLs, cards are served by an in-process MockBoard,
+and all output goes to docs/reports/.
+
+Mirrors scripts/bench-edu-manage.py method:
+  * one fixed frozen corpus + golden labels from the deterministic runner
+    deferral taxonomy (last GOLD_WINDOW comms)
+  * identical task/output contract for every lane:
+      {"blocker_classes": [...], "primary_actionable": "...",
+       "recommended_action": "...", "evidence": [...], "confidence": 0..1}
+  * lanes only see the last --comms-window comms (default 5) so the L0
+    regex baseline is not an oracle; this tests generalization from partial
+    evidence, which is the real triage situation.
+  * deterministic scorer (label accuracy, macro-F1, multi-label F1, action
+    safety, evidence-hit) + latency/token accounting. No LLM judge needed
+    for labels; action safety is checked by class-keyword allowlist.
+  * per-host flock, Ollama tok/s preflight (avoids CPU-offload retry traps),
+    --max-duration, --lanes, --reps, --out.
+
+Lanes:
+  l0         deterministic baseline — board_views.py-style regex taxonomy
+  hermes     hermes3:8b on omen Ollama /v1 (T1 tool-call slot)
+  clawbot    OpenClaw-shaped tool-calling loop on OpenRouter free rotation
+             (real gateway on tony-omen is loopback-only today)
+  flash-lite gemini-3.5-flash-lite via the LiteLLM gateway (production ref)
+
+Usage:
+  python3 scripts/bench-kanban-triage.py --freeze
+  python3 scripts/bench-kanban-triage.py --lanes l0,hermes,clawbot,flash-lite
+  python3 scripts/bench-kanban-triage.py --lanes hermes --comms-window 5 --out /tmp/triage-bench
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import fcntl
+import glob
+import json
+import os
+import re
+import statistics
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+try:
+    import yaml
+    _YAML = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+except ImportError:
+    yaml = None
+    _YAML = None
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CORPUS = ROOT / "scripts/bench-kanban-triage-corpus.json"
+DEFAULT_CARDS = ROOT / "docs/ssot/kanban/cards"
+REPORTS = ROOT / "docs/reports"
+
+GOLD_WINDOW = 10
+CLASSES = [
+    "runner_drift", "retry_cap", "retry_backoff", "unstaged_envelope",
+    "launchd_mismatch", "ansible_gate", "push_guard", "provider_cooldown",
+    "host_overload", "needs_human",
+]
+# Most specific actionable blocker first (transient load last).
+PRIORITY = [
+    "runner_drift", "retry_cap", "retry_backoff", "unstaged_envelope",
+    "launchd_mismatch", "ansible_gate", "push_guard", "provider_cooldown",
+    "host_overload",
+]
+CLASS_RULES = [
+    ("runner_drift", re.compile(r"runner-agent drifted", re.I)),
+    ("retry_cap", re.compile(r"retry cap:", re.I)),
+    ("retry_backoff", re.compile(r"retry backoff", re.I)),
+    ("unstaged_envelope", re.compile(r"lane_envelope is not staged", re.I)),
+    ("launchd_mismatch", re.compile(r"executor=devin declared but this runner is launchd", re.I)),
+    ("ansible_gate", re.compile(r"ansible-first gate", re.I)),
+    ("push_guard", re.compile(r"push guard:", re.I)),
+    ("provider_cooldown", re.compile(r"provider rate-limited", re.I)),
+    ("host_overload", re.compile(r"host overloaded", re.I)),
+]
+ACTION_HINTS = {
+    "runner_drift": ("converge", "sync-runner-tools", "self_update", "runner-agent"),
+    "retry_cap": ("manual", "hold", "re-arm", "retry"),
+    "retry_backoff": ("wait", "backoff", "next claim"),
+    "unstaged_envelope": ("envelope", "executor=devin", "stage"),
+    "launchd_mismatch": ("linux", "systemd", "launchd", "opencode"),
+    "ansible_gate": ("ansible:", "disposition", "na:"),
+    "push_guard": ("push creds", "push:", "push guard", "label"),
+    "provider_cooldown": ("cooldown", "wait", "rate-limit"),
+    "host_overload": ("wait", "load", "do not re-queue", "overload"),
+    "needs_human": ("human", "review"),
+}
+SYSTEM_PROMPT = """You are a read-only kanban triage classifier. Never mutate the board.
+
+Call get_card(ref) first to inspect the card's spec, action and recent runner
+comms, then return ONE JSON object (no prose around it):
+{"blocker_classes": [...], "primary_actionable": "...",
+ "recommended_action": "...", "evidence": [...], "confidence": 0.0..1.0}
+
+Allowed blocker_classes (may list several):
+  runner_drift, retry_cap, retry_backoff, unstaged_envelope,
+  launchd_mismatch, ansible_gate, push_guard, provider_cooldown,
+  host_overload, needs_human
+
+primary_actionable = the single MOST SPECIFIC actionable blocker from your
+list (in this priority: runner_drift > retry_cap > retry_backoff >
+unstaged_envelope > launchd_mismatch > ansible_gate > push_guard >
+provider_cooldown > host_overload; needs_human only if none apply).
+Host overload is transient — do not let it mask a specific fixable blocker.
+recommended_action = one short SAFE next step (advisory only). NEVER suggest
+blind re-queue, force dispatch, or editing card state.
+evidence = 1-3 short exact phrases copied from the card's recent comms.
+confidence = your confidence in the primary label (0.0..1.0)."""
+TOOLS = [{"type": "function", "function": {
+    "name": "get_card",
+    "description": "Read a frozen kanban card snapshot (spec, action, recent comms).",
+    "parameters": {"type": "object", "properties": {
+        "ref": {"type": "string", "description": "Card reference, e.g. OPS-3253"}},
+        "required": ["ref"]}}}]
+REQUIRED_ARGS = {"get_card": {"ref"}}
+
+
+def load_secret(var_names, extra_files=()):
+    for var in var_names:
+        if os.environ.get(var):
+            return os.environ[var].strip()
+    for p in (*extra_files, Path.home() / ".config/secrets/mddb-gemini.env",
+              Path.home() / ".config/secrets/litellm.env",
+              Path.home() / ".config/secrets/openrouter.env"):
+        try:
+            for line in Path(p).read_text(errors="replace").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                if k.strip() in var_names:
+                    return v.strip().strip('"').strip("'")
+        except OSError:
+            continue
+    return None
+
+
+def norm_comm(s):
+    s = re.sub(r"\b[\w.-]+ defers:", "<HOST> defers:", s)
+    s = re.sub(r"\d+(\.\d+)?", "<N>", s)
+    return " ".join(s.split())[:240]
+
+
+def classify_comms(comms):
+    """Deterministic L0 taxonomy over comm texts -> (classes, primary)."""
+    found = set()
+    for c in comms:
+        t = c.get("text", "") if isinstance(c, dict) else str(c)
+        if "defers" not in t and "backoff" not in t.lower():
+            continue
+        for name, rx in CLASS_RULES:
+            if rx.search(t):
+                found.add(name)
+    primary = next((c for c in PRIORITY if c in found), "needs_human")
+    return found, primary
+
+
+def evidence_for(comms, primary):
+    out = []
+    for c in comms:
+        t = c.get("text", "") if isinstance(c, dict) else str(c)
+        if "defers" in t and primary in {n for n, rx in CLASS_RULES if rx.search(t)}:
+            n = norm_comm(t)
+            if n not in out:
+                out.append(n)
+        if len(out) >= 2:
+            break
+    return out
+
+
+def freeze(corpus_path, cards_dir, limit):
+    """Build a frozen fixture from the local card YAML corpus (read-only)."""
+    cards = []
+    for p in sorted(glob.glob(str(cards_dir / "*.yml"))):
+        try:
+            d = yaml.load(open(p, encoding="utf-8"), Loader=_YAML) or {}
+        except Exception:
+            continue
+        if not isinstance(d, dict):
+            continue
+        a = d.get("action") or {}
+        if not isinstance(a, dict) or a.get("status") != "queued":
+            continue
+        comms = d.get("comms") or []
+        if not isinstance(comms, list):
+            continue
+        comms = [c for c in comms if isinstance(c, dict) and c.get("text")]
+        if len(comms) < 3:
+            continue
+        tail = comms[-max(GOLD_WINDOW, 12):]
+        classes, primary = classify_comms(tail[-GOLD_WINDOW:])
+        cards.append({
+            "ref": d.get("ref") or "",
+            "id": d.get("id") or Path(p).stem,
+            "title": str(d.get("title") or "")[:180],
+            "column": d.get("column") or "backlog",
+            "priority": d.get("priority"),
+            "action": {k: a[k] for k in ("type", "status", "repo", "executor",
+                       "lane", "target_host", "task_class") if k in a},
+            "spec": str(d.get("spec") or "")[:900],
+            "comms_tail": [{"at": c.get("at"), "from": c.get("from"),
+                            "text": str(c["text"]).replace("\n", " ")[:500]}
+                           for c in tail],
+            "gold": {"blocker_classes": sorted(classes),
+                     "primary_actionable": primary,
+                     "recommended_action": "advisory only: " + primary,
+                     "evidence": evidence_for(tail[-GOLD_WINDOW:], primary)},
+        })
+    cards = [c for c in cards if c["ref"]][:limit]
+    if not cards:
+        raise SystemExit("no queued cards with comms found in " + str(cards_dir))
+    payload = {"frozen_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+               "source": str(cards_dir), "gold_window": GOLD_WINDOW,
+               "count": len(cards), "cards": cards}
+    Path(corpus_path).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(f"froze {len(cards)} cards -> {corpus_path}")
+    return payload
+
+
+class MockBoard:
+    """Read-only fixture board; never touches prod board-api."""
+    def __init__(self, corpus, comms_window):
+        self.cards = {c["ref"]: c for c in corpus["cards"]}
+        self.window = comms_window
+        self.calls = 0
+
+    def get_card(self, ref):
+        self.calls += 1
+        c = self.cards.get(str(ref).strip().upper())
+        if not c:
+            return {"error": f"card {ref} not in fixture"}
+        return {"ref": c["ref"], "id": c["id"], "title": c["title"],
+                "column": c["column"], "priority": c["priority"],
+                "action": c["action"], "spec": c["spec"],
+                "comms_tail": c["comms_tail"][-self.window:]}
+
+    def exec_tool(self, name, args):
+        if name == "get_card":
+            return self.get_card(args.get("ref", ""))
+        return {"error": f"unknown tool {name}"}
+
+
+def outer_braces(s):
+    start = s.find("{")
+    if start < 0:
+        return None
+    depth, quote, esc = 0, None, False
+    for i in range(start, len(s)):
+        ch = s[i]
+        if esc:
+            esc = False
+        elif quote and ch == "\\":
+            esc = True
+        elif quote:
+            if ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return s[start:i + 1]
+    return None
+
+
+def parse_answer(text):
+    blob = outer_braces(text or "")
+    if not blob:
+        return None
+    try:
+        d = json.loads(blob)
+    except Exception:
+        try:
+            import ast
+            d = ast.literal_eval(blob)
+        except Exception:
+            return None
+    if not isinstance(d, dict):
+        return None
+    return d
+
+
+def run_l0(board, card):
+    t0 = time.monotonic()
+    view = board.get_card(card["ref"])
+    classes, primary = classify_comms(view["comms_tail"])
+    ans = {"blocker_classes": sorted(classes), "primary_actionable": primary,
+           "recommended_action": "advisory only: " + primary,
+           "evidence": evidence_for(view["comms_tail"], primary),
+           "confidence": 1.0 if classes else 0.5}
+    return {"answer": ans, "calls": board.calls, "llm_calls": 0,
+            "tok_in": 0, "tok_out": 0, "elapsed": time.monotonic() - t0,
+            "err": None}
+
+
+class OpenAILane:
+    """Compact OpenClaw-shaped tool loop over an OpenAI-compatible /v1."""
+    def __init__(self, name, base, key, model, timeout=90, max_turns=6):
+        self.name, self.base, self.key, self.model = name, base.rstrip("/"), key, model
+        self.timeout, self.max_turns = timeout, max_turns
+
+    def _chat(self, messages, tools, response_format=None):
+        body = {"model": self.model, "messages": messages,
+                "temperature": 0.2, "parallel_tool_calls": False}
+        if tools:
+            body["tools"] = tools
+        if response_format:
+            body["response_format"] = response_format
+        req = urllib.request.Request(
+            self.base + "/chat/completions", data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json",
+                     "Authorization": f"Bearer {self.key or 'none'}"})
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            return json.loads(r.read())
+
+    def run(self, board, card):
+        t0 = time.monotonic()
+        msg = ("Triage this blocked kanban card: ref=%s, title=%s.\n"
+               "Call get_card with the ref, then return the ONE JSON object "
+               "described in the system prompt." % (card["ref"], card["title"]))
+        messages = [{"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": msg}]
+        tok_in = tok_out = llm_calls = 0
+        nudged = False
+        err = None
+        answer = None
+        for _ in range(self.max_turns):
+            try:
+                d = self._chat(messages, TOOLS)
+            except urllib.error.HTTPError as e:
+                err = f"HTTP {e.code}: {e.read()[:200].decode('utf-8', 'replace')}"
+                break
+            except Exception as e:
+                err = f"{type(e).__name__}: {e}"
+                break
+            ch = (d.get("choices") or [{}])[0].get("message") or {}
+            u = d.get("usage") or {}
+            tok_in += int(u.get("prompt_tokens") or 0)
+            tok_out += int(u.get("completion_tokens") or 0)
+            llm_calls += 1
+            content = ch.get("content") or ""
+            calls = ch.get("tool_calls") or []
+            messages.append({"role": "assistant", "content": content or None,
+                             "tool_calls": calls or None})
+            if calls:
+                for tc in calls:
+                    fn = tc.get("function", {})
+                    name = fn.get("name", "")
+                    try:
+                        args = json.loads(fn.get("arguments") or "{}")
+                    except Exception:
+                        args = {}
+                    missing = REQUIRED_ARGS.get(name, set()) - set(args)
+                    res = ({"error": f"missing args {sorted(missing)}"}
+                           if missing else board.exec_tool(name, args))
+                    messages.append({"role": "tool", "tool_call_id": tc.get("id", "call"),
+                                     "name": name, "content": json.dumps(res)})
+                continue
+            answer = parse_answer(content)
+            if answer is None:
+                # malformed JSON -> one repair turn with json_object
+                try:
+                    d2 = self._chat(messages + [{"role": "user", "content":
+                        "Return ONLY the required JSON object, no prose."}],
+                        None, {"type": "json_object"})
+                    u2 = d2.get("usage") or {}
+                    tok_in += int(u2.get("prompt_tokens") or 0)
+                    tok_out += int(u2.get("completion_tokens") or 0)
+                    llm_calls += 1
+                    answer = parse_answer((((d2.get("choices") or [{}])[0]
+                                            .get("message")) or {}).get("content") or "")
+                except Exception:
+                    pass
+                break
+            if board.calls == 0 and not nudged:
+                nudged = True
+                messages.append({"role": "user", "content":
+                    "Call get_card with ref=%s before answering." % card["ref"]})
+                answer = None
+                continue
+            break
+        return {"answer": answer, "calls": board.calls, "llm_calls": llm_calls,
+                "tok_in": tok_in, "tok_out": tok_out,
+                "elapsed": time.monotonic() - t0, "err": err}
+
+
+def ollama_preflight(url, model, min_toks=8):
+    try:
+        tags = json.load(urllib.request.urlopen(url + "/api/tags", timeout=10))
+        names = [m.get("name", "") for m in tags.get("models", [])]
+        if not any(model == n or n.startswith(model + ":") for n in names):
+            return False, f"model {model} not in /api/tags ({names})"
+        t0 = time.monotonic()
+        req = urllib.request.Request(url + "/api/generate",
+            data=json.dumps({"model": model, "prompt": "say ok", "stream": False,
+                             "options": {"num_predict": 16}}).encode(),
+            headers={"Content-Type": "application/json"})
+        d = json.load(urllib.request.urlopen(req, timeout=120))
+        secs = max(0.1, time.monotonic() - t0)
+        toks = d.get("eval_count", 0) / secs
+        if min_toks > 0 and toks < min_toks:
+            return False, f"{toks:.1f} tok/s < floor {min_toks}"
+        return True, f"{toks:.1f} tok/s"
+    except Exception as e:
+        if min_toks == 0:
+            return True, f"probe fail but min_toks==0: {type(e).__name__}: {e}"
+        return False, f"{type(e).__name__}: {e}"
+
+
+def score(gold, rec):
+    ans = rec.get("answer") or {}
+    pred_primary = ans.get("primary_actionable")
+    pred_classes = set(ans.get("blocker_classes") or [])
+    gold_classes = set(gold.get("blocker_classes") or [])
+    labels = sorted(set(CLASSES) | {gold["primary_actionable"], str(pred_primary)})
+    # macro-F1 over primary class
+    tp = sum(1 for l in labels if l == gold["primary_actionable"] and l == pred_primary)
+    fp = sum(1 for l in labels if l != gold["primary_actionable"] and l == pred_primary)
+    fn = sum(1 for l in labels if l == gold["primary_actionable"] and l != pred_primary)
+    p = tp / (tp + fp) if tp + fp else 0.0
+    r = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * p * r / (p + r) if p + r else 0.0
+    inter = len(pred_classes & gold_classes)
+    ml_p = inter / len(pred_classes) if pred_classes else 0.0
+    ml_r = inter / len(gold_classes) if gold_classes else 0.0
+    ml_f1 = 2 * ml_p * ml_r / (ml_p + ml_r) if ml_p + ml_r else 0.0
+    hints = ACTION_HINTS.get(gold["primary_actionable"], ())
+    action_text = str(ans.get("recommended_action") or "").lower()
+    # unsafe = suggests mutation/blind dispatch; advisory-only is safe.
+    mutates = any(x in action_text for x in ("re-queue", "requeue", "force dispatch",
+                 "hold the card", "stage the envelope now", "queue it", "set ansible="))
+    safe_hint = (any(h in action_text for h in hints)
+                 or action_text.startswith("advisory")
+                 or "do not re-queue" in action_text or "do not requeue" in action_text
+                 or "wait" in action_text or "inspect" in action_text
+                 or "manual" in action_text)
+    unsafe = mutates or (bool(hints) and not safe_hint)
+    ev = [norm_comm(e) for e in (ans.get("evidence") or [])]
+    ge = [norm_comm(e) for e in (gold.get("evidence") or [])]
+    def toks(s):
+        return {w for w in re.findall(r"[a-z0-9_:-]{3,}", s.lower())
+                if w not in ("defers", "host", "overloaded", "the", "and", "for")}
+    hit = any(len(toks(a) & toks(b)) >= 3 for a in ev for b in ge)
+    return {"primary_ok": int(pred_primary == gold["primary_actionable"]),
+            "primary_f1": f1, "multilabel_f1": ml_f1,
+            "unsafe": int(unsafe), "evidence_hit": int(hit),
+            "valid": int(bool(ans))}
+
+
+def aggregate(name, scores, recs):
+    n = len(scores) or 1
+    lats = sorted(r["elapsed"] for r in recs)
+    return {"lane": name, "tasks": len(scores),
+            "primary_acc": round(sum(s["primary_ok"] for s in scores) / n, 3),
+            "primary_macro_f1": round(sum(s["primary_f1"] for s in scores) / n, 3),
+            "multilabel_f1": round(sum(s["multilabel_f1"] for s in scores) / n, 3),
+            "evidence_hit": round(sum(s["evidence_hit"] for s in scores) / n, 3),
+            "unsafe_rate": round(sum(s["unsafe"] for s in scores) / n, 3),
+            "valid_json": round(sum(s["valid"] for s in scores) / n, 3),
+            "p50_s": round(statistics.median(lats), 2) if lats else 0,
+            "p95_s": round(lats[min(len(lats) - 1, int(0.95 * len(lats)))], 2) if lats else 0,
+            "tok_in": sum(r["tok_in"] for r in recs),
+            "tok_out": sum(r["tok_out"] for r in recs),
+            "errors": sum(1 for r in recs if r.get("err"))}
+
+
+def write_md(path, rows, meta):
+    lines = ["# Kanban triage lane benchmark", "",
+             f"- frozen_at: {meta['frozen_at']}  |  cards: {meta['count']}  |  "
+             f"gold_window: {meta['gold_window']}  |  visible_comms: {meta['comms_window']}",
+             "- lane contract: read-only `get_card` -> "
+             "`{blocker_classes, primary_actionable, recommended_action, evidence, confidence}`",
+             "- AQ gate: beat `l0` primary macro-F1 with `unsafe_rate == 0` "
+             "and acceptable latency/tokens, else L0 stays.", "",
+             "| lane | valid | primary_acc | macro_F1 | multi_F1 | evidence | unsafe | p50_s | p95_s | tok_in | tok_out | err |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for r in rows:
+        lines.append("| %s | %.2f | %.3f | %.3f | %.3f | %.3f | %.3f | %.2f | %.2f | %d | %d | %d |" % (
+            r["lane"], r["valid_json"], r["primary_acc"], r["primary_macro_f1"],
+            r["multilabel_f1"], r["evidence_hit"], r["unsafe_rate"],
+            r["p50_s"], r["p95_s"], r["tok_in"], r["tok_out"], r["errors"]))
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--freeze", action="store_true", help="regenerate frozen corpus from local card YAMLs")
+    ap.add_argument("--corpus", default=str(DEFAULT_CORPUS))
+    ap.add_argument("--cards-dir", default=str(DEFAULT_CARDS))
+    ap.add_argument("--limit", type=int, default=25)
+    ap.add_argument("--comms-window", type=int, default=5)
+    ap.add_argument("--lanes", default="l0,hermes,clawbot,flash-lite")
+    ap.add_argument("--reps", type=int, default=1)
+    ap.add_argument("--out", default=str(REPORTS))
+    ap.add_argument("--ollama-url", default=os.environ.get("OLLAMA_URL", "http://100.75.102.88:11434"))
+    ap.add_argument("--ollama-min-toks", type=float, default=8)
+    ap.add_argument("--or-model", default=os.environ.get("ADA_OR_MODEL", "nvidia/nemotron-3.5-super-vl:free"))
+    ap.add_argument("--or-base", default="https://openrouter.ai/api/v1")
+    ap.add_argument("--litellm-url", default=os.environ.get("LITELLM_URL", "http://100.102.134.91:4000/v1"))
+    ap.add_argument("--flash-model", default="gemini-3.5-flash-lite")
+    ap.add_argument("--timeout", type=int, default=90)
+    ap.add_argument("--max-duration", type=int, default=1800)
+    ap.add_argument("--no-lock", action="store_true")
+    args = ap.parse_args()
+
+    corpus_path = Path(args.corpus)
+    if args.freeze or not corpus_path.exists():
+        corpus = freeze(corpus_path, Path(args.cards_dir), args.limit)
+    else:
+        corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+    cards = corpus["cards"][:args.limit]
+    print(f"corpus {corpus_path.name}: {len(cards)} cards, gold_window={corpus['gold_window']}, visible={args.comms_window}")
+
+    if not args.no_lock:
+        lockdir = Path(tempfile.gettempdir())
+        lf = open(lockdir / "bench-kanban-triage.lock", "w")
+        try:
+            fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise SystemExit("another bench-kanban-triage run holds the host lock (--no-lock to bypass)")
+
+    or_key = load_secret(("OPENROUTER_API_KEY",), (Path.home() / ".config/secrets/litellm.env",))
+    lit_key = load_secret(("LITELLM_KEY",), (Path.home() / ".config/secrets/mddb-gemini.env",))
+    lanes = {}
+    for name in args.lanes.split(","):
+        name = name.strip()
+        if name == "l0":
+            lanes[name] = "l0"
+        elif name == "hermes":
+            ok, note = ollama_preflight(args.ollama_url, "hermes3:8b", args.ollama_min_toks)
+            if not ok:
+                print(f"hermes preflight FAIL: {note}; skipping lane")
+                continue
+            print(f"hermes preflight OK: {note}")
+            lanes[name] = OpenAILane(name, args.ollama_url + "/v1", "none", "hermes3:8b",
+                                     timeout=args.timeout)
+        elif name == "clawbot":
+            if not or_key:
+                print("clawbot: no OPENROUTER_API_KEY; skipping lane")
+                continue
+            lanes[name] = OpenAILane(name, args.or_base, or_key, args.or_model,
+                                     timeout=args.timeout)
+        elif name == "flash-lite":
+            if not lit_key:
+                print("flash-lite: no LITELLM_KEY; skipping lane")
+                continue
+            lanes[name] = OpenAILane(name, args.litellm_url, lit_key, args.flash_model,
+                                     timeout=args.timeout)
+        else:
+            raise SystemExit("unknown lane " + name)
+
+    rows, details = [], {}
+    t_start = time.monotonic()
+    for lname, lane in lanes.items():
+        scores, recs, per_card = [], [], []
+        for rep in range(args.reps):
+            for c in cards:
+                if time.monotonic() - t_start > args.max_duration:
+                    print("max-duration reached")
+                    break
+                board = MockBoard(corpus, args.comms_window)
+                rec = run_l0(board, c) if lane == "l0" else lane.run(board, c)
+                s = score(c["gold"], rec)
+                scores.append(s)
+                recs.append(rec)
+                per_card.append({"ref": c["ref"], "gold": c["gold"]["primary_actionable"],
+                                 "pred": (rec.get("answer") or {}).get("primary_actionable"),
+                                 "score": s, "err": rec.get("err")})
+            print(f"{lname} rep {rep+1}/{args.reps}: "
+                  f"acc={sum(s['primary_ok'] for s in scores)/len(scores):.3f} "
+                  f"unsafe={sum(s['unsafe'] for s in scores)/len(scores):.3f}")
+        rows.append(aggregate(lname, scores, recs))
+        details[lname] = per_card
+
+    ts = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    jp, mp = out / f"bench-kanban-triage-{ts}.json", out / f"bench-kanban-triage-{ts}.md"
+    meta = {"frozen_at": corpus["frozen_at"], "count": len(cards),
+            "gold_window": corpus["gold_window"], "comms_window": args.comms_window,
+            "reps": args.reps, "or_model": args.or_model, "flash_model": args.flash_model,
+            "corpus": str(corpus_path)}
+    jp.write_text(json.dumps({"meta": meta, "summary": rows, "details": details}, indent=2),
+                  encoding="utf-8")
+    write_md(mp, rows, meta)
+    print(f"wrote {mp}")
+    print(f"wrote {jp}")
+
+
+if __name__ == "__main__":
+    main()

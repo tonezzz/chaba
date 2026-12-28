@@ -44,8 +44,14 @@
     bench_or_model: nvidia/nemotron-3.5-super-vl:free
     bench_clawbot_ollama: false
     bench_ollama_model: hermes3:8b     # hermes lane model; default HERMES_MODEL
-    bench_ollama_timeout: 300           # shared per-call timeout for clawbot-ollama + hermes
-    bench_hermes_gateway: false
+    bench_ollama_timeout: 300           # per-call timeout for local-ollama lanes (clawbot-ollama + hermes)
+    bench_clawbot_timeout: 300          # per-call timeout for the hosted clawbot lane (default 300; old 90 caused 3x90s timeouts)
+    bench_task_budget: 600              # soft per-task wall clock -> forces a final answer instead of a lost task (0=off)
+    bench_hermes_gateway: false         # true routes the hermes lane through LiteLLM; set bench_ollama_model to a gateway alias (e.g. gemini-3.5-flash-lite) when the local omen Ollama is CPU-bound/saturated
+    # For a fully reliable production run set bench_or_model: gemini-3.5-flash-lite
+    # and GEMINI_BASE_URL via bench_gemini_base_url: http://100.102.134.91:4000 so
+    # the judge also runs on the gateway (free-tier keys are quota-fragile; paid
+    # flash-lite costs pennies per full reps=5 run).
     # local-colibri / OpenAI-compatible endpoint variables
     bench_openai_base: ""
     bench_openai_model: ""
@@ -113,6 +119,8 @@
           {{ '--clawbot-ollama' if (bench_clawbot_ollama | bool) else '' }}
           --ollama-model {{ bench_ollama_model }}
           --ollama-timeout {{ bench_ollama_timeout }}
+          --clawbot-timeout {{ bench_clawbot_timeout }}
+          --task-budget {{ bench_task_budget }}
           {{ '--hermes-gateway' if (bench_hermes_gateway | bool) else '' }}
           {{ '--openai-base ' + bench_openai_base if bench_openai_base else '' }}
           {{ '--openai-model ' + bench_openai_model if bench_openai_model else '' }}

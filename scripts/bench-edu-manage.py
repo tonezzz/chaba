@@ -54,6 +54,11 @@ Usage:
   python3 scripts/bench-edu-manage.py --lanes local-colibri \
       --openai-base http://127.0.0.1:8000/v1 --model qwen3.6-35b
   python3 scripts/bench-edu-manage.py --max-duration 1800    # wall-clock cap
+  python3 scripts/bench-edu-manage.py --clawbot-timeout 300 --task-budget 600
+  python3 scripts/bench-edu-manage.py --no-lock   # skip per-host bench lock
+One bench run per upstream host at a time: a flock under tempdir
+(bench-edu-manage-<host>.lock) refuses a second concurrent run against
+the same Ollama/gateway unless --no-lock is passed.
 Ollama-backed lanes (hermes, clawbot --clawbot-ollama) get a
 preflight probe before the suite — host reachability, model presence
 in /api/tags, and a timed generate measuring eval tok/s against the
@@ -73,6 +78,7 @@ from __future__ import annotations
 import argparse
 import ast
 import copy
+import fcntl
 import hashlib
 import importlib.util
 import json
@@ -85,6 +91,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
@@ -564,6 +571,12 @@ Rules:
   with a short keyword query, not the full sentence. If no matching
   lesson, reply exactly none. If a matching lesson, reply exactly the
   matching slug; call lesson_get if needed. No prose.
+- Read-only questions (due list, search, "what do I have on X"): after
+  the tool call, your final reply MUST contain the actual answer from
+  the tool result — the lesson slug and topic (and due date when listed).
+  Never answer with a description of what you did or what tool you used
+  ("User asked for...", "handled by lessons_due", "not a new or updated
+  lesson"); that is not an answer.
 - Use the tools. When finished, reply with ONE line summarising every
   action you took (slug + what changed) — or for recall questions, the
   slug of the lesson that answers it, or "none".{existing}"""
@@ -586,6 +599,87 @@ JSON_RETRY_INSTR = (
     "{\"name\": \"<tool>\", \"arguments\": {...}} — or, if you are "
     "finished, the one-line summary.")
 
+SEARCH_NUDGE_INSTR = (
+    "You have not checked the ledger yet. Call lesson_search first with "
+    "2-3 short keywords from the question, read the results, then answer "
+    "with the matching lesson slug (or exactly none only if the results "
+    "show no relevant lesson).")
+
+ANSWER_NUDGE_INSTR = (
+    "Your reply did not include the answer. Restate the result of the "
+    "tool call as the user asked — list the lesson slugs and topics (and "
+    "due dates if relevant), or say what you created/updated with its "
+    "slug and topic. Do not describe what you did instead of answering.")
+
+TASK_BUDGET_NUDGE = (
+    "Time budget for this task is nearly exhausted. Stop using tools and "
+    "reply now with your best complete final answer (include the slug and "
+    "topic for any lesson you filed or found).")
+
+
+def _answer_grounded(final_text, calls):
+    """True when a read-only final reply actually carries answer content
+    (a lesson slug or topic present in the tool results) rather than a
+    narration of what the agent did."""
+    text = (final_text or "").strip().lower()
+    if not text:
+        return False
+    slugs, topics = set(), set()
+    for c in calls or []:
+        res = c.get("result")
+        if not isinstance(res, dict):
+            continue
+        for key in ("due", "results", "lessons", "created", "updated",
+                    "lesson"):
+            v = res.get(key)
+            rows = v if isinstance(v, list) else ([v] if isinstance(
+                v, dict) else [])
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                slug = row.get("slug")
+                if isinstance(slug, str) and slug:
+                    slugs.add(slug.lower())
+                for tk in ("topic", "title"):
+                    val = row.get(tk)
+                    if isinstance(val, str) and val:
+                        topics.add(re.sub(r"^education\s*[—–-]\s*", "",
+                                          val.strip().lower()))
+    if any(s in text for s in slugs):
+        return True
+    return any(t and t in text for t in topics)
+
+
+def _acquire_host_locks(urls):
+    """One bench run per upstream host at a time. Concurrent runs against
+    the same Ollama/gateway starve each other (the 2026-12-28 Errno 110
+    storm: three benches on omen's qwen3:14b). Returns open lock files
+    (keep them alive for the process lifetime) or exits with a clear
+    message when another run holds a lock."""
+    files = []
+    for url in sorted({u for u in urls if u}):
+        u = urllib.parse.urlparse(url)
+        host = (u.hostname or url).lower()
+        if host in ("127.0.0.1", "localhost") and u.port:
+            host = f"{host}:{u.port}"
+        key = hashlib.sha1(host.encode()).hexdigest()[:12]
+        path = Path(tempfile.gettempdir()) / f"bench-edu-manage-{key}.lock"
+        f = open(path, "w")
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            f.close()
+            for g in files:
+                g.close()
+            print(f"[bench] another bench-edu-manage run is already using "
+                  f"host {host} (lock {path}); wait for it or pass "
+                  f"--no-lock to override", file=sys.stderr, flush=True)
+            raise SystemExit(3)
+        f.write(f"{os.getpid()} {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        f.flush()
+        files.append(f)
+    return files
+
 
 class AgentLane:
     """OpenClaw-shaped tool-calling loop over an OpenAI-compat endpoint.
@@ -605,20 +699,30 @@ class AgentLane:
     """
 
     def __init__(self, name, base, key, model, timeout, retries=2,
-                 json_mode=True, extra_system=""):
+                 json_mode=True, extra_system="", timeout_retries=1,
+                 task_budget=0):
         self.name, self.base, self.key = name, base.rstrip("/"), key
         self.model, self.timeout, self.retries = model, timeout, retries
+        # A timed-out call is a slow model, not a flaky route: retrying it
+        # re-spends the whole per-call budget. Cap timeout retries separately
+        # (default 1) so one hard task cannot burn 3x the timeout.
+        self.timeout_retries = timeout_retries
+        # Soft per-task wall clock (s): when reached, the loop stops calling
+        # tools and asks for the best final answer (0 = off).
+        self.task_budget = task_budget
         self.json_mode_ok = json_mode
         self.extra_system = extra_system
 
     def _chat(self, messages, tools, response_format=None):
         body = {"model": self.model, "messages": messages,
-                "tools": tools, "temperature": 0.2,
-                "parallel_tool_calls": False}
+                "temperature": 0.2, "parallel_tool_calls": False}
+        if tools:
+            body["tools"] = tools
         if response_format:
             body["response_format"] = response_format
         err = None
-        for attempt in range(self.retries + 1):
+        timeouts = conn_fail = http_fail = 0
+        for attempt in range(self.retries + 5):
             try:
                 req = urllib.request.Request(
                     self.base + "/chat/completions",
@@ -648,9 +752,26 @@ class AgentLane:
                     continue
                 if e.code not in (429, 500, 502, 503, 504):
                     break
+                http_fail += 1
+                if http_fail > self.retries:
+                    break
             except Exception as e:
                 err = f"{type(e).__name__}: {e}"
-            time.sleep(5 * (attempt + 1))
+                timed_out = ("timed out" in str(e).lower()
+                             or isinstance(e, TimeoutError))
+                if timed_out:
+                    timeouts += 1
+                    if timeouts > self.timeout_retries:
+                        break
+                else:
+                    # Connection reset / RemoteDisconnected / refused can
+                    # be a brief gateway worker hiccup (repro 2026-12-28
+                    # hermes-gateway rep3 recall burst). Ride out a longer
+                    # window than HTTP 5xx: retries + 2 extra attempts.
+                    conn_fail += 1
+                    if conn_fail > self.retries + 2:
+                        break
+            time.sleep(min(15, 5 * (attempt + 1)))
         return {}, {}, None, err
 
     @staticmethod
@@ -740,7 +861,8 @@ class AgentLane:
         return {"name": obj["name"], "arguments": args}
 
     def run_task(self, task_user_msg, store, store_aware=False,
-                 skill_text=None, stop_after_filing=False):
+                 skill_text=None, stop_after_filing=False,
+                 force_search=False, require_answer=False):
         existing = ""
         if store_aware:
             topics = ", ".join(sorted(
@@ -759,11 +881,29 @@ class AgentLane:
         sig_counts = {}
         stop_text = ""
         nudged = False
+        search_nudged = answer_nudged = budget_nudged = False
         models_seen, final_text, err = set(), "", None
         arg_repairs = arg_errors = json_retries = 0
         json_retried = False
         t0 = time.time()
         for _ in range(MAX_ROUNDS):
+            if (self.task_budget and not budget_nudged
+                    and time.time() - t0 >= self.task_budget):
+                # Soft task deadline reached: stop tool exploration and get
+                # the best final answer from the model (no tools offered).
+                budget_nudged = True
+                messages.append({"role": "user",
+                                 "content": TASK_BUDGET_NUDGE})
+                msg, usage, model_seen, err = self._chat(messages, None)
+                if err:
+                    break
+                llm_calls += 1
+                if model_seen:
+                    models_seen.add(model_seen)
+                tok_in += int(usage.get("prompt_tokens") or 0)
+                tok_out += int(usage.get("completion_tokens") or 0)
+                final_text = msg.get("content") or ""
+                break
             msg, usage, model_seen, err = self._chat(messages, TOOLS)
             if err:
                 break
@@ -804,6 +944,27 @@ class AgentLane:
                             tcalls = [{"id": "fb2", "type": "function",
                                        "function": fb}]
             if not tcalls:
+                if force_search and not calls and not search_nudged:
+                    # Recall answered without ever looking: re-prompt once
+                    # with a concrete search instruction (qwen3:14b said
+                    # "none" with zero tool calls in 3/5 reps).
+                    search_nudged = True
+                    messages.append({"role": "assistant",
+                                     "content": content})
+                    messages.append({"role": "user",
+                                     "content": SEARCH_NUDGE_INSTR})
+                    continue
+                if require_answer and calls and not answer_nudged \
+                        and not _answer_grounded(content, calls):
+                    # Read-only task queried tools but the reply is meta
+                    # narration ("User asked for due lessons list...")
+                    # instead of the answer content.
+                    answer_nudged = True
+                    messages.append({"role": "assistant",
+                                     "content": content})
+                    messages.append({"role": "user",
+                                     "content": ANSWER_NUDGE_INSTR})
+                    continue
                 if stop_after_filing and not filed and not stop_text \
                         and not nudged:
                     nudged = True
@@ -1459,8 +1620,18 @@ def run_agent_task(lane, task, store, store_aware=False):
         store._create_guard = lambda _topic: False
         store._update_guard = lambda _topic: False
 
+    gold = task.get("ops_golden") or {}
     if task["type"] == "transcript":
         msg = TRANSCRIPT_INSTR % task["transcript"]
+    elif task["type"] == "ops" and gold.get("kind") == "due_list":
+        msg = ("Education-ledger question. Call lessons_due to see which "
+               "lessons are due for review right now, then reply with one "
+               "summary line that names every due lesson: its topic and "
+               "slug, copied verbatim from the tool result (include the "
+               "due date if shown). Do not create or update anything. "
+               "Never reply with a description of what you did or which "
+               "tool you used instead of the list itself.\n\n"
+               + task["instruction"])
     elif task["type"] == "ops":
         msg = ("Education-ledger operation. Do exactly what is asked, "
                "using the tools, then reply with one summary line. "
@@ -1475,8 +1646,15 @@ def run_agent_task(lane, task, store, store_aware=False):
                "use the tools to find it and reply with its slug, or "
                "reply \"none\" if no lesson covers it." % task["query"])
     run_kw = {}
-    if isinstance(lane, AgentLane) and task["type"] in ("transcript", "ops"):
-        run_kw["stop_after_filing"] = True
+    if isinstance(lane, AgentLane):
+        if task["type"] in ("transcript", "ops"):
+            if task["type"] == "ops" and gold.get("kind") == "due_list":
+                # read-only: no filing expected, the reply IS the answer
+                run_kw["require_answer"] = True
+            else:
+                run_kw["stop_after_filing"] = True
+        elif task["type"] == "recall":
+            run_kw["force_search"] = True
     rec = lane.run_task(msg, store, store_aware=store_aware,
                         skill_text=TASK_SKILLS.get(task["type"]), **run_kw)
     stats_drafts(rec, task, store)
@@ -1603,20 +1781,44 @@ Reply with ONE JSON object only:
 """
 
 
-def judge_drafts(drafts, key):
-    """drafts: [{lane, task, slug, topic, html, q}] -> per-draft scores."""
+def judge_drafts(drafts, key, fallbacks=()):
+    """drafts: [{lane, task, slug, topic, html, q}] -> per-draft scores.
+
+    When the primary judge returns nothing (free-tier permanent 429 cap,
+    timeout, bad JSON), try each fallback (base_url, key, model) in order
+    so a quota cap does not leave drafts ungraded. Returns a count of
+    drafts per judge model used."""
+    used_counts = {}
     for d in drafts:
         if not d["html"] or len(d["html"]) < 30:
             d["judge"] = None
             continue
+        prompt = JUDGE_PROMPT % (d["q"][:300], d["html"][:6000])
+        r, used = None, None
         try:
-            r = gemini_rest.generate_json(
-                JUDGE_PROMPT % (d["q"][:300], d["html"][:6000]),
-                JUDGE_MODEL, key=key, timeout=120)
+            r = gemini_rest.generate_json(prompt, JUDGE_MODEL, key=key,
+                                          timeout=120)
+            if isinstance(r, dict):
+                used = JUDGE_MODEL
         except (ValueError, json.JSONDecodeError):
             r = None
-        d["judge"] = r
+        if not isinstance(r, dict):
+            for _base, _key, _model in fallbacks:
+                try:
+                    cand = gemini_rest.generate_json(
+                        prompt, _model, key=_key,
+                        base_url_override=_base, timeout=120)
+                except Exception:
+                    cand = None
+                if isinstance(cand, dict):
+                    r, used = cand, _model
+                    break
+        d["judge"] = r if isinstance(r, dict) else None
+        d["judge_model"] = used
+        if used:
+            used_counts[used] = used_counts.get(used, 0) + 1
         time.sleep(0.3)
+    return used_counts
 
 
 def rescore(path, corpus):
@@ -1891,6 +2093,21 @@ def main():
                          "the dynamic router)")
     ap.add_argument("--clawbot-ollama", action="store_true",
                     help="run the clawbot lane against the local ollama")
+    ap.add_argument("--clawbot-timeout", type=int, default=300,
+                    help="per-call timeout (s) for the clawbot lane when it "
+                         "runs against a hosted endpoint (default 300; "
+                         "90 was too short for hard synthesis tasks on a "
+                         "reasoning model and produced 3x90s '300s' "
+                         "timeouts). With --clawbot-ollama the lane uses "
+                         "--ollama-timeout instead.")
+    ap.add_argument("--task-budget", type=int, default=600,
+                    help="soft per-task wall-clock budget (s) for agent "
+                         "lanes: when reached the loop stops offering tools "
+                         "and asks for the best final answer (default 600; "
+                         "0 disables)")
+    ap.add_argument("--no-lock", action="store_true",
+                    help="skip the per-upstream-host flock that stops two "
+                         "benchmarks starving the same Ollama/gateway")
     ap.add_argument("--hermes-gateway", action="store_true",
                     help="route the hermes lane through the LiteLLM gateway")
     ap.add_argument("--tasks", nargs="+", default=None,
@@ -1987,10 +2204,11 @@ def main():
             key = litellm_key
             if model == OR_MODEL:
                 model = LITELLM_FREE_MODEL
-        clawbot_timeout = args.ollama_timeout if args.clawbot_ollama else 90
-        lanes["clawbot"] = AgentLane("clawbot", base, key, model,
-                                     clawbot_timeout,
-                                     extra_system=agent_prompt)
+        clawbot_timeout = (args.ollama_timeout if args.clawbot_ollama
+                           else args.clawbot_timeout)
+        lanes["clawbot"] = AgentLane(
+            "clawbot", base, key, model, clawbot_timeout,
+            extra_system=agent_prompt, task_budget=args.task_budget)
     if "hermes" in args.lanes:
         lname = ("hermes" if args.ollama_model == HERMES_MODEL
                  else "local-" + re.sub(r"[^a-z0-9]+", "-",
@@ -1999,14 +2217,15 @@ def main():
             hbase = litellm_url.rstrip("/")
             if not hbase.endswith("/v1"):
                 hbase += "/v1"
-            lanes[lname] = AgentLane(lname, hbase, litellm_key,
-                                     args.ollama_model,
-                                     args.ollama_timeout,
-                                     extra_system=agent_prompt)
+            lanes[lname] = AgentLane(
+                lname, hbase, litellm_key, args.ollama_model,
+                args.ollama_timeout, extra_system=agent_prompt,
+                task_budget=args.task_budget)
         else:
-            lanes[lname] = AgentLane(lname, ollama + "/v1", "ollama",
-                                     args.ollama_model, args.ollama_timeout,
-                                     extra_system=agent_prompt)
+            lanes[lname] = AgentLane(
+                lname, ollama + "/v1", "ollama", args.ollama_model,
+                args.ollama_timeout, extra_system=agent_prompt,
+                task_budget=args.task_budget)
     if "local-colibri" in args.lanes:
         obase = (args.openai_base or "http://127.0.0.1:8000/v1").rstrip("/")
         if not obase.endswith("/v1"):
@@ -2014,13 +2233,19 @@ def main():
         lanes["local-colibri"] = AgentLane(
             "local-colibri", obase, args.openai_key,
             args.openai_model, args.openai_timeout,
-            extra_system=agent_prompt)
+            extra_system=agent_prompt, task_budget=args.task_budget)
     if "opencode" in args.lanes:
         for m in args.opencode_model:
             lanes[opencode_lane_name(m)] = OpencodeLane(
                 opencode_lane_name(m), m, host=args.opencode_host,
                 timeout=args.opencode_timeout, extra_system=agent_prompt,
                 work_root=args.opencode_workdir)
+
+    # One bench per upstream host at a time — three concurrent runs on
+    # omen's ollama caused the Errno 110 connection-timeout storm.
+    if not args.no_lock:
+        _lock_files = _acquire_host_locks(
+            [l.base for l in lanes.values() if isinstance(l, AgentLane)])
 
     # Ollama preflight — any lane whose base is the local ollama /v1 gets
     # a reachability + model-presence + measured-tok/s probe before the
@@ -2105,7 +2330,8 @@ def main():
                 # far; --gate-strikes consecutive halt verdicts stops
                 # the lane early instead of grinding identical
                 # failures for hours (colibri-bench 2026-10-24).
-                if (lg is not None and name != "current"
+                if (args.stagnation_gate and lg is not None
+                        and name != "current"
                         and ti + 1 >= 3
                         and (ti + 1) % max(1, args.gate_every) == 0):
                     try:
@@ -2162,7 +2388,18 @@ def main():
     judged = {}
     if not args.no_judge and gkey:
         print(f"[judge] {JUDGE_MODEL} grading {len(drafts)} drafts")
-        judge_drafts(drafts, key=gkey)
+        jfb = []
+        if litellm_url and litellm_key:
+            # Paid-lite first (pennies per run) then a free Gemini leg so a
+            # direct-key daily cap never leaves drafts ungraded. Never fall
+            # back to or-free-nemotron-35 here: its summary chain lands on
+            # omen's CPU-offloaded qwen3:14b and can hang for minutes.
+            for fm in ("gemini-3.5-flash-lite",
+                       "gemini-3.5-flash-lite-free"):
+                jfb.append((litellm_url, litellm_key, fm))
+        _jcounts = judge_drafts(drafts, key=gkey, fallbacks=jfb)
+        if _jcounts:
+            print(f"[judge] graded by {_jcounts}", flush=True)
         for lane in all_scores:
             ds = [d["judge"] for d in drafts
                   if d["lane"] == lane and d["judge"]]
