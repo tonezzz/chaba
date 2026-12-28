@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
-column: doing
-updated: 2026-12-28 18:05
+column: review
+updated: 2026-12-28 18:06
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -23,12 +23,16 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798452220
   executor: devin
   runner: idc02
   attempts: 1
   task_id: 20261228-172737-add-a-circuit-breaker-to-the-s
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261228-172737-add-a-circuit-breaker-to-the-s/transcript.json
+    | devin-task-20261228-172737-add-a-circuit-breaker-to-the-s.service: Consumed 16min 31.752s CPU time, 826.4M
+    memory peak, 0B memory swap peak.'
+  verified: false
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -135,9 +139,25 @@ comms:
     posts the held-for-review defer comm via note_defer, resets on verifier_pass or re-arm comms; wired into _claimable
     on both opencode routes + executor_defer_reason mirror, pool-scoped like _staged_lane_defer. lane_gate review()
     bad-list n
+- at: 2026-12-28 18:06
+  from: idc02
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261228-172737-add-a-circuit-breaker-to-the-s/transcript.json
+    | devin-task-20'
+- at: 2026-12-28 18:06
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-28 18:06
+  from: chaba
+  text: pushed dispatch/20261228-172737-add-a-circuit-breaker-to-the-s to origin
+- at: 2026-12-28 18:06
+  from: chaba
+  text: 'auto-merge conflicts: scripts/devin/runner-tooling.manifest.json — card stays in review for manual resolution'
+- at: 2026-12-28 18:06
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
 claim:
   since: 2026-12-28 17:26
-  session: 20261228-172737-add-a-circuit-breaker-to-the-s
+review_kind: verify
