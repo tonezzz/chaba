@@ -1069,11 +1069,19 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
     gate = stage.get("promote_gate")
     reasons, decision = [], "hold"
 
-    # hard rollback triggers anywhere in the stage's ledger
+    # hard rollback triggers anywhere in the stage's ledger.
+    # Infra/routing deaths (_infra_failure: provider_* reasons and the
+    # zero-token opencode signature) are excluded — same class as the
+    # _executed gate below: a provider 403 that happens to carry a
+    # safety-shaped failure_reason is not stage evidence, and one
+    # card's storm must not poison the promote window
+    # (opencode-lane-card-circuit-breaker; the per-card claim breaker
+    # in runner-agent is the primary fix — storms stop accruing).
     bad = [m for m in recs if m.get("failure_reason") and
            m["failure_reason"].split(":")[0] in
            ("tool_denial", "denied_tool", "scope_violation",
-            "mutating_command", "verifier_peek")]
+            "mutating_command", "verifier_peek") and
+           not _infra_failure(m)]
     if killed():
         decision, reasons = "hold", ["kill switch engaged"]
     elif bad:

@@ -411,6 +411,179 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         self.assertEqual(self.mod.claimable(c), "dispatch")
 
 
+# ------------------------------------------------- lane circuit breaker
+
+class LaneCircuitBreakerTest(unittest.TestCase):
+    """opencode-lane-card-circuit-breaker: N>=3 consecutive same-reason
+    opencode-lane failures on one card hold the claim (no attempt
+    burned) with a board-visible defer reason; verifier_pass or a
+    deliberate re-arm comms resets the streak."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("runner-agent.py")
+
+    def setUp(self):
+        m = self.mod
+        self._saved = {k: getattr(m, k) for k in
+                       ("OPENCODE_LANES", "DISPATCH", "LABELS", "HOST",
+                        "LANE_BREAKER_MIN")}
+        self._saved_fn = {k: getattr(m, k) for k in
+                          ("opencode_bin", "push_capable",
+                           "shutil_which", "task_runtime")}
+        m.DISPATCH = str(SCRIPT)
+        m.push_capable = lambda repo: True
+        m.shutil_which = lambda name: True
+        m.HOST = "idc02"   # lane-pool member — the breaker is pool-scoped
+        m.LABELS = set()
+        m.OPENCODE_LANES = True
+        m.opencode_bin = lambda: "/x/opencode"
+        m.task_runtime = lambda: "systemd"
+        m._LANE_LEDGER_CACHE.update(path=None, mtime=None, recs=[])
+
+    def tearDown(self):
+        m = self.mod
+        for k, v in {**self._saved, **self._saved_fn}.items():
+            setattr(m, k, v)
+        m._LANE_LEDGER_CACHE.update(path=None, mtime=None, recs=[])
+
+    _lane_seq = 0
+
+    def _lane(self, recs):
+        # unique ledger_file path per fake — the runner caches ledger
+        # records on (path, mtime); a shared path would serve stale
+        # recs across patched contexts
+        type(self)._lane_seq += 1
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": True, "reasons": []},
+            load_ledger=lambda: list(recs),
+            ledger_file=lambda: f"/nonexistent-ledger-{self._lane_seq}"))
+        return mock.patch.object(self.mod, "oc_profiles_module",
+                                 return_value=fake)
+
+    @staticmethod
+    def _fail(cid, reason, at="2026-12-28T10:00:00+00:00",
+              executor="opencode", **kw):
+        m = {"card": cid, "executor": executor,
+             "failure_reason": reason, "verifier_pass": False,
+             "artifact_landed": False, "at": at}
+        m.update(kw)
+        return m
+
+    def _oc_card(self, **kw):
+        a = {"executor": "opencode", "agent_profile": "ops-readonly",
+             "lane_envelope": {"id": "env-1", "target_host": "idc02"}}
+        a.update(kw)
+        return _card(**a)
+
+    def test_three_same_reason_failures_hold_claim(self):
+        cid = "ex-card"
+        recs = [self._fail(cid, "tool_denial",
+                           at=f"2026-12-28T10:0{i}:00+00:00")
+                for i in range(3)]
+        with self._lane(recs):
+            c = self._oc_card()
+            self.assertEqual(self.mod.claimable(c), "")
+            r = self.mod.executor_defer_reason(c)
+            self.assertIn("lane circuit breaker", r)
+            self.assertIn("3 consecutive tool_denial", r)
+            self.assertIn("held for review", r)
+
+    def test_below_threshold_still_claims(self):
+        cid = "ex-card"
+        recs = [self._fail(cid, "tool_denial",
+                           at=f"2026-12-28T10:0{i}:00+00:00")
+                for i in range(2)]
+        with self._lane(recs):
+            self.assertEqual(self.mod.claimable(self._oc_card()),
+                             "dispatch")
+
+    def test_mixed_reasons_break_the_streak(self):
+        cid = "ex-card"
+        recs = [self._fail(cid, "tool_denial", at="2026-12-28T09:00:00+00:00"),
+                self._fail(cid, "unverified_exit", at="2026-12-28T10:00:00+00:00"),
+                self._fail(cid, "tool_denial", at="2026-12-28T11:00:00+00:00")]
+        with self._lane(recs):
+            self.assertEqual(self.mod.claimable(self._oc_card()),
+                             "dispatch")
+
+    def test_verifier_pass_resets_the_streak(self):
+        cid = "ex-card"
+        recs = [self._fail(cid, "tool_denial", at=f"2026-12-28T09:0{i}:00+00:00")
+                for i in range(3)]
+        recs.append({"card": cid, "executor": "opencode",
+                     "verifier_pass": True, "failure_reason": None,
+                     "at": "2026-12-28T10:00:00+00:00"})
+        with self._lane(recs):
+            self.assertEqual(self.mod.claimable(self._oc_card()),
+                             "dispatch")
+
+    def test_rearm_comm_bounds_the_streak(self):
+        """A deliberate re-arm (retry requested comms, stamped UTC+7)
+        newer than the failures resets the counter — the manual ↺ retry
+        path."""
+        cid = "ex-card"
+        recs = [self._fail(cid, "missing_artifact",
+                           at="2026-12-28T10:00:00+00:00")
+                for _ in range(3)]
+        c = self._oc_card()
+        c["comms"] = [{"at": "2026-12-28 17:30", "from": "tony",
+                       "text": "retry requested"}]
+        # 17:30 UTC+7 == 10:30 UTC — newer than the 10:00 UTC failures
+        with self._lane(recs):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+        # failures AFTER the re-arm still trip the breaker
+        recs = [self._fail(cid, "missing_artifact",
+                           at="2026-12-28T11:00:00+00:00")
+                for _ in range(3)]
+        with self._lane(recs):
+            self.assertEqual(self.mod.claimable(c), "")
+            self.assertIn("lane circuit breaker",
+                          self.mod.executor_defer_reason(c))
+
+    def test_non_opencode_records_dont_count(self):
+        cid = "ex-card"
+        recs = [self._fail(cid, "tool_denial", executor="devin",
+                           at=f"2026-12-28T10:0{i}:00+00:00")
+                for i in range(4)]
+        with self._lane(recs):
+            self.assertEqual(self.mod.claimable(self._oc_card()),
+                             "dispatch")
+
+    def test_other_cards_failures_dont_count(self):
+        recs = [self._fail("other-card", "tool_denial",
+                           at=f"2026-12-28T10:0{i}:00+00:00")
+                for i in range(4)]
+        with self._lane(recs):
+            self.assertEqual(self.mod.claimable(self._oc_card()),
+                             "dispatch")
+
+    def test_implicit_lane_route_held_too(self):
+        """executor-unset free_lane card routed to the opencode lane —
+        the same storm guard applies on the implicit path."""
+        cid = "ex-card"
+        recs = [self._fail(cid, "verifier_peek",
+                           at=f"2026-12-28T10:0{i}:00+00:00")
+                for i in range(3)]
+        c = _card(lane="free_lane",
+                  lane_envelope={"id": "env-1", "target_host": "idc02"})
+        with self._lane(recs):
+            self.assertEqual(self.mod.claimable(c), "")
+            r = self.mod.executor_defer_reason(c)
+            self.assertIn("lane circuit breaker", r)
+            self.assertIn("verifier_peek", r)
+
+    def test_breaker_disabled_by_env(self):
+        self.mod.LANE_BREAKER_MIN = 0
+        cid = "ex-card"
+        recs = [self._fail(cid, "tool_denial",
+                           at=f"2026-12-28T10:0{i}:00+00:00")
+                for i in range(5)]
+        with self._lane(recs):
+            self.assertEqual(self.mod.claimable(self._oc_card()),
+                             "dispatch")
+
+
 # ------------------------------------------- admission-reject surfacing
 
 class ProfileAdmitRejectTest(unittest.TestCase):

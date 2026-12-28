@@ -1,0 +1,77 @@
+title: "opencode lane per-card circuit breaker — same-reason failure streaks hold the claim"
+date: 2026-12-28
+card: opencode-lane-card-circuit-breaker
+ref: OPS-3530 production-readiness gap #2 (dryrun2 ~25-attempt retry storm)
+session: "devin-dispatch 20261228-172737 on idc02"
+status: done — code + tests committed on dispatch branch; deploys with the next runner-agent/lane_gate sync
+
+problem:
+  symptom: >-
+    dryrun2 accumulated ~25 consecutive opencode-lane failures
+    (tool_denial / unverified_exit / missing_artifact) before finally
+    passing. Every attempt burned lane quota, and the banked ledger
+    records counted toward lane_gate review()'s safety-critical
+    rollback triggers — one card could dominate the promote window.
+  root_cause: >-
+    The staged-lane claim path had transient-defer holds (wrong_stage,
+    quota_exceeded, pool membership, missing envelope) but nothing
+    bounded PER-CARD failure streaks: a deterministically-broken card
+    looked identical to a transiently-unlucky one, so the lane kept
+    claiming it.
+
+fix:
+  runner_agent: >-
+    scripts/board/runner-agent.py gains _lane_breaker_defer() — scans
+    the lane_gate metrics ledger (per-host ~/.local/state/opencode-lane/
+    metrics.jsonl, mtime-cached) newest-first for the card's records.
+    LANE_BREAKER_MIN (RUNNER_LANE_BREAKER_MIN, default 3) consecutive
+    same-base-reason failures in {missing_artifact, unverified_exit,
+    tool_denial, mutating_command, verifier_peek} returns a hold reason:
+    'lane circuit breaker: N consecutive <reason> failures — held for
+    review'. Wired into _claimable ahead of _staged_lane_defer on BOTH
+    opencode routes (declared executor=opencode and implicit
+    lane->LANE_MODELS routing) and mirrored in executor_defer_reason so
+    claim_pass posts the board-visible defer comm via note_defer — no
+    attempt burned, same pattern as the transient defers.
+  resets: >-
+    A verifier_pass ledger record breaks the streak scan; a deliberate
+    re-arm comms (RETRY_REARM_TEXTS — 'retry requested', 'queued for
+    processing', 're-queued', stamped UTC+7) newer than a streak record
+    bounds the count to post-retry failures only.
+  scope: >-
+    Pool-scoped exactly like _staged_lane_defer: only pool-routed
+    lane_envelopes (target_host in _staged_lane_hosts) on pool-member
+    hosts evaluate the ledger — foreign/self-pinned envelopes and
+    non-pool hosts return '' without touching lane state.
+  lane_gate: >-
+    scripts/devnest/lane_gate.py review() safety-critical `bad` count
+    now excludes _infra_failure() records — the smaller of the spec's
+    two options (vs bounding the review window). Rationale: provider/
+    routing deaths were already excluded from gate math via _executed;
+    a safety-shaped failure_reason on a zero-token record is the same
+    infra class and must not force rollback. The breaker is the primary
+    fix — storms stop accruing records; this just stops banked flakes
+    from poisoning reviews.
+
+verification:
+  unit: >-
+    tests/board/test_executor_contract.py::LaneCircuitBreakerTest — 9
+    cases (trip at 3, below-threshold claims, mixed reasons break,
+    verifier_pass reset, re-arm comms bound both directions,
+    non-opencode/other-card records ignored, implicit free_lane route,
+    env disable). tests/devnest/test_lane_gate.py::
+    test_infra_flake_excluded_from_safety_rollback.
+  suites: >-
+    test_executor_contract.py 158 passed; test_lane_gate +
+    test_opencode_profiles 184 passed; runner defer/routing/retry
+    batch 213 passed (1 pre-existing failure on clean tree:
+    test_runner_defer_spam DoneCardDeferSpamTest — unrelated).
+  live: >-
+    Not run — requires a deployed runner-agent on a lane-pool host and
+    a storming card; first real trip will post 'lane circuit breaker'
+    defer comms on the offending card.
+
+notes:
+  - "Ledger is per-host state: a card storming across multiple pool hosts trips per-host at N each — cross-host aggregation would need shared state (out of scope)."
+  - "kanban-dispatch.py is a separate claimer for the devin path; the opencode staged-lane claims all flow through runner-agent._claimable, so the breaker covers the spec'd surface."
+  - "board-api needed no change — the defer comm IS the board-visible card state (note_defer -> /comment, debounced per reason per GPU_DEFER_SECS)."
