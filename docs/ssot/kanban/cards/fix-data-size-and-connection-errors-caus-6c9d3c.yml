@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: doing
-updated: 2026-12-28 18:57
+updated: 2026-12-28 19:00
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -662,6 +662,11 @@ comms:
     primer injected 8 lesson(s): [; [fix-system-data-size-connection-errors-i-955305] User wants Devin to investigat;
     Write-door audits must trace the tool''s HTTP client, not just the registry backe; Write-door audits must trace
     the tool''s HTTP client, not just'
+- at: 2026-12-28 19:00
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261226-033535-fix-data-size-connection-errors failed: push: fatal: could
+    not read Username for ''https://github.com'': No such device or address — 1 commit(s) not in origin/main: work
+    stranded, not merged'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -695,6 +700,7 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-26 03:52
+    merge_err: 2026-12-28 19:00
   result: 'exit=0 252cd1, org.opencontainers.image.created=2026-08-25T14:04:43.052Z) | devin-task-25691228-053215-fix-the-tool-failures-within-t.service:
     Consumed 3min 795ms CPU time over 7min 56.815s wall clock time, 1.8G memory peak, 1.1G memory swap peak.'
   runner: mn01
