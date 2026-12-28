@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/memory-prepare.yml",
+  "purpose": "Converge/prepare playbook for the memory-recall benchmark (card memory-recall-benchmark, MEM-1852): per session_capture host ensures chaba-render-memory.timer is enabled+active, forces one fresh render-memory.py run (no --if-stale), and asserts context.md/report.yml/memory-report.json exist with zero errors and no over-hard profiles.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Correct target group: hosts: session_capture resolves to the declared session-capture hosts (tony-dell, tony-omen, idc03 per header; group exists in ansible/inventory/hosts.yml).",
+    "Read-mostly converge design matches the deploy-mcp-scripts.yml precedent ('no apply gate — the converge IS the intent'): the only mutations are enabling/starting a timer that ssot.jobs.yml already declares (chaba-render-memory, 15-min cadence on all three hosts) and running the system's own idempotent render — steady-state delta is ~zero.",
+    "Strong preflight: asserts chaba_repo_path is configured, resolves ~ against remote HOME, stats scripts/chaba/render-memory.py before touching anything (procedure step 3 diagnose-before-mutate).",
+    "Verify leg is real: asserts rendered artifacts exist, parses memory-report.json, fails on errors/over_hard — producer proof plus output contract, matching verification_standard.",
+    "Fail-safe flags: enable/start use failed_when:false + changed_when on symlink creation so re-runs stay idempotent; --check mode degrades to asserts-only as documented."
+  ],
+  "drift_or_risk": [
+    "Ungated service mutation by the letter of the rubric: systemctl --user enable/start chaba-render-memory.timer runs with no *_apply/*_approved var and no card_id — prep_plan_apply_verify.stages.apply.required_vars would demand them for a 'non-trivial fleet change'. Mitigant: the timer is already job-rendered and enabled by ssot.jobs.yml on every session_capture host, so the playbook only repairs drift, and its header documents schedule-safe intent. Treated as conformant converge, but if this playbook ever grows real mutation surface it needs the gated-apply vars.",
+    "Not registered in ssot.ansible-change-procedure.yml playbook_registry (curated, non-exhaustive — observation only)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read all 147 lines; yaml.safe_load OK; confirmed session_capture group in ansible/inventory/hosts.yml; confirmed chaba-render-memory jobs declared per-host in ssot.jobs.yml (lines ~5187-5210) and render script exists at scripts/chaba/render-memory.py; compared ungated-mutation precedent vs deploy-mcp-scripts.yml registry note"
+}

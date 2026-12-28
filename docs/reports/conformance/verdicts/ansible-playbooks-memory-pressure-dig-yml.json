@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/memory-pressure-dig.yml",
+  "purpose": "Read-only memory-pressure diagnostic: per host collects free/swaps, PSI memory, top RSS/VmSwap processes, failed units, earlyoom state+24h kills, kernel OOM lines, ollama ps; emits one JSON report per host; optional controller-side jsonl trend append via -e mem_trend_file.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Squarely inside the procedure's excludes: 'read-only host diagnosis — MCP debug / plain SSH is fine' — every target-side task is a probe with changed_when:false; the only writes are controller-side (delegate_to: localhost) and opt-in via mem_trend_file.",
+    "Has a real consumer: ssot.jobs.yml job mem-trend-tony-dell runs it hourly on tony-dell with -c local -e mem_trend_file=... for the MEM-1724 swap-exhaustion trend — declare-verify symmetry satisfied (condition_path points at this exact playbook).",
+    "Target scope hosts: workstations:servers matches inventory groups; gather_facts:true feeds the trend line's memory_mb facts correctly.",
+    "Defensive probe design: failed_when:false on every probe that can legitimately fail (ollama absent, no PSI, journal perms), dig_topswap guards /proc parsing, trend append uses regex-split with '0 0' default so a missing PSI file cannot crash the job.",
+    "Codifies a real incident procedure (docs header cites the 2026-12-04 tony-dell dig) — exactly the 'repeatable = add a playbook' gate from workflow step 1."
+  ],
+  "drift_or_risk": [
+    "Minor: ps/awk/shell probes assume Linux procfs + systemd journal — fine for workstations:servers (all Linux), but the group would silently produce empty sections on a macOS member if one were ever added (kk-mac is not in these groups today).",
+    "mem_trend_file writes with lineinfile create:true on the controller — unbounded jsonl growth over time (hourly job since declaration); no rotation/truncation in playbook or job note. Low risk, worth a follow-up only if the file grows large."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read all 153 lines; yaml.safe_load OK; confirmed mem-trend-tony-dell job in ssot.jobs.yml (~line 4906) execs this playbook with mem_trend_file; confirmed workstations/servers groups in ansible/inventory/hosts.yml; verified all target tasks are probes (changed_when:false) and writes delegate_to localhost"
+}

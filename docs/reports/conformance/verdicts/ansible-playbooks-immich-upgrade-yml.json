@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/immich-upgrade.yml",
+  "purpose": "Gated Ansible actuator for the con01 Immich quadlet stack: probe baseline -> backup (quadlets+units+pg_dumpall) -> canonical quadlet converge -> ordered restart -> post-verify (API, search contract, DB counts, mounts, slip-watch timer). Codifies docs/kb/immich-upgrade-test.md; default is probe/check only.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Matches the gated-apply var contract: immich_upgrade_apply=false default + pre_tasks assert requiring immich_upgrade_card_id for any mutation (var_contract.gated_apply card_id leg; approval var present).",
+    "Follows the procedure workflow end-to-end inside one playbook: preflight baseline (step 3), --check/--diff usable since all mutations are apply-gated (step 4), timestamped backup with recorded path (step 6), narrow single-host scope hosts:con01 (step 7 --limit policy satisfied by construction), consumer-proof verify incl. API ping/version, search-metadata contract, pg_extension/asset counts, mountpoints and slip-watch timer (step 8), and the change already has its job SSOT filed at docs/ssot/jobs/infrastructure/2026-12-25-immich-v4-pg19-upgrade.yml (step 9).",
+    "Secrets hygiene: ~/.config/secrets/immich.env is sourced on-host only, post-verify task carries no_log: true, no secret values printed (gates: 'No secret values in logs/artifacts/comments').",
+    "Declare-verify symmetry respected: image tags are never mutated by the playbook — it deploys the canonical quadlets under stacks/con01/immich-*/ so SSOT (stacks) stays the single source; immich_target_server_version gives an optional post-upgrade assertion.",
+    "con01 capability fit: podman is a declared capability for con01 in ssot.host-software.yml; immich units/route are declared in ssot.routes.yml and the immich-slip-watch job in ssot.jobs.yml."
+  ],
+  "drift_or_risk": [
+    "Minor: playbook is not listed in ssot.ansible-change-procedure.yml playbook_registry — registry is explicitly curated/non-exhaustive so this is an observation, not a violation; registering it would help agents find the sanctioned upgrade path.",
+    "Verify leg runs only under immich_upgrade_apply=true — a pure probe run (--check or default) never exercises the post-verify asserts, so contract regressions surface only on real upgrades (acceptable: verify is the apply closeout)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read all 281 lines; yaml.safe_load OK; cross-checked gated-apply vars vs ssot.ansible-change-procedure.yml var_contract.gated_apply + prep_plan_apply_verify.stages.apply.required_vars; confirmed docs/ssot/jobs/infrastructure/2026-12-25-immich-v4-pg19-upgrade.yml exists; confirmed con01 podman capability in ssot.host-software.yml and immich route/job declarations"
+}

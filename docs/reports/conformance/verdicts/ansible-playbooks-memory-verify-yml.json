@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/memory-verify.yml",
+  "purpose": "Read-only verification of Chaba memory context per session_capture host: context.md exists+fresh (2h gate on last render RUN, not mtime — correct for --if-stale renders), size within the devin hard limit from ssot.chaba.memory.yml, agent section present, memory-report.json clean, chaba-render-memory.timer active, recall ledger readable; optionally collects recall benchmark artifacts to the controller.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only by design: single probe round-trip emits JSON, all asserts are plain fails; the only writes are controller-side artifact collection under ~/.local/share/chaba/recall/verify-collect/ — matches the procedure's read-only diagnosis exclusion and the audit-lane usage.",
+    "SSOT-driven threshold: memory_hard_limit is looked up from docs/ssot/chaba/ssot.chaba.memory.yml render.profiles.devin.limits.hard at runtime (default 20000) — the rubric file is the single source, no hardcoded copy to drift.",
+    "Correct freshness semantics: asserts on chaba-render-memory.service ExecMainExitTimestamp/Result rather than context.md mtime, with an inline comment explaining --if-stale means mtime can be days old on a healthy timer — avoids the classic false-positive this check would otherwise have.",
+    "Real consumer wiring: invoked daily by the ansible-audit-board job on idc02 (ssot.jobs.yml lists memory-verify among the read-only playbooks), so failures surface through the standard audit->board path; header documents the timer-sentinel alert behavior.",
+    "Artifact collection is best-effort and bounded (6 named small files, failed_when:false) — cannot break the verify asserts."
+  ],
+  "drift_or_risk": [
+    "now_epoch uses lookup('pipe','date +%s') — runs on the controller, so clock skew between controller and target could skew the 2h freshness gate; negligible on a synced fleet but technically controller-time vs target-time comparison.",
+    "gather_facts:false + memory_repo_root lookup reads ssot.chaba.memory.yml from the controller checkout — if the controller checkout lags origin the hard-limit check uses a stale threshold (same caveat the procedure's query_routing.controller_freshness already covers for playbook runs)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read all 217 lines; yaml.safe_load OK; confirmed memory-verify listed in ansible-audit-board job note in ssot.jobs.yml (~line 5724); confirmed threshold source docs/ssot/chaba/ssot.chaba.memory.yml exists; verified probe/assert structure and delegate_to:localhost scoping of all writes"
+}

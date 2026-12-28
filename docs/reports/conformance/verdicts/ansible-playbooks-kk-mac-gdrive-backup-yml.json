@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/kk-mac-gdrive-backup.yml",
+  "purpose": "Three-play deployment for OPS-3328: (1) tony-macbook — retire legacy kk-external-backup.{timer,service}+script (+ optional one-time sudoers/mountpoint cleanup); (2) kk-mac — install ~/.local/bin/kk-mac-gdrive-backup.sh (rclone copy --update ~/Desktop -> gdrive:KK-Mac-Backup/Desktop); (3) tony-dell — install trigger script + kk-mac-gdrive-backup.{service,timer} (daytime wake-aware daily poll).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Apply gates present per play: kk_external_retire_apply / kk_mac_backup_apply default false; all file/unit mutations gated; --check --diff usable (preflight stat/debug tasks run ungated).",
+    "Explicit --limit enforcement: each play asserts inventory_hostname AND non-empty ansible_limit — stronger than the target_policy minimum.",
+    "Declared-or-dead symmetry largely honored: kk-mac-gdrive-backup.timer IS declared in ssot.audit.hosts.yml tony-dell expected units (line ~334) and kk-external-backup retirement is recorded in the same file (lines ~1752-1753); gdrive destination follows the KK-Mac-Backup naming used by the OPS-3328 card.",
+    "Destructive bits are extra-gated: sudoers removal + rmdir of /mnt/kk-exfat-ro require kk_external_retire_sudoers=true AND -K (interactive sudo), and rmdir only fires when findmnt proves the mountpoint is not mounted.",
+    "Both referenced scripts exist in-repo (scripts/ops/kk-mac-gdrive-backup.sh, kk-mac-gdrive-backup-trigger.sh); kk-mac host role/tags match ssot.host-roles.yml (member device, macos, ssh-enabled note)."
+  ],
+  "drift_or_risk": [
+    "GATED-APPLY TRACEABILITY GAP: the playbook mutates (installs script+units, enables/starts a timer) under kk_*_apply flags but has NO card_id/card_ref assert — ssot.ansible-change-procedure.yml var_contract.gated_apply and prep_plan_apply_verify.stages.apply.required_vars mandate card_id or card_ref on every gated apply (OPS-1424 decision 3A). Card OPS-3328 is only named in the header comment.",
+    "CATDEDLOG GAP (proven, not hypothetical): the playbook writes kk-mac-gdrive-backup.{service,timer} inline via copy content: — no ssot.jobs.yml job, no ansible/files/<host>/ unit. timer-catalog-audit.py classifies it UNKNOWN and the 2026-12-27 focus-inbox timer-catalog-audit already lists kk-mac-gdrive-backup.timer under tony-dell uncataloged timers. Managed-coverage symmetry (procedure step 9) wants an owning artifact: either a ssot.jobs.yml entry, ansible/files codification, or an ANSIBLE_MANAGED exclusion entry in scripts/ops/timer-catalog-audit.py.",
+    "The service unit is installed with content: inline rather than a repo file — future edits require a playbook commit (acceptable pattern per deploy-nesttools-surfaces precedent, but it is exactly why the catalog audit cannot see it)."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "conformance-kk-mac-gdrive-backup-catalog", "note": "Two fixes: (a) add card_id/card_ref assert to both apply gates per var_contract.gated_apply; (b) close the timer-catalog UNKNOWN — codify kk-mac-gdrive-backup.{service,timer} under ansible/files/tony-dell/ (or add an ssot.jobs.yml job / ANSIBLE_MANAGED entry in timer-catalog-audit.py). Focus-inbox 2026-12-27 timer-catalog-audit already lists it."}
+  ],
+  "children": [],
+  "evidence": "read all 363 lines; yaml.safe_load OK; verified ssot.audit.hosts.yml declares the timer (line 334) but scripts/ops/timer-catalog-audit.py catalogs only ssot.jobs.yml + ansible/files + SCRIPT_INSTALLED/ANSIBLE_MANAGED sets — kk-mac-gdrive-backup.timer is in none; confirmed focus-inbox/2026-12-27-081434-timer-catalog-audit.yml lists it as uncataloged; grep ssot.jobs.yml = no kk-mac-gdrive-backup job"
+}
