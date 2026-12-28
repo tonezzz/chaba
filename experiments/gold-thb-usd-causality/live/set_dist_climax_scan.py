@@ -8,7 +8,14 @@ Signal (validated on 10y bars, 868 tier-2 names, n=7,009 events):
                 + close in bottom half of day's (high-low) range
                 + close > 50% above the 120d closing low
   LATE variant: + runup > 100% + >=2 prior dist_climax events in 60d
-                (2023+ subset: mean -14.3%, median -22.6% fwd-60d)
+                (2023+ subset: n=160, med60 -22.3%, med120 -30.0%)
+  HIGH tier   : scriptless-held >= 95% (manip_catalog_enriched.csv)
+                sharpens both variants (2023+ med60 -17.0% vs -13.1%;
+                LATE&scriptless n=24 med60 -24.3% med120 -32.1%)
+
+Cooldown guidance (backtest round 2): the markdown does NOT normalize
+within 120 trading days in 2022/2023+ regimes (median fwd120 ~ -21%);
+treat flagged names as unbuyable for ~120 trading days, regime-gated.
 
 Regime gate (from the same study): the signal whipsaws during market-wide
 climax manias (2020-21: fwd-60d median ~0%). Gate = fewer than
@@ -53,6 +60,8 @@ REPO = EXP.parents[1]
 DATA = EXP / "data"
 CATALOG = (REPO / "experiments" / "trading-strategy-eval"
            / "set_manip_catalog.csv")
+ENRICHED = (REPO / "experiments" / "trading-strategy-eval"
+            / "set_manip_catalog_enriched.csv")
 
 sys.path.insert(0, str(EXP / "live"))
 import set_anomaly_scan as sas  # noqa: E402  (reuse board-api helpers)
@@ -69,6 +78,7 @@ REGIME_WINDOW_DAYS = 7
 REGIME_MAX_EVENTS = 15  # trailing-7d universe climax count gate
 STATE_KEEP_DAYS = 90
 FETCH_SLEEP_S = 0.05
+SCRIPTLESS_MIN = 95.0   # sh_percent_scriptless >= this -> HIGH tier
 
 
 def load_catalog(path, top):
@@ -81,6 +91,24 @@ def load_catalog(path, top):
                 continue
     rows.sort(key=lambda kv: -kv[1])
     return dict(rows[:top])
+
+
+def load_scriptless(path):
+    """sym -> sh_percent_scriptless from the enriched catalog (may be
+    missing/NaN for names settfex had no shareholder data for)."""
+    out = {}
+    try:
+        with open(path, newline="") as fh:
+            for r in csv.DictReader(fh):
+                try:
+                    v = float(r.get("sh_percent_scriptless") or "nan")
+                except ValueError:
+                    continue
+                if v == v:  # not NaN
+                    out[r["sym"]] = v
+    except OSError:
+        pass
+    return out
 
 
 def fetch_bars(symbol, rng="6mo"):
@@ -209,6 +237,7 @@ def main():
     ap.add_argument("--root", default=str(EXP))
     ap.add_argument("--top", type=int, default=100)
     ap.add_argument("--catalog", default=str(CATALOG))
+    ap.add_argument("--enriched", default=str(ENRICHED))
     ap.add_argument("--state", default=None)
     ap.add_argument("--report-dir", default=None)
     ap.add_argument("--no-board", action="store_true")
@@ -221,6 +250,7 @@ def main():
     state = load_state(state_path)
 
     catalog = load_catalog(args.catalog, args.top)
+    scriptless = load_scriptless(args.enriched)
     syms = sorted(catalog)
     print(f"catalog top-{args.top}: {len(syms)} symbols", file=sys.stderr)
 
@@ -235,6 +265,11 @@ def main():
             if ev:
                 ev["symbol"] = sym
                 ev["score"] = catalog.get(sym)
+                sp = scriptless.get(sym)
+                if sp is not None:
+                    ev["scriptless_pct"] = round(sp, 1)
+                    if sp >= SCRIPTLESS_MIN:
+                        ev["tier"] = "HIGH"
                 events.append(ev)
         if i % 25 == 0:
             print(f"scan {i}/{len(syms)}", file=sys.stderr)
@@ -306,12 +341,14 @@ def main():
         lines = [f"DIST_CLIMAX signals {today} "
                  f"(regime gate PASS, {regime_n}/7d events):"]
         for e in sorted(new_events, key=lambda x: -(x.get("score") or 0)):
+            tier = "HIGH" if e.get("tier") == "HIGH" else "base"
+            sp = e.get("scriptless_pct")
+            sptxt = f" scriptless {sp:.0f}%" if sp is not None else ""
             lines.append(
-                f"- {e['symbol']} [{e['kind']}] close {e['close']} "
-                f"volr {e['volr']}x runup120 {e['runup120']:.0%} "
-                f"pos {e['pos_in_range']} prior60d "
-                f"{e['prior_climaxes_60d']} score "
-                f"{e.get('score')}")
+                f"- {e['symbol']} [{e['kind']}/{tier}]{sptxt} close "
+                f"{e['close']} volr {e['volr']}x runup120 "
+                f"{e['runup120']:.0%} pos {e['pos_in_range']} prior60d "
+                f"{e['prior_climaxes_60d']} score {e.get('score')}")
         lines.append("Exit/avoid signal only — backtest shows no profitable "
                      "long entry on these names (KNB-3124).")
         sas._comment(tracker, "\n".join(lines)[:3900])
@@ -333,10 +370,16 @@ def render_md(rep):
     if not rep["events"]:
         out.append("No climax events today.")
     for e in rep["events"]:
-        out.append(f"- **{e['symbol']}** [{e['kind']}] close {e['close']} "
-                   f"volr {e['volr']}x runup120 {e['runup120']:.0%} "
-                   f"pos {e['pos_in_range']} prior60d "
-                   f"{e['prior_climaxes_60d']}")
+        tier = " [HIGH]" if e.get("tier") == "HIGH" else ""
+        sp = e.get("scriptless_pct")
+        sptxt = f" scriptless {sp:.0f}%" if sp is not None else ""
+        out.append(f"- **{e['symbol']}** [{e['kind']}{tier}]{sptxt} "
+                   f"close {e['close']} volr {e['volr']}x "
+                   f"runup120 {e['runup120']:.0%} pos {e['pos_in_range']} "
+                   f"prior60d {e['prior_climaxes_60d']}")
+    out += ["", "Avoid window: ~120 trading days post-climax in "
+                "2022/2023+ regimes (markdown does not normalize "
+                "in-sample, KNB-3124 round 2)."]
     if rep["fetch_failures"]:
         out += ["", f"Fetch failures ({len(rep['fetch_failures'])}): "
                     + ", ".join(rep["fetch_failures"][:20])]
