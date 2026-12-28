@@ -1,7 +1,7 @@
 id: opencode-lane-mcp-allowlist-envelope-plumbing
 title: 'opencode lane: carry profile mcp.allowed into staged lane_envelope.mcp_allowlist'
 column: doing
-updated: 2026-12-28 15:35
+updated: 2026-12-28 15:42
 brief: 'Unblocks admitting info-find/mddb-sequence/gs-capture-eval to the staged pool. Today _lane_envelope_plan
   hardcodes mcp_allowlist=[] and prepare_profile_dispatch requires ==[] for non-remote profiles, so any profile
   with mcp.allowed tools can never be queue-staged. Change: derive mcp_allowlist from profile mcp.allowed (bounded
@@ -106,6 +106,12 @@ comms:
     are PER-EPOCH climb bounds that only reset on requalify ; runner-agent resolves scripts/devnest/* from ~/CascadeProjects/chaba
     (the exec c; lane_envelope stage/lane mismatch (S3 envelope on an S2 free_lane card) makes ev; "Queue-time lane_envelope
     staging (_lane_envelope_plan) fires'
+- at: 2026-12-28 15:42
+  from: devin
+  text: 'plumbing landed in worktree: env.mcp_allowlist = prof.mcp.allowed ∩ stage mcp_tools (was []); prepare_profile_dispatch
+    mcp_ok = subset-of-profile-ceiling for non-remote; lane_envelope_queue_staged signature recomputes the derivation.
+    All 14 profiles verified: mcp.allowed ⊆ LANE_MCP_TOOLS and ⊆ each declared stage mcp_tools. 624 tests green.
+    Committing + outcome doc next.'
 ref: OPS-3539
 claim:
   since: 2026-12-28 15:34
