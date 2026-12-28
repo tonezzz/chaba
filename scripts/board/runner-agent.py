@@ -363,12 +363,15 @@ def _staged_lane_hosts() -> set:
     """Canon host keys allowed to serve a staged lane_envelope —
     mirrors dispatch_repos.staged_lane_hosts (KNB-2727 /
     opencode-lane-generalize-staged-dispatch): the queue-time staging
-    window is a POOL (idc02 + con01 since 2026-12-19), not a single
-    host. OPENCODE_STAGED_LANE_HOSTS (comma-separated) overrides the
+    window is a POOL, not a single host — idc02 + con01 serving at S3,
+    mn01 + tony-omen added 2026-12-28 (OPS-3530) ahead of their S0->S3
+    fast-track (inert until promoted: _staged_lane_defer treats the
+    S0 wrong_stage probe as transient, no attempt burned).
+    OPENCODE_STAGED_LANE_HOSTS (comma-separated) overrides the
     compiled pool so rollback to idc02-only is env-only."""
     raw = os.environ.get("OPENCODE_STAGED_LANE_HOSTS", "")
     hosts = {_canon_host(h) for h in raw.split(",") if str(h).strip()}
-    return hosts or {"idc02", "con01"}
+    return hosts or {"idc02", "con01", "mn01", "tony-omen"}
 
 
 # claude executor gate (claude-dispatch lane, 2026-11-18 eval):
@@ -4225,10 +4228,16 @@ def finish_kk_mac_lane(cid: str, ent: dict, card: dict) -> tuple:
 
 # S3 staged-dispatch admission (OPS-1255): the read-only profiles Tony
 # approved for the sampling window. ssot-research + storage-dryrun were
-# added 2026-11-12 (option A on the S3-source request). Other profiles
-# that merely declare stages:[S3] (doc-draft, gs-capture-eval,
-# mddb-sequence) stay unadmitted until their own cards approve them.
-S3_STAGED_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun", "paid-frontier-report"}
+# added 2026-11-12 (option A on the S3-source request); paid-frontier-
+# report via OPS-2555. doc-draft joined 2026-12-28 under OPS-3530 —
+# empty mcp allowlist + cheap tier + artifact dirs inside the staged
+# roots, so it satisfies the queue-staged envelope contract as-is.
+# Other profiles that merely declare stages:[S3] (gs-capture-eval,
+# mddb-sequence, info-find) stay unadmitted: they need a non-empty
+# mcp_allowlist the queue staging hardcodes to [], until their own
+# cards approve them (and the envelope plan learns to carry one).
+S3_STAGED_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
+                      "paid-frontier-report", "doc-draft"}
 # OPS-1025: ops-remote-read is admitted under its own bounds — the
 # subject may be a declared REMOTE host and the envelope MUST
 # allowlist the mcp_debug read surface (an empty allowlist renders no

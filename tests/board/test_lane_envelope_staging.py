@@ -467,6 +467,31 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
                          "litellm/gemini-3.5-flash")
         self.assertEqual(plan["envelope"]["provider"], "litellm")
 
+    def test_doc_draft_profile_stages_via_agent_profile(self):
+        """OPS-3530: doc-draft joined the staged set — a card pinning
+        action.agent_profile=doc-draft on free_lane gets an envelope
+        (report class, cheap model resolving to the lane-table
+        agent-local default now that the profile allows it)."""
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "doc-draft"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        env = plan["envelope"]
+        self.assertEqual(env["profile"], "doc-draft")
+        self.assertEqual(env["task_class"], "report")
+        self.assertEqual(env["model"], "litellm/agent-local")
+        self.assertEqual(env["mcp_allowlist"], [])
+        self.assertEqual(plan["action"]["agent_profile"], "doc-draft")
+
+    def test_doc_draft_declared_model_pin_wins(self):
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "doc-draft",
+                             "model": "litellm/gemini-3.5-flash-lite"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan["envelope"]["model"],
+                         "litellm/gemini-3.5-flash-lite")
+
 
 class LaneCodeIntentTest(unittest.TestCase):
     """dr.lane_code_intent — the work-type gate behind the 'code-intent'

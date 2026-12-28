@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "updated": "2026-12-25",
+  "updated": "2026-12-28",
   "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
       "source": "scripts/board/runner-agent.py",
       "dest": "runner-agent",
-      "sha256": "5369010ce441c376aaeeb8111e67b78bdd15376e5df5ffdd08749a79b17bf07b",
+      "sha256": "5841939d844627de3c56b74d11667c4986e8cb316925194574ff9e4c32842fd8",
       "class": "required",
       "delivery": [
         "repo-sync",
@@ -77,7 +77,7 @@
     "dispatch_repos": {
       "source": "scripts/board/dispatch_repos.py",
       "dest": "dispatch_repos.py",
-      "sha256": "56879b695e72d568d199e744cfa3c457f41b95ea87de072bae130217f726a5dd",
+      "sha256": "fc18902604d1929647924c5115b4b0d80c0ed93fb4492da5bbe56b782499516f",
       "class": "leaf",
       "delivery": [
         "repo-sync",
@@ -1181,7 +1181,7 @@
       ],
       "scope": "bench",
       "update_policy": "none",
-      "note": "BEN-3291/3293 spike: Rust port of runner-drift-rearm dry-run path; ~90x startup/~10x RSS vs python on small inputs, byte-identical output. Reference artifact — not deployed, not synced. See scripts/devin/rust-bench/README.md."
+      "note": "BEN-3291/3293 spike: Rust port of runner-drift-rearm dry-run path; ~90x startup/~10x RSS vs python on small inputs, byte-identical output. Reference artifact \u2014 not deployed, not synced. See scripts/devin/rust-bench/README.md."
     }
   }
 }

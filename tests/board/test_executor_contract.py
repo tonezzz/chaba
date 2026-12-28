@@ -855,9 +855,14 @@ class StagedProfileAdmissionTest(unittest.TestCase):
                 self.assertEqual(self._try(pid, f, tc)["profile"], pid)
 
     def test_rejects_s3_profiles_outside_the_approved_set(self):
-        # doc-draft declares stages:[S1,S2,S3] but has no S3 card approval
+        # gs-capture-eval declares stages:[S1,S2,S3] but stays outside
+        # S3_STAGED_PROFILES (OPS-3530 admitted doc-draft only): its
+        # envelope carries a non-empty mcp_allowlist the staged window
+        # can't derive, so prepare must refuse until its own card
+        # approves it.
         with self.assertRaises(ValueError):
-            self._try("doc-draft", "p1-ssot-research-idc02.yaml", "read_only")
+            self._try("gs-capture-eval", "p1-gs-capture-eval-idc02.yaml",
+                      "read_only")
 
     def test_paid_frontier_admits_declared_s1_canary(self):
         """OPS-2555 S1 canary: paid-frontier-report declares

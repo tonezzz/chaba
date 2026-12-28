@@ -865,8 +865,14 @@ LANE_PROFILES = {
 # still records a pool member as target_host — the primary unless the
 # card carries an explicit pool pin — which runner-agent rebinds to
 # the serving host at start.
+# Pool members: idc02 + con01 serving at S3; mn01 + tony-omen joined
+# 2026-12-28 (OPS-3530) — both carry OPENCODE_LANES=1 + OPENCODE_BIN +
+# litellm-chaba.env groundwork (ansible runner-lane.yml, deployed
+# 2026-12-20) but sit at S0 until operator fast-track; _staged_lane_
+# defer treats their wrong_stage admit probe as transient (no attempt
+# burned), so pool membership ahead of promotion is inert.
 STAGED_LANE_HOST = "idc02"          # pool primary / envelope default
-STAGED_LANE_HOSTS = frozenset({"idc02", "con01"})
+STAGED_LANE_HOSTS = frozenset({"idc02", "con01", "mn01", "tony-omen"})
 # OPENCODE_STAGED_LANE_HOSTS override: comma-separated host ids replace
 # the compiled pool — rollback to idc02-only is env-only, no code push.
 # runner-agent carries a lockstep mirror (_staged_lane_hosts).
@@ -900,11 +906,18 @@ STAGED_STAGE_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5"]
 # mirror of prepare_profile_dispatch's `classes` for non-remote-read.
 STAGED_LANE_CLASSES = ("read_only", "report")
 # Profiles prepare_profile_dispatch admits under the staged pool
-# window — mirror of runner-agent.S3_STAGED_PROFILES. Anything else
+# window — mirror of runner-agent.S3_STAGED_PROFILES. doc-draft joined
+# 2026-12-28 (OPS-3530): read-only tools, empty mcp allowlist, artifact
+# dirs cover the staged out/ root, cheap tier — it fits the current
+# envelope contract with no MCP-allowlist plumbing. Anything else
 # (ops-remote-read needs a declared subject_host + mcp_debug
-# allowlist the queue can't derive, supervised/pilot profiles aren't
-# unattended-staged) keeps the claim hold.
-STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun", "paid-frontier-report"}
+# allowlist the queue can't derive; info-find/mddb-sequence/
+# gs-capture-eval need non-empty mcp_allowlist the queue staging
+# hardcodes to []; supervised/pilot profiles aren't
+# unattended-staged) keeps the claim hold until its own card
+# approves it.
+STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
+                        "paid-frontier-report", "doc-draft"}
 # lane_gate.STAGE_ALLOWED_ROOTS[S3] mirror — allowed_paths entries must
 # sit under these for admit() to pass.
 STAGED_LANE_ROOTS = ["evals/opencode-lane/out/", "reports/"]
