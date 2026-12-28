@@ -6890,7 +6890,16 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     gold-thb-usd-causality/data (nightly tier mirror) or wait for the
     daily commit to propagate via kanban-commit, not trust a stale
     git checkout. Gitignored panels never enter git — the tier mirror
-    is their only freshness path.'
+    is their only freshness path. GC=F aux files (card
+    gold-gc-f-volume-refresh-wire, 2026-12-28): collect.py''s shared
+    GC=F fetch now also writes data/gc_f_daily_vol.csv (date,volume —
+    paper_trade vol5 overlay source, LAB-first with the frozen manual
+    ~/gold-eval/data/gc_f_daily_vol.csv as fallback) and refreshes
+    data/gc_f_daily_ohlcv.csv (date,o,h,l,c,volume — benchmark.py
+    sig_vah_daily + eval_vah_daily/jh_* fallbacks; legacy tz-stamped
+    keys normalize on merge). Both gitignored -> tier mirror only;
+    first run deep-fetches since 2014 once, then windowed like the
+    rest.'
 - id: gold-paper-trade
   name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
   host: tony_dell

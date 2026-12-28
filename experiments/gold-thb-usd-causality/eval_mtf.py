@@ -4,9 +4,10 @@ mtf-trend-overlay-gold-strategy / OPS-2214).
 
 Runs live/paper_trade.py's run()/summarize() over variants of the
 --mtf-* flags, entirely in-memory with lab data paths pointed at this
-checkout. GC=F volume overlay is absent in this checkout's data dir, so
-vol5 is NaN and volume filters are no-ops — identical to the 2026-12-12
-runs (~/gold-eval/data/gc_f_daily_vol.csv does not exist on tony-macbook).
+checkout. No variant passes --vol-buy-max/--vol-sell-min, so the vol5
+column is inert here whether or not data/gc_f_daily_vol.csv exists
+(collect.py refreshes it daily since OPS-2437 wire-up; before that the
+manual ~/gold-eval cache was absent on tony-macbook -> vol5 NaN).
 
 Usage (from repo root):
     uv run --no-project --with pandas --with numpy \
@@ -27,7 +28,8 @@ import mtf as mtf_mod  # noqa: E402
 
 # Point the loader at this checkout's data; EV/OUT unused for in-memory eval.
 pt.LAB = HERE / "data"
-pt.EV = HERE / "data"          # no gc_f_daily_vol.csv -> vol5 NaN (no-op)
+pt.EV = HERE / "data"          # vol file may exist here post-wire-up;
+                               # unused — no variant gates on vol5
 pt.OUT = HERE / ".eval-tmp"    # never written; run() returns frames
 
 START = "2015-06-01"

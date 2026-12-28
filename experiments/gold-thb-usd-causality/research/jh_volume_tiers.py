@@ -118,7 +118,8 @@ def load_volume(data):
         print(f"[vol] live fetch failed ({e}); trying caches",
               file=sys.stderr)
         df = None
-        for p in (data / "gc_f_daily_ohlcv.csv",):
+        for p in (data / "gc_f_daily_ohlcv.csv",
+                  data / "gc_f_daily_vol.csv"):
             if p.exists():
                 df = pd.read_csv(p)
                 break

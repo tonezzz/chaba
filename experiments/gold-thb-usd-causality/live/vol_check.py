@@ -1,9 +1,14 @@
-import pandas as pd, numpy as np, json
+import pandas as pd, numpy as np, json, os
 LAB = "/home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data"
 EV = "/home/tony/gold-eval/data"
 xau = pd.read_csv(f"{LAB}/xau_usd.csv", parse_dates=["date"]).set_index("date")["close"]
 thb = pd.read_csv(f"{LAB}/usd_thb.csv", parse_dates=["date"]).set_index("date")
-vol = pd.read_csv(f"{EV}/gc_f_daily_vol.csv", parse_dates=["date"]).set_index("date")
+# prefer the collect.py-refreshed lab copy; ~/gold-eval cache is the
+# legacy manual fallback (froze 2026-12-07)
+_vp = f"{LAB}/gc_f_daily_vol.csv"
+if not os.path.exists(_vp):
+    _vp = f"{EV}/gc_f_daily_vol.csv"
+vol = pd.read_csv(_vp, parse_dates=["date"]).set_index("date")
 trades = json.load(open("/home/tony/gold-eval/paper/trades_insample.json"))
 
 v = vol["volume"].astype(float)
