@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: doing
-updated: 2026-12-29 03:20
+updated: 2026-12-29 03:21
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -396,6 +396,13 @@ comms:
   from: devin
   text: 'raised request phase-3-s4-artifact-write-is-mechanicall-962689: Phase 3 (S4 artifact_write) is mechanically
     blocked on idc02: lane_gate review = rollback — the S3 ledger carries 21 saf'
+- at: 2026-12-29 03:21
+  from: devin
+  text: 'attempt 3 DONE — branch dispatch/20261229-031402-phase-1-pool-expansion-no-code (commits 98ff50d+dd20ca1+8229643
+    cherry-picks + 9a65eaa outcome). Prior merge blocker was a load flake (test_claim_cycle_races passes 5/5 + full
+    gate suite 326 green). Phase 1+2+6 done (live re-verified: 4 hosts S3 + STAGED_LANE_HOSTS env). Phase 3 blocked
+    — lane_gate review=rollback on poisoned S3 ledger; escalated to Tony (request phase-3-s4-...-962689, rec: fix
+    OPS-3545 then fast-track). Phase 4 partial (deepseek '
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
