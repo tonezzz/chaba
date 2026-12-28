@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: doing
-updated: 2026-12-28 22:57
+updated: 2026-12-28 22:58
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -55,6 +55,7 @@ action:
   sweep:
     conflict_sig: 8b0a9951273d|scripts/devin/runner-tooling.manifest.json
   runner: mn01
+  task_id: 20261228-225754-phase-1-pool-expansion-no-code
 ref: OPS-3530
 comms:
 - at: 2026-12-28 11:52
@@ -284,6 +285,16 @@ comms:
 - at: 2026-12-28 22:57
   from: mn01
   text: claimed
+- at: 2026-12-28 22:58
+  from: chaba
+  text: started devin-task-20261228-225754-phase-1-pool-expansion-no-code on mn01 (dispatch executor=devin)
+- at: 2026-12-28 22:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-lane-capacity-expansion-grow-ca-9b8d90] primer injected 8 lesson(s):
+    [; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile admission refus; lane_envelope stage/lane
+    mismatch (S3 envelope staged on an S2 free_lane card) m; [opencode-lane-profile-model-routing] primer injected
+    8 lesson(s): [opencode-doc; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile admission refus;
+    "Queue-staged free_lane envelopes are unattended with held_ou'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -363,4 +374,5 @@ requests:
   executed: 2026-12-28 queue
 claim:
   since: 2026-12-28 22:57
+  session: 20261228-225754-phase-1-pool-expansion-no-code
 review_kind: verify
