@@ -1,7 +1,7 @@
 id: opencode-lane-idle-while-queue-eligible-alert
 title: Alert when staged lane is idle while eligible cards wait
-column: review
-updated: 2026-12-28 19:58
+column: done
+updated: 2026-12-28 19:59
 priority: medium
 tags:
 - opencode-lane
@@ -63,6 +63,19 @@ comms:
   from: chaba
   text: 'lane-idle-check: clear — eligible_waiting=0 newest_activity=819s capable=[''con01'', ''idc02'', ''mn01'',
     ''tony-omen'']'
+- at: 2026-12-28 19:59
+  from: devin
+  text: 'SCHEDULING WIRED — no ansible needed: 0cdcf31245d adds lane-idle-check as a board-janitor sub-check. board-janitor
+    already runs every 15m on idc03 from the served checkout, so the probe goes live on the next kanban-commit pull
+    + tick. Janitor entry: parallel ssh probes (~6s/4 hosts), posts a transition comment to this card ONLY when
+    the idle verdict flips (steady state silent), always evaluates live board-api /cards for the queued column.
+    Verified: module loads under janitor protocol (main(cards'
+- at: 2026-12-28 19:59
+  from: devin
+  text: moved review -> done
 spec_verified: '2026-12-28'
 ansible: 'na: probe code + optional SSOT job entry'
 review_kind: verify
+action:
+  status: done
+claim: {}
