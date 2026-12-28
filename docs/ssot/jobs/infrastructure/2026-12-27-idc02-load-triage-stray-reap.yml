@@ -133,8 +133,9 @@ deploy_install:
 
 follow_ups:
   - >-
-    Watch the stray-process-reaper auto-kill (>4h) alerts for a week and tune
-    the age threshold down if it catches only true strays.
+    Decision 2026-12-28: keep --apply-min-age 4h. Findings younger than 4h
+    still alert (deduped), so nothing is lost, and 4h avoids killing a
+    legitimately long-running pty child. No threshold change planned.
 
 rollback: >-
   git revert the ssot.jobs.yml entries + generated units + scripts/playbook
