@@ -7,7 +7,7 @@ ref: OPS-3125
 date: 2026-12-25
 dispatch: 20261225-002827-repo-github-com-tonezzz-chaba-
 host: idc02 (dispatch), tony-dell (canonical repo + merge), tony-omen (build), idc03 (adb)
-status: device-verify PASS on persona line; both fix branches ready on tony-dell for operator landing (push still needs operator — no DISPATCH_GUARD_ALLOW); origin/main moved to d815bc5, main-line branch rebased; phone advanced to vc82/7eecd85 (sibling persona-consolidation merge containing edc29a3), fix live types=0x40000000
+status: LANDED — survival fix is on origin/main (via persona-consolidation 7eecd85->edc29a3; tip 47a4aad re-verified 2026-12-29) and device-verify PASSed 2026-12-25 (vc98 install -r, isForeground types=0x40000000); staged fix branches on tony-omen redundant
 rerun_20261225_105703: |
   Fifth dispatch (task 20261225-105703, idc02). Tony answered the
   10:20 request at 10:42: "Land both — FF origin/main to e0291e3 and
@@ -320,3 +320,26 @@ rerun_20261225_140319: |
     fallback" (persona-line wording; mask0/typeless was disproven) —
     e0291e3's main-line version had corrected it to "specialUse-FGS".
     Comment-only drift, no functional impact.
+
+rerun_20261229_044419: |
+  Seventh dispatch — spec-gap remainder card
+  chaba-phone-merge-fix-app-update-surviva-670a00-spec-gap (task
+  20261229-044419, mn01). Re-verified live; all three uncovered items
+  were already satisfied by the 2026-12-25 landing:
+  - Push/canonical: origin/main tip now 47a4aad; merge-base confirms
+    edc29a3 (fix tip) AND 7eecd85 (consolidation merge) are ancestors.
+    Nothing left to push.
+  - Content re-verified on CURRENT tip 47a4aad: KeepAliveWorker.kt
+    present; manifest has FOREGROUND_SERVICE_SPECIAL_USE,
+    foregroundServiceType="microphone|camera|location|specialUse",
+    PROPERTY_SPECIAL_USE_FGS_SUBTYPE, KeepAliveInitializer;
+    ChabaService API34+ candidates = fgTypeMask(), MICROPHONE,
+    SPECIAL_USE. Fix survived 4 days of main-line churn.
+  - Device DONE-WHEN stands on 2026-12-25 14:11 evidence (vc98 APK from
+    origin/main@9a1e2cb, install -r x2 Success on locked Honor, dumpsys
+    isForeground=true types=0x40000000). Phone adb-unreachable again
+    this session (100.92.65.6:37691/:5555 + 192.168.2.78:5555 refused)
+    — done-when already demonstrated on a canonical-main build and fix
+    content persists on tip. Parent card is column=done/archived.
+  spec_coverage: all three remainder items done — no code delta
+  (verification-only, no-op finish).
