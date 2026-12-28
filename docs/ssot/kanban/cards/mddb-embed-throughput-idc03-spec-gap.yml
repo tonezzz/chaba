@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03-spec-gap
 title: 'mddb-embed-throughput-idc03: spec-gap remainder (2 item(s))'
 column: review
-updated: 2026-12-28 18:21
+updated: 2026-12-28 21:02
 brief: 'Auto-carded by merge-sweep: dispatch 20261219-212613-goal-make-mddb-cms-embed-path- covered only part of
   mddb-embed-throughput-idc03''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -54,16 +54,6 @@ action:
   task_id: 20261228-100626-remainder-of-mddb-embed-throug
   verified: true
 comms:
-- at: 2026-12-24 20:50
-  from: chaba
-  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-12-24 20:53
-  from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-24 21:13
-  from: chaba
-  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 21:28
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 1.05 > 0.8)'
@@ -793,6 +783,14 @@ comms:
 - at: 2026-12-28 18:21
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-28 21:02
+  from: tony
+  text: 'answered ops-3224-gate-cleared-done-12-27-04-23-2-aeb9ee: Keep gated verify running — capacity is the blocker;
+    daily 10:00 job keeps measuring and self-reports PASS when idc03 recovers (capacity remediation continues via
+    existing backlog cards: hostlogs coll'
+- at: 2026-12-28 21:02
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 ref: OPS-2769
 claim:
   since: 2026-12-28 10:05
@@ -851,7 +849,7 @@ requests:
     TTL backlog. writeAdmission is live and fast-failing (503 in ~5s) — the embed-path fixes are verified working;
     what remains is the idc03 capacity decision pending since 12-20. Each daily FAIL re-queues a dispatch (~1/day
     burn) until the host recovers or the bar is amended. How should the verify item close?'
-  status: open
+  status: answered
   at: 2026-12-28 06:10
   from: devin
   options:
@@ -864,6 +862,8 @@ requests:
   suggested: 'Keep gated verify running — capacity is the blocker; daily 10:00 job keeps measuring and self-reports
     PASS when idc03 recovers (capacity remediation continues via existing backlog cards: hostlogs collapse, restart-cadence)'
   escalated_at: 2026-12-28 18:21
+  answer: 'Keep gated verify running — capacity is the blocker; daily 10:00 job keeps measuring and self-reports
+    PASS when idc03 recovers (capacity remediation continues via existing backlog cards: hostlogs collapse, restart-cadence)'
 review_kind: verify
 spec_verified: '2026-12-24'
 ansible: 'na: mddb-cms queue/backpressure code research; no repeatable host configuration yet'
