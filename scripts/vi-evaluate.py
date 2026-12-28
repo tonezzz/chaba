@@ -78,8 +78,8 @@ HORIZONS = (3, 6, 12)
 MIN_PER_DATE = 8
 MIN_OBS = 60
 MIN_SIM_DATES = 8
-COST_RATES = (0.0015, 0.0030)   # round-trip per unit turnover
-BASE_COST = 0.0015
+COST_RATES = (0.0015, 0.0030, 0.0040)   # round-trip per unit turnover
+BASE_COST = 0.0030   # headline rate; 0.0040 matches live vi-paper COST_RT
 TOP_N_MIN = 5                   # portfolio floor even if quintile smaller
 
 # ---------------------------------------------------------- sealed OOS --
