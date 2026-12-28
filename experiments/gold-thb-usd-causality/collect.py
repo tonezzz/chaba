@@ -15,6 +15,13 @@ Series map (existing files keep their schema):
   wti.csv      <- CL=F   (NYMEX WTI)
   brent.csv    <- BZ=F   (ICE Brent)
 
+GC=F aux consumers (same shared fetch, card gold-gc-f-volume-refresh-
+wire — the manual eval_vah_daily/gold-eval caches froze 2026-12-07 and
+silently ungated paper_trade's oos-vol arm):
+  gc_f_daily_vol.csv    <- GC=F  date,volume — paper_trade vol overlay
+  gc_f_daily_ohlcv.csv  <- GC=F  date,o,h,l,c,volume — benchmark.py
+                 sig_vah_daily + eval_vah_daily/jh_* fallbacks
+
 FRED macro series (fredgraph.csv — no API key, daily frequency):
   real10y.csv      <- DFII10   (10Y TIPS real yield — gold's key driver)
   nominal10y.csv   <- DGS10    (10Y nominal Treasury)
@@ -50,6 +57,11 @@ SERIES = {
     # OHLC twin of xau_usd — opens feed --fill next-open backtests
     # (live/paper_trade.py). Same GC=F source; close col kept in sync.
     "xau_usd_ohlc.csv": ("GC=F", "ohlc", None),
+    # GC=F volume + full OHLCV — same shared fetch (see GC_F_FILES).
+    # vol: date,volume for paper_trade's vol5 overlay; ohlcv refreshes
+    # the eval_vah_daily cache benchmark.py sig_vah_daily scores daily.
+    "gc_f_daily_vol.csv": ("GC=F", "vol", None),
+    "gc_f_daily_ohlcv.csv": ("GC=F", "ohlcv", None),
     "usd_thb.csv": ("THB=X", "ohlc", None),
     "usd_eur.csv": ("EURUSD=X", "inv_close", None),
     "xag_usd.csv": ("SI=F", "close", None),
@@ -90,6 +102,7 @@ def _fetch_chunk(symbol, p1, p2):
     result = payload["chart"]["result"][0]
     ts = result["timestamp"]
     q = result["indicators"]["quote"][0]
+    vols = q.get("volume") or []
     out = {}
     for i, t in enumerate(ts):
         c = q["close"][i]
@@ -99,12 +112,13 @@ def _fetch_chunk(symbol, p1, p2):
         out[dt] = {
             "o": q["open"][i], "h": q["high"][i],
             "l": q["low"][i], "c": c,
+            "v": vols[i] if i < len(vols) else None,
         }
     return out
 
 
 def fetch_bars(symbol, days=None, since=None):
-    """Return {date: {o,h,l,c}} for daily bars, or raise.
+    """Return {date: {o,h,l,c,v}} for daily bars, or raise.
 
     days: lookback window in days (recent catch-up).
     since: 'YYYY-MM-DD' for deep bootstrap history — fetched in
@@ -204,6 +218,11 @@ def write_csv(path, header, rows):
 
 
 XAU_PAIR = ("xau_usd.csv", "xau_usd_ohlc.csv")
+# Every file fed by the single shared GC=F fetch — one Yahoo response
+# per run keeps closes bit-identical across consumers (OPS-2336) and
+# carries volume to the paper_trade overlay + daily VAH benchmark
+# (card gold-gc-f-volume-refresh-wire / OPS-2437 follow-up).
+GC_F_FILES = XAU_PAIR + ("gc_f_daily_vol.csv", "gc_f_daily_ohlcv.csv")
 XAU_RET_LIMIT = 0.15   # gold never legitimately moves >15%/day
                        # (worst real day ~12%, 2026-01-30)
 
@@ -302,10 +321,23 @@ def first_gap_start(existing):
     return None
 
 
+def _vol_str(b):
+    """Volume cell for GC=F aux files — Yahoo returns int contracts,
+    occasionally None; store 0 like eval_vah_daily's `or 0` (the
+    VOL_FLOOR downstream treats 0/NaN identically)."""
+    v = b.get("v")
+    return str(int(v)) if v is not None else "0"
+
+
 def merge_series(fname, dry=False, bars=None):
     symbol, kind, _ = SERIES[fname]
     path = DATA / fname
     header, existing = load_csv(path)
+    if kind in ("vol", "ohlcv") and existing:
+        # legacy cache rows are tz-stamped ("2000-08-30 04:00:00+00:00",
+        # eval_vah_daily's pandas write) — normalize to the date key
+        # the fetch produces so dedupe/merge sees one key per day
+        existing = {k[:10]: v for k, v in existing.items()}
     last = max(existing) if existing else None
 
     if bars is None:
@@ -336,6 +368,14 @@ def merge_series(fname, dry=False, bars=None):
     elif kind == "inv_close":
         want_header = ["date", "close"]
         convert = lambda b: [f"{1.0/b['c']:.8f}".rstrip("0").rstrip(".")]
+    elif kind == "ohlcv":
+        want_header = ["date", "open", "high", "low", "close", "volume"]
+        convert = lambda b: [
+            f"{b[k]:.6f}".rstrip("0").rstrip(".") for k in "ohlc"
+        ] + [_vol_str(b)]
+    elif kind == "vol":
+        want_header = ["date", "volume"]
+        convert = lambda b: [_vol_str(b)]
     else:  # ohlc
         want_header = ["date", "open", "high", "low", "close"]
         convert = lambda b: [
@@ -351,20 +391,25 @@ def merge_series(fname, dry=False, bars=None):
         added += 1
 
     # Bad-print guards (OPS-2298 warn / OPS-2336 reject):
-    #  - xau pair: |close/prev-1| > 15% is impossible for gold
-    #    (worst real day ~12%, 2026-01-30) -> drop the row. Frozen
-    #    rows are permanent, so warn-only is too late for these.
-    #    The two xau files share ONE GC=F fetch (see main()), so a
-    #    one-sided glitch can't diverge them.
+    #  - GC=F price files (XAU_PAIR + gc_f_daily_ohlcv.csv): a >15%
+    #    single-day close move is impossible for gold (worst real day
+    #    ~12%, 2026-01-30) -> drop the row. Frozen rows are permanent,
+    #    so warn-only is too late for these. The files share ONE GC=F
+    #    fetch (see main()), so a one-sided glitch can't diverge them.
     #  - other series: warn-only >15% — VIX/GDX/oil move that much
     #    legitimately, so rejection would lose real data.
-    if added:
+    #  - kind "vol" is skipped entirely: contract volume legitimately
+    #    swings >15% day to day, so the price-jump test is meaningless.
+    if added and kind != "vol":
+        # close sits last for close/inv_close/ohlc rows; ohlcv appends
+        # volume, so close is second-to-last there
+        close_i = -2 if kind == "ohlcv" else -1
         dates = sorted(rows)
         closes = {}
         for d in dates:
             try:
-                closes[d] = float(rows[d][-1])
-            except (TypeError, ValueError):
+                closes[d] = float(rows[d][close_i])
+            except (TypeError, ValueError, IndexError):
                 pass
         for d in sorted(x for x in bars if x not in existing):
             i = bisect.bisect_left(dates, d) - 1
@@ -376,7 +421,7 @@ def merge_series(fname, dry=False, bars=None):
             if not prev:
                 continue
             jump = cur / prev - 1
-            if fname in XAU_PAIR and abs(jump) > XAU_RET_LIMIT:
+            if fname in GC_F_FILES and abs(jump) > XAU_RET_LIMIT:
                 del rows[d]
                 closes.pop(d, None)  # don't let the bad tick poison
                                     # the next day's prev-close check
@@ -463,17 +508,21 @@ def merge_series(fname, dry=False, bars=None):
     return added
 
 
-def _xau_shared_bars():
-    """One GC=F fetch shared by xau_usd.csv + xau_usd_ohlc.csv.
+def _gc_f_shared_bars():
+    """One GC=F fetch shared by every GC_F_FILES consumer.
 
-    Both files previously fetched GC=F independently — a transient
+    The files previously fetched GC=F independently — a transient
     glitch in one response could write divergent closes for the same
     date (OPS-2336). Sharing one fetch makes divergence impossible;
-    the window covers whichever file is staler.
+    the window covers whichever file is staler. Legacy tz-stamped
+    keys (gc_f_daily_ohlcv.csv) normalize to [:10] for the staleness
+    math, same as merge_series.
     """
     lasts = []
-    for fname in XAU_PAIR:
+    for fname in GC_F_FILES:
         _, ex = load_csv(DATA / fname)
+        if ex:
+            ex = {k[:10]: v for k, v in ex.items()}
         lasts.append(max(ex) if ex else None)
     if any(l is None for l in lasts):
         return fetch_bars("GC=F", since="2014-01-01")
@@ -486,13 +535,13 @@ def main():
     dry = "--dry-run" in sys.argv
     DATA.mkdir(exist_ok=True)
     total = 0
-    xau_bars = None
+    gc_f_bars = None
     for fname in SERIES:
         try:
-            if fname in XAU_PAIR:
-                if xau_bars is None:
-                    xau_bars = _xau_shared_bars()
-                total += merge_series(fname, dry=dry, bars=xau_bars)
+            if fname in GC_F_FILES:
+                if gc_f_bars is None:
+                    gc_f_bars = _gc_f_shared_bars()
+                total += merge_series(fname, dry=dry, bars=gc_f_bars)
             else:
                 total += merge_series(fname, dry=dry)
         except Exception as e:

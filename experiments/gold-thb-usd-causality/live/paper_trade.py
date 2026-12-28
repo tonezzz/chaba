@@ -12,6 +12,10 @@ Volume overlay: GC=F daily volume / 60d rolling median (min_periods=30);
   days with volume < 1000 contracts treated as missing (Yahoo GC=F volume
   is unreliable pre-~2023 — sparse tiny values). vol5 = 5d mean ratio.
   Filters: --vol-buy-max X (buy only if vol5<=X), --vol-sell-min Y.
+  Source: data/gc_f_daily_vol.csv refreshed daily by collect.py's shared
+  GC=F fetch (card gold-gc-f-volume-refresh-wire); the legacy manual
+  ~/gold-eval/data/gc_f_daily_vol.csv cache is the fallback — it froze
+  2026-12-07 and NaN vol5 makes vol_ok() pass (ungated) silently.
 
 Cost: --cost-rt (default 0.0012 = the measured YLG round-trip, see
   docs/kb/gold-trading-ylg.md) is charged half per side: a BUY pays
@@ -101,7 +105,11 @@ def load(hyst=HYST_BUF):
     df["xau_thb_bg"] = df["xau"] * df["thb"] * BG_OZ   # THB per baht-weight bar
     df["r5_xau"] = df["xau"] / df["xau"].shift(5) - 1
     df["med20"] = df["thb"].rolling(MED_N).median()
-    vp = EV / "gc_f_daily_vol.csv"
+    # vol source: prefer the collect.py-refreshed lab copy; the manual
+    # ~/gold-eval cache is the legacy fallback (frozen 2026-12-07)
+    vp = LAB / "gc_f_daily_vol.csv"
+    if not vp.exists():
+        vp = EV / "gc_f_daily_vol.csv"
     if vp.exists():
         vol = pd.read_csv(vp, parse_dates=["date"]).set_index("date")["volume"].astype(float)
         vol = vol[~vol.index.duplicated(keep="last")]

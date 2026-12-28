@@ -1,0 +1,109 @@
+title: 'Lab: GC=F daily volume wired into collect.py — paper_trade oos-vol gate ungated since ~2026-12-12'
+subtitle: Card gold-gc-f-volume-refresh-wire (OPS-2437 follow-up) — option (a), one shared fetch, no second Yahoo dependency
+icon: chart-line
+
+card: gold-gc-f-volume-refresh-wire
+parent_card: gold-jump-hazard-magnitude-tiers
+refs: OPS-2437
+date: 2026-12-28
+dispatch: 20261228-151934-found-during-gold-jump-hazard-
+
+scope: >
+  Volume audit (docs/reports/jh-volume-tiers-2026-12-28.md) found the
+  GC=F volume chain dead: data/gc_f_daily_ohlcv.csv (eval_vah_daily
+  manual cache) and ~/gold-eval/data/gc_f_daily_vol.csv (paper_trade
+  vol overlay source) both froze 2026-12-07; collect.py's GC=F fetch
+  extracted ohlc only. paper_trade.vol_ok() passes NaN vol5, so the
+  oos-vol arm (--vol-buy-max 1.0 --vol-sell-min 1.0) traded UNGATED
+  from ~2026-12-12 and the oos vs oos-vol ledger comparison was
+  contaminated for that window. Goal: volume flows through the daily
+  chain again. OBSERVATIONAL/paper only — no live-trading change.
+
+decision:
+  summary: >
+    Option (a) per the card's recommendation: extend collect.py's
+    existing shared GC=F fetch to carry volume, writing two aux files
+    into the experiment data dir — no second Yahoo dependency, no new
+    job, declared data tier (gitignored -> nightly $DATA_DIR mirror).
+    Chose a dedicated date,volume file over adding a column to
+    xau_usd_ohlc.csv: keeps that tracked file's 5-col schema stable
+    for its consumers, and matches the gc_f_daily_vol.csv name every
+    consumer already knows.
+  changes: >
+    experiments/gold-thb-usd-causality/collect.py — _fetch_chunk now
+    extracts quote.volume into each bar dict ({o,h,l,c,v}); new
+    SERIES kinds "vol" (date,volume) and "ohlcv"
+    (date,o,h,l,c,volume); GC_F_FILES = XAU_PAIR + the two aux files
+    share ONE fetch via _gc_f_shared_bars() (renamed from
+    _xau_shared_bars, staleness/missing scan covers all four, legacy
+    tz-stamped keys normalize [:10]). Bad-print guard: kind "vol"
+    skipped (volume swings >15%/day are normal); "ohlcv" joins the
+    GC=F >15%-reject branch with close read at index -2 (volume is
+    last). First run with a missing member deep-fetches since
+    2014-01-01 once, then windowed like the rest.
+    live/paper_trade.py — vol source prefers LAB/gc_f_daily_vol.csv,
+    falls back to EV/gc_f_daily_vol.csv (the frozen manual cache) so
+    hosts without the new file keep old behavior. Docstring updated.
+    live/vol_check.py — same LAB-first preference for its hardcoded
+    paths. eval_mtf.py — comments corrected (vol5 now populated in
+    checkout data but unused: no variant passes vol gates).
+    research/jh_volume_tiers.py — load_volume cache fallback chain
+    gains data/gc_f_daily_vol.csv.
+    docs/ssot/infrastructure/ssot.jobs.yml — gold-thb-usd-lab note
+    records the two new files + refresh path.
+  ledger_gap_decision: >
+    Self-healing replay, no backfill-restart needed: gold-paper-trade
+    reruns paper_trade.py --from 2026-11-01 daily and REWRITES
+    ledger_{oos,oos-vol}.csv + trades/summary json in full each run.
+    Once data/gc_f_daily_vol.csv covers the gap (first collect.py run
+    backfills 2026-12-08..present via the deep fetch), the next 06:45
+    run re-gates 2026-12-12->present automatically — the contaminated
+    window corrects itself, including trades that should never have
+    fired. Residual contamination: forecast_ledger.record_prediction
+    dedupes on pt:oos-vol:<date>, so the ungated daily predictions
+    already recorded for ~2026-12-12..merge-day persist in the
+    forecast ledger and will be scored as oos-vol calls — annotated
+    here and on the card; append-only ledger, rewriting history would
+    be worse. eval_mtf in-sample variants unaffected (no vol gates).
+
+verification:
+  - >-
+    Live Yahoo fetch on mn01 2026-12-28: _fetch_chunk('GC=F', ~80d)
+    returned 55 bars through 2026-12-28 with volume on every bar
+    (e.g. 2026-12-24 vol=89293), zero nulls.
+  - >-
+    Temp-dir end-to-end (collect.DATA monkeypatched, seeded with
+    worktree xau_usd.csv/xau_usd_ohlc.csv + tier gc_f_daily_ohlcv.csv):
+    vol file missing -> shared deep fetch since 2014 (3266 bars
+    2014-01-02..2026-12-28); gc_f_daily_vol.csv created 3266 rows
+    date,volume; gc_f_daily_ohlcv.csv normalized tz keys -> date-only,
+    6593->6607 rows through 2026-12-28, zero duplicate dates; xau pair
+    +1 row each (2026-12-28). Second run: windowed 27-bar fetch,
+    added=0 — idempotent.
+  - >-
+    paper_trade.load() under uv pandas on the merged temp data:
+    vol5 populated for every Dec-2026 session (0.61-0.95, was NaN
+    since ~12-12); run() comparison — oos 2 BUYs/1 roundtrip
+    (-4787.7 THB) vs oos-vol 1 BUY/0 roundtrips — the vol gate
+    discriminates again.
+  - >-
+    First scheduled proof on tony-dell after merge+repo-sync: next
+    06:30 gold-thb-usd-lab run writes data/gc_f_daily_vol.csv (tail =
+    run date) and extends gc_f_daily_ohlcv.csv; 06:45 gold-paper-trade
+    ledger_oos-vol.csv shows gated trades for 2026-12-12+ again
+    (diff vs the ungated window is expected — that IS the fix).
+
+followups:
+  - >-
+    ~/gold-eval/data/gc_f_daily_vol.csv on tony-dell is now a stale
+    fallback only — safe to leave (paper_trade prefers LAB) or delete
+    once the lab file proves out; other manual readers (vol_check,
+    regime_map GOLD_EV) were repointed or fall back cleanly.
+  - >-
+    eval_vah_daily.fetch_daily remains a manual full-history fetch —
+    its cache is now refreshed daily by collect.py, so the manual path
+    is redundant but harmless; no change made.
+  - >-
+    Forecast-ledger preds for the ungated window (~12-12..deploy)
+    stay contaminated by design — if a clean oos-vol forecast window
+    is ever needed, start scoring after the fix date.
