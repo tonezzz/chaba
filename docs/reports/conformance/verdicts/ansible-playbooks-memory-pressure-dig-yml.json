@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/memory-pressure-dig.yml",
+  "purpose": "Read-only memory-pressure diagnostic: per-host free/swaps, PSI, top RSS/VmSwap processes, failed units, earlyoom state+kills, kernel OOM lines, ollama ps; optional controller-side JSONL trend append.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Fully read-only on targets: every task changed_when:false; only writes are delegate_to:localhost controller artifacts gated behind -e mem_trend_file.",
+    "Explicit group scope hosts: workstations:servers (target_policy satisfied); the scheduled consumer runs --limit tony-dell -c local per ssot.jobs.yml.",
+    "Declared job: ssot.jobs.yml 'Memory trend snapshot (tony-dell memory-pressure-dig)' exec matches the playbook's mem_trend_file contract exactly.",
+    "Codifies a real manual dig (card aihub-credit-usage-sweep session) — replaces ad-hoc ssh+ps archaeology; composes one JSON report per host.",
+    "Defensive probes: failed_when:false on journalctl/ollama/systemctl probes so absent tools (earlyoom, ollama, PSI) degrade to empty output rather than failing the play."
+  ],
+  "drift_or_risk": [
+    "MINOR: no --limit assert, but the play is probe-only so an unscoped run is harmless (just slow across the group).",
+    "MINOR: ansible_facts.memory_mb.* used for trend fields assumes gather_facts memory facts exist on all group members — standard on Linux targets; macOS group members would report zeros (workstations:servers appears Linux-scoped in practice)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read both files fully; python3 yaml.safe_load parse OK; verified ssot.jobs.yml trend-snapshot job exec line ~4906-4916 matches mem_trend_file usage; checked inventory group names"
+}

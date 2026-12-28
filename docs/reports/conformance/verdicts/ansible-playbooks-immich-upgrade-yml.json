@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/immich-upgrade.yml",
+  "purpose": "Gated Ansible actuator for the con01 Immich stack: probe/check by default, approval+card-gated apply (backup -> quadlet converge -> pull -> ordered restart -> post-verify).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Textbook gated-apply: immich_upgrade_apply=false default, pre_task assert requires immich_upgrade_card_id when applying (var_contract.gated_apply card_id traceability enforced in-playbook).",
+    "Full PPAV shape: preflight baseline -> timestamped backup (quadlets + units + podman ps + pg_dumpall + card_id.txt) -> converge -> ordered restart (pg/redis -> ML -> server) -> readiness waits -> post-verify (API ping/version, search-metadata contract, albums, stats, pg extensions, asset counts, mounts, slip-watch timer).",
+    "Secrets hygiene: immich.env sourced on-host only, post-verify task carries no_log: true; header documents no-secret-prints.",
+    "Ratchet design: playbook never edits image tags itself — canonical quadlets under stacks/con01 are the single source; optional immich_target_server_version asserts expected post-upgrade version.",
+    "Declared in SSOT: ssot.software-versions.yml names it the immich actuator; evidence job doc docs/ssot/jobs/infrastructure/2026-12-25-immich-v4-pg19-upgrade.yml referenced in header.",
+    "Narrow scope: hosts: con01 single-host play; --check --diff usage documented."
+  ],
+  "drift_or_risk": [
+    "MINOR: hosts: con01 literal rather than --limit/assert pattern used by sibling playbooks; acceptable because the play is intrinsically single-host and cannot fan out.",
+    "MINOR: ansible-run.sh ledger mandate is operational (runner-side), not enforced inside the playbook — consistent with all siblings.",
+    "MINOR: post-verify logs into Immich with IMMICH_ADMIN_PASSWORD (stats endpoint) — sourced from secrets file on-host, no_log:true covers stdout; no secret values in artifacts."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read both files fully; python3 yaml.safe_load parse OK; cross-checked ssot.jobs.yml/ssot.software-versions.yml/ssot.audit.hosts.yml declarations; precedent verdicts ansible-playbooks-immich-converge-yml + kk-external-backup-yml"
+}

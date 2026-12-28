@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/kk-mac-gdrive-backup.yml",
+  "purpose": "Three-play playbook: retire legacy kk-external-backup on tony-macbook, deploy rclone Desktop->gdrive worker on kk-mac, deploy wake-aware daily trigger timer on tony-dell (card OPS-3328).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Per-play --limit asserts (ansible_limit must be non-empty) on all three plays — enforces target_policy 'always --limit'.",
+    "Separate apply flags per play (kk_external_retire_apply, kk_external_retire_sudoers, kk_mac_backup_apply) all default false; sudoers/mountpoint removal additionally requires interactive -K.",
+    "Extensive preflight (stat legacy files, rclone binary, gdrive remote, Desktop/Downloads readability, timer state) before any mutation; check_mode respected throughout.",
+    "Declare-verify symmetry holds: kk-mac-gdrive-backup.timer declared in ssot.audit.hosts.yml for tony-dell; kk-external-backup retirement noted in same file; kk-mac host role (macos, apple-silicon) matches /opt/homebrew rclone path.",
+    "Data-safety documented: rclone copy --update, NEVER sync; gdrive:KK-Mac-Backup destination distinct from legacy KK-External-Backup which is untouched.",
+    "Card trail OPS-3328 in header; replaces kk-external-backup.yml (commit 867aa61e)."
+  ],
+  "drift_or_risk": [
+    "MINOR: gated applies do not enforce card_id/card_ref (var_contract.gated_apply lists them as required vars); card ref lives in comments only — same accepted gap as sibling kk-external-backup verdict.",
+    "MINOR: retire play deletes legacy units/script/sudoers with no timestamped backup and the installer playbook kk-external-backup.yml was removed in the same commit — rollback relies on git history + docs/ssot/jobs/ops/2026-12-05-kk-external-backup-verify.yml. Recoverable but weaker than step-6 backup standard.",
+    "MINOR: deployed units are inline content: blocks rather than ansible/files templates — less diff-able in review, acceptable for two small units."
+  ],
+  "verdict": "conformant",
+  "followups": [
+    {"kind": "card", "ref": "conformance-kk-mac-gdrive-backup-hardening", "note": "optional: add card_id assert + pre-retire backup of legacy units"}
+  ],
+  "children": [],
+  "evidence": "read both files fully; python3 yaml.safe_load parse OK; checked ssot.audit.hosts.yml declarations (lines ~334, ~1752), ssot.host-roles.yml kk-mac/tony-macbook entries, git log for removed installer"
+}

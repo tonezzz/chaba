@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/memory-verify.yml",
+  "purpose": "Read-only verification of Chaba memory context on session_capture hosts: context.md freshness (via service ExecMainExitTimestamp, not mtime), profile hard limit from ssot.chaba.memory.yml, required sections, clean render report, active timer, recall ledger; collects benchmark artifacts to the controller.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only on hosts: single probe shell task + asserts; artifact collection writes only to controller-side ~/.local/share/chaba/recall/verify-collect/ via delegate_to:localhost.",
+    "Correct freshness semantics: gates on chaba-render-memory.service ExecMainExitTimestamp/Result, not context.md mtime — matches render-memory's --if-stale behavior (comment documents why).",
+    "SSOT-driven limit: memory_hard_limit is read live from docs/ssot/chaba/ssot.chaba.memory.yml render.profiles.devin.limits.hard — the audit enforces the declared contract, not a copy.",
+    "Scheduled consumer declared: ansible-audit-board job in ssot.jobs.yml runs memory-verify daily; failures surface via the unit/timer-sentinel path.",
+    "gather_facts:false (light), become:false, per-host JSON probe in one round-trip; assert fail_msgs name host + observed vs expected."
+  ],
+  "drift_or_risk": [
+    "MINOR: now_epoch is taken on the CONTROLLER (lookup pipe date +%s) while service_exit_epoch is remote — cross-host clock skew could false-fail the freshness assert; fleet is NTP'd so risk is low, but a remote `date +%s` in the probe would be tighter.",
+    "MINOR: recall-ledger assert only checks exists->nonempty; a corrupt/truncated jsonl still passes (readability claimed in header, actually only size is checked)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read both files fully; python3 yaml.safe_load parse OK; verified memory-limit source file exists, ansible-audit-board job note in ssot.jobs.yml (~5724) lists memory-verify, session_capture group matches declared chaba-render-memory hosts"
+}

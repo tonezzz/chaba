@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/memory-prepare.yml",
+  "purpose": "Prepare half of the memory-recall benchmark: on session_capture hosts ensure chaba-render-memory.timer is enabled+active and force one fresh render-memory.py run, then assert outputs and a clean memory-report.json.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Targets the declared session_capture inventory group (tony-dell, tony-omen, idc03) — matches ssot.jobs.yml chaba-render-memory entries for exactly those hosts.",
+    "Preflight asserts chaba_repo_path defined and render-memory.py exists before mutating; fails loudly with remediation hint.",
+    "Post-conditions verified, not assumed: asserts context.md/report.yml/memory-report.json exist and memory-report.json has zero errors and zero over_hard profiles.",
+    "check_mode-aware (mutations skipped under --check); render is idempotent and emits its normal ledger event; header documents safe ad-hoc/scheduled use.",
+    "Timer state it converges is declared in ssot.jobs.yml (chaba-render-memory x3 hosts) and ssot.audit.hosts.yml — declare-verify symmetry intact."
+  ],
+  "drift_or_risk": [
+    "MINOR: no apply gate / card_id — a plain run enables+starts the timer and forces a render on all session_capture hosts. Deviation from 'read-only by default' posture, BUT the mutation is a designed-safe idempotent converge of already-declared state (fleet-repo-sync.yml precedent: 'the copy IS the converge'); blast radius is 3 known hosts and render output refreshes every 15min anyway.",
+    "MINOR: not registered in playbook_registry and not a scheduled job — it is an on-demand prep tool per its header; acceptable, noted for completeness."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read both files fully; python3 yaml.safe_load parse OK; verified session_capture group in ansible/inventory/hosts.yml, chaba-render-memory job entries in ssot.jobs.yml (~5187-5215), timer declarations in ssot.audit.hosts.yml; grep confirms only ad-hoc/doc references (no scheduled caller)"
+}
