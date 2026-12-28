@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-28 17:24
+updated: 2026-12-28 18:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,17 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-24 08:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: portfolio-my-page — was failing (timer-inactive:inactive), now
-    green.'
-  req: jhs-tony_dell-portfolio-my-page-rec-e1
-- at: 2026-12-24 09:03
-  from: tony
-  text: closed by tony
-- at: 2026-12-24 09:25
-  from: chaba
-  text: moved done -> review
 - at: 2026-12-24 09:25
   from: chaba
   text: '[job-health-sweep] 6 job(s) failing again on tony_dell — card reopened.'
@@ -1101,5 +1090,21 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-tony_dell-opencode-models-verify-rec-e66
+- at: 2026-12-28 18:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: jevnest-kk-mac-capacity-producer (JevNest KK-Mac capacity
+    producer) — consecutive-failures:12 — journal: 649 attempt(s), 635 success(es), consec-fail=12 — last error:
+    ''{"ok": true, "job": "jevnest-kk-mac-capacity-producer", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": '''
+  req: jhs-tony_dell-jevnest-kk-mac-capacity-producer-new-e9
+- at: 2026-12-28 18:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: chaba-cached-videos — was failing (consecutive-failures:4),
+    now green.'
+  req: jhs-tony_dell-chaba-cached-videos-rec-e9
+- at: 2026-12-28 18:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-tony_dell-log-shipper-rec-e5
 action:
   status: done

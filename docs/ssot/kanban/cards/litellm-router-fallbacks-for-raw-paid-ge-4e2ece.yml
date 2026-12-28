@@ -1,7 +1,7 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
 column: doing
-updated: 2026-12-28 18:24
+updated: 2026-12-28 18:25
 priority: medium
 tags:
 - ops
@@ -48,13 +48,8 @@ action:
     | devin-task-20261228-181608-evidence-2026-12-23-card-gemin.service: Consumed 4.007s CPU time over 4.672s wall
     clock time, 243M memory peak.'
   runner: mn01
+  task_id: 20261228-182453-evidence-2026-12-23-card-gemin
 comms:
-- at: 2026-12-25 08:20
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 3.50 > 0.7)'
-- at: 2026-12-25 08:21
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 1.34 > 0.7)'
 - at: 2026-12-25 08:21
   from: chaba
   text: 'tony-macbook defers: staggered release window (~18s left)'
@@ -804,8 +799,19 @@ comms:
 - at: 2026-12-28 18:24
   from: chaba
   text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-28 18:25
+  from: chaba
+  text: started devin-task-20261228-182453-evidence-2026-12-23-card-gemin on mn01 (dispatch executor=claude)
+- at: 2026-12-28 18:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): "LiteLLM absorbs upstream failure only for model_names WITH router_settings.fall;
+    gemini-3.1-pro (1368 fails), gemini-3.1-pro-free (936 — free-pool daily caps, se; [litellm-router-fallbacks-for-raw-paid-ge-4e2ece]
+    primer injected 8 lesson(s): "; litellm router fallbacks recurse: bare model_name legs re-expand their own chain;
+    "Paid-vs-free leg proof: raw paid group names (gemini-3.5-flash, no -free suffix; LiteLLM `resp_model` shows
+    the actually-served deployment, no'
 ref: OPS-3134
 claim:
   since: 2026-12-28 18:24
+  session: 20261228-182453-evidence-2026-12-23-card-gemin
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/litellm-idc02-migration.yml
