@@ -12,8 +12,15 @@ note: 'idc02: systemctl --user is-active gev-gemini -> activating'
 help: 'Quadlet ~/.config/containers/systemd/gev-gemini.container on idc02 runs the Gemini Live bridge (image localhost/gev-gemini,
   Network=host, :8789 ws + :8790 cmd). Fix: ssh idc02 systemctl --user start gev-gemini. If the image is stale,
   rebuild on idc02 and restart the unit.'
-updated: '2026-12-25'
+updated: 2026-12-28 16:48
 comms:
 - at: 2026-12-23 06:34
   from: tony
   text: verified
+- at: 2026-12-28 16:48
+  from: devin
+  text: 'FIXED inline 2026-12-28 ~16:48 +07. Root cause was NOT a plain restart loop: podman --replace kept failing
+    status=125 with container 535b0a3c has dependent containers which must be removed before it: 5f5c5a85 (gev-cmd-relay):
+    container already exists — two containers stuck in Created state blocking every restart (counter had hit 24222).
+    Removed both stale containers, restarted gev-gemini + gev-cmd-relay units; both active, edge probe now returns
+    426 (ws upgrade required = alive) instead of 502. '
