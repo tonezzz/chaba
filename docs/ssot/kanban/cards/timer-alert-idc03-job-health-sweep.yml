@@ -1,7 +1,7 @@
 id: timer-alert-idc03-job-health-sweep
 title: Timer job-health-sweep on idc03 unarmed — no next elapse
-column: backlog
-updated: 2026-12-29 00:51
+column: done
+updated: 2026-12-29 01:40
 priority: high
 auto_done_when:
 - job_green:job-health-sweep@idc03
@@ -61,5 +61,19 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-29 00:24) of `job-health-sweep.service` on `idc03` result=exit-code — investigate
     journal: `journalctl --user -u job-health-sweep.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-29 01:25
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-29 01:40
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-29 01:28 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-29 01:40
+  from: tony
+  text: closed by tony
 action:
   status: done
+spec: 'Investigate the failure of `job-health-sweep.service` on host `idc03` following a suspicious exit-code run
+  at 12-29 00:24. Host is idc03, repo is chaba (fleet ops domain covering host services, systemd, and journal logs).
+  Constraints: inspect logs using `journalctl --user -u job-health-sweep.service` on the host, consult CMS `timer-timeline-idc03`,
+  and determine root cause. Testable done-condition: the error in the journal is identified and documented in the
+  card/CMS, and the service is verified healthy or re-armed.'
