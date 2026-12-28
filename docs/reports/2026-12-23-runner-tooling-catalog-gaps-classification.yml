@@ -1951,3 +1951,163 @@ reaudit_delta_2026-12-25-22xx:
     (1 needs_decision recommend-remove, 2 remove_candidates spent
     one-shots), 1 resolved-by-catalog (kk-mac-gdrive-backup-trigger),
     0 unresolved. Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-28-19xx:
+  context: >-
+    Twenty-first dispatch on the card — claimed on tony-omen at 19:44,
+    first dispatch since the previous incarnation auto-closed verified
+    2026-12-25 22:23 and was archived 2026-12-27 04:23. Tony re-spawned
+    it from the report page today 16:09; spec fp=9f6b961eaaa2eec7 is
+    con01's stable single-host fingerprint (unchanged since 12-23 —
+    reproduced exactly by con01's 16:09 self audit JSON). This pass
+    covers the whole 12-25 22xx -> 12-28 ~20xx gap. TWO coverage events
+    this window: (a) tony-dell's drift-gated converge resumed fleet
+    audits — the 18:21 fleet JSON covers 6 remote hosts (con01/idc02/
+    idc03/mn01/tony-macbook/tony-omen, 172 findings) and con01
+    self-wrote at 16:09; (b) kk-mac is reachable again (fleet-status
+    had it down at 07:40) and IS in audit scope (macos group — not
+    disabled, not phones) but outside the fleet converge --limit, so
+    this dispatch ran its FIRST verbatim audit. chaba-phone verified
+    via the dell->honor-phone :8022 hop: ~/.local/bin EMPTY (0 entries).
+  method: >-
+    Fresh verbatim audit-block re-runs ~19:50-20:0x on ALL 8 reachable
+    hosts + kk-mac, using the playbook's python block extracted
+    verbatim and a --audit-context generated from this worktree
+    (12 tools / 67 deploys / 5 external). Catalog name-coverage is
+    BYTE-IDENTICAL to the 22xx catalog (tools dests, deploys
+    dest+hosts, external bins all diff-empty — only pin sha256s
+    rotated with today's runner-agent/dispatch commits), so name-set
+    diffs vs the saved /tmp/rt-gaps-2210/out-*.txt baseline artifacts
+    (still on tony-omen) are real host changes. CROSS-CHECK: tony-dell's
+    18:21 fleet JSON name-sets are IDENTICAL to the verbatim re-runs
+    on all 6 covered hosts. CRD pair sha256 re-verified on all 4 CRD
+    hosts; kk-mac-gdrive-backup deploy entry verified installed==repo.
+  totals: >-
+    173 unique report-class names / 254 host-findings across 9 audited
+    surfaces (7 baseline hosts + kk-mac first coverage + chaba-phone
+    verified empty) — vs 158/238 at 22xx. +15 unique names, +16
+    host-findings. The +15 decomposes as: 10 kk-mac MISSING-INFO leaf
+    tools (known catalog dests re-appearing as absences on the newly
+    covered host — no_action verdict, not new binaries), 5 genuinely
+    new uncataloged names (caddy-inode-watch, embed-verify-gated-
+    post.py, smctemp, runner-agent.bak-20261126-223840,
+    runner-agent.bak-20261130-144200; python3.12@kk-mac is a KNOWN
+    name already UNCATALOGED on omen/idc02 — host-findings only).
+    +0 resolved, 0 UNJUDGED, 0 DRIFT-INFO anywhere — deploy-registry
+    drift is CLEAN this wave. Report-class token histogram: 236
+    UNCATALOGED + 18 MISSING-INFO; plus 3 actionable DRIFTs
+    (runner-agent@tony-macbook, runner-agent+devin-dispatch@kk-mac —
+    today's pin rotations 18:02-19:17 postdate the installed copies;
+    self-update/repo-sync converges, drift-rearm cards only if
+    persistent). Per-host report-class sets: tony-omen 85,
+    tony-dell 68, idc02 36, tony-macbook 17, idc03 16, con01 10,
+    mn01 8, kk-mac 14, chaba-phone 0 — plus the 3 actionable DRIFTs
+    above (1 on tony-macbook, 2 on kk-mac).
+  delta:
+    - 'NEW NAME idc02: UNCATALOGED caddy-inode-watch (installed
+      2026-12-26 21:16, 2381B bash) — VERDICT: needs_decision.
+      Host-local inode-stale workaround: watches the Caddyfile under
+      ~/CascadeProjects/chaba-tony-dell/stacks/web (path exists on
+      idc02) and restarts web.service on inode change. NO repo home
+      (absent from ansible/, scripts/, systemd/, ssot.jobs.yml);
+      units are manual user units caddy-inode-watch.service +
+      caddy-inode-watch.timer under ~/.config/systemd/user/. BROKEN
+      FROM BIRTH: unit ExecStart=
+      /usr/local/bin/caddy-inode-watch which DOES NOT EXIST —
+      status=203/EXEC on every 5-min fire since first run 12-26
+      21:14 (~2 days of failures); the ~/.local/bin copy landed at
+      21:16, the wrong path for the unit. web.service target itself
+      is valid (active running). Already carded:
+      timer-alert-idc02-caddy-inode-watch (OPS-3465, backlog/high) —
+      root-cause evidence posted there this dispatch. Catalog verdict:
+      needs_decision — promote to ansible/files/idc02/local-bin/ +
+      ssot.jobs declaration if the watchdog is still needed once the
+      inode-stale fix cards (caddy-dell-web-git-replace-stale-inode,
+      web-srv-caddy-stale-bind-mount) resolve, else remove the
+      script+unit pair. Recommend leaving the decision to OPS-3465.'
+    - 'NEW NAME idc03: UNCATALOGED embed-verify-gated-post.py
+      (installed 2026-12-26 01:04, 10051B) — VERDICT:
+      remove_candidates. Stale bootstrap copy of repo
+      scripts/mddb/embed-verify-gated-post.py: installed c45ca1428b7b
+      (pre-53d18ed0f01 rev) vs origin/master 28132e81777e (worktree
+      == origin/master verified). The declared job
+      mddb-embed-verify-gated (ssot.jobs.yml; generated units live,
+      timer ACTIVE next fire 2026-12-29 10:04) execs the exec-checkout
+      repo path directly, and the script''s own self_path() prefers
+      EXEC_CHECKOUT when present — the bin copy is dead weight with
+      no delivery path (no ansible playbook installs it to
+      ~/.local/bin; it was the transient-bootstrap carrier before the
+      persistent unit landed). Operator removal recommended; NEVER
+      auto-delete.'
+    - 'NEW HOST COVERAGE kk-mac — FIRST verbatim audit ever. In the
+      playbook host set (macos group) but outside the fleet converge
+      --limit and unreachable during earlier windows; 16 findings.
+      UNCATALOGED verdicts: python3.12 -> package_managed (uv-python
+      symlink; link_markers still misses ".local/share/uv/python" —
+      known schema gap now confirmed on macOS too); smctemp ->
+      package_managed/tool_installed (smctemp SMC-temp utility 0.7.0,
+      Mach-O arm64, third-party); runner-agent.bak-20261126-223840 +
+      runner-agent.bak-20261130-144200 -> remove_candidates
+      (.bak-<date> strays — known patterns gap; the live tool is the
+      pinned runner-agent).'
+    - 'kk-mac MISSING-INFO x10 (claude-dispatch, devin-dispatch-prune,
+      dispatch-queue, dispatch_repos.py, card_schema.py,
+      devin-dispatch-watch, cards-dump, report-ledger-rs,
+      board-invariants-rs, ref-dup-audit-rs) -> no_action: all leaf
+      class, absence tolerated by design; kk-mac is a member-device
+      chaba-only lane.'
+    - 'kk-mac deploys: kk-mac-gdrive-backup.sh judged OK (installed
+      23805f72abb9 == origin/master blob) — the 53668fbaaaa deploys
+      entry works as designed.'
+    - 'Actionable DRIFT (NOT this card''s queue — noted for
+      runner-tool-drift-fleet): runner-agent@tony-macbook
+      pin=39a7d4bbb11a inst=87e1e41e3239 (installed 19:03 today, pin
+      bumped by 19:08/19:17 commits — transient self-update lag);
+      runner-agent + devin-dispatch@kk-mac (Nov/Dec installed revs vs
+      today''s pins — kk-mac self-update cadence is slower on a member
+      device; expect convergence, card only if persistent).'
+    - 'CRD pair sha UNCHANGED fleet-wide: crd-apply-wallpaper.sh
+      c855db6c736b + crd-host-overlay.py 0ce4e4220333 installed==repo
+      on all 4 CRD hosts — declare_leaf verdicts hold; deploys entries
+      still pending the OPS-3185 apply pass (manifest still at 67
+      deploys — no CRD/ollama-l7 entries yet).'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (absent; repo source
+      scripts/ops/staleness-sentinel.sh exists).'
+    - 'emergency-watchdog.py MISSING-INFO on all 7 POSIX hosts —
+      by-design digest-only absence, no_action verdict holds (kk-mac
+      is not in its hosts list).'
+    - 'chaba-phone ~/.local/bin verified EMPTY (0 entries) via the
+      dell->honor-phone :8022 hop — reachable this wave, unchanged.'
+  infra_note: >-
+    tony-dell runner-tools-converge is healthy: the 18:21 fleet audit
+    wrote a 6-host JSON — first fleet coverage since the drift-gate
+    era; clean waves still skip by design. The card''s 16:09/16:17
+    findings posts are con01''s stable fp=9f6b961eaaa2eec7 (reproduced
+    exactly — 10-name set byte-identical to baseline) and a
+    mn01+tony-macbook subset fp=e3d986a50bfbda68 — the known
+    host-subset effect of per-run fingerprints, not new findings.
+    kk-mac''s absence from every prior wave was a coverage gap: it
+    sits in the audit playbook''s host set but outside the converge
+    --limit, carried ssh_enabled:false, and was down/unreachable
+    during earlier windows — flagged here so future waves decide
+    whether to add it to the converge limit or keep verbatim-only
+    coverage. idc02 caddy-inode-watch.service has failed 203/EXEC
+    every 5min since 12-26 21:14 (~2 days, ~570 fires, zero successes)
+    — OPS-3465 owns the repair; evidence posted there.
+  coverage: >-
+    After the verdicts above, 0 unclassified report-class findings
+    remain across all 9 audited surfaces — every current UNCATALOGED /
+    MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict in this
+    document. Apply phase (OPS-3185) remains unblocked with the
+    byte-verified declare_leaf backlog unchanged (crd-apply-
+    wallpaper.sh, crd-host-overlay.py, ollama-l7-proxy.py).
+  verdict: >-
+    Classification queue remains COMPLETE — 5 new uncataloged names
+    judged (1 needs_decision -> OPS-3465, 3 remove_candidates:
+    embed-verify-gated-post.py bootstrap + the kk-mac .bak pair, 1
+    package_managed: smctemp; python3.12@kk-mac extends the known
+    link_markers gap to macOS), 10 kk-mac leaf MISSING-INFOs ->
+    no_action, 0 unresolved, deploy-registry drift clean, kk-mac
+    audited for the first time. Report-only: no manifest or host
+    mutations.
