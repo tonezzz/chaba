@@ -530,6 +530,69 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
         self.assertEqual(plan["envelope"]["model"],
                          "litellm/gemini-3.5-flash-lite")
 
+    def test_ops3530_profiles_stage_via_agent_profile(self):
+        """OPS-3530 capacity card: info-find / mddb-sequence /
+        gs-capture-eval joined the staged set. Each resolves a valid
+        envelope — mddb-sequence + gs-capture-eval pick the profile's
+        default_for_lane free_lane model (agent-local isn't in their
+        allowed sets), info-find takes the lane-table agent-local pick
+        (it IS allowed there)."""
+        for pid, model in (("info-find", "litellm/agent-local"),
+                           ("mddb-sequence", "litellm/gemini-3.5-flash-lite"),
+                           ("gs-capture-eval",
+                            "litellm/gemini-3.5-flash-lite")):
+            with self.subTest(profile=pid):
+                card = _card(action={"type": "dispatch",
+                                     "lane": "free_lane",
+                                     "agent_profile": pid})
+                plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+                self.assertIsNotNone(plan, pid)
+                env = plan["envelope"]
+                self.assertEqual(env["profile"], pid)
+                self.assertEqual(env["model"], model)
+                self.assertIn(env["task_class"], ("read_only", "report"))
+                # every staged profile's mcp ceiling sits inside the
+                # stage tool set — allowlist may be non-empty now
+                self.assertIsInstance(env["mcp_allowlist"], list)
+
+    def test_info_find_envelope_uses_s1_floor(self):
+        """info-find declares stages:[S1] — the envelope carries the
+        S1 floor (min declared stage), which lane_gate.admit accepts
+        on an S3 lane."""
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "info-find"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan["envelope"]["stage"], "S1")
+
+    def test_gs_capture_eval_pins_idc02_target_host(self):
+        """gs-capture-eval's target_host.allowed=[idc02] (the kornia
+        MCP upstream only exists there) — queue staging must pin
+        action.target_host so mn01/con01/tony-omen can't claim an
+        envelope check_envelope would refuse at start."""
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "gs-capture-eval"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan["envelope"]["target_host"], "idc02")
+        self.assertEqual(plan["action"]["target_host"], "idc02")
+        # the queue-staged signature still recognizes it
+        card["action"].update(plan["action"])
+        self.assertTrue(self.dr.lane_envelope_queue_staged(card))
+
+    def test_profile_host_conflict_falls_back(self):
+        """A card pinned to a pool host outside the profile's
+        target_host.allowed refuses staging — the devin fallback
+        takes it rather than burning a claim on profile_wrong_host."""
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "gs-capture-eval",
+                             "target_host": "mn01"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNone(plan)
+        fb = self.dr.lane_envelope_fallback(card, "free_lane", REPO)
+        self.assertIsNotNone(fb)
+        self.assertEqual(fb["executor"], "devin")
+
 
 class LaneCodeIntentTest(unittest.TestCase):
     """dr.lane_code_intent — the work-type gate behind the 'code-intent'

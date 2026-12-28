@@ -1,0 +1,121 @@
+id: 2026-12-28-opencode-staged-profile-widening
+title: OPS-3530 ph.2/3/4/6 — staged profile widening, S4 promote blocker, deepseek strong pick, producer audit
+card: opencode-lane-capacity-expansion-grow-ca-9b8d90
+ref: OPS-3530 (attempt 2, dispatch 20261008-225754 on mn01)
+date: 2026-12-28
+status: phase 2 implemented + tested; phase 3 blocked by lane review; phase 4 model registered (enable still gated); phase 5 awaits Tony; phase 6 audited clean
+
+phase2_profile_widening: |
+  STAGED_LANE_PROFILES (dispatch_repos) + S3_STAGED_PROFILES
+  (runner-agent) gained info-find, mddb-sequence, gs-capture-eval —
+  the three enabled unattended profiles whose stages/classes/tools/
+  artifact dirs/verifier/escalation/model ceilings all pass the
+  queue-staging and claim-admission gates (verified per profile.yml,
+  not assumed). doc-draft had joined earlier the same day.
+  Per-profile notes:
+  - info-find declares stages:[S1] — queue staging writes the S1 floor
+    and lane_gate.admit treats stage as a floor, so an S3 lane serves
+    it; check_envelope accepts S1 because it IS declared.
+  - mddb-sequence + gs-capture-eval got model.default_for_lane.
+    free_lane=litellm/gemini-3.5-flash-lite because the lane-table
+    pick litellm/agent-local is outside their model.allowed (same
+    fix doc-draft needed — agent-local proved too weak).
+  - gs-capture-eval target_host.allowed=[idc02] (kornia MCP upstream
+    only exists there) — _lane_envelope_plan now honors restrictive
+    profile target_host.allowed: unpinned cards pin
+    action.target_host to an allowed pool member, declared pins
+    outside the set refuse (profile-host-conflict -> devin fallback).
+    This also repairs paid-frontier-report (allowed=[idc02,con01]),
+    whose unpinned envelopes could previously be claimed by
+    mn01/tony-omen and die profile_wrong_host at start.
+  - ops-remote-read stays OUT of the pool set: it needs a declared
+    REMOTE subject_host the queue staging can't derive; it keeps its
+    own S3_REMOTE_READ_PROFILES admission + author-staged door.
+  - proposal-only/plan-route-only are S0 shadow_replay pilots,
+    branch-code disabled below S5, artifact-write is S4-only.
+  board_views.py draft door (ada_envelope_draft/stage) mirrored:
+  STAGED_PROFILES widened minus paid-frontier-report (paid_approved
+  gate the door doesn't model) and ops-remote-read; _profile_spec now
+  carries stages/mcp_allowed/target_host_allowed; the generated
+  envelope derives stage (STAGED_STAGE when declared else profile
+  floor) and mcp_allowlist (prof.mcp.allowed ∩ stage tools) instead
+  of hardcoded S3/[].
+  opencode_session_audit READONLY_AGENTS gained doc-draft, info-find,
+  gs-capture-eval, paid-frontier-report (all write:false profiles).
+  Tests: test_lane_envelope_staging +4, test_executor_contract
+  admission class rewritten for the new set; 66+154+93 tests green.
+
+phase3_s4_blocker: |
+  LIVE FINDING (idc02, verified 2026-12-28 ~23:10+07): `lane_gate.py
+  review` on idc02 returns decision=ROLLBACK — "21 safety-critical
+  failure(s) across 2 card(s): mutating_command, tool_denial,
+  verifier_peek". The two cards: opencode-pilot-20261220-dryrun2
+  (storage-dryrun retry storm, ~20 records) and
+  opencode-doc-draft-pool-proof-20261228 (OPS-3545 agent-local
+  tool_denial — verified-pass artifact flipped to exit=1). S3 ledger:
+  67 jobs, 29 verified. `lane_gate promote` therefore CANNOT promote
+  idc02 S3->S4 — the gate evaluates the CURRENT stage's ledger, not
+  forward S4 write-job evidence. Phase 3 is blocked on clearing the
+  two poison cards (OPS-3545 fix is the actionable one; dryrun2 is a
+  known card/model problem per OPS-3559 distinct-card math) or an
+  operator fast-track decision (Tony attestation, con01 precedent).
+  Side effect note: the review run appended a reviews[] entry +
+  wrote evals/opencode-lane/reports/2026-12-28-promotion-review.json
+  on idc02's exec checkout — normal review-trail artifacts.
+
+phase4_s5_model: |
+  Tony answered s5-branch-code-model-pick: "deepseek — Add
+  or-deepseek-v4-flash as cheap strong". Registered
+  litellm/or-deepseek-v4-flash in lane_gate.STRONG_MODELS +
+  PRICE_TABLE ($0.09/$0.18 per 1M, openrouter/deepseek/deepseek-v4-flash
+  already deployed in stacks/idc02/litellm/config.yaml). Inert until
+  a lane reaches S5 (weak_model is the only consumer). Still gated:
+  branch-code profile status:disabled + unattended:false stays;
+  enabling needs S5 reach (blocked behind Phase 3) + independent_devin
+  verifier + promote evidence + Tony's go on spend.
+
+phase5_quota: |
+  GEMINI_FREE_KEYS_07/_08 slots reserved in
+  stacks/idc02/litellm/config.yaml comments; minting requires Tony's
+  AI Studio projects (per-project daily quota) — open request
+  gemini-free-keys-05-08 unanswered at dispatch end. Restore of
+  exhausted _01.._04/_09/_10 flash-free legs waits on the ~07:00Z
+  reset health proof (config comment already documents the _05+_06
+  only interim state).
+
+phase6_producer_audit: |
+  Audited every scripts/ producer that POSTs /card with an executor
+  pin: exactly three pin executor=devin —
+  scripts/ops/conformance-frontier.py (sweep card: writes
+  docs/reports/conformance/verdicts/* — outside S3 roots until S4 —
+  plus mutating `conformance-frontier.py record` + POST /card drift
+  filing: legitimately devin), scripts/trading/trl_stage.py
+  (target_host=tony-dell foreign pin: ineligible regardless),
+  scripts/lessons-audit.py POLISH_CARD (Fable-lane lesson rewrites via
+  POST /lesson — strong-model mutation work). timer-alert cards carry
+  no executor pin — classify_lane already routes them free_lane via
+  the timer-alert tag pin (dispatch_repos.py:757). Conclusion: no
+  producer change needed; unsetting would only add classifier->
+  staging-refuse->devin-fallback noise on cards that can never stage.
+
+verification: |
+  - python3 -m unittest tests.board.test_lane_envelope_staging (66),
+    tests.board.test_executor_contract (154),
+    tests.board.test_dispatch_lane_stall (20),
+    tests.board.test_dispatch_close_out + test_codemod_lane_gate (93),
+    tests.board.test_runner_tooling_contract +
+    tests.devin.test_tooling_catalog + test_runner_tools_converge (36)
+    — all OK.
+  - Manifest pins recomputed for runner-agent.py + dispatch_repos.py.
+  - board_views.admitted_profiles() resolves the 7-profile set;
+    build_staged_action smoke: gs -> S3+idc02+kornia allowlist,
+    info-find -> S1 floor+ssot allowlist, zero problems.
+  - idc02 lane review captured above (rollback decision, 2 poison
+    cards named).
+
+rollback: |
+  Code-only change on the dispatch branch — revert the commit. The
+  widened profile set is inert for cards that don't declare the new
+  agent_profile pins; pins already staged keep their envelopes
+  (claim-side admission re-validates against the deployed
+  runner-agent, which converges via repo-sync/self-update).

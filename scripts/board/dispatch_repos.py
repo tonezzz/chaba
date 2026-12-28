@@ -876,11 +876,11 @@ LANE_PROFILES = {
 # card carries an explicit pool pin — which runner-agent rebinds to
 # the serving host at start.
 # Pool members: idc02 + con01 serving at S3; mn01 + tony-omen joined
-# 2026-12-28 (OPS-3530) — both carry OPENCODE_LANES=1 + OPENCODE_BIN +
-# litellm-chaba.env groundwork (ansible runner-lane.yml, deployed
-# 2026-12-20) but sit at S0 until operator fast-track; _staged_lane_
-# defer treats their wrong_stage admit probe as transient (no attempt
-# burned), so pool membership ahead of promotion is inert.
+# and fast-tracked to S3 on 2026-12-28 (OPS-3530, operator attestation)
+# — all four carry OPENCODE_LANES=1 + OPENCODE_BIN + litellm-chaba.env
+# and OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen in the
+# runner-agent env (staged-lane-pool.conf drop-in, codified in
+# ansible/inventory/host_vars/*/vars.yml).
 STAGED_LANE_HOST = "idc02"          # pool primary / envelope default
 STAGED_LANE_HOSTS = frozenset({"idc02", "con01", "mn01", "tony-omen"})
 # OPENCODE_STAGED_LANE_HOSTS override: comma-separated host ids replace
@@ -938,17 +938,23 @@ STAGED_LANE_CLASSES = ("read_only", "report")
 # Profiles prepare_profile_dispatch admits under the staged pool
 # window — mirror of runner-agent.S3_STAGED_PROFILES. doc-draft joined
 # 2026-12-28 (OPS-3530): read-only tools, empty mcp allowlist, artifact
-# dirs cover the staged out/ root, cheap tier. The MCP-allowlist
-# plumbing landed the same day (env.mcp_allowlist = prof.mcp.allowed
-# narrowed to the stage's permitted tools), but gs-capture-eval /
-# info-find / mddb-sequence stay OUT of this set until their own
-# per-profile approval cards land — queue staging would now derive a
-# valid non-empty allowlist for them, yet prepare_profile_dispatch's
-# admitted-set check still holds them. ops-remote-read keeps its own
-# bounds (declared subject_host + mcp_debug allowlist); supervised /
-# pilot profiles aren't unattended-staged.
+# dirs cover the staged out/ root, cheap tier. info-find /
+# mddb-sequence / gs-capture-eval joined the same day under the OPS-3530
+# capacity card — each verified against every queue+claim gate: enabled
+# + unattended, task_classes ⊆ (read_only, report), stages reach the
+# floor the envelope declares, mcp.allowed ⊆ the stage tool ceiling,
+# artifact dirs inside STAGED_LANE_ROOTS, held_out_py verifier +
+# schema, cheap-tier model admitted by the profile. gs-capture-eval's
+# target_host.allowed=[idc02] is honored by the profile-host pin in
+# _lane_envelope_plan (its kornia MCP upstream only exists on idc02).
+# ops-remote-read stays OUT: it needs a declared REMOTE subject_host +
+# mcp_debug allowlist the pool staging can't derive (it has its own
+# S3_REMOTE_READ_PROFILES admission + author-staged door). proposal-only
+# / plan-route-only are S0 shadow_replay pilots; branch-code is
+# disabled below S5; artifact-write is S4-only — none fit this window.
 STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
-                        "paid-frontier-report", "doc-draft"}
+                        "paid-frontier-report", "doc-draft", "info-find",
+                        "mddb-sequence", "gs-capture-eval"}
 # lane_gate.STAGE_ALLOWED_ROOTS[S3] mirror — allowed_paths entries must
 # sit under these for admit() to pass.
 STAGED_LANE_ROOTS = ["evals/opencode-lane/out/", "reports/"]
@@ -1271,6 +1277,25 @@ def _lane_envelope_plan(card: dict, lane: str,
     except (TypeError, ValueError):
         return None, "bad-max-retries"
     rb_kind = str((prof.get("rollback") or {}).get("kind") or "none")
+    # Profile-declared target_host.allowed (gs-capture-eval is
+    # idc02-only — its kornia MCP upstream exists only there;
+    # paid-frontier-report is idc02/con01): an unpinned card must not
+    # be claimed by a pool host the profile refuses — prepare's
+    # check_envelope would fail profile_wrong_host at start and burn
+    # the attempt. Pin the claim to an allowed pool member; a declared
+    # pin outside the allowed set refuses (the devin fallback takes it).
+    th_allowed = [canon_host(h) for h in
+                  ((prof.get("target_host") or {}).get("allowed") or [])
+                  if canon_host(h)]
+    if th_allowed:
+        if any(p not in th_allowed for p in pins) \
+                or (subj and subj not in th_allowed):
+            return None, "profile-host-conflict"
+        ok_hosts = [h for h in th_allowed if h in pool]
+        if not ok_hosts:
+            return None, "profile-host-unavailable"
+        if env_host not in th_allowed:
+            env_host = ok_hosts[0]
     cid = str(card.get("id") or "")
     env = {
         "id": cid,
@@ -1302,11 +1327,13 @@ def _lane_envelope_plan(card: dict, lane: str,
            "task_class": tc,
            "artifact": art,
            "lane_envelope": env}
-    if subj:
+    if subj or th_allowed:
         # subject_ok at start requires action.subject_host == the
         # serving host — pin claims to it (pool members only, checked
-        # above). Unpinned pool cards carry NO target_host: any pool
-        # host may claim and the admit probe gates admission.
+        # above). A restrictive profile target_host.allowed pins the
+        # same way so only hosts check_envelope admits can claim.
+        # Unpinned pool cards carry NO target_host: any pool host may
+        # claim and the admit probe gates admission.
         act["target_host"] = env_host
     return {"envelope": env, "action": act}, ""
 

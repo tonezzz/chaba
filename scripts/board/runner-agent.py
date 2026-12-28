@@ -4383,14 +4383,19 @@ def finish_kk_mac_lane(cid: str, ent: dict, card: dict) -> tuple:
 # report via OPS-2555. doc-draft joined 2026-12-28 under OPS-3530 —
 # empty mcp allowlist + cheap tier + artifact dirs inside the staged
 # roots, so it satisfies the queue-staged envelope contract as-is.
-# Other profiles that merely declare stages:[S3] (gs-capture-eval,
-# mddb-sequence, info-find) stay unadmitted: the OPS-3530 ph.3
-# allowlist plumbing (envelope mcp_allowlist = prof.mcp.allowed ∩
-# stage tools, mcp_ok = subset-of-profile-ceiling) can now derive their
-# non-empty allowlists, but each still needs its own per-profile
-# approval card before joining this set.
+# info-find / mddb-sequence / gs-capture-eval joined the same day under
+# the OPS-3530 capacity-expansion card after per-profile verification
+# against every admit() + check_envelope gate (mirror of
+# dispatch_repos.STAGED_LANE_PROFILES — keep in lockstep). gs-capture-
+# eval's target_host.allowed=[idc02] is honored by queue staging's
+# profile-host pin, so only idc02 claims its envelopes.
+# ops-remote-read stays on its own bounds (S3_REMOTE_READ_PROFILES —
+# declared remote subject_host + mcp_debug allowlist); proposal-only /
+# plan-route-only are S0 shadow pilots, branch-code disabled below S5,
+# artifact-write is S4-only.
 S3_STAGED_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
-                      "paid-frontier-report", "doc-draft"}
+                      "paid-frontier-report", "doc-draft", "info-find",
+                      "mddb-sequence", "gs-capture-eval"}
 # OPS-1025: ops-remote-read is admitted under its own bounds — the
 # subject may be a declared REMOTE host and the envelope MUST
 # allowlist the mcp_debug read surface (an empty allowlist renders no
