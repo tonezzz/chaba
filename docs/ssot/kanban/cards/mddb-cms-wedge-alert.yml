@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
 column: review
-updated: 2026-12-28 09:04
+updated: 2026-12-28 09:07
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -20,9 +20,6 @@ help: 'Manual check: curl -m8 http://100.102.134.91:11027/health. Remediate: ssh
   mddb-cms.service'' (bbolt replay + vector rebuild ~1-3min).'
 ref: OPS-2368
 comms:
-- at: 2026-12-26 07:24
-  from: chaba
-  text: '[cms-wedge-watchdog] wedge reappeared — card reopened.'
 - at: 2026-12-26 07:24
   from: chaba
   text: '[2026-12-26 07:24] WEDGE SUSPECTED — mddb-cms.service probes failing 2 consecutive runs (write-canary curl
@@ -937,6 +934,13 @@ comms:
     on ada-cms-pages docs; (2) ''search rejected: concurrency limit reached inUse=4 capacity=4'' — all 4 search
     slots held by slow vector queries; (3) embed-pool-shim (:11436) primary upstream is tony-omen:11434 — omen load
     ~14, tiny test embed took 3.4s (should be <1s); (4) restart at 04:4'
+- at: 2026-12-28 09:07
+  from: devin
+  text: 'RECOVERED 2026-12-28 ~09:15 — manual restart of mddb-cms.service (watchdog budget was exhausted at 12/12;
+    the 04:48 auto-restart predated embed-upstream recovery). /health back to 200 in ~18-55ms after ~40s bbolt replay;
+    server responding in ms (write probe returns fast 400 on my malformed payload = alive). ROOT CAUSE stands: embed-pool
+    primary tony-omen:11434 saturated (test embed >12s timeout, omen load ~14) while idc02 answered in 0.074s but
+    sits in defer tier. RECOMMENDATION still open: flip'
 action:
   status: done
 spec_verified: '2026-12-19'
