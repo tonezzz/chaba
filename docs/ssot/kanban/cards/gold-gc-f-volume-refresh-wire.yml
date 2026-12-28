@@ -1,0 +1,66 @@
+id: gold-gc-f-volume-refresh-wire
+title: 'GC=F daily volume: wire into collect.py chain — oos-vol gate dead since ~2026-12-12'
+column: backlog
+updated: 2026-12-28 15:10
+spec: 'Found during gold-jump-hazard-magnitude-tiers volume audit (2026-12-28, docs/reports/jh-volume-tiers-2026-12-28.md):
+
+
+  - experiments/gold-thb-usd-causality/data/gc_f_daily_ohlcv.csv — manual Yahoo cache (eval_vah_daily.fetch_daily),
+  NOT refreshed by any job; tail frozen 2026-12-07.
+
+  - ~/gold-eval/data/gc_f_daily_vol.csv (paper_trade vol overlay source) — same, frozen 2026-12-07.
+
+  - collect.py fetch_bars/_fetch_chunk extracts ohlc only; xau_usd_ohlc.csv has no volume column.
+
+  - paper_trade.vol_ok() returns True on NaN vol5 -> the oos-vol arm (--vol-buy-max 1.0 --vol-sell-min 1.0) has
+  traded UNGATED since ~2026-12-12; the oos vs oos-vol ledger comparison is contaminated for that window.
+
+
+  GOAL: volume data flows through the daily chain again. Options: (a) extend collect.py GC=F fetch to emit volume
+  (new transform or third XAU_PAIR consumer writing a vol csv into experiment data/, then point paper_trade EV at
+  it or copy); (b) standalone refresh job for ~/gold-eval/data/gc_f_daily_vol.csv. Recommend (a) — one fetch, declared
+  data tier, no second Yahoo dependency. Also decide whether to backfill-restart the oos-vol comparison window or
+  annotate the ledger gap. OBSERVATIONAL/paper only — no live-trading change.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798445448
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-28 15:10
+  from: chaba
+  text: classified as devin (kw:backfill* conf 1.00)
+- at: 2026-12-28 15:10
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 15:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-28 15:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 15:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-28 15:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-jump-hazard-magnitude-tiers'' (doing/running shares hazard,
+    jump, magnitude, tail, tier, volume)'
+- at: 2026-12-28 15:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares buy, max, oos,
+    paper, sell, trade)'
+- at: 2026-12-28 15:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tfex-options-chain-collect'' (review/done shares chain, collect,
+    extend, fetch, ohlcv, vol)'
+- at: 2026-12-28 15:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares backfill, bar, window,
+    yahoo)'
+- at: 2026-12-28 15:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares arm, chunk,
+    extend, tier)'
+ref: OPS-2437
