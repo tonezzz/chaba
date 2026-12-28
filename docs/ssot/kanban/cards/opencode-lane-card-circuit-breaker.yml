@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
-column: backlog
-updated: 2026-12-28 17:14
+column: doing
+updated: 2026-12-28 17:26
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -23,9 +23,11 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1798452220
   executor: devin
+  runner: idc02
+  attempts: 1
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -108,6 +110,11 @@ comms:
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 17:26
+  from: idc02
+  text: claimed
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
+claim:
+  since: 2026-12-28 17:26
