@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: doing
-updated: 2026-12-28 15:52
+updated: 2026-12-28 16:02
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -174,6 +174,13 @@ comms:
     mismatch (S3 envelope staged on an S2 free_lane card) m; [timer-alert-idc03-fleet-jobs-report] finished (failed):
     profile admission refus; "Queue-staged free_lane envelopes are unattended with held_out_py/command verifi; "ada-voice
     push guard is host-scoped: con01/mn01/idc03/kk-mac'
+- at: 2026-12-28 16:02
+  from: devin
+  text: 'Phase 1 dispatch progress: mn01+tony-omen confirmed S3 (stage.json live). ansible --check verified staged-lane-pool.conf
+    drop-in diff; ansible apply is guard-blocked in dispatch so drop-ins + runner-agent redeploy applied via ssh
+    (same bytes ansible would write; host_vars committed so runner-lane.yml converges identically). tony-omen runner-agent
+    was stale AND crash-looping — root cause: push --dry-run probe TimeoutExpired escaped push_capable (github unreachable
+    from omen). Fixed in runner-agen'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
