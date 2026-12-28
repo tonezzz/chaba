@@ -1,4 +1,5 @@
 ---
+name: mcp-health-preflight
 description: Pre-flight mcp_debug hosts with mcp_health before calling mcp-health
 ---
 

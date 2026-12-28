@@ -1,4 +1,5 @@
 ---
+name: scalecheck
 description: Codeword "scalecheck" — standard procedure for wrong Chrome/display scaling on GNOME/Ubuntu hosts (HiDPI laptop + external monitors). Diagnose then apply safe fixes.
 ---
 

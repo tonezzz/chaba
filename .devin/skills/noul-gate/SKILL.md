@@ -1,4 +1,5 @@
 ---
+name: noul-gate
 description: Noul-gate — ask the Jev /v1/systemone decision layer whether a planned destructive/risky op is safe to run unattended, before running it
 ---
 

@@ -1,4 +1,5 @@
 ---
+name: ada-transcript-audit
 description: Full audit of Ada voice transcripts — every session since the last check, every failed tool call, every flagged ops event. Default behavior when the user says "check my (recent) transcript".
 ---
 

@@ -1,4 +1,5 @@
 ---
+name: save-to-focus
 description: Save a task or request from a side session to the focus inbox for later processing
 ---
 
