@@ -1,7 +1,7 @@
 id: timer-alert-idc03-log-shipper
 title: Timer log-shipper on idc03 unarmed — no next elapse
 column: backlog
-updated: 2026-12-28 18:21
+updated: 2026-12-28 20:41
 priority: high
 auto_done_when:
 - job_green:log-shipper@idc03
@@ -10,9 +10,9 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`log-shipper.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed
-  / Trigger:n/a) — last trigger 12-26 03:42. Fix: `systemctl --user restart log-shipper.timer` on the
-  host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+note: '`log-shipper.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed /
+  Trigger:n/a) — last trigger 12-26 03:42. Fix: `systemctl --user restart log-shipper.timer` on the host (jobs-units-converge
+  re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
 ref: OPS-3431
 comms:
 - at: 2026-12-26 03:58
@@ -29,9 +29,9 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-26 17:59
   from: devin
-  text: '[still suspicious] `log-shipper.timer` on `idc03` is enabled+active but has NO next elapse on
-    either clock (active-elapsed / Trigger:n/a) — last trigger 12-26 17:42. Fix: `systemctl --user restart
-    log-shipper.timer` on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] `log-shipper.timer` on `idc03` is enabled+active but has NO next elapse on either clock
+    (active-elapsed / Trigger:n/a) — last trigger 12-26 17:42. Fix: `systemctl --user restart log-shipper.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
 - at: 2026-12-26 18:08
   from: devin
   text: '[auto-resolved] last run result=success at 12-26 17:42 — closing (timer-sentinel KNB-0577)'
@@ -43,8 +43,8 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-27 05:29
   from: devin
-  text: '[still suspicious] Last run (12-27 05:00) of `log-shipper.service` on `idc03` result=exit-code
-    — investigate journal: `journalctl --user -u log-shipper.service` on the host. See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] Last run (12-27 05:00) of `log-shipper.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u log-shipper.service` on the host. See CMS `timer-timeline-idc03`.'
 - at: 2026-12-27 06:18
   from: devin
   text: '[auto-resolved] last run result=success at 12-27 05:59 — closing (timer-sentinel KNB-0577)'
@@ -65,9 +65,9 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-27 23:00
   from: devin
-  text: '[still suspicious] `log-shipper.timer` on `idc03` is enabled+active but has NO next elapse on
-    either clock (active-elapsed / Trigger:n/a) — last trigger 12-27 22:43. Fix: `systemctl --user restart
-    log-shipper.timer` on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] `log-shipper.timer` on `idc03` is enabled+active but has NO next elapse on either clock
+    (active-elapsed / Trigger:n/a) — last trigger 12-27 22:43. Fix: `systemctl --user restart log-shipper.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
 - at: 2026-12-27 23:09
   from: devin
   text: '[auto-resolved] last run result=success at 12-27 22:43 — closing (timer-sentinel KNB-0577)'
@@ -79,15 +79,18 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-28 18:21
   from: devin
-  text: '[still suspicious] Last run (12-28 17:48) of `log-shipper.service` on `idc03` result=exit-code
-    — investigate journal: `journalctl --user -u log-shipper.service` on the host. See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] Last run (12-28 17:48) of `log-shipper.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u log-shipper.service` on the host. See CMS `timer-timeline-idc03`.'
 - at: 2026-12-28 19:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-28 20:41
+  from: devin
+  text: '[still suspicious] Last run (12-28 20:20) of `log-shipper.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper.service` on the host. See CMS `timer-timeline-idc03`.'
 action:
   status: done
-spec: 'Goal: Investigate why `log-shipper.service` on `idc03` failed with an exit-code on 12-28 17:48
-  and fix the underlying issue. Host: idc03. Repo: chaba. Constraints: Inspect journal logs via `journalctl
-  --user -u log-shipper.service` on the host and cross-reference the CMS `timer-timeline-idc03`. Testable
-  done-condition: `log-shipper.service` runs successfully and `log-shipper.timer` is armed with a valid
-  next elapse.'
+spec: 'Goal: Investigate why `log-shipper.service` on `idc03` failed with an exit-code on 12-28 17:48 and fix the
+  underlying issue. Host: idc03. Repo: chaba. Constraints: Inspect journal logs via `journalctl --user -u log-shipper.service`
+  on the host and cross-reference the CMS `timer-timeline-idc03`. Testable done-condition: `log-shipper.service`
+  runs successfully and `log-shipper.timer` is armed with a valid next elapse.'

@@ -1,7 +1,7 @@
 id: timer-alert-idc03-log-shipper-severe
 title: Timer log-shipper-severe on idc03 failing
 column: backlog
-updated: 2026-12-28 18:11
+updated: 2026-12-28 20:41
 priority: high
 tags:
 - timer-alert
@@ -11,12 +11,6 @@ note: 'Last run (11-08 09:31) of `log-shipper-severe.service` on `idc03` result=
   --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: OPS-1154
 comms:
-- at: 2026-11-23 03:12
-  from: tony
-  text: closed by tony
-- at: 2026-11-23 05:32
-  from: tony
-  text: moved done -> backlog
 - at: 2026-11-23 05:32
   from: devin
   text: '[reopened — condition recurred] Last run (11-23 05:13) of `log-shipper-severe.service` on `idc03` result=timeout
@@ -728,6 +722,15 @@ comms:
 - at: 2026-12-28 18:11
   from: tony
   text: moved done -> backlog
+- at: 2026-12-28 20:41
+  from: devin
+  text: '[still suspicious] Last run (12-28 20:28) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-28 20:41
+  from: devin
+  text: '[still suspicious] `log-shipper-severe.timer` on `idc03` is enabled+active but has NO next elapse on either
+    clock (active-elapsed / Trigger:n/a) — last trigger 12-28 20:28. Fix: `systemctl --user restart log-shipper-severe.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
 action:
   status: done
   type: dispatch
