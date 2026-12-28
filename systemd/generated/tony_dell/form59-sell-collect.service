@@ -1,0 +1,8 @@
+[Unit]
+Description=Form 59 insider-sell collector — SEC executive trades (weekly) (job:form59-sell-collect, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1200
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba && %h/.venvs/settfex/bin/python experiments/trading-strategy-eval/collect_form59_sells.py >> %h/set-eval/form59-sell-collect.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job form59-sell-collect --host tony_dell --unit %n

@@ -11872,6 +11872,27 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     State ~/.local/state/pr-path-autoapprove.json dedupes per head sha.
     Install via render-jobs --host tony_omen --ids pr-path-autoapprove
     --install after merge + repo-sync on tony-omen.'
+- id: form59-sell-collect
+  name: Form 59 insider-sell collector — SEC executive trades (weekly)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 19:10:00
+  persistent: true
+  timeout: 20m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba && %h/.venvs/settfex/bin/python experiments/trading-strategy-eval/collect_form59_sells.py >> %h/set-eval/form59-sell-collect.log 2>&1'
+  note: 'KNB-3124 / DEV-3208 follow-up — weekly pull of SEC Form 59
+    executive trades (side=sell, common shares) via settfex
+    get_executive_trades, trailing 21d transaction-date window in monthly
+    chunks. Shards land in data/form59_sells/trades_<start>_<end>.jsonl
+    (idempotent per window) and the run rebuilds
+    data/set_insider_sells.json {sym: [sell dates]} (400d keep) which
+    set-pump-watch reads for its insider_sell_90d INFO flag. Requires
+    ~/.venvs/settfex (editable install of ~/src/settfex, carries the
+    Form59 layout patch pending upstream PR — if settfex breaks, check
+    that checkout first). Sunday 19:10 ICT is after the Friday close and
+    clear of the weekday scan jobs; persistent=true catches missed weeks.
+    Research data collection only — no alerts or trading action.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

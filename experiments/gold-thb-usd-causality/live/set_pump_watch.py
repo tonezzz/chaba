@@ -21,10 +21,12 @@ Outputs:
   Telegram (ChabaGold via live/tg_send.py) ONLY when flags fire — a daily
      all-clear TG is noise.
 
-Insider-trade (Form 59) leg is intentionally absent v1: the signal is
-rare (7.7% of climaxes had a prior-90d insider sell vs 17.2% baseline)
-but dramatic when present (ROCK/KC). A weekly Form59 dump can feed a
-static flag file later.
+  4. INSIDER90 — symbols in (holdings ∪ recent climax events) with a
+     Form 59 executive SELL of common shares in the prior 90d, from
+     data/set_insider_sells.json (built weekly by
+     experiments/trading-strategy-eval/collect_form59_sells.py).
+     Weak-but-real conditioner (KNB-3124 round 2: med120 -25.6% vs
+     -21.0% when present) — INFO only, never HIGH alone.
 
 State: none (fully derived from committed/data inputs each run).
 
@@ -55,12 +57,14 @@ ICT = timezone(timedelta(hours=7))
 POSITIONS = HOME / "set-eval" / "set_positions_live.json"
 FLOW_DIR = DATA / "settrade_flow"
 CLIMAX_STATE = DATA / "set_dist_climax" / "state.json"
+INSIDER_MAP = DATA / "set_insider_sells.json"
 CATALOG = (REPO / "experiments" / "trading-strategy-eval"
            / "set_manip_catalog.csv")
 
 CLIMAX_LOOKBACK_DAYS = 5     # sessions+weekend slack
 CATALOG_TOP_N = 100
 SHORTSALE_PCT_MIN = 20.0     # percent_volume threshold
+INSIDER_LOOKBACK_DAYS = 90
 TRACKER = "set-pump-watch-tracker"
 
 
@@ -115,6 +119,16 @@ def latest_flow(flow_dir, feed):
     return trade_date, rows
 
 
+def load_insider_sells(path):
+    """sym -> [sell dates] from set_insider_sells.json (may not exist
+    until the weekly collector has run)."""
+    try:
+        d = json.loads(Path(path).read_text())
+        return {s: sorted(ds) for s, ds in d.items() if ds}
+    except Exception:
+        return {}
+
+
 def recent_climax_events(state_path, today, lookback_days):
     try:
         st = json.loads(Path(state_path).read_text())
@@ -133,6 +147,7 @@ def main():
     ap.add_argument("--flow-dir", default=str(FLOW_DIR))
     ap.add_argument("--climax-state", default=str(CLIMAX_STATE))
     ap.add_argument("--catalog", default=str(CATALOG))
+    ap.add_argument("--insider-map", default=str(INSIDER_MAP))
     ap.add_argument("--report-dir", default=None)
     args = ap.parse_args()
 
@@ -202,6 +217,25 @@ def main():
                               f"{SHORTSALE_PCT_MIN:.0f}% vol on catalog "
                               "name"})
 
+    # 4) insider90 x (holdings + recent climax symbols)
+    insider = load_insider_sells(args.insider_map)
+    insider_syms = ({h["ticker"] for h in holdings}
+                    | set(climax_by_sym))
+    cutoff90 = (date.fromisoformat(today)
+                - timedelta(days=INSIDER_LOOKBACK_DAYS)).isoformat()
+    insider_hits = []
+    for sym in sorted(insider_syms):
+        ds = [d for d in insider.get(sym, []) if d >= cutoff90]
+        if ds:
+            insider_hits.append({"symbol": sym, "n_sells": len(ds),
+                                 "last_sell": ds[-1]})
+    for h in insider_hits[:10]:
+        flags.append({"level": "INFO", "kind": "insider_sell_90d",
+                      "symbol": h["symbol"], "n_sells": h["n_sells"],
+                      "last_sell": h["last_sell"],
+                      "note": "Form 59 executive sell(s) in prior 90d — "
+                              "weak risk flag (KNB-3124 round 2)"})
+
     report = {
         "date": today, "generated_at": datetime.now(ICT).isoformat(),
         "holdings": [{"ticker": h["ticker"], "qty": h["qty"],
@@ -211,6 +245,8 @@ def main():
                  "n_catalog_biglot": len(biglot_hits),
                  "shortsales_date": sd, "n_shortsales": len(shorts),
                  "n_catalog_ss": len(ss_hits)},
+        "insider": {"map_symbols": len(insider),
+                    "n_flagged": len(insider_hits)},
         "flags": flags,
         "n_high": sum(1 for f in flags if f["level"] == "HIGH"),
     }
