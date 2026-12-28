@@ -7647,7 +7647,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 08:10:00'
   persistent: true
   timeout: 15m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/gld_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true; .venv/bin/python live/set_trail_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/gold_dip_signal.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/gld_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true; .venv/bin/python live/set_trail_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true'
   note: 'OPS-2434 / card market-theory-reality-ledger-8f4d2a (Tony
     approved proceed-gold-postgres-jsonl 2026-12-14) — daily resolver +
     reporter for the forecast-vs-reality ledger. advisor_emit.py
@@ -7655,6 +7655,15 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     suggestions into predictions.jsonl + trail/set_trail state files
     so the resolver+report see same-day emits (added 2026-12-16 —
     emit was previously manual-only, a producer/consumer gap).
+    gold_dip_signal.py (card gold-dip-buy-live-scorer-operationalize-
+    059ee7 / OPS-3330, added 2026-12-28) runs second: evaluates the
+    conditioned dip-buy rule (dn_AB_combined_h5_hgb top-decile +
+    ret5<-3%) per leg off the jump_hazard preds ckpts, writes
+    gold_dip_{state.json,signal.jsonl,shadow.jsonl} under
+    ~/gold-eval/forecast and records GOLD-DIPBUY predictions on live
+    fires. Shadow-first: 14d of would-have-fired logging before the
+    TG desk-digest hint promotes (forecast_report gates on
+    state.mode).
     forecast_resolve.py
     scores matured predictions at +12h/1d/3d/5d/10d/21d/63d from lab
     CSVs (daily closes; 1h bars for 12h) and appends resolution records;

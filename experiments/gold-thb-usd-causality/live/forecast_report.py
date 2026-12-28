@@ -557,6 +557,7 @@ def render_md(agg, theories, preds=None):
          "(OPS-2434). Source ledger: `~/gold-eval/forecast/` "
          "(JSONL canonical + Postgres mirror).", ""]
     L += _ladder_md(gold_ladder(preds))
+    L += _dip_md(_dip_state())
     # scoreboard
     H_ORDER = {h: i for i, h in enumerate(
         ("12h", "1d", "3d", "5d", "10d", "21d", "63d"))}
@@ -879,6 +880,143 @@ def _ladder_md(lad):
     return L
 
 
+# --- conditioned dip-buy signal (OPS-3330 / gold-dip-conditioned-accumulate)
+# live/gold_dip_signal.py writes gold_dip_state.json each run; this
+# section renders the rule state + would-have-fired ladder. Shadow-first:
+# while state.mode == "shadow" fires are logged but NOT promoted to the
+# TG desk digest — the hint line only appears once mode flips "live".
+DIP_STRATEGY = "gold-dip-conditioned-accumulate"
+DIP_STATE = OUT_DIR / "gold_dip_state.json"
+
+
+def _dip_state():
+    return _jload(DIP_STATE) or {}
+
+
+def _dip_fired_now(dip):
+    """Legs whose LATEST scoring row currently satisfies the rule."""
+    out = []
+    for leg, st in (dip.get("legs") or {}).items():
+        if st.get("fired") and not st.get("stale"):
+            out.append((leg, st))
+    return out
+
+
+def _dip_ladder_rows():
+    """Dip-buy rungs resolved to absolute prices off the current mark.
+
+    Same mark conventions as gold_ladder: USD/BG = XAU*0.4729,
+    THB/BG = USD/BG * USDTHB. Returns [] when no market px."""
+    mkt = gold_market()
+    if not mkt:
+        return []
+    xau, fx, thb_bg = mkt
+    usd_bg = xau * XAU_USD_PER_BG
+    # offsets/weights mirror gold_dip_signal.DIP_BUY_RUNGS — deeper
+    # than ACCUMULATE (0/-0.4/-0.8%) on a 5 BG clip
+    rungs = [(-1.0, 0.4, 2.0), (-2.0, 0.3, 1.5), (-3.0, 0.3, 1.5)]
+    out = []
+    for off, w, bg in rungs:
+        out.append({"offset_pct": off, "weight": w, "bg": bg,
+                    "px_usd_bg": usd_bg * (1 + off / 100),
+                    "px_thb_bg": thb_bg * (1 + off / 100)})
+    return out
+
+
+def _dip_md(dip):
+    """Markdown section for report.md / CMS page."""
+    legs = dip.get("legs") or {}
+    if not legs:
+        return []
+    mode = dip.get("mode") or "shadow"
+    L = ["## Gold dip-buy — conditioned down-jump hazard "
+         f"({DIP_STRATEGY})", ""]
+    L.append("Rule: `dn_AB_combined_h5_hgb` top-decile "
+             "(trailing-252d score ≥0.90) AND `ret5` < -3% — "
+             "capitulation/bounce conditioned edge (OPS-3330). "
+             "Backtest 35y USD leg: n=105, 61% fwd5 win, "
+             "+0.68%/5d, +1.87%/10d, ~3 fires/yr. THB leg runs the "
+             "same rule on `AB_thb_combined_h5_hgb` + XAU/THB ret5 "
+             "(extension — backtest evidence is USD-leg).")
+    L.append("")
+    badge = ("**SHADOW** — logging only, not promoted"
+             if mode == "shadow"
+             else "**LIVE** — hint eligible for TG digest")
+    L.append(f"Mode: {badge} "
+             f"(first run {dip.get('first_run', '?')}, "
+             f"promotes {dip.get('promote_after', '?')}).")
+    L.append("")
+    L += ["| leg | signal date | p_dn_h5 | score pct | ret5 | "
+          "hazard age | fired |",
+          "|---|---|---|---|---|---|---|"]
+    for leg in ("usd", "thb"):
+        st = legs.get(leg) or {}
+        if st.get("error"):
+            L.append(f"| {leg} | — | — | — | — | — | {st['error']} |")
+            continue
+        fired = "**YES**" if st.get("fired") else "no"
+        if st.get("stale"):
+            fired += " (stale)"
+        L.append(
+            f"| {leg} | {st.get('signal_date', '?')} | "
+            f"{pct(st.get('p_dn_h5_hgb'))} | "
+            f"{pct(st.get('score_dn_h5_pct'))} | "
+            f"{pct(st.get('ret5'))} | "
+            f"{st.get('hazard_age_d', '?')}d | {fired} |")
+    L.append("")
+    fires_now = _dip_fired_now(dip)
+    if fires_now:
+        L.append("**GOLD-DIPBUY armed** — conditioned rule currently "
+                 "true on: "
+                 + ", ".join(leg.upper() for leg, _ in fires_now)
+                 + ". Suggested ladder (deeper than ACCUMULATE "
+                 "0/-0.4/-0.8%): buy rungs -1.0/-2.0/-3.0% on a "
+                 "5 BG clip (weights 0.4/0.3/0.3).")
+        L.append("")
+        rows = _dip_ladder_rows()
+        if rows:
+            L += ["| rung | offset | BG | USD/BG | THB/BG |",
+                  "|---|---|---|---|---|"]
+            for r in rows:
+                L.append(f"| buy | {r['offset_pct']:+.1f}% | "
+                         f"{r['bg']:.1f} | ${r['px_usd_bg']:,.0f} | "
+                         f"฿{r['px_thb_bg']:,.0f} |")
+            L.append("")
+    rf = dip.get("recent_fires") or []
+    if rf:
+        L.append("Recent would-have-fired events "
+                 "(gold_dip_shadow.jsonl):")
+        L.append("")
+        L += ["| leg | signal date | score pct | ret5 | retro |",
+              "|---|---|---|---|---|"]
+        for r in rf[:10]:
+            L.append(f"| {r.get('leg')} | {r.get('signal_date')} | "
+                     f"{pct(r.get('score'))} | {pct(r.get('ret5'))} | "
+                     f"{'yes' if r.get('retro') else 'no'} |")
+        L.append("")
+    return L
+
+
+def _dip_tg(dip):
+    """Compact GOLD-DIPBUY line for the desk digest — LIVE mode only.
+
+    Shadow-first: while mode=='shadow' nothing reaches TG; the fires
+    are logged in report.md + gold_dip_shadow.jsonl instead."""
+    if (dip.get("mode") or "shadow") != "live":
+        return None
+    fired = _dip_fired_now(dip)
+    if not fired:
+        return None
+    segs = []
+    for leg, st in fired:
+        segs.append(
+            f"{leg.upper()} {st.get('signal_date')} "
+            f"dn5 {pct(st.get('score_dn_h5_pct'))} "
+            f"ret5 {pct(st.get('ret5'))}")
+    return ("GOLD-DIPBUY " + " | ".join(segs)
+            + " — buy -1/-2/-3% rungs (5BG clip)")
+
+
 def render_tg(agg, theories, preds=None):
     """Daily desk digest (BEN-2588): regime verdicts + today's advisor
     actions + trail/set-trail state + benchmark line — the 'what do I
@@ -943,6 +1081,12 @@ def render_tg(agg, theories, preds=None):
     lad = gold_ladder(preds)
     if lad["market"] or lad["hazard"]:
         lines.append(_ladder_tg(lad))
+
+    # --- conditioned dip-buy hint (OPS-3330) — LIVE mode only; while
+    # shadow, fires are logged in report.md / gold_dip_shadow.jsonl ---
+    dip_line = _dip_tg(_dip_state())
+    if dip_line:
+        lines.append(dip_line)
 
     # --- today's advisor actions (gold regime theories) ---
     today_ict = now.date().isoformat()

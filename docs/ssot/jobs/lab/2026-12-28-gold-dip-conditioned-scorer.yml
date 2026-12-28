@@ -1,0 +1,118 @@
+title: 'Lab: gold dip-buy conditioned scorer — OPS-3330 live operationalization'
+subtitle: Card gold-dip-buy-live-scorer-operationalize-059ee7 — live scorer + conditioned rule + shadow-first TG/report wiring
+icon: trending-up
+
+card: gold-dip-buy-live-scorer-operationalize-059ee7
+refs: OPS-3330 / OPS-3505 / strategy gold-dip-conditioned-accumulate
+date: 2026-12-28
+dispatch: 20261228-112807-build-a-live-scorer-that-produ
+
+scope: >
+  Operationalize the OPS-3330 conditioned edge (dn_AB_combined_h5_hgb
+  top-decile + ret5 < -3% -> capitulation bounce; 35y USD-leg backtest
+  n=105, 61% fwd5 win, +0.68%/5d, +1.87%/10d, ~3 fires/yr) as a live
+  daily signal. The walk-forward EVT/HGB machinery itself was already
+  live — gold-thb-usd-lab 06:30 runs research/jump_hazard.py --label
+  {up,dn,abs2} for both usd and thb legs and maintains incremental
+  preds ckpts through the latest collect. This card adds the consumer:
+  a scorer that evaluates the conditioned rule off those ckpts and a
+  shadow-first surface in the forecast pipeline.
+
+shipped:
+
+  scorer: >
+    experiments/gold-thb-usd-causality/live/gold_dip_signal.py —
+    per-leg (usd=XAU_USD on jump_hazard_preds_dn_AB_combined_h5_hgb,
+    thb=XAU_THB_BG on jump_hazard_preds_thb_dn_AB_thb_combined_h5_hgb)
+    computes p, trailing-252d percentile score (jump_hazard.trailing_
+    pct, PIT-safe stand-in for the study's full-sample decile rank),
+    ret5 = expm1(5d sum of hazard-csv log rets) == px.pct_change(5),
+    fired = score>=0.9 AND ret5<-0.03. Stale guard: no fires/ledger
+    writes when hazard data >4d old.
+
+  outputs: >
+    Under ~/gold-eval/forecast/ (FORECAST_LEDGER_DIR-aware):
+    gold_dip_state.json (latest row per leg + mode + recent fires —
+    what forecast_report reads), gold_dip_signal.jsonl (full-history
+    per-leg daily rows, rewritten idempotently — the preds jsonl),
+    gold_dip_shadow.jsonl (append-only would-have-fired events deduped
+    by (leg,signal_date); first run backfills retro history),
+    gold_dip_meta.json (first_run + shadow_days=14 -> promote_after).
+    On a CURRENT-date fire only, records a forecast-ledger prediction
+    (theory gold-dip-conditioned-accumulate, action GOLD-DIPBUY,
+    levels = dip ladder) — retro fires never hit the ledger (their
+    resolve window already passed).
+
+  surfaces: >
+    forecast_report.py render_md gains a 'Gold dip-buy' section
+    (rule, evidence, shadow/live badge, per-leg state table, armed
+    ladder resolved to USD/BG + THB/BG off gold_market(), recent
+    fires). render_tg emits a compact 'GOLD-DIPBUY <LEG> <date> dn5
+    <pct> ret5 <pct> — buy -1/-2/-3% rungs (5BG clip)' line ONLY when
+    state.mode == 'live' AND a leg's latest row is fired and fresh —
+    shadow mode renders/logs but never reaches TG.
+
+  ladder: >
+    DIP_BUY_RUNGS = -1.0%/-2.0%/-3.0% offsets, weights 0.4/0.3/0.3 on a
+    5 BG clip — deliberately deeper than the ACCUMULATE champion
+    (0/-0.4/-0.8%) because the conditioned edge is a capitulation
+    bounce. Ledger predictions carry the rungs in forecast.levels so
+    forecast_resolve computes level_fills like every other ladder.
+
+  scheduling: >
+    gold-forecast-eval (tony_dell, 08:10 ICT daily) exec chain now
+    runs gold_dip_signal.py second — after advisor_emit, before
+    forecast_resolve + forecast_report — so same-day fires are
+    resolved and rendered. ssot.jobs.yml note updated;
+    systemd/generated/tony_dell/gold-forecast-eval.service regenerated
+    via scripts/render-jobs.py.
+
+  registry: >
+    theories.json += gold-dip-conditioned-accumulate (status shadow,
+    spec 2026-12-28.1, producers gold_dip_signal.py, horizons
+    5d/10d/21d, kill criteria honest about ~3/yr frequency);
+    forecast_ledger.DIRECTION_OF += GOLD-DIPBUY->up;
+    strategy-registry.json entry gold-dip-conditioned-accumulate
+    candidate -> incubate-paper with live_scorer note.
+
+verified_2026-12-28_staged_run_on_tony_dell_tmp_diptest_production_untouched:
+
+  scorer_run: >
+    Both legs scored through signal date 2026-12-27 (hazard_age 1d):
+    USD p=0.055 score=57.5pct ret5=-0.8% (no fire); THB p=0.018
+    score=42.9pct ret5=-1.4% (no fire). mode=shadow promotes
+    2027-01-11. ctx_probs populated for up/dn/abs2 h5+h1 per leg.
+
+  backfill: >
+    gold_dip_shadow.jsonl = 170 retro fires on first run (usd 88,
+    thb 82 — consistent with ~2-3/yr recent frequency; study n=105
+    used full-sample decile, live uses trailing-252d pct so membership
+    differs — documented approximation). Re-run is idempotent
+    (170 lines, unchanged signal.jsonl md5).
+
+  render: >
+    _dip_md produces the full section incl. resolved ladder table
+    ($1,706/1,689/1,672 USD-BG and ฿58,045/57,459/56,872 THB-BG at the
+    2026-12-27 mark); _dip_tg returns the GOLD-DIPBUY line in live
+    mode and None in shadow (verified both).
+
+  ledger: >
+    record_prediction with action=GOLD-DIPBUY writes a well-formed
+    prediction (direction up via explicit arg + DIRECTION_OF entry,
+    forecast.levels ladder payload, dedupe_key per leg+date).
+
+open_items:
+
+  - 'Install: ssot.jobs.yml + rendered unit are committed but the live
+    unit on tony-dell picks up the new ExecStart only after merge ->
+    chaba-repo-sync -> unit reinstall (standard job-card flow; no
+    manual deploy performed in this dispatch).'
+  - 'First production run happens at next 08:10 ICT gold-forecast-eval;
+    gold_dip_meta.json first_run stamps then — promote_after =
+    first_run+14d.'
+  - 'THB-leg conditioned edge is an extension, not backtested — the
+    OPS-3330 evidence is USD-leg only; shadow ledger predictions on
+    XAU_THB_BG will show whether it replicates.'
+  - 'Fire frequency ~3/yr means the shadow window may see zero live
+    fires; promotion is time-based (14d), not fire-gated — the daily
+    gold_dip_signal.jsonl rows are the pipeline-health evidence.'

@@ -1,6 +1,6 @@
 {
  "schema_version": "strategy-registry/v1",
- "updated": "2026-12-26",
+ "updated": "2026-12-28",
  "program": "trading-strategy-evaluation-program",
  "canonical_review_brief": "Reports:Trading-Strategy-Evaluation-Program",
  "wave_1": [
@@ -1370,7 +1370,7 @@
    "id": "gold-dip-conditioned-accumulate",
    "name": "Gold Dip-Buy conditioned on down-jump hazard + fresh drop",
    "wave": null,
-   "status": "candidate",
+   "status": "incubate-paper",
    "registered": "2026-12-25",
    "asset_class": "gold-thb",
    "primary_horizon": "H5-H10 days",
@@ -1385,10 +1385,11 @@
     "frequency": "~3 signals/yr",
     "note": "pure direction top-decile ~coin flip; edge exists ONLY conditioned on fresh drop"
    },
-   "blocker": "no live scorer \u2014 spliced preds end 2026-12-11; lab data/ has inputs through 2026-12-24. Needs live dn_h5 scorer before the rule can fire daily (OPS-3330 follow-up).",
+   "live_scorer": "live/gold_dip_signal.py (2026-12-28, card gold-dip-buy-live-scorer-operationalize-059ee7): consumes daily jump_hazard preds ckpts (AB_combined_h5_hgb, usd+thb legs), trailing-252d top-decile + ret5<-3% rule, writes gold_dip_{state,signal,shadow}.* under ~/gold-eval/forecast + GOLD-DIPBUY forecast-ledger predictions; wired into gold-forecast-eval 08:10 chain. Shadow-first 14d before TG hint promotes.",
+   "blocker": "shadow window \u2014 needs ~14d of logged fires + resolved ledger predictions before TG-digest promotion; frequency ~3/yr so live evidence accrues slowly.",
    "exact_rules": {
-    "status": "hypothesis \u2014 not deployed",
-    "next_step": "build live dn_AB_combined_h5_hgb scorer + TG dip-buy hint when signal fires"
+    "status": "shadow \u2014 scorer live, hint gated on state.mode==live",
+    "next_step": "after promote_after: confirm first live GOLD-DIPBUY TG line + resolved predictions score vs hold_flat; THB-leg replication is the open evidence gap"
    }
   },
   {
