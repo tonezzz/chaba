@@ -128,9 +128,9 @@ def main():
         sc = scores[label].copy()
         sc = sc.sort_values(["symbol", "date"])
         # lag-1 PIT: score at t-1 close is knowable for day-t decisions
-        sc["score_lag"] = sc.groupby("symbol")["score"].shift(1)
-        part = sc[["date", "symbol", "score_lag"]].rename(
-            columns={"score_lag": f"score_{label}_lag"})
+        sc[f"score_{label}_lag"] = sc.groupby("symbol")[
+            f"score_{label}"].shift(1)
+        part = sc[["date", "symbol", f"score_{label}_lag"]]
         for hn in FWD:
             part = part.merge(fwd[hn], on=["date", "symbol"], how="left")
         panel = part if panel is None else panel.merge(
