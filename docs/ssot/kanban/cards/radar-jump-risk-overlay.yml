@@ -1,7 +1,7 @@
 id: radar-jump-risk-overlay
 title: Radar jump-risk overlay — surface set_jump_risk_scores in daily brief + sector_potential
 column: backlog
-updated: 2026-12-28 10:48
+updated: 2026-12-28 10:52
 priority: medium
 tags:
 - trading
@@ -50,3 +50,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares flag, name, overlay,
     signal, symbol, thb)'
+- at: 2026-12-28 10:52
+  from: devin
+  text: 'Implemented inline → PR #462. _jump_score_map reads latest score_h5/emp/streak per symbol (repo data/ first,
+    chaba-data shared tier fallback); j<score> tag in brief body + TG radar line (>=0.6 shown, >=0.8 gets !); _apply_jump_bid_widening
+    composes with OPS-3340 vol offsets (jump>=0.75→-3%, >=0.6→-2.5%). Live-verified: SCB j0.72 bid 156→152.10, EGCO
+    j0.23 unchanged -1.5%, OSP j0.55 unchanged -2%. Refresh cadence: scores regenerate via set_jump_hazard.py phase-2
+    — currently manual/ad-hoc; card a '
