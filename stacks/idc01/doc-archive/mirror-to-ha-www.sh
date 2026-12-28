@@ -123,7 +123,7 @@ done
 # GC slugs that fell out of the MDDB documents collection entirely
 while IFS= read -r -d '' d; do
   b=$(basename "$d")
-  case " $slugs " in *" $b "*) ;; *) rm -rf "${d:?}" "$STATE/$b";; esac
+  case " $slugs " in *" $b "*) ;; *) rm -rf "${d:?}" "${STATE:?}/${b:?}";; esac
 done < <(find "$STAGE" -mindepth 1 -maxdepth 1 -type d -print0)
 
 # never --delete an empty stage onto the target
