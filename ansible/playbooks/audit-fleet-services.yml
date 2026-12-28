@@ -16,7 +16,7 @@
 # (controller-side, gitignored like reports/audit-hosts/).
 
 - name: Probe service + resource state on every Linux host
-  hosts: all:!macos:!disabled
+  hosts: all:!macos:!disabled:!phones
   gather_facts: false
   become: false
   strategy: free
@@ -88,7 +88,7 @@
       ignore_unreachable: true
 
 - name: Diff snapshots against ssot.audit.hosts.yml (controller-side)
-  hosts: all:!macos:!disabled
+  hosts: all:!macos:!disabled:!phones
   gather_facts: false
   become: false
   vars:

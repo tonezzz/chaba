@@ -9,7 +9,7 @@
 #   ansible-playbook playbooks/host-reboot.yml --limit tony-omen -e reboot_approved=true
 
 - name: Gate planned host reboot
-  hosts: all:!disabled:!macos
+  hosts: all:!disabled:!macos:!phones
   gather_facts: false
   become: false
   serial: 1
@@ -33,7 +33,7 @@
     drain_approved: true
 
 - name: Execute planned reboot
-  hosts: all:!disabled:!macos
+  hosts: all:!disabled:!macos:!phones
   gather_facts: false
   become: true
   serial: 1
