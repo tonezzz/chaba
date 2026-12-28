@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: doing
-updated: 2026-12-28 18:56
+updated: 2026-12-28 18:57
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -652,6 +652,16 @@ comms:
 - at: 2026-12-28 18:56
   from: mn01
   text: claimed
+- at: 2026-12-28 18:57
+  from: chaba
+  text: started devin-task-20261228-185715-fix-the-tool-failures-within-t on mn01 (dispatch executor=devin)
+- at: 2026-12-28 18:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fix-data-size-and-connection-errors-caus-6c9d3c] done (re-verify + deliver):
+    pr; [fix-data-size-and-connection-errors-caus-6c9d3c] done: re-verified ada-voice fi; [fix-data-size-and-connection-errors-caus-6c9d3c]
+    primer injected 8 lesson(s): [; [fix-system-data-size-connection-errors-i-955305] User wants Devin to investigat;
+    Write-door audits must trace the tool''s HTTP client, not just the registry backe; Write-door audits must trace
+    the tool''s HTTP client, not just'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -688,8 +698,10 @@ action:
   result: 'exit=0 252cd1, org.opencontainers.image.created=2026-08-25T14:04:43.052Z) | devin-task-25691228-053215-fix-the-tool-failures-within-t.service:
     Consumed 3min 795ms CPU time over 7min 56.815s wall clock time, 1.8G memory peak, 1.1G memory swap peak.'
   runner: mn01
+  task_id: 20261228-185715-fix-the-tool-failures-within-t
 claim:
   since: 2026-12-28 18:56
+  session: 20261228-185715-fix-the-tool-failures-within-t
 auto_close:
   by: merge-sweep
   at: 2026-12-26 03:52
