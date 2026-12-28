@@ -25,10 +25,39 @@
 # window when the client resolution differs from the session-start
 # geometry — the hostname is placed top-left so it is visible in any
 # crop.
+#
+# Gated apply (ssot.ansible-change-procedure.yml var_contract.gated_apply):
+# this playbook rewrites ~/.chrome-remote-desktop-session and live-
+# restarts xfdesktop, so a real run requires approval + card traceability.
+# --check/--diff stays the read-only preview.
+#   scripts/ansible-run.sh playbooks/crd-host-wallpaper.yml --check --diff
+#   scripts/ansible-run.sh playbooks/crd-host-wallpaper.yml \
+#     -e crd_wallpaper_approved=true -e card_id=<card>
+# Rollback: restore ~/.chrome-remote-desktop-session from the .bak copy
+# the copy module leaves behind and re-run the session hook removal.
 - name: Per-host CRD session wallpaper
   hosts: tony-dell:mn01:tony-omen:tony-macbook
   gather_facts: false
+
+  vars:
+    crd_wallpaper_approved: false
+
   tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - crd_wallpaper_approved | bool
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          This playbook rewrites ~/.chrome-remote-desktop-session and
+          live-restarts xfdesktop on the running CRD session. --check is a
+          read-only preview; a real run requires
+          -e crd_wallpaper_approved=true -e card_id=<card> (or card_ref)
+          per ssot.ansible-change-procedure.yml var_contract.gated_apply.
+          Scope narrowly with --limit <host> where possible.
+      when: not ansible_check_mode
+      tags: [always]
+
     - name: Ensure user directories exist
       ansible.builtin.file:
         path: "{{ item }}"
