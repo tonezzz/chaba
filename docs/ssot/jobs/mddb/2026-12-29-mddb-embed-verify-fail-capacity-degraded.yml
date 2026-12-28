@@ -1,0 +1,91 @@
+---
+title: "mddb-embed verify — 15th pass: queue axis still PASS (max 20) but write axes FAIL; idc03 capacity degraded further (load ~17, swap exhausted, ollama qwen3:8b pinned ~100% CPU 3h+)"
+subtitle: >
+  2026-12-29 ~00:28-00:35 +07: dispatch
+  20261229-002739-remainder-of-mddb-embed-throug (mn01). Re-queue source
+  was NOT a FAIL wake — answer-sweep consumed 3 dead-letter answers at
+  00:06 (incl. Tony's 2026-12-28 21:02 decision: "Keep gated verify
+  running — capacity is the blocker; daily 10:00 job keeps measuring and
+  self-reports PASS when idc03 recovers"). Ran
+  scripts/mddb/verify-add-bar.py --host idc03 --since "24 hours ago"
+  manually ~9.5h before the declared mddb-embed-verify-gated job's
+  daily 10:00 fire (NEXT 2026-12-29 10:00:52 +07, confirmed armed).
+  Result: FAIL on two of three axes, same split as 12-28 — queue depth
+  is the healthiest it has ever been (n=634 samples, p50=0, p95=9,
+  max=20, zero >=100 violations) while the write path stays saturated:
+  714/716 canary probes FAIL, all-probe p95=10.0s floor, only 2 ok
+  probes all day (6.6s/7.5s — both already >5s), 12 watchdog-issued
+  restarts (daily cap MDDB_CMS_MAX_RESTARTS_PER_DAY=12), 14 mddb-cms
+  service starts, 226 write-timeout warnings. Live /v1/health on
+  :11027 shows writeAdmission{inflight:16,limit:16,refused:557}
+  re-accruing since the watchdog's 00:21:47 restart — the writegate
+  backpressure is live and fast-failing (canary signature is now http
+  503 in ~5.0s "write admission saturated", with intermittent curl
+  rc=28 10s timeouts while the restarted unit is still in its 900s
+  warmup grace). Host state is WORSE than the 12-28 measurement: load
+  ~17 on 4 cores (was ~8-9.5), swap 4.0G/4.0G fully exhausted with
+  ~35MB/s si/so thrash, and a NEW suspect — ollama.service's qwen3:8b
+  llama-server (-c 8192 -np 2, chatml) pinned at ~100% CPU for 3h06m
+  plus a second runner at ~42%; mddb-ops TTL churn on host-logs
+  continues (~1 delete-attempt/sec, "document not found" warnings on
+  idc02 shard keys). Item (3) reconfirmed done; verify item stays
+  not-done — blocked on idc03 host capacity per Tony's standing
+  12-28 21:02 decision; no new request raised (duplicate ask = noise).
+icon: database-alert
+status: verify-fail-on-capacity-degraded-standby-gated-job
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window_measured: "2026-12-28 ~00:30 -> 2026-12-29 ~00:30 +07 (trailing 24h, fully post-OPS-3224) — FAIL"
+
+method: |
+  python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+  "24 hours ago" --json; curl http://100.102.134.91:11027/v1/health
+  (writeAdmission counters); ssh idc03: cat watchdog state.json,
+  systemctl --user list-timers mddb-embed-verify-gated.timer,
+  journalctl -u mddb-cms-wedge-watchdog.service/-u mddb-ops.service,
+  ps aux sorted by CPU, free -h, vmstat, per-PID /proc/<pid>/cgroup +
+  cmdline to attribute the llama-server processes to ollama.service,
+  curl 127.0.0.1:11434/api/ps for the resident model name.
+
+results:
+  verdict:
+    overall: FAIL
+    p95_add_under_5s: "fail — all-probe p95=10.0s; 714/716 probes FAIL (fail_fraction=0.9972); ok p50=6.6 p95=7.5 max=7.5"
+    queue_depth_under_100: "pass — n=634 p50=0 p95=9 max=20 violations=0 (best queue reading to date; OPS-3224 repair holding)"
+    zero_watchdog_restarts: "fail — 12 restarts (daily cap); cms_starts=14; write_timeout_warnings=226"
+  live_state:
+    mddb_cms_health: "writeAdmission{inflight:16,limit:16,refused:557} — counter reset by watchdog restart at 00:21:47 and already re-accrued 557 refusals in ~10min of saturation"
+    watchdog_state: "consecutive_failures=609, last_ok_at=2026-12-28 04:05 (~20h without a passing canary), restarts_today=2, episode_restarts=4, last_restart_at=2026-12-29 00:21, warming until ~00:36"
+    host: "4 cores, load ~17; mem 11G/15G used, swap 4.0G/4.0G exhausted, si+so ~35MB/s; ollama qwen3:8b llama-server ~100% CPU for 3h+ (-np 2) + second runner ~42%; mddbd x3 (cms ~73% post-restart, ops ~64%, primary ~9%); jev ~18%; tailscaled ~18%"
+    embed_queue: "depth 0-2/4000 during probes — embed path itself is NOT the bottleneck; writes are"
+  diagnosis: >
+    Same axis split as 12-28, worse magnitude. The embed-pool repair
+    (OPS-3224) continues to hold — queue max dropped 25 -> 20 and
+    depth sits at 0-2. The write path fails because idc03 is deeper in
+    oversubscription than yesterday: a resident qwen3:8b chat model in
+    ollama.service is burning a full core continuously (3h+ at ~100%),
+    swap is now 100% exhausted (was 3.3G/4G), and load doubled to ~17.
+    mddb-ops' host-logs TTL delete churn persists (~626k-doc backlog,
+    carded). The watchdog is doing its job — restart at 00:21, canary
+    failures are now mostly fast http=503 admission refusals (the
+    writegate signature) plus curl timeouts during the post-restart
+    warmup window. Capacity remediation remains with the existing
+    backlog cards (ops-mddb-ops-hostlogs-backlog-delete-collaps-
+    spec-gap-a36937 backlog; restart-cadence-evidence-2026-12
+    backlog); the qwen3:8b saturation is a NEW observation worth
+    folding into whichever capacity card gets picked up — it may be a
+    runaway chat workload rather than steady-state.
+
+followups:
+  - "mddb-embed-verify-gated.timer armed daily 10:00 +07 on idc03 (NEXT 2026-12-29 10:00:52) — will post its own [verify-bar] verdict; expected repeat-FAIL while capacity holds. FAIL wakes are suppressed only while a card request is unresolved — all 4 spec-gap requests are now answered, so tomorrow's FAIL will re-queue the card (~1 dispatch/day burn, accepted by Tony's 12-28 decision)."
+  - "Capacity cards to watch: ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937 (backlog, updated 12-28 23:42), restart-cadence-evidence-2026-12 (backlog), mddb-fork-collection-embed-policy-scalab-45de73 (backlog)."
+  - "NEW: ollama qwen3:8b (~100% CPU 3h+, -np 2) on idc03 is the largest single new CPU consumer since the 12-28 measurement — whoever picks up idc03 capacity work should identify the caller (chat/LLM leg vs embed fallback) before assuming it's steady-state."
+
+risks:
+  - "Swap exhaustion (4.0G/4.0G, ~35MB/s thrash) means the host is past 'busy' into thrashing — mddb-cms restarts may lengthen and canary timeouts may persist even if CPU load dips."
+  - "consecutive_failures=609 / last_ok 20h ago: the write path has not had a clean canary window since 12-28 04:05 — if this persists another day the 'capacity is transient' assumption weakens."
