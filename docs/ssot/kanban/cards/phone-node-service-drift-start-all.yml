@@ -1,0 +1,74 @@
+id: phone-node-service-drift-start-all
+title: 'phone node: dcim-sync dead + start-all.sh/svc.sh not canonical in repo'
+column: backlog
+updated: 2026-12-28 19:12
+brief: 'Found 2026-12-28: telemetry.py had been dead since 12-23 (not in start-all.sh) — restored under svc.sh supervision.
+  dcim-sync-loop.sh also not running; start-all.sh + svc.sh exist only on-device, violating declared-or-dead/canonical-copy
+  hygiene.'
+priority: medium
+tags:
+- phone
+- chaba-phone
+spec: 'Verified on device 2026-12-28: ~/start-all.sh supervises only phoneapp+nest-agent; telemetry.py (dead since
+  2026-12-23 14:27, stale status.json/telemetry.jsonl) and dcim-sync-loop.sh (rsync DCIM->con01 immich-import every
+  30min) were NOT supervised. Fixed live: added ''sup telemetry python3 ~/telemetry.py'' to device start-all.sh
+  (backup start-all.sh.bak-20261228), verified svc.sh respawn + fresh status.json. REMAINING: (1) decide dcim-sync-loop
+  — likely superseded by the Immich app''s own backup client (ssot.apps.android-node.yml lists both); if retired,
+  remove from SSOT services; if live, add sup line. (2) Canonicalize start-all.sh + svc.sh into scripts/host/chaba-phone/
+  (repo) with a deploy path — they are device-only files that drift silently (this is the second uncommitted-drift
+  find after phoneapp.py music panel). (3) Consider a periodic ''expected services'' check in phone-node.yml status
+  verb (pgrep svc.sh names vs SSOT list) so dead supervisors surface in ansible-run status instead of waiting for
+  stale data discovery.'
+ref: OPS-3567
+comms:
+- at: 2026-12-28 19:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares bak,
+    copy, json, remove, superseded)'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-supervisor-reconcile'' (backlog/idle shares supervisor,
+    svc)'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares import, jsonl)'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares dead, hygiene,
+    since, superseded)'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares bak, canonical, dead, hygiene)'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares exist, likely, name)'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, dead, hygiene)'
+- at: 2026-12-28 19:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares canonical,
+    dead, jsonl)'
+awaiting_action: true
