@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
-column: doing
-updated: 2026-12-28 16:17
+column: review
+updated: 2026-12-28 16:23
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -47,11 +47,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798447876
   runner: tony-dell
   attempts: 1
   task_id: 25691228-155220-phase-1-pool-expansion-no-code
+  result: 'exit=0 e=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691228-155220-phase-1-pool-expansion-no-code.service:
+    Consumed 5min 16.452s CPU time over 30min 15.615s wall clock time, 1.2G memory peak, 735.8M memory swap peak.'
+  verified: false
 ref: OPS-3530
 comms:
 - at: 2026-12-28 11:52
@@ -188,6 +191,21 @@ comms:
     on dispatch branch). Pool proof card opencode-doc-draft-pool-proof-20261228 staged with lane_pool=4 hosts; claims
     landed on mn01, idc02, con01 (3 hosts = done-condition). idc02+con01 runs reached verdict=pass + artifact_landed=true.
     Caveats filed: OPS-3545 (agent-local '
+- at: 2026-12-28 16:23
+  from: tony-dell
+  text: 'finished (ok): exit=0 e=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691228-155220-phase-1-pool-expansion'
+- at: 2026-12-28 16:23
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-28 16:23
+  from: chaba
+  text: pushed dispatch/25691228-155220-phase-1-pool-expansion-no-code to origin
+- at: 2026-12-28 16:23
+  from: chaba
+  text: 'auto-merge conflicts: scripts/devin/runner-tooling.manifest.json — card stays in review for manual resolution'
+- at: 2026-12-28 16:23
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -245,4 +263,4 @@ requests:
     action: none
 claim:
   since: 2026-12-28 15:51
-  session: 25691228-155220-phase-1-pool-expansion-no-code
+review_kind: verify
