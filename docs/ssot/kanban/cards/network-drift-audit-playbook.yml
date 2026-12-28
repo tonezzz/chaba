@@ -1,0 +1,53 @@
+id: network-drift-audit-playbook
+title: network-drift-audit Ansible playbook — LAN route/IP/SSID drift detection
+column: doing
+updated: 2026-12-28 18:11
+tags:
+- ansible
+- network
+- audit
+spec: 'Read-only Ansible audit playbook playbooks/network-drift-audit.yml detecting the drift class that caused
+  the 2026-12-28 Archer outage: stale subnet leases, wrong preferred default route, silent WiFi roams, dead gateway.
+  Per Linux host assert: (1) default route gateway is 192.168.2.1 and gateway pings; (2) primary IPv4 on physical
+  iface matches ssot.ip-address-registry expectations (warn on unexpected subnet e.g. 192.168.0.x); (3) wifi association
+  SSID is expected (from host_vars); (4) reachability anchors 192.168.2.1 + 192.168.2.200 (Archer AP). JSON probe
+  per host like audit-fleet-services.yml, delta strings, nonzero exit on drift, artifacts under reports/ansible-benchmark/network-drift/.
+  Register in ansible/README.md; schedule via existing audit cadence (ansible-audit-board or jobs ssot). Follow
+  ansible-first conventions; run via scripts/ansible-run.sh.'
+ref: SYS-3561
+comms:
+- at: 2026-12-28 18:11
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-28 18:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares artifact, benchmark,
+    detection, registry)'
+- at: 2026-12-28 18:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/idle shares json, linux,
+    wifi)'
+- at: 2026-12-28 18:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares dead, default, json,
+    match)'
+- at: 2026-12-28 18:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares expected, schedule)'
+- at: 2026-12-28 18:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares expected, playbook)'
+- at: 2026-12-28 18:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares dead, expectation)'
+- at: 2026-12-28 18:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    json, match)'
+- at: 2026-12-28 18:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (backlog/idle
+    shares cadence, warn)'
