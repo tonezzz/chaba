@@ -1,8 +1,8 @@
 id: set-anomaly-sector-auto
 title: 'SET anomaly 2026-12-28: sector-momfit-cluster — 3 momentum-fit (mom6>0) gainer-entries (2 distinct symbols)
   in sector AUTO across 3 runs s'
-column: doing
-updated: 2026-12-28 20:46
+column: review
+updated: 2026-12-28 20:52
 brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
   noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
 priority: low
@@ -59,11 +59,15 @@ action:
   lane: free_lane
   touched_paths:
   - docs/reports/set-anomaly-scan-2026-12-28
-  status: running
+  status: done
   queued_at: 1798464903
   runner: mn01
   attempts: 1
   task_id: 20261228-204534-recurring-set-anomaly-detected
+  result: 'exit=0 al/share/devin-dispatch/tasks/20261228-204534-recurring-set-anomaly-detected/transcript.json |
+    devin-task-20261228-204534-recurring-set-anomaly-detected.service: Consumed 5.296s CPU time over 1min 6.069s
+    wall clock time, 276.5M memory peak.'
+  verified: true
 ref: OPS-3577
 comms:
 - at: 2026-12-28 20:35
@@ -167,6 +171,33 @@ comms:
     (5 in Aug–Oct 2009; last cluster day 2022-11-25). Today trigger = AH x2 + TRU x1, all pops <+3%, sector unranked
     — list-membership noise, not a tradeable cluster. Parent eval verdict applies; no registry change (set-daily-gainer-ls
     stays reject, sector-mom12-ls s'
+- at: 2026-12-28 20:52
+  from: mn01
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261228-204534-recurring-set-anomaly-detected/transcript.json
+    | devin-task-2026122'
+- at: 2026-12-28 20:52
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-28 20:52
+  from: chaba
+  text: pushed dispatch/20261228-204534-recurring-set-anomaly-detected to origin
+- at: 2026-12-28 20:52
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-28 20:52
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-28 20:52
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-28 20:52
+  from: chaba
+  text: auto-merged c445065a (dispatch/20261228-204534-recurring-set-anomaly-detected) → origin/master
+- at: 2026-12-28 20:52
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261228-204534-recurring-set-anomaly-detected,
+    branch dispatch/20261228-204534-recurring-set-anomaly-detected'
 claim:
   since: 2026-12-28 20:44
-  session: 20261228-204534-recurring-set-anomaly-detected
+review_kind: verify
