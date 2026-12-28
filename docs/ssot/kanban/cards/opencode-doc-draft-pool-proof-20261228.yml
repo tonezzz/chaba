@@ -1,7 +1,7 @@
 id: opencode-doc-draft-pool-proof-20261228
 title: 'doc-draft staged-lane proof: pool host table (OPS-3530)'
 column: backlog
-updated: 2026-12-28 16:10
+updated: 2026-12-28 16:12
 brief: Live proof that doc-draft admission + 4-host pool work end-to-end. Draft a short markdown note listing the
   opencode staged-lane pool hosts and their stage.
 priority: low
@@ -25,7 +25,7 @@ action:
   - con01
   - S3
   status: queued
-  queued_at: 1798449000
+  queued_at: 1798449130
   executor: opencode
   task_class: report
   lane_envelope:
@@ -59,13 +59,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 1
-  last_failure: 'exit=1 exited, code=exited, status=1/FAILURE | devin-task-opencode-doc-draft-pool-proof-20261228-1798448942.service:
-    Failed with result ''exit-code''. | devin-task-opencode-doc-draft-pool-proof-20261228-1798448942.service: Consumed
-    13.893s CPU time.'
-  result: 'exit=1 exited, code=exited, status=1/FAILURE | devin-task-opencode-doc-draft-pool-proof-20261228-1798448942.service:
-    Failed with result ''exit-code''. | devin-task-opencode-doc-draft-pool-proof-20261228-1798448942.service: Consumed
-    13.893s CPU time.'
+  attempts: 0
+  last_failure: 'start failed: opencode executor: list indices must be integers or slices, not str'
 ref: OPS-3540
 comms:
 - at: 2026-12-28 15:38
@@ -256,7 +251,20 @@ comms:
   from: chaba
   text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
     card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-28 16:10
+  from: kk-mac
+  text: claimed
+- at: 2026-12-28 16:10
+  from: kk-mac
+  text: 'finished (failed): start failed: opencode executor: list indices must be integers or slices, not str —
+    attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-28 16:10
+  from: chaba
+  text: 'kk-mac retry backoff: fail 1/3 — next claim not before 12-28 16:40'
+- at: 2026-12-28 16:12
+  from: devin
+  text: retry requested
 spec_verified: '2026-12-28'
 ansible: 'na: read-only opencode lane proof artifact under evals/opencode-lane/out/; no host configuration'
 claim:
-  since: 2026-12-28 16:09
+  since: 2026-12-28 16:10
