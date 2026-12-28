@@ -1827,3 +1827,10 @@ comms:
 - at: 2026-11-25 22:04
   from: tony
   text: closed by tony
+- at: 2026-11-25 22:39
+  from: tony
+  text: '2026-11-25 22:35 (+07): FIXED — root cause was MDDB''s /v1/ingest connection cutoff (~30s). A 100-doc batch
+    took ~35s under load and the server closed the socket (RemoteDisconnected), so every run failed at the first
+    batch (''mddb add failed — stopping'', 0 shipped). Reduced BATCH 100->20 (~13s, 2x headroom), committed/pushed
+    (cb22f4ed42e) and deployed via ansible/playbooks/log-shipper.yml. Verified: one-shot shipped 1130 docs / 0 failed;
+    systemd unit Result=success exit=0; timeline sweep now resul'
