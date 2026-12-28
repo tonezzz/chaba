@@ -1,7 +1,7 @@
 id: set-jump-direction-signals-ee450f
 title: set-jump-direction-signals
 column: doing
-updated: 2026-12-28 18:23
+updated: 2026-12-28 19:15
 priority: high
 tags:
 - trading
@@ -63,3 +63,10 @@ comms:
     in shared tier). Phase B verdict: DIRECTIONAL SCORES ARE MAGNITUDE-ONLY. |IC|<=0.011 vs fwd 5d/10d; dn-score
     P(fwd5<0) flat non-monotone by decile (not a down predictor); up-dn imbalance IC +0.013 with ~15-29bp gross
     spread — right sign but sub-cost. Report: docs/reports/trading-strategy-eval/set-jump-direction-2026-12-28.md'
+- at: 2026-12-28 19:15
+  from: devin
+  text: 'Follow-up done (agree/disagree + dn_only deep-dive, PR #472). Verdict: direction is NOT in the hazard features.
+    up/dn detectors are magnitude-only — dn-score anti-predicts (hi dn-decile = lowest P(down move)). Agreement
+    states: both_hi = magnitude event (60% big-move, no direction); dn_only +75bp was a TISCO+SPALI concentration
+    artifact (per-symbol version -13bp at 5d). Walk-forward logistic on up+dn+abs2: OOS AUC 0.493 < base. Direction
+    must come from outside this feature set — OPS-3563 (news s'
