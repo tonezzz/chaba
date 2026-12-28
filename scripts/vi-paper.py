@@ -199,6 +199,22 @@ SHADOW_VARIANTS = [
      "desc": "live v1 + exclude Consumer Cyclical/Real Estate "
              "(PIT ex-cc-re:v1abs +12.8pp total; rank reversed "
              "-23pp — v1-only evidence, mark-only race)"},
+    # vi-shadow-race-wait (OPS-3304): evidence-backed scorer variants
+    # (dividend-owner #1: +14.1% net excess, IC 0.188, DSR 0.90;
+    # v1-no-quality #5: +10.6% net excess, IC 0.229 — both beat live
+    # v1 +6.7%/Sharpe 0.37 on the 2026-12-16 eval). Scorer-string
+    # variants only (vi-score.py --scorer dividend-owner /
+    # v1-no-quality); mark-only, live untouched. Re-registration —
+    # the 2026-12-25 lead/vi-cards-20261225 landing (6ba1ac52005)
+    # never merged and was lost in checkout churn.
+    {"id": "dividend-owner", "scorer": "dividend-owner",
+     "sector_cap": None,
+     "desc": "scorer dividend-owner — owner_alignment only "
+             "(vi-eval #1, +14.1% net excess)"},
+    {"id": "v1-no-quality", "scorer": "v1-no-quality",
+     "sector_cap": None,
+     "desc": "scorer v1 minus quality pillars "
+             "(vi-eval #5, +10.6% net excess)"},
 ]
 SECTOR_TTL_DAYS = 370
 
