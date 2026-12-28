@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03-spec-gap
 title: 'mddb-embed-throughput-idc03: spec-gap remainder (2 item(s))'
 column: backlog
-updated: 2026-12-28 21:06
+updated: 2026-12-29 00:06
 brief: 'Auto-carded by merge-sweep: dispatch 20261219-212613-goal-make-mddb-cms-embed-path- covered only part of
   mddb-embed-throughput-idc03''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -36,11 +36,11 @@ spec: 'REMAINDER of mddb-embed-throughput-idc03 — spec_coverage gap declared b
 action:
   type: dispatch
   repo: chaba
-  status: idle
-  queued_at: 1798427102
+  status: queued
+  queued_at: 1798477579
   lane: devin
   lane_source: fallback
-  attempts: 1
+  attempts: 0
   result: 'exit=0 26-08-25T14:04:43.052Z, org.opencontainers.image.description=GitHub''s official MCP Server) |
     devin-task-25691228-060639-remainder-of-mddb-embed-throug.service: Consumed 4min 4.831s CPU time over 7min 15.211s
     wall clock time, 1G memory peak.'
@@ -50,23 +50,7 @@ action:
     stale_running: 2026-12-20 10:05
     apply_hold: 2026-12-20 10:35
     dirty: 2
-  runner: con01
-  task_id: 20261228-100626-remainder-of-mddb-embed-throug
-  verified: true
 comms:
-- at: 2026-12-24 21:28
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 1.05 > 0.8)'
-- at: 2026-12-24 21:31
-  from: chaba
-  text: 'mn01 defers: host overloaded (5m load/core 0.78 > 0.75)'
-- at: 2026-12-24 22:51
-  from: chaba
-  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-12-25 00:19
-  from: chaba
-  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
 - at: 2026-12-25 00:29
   from: chaba
   text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
@@ -797,6 +781,13 @@ comms:
 - at: 2026-12-28 21:06
   from: chaba
   text: 'answer-sweep: 3 answered request(s) still unmapped — stays flagged'
+- at: 2026-12-29 00:06
+  from: chaba
+  text: 'answer-sweep: consumed 3 dead-letter answer(s) -> queued for processing'
+- at: 2026-12-29 00:06
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-28T17:25:04Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 ref: OPS-2769
 claim:
   since: 2026-12-28 10:05
@@ -815,6 +806,7 @@ requests:
   - Capacity relief on idc03 first (job-runs retention/offload/host), fork work after
   suggested: Both in parallel — dispatch MEM-2768 on tony-dell AND pick a capacity option
   answer: Both in parallel — dispatch MEM-2768 on tony-dell AND pick a capacity option
+  executed: 2026-12-29 consume
 - id: mddb-cms-11027-has-been-write-wedged-8h-8b4baa
   ask: 'mddb-cms :11027 has been write-wedged ~8h (last_ok 01:53, watchdog cap 6/6 exhausted, all idc03 job telemetry
     timing out). I built + staged the MEM-2768 fix image this dispatch: localhost/mddb:2.19.14-writegate (007952d3b3ad,
@@ -831,6 +823,7 @@ requests:
   - Hold deploy — keep image staged, revisit after capacity work lands
   suggested: Deploy now — repin quadlet Image=writegate + restart during active wedge (rollback = repin embedstorm)
   answer: Deploy now — repin quadlet Image=writegate + restart during active wedge (rollback = repin embedstorm)
+  executed: 2026-12-29 consume
 - id: verify-item-has-consumed-11-dispatches-i-159ed7
   ask: 'Verify item has consumed ~11 dispatches in 6 days and cannot pass while embed-pool thin-outs recur: today
     alone banked 19 queue>=100 samples (peak 141) + 1 real watchdog restart (04:16, canary timeouts with queue=0).
@@ -847,6 +840,7 @@ requests:
   - Close on write-path evidence — queue depth tracking moves to OPS-3224/embed-upstream-watch
   suggested: OPS-3224 first — lift hold, dispatch pool repair, then re-arm verify (recommended)
   answer: OPS-3224 first — lift hold, dispatch pool repair, then re-arm verify (recommended)
+  executed: 2026-12-29 consume
 - id: ops-3224-gate-cleared-done-12-27-04-23-2-aeb9ee
   ask: 'OPS-3224 gate cleared (done 12-27 04:23, >24h settled) — first post-gate verify just measured FAIL, but
     the failure moved: queue axis now PASS (max 25 vs peak 200 pre-repair) while write axes fail on host capacity
@@ -874,4 +868,3 @@ requests:
 review_kind: verify
 spec_verified: '2026-12-24'
 ansible: 'na: mddb-cms queue/backpressure code research; no repeatable host configuration yet'
-awaiting_action: true
