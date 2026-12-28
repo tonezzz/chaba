@@ -1,7 +1,7 @@
 id: staged-closeout-min-stage-envelope-mismatch
 title: Staged profile closeout rejects min-stage envelopes — env.stage floor vs executed lane stage
 column: review
-updated: 2026-12-28 17:26
+updated: 2026-12-28 18:01
 priority: high
 tags:
 - opencode-lane
@@ -67,6 +67,12 @@ comms:
     qualification_ledger() threw KeyError. Now whole-ledger active when boundary absent. Verified end-to-end on
     mn01: finish_profile_dispatch re-run returned verified=True, profile-verified.json written; merge-sweep stamps
     the card next pass. Both commits on master; 172 tests green.'
+- at: 2026-12-28 18:01
+  from: devin
+  text: 'Related weakpoint check: fast-track stage.json lacking qualification/reviews keys is already covered —
+    fast_track() refuses when a qualification boundary exists, so absence is the designed state for fast-tracked
+    hosts; qualification_ledger() now treats it as whole-ledger-active (309bc3dc99f). tony-omen will exercise this
+    on its first staged job.'
 spec_verified: '2026-12-28'
 ansible: 'na: runner-agent verify logic + tests only'
 review_kind: verify
