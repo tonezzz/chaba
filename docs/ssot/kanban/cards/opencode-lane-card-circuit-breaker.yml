@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: review
-updated: 2026-12-28 18:44
+updated: 2026-12-28 21:03
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -173,6 +173,12 @@ comms:
   from: chaba
   text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261228-172737-add-a-circuit-breaker-to-the-s:
     2 commit(s) conflict with origin/master '
+- at: 2026-12-28 21:03
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-28 21:03
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
@@ -184,7 +190,7 @@ requests:
   ask: 'merge-sweep can''t land dispatch/20261228-172737-add-a-circuit-breaker-to-the-s: 2 commit(s) conflict with
     origin/master in chaba — conflicted paths: scripts/devin/runner-tooling.manifest.json. Merge idc02:/home/tony/CascadeProjects/dispatch-wt-20261228-172737-add-a-circuit-breaker-to-the-s
     by hand, or retry/abandon the card.'
-  status: open
+  status: answered
   at: 2026-12-28 18:14
   from: chaba
   options:
@@ -198,6 +204,7 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
 - id: merge-conflict-2
   ask: 'merge-sweep can''t land dispatch/20261228-172737-add-a-circuit-breaker-to-the-s: 2 commit(s) conflict with
     origin/master in chaba — conflicted paths: scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py.
@@ -217,3 +224,4 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
+awaiting_action: true
