@@ -19,41 +19,41 @@ sections:
     layout: list
     items:
       - label: Static bundle
-        text: Served from /home/tony/.config/caddy/public/apps/gev/ as index.html + versioned JS/CSS assets.
+        text: Source-staged at stacks/web/public/apps/gev/ in chaba and published to the idc02 web origin as index.html plus hashed JS/CSS/data assets.
       - label: gev-gemini bridge
-        text: Containerized service on tony-dell port 8789; opens a Gemini Live session and proxies audio/text/function calls between the browser and Google.
+        text: Containerized service on idc02 (100.123.163.11:8789); opens a Gemini Live session and proxies audio/text/function calls between the browser and Google.
       - label: Caddy routing
-        text: /apps/gev-live/* reverse-proxies to 127.0.0.1:8789.
+        text: /apps/gev-live/* reverse-proxies to 100.123.163.11:8789; /apps/gev/api/* and /apps/gev-cmd/* reach the idc02 GEV API/command services.
       - label: Google Maps integration
-        text: index.html loads the Maps JS API using __GOOGLE_MAPS_API_KEY__ for fly_to_location geocoding.
+        text: upstream v0.4 uses the server geocoding chain (keyless Photon/Nominatim fallback, Google only when configured); no Maps browser key is injected into the static shell.
   - title: Files & Modules
     icon: "📁"
     layout: list
     items:
       - label: index.html
         text: App shell and loader; injects the Google Maps API key.
-      - label: index-Bd5DfCi5.js
-        text: Minified production bundle + post-build patches in place (api/models prefixes, msaaSamples iOS guard, voice playback, honest-fail). Patches are codified + idempotent — scripts/gev/patch-gev-dist.sh (dist pipeline) and stacks/web/scripts/gev-patch-dist.mjs (voice patches); rerun after every upstream rebuild.
+      - label: index-Bhzoh6yd.js
+        text: Minified production entry bundle from the upstream v0.4 merge. Voice playback and the Apple-mobile MSAA guard are source-first in the fork; post-build patches still rewrite api/models prefixes and inject honest-fail. Patches are codified + idempotent — scripts/gev/patch-gev-dist.sh and stacks/web/scripts/gev-patch-dist.mjs; rerun after every upstream rebuild.
       - label: bridge.py
         text: Gemini Live WebSocket proxy inside the gev-gemini container; forwards model_turn inline_data audio to the client as binary ws frames (24 kHz PCM16) alongside JSON control frames.
       - label: tools.json
-        text: 31 function declarations sent to Gemini during setup (includes play_tour/stop_tour/tour_status).
+        text: 40 function declarations sent to Gemini during setup, synced with upstream v0.4 GEV_REALTIME_TOOLS (includes show_street_level, resolve_area, find_imagery, osm_query, clear_spotlight, run_workflow; stale play_tour/tour_status removed).
       - label: tours/
         text: "Data-driven flyover tours: tours/index.json manifest + <id>.json definitions (ordered waypoint stops, dwellS, narration, annotate); flagship london-icons. Player at tours/player.js — see docs/ssot/jobs/gev/2026-10-06-gev-tour-format.yml."
-      - label: Caddyfile.tony-dell
-        text: Reverse proxy and static file routes for /apps/gev and /apps/gev-live.
+      - label: Edge routes
+        text: ssot.routes.yml owns the /apps/gev static route plus /apps/gev/api, /apps/gev-live, /apps/gev-cmd, and /apps/gev/token proxy splits.
   - title: Deployment
     icon: "🚀"
     layout: list
     items:
       - label: Location
-        text: /home/tony/.config/caddy/public/apps/gev/ and the gev-gemini container on tony-dell.
+        text: chaba static publication to the idc02 web origin, with gev-gemini/gev-api/gev-cmd containers on idc02.
       - label: URLs
-        text: "https://tony-dell.taila0626a.ts.net/apps/gev/"
+        text: "canonical public app: https://map3d.surf-thailand.com/apps/gev/ (Cloudflare Access); tailnet edge: https://idc02.taila0626a.ts.net/apps/gev/"
       - label: WebSocket
-        text: "wss://tony-dell.taila0626a.ts.net/apps/gev-live/ws"
+        text: "wss://map3d.surf-thailand.com/apps/gev-live/ws through the same edge (tailnet: wss://idc02.taila0626a.ts.net/apps/gev-live/ws)"
       - label: Service
-        text: systemctl --user start gev-gemini.service (Docker container on port 8789).
+        text: systemctl --user start gev-gemini.service on idc02 (container listens on 100.123.163.11:8789).
       - label: Remote (casted) clients
         text: "A GEV page loaded inside a vcast display iframe gets ?screen=N&pane=P injected by the receiver and registers with the bridge as a passive remote (?remote=1 — no Gemini session). GET /apps/gev-cmd/command/health lists remotes {screen,pane}; POST /apps/gev-cmd/command {name,args,screen,pane} drives them. Screen-targeted commands wait GEV_REMOTE_GRACE_S (default 12s) for the remote to register — the freshly casted page is still in frame-loading — then answer {ok:false, retryable:true, retry_after_s} ('client may still be loading; retry in ~Ns'). Over-writing the pane (e.g. camwall nav) drops the remote — that read is what ada-voice cast_to_screen turns into the displaced note + split/PiP suggestion (feafff7)."
       - label: Verify-after-act for casts
@@ -89,9 +89,9 @@ sections:
     layout: list
     items:
       - label: Country-level geocoding
-        text: Thailand as a country fails; city-level queries like New York work. Likely needs a non-Google geocoder or country preset.
+        text: "Legacy pre-v0.4 note: Thailand as a country failed on the old Google-only path. Re-test before treating this as current; v0.4 carries the keyless Photon/Nominatim fallback chain."
       - label: Minified bundle patches
-        text: Post-build patches are codified by scripts/gev/patch-gev-dist.sh (api/models prefix, iPad msaaSamples ternary, honest-fail.js inject) plus the voice playback patches in stacks/web/scripts/gev-patch-dist.mjs — run them on dist/ after every npm run build; --check verifies both. The staged bundle under stacks/web/public/apps/gev/ carries them in place.
+        text: Post-build patches are codified by scripts/gev/patch-gev-dist.sh (api/models prefix, honest-fail.js inject) plus the legacy voice/msaa patch verification in stacks/web/scripts/gev-patch-dist.mjs — run them on dist/ after every npm run build; --check verifies both. In v0.4 the voice playback and Apple-mobile MSAA guards are implemented in fork source, so the patcher should report those legacy patches as already applied.
       - label: iOS mic constraint
         text: getUserMedia works in mobile Safari but NOT in a standalone home-screen PWA — index.html deliberately sets apple-mobile-web-app-capable=no (and mobile-web-app-capable=no) so iOS opens the page in-browser. Do not flip to yes without a mic fallback.
       - label: Safari verification pending
@@ -101,4 +101,4 @@ config:
   created: "2026-09-14"
   maintainer: tony
   status: active
-  deployment: tony-dell
+  deployment: idc02
