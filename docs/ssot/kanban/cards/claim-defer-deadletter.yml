@@ -1,0 +1,51 @@
+id: claim-defer-deadletter
+title: Runner claim-starvation dead-letter
+column: backlog
+updated: 2026-12-28 19:29
+brief: 'OPS-3521 sat silently deferred (executor=opencode, no lane_envelope) — every runner deferred forever, nothing
+  escalated; KNB-3541 fixes queue-time refusal but claim-time starvation on hand-edited/legacy cards remains. In
+  runner-agent claim loop: track consecutive defer count+reason per card (debou'
+priority: medium
+tags:
+- hygiene
+- kanban
+spec: 'OPS-3521 sat silently deferred (executor=opencode, no lane_envelope) — every runner deferred forever, nothing
+  escalated; KNB-3541 fixes queue-time refusal but claim-time starvation on hand-edited/legacy cards remains. In
+  runner-agent claim loop: track consecutive defer count+reason per card (debounced comms already exist — add a
+  counter); after N (default 5) defers with same reason class, post a comm flagging starvation + set awaiting_action
+  or move to review per existing transition rules; reset on successful claim. Done when: starvation surfaces on
+  board within bounded time, no spam (one comm per threshold), unit test covers counter reset.'
+ref: KNB-3574
+comms:
+- at: 2026-12-28 19:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 19:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-executor-envelope-queue-gate'' (backlog/idle shares defer,
+    envelope, forever, queue, starvation)'
+- at: 2026-12-28 19:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    already, refusal, successful)'
+- at: 2026-12-28 19:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares bounded, envelope,
+    exist, queue)'
+- at: 2026-12-28 19:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares default, queue, spam)'
+- at: 2026-12-28 19:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares count, deferred, post)'
+- at: 2026-12-28 19:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares post, remain)'
+- at: 2026-12-28 19:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-timeout-vs-shim-budget-gap'' (backlog/idle shares defer,
+    queue)'
+- at: 2026-12-28 19:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, post)'
