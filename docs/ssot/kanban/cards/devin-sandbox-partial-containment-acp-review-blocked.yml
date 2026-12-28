@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
 column: doing
-updated: 2026-12-28 21:05
+updated: 2026-12-28 21:37
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -15,10 +15,6 @@ spec: 'Follow-ups: (a) decide if sandbox is adopted for unattended dispatch with
   next per the feature-gap report devin-feature-gap-2026-12-18.md.'
 ref: DEV-1709
 comms:
-- at: 2026-12-25 00:30
-  from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261225-002509-follow-ups-a-decide-if-sandbox.service: Failed with
-    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-25 00:30
   from: chaba
   text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-25 01:00'
@@ -779,6 +775,11 @@ comms:
     finished (failed): exit=1; [devin-sandbox-partial-containment-acp-review-blocked] finished (failed): exit=1;
     [devin-sandbox-partial-containment-acp-review-blocked] finished (failed): exit=1; [devin-sandbox-partial-containment-acp-review-blocked]
     finish'
+- at: 2026-12-28 21:37
+  from: devin
+  text: 'attempt on con01: recovered the feature-gap + probe reports from chaba git history (276b77684ac on idc02
+    tony-projects). Plan: retest ACP review agent on tony-omen (now devin 3000.18.13, was 3000.17.20 at probe time),
+    decide sandbox adoption incl. /tmp caveat, then wire remaining hooks.'
 action:
   type: dispatch
   status: running
