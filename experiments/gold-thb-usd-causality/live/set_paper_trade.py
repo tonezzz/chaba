@@ -63,13 +63,30 @@ def load():
     return df.dropna(subset=["mom6m"])
 
 
+def load_sentiment(index):
+    """SET news sentiment (GDELT hist) aligned to the trading calendar.
+
+    Same convention as research/sentiment_overlay_eval.py: rows with
+    n_headlines==0 are MISSING (masked before ffill), the series is
+    ffilled then shifted(1) — a sentiment reading dated T is usable for
+    T+1 decisions only.
+    """
+    p = LAB / "news_sentiment_set_hist.csv"
+    if not p.exists():
+        return pd.Series(np.nan, index=index, name="sent")
+    s = pd.read_csv(p, parse_dates=["date"]).set_index("date")
+    s = s[s["n_headlines"].fillna(0) > 0]["score"].astype(float)
+    s = s[~s.index.duplicated(keep="last")].sort_index()
+    return s.reindex(index, method="ffill").shift(1).rename("sent")
+
+
 def _f(v):
     return "" if v is None or (isinstance(v, float) and np.isnan(v)) \
         else round(float(v), 4)
 
 
 def run(df, start, end=None, mtf_gate=None, mtf_sell_max=None,
-        entry_sma_gate=False):
+        entry_sma_gate=False, sent_gate=False):
     start_ts = pd.Timestamp(start)
     end_ts = pd.Timestamp(end) if end else None
     rows, trades = [], []
@@ -92,9 +109,11 @@ def run(df, start, end=None, mtf_gate=None, mtf_sell_max=None,
         ms = None if (ms is None or (isinstance(ms, float) and np.isnan(ms))) \
             else float(ms)
         if pos == "FLAT":
+            sent = r.get("sent")
+            sent_ok = (not sent_gate) or pd.isna(sent) or sent >= 0
             buy_ok = not (np.isnan(mom6) or np.isnan(thb6) or np.isnan(sma)) \
                 and mom6 > 0 and thb6 < 0 \
-                and (not entry_sma_gate or px >= sma)
+                and (not entry_sma_gate or px >= sma) and sent_ok
             if mtf_gate is not None:
                 buy_ok = buy_ok and (ms or 0.0) >= mtf_gate
             if buy_ok:
@@ -124,6 +143,8 @@ def run(df, start, end=None, mtf_gate=None, mtf_sell_max=None,
                    thb_mom6m=_f(thb6), pos=pos, action=action,
                    mtm_pct=round(float(mtm), 2),
                    eq=round(equity, 6))
+        if sent_gate:
+            row["sent"] = _f(r.get("sent"))
         if "mtf_score" in df.columns:
             for c in ("mtf_w", "mtf_m", "mtf_q", "mtf_y", "mtf_score",
                       "mtf_voters"):
@@ -147,6 +168,9 @@ def summarize(led, trades, final_eq, entry_sma_gate=False):
     strat = "dual-mom: long if mom6m>0 & thb_mom6m<0; exit if px<sma200; 0.15%/side"
     if entry_sma_gate:
         strat += "; VARIANT entry gate px>=sma200 (mai-dual-momentum-sma200-entry)"
+    if "sent" in led.columns and (led["sent"].astype(str)
+                                 .str.strip() != "").any():
+        strat += "; VARIANT sent-gate entries sent>=0 (OPS-3563 divgate shadow)"
     return {
         "instrument": "MAI index (mai.csv, siamchart EOD)",
         "strategy": strat,
@@ -179,6 +203,10 @@ def main():
     ap.add_argument("--entry-sma-gate", action="store_true",
                     help="variant mai-dual-momentum-sma200-entry: "
                          "FLAT->BUY also requires px >= sma200")
+    ap.add_argument("--sent-gate", action="store_true",
+                    help="variant OPS-3563 divgate shadow: FLAT->BUY "
+                         "additionally requires SET news sentiment >= 0 "
+                         "(lagged GDELT series; NaN allowed)")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     df = load()
@@ -188,9 +216,12 @@ def main():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import mtf as mtf_mod
         df = df.join(mtf_mod.mtf_features(df, col="px"))
+    if a.sent_gate:
+        df = df.join(load_sentiment(df.index))
     led, trades, eq = run(df, a.start, a.end, mtf_gate=a.mtf_gate,
                           mtf_sell_max=a.mtf_sell_max,
-                          entry_sma_gate=a.entry_sma_gate)
+                          entry_sma_gate=a.entry_sma_gate,
+                          sent_gate=a.sent_gate)
     if led.empty:
         print(json.dumps({"tag": a.tag, "start": a.start,
                           "end": a.end or str(df.index[-1].date()),
