@@ -27,10 +27,18 @@
 #
 # Drift guard: every managed file is slurped repo-vs-live before copy;
 # live-only edits refuse overwrite unless -e litellm_migration_drift_ack=true.
+# drift_ack waives content protection only — it is NOT the authorization
+# gate. Per ssot.ansible-change-procedure.yml var_contract.gated_apply a
+# real run additionally requires -e litellm_migration_approved=true and
+# card_id/card_ref traceability; both are asserted at the top of every
+# play and --check/--diff remains the read-only preview.
 #
 # Usage:
 #   scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml --check --diff
-#   scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml
+#   scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml \
+#     -e litellm_migration_approved=true -e card_id=<card>
+#   # add -e litellm_migration_drift_ack=true only when deliberately
+#   # overwriting reconciled live-only edits on idc02
 
 - name: Converge LiteLLM-on-idc02 gateway stack
   hosts: idc02
@@ -60,9 +68,25 @@
       - {name: litellm.container, src_dir: stacks, dest: "{{ litellm_quadlet_dir }}/litellm.container"}
       - {name: litellm-spend-hook.service, src_dir: user-units, dest: "{{ litellm_user_unit_dir }}/litellm-spend-hook.service"}
     litellm_migration_drift_ack: false
+    litellm_migration_approved: false
     litellm_health_url: "http://100.123.163.11:4000/health/liveliness"
 
   tasks:
+    - name: Require explicit approval and traceability for a gated apply
+      ansible.builtin.assert:
+        that:
+          - litellm_migration_approved | bool
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply per ssot.ansible-change-procedure.yml
+          var_contract.gated_apply: re-run with
+          -e litellm_migration_approved=true -e card_id=<card>
+          (or card_ref). --check/--diff remains the read-only preview;
+          -e litellm_migration_drift_ack=true waives the idc02 live-only
+          drift guard only, not this authorization gate.
+      when: not ansible_check_mode
+      tags: [always]
+
     - name: Verify every source artifact exists on the controller
       ansible.builtin.stat:
         path: >-
@@ -274,8 +298,24 @@
       - litellm-restart.timer
       - litellm-budget-watch.timer
       - kkmac-ollama-tunnel.service
+    litellm_migration_approved: false
 
   tasks:
+    - name: Require explicit approval and traceability for a gated apply
+      ansible.builtin.assert:
+        that:
+          - litellm_migration_approved | bool
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply per ssot.ansible-change-procedure.yml
+          var_contract.gated_apply: re-run with
+          -e litellm_migration_approved=true -e card_id=<card>
+          (or card_ref). --check/--diff remains the read-only preview;
+          -e litellm_migration_drift_ack=true waives the idc02 live-only
+          drift guard only, not this authorization gate.
+      when: not ansible_check_mode
+      tags: [always]
+
     - name: Deploy edge forwarder units (backup before overwrite)
       ansible.builtin.copy:
         src: "{{ fwd_files_src_dir }}/{{ item }}"
@@ -373,8 +413,24 @@
     dell_fwd_units:
       - ollama-tailnet-fwd.socket
       - ollama-tailnet-fwd.service
+    litellm_migration_approved: false
 
   tasks:
+    - name: Require explicit approval and traceability for a gated apply
+      ansible.builtin.assert:
+        that:
+          - litellm_migration_approved | bool
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply per ssot.ansible-change-procedure.yml
+          var_contract.gated_apply: re-run with
+          -e litellm_migration_approved=true -e card_id=<card>
+          (or card_ref). --check/--diff remains the read-only preview;
+          -e litellm_migration_drift_ack=true waives the idc02 live-only
+          drift guard only, not this authorization gate.
+      when: not ansible_check_mode
+      tags: [always]
+
     - name: Deploy ollama-tailnet-fwd units (backup before overwrite)
       ansible.builtin.copy:
         src: "{{ dell_files_src_dir }}/{{ item }}"
