@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
-column: review
-updated: 2026-12-28 06:33
+column: backlog
+updated: 2026-12-28 15:36
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -521,6 +521,9 @@ comms:
 
     card fix-data-size-and-connection-errors-caus-6c9d3c (review, OPS-3105) — judge, then stamp spec_verified via
     /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-28 15:36
+  from: tony
+  text: queued for processing
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -545,20 +548,17 @@ spec: 'Fix the tool failures within the ada-voice repository where tool calls an
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798410679
+  status: queued
+  queued_at: 1798446984
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 1
+  attempts: 0
   sweep:
     stale_running: 2026-12-26 03:52
   result: 'exit=0 252cd1, org.opencontainers.image.created=2026-08-25T14:04:43.052Z) | devin-task-25691228-053215-fix-the-tool-failures-within-t.service:
     Consumed 3min 795ms CPU time over 7min 56.815s wall clock time, 1.8G memory peak, 1.1G memory swap peak.'
-  runner: tony-dell
-  task_id: 25691228-053215-fix-the-tool-failures-within-t
-  verified: true
 claim:
   since: 2026-12-28 05:31
 auto_close:
@@ -566,4 +566,3 @@ auto_close:
   at: 2026-12-26 03:52
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261226-033535-fix-the-tool-failures-within-t.md
 review_kind: verify
-awaiting_action: true
