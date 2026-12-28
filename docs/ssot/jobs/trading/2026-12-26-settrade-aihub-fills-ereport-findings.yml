@@ -140,6 +140,71 @@ wiring_2026-12-26_pm:
     client login; only client-account-info is readable. Corporate
     actions need SET's external e-reporting portal (separate auth).
 
+verify_2026-12-28_specgap:
+  dispatch: 20261228-200957-remainder-of-settrade-fills-bl (attempt 2; attempt 1 died on a 5s infra crash, no code issue)
+  trigger: >
+    spec-gap card ...-spec-gap item "verify by reading back non-empty
+    deal data for a known trade date" — Saturday's run had no fills
+    (all orders cancelled, SET closed). Monday evening re-probe.
+  order_window_2026-12-28: >
+    /orders now holds ONLY today's 3 orders on 2039790 (BANPU buy
+    11753 status XA 'Cancel(R)' — reject_reason "can't over credit
+    (exceeds Account Credit)"; sells 11759/11779 status X), all
+    matched=0; Friday's 12-25 orders aged out. 2039791 still empty.
+    Store equityOrderStatusList mirrors the same 3.
+  NONEMPTY_DEALS_READBACK: >
+    VERIFIED — /orders/{orderNoFis}/deals returns real executions.
+    Coarse grid probe (step 250 over 11000-26000) hit 27 order ids
+    with non-empty deal lists, e.g. 25250->36 deals, 24066->5,
+    24065->1. Deal schema OBSERVED (all rows dated 2026-12-28, the
+    known trade date): {dealDateTime:"YYYY-MM-DDTHH:MM:SS",
+    dealId:"<seq>", tradeId:"N/A", volume:<int>,
+    price:{value:<number>,decimalPlaces:5}} — NO symbol/side/
+    account/fee fields; dealIds run sequentially through the session
+    (164@08:34 .. 13137@16:04) with market-wide volumes (up to
+    178,100 units) — these are OTHER orders' executions, not the
+    account's.
+  account_scoping_caveat: >
+    /orders/{id}/deals validates the {acct} segment (bogus acct ->
+    403 'UserAccount not found') but does NOT scope the order lookup:
+    the same deal payload returns under 2039790 AND 2039791, and
+    orders/history?extOrderNo=<id>&tradeDate=2026-12-28 -> 404
+    FISGW-01 for EVERY deal-bearing id probed (11000..25250) while
+    our own ids (11753/11759/11779) resolve fine. So the deals
+    endpoint resolves orderNoFis in a broker/market-wide sequence
+    and returns that order's executions regardless of which of our
+    accounts is in the path — a cross-customer data exposure quirk
+    (or at least not account-filtered). orderNoFis is therefore NOT
+    per-account; it looks like a shared daily sequence (today's
+    retail ids ~11xxx, deal-bearing ids span 11xxx-26xxx).
+    Pipeline impact: NONE for fills capture — we only query ids from
+    our own /orders rows (matched>0), so foreign deals cannot leak
+    into fills.jsonl. Do NOT feed arbitrary ids expecting own fills.
+  orders_history_window: >
+    orders/history resolves only ~the current trade date: Friday's
+    extOrderNo=24065&tradeDate=2026-12-25 worked Saturday but 404s
+    today for EVERY tradeDate tried (12-01..12-28, late Nov) —
+    per-order history is NOT a backfill path; /orders (~1-2d) +
+    daily 30-min cadence remains the only fill window.
+  normalization_verified: >
+    _norm_fill run offline against the REAL deal payloads produces
+    correct fills.jsonl rows: quantity<-volume, unit_price<-
+    price.value (money obj unwrapped), deal_time<-dealDateTime,
+    direction/drcr<-parent order.side, trade_date<-order.tradeDate,
+    amount_thb=qty*px, dedup_key stable. fee_* -> None (absent from
+    deal payload — fees presumably live on the order/settlement
+    docs); settrade_email_sync consumer only needs
+    trade_date/security/quantity/unit_price/direction so the merge
+    is unaffected. deal_id now also emitted on the row.
+  residual: >
+    Tony's own fill still unobserved end-to-end (all his orders
+    cancelled; buy rejected 'can't over credit'). First matched>0
+    order auto-captures via the 30-min job; pending_orders watches
+    matched orders awaiting /deals propagation. Residual risk: if
+    orderNoFis were ever non-unique across accounts, foreign deals
+    could attach to our order id — deal_raw preserves truth and
+    dealId is now on the row for audit.
+
 spec_coverage:
   - item: "Investigate equityTradeReport blotter → daily fills for the sync pipeline."
     status: done
