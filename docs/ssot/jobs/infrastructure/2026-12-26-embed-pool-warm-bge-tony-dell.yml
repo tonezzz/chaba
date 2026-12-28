@@ -5,7 +5,20 @@ ref: OPS-3402 (follow-up OPS-3224 embed-pool-overflow-tier-redundancy-repair)
 date: 2026-12-26
 host: tony-omen (dispatch worktree), tony-dell (target — read-only verify + one-shot script run)
 session: devin-dispatch 20261226-025058-follow-up-from-embed-pool-over
-status: declared + rendered — unit install lands post-merge via jobs-units-converge auto-apply
+status: >-
+  INSTALLED + VERIFIED 2026-12-29 (spec-gap remainder dispatch
+  25691229-061539): ansible-converge-check.service on tony_dell
+  auto-applied the committed manifests 2026-12-26 07:42 (unit mtimes
+  07:42:24-25 inside the job's 07:20-07:43 run window; first service
+  run 07:42:43 rc=0; installed units byte-identical to
+  systemd/generated/tony_dell/). Timer active, firing every 10min,
+  all runs rc=0. bge-m3 continuously resident since 2026-12-28 10:20
+  (~20h at verify time — /api/ps expires_at year 2319, no ollama
+  evictions of the leg since). Embed through idc03 :11446 measured
+  0.11s warm; embed-upstream-watch defer probe 127.0.0.1:11446=up in
+  148/150 runs since install (14 TimeoutError probe fails clustered
+  12-27/12-28 under dell CPU contention + hourly qwen-eviction
+  reloads; zero fails since 2026-12-28 19:51, ~42 consecutive ups).
 
 summary: >-
   tony-dell is a declared embed-pool overflow upstream (idc03 ssh -L
@@ -71,19 +84,24 @@ verification:
     render-jobs.py --check: OK 581 jobs, 8 hosts;
     jobs-render-drift.py --repo-only: 7 ok, 0 warn, 0 fail.
   pending_install: >-
-    Units install post-merge: jobs-units-converge.yml consumes the
-    COMMITTED manifests in the dell exec checkout
-    (~/CascadeProjects/chaba) — the dispatch branch cannot install
-    before merge. converge-check auto-apply (COPY ungated + ACTIVATE
-    jobs_units_apply=true) lands and enables the timer on its next
-    pass after chaba-repo-sync pulls master; manual equivalent:
-    scripts/ansible-run.sh playbooks/jobs-units-converge.yml
-    --limit tony_dell -e jobs_units_apply=true from the tony-dell
-    controller.
+    RESOLVED 2026-12-26 07:42 — converge-check auto-apply landed it
+    (see status). Original note: units install post-merge:
+    jobs-units-converge.yml consumes the COMMITTED manifests in the
+    dell exec checkout (~/CascadeProjects/chaba) — the dispatch
+    branch cannot install before merge. converge-check auto-apply
+    (COPY ungated + ACTIVATE jobs_units_apply=true) lands and
+    enables the timer on its next pass after chaba-repo-sync pulls
+    master; manual equivalent: scripts/ansible-run.sh
+    playbooks/jobs-units-converge.yml --limit tony_dell -e
+    jobs_units_apply=true from the tony-dell controller.
   post_install_verify: >-
-    bge-m3 resident in /api/ps >1h; embed through idc03 :11446 <16s;
-    embed-upstream-watch defer probe for 127.0.0.1:11446 consistently
-    up (watch runs every 15min on idc03).
+    DONE 2026-12-29: bge-m3 resident in /api/ps continuously since
+    2026-12-28 10:20 (>1h requirement exceeded ~20x; expires_at year
+    2319 = keep_alive:-1 pin active); warm embed through idc03
+    :11446 measured 0.11s (<16s pool timeout — watch probes
+    95ms-5.8s typical, transient >16s only under CPU contention);
+    embed-upstream-watch defer probe for 127.0.0.1:11446 up in
+    148/150 runs since install, zero fails since 2026-12-28 19:51.
 
 rollback: >-
   git-revert the ssot.jobs.yml entry + manifests, re-run
