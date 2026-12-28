@@ -1,0 +1,47 @@
+id: opencode-lane-idle-while-queue-eligible-alert
+title: Alert when staged lane is idle while eligible cards wait
+column: backlog
+updated: 2026-12-28 19:06
+priority: medium
+tags:
+- opencode-lane
+- observability
+- monitoring
+ref: AUD-3565
+comms:
+- at: 2026-12-28 19:06
+  from: devin
+  text: 'Weakpoint from 2026-12-28: metrics.jsonl went silent Dec 25-28 because the Devin quota wall starved the
+    queue — the lane had capacity (4 hosts x S3) and eligible work existed but nothing routed to it, and no signal
+    surfaced for ~3 days.
+
+
+    Spec: a periodic check (lane_gate doctor extension or a small job-health style probe) that fires when ALL of:
+    (a) >=1 queued card classifies free_lane with a staged-lane-eligible profile/task_class, (b) zero opencode lane
+    jobs (metrics.jsonl records or heartbeat'
+- at: 2026-12-28 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares queue, wait)'
+- at: 2026-12-28 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares wait)'
+- at: 2026-12-28 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-macbook-devin-vacuum-idle'' (backlog/done shares
+    idle)'
+- at: 2026-12-28 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-wait'' (review/done shares wait)'
+- at: 2026-12-28 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-wait-spec-gap'' (backlog/queued shares wait)'
+- at: 2026-12-28 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares queue, staged)'
+- at: 2026-12-28 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares monitoring, while)'
+- at: 2026-12-28 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares monitoring, while)'
