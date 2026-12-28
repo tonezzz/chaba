@@ -1,7 +1,7 @@
 id: opencode-lane-profile-model-routing
 title: 'opencode lane: per-profile default model + missing_artifact auto-retry'
-column: doing
-updated: 2026-12-28 17:45
+column: review
+updated: 2026-12-28 17:54
 brief: 'Production gap found by OPS-3540/3548 proof runs: free_lane''s single lane-table model (litellm/agent-local
   = kk-mac qwen3:8b) is too weak for doc-draft''s message-mode artifact contract (missing_artifact x2 on mn01),
   while gemini-3.5-flash-lite verifier-passes but pokes denied tools. Today the only fix is every card pinning action.model
@@ -33,12 +33,16 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798452212
   executor: devin
   runner: idc02
   attempts: 1
   task_id: 20261228-173335-two-changes-a-per-profile-mode
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261228-173335-two-changes-a-per-profile-mode/transcript.json
+    | devin-task-20261228-173335-two-changes-a-per-profile-mode.service: Consumed 1min 29.763s CPU time, 388.2M
+    memory peak, 0B memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -166,9 +170,36 @@ comms:
     doc-draft free_lane -> litellm/gemini-3.5-flash-lite (verified live via _lane_envelope_plan), ops-readonly unchanged.
     B) on_fail=retry_stronger retries once on missing_artifact/unverified_exit with next-cheapest stronger same-provider
     allowed model (escalation_retry_models, PRICE
+- at: 2026-12-28 17:54
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261228-173335-two-changes-a-per-profile-mode/transcript.json
+    | devin-task-2'
+- at: 2026-12-28 17:54
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-28 17:54
+  from: chaba
+  text: pushed dispatch/20261228-173335-two-changes-a-per-profile-mode to origin
+- at: 2026-12-28 17:54
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-28 17:54
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-28 17:54
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-28 17:54
+  from: chaba
+  text: auto-merged 28304ae0 (dispatch/20261228-173335-two-changes-a-per-profile-mode) → origin/master
+- at: 2026-12-28 17:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261228-173335-two-changes-a-per-profile-mode,
+    branch dispatch/20261228-173335-two-changes-a-per-profile-mode'
 ref: OPS-3550
 spec_verified: '2026-12-28'
 ansible: 'na: code change in dispatch_repos/runner-agent lane model resolution; no host config'
 claim:
   since: 2026-12-28 17:32
-  session: 20261228-173335-two-changes-a-per-profile-mode
+review_kind: verify
