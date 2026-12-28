@@ -1,7 +1,7 @@
 id: ada-guest-lane-phone-reachability
 title: ada-guest lane unreachable from chaba-phone — path mount never applied + no fallback URL
 column: backlog
-updated: 2026-12-28 06:32
+updated: 2026-12-28 08:46
 brief: 'Found during chaba-phone-persona verify-r3 (2026-12-24): ada-guest backend live on idc03:8011 but the /apps/ha/ada-guest
   tailnet path mount is missing (404) and Personas.kt GUEST wsUrls is tailnet-only — Guest persona cannot connect
   even with ADA_API_KEY_GUEST baked.'
@@ -40,7 +40,7 @@ spec: 'CONTEXT: ada-guest.service provisioned 2026-12-24 (card ada-guest-lane-pr
 
   DONE-WHEN: HTTPS /apps/ha/ada-guest/api/health 200 via tailnet; a phone build with the guest key reaches WS ready
   on the guest lane; Guest tile no longer shows soon.'
-ref: OPS-3182
+ref: OPS-3511
 comms:
 - at: 2026-12-24 23:35
   from: tony
@@ -104,3 +104,15 @@ comms:
   text: 'spec-refs-verify 2026-12-28: 4 refs, 4 ok, 0 stale, 0 missing
 
     card ada-guest-lane-phone-reachability (backlog, OPS-3182) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-28 08:46
+  from: devin
+  text: 'card stamped: ref OPS-3182 -> OPS-3511 by devin: CI ref_unique fix: OPS-3182 double-minted by concurrent
+    /card creates 2026-12-24 23:46 — this card yields to persona-gated card'
+- at: 2026-12-28 08:46
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 08:46
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'

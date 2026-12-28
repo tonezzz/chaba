@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-runner-agent-converge
 title: Timer runner-agent-converge on tony-dell failing
 column: backlog
-updated: 2026-12-28 06:33
+updated: 2026-12-28 08:46
 priority: high
 tags:
 - timer-alert
@@ -9,7 +9,7 @@ tags:
 - by:timer-sentinel
 note: 'Last run (12-18 03:32) of `runner-agent-converge.service` on `tony-dell` result=exit-code — investigate journal:
   `journalctl --user -u runner-agent-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
-ref: OPS-0006
+ref: OPS-3512
 comms:
 - at: 2026-12-18 08:40
   from: devin
@@ -53,6 +53,14 @@ comms:
 
     card timer-alert-tony-dell-runner-agent-converge (backlog, OPS-0006) — judge, then stamp spec_verified via /card-set
     {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-28 08:46
+  from: devin
+  text: 'card stamped: ref OPS-0006 -> OPS-3512 by devin: CI ref_unique fix: OPS-0006 shared with terminal card
+    timer-alert-mn01-log-shipper — live card needs unique ref'
+- at: 2026-12-28 08:46
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 action:
   status: done
 spec: Investigate the failure of `runner-agent-converge.service` on `tony-dell` which resulted in an exit-code on
