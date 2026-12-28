@@ -10,6 +10,7 @@ card: docs/ssot/kanban/cards/nest-collective-bench.yml
 related:
   - docs/ssot/infrastructure/ssot.ada-participation.yml   # T3 gate consumer
   - docs/ssot/infrastructure/ssot.nest-brains.yml         # corpus brains
+  - docs/kb/nestcode-research-corpus.md                    # nestcode idea inventory (OPS-3521)
   - ../ada-voice/tests/bench/topologies.yml                  # structure registry
   - ../ada-voice/tests/bench/orch-bench.py                   # structure scorer
 
@@ -138,6 +139,48 @@ domains:
       Every from:ada [opinion] comms line is a candidate case; the label
       lands when the card closes (acted-on vs ignored is decidable from
       comms/session outcome).
+
+  nestcode:
+    # NEW 2026-12-28 (card nestcode-research-corpus, OPS-3521): idea
+    # inventory distilled from the 2026-12-27 Gemini research exports —
+    # see docs/kb/nestcode-research-corpus.md for per-idea claim /
+    # credibility / eval-hook detail. Consumed by card
+    # nestcode-pseudocode-rust-eval (OPS-3522): stage-1 small model emits
+    # pseudocode + unit tests, stage-2 converts to target language;
+    # metric = compile-fix iterations vs direct spec->code.
+    corpus: >-
+      Kanban dispatch cards as spec->code pairs: card spec/brief ->
+      dispatch worktree diff -> merged outcome (docs/ssot/kanban/cards/
+      + git history; ~300+ candidates). Rust-flavored subset from the
+      rust/board-scan ports. Split golden (frozen regression) / hard
+      (spec-gap remainders) / adversarial (borrow-checker-failure cases).
+    status: spec           # corpus extraction can start in parallel;
+                           # no scorer yet — scorer+ corpus land together
+                           # (failure_rule below)
+    scorer: >-
+      planned: scripts/bench/nestcode/ (score.py pattern per
+      card-judgment) — first-pass compile rate (cargo check / pytest),
+      compile-fix iterations to green, generated-test pass rate,
+      wall-time + token cost per accepted artifact (OPS-3522 metrics).
+    eval_home: >-
+      evals/nestcode/ for arm packets (manifest/results/report/verdict
+      per docs/kb/ncm-jev-nest-exploration-procedure.md packet
+      contract); ncm-code-blocks/*-packet/ is the existing precedent.
+    ideas:
+      pseudocode-tools:        {status: reference,   evidence: 'S1 survey — Pseudo2Code/pseudoc/PseuToPy/OCR-Pseudocode-to-Python/Lex-Yacc', next: 'optional stage-2 baseline arm via pseudoc->LiteLLM'}
+      ncm-coarse-to-fine:      {status: "eval'd",     evidence: 'ncm-code-blocks OPS-1325 — NCM proper retired (tokenizer collapse, packet-util-ext); composition lane watch +0.33..+0.53', next: 'reframe as stage-1 pseudocode artifact; NCM reopens only with working multiscale tokenizer'}
+      slm-prompt-strategies:   {status: candidate,   evidence: 'S5 §5 — role/few-shot/CoT/constraint blocks', next: 'prompt-arm ablation in nestcode suite'}
+      rust-models-compiler-loop: {status: candidate,   evidence: 'S3 — Qwen3-Coder 8B/30B local + frontier picks; cargo check/clippy loop', next: 'OPS-3522 arms x {8B, BitNet-2B, frontier}'}
+      bitnet-b1.58-cpu:        {status: candidate,   evidence: 'S6 — ternary 1.58-bit, 2B~1.3GB, bitnet.cpp; BitRL frozen-backbone claim unverified', next: 'bitnet.cpp unit via ansible, then evals/nestcode arm'}
+      laya-395m-decision:      {status: candidate,   evidence: 'S7+S4 — ModernBERT-large ~395M, Choice/Score/Noul, <1GB/33ms, Apache-2.0 (verify)', next: 'card-judgment scorer entity or nestcode stage-0 router'}
+      jev-vs-open-weight:      {status: "eval'd",     evidence: 'S4 — jevos/v1/systemone live (idc03:8017) + jev-student + card-judgment T3 pass; Mammoth-1/Elephant-1 claims unverified', next: 'open-weight decision models as card-judgment scorer entities; hosted arms need spend gate'}
+      cicd-test-strategy:      {status: reference,   evidence: 'S5 §1-4 — Semgrep/SonarQube/GHA; maps to existing tier+packet gates', next: 'nothing to adopt; optional Semgrep in dispatch close-out (separate card if wanted)'}
+    verification_debt: >-
+      Gemini-summary claims need primary-source checks before arms are
+      built: existence/license/params of Mammoth-1, Elephant-1, Jev 1.14,
+      Laya, BitRL, Kev, Joey-1, Nimble, Perplexity Decider; BitNet 2B
+      checkpoint + bitnet.cpp build on mn01/idc03. List lives at the
+      bottom of docs/kb/nestcode-research-corpus.md.
 
 # future domains named in nest-collective-bench, parked until a corpus
 # exists: kanban-triage, memory-bank routing, tool-selection, learned
