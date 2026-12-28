@@ -52,6 +52,7 @@ HORIZONS = {
 # on a directional hit.
 DIRECTION_OF = {
     "ACCUMULATE": "up", "BUY": "up", "buy": "up",
+    "GOLD-DIPBUY": "up",   # OPS-3330 conditioned dip-buy (gold_dip_signal)
     "DISTRIBUTE": "down", "SELL": "down", "SELL_GOLD": "down",
     "sell": "down",
     "HOLD": "flat", "CONVERT": "flat", "CONVERT->FLAT": "flat",
