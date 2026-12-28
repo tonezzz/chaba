@@ -952,6 +952,48 @@ def _tail_col(path: Path, col: str, n: int) -> list[float]:
         return []
 
 
+RADAR_BID_OFFSETS = (0.015, 0.02, 0.03)  # low/mid/high vol terciles
+
+
+def _daily_vol(path: Path) -> float | None:
+    """Stdev of daily close-to-close returns over the last ~60 bars —
+    relative vol only (tercile-ranked across candidates), so no
+    annualization needed. None when <20 returns."""
+    c = _tail_col(path, "close", 61)
+    if len(c) < 21:
+        return None
+    rets = [c[i] / c[i - 1] - 1 for i in range(1, len(c))
+            if c[i - 1] > 0]
+    if len(rets) < 20:
+        return None
+    m = sum(rets) / len(rets)
+    return (sum((r - m) ** 2 for r in rets) / (len(rets) - 1)) ** 0.5
+
+
+def _assign_bid_offsets(cands: list[dict]) -> None:
+    """OPS-3340: scale the near-bid offset by realized-vol tercile —
+    -1.5% low-vol / -2% mid / -3% high-vol. Study
+    (docs/reports/limit-order-study-2026-12-25.md): fixed -3% bids fill
+    only 14-22%/5d on low-vol names vs 55-65% on high-vol; ±1.5-2% is
+    the expectation sweet spot. Sets bid_near/bid_deep in place;
+    unknown vol falls to the middle offset."""
+    vols = sorted(c["vol"] for c in cands if c.get("vol") is not None)
+    t1 = vols[len(vols) // 3] if vols else None
+    t2 = vols[2 * len(vols) // 3] if vols else None
+    for c in cands:
+        v = c.get("vol")
+        k = (RADAR_BID_OFFSETS[0] if v is not None and t1 is not None
+             and v <= t1 else
+             RADAR_BID_OFFSETS[2] if v is not None and t2 is not None
+             and v > t2 else RADAR_BID_OFFSETS[1])
+        px = c["px"]
+        c["bid_off"] = k
+        c["bid_near"] = round(px * (1 - k), 2)
+        deep = max(px * (1 - k - 0.01), c.get("low20") or 0) or None
+        c["bid_deep"] = (round(min(c["bid_near"], deep), 2)
+                         if deep else c["bid_near"])
+
+
 def _vi_tag(n: dict) -> str:
     """Compact vi-score suffix for radar names: ' s72' or ' s61g'
     (g = passed the score+MOS gate)."""
@@ -975,10 +1017,9 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
     (set_pit_sectors.csv) is in that tercile; BUY_ZONE names rank
     first, then pos52 desc (closest to 52w high = strongest); each
     pick carries its zone so non-buy-zone fallbacks stay honest.
-    Bids:
-    near = px*0.97 (ladder -3% rung), deep = max(px*0.94, 20d low)
-    capped at the near bid — the ladder+support confluence Tony picked
-    2026-12-25. Returns None on any missing input; the brief degrades
+    Bids (OPS-3340 vol-adjusted): near = px*(1-k) where k is the
+    name's realized-vol tercile offset (1.5%/2%/3% low/mid/high),
+    deep = max(px*(1-k-1%), 20d low) capped at near. Returns None on any missing input; the brief degrades
     silently rather than breaking on radar data."""
     try:
         scan = _radar_scan_groups()
@@ -1010,17 +1051,14 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
             if sec not in groups:
                 continue
             px = float(s["px"])
-            lows = _tail_col(data_dir / "set50_stocks" / f"{t}.csv",
-                             "low", RADAR_SUPPORT_DAYS)
+            px_path = data_dir / "set50_stocks" / f"{t}.csv"
+            lows = _tail_col(px_path, "low", RADAR_SUPPORT_DAYS)
             low20 = min(lows) if lows else None
-            bid_near = round(px * 0.97, 2)
-            deep = max(px * 0.94, low20) if low20 else px * 0.94
             cands.append({
                 "t": t, "sector": sec, "px": px, "zone": s.get("zone"),
                 "src": "screen",
                 "pos52": s.get("pos52"), "dist_sma": s.get("dist_sma"),
-                "bid_near": bid_near,
-                "bid_deep": round(min(bid_near, deep), 2),
+                "low20": low20, "vol": _daily_vol(px_path),
                 "vi": vi_map.get(t)})
         # v2 (OPS-3314): VI-book names outside the screen universe get
         # quotes/zone from the set_pit_stocks panel — coverage for
@@ -1036,16 +1074,15 @@ def sector_potential_block(data_dir: Path, ledger: dict | None,
             if not st:
                 continue
             px = st["px"]
-            bid_near = round(px * 0.97, 2)
-            deep = max(px * 0.94, st["low20"]) if st["low20"] \
-                else px * 0.94
+            px_path = data_dir / "set_pit_stocks" / f"{t}.csv"
             cands.append({
                 "t": t, "sector": sec, "px": px, "zone": st["zone"],
                 "src": blog, "pos52": st["pos52"],
-                "dist_sma": st["dist_sma"], "bid_near": bid_near,
-                "bid_deep": round(min(bid_near, deep), 2),
+                "dist_sma": st["dist_sma"], "low20": st["low20"],
+                "vol": _daily_vol(px_path),
                 "vi": vi_map.get(t)})
             n_book += 1
+        _assign_bid_offsets(cands)
         by_sec: dict[str, list] = {}
         for c in cands:
             by_sec.setdefault(c["sector"], []).append(c)
