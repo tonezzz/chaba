@@ -841,7 +841,12 @@ def aggregate(recs: list) -> dict:
 # --------------------------------------------------------------- review
 
 def qualification_ledger(st: dict) -> list:
-    boundary = st["qualification"]
+    # Hosts fast-tracked into a stage never ran requalification, so their
+    # stage.json has no "qualification" boundary — treat the whole
+    # metrics.jsonl as the active ledger (boundary at byte 0).
+    boundary = st.get("qualification") or {
+        "ledger_bytes": 0,
+        "ledger_sha256": hashlib.sha256(b"").hexdigest()}
     raw = ledger_file().read_bytes() if ledger_file().exists() else b""
     size = boundary["ledger_bytes"]
     if type(size) is not int or size < 0 or len(raw) < size:
