@@ -1,0 +1,82 @@
+id: nestcode-corpus-extractor
+title: 'NestCode: extract spec->diff corpus from dispatch merges'
+column: backlog
+updated: 2026-12-28 16:44
+brief: 'Build the spec->code pair extractor that feeds the NestCode pseudocode eval (OPS-3522): pair kanban card
+  spec/brief with the merged dispatch diff, emit a versioned corpus file.'
+priority: high
+tags:
+- nestcode
+- corpus
+spec: 'Goal: corpus of {card_id, ref, spec_text, brief, merged_diff, files_touched, outcome} pairs from dispatch/*
+  branch merges — the training/eval data for the two-stage pseudocode->code experiment (OPS-3522).
+
+
+  Source material (all in-repo):
+
+  - Dispatch merges: git log for ''dispatch checkpoint'' / merge commits of dispatch/* branches; branches dispatch/<ts>-<slug>
+  in origin.
+
+  - Card side: docs/ssot/kanban/cards/*.yml — id, spec, brief, action.task_id links card<->dispatch task.
+
+  - action.task_id / dispatch-outcome-*.md files in worktree roots record task<->branch mapping.
+
+
+  Extraction rules:
+
+  - Only merged dispatches with a real diff (skip empty/checkpoint-only).
+
+  - Cap diff size (~<=200KB) and record truncation flag; prefer cards with spec: non-empty.
+
+  - Record outcome signal: card final column (done vs failed/abandoned) + action.result — needed for golden/hard/adversarial
+  split later.
+
+  - Emit JSONL: experiments/nestcode/corpus/pairs-YYYYMMDD.jsonl + a summary count report. Gitignored? NO — corpus
+  is data, commit it or keep under evals/ per repo convention (check evals/*/out handling).
+
+
+  Split hints for later: golden = done+verified cards; hard = spec-gap/remainder chains; adversarial = known compile-fix-heavy
+  ports (rust/board-scan lineage).
+
+
+  Done when: extractor script committed (scripts/ or evals/nestcode/), corpus file generated, count + size reported
+  in card comms. Feeds OPS-3522 directly — that card stays backlog until this lands.
+
+
+  Executor fit: devin lane — git archaeology + judgment calls on pairing; not a free-lane chore.'
+ref: OPS-3547
+comms:
+- at: 2026-12-28 16:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 16:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-pseudocode-rust-eval'' (backlog/idle shares code, compile,
+    experiment, nestcode, pseudocode, rust)'
+- at: 2026-12-28 16:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares build, corpu, goal,
+    golden, real, split)'
+- at: 2026-12-28 16:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares experiment,
+    gitignored, jsonl, merged, worktree)'
+- at: 2026-12-28 16:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-research-corpus'' (review/done shares code, corpu, nestcode,
+    pseudocode)'
+- at: 2026-12-28 16:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares count, feed, jsonl, merged, record, side)'
+- at: 2026-12-28 16:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares diff, stay, task)'
+- at: 2026-12-28 16:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''incremental-mirror-pattern-for-growing-jobs'' (backlog/idle shares
+    link, slug)'
+- at: 2026-12-28 16:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-publish-main-guard'' (backlog/idle shares branch, build,
+    non, origin, until, worktree)'
