@@ -1,7 +1,7 @@
 id: set-dist-climax-scanner
 title: SET distribution-climax scanner — daily anomaly rule for manipulated microcaps
 column: backlog
-updated: 2026-12-28 06:33
+updated: 2026-12-28 18:49
 tags:
 - trading
 - set
@@ -92,4 +92,17 @@ comms:
   text: 'spec-refs-verify 2026-12-28: 1 refs, 1 ok, 0 stale, 0 missing
 
     card set-dist-climax-scanner (backlog, DEV-3208) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-28 18:49
+  from: devin
+  text: 'Spec refinement from backtest round 2 (see KNB-3124 addendum):
+
+
+    - Add tier condition: flag UPGRADE when sh_percent_scriptless >= 95 (from manip_catalog_enriched.csv) — 2023+
+    med60 -17.0% vs -13.1% base, med120 -27.9%.
+
+    - Extend avoid/cooldown window guidance from ~60d to ~120 trading days: median fwd return still -21% at 120d
+    in 2022/2023+ regimes (never normalizes in-sample).
+
+    - LATE definition confirmed = close/min(close,120d) - 1 > 100% AND >=2 prior climaxes/60d. 2023+: n=160 med60
+    -22.3% med1'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
