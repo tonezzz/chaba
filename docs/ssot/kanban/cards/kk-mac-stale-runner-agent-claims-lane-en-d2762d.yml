@@ -1,7 +1,7 @@
 id: kk-mac-stale-runner-agent-claims-lane-en-d2762d
 title: kk-mac stale runner-agent claims lane_envelope cards then crashes — burns attempts
 column: doing
-updated: 2026-12-29 05:27
+updated: 2026-12-29 05:37
 spec: 'Found during OPS-3530 Phase-1 pool proof (2026-12-28). kk-mac''s runner-agent is a Dec-12 build (~/.local/bin/runner-agent,
   launchd-managed) that predates lane-envelope action handling. It claims executor=opencode staged cards, then fails
   at start with ''opencode executor: list indices must be integers or slices, not str'' — three claims on opencode-doc-draft-pool-proof-20261228
@@ -379,6 +379,13 @@ comms:
   from: devin
   text: 'dispatch picked up — investigating options: reachability of kk-mac, deploy path availability, and what
     change is possible from this worktree'
+- at: 2026-12-29 05:37
+  from: devin
+  text: 'DONE (dispatch 25691229-052729, commit 7d00fb979a0 on dispatch/25691229-052729-found-during-ops-3530-phase-1-).
+    kk-mac is unreachable (ssh_enabled:false, tailscale offline, KK sudo gate) so options 1+2 were impossible unattended
+    — implemented the done-condition board-side instead: new SSOT key execution.concurrency.runner_claim_deny declares
+    kk-mac denied; board-api do_claim refuses it at the atomic claim door (silent 400, no comms spam) and runner-agent._claimable
+    mirrors it as a /ready verdict'
 ref: OPS-3546
 ansible: 'na: kk-mac launchd runner-agent refresh is manual — deploy-runner-agent.yml excludes macOS; no repeatable
   playbook'
