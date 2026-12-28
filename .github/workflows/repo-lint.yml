@@ -97,13 +97,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install test dependencies
-        run: python3 -m pip install --quiet pytest pyyaml
+        run: python3 -m pip install --quiet pytest pyyaml requests
       - name: Runner tooling + lane retirement contracts
         run: >-
           python3 -m pytest -q
           tests/board/test_runner_tooling_contract.py
           tests/board/test_kanban_commit_guard.py
-          tests/devin/test_unit_exit_status.py
+          tests/devin
           tests/devnest/test_sync_opencode_models.py
       # Stale-write guard (4af10b4c5c / 56aac6476c): a board sweep commit
       # must be pathspec-limited and must refuse staged code, deletions or
