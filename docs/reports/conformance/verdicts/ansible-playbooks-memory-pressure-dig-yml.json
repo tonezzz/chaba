@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/memory-pressure-dig.yml",
+  "purpose": "Read-only fleet memory-pressure diagnostic: free/swaps, PSI, top-RSS/Swap processes, failed units, earlyoom+kernel OOM journal lines, ollama ps; optional controller-side trend jsonl.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Fully read-only on targets: every task is a probe with changed_when:false; the only writes are delegate_to:localhost and only when -e mem_trend_file is explicitly passed (opt-in, controller-side).",
+    "Deterministic single-report output (mem_dig_report set_fact + debug) — matches the 'codify the manual dig' intent and avoids ad-hoc ssh archaeology.",
+    "Gathers the exact evidence class the procedure demands for memory faults: PSI avg300 some/full, earlyoom SIGTERM lines, kernel OOM kills — consumer-level proof inputs.",
+    "Deployed as the declared tony-dell job 'Memory trend snapshot' in ssot.jobs.yml (mem_trend_file wired to ~/.local/state/mem-trend/) — job/playbook symmetry holds.",
+    "failed_when:false on best-effort probes (journalctl, ollama ps absent on non-ollama hosts) keeps the playbook robust across the workstations:servers group."
+  ],
+  "drift_or_risk": [
+    "Trend file path is ~/.local/state/mem-trend/ rather than reports/ansible-benchmark/<playbook>/ — acceptable: it is a data feed for a scheduled job, not a run report; noted for completeness.",
+    "hosts: workstations:servers is broad by design (report-mode); read-only so the --limit policy pressure is low, but unscoped runs still probe offline/portable members where present — unreachable tolerated per audit rc=4 policy."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read all 153 lines; yaml.safe_load OK; cross-checked ssot.jobs.yml memory-trend job exec line (matches playbook + mem_trend_file usage)"
+}

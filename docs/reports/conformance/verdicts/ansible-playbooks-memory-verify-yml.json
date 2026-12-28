@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/memory-verify.yml",
+  "purpose": "Read-only verification of Chaba memory context on session_capture hosts: context.md freshness/hard-limit, agent section, clean memory-report.json, render timer active, recall ledger readable; collects recall benchmark artifacts to the controller.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only on all targets (gather_facts:false, become:false, all probes via one python3 round-trip); the only writes are delegate_to:localhost artifact copies — consistent with the read-only-audit role.",
+    "Freshness check is semantically correct: asserts on the render SERVICE's last-success epoch (ExecMainExitTimestamp) rather than context.md mtime, with an explicit comment explaining --if-stale means an unchanged context is deliberately not rewritten — avoids false drift.",
+    "Reads the hard limit from docs/ssot/chaba/ssot.chaba.memory.yml at playbook_dir (single source, no duplicated constant) with a sane default.",
+    "Runs inside the canonical ansible-audit-board.sh read-only lane per ssot.jobs.yml — the declared consumer; failures surface via timer-sentinel as designed.",
+    "Artifact collection is best-effort (failed_when:false, size-bounded file list) and lands under ~/.local/share/chaba/recall/verify-collect/<host>/ on the controller for the memory-recall-benchmark spec."
+  ],
+  "drift_or_risk": [
+    "Collected artifacts go to ~/.local/share/chaba/recall/verify-collect/ rather than reports/ansible-benchmark/<playbook>/<ts>/ — they are benchmark data inputs, not run reports; acceptable, noted.",
+    "memory_hard_limit reads only profiles.devin.limits.hard — other profiles' limits are not asserted (scope matches the devin-context consumer; fine)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read all 217 lines; yaml.safe_load OK; cross-checked ssot.jobs.yml ansible-audit-board playbook list (memory-verify included) and ssot.chaba.memory.yml render.profiles.devin.limits.hard key"
+}

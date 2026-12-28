@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/memory-prepare.yml",
+  "purpose": "Prepares Chaba memory context on session_capture hosts: enables+starts chaba-render-memory.timer and forces one fresh render-memory.py run, then asserts clean report.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Idempotent by design: render-memory.py is safe to re-run; the playbook documents 'prepare means fresh NOW' semantics clearly.",
+    "Fail-closed preflight: asserts chaba_repo_path defined, resolves ~ against remote HOME, stats scripts/chaba/render-memory.py before touching anything.",
+    "Post-run asserts verify the actual contract: context.md/report.yml/memory-report.json exist, report has zero errors and zero over_hard profiles.",
+    "Targets the session_capture inventory group (tony-dell, tony-omen, idc03) — matches ssot.chaba.memory.yml rollout hosts; become:false throughout."
+  ],
+  "drift_or_risk": [
+    "MUTATING playbook with no gated-apply contract: systemctl --user enable/start on chaba-render-memory.timer and a forced render-memory.py run (which writes ~/.local/share/chaba/* and emits ledger events) execute whenever not in check mode — there is no apply/approved var and no card_id/card_ref assert. ssot.ansible-change-procedure.yml var_contract.gated_apply + 'mutations require explicit approval' and the run-ledger mandate (mutating runs MUST go through scripts/ansible-run.sh) are unmet; a bare playbook run mutates three hosts silently.",
+    "No artifact/report output under reports/ansible-benchmark/<playbook>/<ts>/ despite being a fleet-touching playbook; results exist only as per-host asserts/debug.",
+    "Not registered in playbook_registry (curated, non-exhaustive — minor)."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "filed via board-api /card", "note": "add memory_prepare_apply + memory_prepare_card_id gate (or document an approved prepare-exception in ssot.ansible-change-procedure.yml) so scheduled/ad-hoc runs carry traceability"}
+  ],
+  "children": [],
+  "evidence": "read all 147 lines; yaml.safe_load OK; var_contract.gated_apply + workflow.approval/prep_plan_apply_verify.apply.required_vars cross-check; grep of ssot.jobs.yml shows no job invokes memory-prepare (ad-hoc only, widening the ungated-mutation exposure)"
+}

@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/immich-upgrade.yml",
+  "purpose": "Gated actuator for the con01 Immich quadlet stack upgrade: probe/check by default, apply does backup -> quadlet converge -> ordered restart -> post-verify.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only by default: every mutating task is gated on immich_upgrade_apply | bool (default false).",
+    "Gated-apply contract satisfied: pre_tasks assert requires immich_upgrade_card_id when apply=true (var_contract.gated_apply: approval var + card_id).",
+    "Backup step precedes mutation: timestamped dir under ~/.local/share/chaba-backups with quadlet+unit copies, container inventory, and pg_dumpall gzip; card_id recorded in backup dir.",
+    "Consumer proof in post-verify: API ping local+tailnet, /api/server/version vs optional immich_target_server_version assert, search-metadata contract check (slip-watch assets.items), pg_extension check, mount checks — matches verification_standard producer+consumer proof.",
+    "Codifies docs/kb/immich-upgrade-test.md; image tags come only from canonical stacks/con01 quadlets (ratchet — playbook never invents tags).",
+    "no_log on the post-verify task that sources immich.env; secrets never printed (matches 'no secret values in logs' gate).",
+    "con01 is a declared podman-capable host in ssot.host-software.yml; single-host play respects --limit target policy."
+  ],
+  "drift_or_risk": [
+    "Playbook is not listed in ssot.ansible-change-procedure.yml playbook_registry — registry is explicitly curated/non-exhaustive, so this is a discoverability nit, not drift.",
+    "Backup copies immich*.container glob from quadlet_dest — if a stale non-canonical quadlet exists on-host it is backed up too (harmless; converge overwrites from canonical src anyway)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read all 281 lines; yaml.safe_load OK; cross-checked vs ssot.ansible-change-procedure.yml var_contract/workflow/verification_standard, ssot.host-software.yml con01 capabilities, docs/ssot/jobs/infrastructure/2026-12-25-immich-v4-pg19-upgrade.yml trail"
+}

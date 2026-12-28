@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/kk-mac-gdrive-backup.yml",
+  "purpose": "Three-play playbook: retire legacy kk-external-backup on tony-macbook, deploy kk-mac Desktop->Google Drive rclone backup worker on kk-mac, and install a wake-aware daily trigger timer on tony-dell (card OPS-3328).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Every mutation gated: kk_external_retire_apply / kk_mac_backup_apply default false; sudoers+mountpoint removal additionally gated behind kk_external_retire_sudoers with interactive -K (destructive ops stay human-gated).",
+    "Per-play --limit asserts (inventory_hostname + ansible_limit checks) enforce the 'always --limit' target policy.",
+    "Read-only preflight block per play (stat/systemctl is-enabled/findmnt probes with failed_when:false) before any mutation — matches diagnose-before-mutate.",
+    "Host-role fit is correct: kk-mac is a member device that cannot run unattended services (ssot.host-roles.yml), so the schedule lives on tony-dell as a wake-aware SSH trigger; tony-macbook's sleep/off-net nature is handled by the daytime polling design.",
+    "Legacy retirement preserves gdrive:KK-External-Backup/current (no delete of backup data); rclone uses --update copy, never sync — no remote deletion path.",
+    "ssot.audit.hosts.yml already records kk-external-backup.{timer,service} retired 2026-12-24 'replaced by kk-mac-gdrive-backup on tony-dell -> kk-mac' — declaring-SSOT symmetry satisfied."
+  ],
+  "drift_or_risk": [
+    "Gated applies carry no card_id/card_ref var: var_contract.gated_apply and prep_plan_apply_verify.apply.required_vars expect traceability, and ansible-run.sh only posts the board-api comment when an apply/approved var is truthy AND card_id is present — runs of this playbook are untraceable on the card.",
+    "Timer enable path uses changed_when heuristics on is-enabled stdout; a unit that is enabled-but-inactive edge is handled, but the is-enabled check runs only under apply (fine, gated)."
+  ],
+  "verdict": "debt",
+  "followups": [
+    {"kind": "card", "ref": "filed via board-api /card", "note": "add kk_mac_backup_card_id / kk_external_retire_card_id vars + pre_tasks assert so gated applies satisfy var_contract traceability"}
+  ],
+  "children": [],
+  "evidence": "read all 363 lines; yaml.safe_load OK; cross-checked var_contract.gated_apply required_vars, ssot.host-roles.yml kk-mac/tony-macbook entries, ssot.audit.hosts.yml retirement notes"
+}
