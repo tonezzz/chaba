@@ -1,7 +1,7 @@
 id: gold-gc-f-volume-refresh-wire
 title: 'GC=F daily volume: wire into collect.py chain — oos-vol gate dead since ~2026-12-12'
 column: doing
-updated: 2026-12-28 15:25
+updated: 2026-12-28 15:29
 spec: 'Found during gold-jump-hazard-magnitude-tiers volume audit (2026-12-28, docs/reports/jh-volume-tiers-2026-12-28.md):
 
 
@@ -107,6 +107,13 @@ comms:
     (date,volume) + refresh data/gc_f_daily_ohlcv.csv (benchmark.py sig_vah_daily + research fallbacks read it);
     paper_trade prefers LAB vol csv, EV file becomes fallback. oos-vol ledger self-heals on next replay (full --from
     rewrite); forecast-ledger gap gets annotated. implementing now'
+- at: 2026-12-28 15:29
+  from: devin
+  text: 'DONE (option a, commit f2be0b04efe on dispatch branch): collect.py shared GC=F fetch now carries volume
+    — new data/gc_f_daily_vol.csv (date,volume) feeds paper_trade vol5 LAB-first (~/gold-eval cache = fallback),
+    and data/gc_f_daily_ohlcv.csv refreshes daily (benchmark.py sig_vah_daily + jh_*/eval_vah_daily fallbacks).
+    Legacy tz keys normalize on merge; vol kind exempt from the >15% price-jump guard. Verified live on mn01: vol
+    file bootstraps 2014+ in one deep fetch then windowed; paper_trade.lo'
 ref: OPS-2437
 claim:
   since: 2026-12-28 15:18
