@@ -162,15 +162,17 @@ scripts/gev/patch-gev-dist.sh --check ~/gods-eye-view-upstream-YYYY-MM-DD/dist
 
 The patcher is mandatory after every build. It handles:
 
-- `/api/` → `/apps/gev/api/`
+- `/api/` → `/apps/gev/api/`, except the shared input-bridge service, whose
+  canonical path remains `/api/input-bridge/`
 - `/models/` → `/apps/gev/models/`
 - iPad/iPhone MSAA guard
 - `honest-fail.js` injection/staging
-- voice playback patches through `stacks/web/scripts/gev-patch-dist.mjs`
+- voice playback verification through `stacks/web/scripts/gev-patch-dist.mjs`
 
-Anchor drift in the voice patcher means upstream changed the bundle shape.
-That is a real merge consequence: update the patcher deliberately and run its
-repo-side checks; do not bypass it.
+New fork-local voice source should implement Gemini binary playback directly;
+the dist patcher's legacy playback patches then verify as already applied. If
+an old bundle shape still needs them, anchor drift is a real merge consequence:
+update the patcher deliberately and run its repo-side checks; do not bypass it.
 
 ## 5. Non-spend verification before deploy
 

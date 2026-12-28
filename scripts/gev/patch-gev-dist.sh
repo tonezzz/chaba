@@ -11,7 +11,8 @@
 #   ./patch-gev-dist.sh --self-test        run the fixture self-test
 #
 # Patches applied to dist/assets/*.js:
-#   1. "/api/…"    → "/apps/gev/api/…"    (GEV API proxy is subpatched)
+#   1. "/api/…"    → "/apps/gev/api/…"    (GEV API proxy is subpatched;
+#      except the shared input-bridge service, which stays /api/input-bridge)
 #   2. "/models/…" → "/apps/gev/models/…" (glTF models under the app path)
 #   3. msaaSamples:4 → iPad/iPhone/iPod UA ternary ?1:4 — iPad WebGL
 #      crashes at msaa 4; DO NOT drop this patch (card gev-map).
@@ -50,6 +51,7 @@ patch_js() {
   # "/apps/gev/api/…" string cannot re-match, so re-runs are safe.
   sed -i -E \
     -e 's|(["'"'"'`])/api/|\1/apps/gev/api/|g' \
+    -e 's|(["'"'"'`])/apps/gev/api/input-bridge/|\1/api/input-bridge/|g' \
     -e 's|(["'"'"'`])/models/|\1/apps/gev/models/|g' \
     "$f"
   # 3. iPad/iPhone/iPod crash on msaa 4 — keep this patch. The ternary is
@@ -59,10 +61,16 @@ patch_js() {
     "$f"
 }
 
+unpatched_api() {
+  grep -oE '["'"'"'`]/api/[^"'"'"'` ]*' "$1" 2>/dev/null \
+    | grep -vE '^["'"'"'`]/api/input-bridge/' \
+    | grep -q .
+}
+
 # check_js <file> — exit-nonzero truth table for the same three patches.
 check_js() {
   local f="$1" bad=0
-  grep -qE '["'"'"'`]/api/' "$f" \
+  unpatched_api "$f" \
     && { echo "  UNPATCHED: $f still has \"/api/…\""; bad=1; }
   grep -qE '["'"'"'`]/models/' "$f" \
     && { echo "  UNPATCHED: $f still has \"/models/…\""; bad=1; }
@@ -116,6 +124,7 @@ self_test() {
   cat > "$tmp/assets/index-TEST.js" <<'EOF'
 const a = `/api/flights?x=1`, b = "/api/geocode", c = '/models/jet.glb';
 const d = "https://other.example/api/leave-me-alone";
+const inputBridge = "/api/input-bridge/frame";
 const viewer = new CesiumWidget(el, { msaaSamples:4 });
 EOF
   cat > "$tmp/index.html" <<'EOF'
@@ -131,6 +140,8 @@ EOF
   grep -q '/apps/gev/api/flights' "$f"   || die "self-test: /api/ not patched"
   grep -q '/apps/gev/api/geocode' "$f"   || die "self-test: /api/ dq not patched"
   grep -q '/apps/gev/models/jet.glb' "$f" || die "self-test: /models/ not patched"
+  grep -q '"/api/input-bridge/frame"' "$f" \
+    || die "self-test: shared input-bridge path was moved under /apps/gev"
   grep -q 'other.example/api/leave-me-alone' "$f" \
     || die "self-test: absolute URL was mangled"
   grep -q 'msaaSamples:/iPad|iPhone|iPod/.test(navigator.userAgent)?1:4' "$f" \
