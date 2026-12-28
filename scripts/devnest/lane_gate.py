@@ -232,6 +232,12 @@ STRONG_MODELS = [
     "litellm/gpt-5.2-codex", "openrouter/anthropic/claude-fable-5.1",
     "litellm/or-claude-fable-5.1",
     "litellm/or-gemini-3.1-pro-preview",
+    # OPS-3530 ph.4 (2026-12-28, Tony pick on s5-branch-code-model-pick):
+    # cheap strong-tier branch-code candidate — deployed on the gateway
+    # (stacks/idc02/litellm/config.yaml or-deepseek-v4-flash,
+    # ~$0.05-0.11/session) vs fable's ~$10/$50 per 1M. Inert until a
+    # lane reaches S5 — the weak_model check is the only consumer.
+    "litellm/or-deepseek-v4-flash",
 ]
 
 # rough $/1M-token {input, output} planning rates — used only to roll
@@ -244,6 +250,9 @@ PRICE_TABLE = {
     "litellm/or-claude-fable-5.1": (10.0, 50.0),
     "litellm/or-gemini-3.1-pro-preview": (2.0, 12.0),
     "litellm/or-claude-haiku-5.5": (0.10, 0.50),
+    # openrouter/deepseek/deepseek-v4-flash list price (config.yaml
+    # comment): $0.09/M in, $0.18/M out
+    "litellm/or-deepseek-v4-flash": (0.09, 0.18),
     "opencode/deepseek-v4.1-flash-free": (0.0, 0.0),
     "ollama/qwen2.5:7b-instruct": (0.0, 0.0),
 }

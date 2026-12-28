@@ -901,9 +901,11 @@ class StagedDispatchShellTest(unittest.TestCase):
 
 
 class StagedProfileAdmissionTest(unittest.TestCase):
-    """S3 admit-set: only the Tony-approved read-only profiles
-    (ops-readonly + ssot-research + storage-dryrun, 2026-11-12 option A).
-    Profiles that merely declare stages:[S3] stay rejected."""
+    """S3 admit-set: the read-only/report profiles cleared for
+    unattended staged dispatch (OPS-1255 set + OPS-3530 additions:
+    doc-draft, info-find, mddb-sequence, gs-capture-eval). Profiles
+    outside the set — disabled, supervised, shadow_replay, S4/S5 —
+    stay rejected."""
 
     def _try(self, profile_id, env_file, task_class):
         mod = _load("runner-agent.py")
@@ -959,14 +961,45 @@ class StagedProfileAdmissionTest(unittest.TestCase):
             mod.prepare_profile_dispatch(card, "actual-task", prof,
                                          env["model"], ocp)
 
-    def test_rejects_s3_profiles_outside_the_approved_set(self):
-        # gs-capture-eval declares stages:[S1,S2,S3] but stays outside
-        # S3_STAGED_PROFILES: the OPS-3530 ph.3 plumbing can now derive
-        # its non-empty mcp_allowlist, yet the admitted-set check still
-        # refuses it until its own per-profile approval card lands.
+    def test_ops3530_profiles_admitted(self):
+        """OPS-3530 capacity card: mddb-sequence + gs-capture-eval
+        joined S3_STAGED_PROFILES after per-profile gate verification.
+        Both declare S3 so the S3-staged fixture envelope admits
+        as-is; gs-capture-eval's idc02-only target_host.allowed is
+        satisfied because the fixture pins target_host=idc02."""
+        for pid, f, tc in (("mddb-sequence", "p1-mddb-sequence-idc02.yaml", "read_only"),
+                           ("gs-capture-eval", "p1-gs-capture-eval-idc02.yaml", "read_only")):
+            with self.subTest(profile=pid):
+                self.assertEqual(self._try(pid, f, tc)["profile"], pid)
+
+    def test_info_find_admitted_at_declared_s1_floor(self):
+        """info-find declares stages:[S1] only — queue staging writes
+        the S1 floor and lane_gate.admit treats it as a minimum, so a
+        lane at S3 serves it. prepare_profile_dispatch must accept the
+        S1 envelope (an S3 stage would fail check_envelope's
+        profile_wrong_stage — the queue never writes one)."""
+        mod = _load("runner-agent.py")
+        mod.HOST = "idc02"
+        ocp = mod.oc_profiles_module()
+        prof = ocp.load_profile("info-find")
+        env = ocp.lane_gate.load_envelope(
+            REPO / "evals/opencode-lane/jobs/p1-info-find-idc02.yaml")
+        env.update(id="job", card="ex-card", stage="S1",
+                   profile="info-find")
+        card = _card(executor="opencode", agent_profile="info-find",
+                     model=env["model"], task_class="read_only",
+                     target_host="idc02",
+                     artifact=env["artifact"]["path"], lane_envelope=env)
+        out = mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                           env["model"], ocp)
+        self.assertEqual(out["profile"], "info-find")
+
+    def test_rejects_profiles_outside_the_approved_set(self):
+        # branch-code stays disabled below S5 — the defined-but-disabled
+        # fixture envelope is refused by every admission path.
         with self.assertRaises(ValueError):
-            self._try("gs-capture-eval", "p1-gs-capture-eval-idc02.yaml",
-                      "read_only")
+            self._try("branch-code", "p5-branch-code-disabled.yaml",
+                      "branch_code")
 
     def test_paid_frontier_admits_declared_s1_canary(self):
         """OPS-2555 S1 canary: paid-frontier-report declares
