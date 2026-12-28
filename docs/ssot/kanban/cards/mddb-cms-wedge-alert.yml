@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
 column: review
-updated: 2026-12-28 05:11
+updated: 2026-12-28 09:04
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -20,9 +20,6 @@ help: 'Manual check: curl -m8 http://100.102.134.91:11027/health. Remediate: ssh
   mddb-cms.service'' (bbolt replay + vector rebuild ~1-3min).'
 ref: OPS-2368
 comms:
-- at: 2026-12-26 07:24
-  from: chaba
-  text: moved done -> review
 - at: 2026-12-26 07:24
   from: chaba
   text: '[cms-wedge-watchdog] wedge reappeared — card reopened.'
@@ -933,6 +930,13 @@ comms:
   text: '[2026-12-28 05:11] still failing — 32 consecutive probe runs (write-canary write admission saturated: 16
     writes in flight (limit 16), none finished within 5s — retry later (503) (5.0 | cms embed queue depth=0/4000
     dropped=0).'
+- at: 2026-12-28 09:04
+  from: devin
+  text: 'ROOT-CAUSE CHAIN (2026-12-28 ~09:05): wedge is embed-upstream saturation, not an mddb bug. Evidence: (1)
+    podman logs — ''embedding attempt failed'' Post http://100.102.134.91:11436/api/embed context deadline exceeded
+    on ada-cms-pages docs; (2) ''search rejected: concurrency limit reached inUse=4 capacity=4'' — all 4 search
+    slots held by slow vector queries; (3) embed-pool-shim (:11436) primary upstream is tony-omen:11434 — omen load
+    ~14, tiny test embed took 3.4s (should be <1s); (4) restart at 04:4'
 action:
   status: done
 spec_verified: '2026-12-19'
