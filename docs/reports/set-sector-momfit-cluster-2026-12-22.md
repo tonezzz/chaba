@@ -436,3 +436,49 @@ parent eval's "no new tradeable edge" verdict applies; AUTO adds no
 independent signal and its repeat-cell mean rests on n=6 mostly-2009
 events. No registry change; `set-daily-gainer-ls` stays `reject`,
 `sector-mom12-ls` stays `candidate`.
+## PETRO addendum — card `set-anomaly-sector-petro` (2026-12-28)
+
+The same R1 rule fired for PETRO (3 mom6>0 gainer-entries across 2
+runs since 2026-12-21 — GGC +1.57%/mom6 +85.6 on 12-25, IVL
++1.78%/mom6 +4.1 and PTTGC +1.37%/mom6 +12.4 on 12-28; 3 distinct
+symbols, all `continuation`). Per-sector cut of `cluster_days`
+(sector EW fwd21, n=11 PETRO cluster-days all-time, 1 repeat —
+tied with INSUR n=9 as the thinnest sector samples):
+
+| event | regime | n | sec fwd21 mean | median | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 11 | +7.44% | +4.77% | 0.82 |
+| cluster | dn | 0 | — | — | — |
+| repeat | up | 1 | +25.94% | +25.94% | 1.00 |
+| repeat | dn | 0 | — | — | — |
+
+PETRO's headline numbers are the **best raw means of any adjudicated
+sector** (cluster-up +7.44% vs +1.87% cross-sector; the single repeat
+day +25.94%) — but the sample is the thinnest on the board and the
+mean is two 2010 events (2010-11-02 +25.27%, 2010-11-03 +25.94%,
+the panel's only PETRO repeat pair). Ex-2010 the 7 remaining cluster
+days are 7/7 positive, mean +5.34%, median +4.77% — genuinely firm,
+but n=7 spread across 2011/2017/2020-21/2026-03 with a five-year
+drought (2021-01 → 2026-03) between the 2020 cluster and the most
+recent one. There is effectively **no eval-level recurrence history**
+for R1 to be measuring: the scan's "across 2 runs" is top-25-list
+overlap of three small pops (+1.4–1.8%, all under the eval's +3%
+cluster-day floor), not ≥3-name cluster days.
+
+Today's trigger is nonetheless the cleanest cell-fit of any sibling:
+PETRO sits at sec_rank 3/17 (sec_mom12 +69.8%, top tercile) and all
+three members are `continuation` with positive mom6 — the names pass
+the OPS-2601 continuation cell on both stock and sector momentum.
+GGC's mom6 +85.6 is real momentum, not a dead-cat pop. The edge that
+cell carries is already priced (+2.40% fwd21 vs +1.90% baseline,
+OPS-2601) and regime is FLAT (SET mom6 −6.7%, dual-mom long=False),
+so every gated sim variant holds zero positions regardless.
+
+**Verdict: close — already adjudicated.** The parent eval's "no new
+tradeable edge" verdict applies; PETRO adds no independent signal —
+its strong thin-sample means restate sector momentum, which the
+`sector-mom12-ls` book already carries as `candidate`. No registry
+change; `set-daily-gainer-ls` stays `reject`, `sector-mom12-ls`
+stays `candidate`. If R1 keeps filing PETRO cards while the sector
+stays top-tercile, that is the sector-mom12 book working as
+designed.
