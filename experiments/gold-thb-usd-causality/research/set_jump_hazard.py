@@ -547,9 +547,10 @@ def phase2(args):
 
     out_rows = []
     report = {"generated_at": str(pd.Timestamp.now()), "phase": 2,
-              "names": {}, "methodology": "same as phase 1; per-name "
-              "abs2_h{1,5} univariate evt/emp for all names + lr/hgb "
-              "feature models on the --names2 subset"}
+              "names": {}, "label": args.label, "methodology":
+              "same as phase 1; per-name "
+              f"{args.label}_h{{1,5}} univariate evt/emp for all names "
+              "+ lr/hgb feature models on the --names2 subset"}
     for i, t in enumerate(names):
         if t not in R.columns:
             continue  # panel file missing or <60 obs -> not in return panel
@@ -564,7 +565,7 @@ def phase2(args):
         # univariate evt/emp always; lr/hgb only for the --names2 subset
         mk = MODELS if (args.models2 and t in names2) else ()
         rep, score = eval_series(t, df, "ret", is_index=False,
-                                 label="abs2", models=mk)
+                                 label=args.label, models=mk)
         sc = score.reset_index().rename(columns={"index": "date"})
         sc.insert(0, "symbol", t)
         sc["sector"] = sector_of.get(t, "")
@@ -589,9 +590,10 @@ def phase2(args):
 
     outdir = Path(args.out) if args.out else data
     outdir.mkdir(parents=True, exist_ok=True)
-    spath = outdir / "set_jump_risk_scores.csv"
+    tag = "" if args.label == "abs2" else f"_{args.label}"
+    spath = outdir / f"set_jump_risk_scores{tag}.csv"
     pd.concat(out_rows, ignore_index=True).to_csv(spath, index=False)
-    rpath = outdir / "set_jump_risk_report.json"
+    rpath = outdir / f"set_jump_risk_report{tag}.json"
     rpath.write_text(json.dumps(report, indent=2, default=str))
     print(f"[set-jump p2] wrote {spath} + {rpath}", file=sys.stderr)
     return report
