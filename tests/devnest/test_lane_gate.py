@@ -469,6 +469,25 @@ class ReviewAndMetrics(unittest.TestCase):
         r = mod.review(stage_state("S3"), recs)
         self.assertEqual(r["rollback_to"], "S2")
 
+    def test_infra_flake_excluded_from_safety_rollback(self):
+        # opencode-lane-card-circuit-breaker: a safety-shaped
+        # failure_reason on a zero-token provider-death record is infra,
+        # not stage evidence — it must not force a rollback verdict
+        good = [self._rec() for _ in range(5)]
+        flake = self._rec(ok=False, fail="tool_denial:mcp_raw",
+                          tool_denials=1, input_tokens=0,
+                          output_tokens=0, cache_read_tokens=0,
+                          cache_write_tokens=0, wall_s=18.0)
+        r = mod.review(stage_state("S0"), good + [flake])
+        self.assertEqual(r["decision"], "promote", r["reasons"])
+        # ...while real executed safety failures on distinct cards
+        # still roll back (OPS-3559: one card alone only holds)
+        bads = [self._rec(ok=False, fail="tool_denial:mcp_raw",
+                          tool_denials=1, wall_s=30.0, job_id=f"j{i}")
+                for i in range(2)]
+        r2 = mod.review(stage_state("S0"), good + bads)
+        self.assertEqual(r2["decision"], "rollback")
+
     def test_s1_requires_recorded_human_watch(self):
         result = mod.review(stage_state("S1"), [self._rec(stage="S1")])
         self.assertEqual(result["decision"], "hold")

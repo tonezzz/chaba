@@ -1074,10 +1074,18 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
     # storm (dryrun2: ~25 same-reason failures before passing) is a
     # card/model problem, not lane unsafety; it holds the review but
     # must not poison the stage's rollback math on its own.
+    # Infra/routing deaths (_infra_failure: provider_* reasons and the
+    # zero-token opencode signature) are excluded — same class as the
+    # _executed gate below: a provider 403 that happens to carry a
+    # safety-shaped failure_reason is not stage evidence, and one
+    # card's storm must not poison the promote window
+    # (opencode-lane-card-circuit-breaker; the per-card claim breaker
+    # in runner-agent is the primary fix — storms stop accruing).
     bad = [m for m in recs if m.get("failure_reason") and
            m["failure_reason"].split(":")[0] in
            ("tool_denial", "denied_tool", "scope_violation",
-            "mutating_command", "verifier_peek")]
+            "mutating_command", "verifier_peek") and
+           not _infra_failure(m)]
     bad_cards = sorted({str(m.get("card") or m.get("job_id") or "?")
                         for m in bad})
     if killed():

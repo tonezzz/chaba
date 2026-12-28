@@ -227,7 +227,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 API = os.environ.get(
@@ -2514,6 +2514,14 @@ def _claimable(card: dict) -> tuple:
                 paid_why = _paid_frontier_defer(card)
                 if paid_why:
                     return "", paid_why
+            # Per-card circuit breaker (opencode-lane-card-circuit-
+            # breaker): N consecutive same-reason lane failures hold
+            # the claim before any attempt burns — checked ahead of
+            # the transient lane probe so a storming card reports the
+            # breaker, not generic lane capacity.
+            brk = _lane_breaker_defer(card)
+            if brk:
+                return "", brk
             # Transient lane-admission probe AT CLAIM (KNB-2727):
             # claimable() used to never probe lane admission, so an
             # envelope this host's lane can't admit (wrong_stage /
@@ -2574,6 +2582,11 @@ def _claimable(card: dict) -> tuple:
                                     "action.lane_envelope is not staged "
                                     "— held for staging or an "
                                     "executor=devin pin")
+                    # same circuit breaker as the declared-executor
+                    # branch — implicit lane routing storms identically
+                    brk = _lane_breaker_defer(card)
+                    if brk:
+                        return "", brk
                     # staged envelope present — same transient-admit
                     # probe as the declared-executor branch (KNB-2727)
                     staged = _staged_lane_defer(a["lane_envelope"])
@@ -2677,6 +2690,130 @@ def _staged_lane_defer(env: dict) -> str:
             "(promotion or requalification); no attempt burned")
 
 
+# --- per-card lane circuit breaker (opencode-lane-card-circuit-breaker)
+# dryrun2 stormed ~25 consecutive lane failures (tool_denial /
+# unverified_exit / missing_artifact) before passing — every attempt
+# burned lane quota and the banked records poisoned lane_gate
+# review()'s safety-critical count. LANE_BREAKER_MIN consecutive
+# same-reason opencode-lane failures on ONE card now hold the claim
+# (no attempt burned, board-visible defer comm) until a verifier_pass
+# record or a deliberate re-arm (RETRY_REARM_TEXTS comms) resets the
+# streak. Evidence is the lane_gate metrics ledger — per-host state,
+# so the breaker is per claiming host like the retry ledger.
+LANE_BREAKER_MIN = int(os.environ.get("RUNNER_LANE_BREAKER_MIN", "3"))
+LANE_BREAKER_REASONS = frozenset({
+    "missing_artifact", "unverified_exit", "tool_denial",
+    "mutating_command", "verifier_peek"})
+_LANE_LEDGER_CACHE = {"path": None, "mtime": None, "recs": []}
+
+
+def _lane_ledger_recs() -> list:
+    """lane_gate metrics ledger records, cached on file mtime — the
+    claim scan evaluates the breaker once per queued card per pass and
+    load_ledger() re-reads the whole file every call."""
+    lg = getattr(oc_profiles_module(), "lane_gate", None)
+    load = getattr(lg, "load_ledger", None) if lg is not None else None
+    lf = getattr(lg, "ledger_file", None) if lg is not None else None
+    if load is None or lf is None:
+        return []
+    try:
+        p = Path(lf())
+        mt = p.stat().st_mtime if p.is_file() else None
+    except Exception:
+        return []
+    if _LANE_LEDGER_CACHE["path"] == str(p) and \
+            _LANE_LEDGER_CACHE["mtime"] == mt:
+        return _LANE_LEDGER_CACHE["recs"]
+    try:
+        recs = load()
+    except Exception:
+        recs = []
+    _LANE_LEDGER_CACHE.update(path=str(p), mtime=mt, recs=recs)
+    return recs
+
+
+def _ledger_at(m: dict):
+    """Ledger record 'at' (UTC ISO) as a tz-aware datetime, else None."""
+    try:
+        return datetime.fromisoformat(str(m.get("at") or "")
+                                      ).astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def _comms_latest_rearm(card: dict):
+    """Newest deliberate re-arm comm (RETRY_REARM_TEXTS) as a UTC
+    datetime, else None. board-api stamps comms 'at' in UTC+7
+    ('%Y-%m-%d %H:%M'); the lane ledger stamps UTC ISO — the compare
+    needs the conversion or every re-arm looks infinitely old."""
+    best = None
+    for c in (card.get("comms") or []):
+        if str((c or {}).get("text") or "") not in RETRY_REARM_TEXTS:
+            continue
+        try:
+            dt = datetime.strptime(str((c or {}).get("at") or ""),
+                                   "%Y-%m-%d %H:%M").replace(
+                tzinfo=timezone(timedelta(hours=7))
+            ).astimezone(timezone.utc)
+        except Exception:
+            continue
+        if best is None or dt > best:
+            best = dt
+    return best
+
+
+def _lane_breaker_defer(card: dict) -> str:
+    """'' unless this card has LANE_BREAKER_MIN+ consecutive same-reason
+    opencode-lane failures in the lane_gate ledger — then the hold
+    reason. A verifier_pass record resets the streak (scan newest-first
+    stops there); a deliberate re-arm comms newer than a record bounds
+    the streak to post-retry failures only. Non-opencode records are
+    skipped — the breaker measures the lane arm, not baselines."""
+    cid = str(card.get("id") or "")
+    if not cid or LANE_BREAKER_MIN <= 0:
+        return ""
+    # Same pool scope as _staged_lane_defer: the breaker only judges
+    # pool-routed envelopes — a foreign/self-pinned target_host is the
+    # start-time contract check's problem, and a non-pool host never
+    # touches the lane ledger at all.
+    env = _act(card).get("lane_envelope")
+    if isinstance(env, dict):
+        pool = _staged_lane_hosts()
+        hk = _host_key()
+        eth = _canon_host(env.get("target_host"))
+        if hk not in pool:
+            return ""   # pool-membership defer is _staged_lane_defer's
+        if eth not in pool:
+            return ""
+    recs = _lane_ledger_recs()
+    if not recs:
+        return ""
+    rearm = _comms_latest_rearm(card)
+    streak = 0
+    reason = ""
+    for m in reversed(recs):
+        if str(m.get("card") or "") != cid:
+            continue
+        if m.get("verifier_pass"):
+            break                       # verified — streak resets
+        if str(m.get("executor") or "") != "opencode":
+            continue                    # baseline/reviewer rows don't count
+        at = _ledger_at(m)
+        if rearm is not None and at is not None and at <= rearm:
+            break                       # pre-retry history — fresh slate
+        fr = str(m.get("failure_reason") or "").split(":", 1)[0].strip()
+        if fr not in LANE_BREAKER_REASONS or (streak and fr != reason):
+            break                       # other failure/neutral ends it
+        if not streak:
+            reason = fr
+        streak += 1
+    if streak < LANE_BREAKER_MIN:
+        return ""
+    return (f"lane circuit breaker: {streak} consecutive {reason} "
+            "failures — held for review (a manual ↺ retry or "
+            "verifier_pass re-arms; RUNNER_LANE_BREAKER_MIN)")
+
+
 def executor_defer_reason(card: dict) -> str:
     """Why this host declines an executor=opencode card it otherwise
     could claim — "" when N/A. The note goes to the board so the card
@@ -2723,6 +2860,12 @@ def executor_defer_reason(card: dict) -> str:
         staged = _staged_lane_defer(a["lane_envelope"])
         if staged:
             return staged
+        # circuit-breaker mirror of the _claimable hold — a storming
+        # card surfaces 'held for review' on the board instead of a
+        # fresh attempt burn each pass
+        brk = _lane_breaker_defer(card)
+        if brk:
+            return brk
         # Mirror of the _claimable profile hold — a card that resolves
         # no task profile can never start; surface the reason on the
         # board instead of letting it look like silent starvation.
@@ -2803,13 +2946,18 @@ def executor_defer_reason(card: dict) -> str:
             and OPENCODE_LANES and opencode_bin():
         lane0 = str(a.get("lane") or "") or classify_lane(card)
         if lane0 in LANE_MODELS and \
-                (card_profile(card) or LANE_PROFILES.get(lane0)) \
-                and not isinstance(a.get("lane_envelope"), dict):
-            return (f"lane {lane0} resolves to the opencode executor "
-                    "but action.lane_envelope is not staged — the card "
-                    "stays queued for a staged envelope or an "
-                    "executor=devin pin (unstaged dispatch is held, "
-                    "not attempt-burned)")
+                (card_profile(card) or LANE_PROFILES.get(lane0)):
+            if not isinstance(a.get("lane_envelope"), dict):
+                return (f"lane {lane0} resolves to the opencode executor "
+                        "but action.lane_envelope is not staged — the card "
+                        "stays queued for a staged envelope or an "
+                        "executor=devin pin (unstaged dispatch is held, "
+                        "not attempt-burned)")
+            # staged envelope present — the _claimable implicit-route
+            # breaker hold needs the same board-visible reason
+            brk = _lane_breaker_defer(card)
+            if brk:
+                return brk
     return ""
 
 
