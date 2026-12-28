@@ -262,7 +262,8 @@ def wayback_daily(data: Path, px: pd.DataFrame):
     gross = net[cols].abs().sum(axis=1)
     net["foreign_share"] = net.foreign_net_b / gross.replace(0, np.nan)
     # z vs sample (n=26 -> descriptive only)
-    for c in ["foreign_net_b", "institution_net_b", "foreign_share"]:
+    for c in ["foreign_net_b", "institution_net_b", "proprietary_net_b",
+              "individual_net_b", "foreign_share"]:
         mu, sd = net[c].mean(), net[c].std(ddof=1)
         net[c + "_z"] = (net[c] - mu) / sd if sd else np.nan
 
@@ -270,7 +271,9 @@ def wayback_daily(data: Path, px: pd.DataFrame):
     fwd = {k: basket_fwd(px, k) for k in HORIZONS}
     res = {}
     for feat in ["foreign_net_b", "foreign_net_b_z", "foreign_share", "foreign_share_z",
-                 "institution_net_b_z"]:
+                 "institution_net_b", "institution_net_b_z",
+                 "individual_net_b", "individual_net_b_z",
+                 "proprietary_net_b_z"]:
         for k in HORIZONS:
             xs, ys = [], []
             for _, r in net.iterrows():

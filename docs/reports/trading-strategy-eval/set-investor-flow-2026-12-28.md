@@ -97,6 +97,19 @@ chart5d rows (feature = net share of gross type-imbalance), and the
 same era-confounding as §2. Recorded for completeness; effective
 independent n ≈ 5.
 
+**Update 2026-12-29 (spec-gap remainder, idc02):** the wayback panel
+was extended to all four investor types — the "local" class had never
+been tested. `individual_net_b` (domestic investors) ICs are the exact
+mirror of foreign: **−0.18 fwd1 / −0.45 fwd5 / −0.66 fwd10**;
+proprietary-net_z is noise (+0.18/−0.07/−0.13); institution raw
+identical to its z (−0.15/−0.17/−0.27 — Spearman is rank-invariant to
+the z transform).
+Local retail net-buying predicting *negative* forward returns is the
+same imbalance seen from the other side (locals sell what foreigners
+buy) — still n=27 anecdote, but now every named investor class
+(foreign/institutional/local/proprietary) has a measured cell in the
+JSON.
+
 ## 4. Per-stock NVDR flow — the first per-stock flow data ever accrued
 
 `set_nvdr_stock_daily` covers 6 sessions (12-18 → 12-25), ~490 syms/day.
@@ -185,4 +198,8 @@ python3 experiments/trading-strategy-eval/set_investor_flow_dig.py \
 
 stdlib+pandas+scipy only; ~20s on tony-dell. All joins are
 publication-honest where timing matters (pub15/lag1 vs look-ahead
-mom_end shown for reference only).
+mom_end shown for reference only). Satellite-host caveat (hit on
+idc02 2026-12-29): `set_jump_risk_scores*.csv` are not in the shared
+tier — the full script needs them for the NVDR/short-sales jump
+conditioning; `wayback_daily`, `monthly_foreign_flow` and
+`settrade_flow` run without them via module imports.
