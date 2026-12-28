@@ -1,7 +1,7 @@
 id: ada-dev-service-retire-or-start
 title: ada-dev.service (:8005) — retire or start? dead since 2026-12-22, superseded by ada-ha-ada 'Ada Lab' (:8006)
 column: doing
-updated: 2026-12-29 00:45
+updated: 2026-12-29 00:52
 brief: 'ada-dev.service on idc03 (ADA_INSTANCE_ID=dev, port 8005) has been inactive since 2026-12-22 09:40 and is
   not exposed via tailscale serve. The running dev/lab persona is ada-ha-ada (:8006, ''Ada Lab'', ADA_INSTANCE_ID=ada),
   which now also has the dev-scratch bank + /memory-bench page. Decision needed: formally retire the unit (host-hygiene
@@ -210,6 +210,13 @@ comms:
     enabled+active, healthy on http://100.75.102.88:8005 (/api/health ok:true, /api/auth/status 200). ada-ha-ada
     :8006 lab also active on idc03. No serve route to :8005 anywhere — by design (tailnet-IP bind). LINE dev groups
     already repointed to ws://100.75.102.88:8005/ws in l'
+- at: 2026-12-29 00:52
+  from: devin
+  text: 'DONE 2026-12-29 (dispatch b91ef35d5cc on dispatch/20261229-004032-verified-2026-12-22-systemctl-). Decision:
+    RETIRE idc03 twin (already disabled since 2026-11-27 OPS-1511 — verified is-enabled/is-active, left documented
+    not masked); KEEP lane on tony-omen (ada-dev.service enabled+active, /api/health ok:true on 100.75.102.88:8005,
+    no serve mount by design). ada-ha-ada :8006 lab stays as second lab lane. Repaired migration drift: SSOT (engines
+    bindings, system-map, line-groups synced to live line-'
 spec_verified: '2026-12-22'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
