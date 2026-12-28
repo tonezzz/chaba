@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: review
-updated: 2026-12-28 18:14
+updated: 2026-12-28 18:44
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -34,7 +34,7 @@ action:
     memory peak, 0B memory swap peak.'
   verified: false
   sweep:
-    conflict_sig: ea0224a03496|scripts/devin/runner-tooling.manifest.json
+    conflict_sig: ea0224a03496|scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -165,6 +165,14 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261228-172737-add-a-circuit-breaker-to-the-s:
     2 commit(s) conflict with origin/master '
+- at: 2026-12-28 18:44
+  from: chaba
+  text: 'merge-sweep: dispatch/20261228-172737-add-a-circuit-breaker-to-the-s conflicts with origin/master: scripts/devin/runner-tooling.manifest.json,
+    scripts/devnest/lane_gate.py — merge aborted, card stays for human resolution'
+- at: 2026-12-28 18:44
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261228-172737-add-a-circuit-breaker-to-the-s:
+    2 commit(s) conflict with origin/master '
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
@@ -178,6 +186,25 @@ requests:
     by hand, or retry/abandon the card.'
   status: open
   at: 2026-12-28 18:14
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261228-172737-add-a-circuit-breaker-to-the-s: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py.
+    Merge idc02:/home/tony/CascadeProjects/dispatch-wt-20261228-172737-add-a-circuit-breaker-to-the-s by hand, or
+    retry/abandon the card.'
+  status: open
+  at: 2026-12-28 18:44
   from: chaba
   options:
   - id: resolve
