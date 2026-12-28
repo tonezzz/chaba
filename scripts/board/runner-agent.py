@@ -1886,7 +1886,29 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
         usage.update(metric, executor="opencode:profile-run", exit_code=0, verdict="pass",
                      artifact_landed=True, artifact_sha256=digest, run_dir=str(rd))
         usage_path.write_text(json.dumps(usage, indent=1))
-        return True, [f"S3 read-only report verified: {taskdir / 'artifact.out'} sha256={digest}; no source changes or code merge claimed"]
+        note = (f"S3 read-only report verified: {taskdir / 'artifact.out'} "
+                f"sha256={digest}; no source changes or code merge claimed")
+        # land the deliverable in git: evals/*/out/ is gitignored, so
+        # without a force-add the verified artifact never reaches the
+        # repo — it would exist only in taskdir/run-dir copies (the
+        # 2026-12-28 doc-draft proof's artifact stayed worktree-local).
+        # Commit just this file on the session branch; the normal merge
+        # gate carries it to base. A commit failure does NOT unverify —
+        # the run evidence is already durable, the artifact just stays
+        # taskdir-local like before.
+        try:
+            rel = env["artifact"]["path"]
+            subprocess.run(["git", "-C", str(wt), "add", "-f", "--", rel],
+                           check=True, capture_output=True, timeout=30)
+            subprocess.run(["git", "-C", str(wt), "commit", "-q", "-m",
+                            f"artifact: {cid} verified opencode "
+                            "profile-run output", "--", rel],
+                           check=True, capture_output=True, timeout=30)
+            note += "; artifact committed to session branch"
+        except (OSError, subprocess.SubprocessError) as e:
+            note += (f"; artifact commit failed ({e}) — deliverable "
+                     "stays taskdir-local")
+        return True, [note]
     except (OSError, ValueError, KeyError, TypeError) as e:
         return False, [f"staged profile closeout held: {e}"]
 
