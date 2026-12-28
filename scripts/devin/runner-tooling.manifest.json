@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "updated": "2026-12-28",
+  "updated": "2026-12-29",
   "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
       "source": "scripts/board/runner-agent.py",
       "dest": "runner-agent",
-      "sha256": "ec5d4e4999c6349b169727943e972daf20af6a7a6d56845199d47895641b3604",
+      "sha256": "01d52f77980fc568b49092661ce687ede4a519d719b26aa1e3d2aab6ba230eba",
       "class": "required",
       "delivery": [
         "repo-sync",
