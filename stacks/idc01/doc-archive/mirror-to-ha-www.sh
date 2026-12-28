@@ -4,6 +4,12 @@
 # (the reported A-68 cast failed with a broken image because this tree did
 # not exist). Runs on idc03 from ~/.local/share/doc-archive/ (deployed by
 # deploy.sh); rsyncs over tailscale ssh to tony-dell.
+#
+# Incremental (OPS-3528, 2026-12-28): the stage is persistent and each page
+# carries a manifest sha256 — unchanged pages are skipped instead of
+# refetched from Google Drive every run. This is what lets the job survive
+# on a host with a slow Drive path (con01 timed out at 60m once the catalog
+# outgrew the budget); with skips, a typical hourly run only pulls deltas.
 set -euo pipefail
 
 ENV_FILE="${DOC_ARCHIVE_ENV:-$HOME/.config/secrets/doc-archive.env}"
@@ -17,8 +23,11 @@ MDDB="${MDDB_BASE:-http://100.102.134.91:11027}"
 TARGET_HOST="${HA_WWW_HOST:-tony-dell-m2m}"
 TARGET_DIR="${HA_WWW_DIR:-.config/home-assistant/www/documents}"
 
-STAGE=$(mktemp -d)
-trap 'rm -rf "$STAGE"' EXIT
+# Persistent stage + sha256 state. Stage holds the actual files that get
+# rsynced; state records which manifest sha256 each staged file satisfies.
+STAGE="${DOC_MIRROR_STAGE:-$HOME/.local/share/doc-archive/mirror-stage}"
+STATE="${DOC_MIRROR_STATE:-$HOME/.local/state/doc-mirror/sha256}"
+mkdir -p "$STAGE" "$STATE"
 
 # Bound every curl so an unavailable/hung MDDB or doc-archive cannot stall the
 # hourly run forever (TimeoutStartSec in the unit is the outer backstop).
@@ -38,44 +47,93 @@ d=json.load(sys.stdin)
 docs = d if isinstance(d, list) else d.get("docs", d.get("results", []))
 print(" ".join(x["key"] for x in docs if x.get("key")))')
 
-# Set if any page fetch fails after retries.  In that case keep the previous
-# mirror intact: rsync --delete against a partial stage would drop pages.
+SKIPPED=0
+FETCHED=0
 FAILED=0
 
+# page record: name <TAB> sha256 <TAB> bytes — one python call per manifest
+# emits all pages so the shell loop never re-parses JSON per page.
 for slug in $slugs; do
-  mkdir -p "$STAGE/$slug"
-  # abort the whole run if a manifest fetch fails — continuing with an
-  # empty stage + rsync --delete would wipe the mirror (seen 2026-09-30
-  # when Drive's oauth token was revoked: every manifest 502'd)
+  # abort the whole run if a manifest fetch fails — a missing manifest means
+  # we cannot know which pages should exist; continuing could GC live pages
   manifest=$("${META_CURL[@]}" -H "X-API-Key: $KEY" "http://$BIND:$PORT/v1/archive/$slug") || {
     echo "doc-mirror: manifest fetch failed for $slug — aborting" >&2
     exit 1
   }
-  # Parse the manifest once per slug (the old loop re-ran python3 for every
-  # page, adding minutes of CPU to an already slow sweep).
-  mapfile -t names < <(printf '%s' "$manifest" | python3 -c 'import json,sys
-for p in json.load(sys.stdin)["manifest"]["pages"]: print(p["name"])')
-  pages=${#names[@]}
-  for ((n=1; n<=pages; n++)); do
-    name="${names[$((n-1))]}"
-    if ! "${PAGE_CURL[@]}" -H "X-API-Key: $KEY" \
-      -o "$STAGE/$slug/$name" "http://$BIND:$PORT/v1/archive/$slug/page/$n"; then
-      echo "doc-mirror: page fetch failed for $slug/$n ($name) — keeping previous mirror" >&2
-      FAILED=1
+  mkdir -p "$STAGE/$slug" "$STATE/$slug"
+  # reject unsafe page names before they touch the filesystem
+  mapfile -t pages < <(printf '%s' "$manifest" | python3 -c 'import json,sys
+for p in json.load(sys.stdin)["manifest"]["pages"]:
+    n = p.get("name") or ""
+    if n and "/" not in n and ".." not in n:
+        print("%s\t%s\t%s" % (n, p.get("sha256") or "", p.get("bytes") or 0))')
+
+  # GC: drop staged/state files for this slug that the manifest no longer lists
+  declare -A keep=()
+  for rec in "${pages[@]}"; do keep["${rec%%$'\t'*}"]=1; done
+  while IFS= read -r -d '' f; do
+    b=$(basename "$f")
+    [ -n "${keep[$b]:-}" ] || { rm -f "$f" "$STATE/$slug/$b.sha"; }
+  done < <(find "$STAGE/$slug" -maxdepth 1 -type f -print0)
+  while IFS= read -r -d '' f; do
+    b=$(basename "$f" .sha)
+    [ -n "${keep[$b]:-}" ] || rm -f "$f"
+  done < <(find "$STATE/$slug" -maxdepth 1 -type f -name '*.sha' -print0)
+
+  for ((i=0; i<${#pages[@]}; i++)); do
+    IFS=$'\t' read -r name sha bytes <<< "${pages[$i]}"
+    staged="$STAGE/$slug/$name"
+    stated="$STATE/$slug/$name.sha"
+    # skip when state says this staged file already satisfies the manifest
+    # sha256 and the size still matches — stat is free, hashing is not
+    if [ -n "$sha" ] && [ -f "$staged" ] && [ -f "$stated" ] \
+       && [ "$(cat "$stated")" = "$sha" ] \
+       && [ "$(stat -c %s "$staged")" = "$bytes" ]; then
+      SKIPPED=$((SKIPPED+1))
+      continue
+    fi
+    # download to .part then mv into place so a torn transfer never leaves a
+    # file that looks complete to the next run's skip check
+    if "${PAGE_CURL[@]}" -H "X-API-Key: $KEY" \
+      -o "$staged.part" "http://$BIND:$PORT/v1/archive/$slug/page/$((i+1))"; then
+      # integrity: manifest sha256 is authoritative — a mismatch means the
+      # Drive object changed under us or the transfer corrupted
+      if [ -n "$sha" ] && [ "$(sha256sum "$staged.part" | cut -d' ' -f1)" != "$sha" ]; then
+        echo "doc-mirror: sha256 mismatch for $slug/$name — keeping previous mirror" >&2
+        rm -f "$staged.part"
+        FAILED=$((FAILED+1))
+        continue
+      fi
+      mv "$staged.part" "$staged"
+      [ -n "$sha" ] && printf '%s\n' "$sha" > "$stated"
+      FETCHED=$((FETCHED+1))
+    else
+      rm -f "$staged.part"
+      # keep any previously staged copy — it still satisfies the old mirror
+      if [ -f "$staged" ] && [ -f "$stated" ]; then
+        echo "doc-mirror: page fetch failed for $slug/$name — keeping staged copy" >&2
+      else
+        echo "doc-mirror: page fetch failed for $slug/$name — no staged copy" >&2
+      fi
+      FAILED=$((FAILED+1))
     fi
   done
 done
 
-# second guard: never --delete an empty stage onto the target
+# GC slugs that fell out of the MDDB documents collection entirely
+while IFS= read -r -d '' d; do
+  b=$(basename "$d")
+  case " $slugs " in *" $b "*) ;; *) rm -rf "${d:?}" "${STATE:?}/${b:?}";; esac
+done < <(find "$STAGE" -mindepth 1 -maxdepth 1 -type d -print0)
+
+# never --delete an empty stage onto the target
 if [ -z "$(find "$STAGE" -type f -print -quit)" ]; then
   echo "doc-mirror: stage is empty — refusing to rsync --delete" >&2
   exit 1
 fi
 
-# third guard: a partial stage must not delete good pages from the mirror
 if [ "$FAILED" -ne 0 ]; then
-  echo "doc-mirror: incomplete stage — skipping rsync --delete this run" >&2
-  exit 1
+  echo "doc-mirror: $FAILED page fetches failed — mirror publishes staged state (previous copies kept)" >&2
 fi
 
 # --delete: retracted archives disappear from the mirror too. The dir is
@@ -83,4 +141,4 @@ fi
 rsync -a --delete --timeout=120 \
   -e 'ssh -o ConnectTimeout=10 -o BatchMode=yes' \
   "$STAGE/" "$TARGET_HOST:$TARGET_DIR/"
-echo "doc-mirror: synced $(find "$STAGE" -type f | wc -l) pages across $(echo $slugs | wc -w) archives"
+echo "doc-mirror: synced $(find "$STAGE" -type f | wc -l) pages across $(echo $slugs | wc -w) archives (fetched=$FETCHED skipped=$SKIPPED failed=$FAILED)"
