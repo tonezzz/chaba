@@ -2,7 +2,7 @@ id: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
 title: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
   drain'
 column: done
-updated: 2026-12-27 04:23
+updated: 2026-12-28 17:29
 priority: high
 tags:
 - mddb
@@ -689,6 +689,13 @@ comms:
 - at: 2026-12-27 04:23
   from: tony
   text: archived (1d in done, verified)
+- at: 2026-12-28 17:29
+  from: devin
+  text: 'STATUS 2026-12-28 ~17:15 +07: backlog effectively DRAINED. Fresh drainkeys scan of the 12-27 06:30 precompact
+    snapshot (post-Sunday-compact): 348,595 docs scanned, 184,620 expired keys -> ~/var/chaba/hl-expired-keys-20261228.jsonl
+    on idc03. Delete drain relaunched (pid 2301414): 40k/184k keys sent, deleted=28 REAL, notFound=39,472 — i.e.
+    the expired backlog was already removed by the weekend''s drains + nightly sweeps; remaining keys are stale-snapshot
+    residue. host-logs doc count unverifiable vi'
 requests:
 - id: mddb-ops-host-logs-delete-path-is-collap-efac3c
   ask: mddb-ops host-logs delete path is collapsed (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs
