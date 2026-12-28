@@ -42,6 +42,16 @@
     kk_legacy_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-external-backup.sh"
     kk_legacy_sudoers: /etc/sudoers.d/ansible-kk-mount
     kk_legacy_mountpoint: /mnt/kk-exfat-ro
+    kk_backup_card_id: ""
+
+  pre_tasks:
+    - name: Gate — require card id for gated apply
+      ansible.builtin.assert:
+        that:
+          - (kk_backup_card_id | length > 0) or (not (kk_external_retire_apply | bool))
+        fail_msg: >-
+          kk_external_retire_apply=true requires -e kk_backup_card_id=<card-or-OPS-id>
+          (retiring legacy units is a mutation; OPS-1424 gated-apply traceability).
 
   tasks:
     - name: Refuse unscoped runs (tony-macbook)
@@ -173,6 +183,16 @@
     kk_mac_script_src: "{{ playbook_dir }}/../../scripts/ops/kk-mac-gdrive-backup.sh"
     kk_mac_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-mac-gdrive-backup.sh"
     kk_mac_rclone: /opt/homebrew/bin/rclone
+    kk_backup_card_id: ""
+
+  pre_tasks:
+    - name: Gate — require card id for gated apply
+      ansible.builtin.assert:
+        that:
+          - (kk_backup_card_id | length > 0) or (not (kk_mac_backup_apply | bool))
+        fail_msg: >-
+          kk_mac_backup_apply=true requires -e kk_backup_card_id=<card-or-OPS-id>
+          (installing backup worker is a mutation; OPS-1424 gated-apply traceability).
 
   tasks:
     - name: Refuse unscoped runs (kk-mac)
@@ -259,6 +279,17 @@
     kk_mac_trigger_src: "{{ playbook_dir }}/../../scripts/ops/kk-mac-gdrive-backup-trigger.sh"
     kk_mac_trigger_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-mac-gdrive-backup-trigger.sh"
     kk_mac_systemd_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    kk_backup_card_id: ""
+    kk_mac_unit_src_dir: "{{ playbook_dir }}/../files/tony-dell/user-units"
+
+  pre_tasks:
+    - name: Gate — require card id for gated apply
+      ansible.builtin.assert:
+        that:
+          - (kk_backup_card_id | length > 0) or (not (kk_mac_backup_apply | bool))
+        fail_msg: >-
+          kk_mac_backup_apply=true requires -e kk_backup_card_id=<card-or-OPS-id>
+          (installing timer/trigger is a mutation; OPS-1424 gated-apply traceability).
 
   tasks:
     - name: Refuse unscoped runs (tony-dell)
@@ -301,37 +332,17 @@
 
     - name: Install kk-mac-gdrive-backup.service on tony-dell
       ansible.builtin.copy:
+        src: "{{ kk_mac_unit_src_dir }}/kk-mac-gdrive-backup.service"
         dest: "{{ kk_mac_systemd_dir }}/kk-mac-gdrive-backup.service"
         mode: "0644"
-        content: |
-          [Unit]
-          Description=KK-Mac Desktop + Downloads -> Google Drive daily backup (via SSH when kk-mac awake)
-          After=default.target
-
-          [Service]
-          Type=oneshot
-          ExecStart=%h/.local/bin/kk-mac-gdrive-backup-trigger.sh
-          Nice=10
-          TimeoutStartSec=0
       when: kk_mac_backup_apply | bool
       register: kk_mac_service_unit
 
     - name: Install kk-mac-gdrive-backup.timer on tony-dell
       ansible.builtin.copy:
+        src: "{{ kk_mac_unit_src_dir }}/kk-mac-gdrive-backup.timer"
         dest: "{{ kk_mac_systemd_dir }}/kk-mac-gdrive-backup.timer"
         mode: "0644"
-        content: |
-          [Unit]
-          Description=Daily KK-Mac Desktop + Downloads -> Google Drive backup (daytime wake-aware poll)
-
-          [Timer]
-          OnCalendar=*-*-* 09,12,15,18,21:00:00
-          RandomizedDelaySec=600
-          Persistent=true
-          Unit=kk-mac-gdrive-backup.service
-
-          [Install]
-          WantedBy=timers.target
       when: kk_mac_backup_apply | bool
       register: kk_mac_timer_unit
 
