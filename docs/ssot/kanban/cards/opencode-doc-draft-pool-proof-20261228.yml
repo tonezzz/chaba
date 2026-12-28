@@ -25,7 +25,7 @@ action:
   - con01
   - S3
   status: queued
-  queued_at: 1798488373
+  queued_at: 1798488388
   executor: opencode
   task_class: report
   lane_envelope:
@@ -59,11 +59,12 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 0
+  attempts: 1
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
   sweep:
     stale_running: 2026-12-28 16:13
     session_gone: 2026-12-28 16:13
+  result: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
 ref: OPS-3540
 comms:
 - at: 2026-12-28 15:38
@@ -386,7 +387,14 @@ comms:
   from: chaba
   text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
     card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-29 03:06
+  from: con01
+  text: claimed
+- at: 2026-12-29 03:06
+  from: con01
+  text: 'finished (failed): start failed: staged profile admission contract: lane envelope differs from the declared
+    executor/card/host/model/class — auto-retry queued (attempt 2/2) (column -> backlog)'
 spec_verified: '2026-12-28'
 ansible: 'na: read-only opencode lane proof artifact under evals/opencode-lane/out/; no host configuration'
 claim:
-  since: 2026-12-29 00:06
+  since: 2026-12-29 03:06
