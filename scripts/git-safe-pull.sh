@@ -212,6 +212,26 @@ for _st in rebase-merge rebase-apply; do
       && echo "git-safe-pull: cleared phantom $_st state -> ${_st}.phantom-$TS" >&2
   fi
 done
+
+# Stale index.lock reaper (card git-safe-pull-stale-index-lock-reaper,
+# OPS-3549, incident 2026-12-25→28 on tony-dell mirror): a git process
+# killed mid-index-write leaves <gitdir>/index.lock behind — an O_EXCL
+# create file that makes EVERY subsequent git op fail with "Unable to
+# create index.lock". git pull --rebase --autostash dies at
+# "Cannot autostash", the checkout silently drifts (12,782 commits in
+# 3 days) while every sync reports failure. index.lock is held only
+# for the duration of an index write — seconds, never hours — so a
+# lock older than the threshold is definitionally stale. Rename aside
+# (evidence kept), never delete; younger locks are left alone.
+_ILOCK_MIN_AGE="${SAFE_PULL_INDEX_LOCK_MIN_AGE_S:-3600}"
+if [ -f "$GITDIR_ABS/index.lock" ]; then
+  _ilock_age=$(( $(date +%s) - $(stat -c %Y "$GITDIR_ABS/index.lock" 2>/dev/null || echo 0) ))
+  if [ "$_ilock_age" -gt "$_ILOCK_MIN_AGE" ]; then
+    mv "$GITDIR_ABS/index.lock" "$GITDIR_ABS/index.lock.reaped-$TS" \
+      && echo "git-safe-pull: reaped stale index.lock (age ${_ilock_age}s > ${_ILOCK_MIN_AGE}s) -> index.lock.reaped-$TS" >&2
+  fi
+fi
+
 # Upstream-wins set = PRODUCER-OWNED paths only (OPS-2018, 2026-12-07).
 # The old ^docs/ssot/ blanket silently dropped hand-edited SSOT source
 # on rebase races — it ate the data-census manifest entry (OPS-1989)
