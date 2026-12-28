@@ -1593,6 +1593,223 @@ load();setInterval(load,120000);
 if(location.hash)show(decodeURIComponent(location.hash.slice(1)));
 </script>"""
 
+
+# ---------- MCP agent surface ----------
+# JSON-RPC 2.0 over POST /mcp (edge path /apps/phoneapp/mcp — the
+# prefix is stripped before it reaches us). Plain-JSON responses, no
+# SSE: enough for request/response tools. Gives OpenChamber,
+# Antigravity and any MCP client board + phone control without
+# tailnet ssh or per-endpoint knowledge. Read tools hit board-api via
+# api(); write tools use the same POST doors as /api/*.
+
+MCP_LATEST = "2025-06-18"
+
+MCP_TOOLS = [
+    {"name": "phone_status",
+     "description": "Chaba phone vitals from ~/status.json: app version, "
+                    "voice ws_state, battery, network, persona, uptime.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "board_attention",
+     "description": "Needs-you/attention feed — open decisions, waits "
+                    "and failures across the kanban.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "board_cards",
+     "description": "List kanban cards; optional column filter.",
+     "inputSchema": {"type": "object", "properties": {
+         "column": {"type": "string",
+                    "description": "backlog|doing|review|done"},
+         "id": {"type": "string", "description": "single card id"},
+         "limit": {"type": "integer", "default": 50}},
+      "required": []}},
+    {"name": "board_comment",
+     "description": "Add a comms comment to a card.",
+     "inputSchema": {"type": "object", "properties": {
+         "id": {"type": "string"}, "text": {"type": "string"},
+         "from": {"type": "string", "default": "agent"}},
+      "required": ["id", "text"]}},
+    {"name": "board_card",
+     "description": "Create a kanban card (id auto if omitted).",
+     "inputSchema": {"type": "object", "properties": {
+         "id": {"type": "string"}, "title": {"type": "string"},
+         "column": {"type": "string", "default": "backlog"},
+         "priority": {"type": "string",
+                      "enum": ["high", "medium", "low"]},
+         "brief": {"type": "string"}, "spec": {"type": "string"},
+         "tags": {"type": "string", "description": "comma list"}},
+      "required": ["title"]}},
+    {"name": "board_action",
+     "description": "Move/queue/retry/retire a card.",
+     "inputSchema": {"type": "object", "properties": {
+         "id": {"type": "string"},
+         "do": {"type": "string",
+                "enum": ["move", "queue", "retry", "retire"]},
+         "column": {"type": "string"},
+         "reason": {"type": "string"},
+         "from": {"type": "string", "default": "agent"}},
+      "required": ["id", "do"]}},
+    {"name": "board_request",
+     "description": "Attach a request (with optional clickable "
+                    "options) to a card — for questions waiting on a "
+                    "human.",
+     "inputSchema": {"type": "object", "properties": {
+         "id": {"type": "string"}, "ask": {"type": "string"},
+         "options": {"type": "array",
+                     "items": {"type": "string"},
+                     "description": "plain labels or 'id|label|action'"},
+         "suggested": {"type": "string"},
+         "from": {"type": "string", "default": "agent"}},
+      "required": ["id", "ask"]}},
+    {"name": "board_respond",
+     "description": "Answer an open card request.",
+     "inputSchema": {"type": "object", "properties": {
+         "id": {"type": "string"}, "request_id": {"type": "string"},
+         "answer": {"type": "string"},
+         "from": {"type": "string", "default": "agent"}},
+      "required": ["id", "request_id", "answer"]}},
+    {"name": "inbox_add",
+     "description": "Add a focus-inbox entry (loose asks/ideas).",
+     "inputSchema": {"type": "object", "properties": {
+         "text": {"type": "string"},
+         "owner": {"type": "string", "default": "tony"}},
+      "required": ["text"]}},
+    {"name": "compose_status",
+     "description": "KK music composer job status by task_id.",
+     "inputSchema": {"type": "object", "properties": {
+         "task_id": {"type": "string"}}, "required": ["task_id"]}},
+]
+
+
+def _mcp_text(payload):
+    """Wrap a JSON-able payload as an MCP tool text result."""
+    return {"content": [{"type": "text",
+                         "text": json.dumps(payload, ensure_ascii=False,
+                                            default=str)}]}
+
+
+def _mcp_tool_result(rid, payload):
+    return {"jsonrpc": "2.0", "id": rid,
+            "result": {"content": [{"type": "text", "text":
+                                    json.dumps(payload, ensure_ascii=False,
+                                               default=str)}]}}
+
+
+def _mcp_call(name, args):
+    """Dispatch one tools/call. Returns (ok, payload-dict-or-error)."""
+    a = args or {}
+    if name == "phone_status":
+        try:
+            return True, json.loads(
+                open(os.path.join(HOME, "status.json")).read())
+        except Exception as e:
+            return False, {"error": f"status.json unreadable: {e}"}
+    if name == "board_attention":
+        code, d = api("GET", "/board/attention")
+        return code == 200, d
+    if name == "board_cards":
+        qs = "?limit=%s" % int(a.get("limit") or 50)
+        if a.get("column"):
+            qs += "&column=" + str(a["column"])
+        if a.get("id"):
+            qs += "&id=" + str(a["id"])
+        code, d = api("GET", "/cards" + qs)
+        return code == 200, d
+    if name == "board_comment":
+        code, d = api("POST", "/comment",
+                      {"id": a["id"], "from": a.get("from") or "agent",
+                       "text": a["text"]})
+        return code == 200, d
+    if name == "board_card":
+        body = {"title": a["title"], "column": a.get("column") or "backlog"}
+        for k in ("id", "priority", "brief", "spec"):
+            if a.get(k):
+                body[k] = a[k]
+        if a.get("tags"):
+            body["tags"] = [t.strip() for t in str(a["tags"]).split(",")
+                            if t.strip()]
+        code, d = api("POST", "/card", body)
+        return code == 200, d
+    if name == "board_action":
+        body = {"id": a["id"], "from": a.get("from") or "agent",
+                "do": a["do"]}
+        if a.get("column"):
+            body["column"] = a["column"]
+        if a["do"] == "retire":
+            body["reason"] = a.get("reason") or "retired via mcp"
+        code, d = api("POST", "/action", body)
+        return code == 200, d
+    if name == "board_request":
+        opts = []
+        for spec in (a.get("options") or []):
+            parts = [p.strip() for p in str(spec).split("|")]
+            if len(parts) == 1:
+                opts.append(parts[0])
+            elif len(parts) >= 2:
+                o = {"id": parts[0], "label": parts[1]}
+                if len(parts) > 2 and parts[2].lower() in (
+                        "queue", "retry", "close", "hold", "none"):
+                    o["action"] = parts[2].lower()
+                opts.append(o)
+        body = {"id": a["id"], "from": a.get("from") or "agent",
+                "ask": a["ask"]}
+        if opts:
+            body["options"] = opts
+        if a.get("suggested"):
+            body["suggested"] = a["suggested"]
+        code, d = api("POST", "/request", body)
+        return code == 200, d
+    if name == "board_respond":
+        code, d = api("POST", "/respond",
+                      {"id": a["id"], "request_id": a["request_id"],
+                       "from": a.get("from") or "agent",
+                       "answer": a["answer"]})
+        return code == 200, d
+    if name == "inbox_add":
+        code, d = api("POST", "/inbox",
+                      {"text": a["text"], "owner": a.get("owner") or "tony"})
+        return code == 200, d
+    if name == "compose_status":
+        code, d = compose_status(str(a.get("task_id") or ""))
+        return code == 200, d
+    return False, {"error": f"unknown tool {name}"}
+
+
+def mcp_handle(payload):
+    """One JSON-RPC message or batch -> response dict|list|None.
+    Notifications (no id) get no reply per JSON-RPC."""
+    def one(msg):
+        rid = msg.get("id")
+        method = msg.get("method")
+        params = msg.get("params") or {}
+        if method == "initialize":
+            return {"jsonrpc": "2.0", "id": rid, "result": {
+                "protocolVersion": MCP_LATEST,
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "chaba-phone", "version": "1.0"}}}
+        if method == "ping":
+            return {"jsonrpc": "2.0", "id": rid, "result": {}}
+        if method == "tools/list":
+            return {"jsonrpc": "2.0", "id": rid,
+                    "result": {"tools": MCP_TOOLS}}
+        if method == "tools/call":
+            name = (params.get("name") or "")
+            ok, payload = _mcp_call(name, params.get("arguments"))
+            if ok:
+                return {"jsonrpc": "2.0", "id": rid,
+                        "result": _mcp_tool_result(rid, payload)["result"]}
+            return {"jsonrpc": "2.0", "id": rid,
+                    "result": {"content": [{"type": "text",
+                            "text": json.dumps(payload, default=str)}],
+                               "isError": True}}
+        if rid is None:
+            return None
+        return {"jsonrpc": "2.0", "id": rid,
+                "error": {"code": -32601,
+                          "message": f"method not found: {method}"}}
+    if isinstance(payload, list):
+        out = [r for r in (one(m) for m in payload) if r is not None]
+        return out or None
+    return one(payload) if isinstance(payload, dict) else None
+
 class H(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json"):
         b = body.encode() if isinstance(body, str) else body
@@ -1662,6 +1879,11 @@ class H(BaseHTTPRequestHandler):
             self._send(200, base64.b64decode(ICON_192), "image/png")
         elif p == "/icon-512.png":
             self._send(200, base64.b64decode(ICON_512), "image/png")
+        elif p == "/mcp":
+            self._send(405, json.dumps(
+                {"jsonrpc": "2.0", "error": {"code": -32000,
+                 "message": "MCP endpoint is POST-only (JSON-RPC)"}}),
+                "application/json")
         elif p == "/status.json":
             try: self._send(200, open(os.path.join(HOME, "status.json"), "rb").read())
             except Exception: self._send(404, "{}")
@@ -1673,7 +1895,16 @@ class H(BaseHTTPRequestHandler):
         p = urlparse(self.path).path
         if p.startswith("/apps/board-api/"): p = "/api/" + p[len("/apps/board-api/"):]
         elif p.startswith("/apps/board/"): p = "/" + p[len("/apps/board/"):]
-        if p.startswith("/api/"):
+        if p == "/mcp":
+            ln = int(self.headers.get("Content-Length", 0))
+            try: payload = json.loads(self.rfile.read(ln) or b"{}")
+            except Exception: payload = {}
+            resp = mcp_handle(payload)
+            if resp is None:
+                self._send(202, "", "text/plain")
+            else:
+                self._send(200, json.dumps(resp))
+        elif p.startswith("/api/"):
             ln = int(self.headers.get("Content-Length", 0))
             try: body = json.loads(self.rfile.read(ln) or b"{}")
             except Exception: body = {}
