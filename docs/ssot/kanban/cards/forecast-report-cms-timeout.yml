@@ -1,7 +1,7 @@
 id: forecast-report-cms-timeout
 title: 'gold-forecast-eval: cms=failed read-timeout after UTC fix — investigate endpoint'
 column: backlog
-updated: 2026-12-24 22:15
+updated: 2026-12-28 21:12
 brief: 'After fixing forecast_report.py UTC bug (2026-12-15), report runs but logs ''cms=failed: The read operation
   timed out'' — CMS write path timing out while tg=sent works. Verify the daily forecast report reaches its durable
   surface.'
@@ -17,6 +17,9 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
+  status: queued
+  queued_at: 1798467141
+  host: tony-dell
 ref: OPS-2564
 comms:
 - at: 2026-12-15 16:07
@@ -31,5 +34,25 @@ comms:
   from: devin
   text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
     backfill (strict-flip)'
+- at: 2026-12-28 21:12
+  from: devin
+  text: 'VERIFIED FIXED 2026-12-28 ~22:30 ICT. Dispatch landed a4d3c324786 (timeout 30->120s + one idempotent retry
+    on slug-keyed /report upsert; /report regenerates the CMS index so >30s writes are legitimate). Verified live:
+    manual run of live/forecast_report.py -> cms=published, tg=sent; CMS page market-theory-benchmark updated stamp
+    moved 2026-12-26 -> 2026-12-28T14:10Z (was stale 2 days during the timeout window). Next scheduled fire 2026-12-29
+    08:10. Closing.'
+- at: 2026-12-28 21:12
+  from: tony
+  text: host pin -> tony-dell
+- at: 2026-12-28 21:12
+  from: tony
+  text: queued for processing
+- at: 2026-12-28 21:12
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): devin-sandbox-partial-containment-acp-review-blocked
+    (host:tony-dell); gold-thb-usd-lab-fresh-data-csvs-live-on-f89-spec-gap-e1044b (host:tony-dell); ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
+    (host:tony-dell); kk-music-public-edge-spec-gap (host:tony-dell) — auto-extracted hints, verify before parallel
+    dispatch'
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
+claim: {}
