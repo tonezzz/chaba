@@ -1,7 +1,7 @@
 id: doc-draft-agent-local-tool-denial-fails-a90740
 title: 'doc-draft + agent-local: tool_denial fails verified-pass lane runs'
-column: doing
-updated: 2026-12-29 05:10
+column: review
+updated: 2026-12-29 05:18
 spec: 'Found during OPS-3530 Phase-1 pool proof (card opencode-doc-draft-pool-proof-20261228, 2026-12-28). Two independent
   hosts ran the staged doc-draft envelope to verdict=pass + artifact_landed=true, yet the unit exited 1 and the
   card recorded ''finished (failed)''.
@@ -42,7 +42,7 @@ spec: 'Found during OPS-3530 Phase-1 pool proof (card opencode-doc-draft-pool-pr
   profile set with the reason recorded.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798449447
   lane: free_lane
   lane_source: kw
@@ -55,6 +55,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691229-050741-found-during-ops-3530-phase-1-
+  result: 'exit=0 github/github-mcp-server, org.opencontainers.image.description=GitHub''s official MCP Server)
+    | devin-task-25691229-050741-found-during-ops-3530-phase-1-.service: Consumed 48.923s CPU time over 2min 34.936s
+    wall clock time, 1.2G memory peak.'
+  verified: false
 comms:
 - at: 2026-12-28 16:17
   from: chaba
@@ -436,8 +440,24 @@ comms:
   text: 'done: agent-local removed from doc-draft model.allowed (commit 9b37127) — explicit pins now fail model-not-admitted->devin
     fallback; unpinned free_lane resolves gemini-3.5-flash-lite (already proven: pool-proof-b exit=0 verdict=pass
     on mn01). KB note updated. Outcome doc: dispatch-outcome-25691229-050741-found-during-ops-3530-phase-1-.md'
+- at: 2026-12-29 05:18
+  from: tony-dell
+  text: 'finished (ok): exit=0 github/github-mcp-server, org.opencontainers.image.description=GitHub''s official
+    MCP Server) | devin-task-2569122'
+- at: 2026-12-29 05:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 05:18
+  from: chaba
+  text: pushed dispatch/25691229-050741-found-during-ops-3530-phase-1- to origin
+- at: 2026-12-29 05:18
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-29 05:18
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-3545
 ansible: 'na: opencode lane repo code fix (scratch cwd/tool_denial); no host/service config'
 claim:
   since: 2026-12-29 05:07
-  session: 25691229-050741-found-during-ops-3530-phase-1-
+review_kind: verify
