@@ -29,7 +29,7 @@ index 6b3028e..c0c4083 100644
              payload["filterMeta"] = filter_meta
          if threshold:
 diff --git a/backend/memory_ops.py b/backend/memory_ops.py
-index 744d6e4..8de05bd 100644
+index 44d10c2..69047bc 100644
 --- a/backend/memory_ops.py
 +++ b/backend/memory_ops.py
 @@ -17,6 +17,8 @@ import time
@@ -121,7 +121,7 @@ index 744d6e4..8de05bd 100644
  
  def _fts_norm(raw: Any) -> float:
      """bm25f raw score -> ~cosine band. K is derived so the confident
-@@ -505,6 +580,7 @@ async def _bank_docs(
+@@ -528,6 +603,7 @@ async def _bank_docs(
      q: str,
      limit: int,
      include_inactive: bool,
@@ -129,7 +129,7 @@ index 744d6e4..8de05bd 100644
  ) -> tuple[list[dict[str, Any]], bool]:
      """Fetch candidate docs for one bank: vector search on a real query,
      meta-filtered listing otherwise; falls back to listing when the
-@@ -518,19 +594,31 @@ async def _bank_docs(
+@@ -541,19 +617,31 @@ async def _bank_docs(
          statuses = ["active", "draft"] if _draft_bank_allowed(bank) else ["active"]
          filter_meta = {"status": statuses}
      if q and q != "*":
@@ -168,7 +168,7 @@ index 744d6e4..8de05bd 100644
          if docs is None:
              # Degraded: widen the listing well past the caller's limit so
              # keyword ranking has candidates to work with — an unordered
-@@ -645,10 +733,12 @@ async def _timed_bank_docs(
+@@ -668,10 +756,12 @@ async def _timed_bank_docs(
      q: str,
      limit: int,
      include_inactive: bool,
@@ -182,7 +182,7 @@ index 744d6e4..8de05bd 100644
      return docs, degraded, time.perf_counter() - t0
  
  
-@@ -658,6 +748,7 @@ async def _bank_docs_fts(
+@@ -681,6 +771,7 @@ async def _bank_docs_fts(
      q: str,
      limit: int,
      include_inactive: bool,
@@ -190,7 +190,7 @@ index 744d6e4..8de05bd 100644
  ) -> tuple[list[dict[str, Any]], bool]:
      """FTS (bm25f) candidate fetch for one bank — the cheap first leg of
      fts-first mode. Ops-routed collections have no FTS guarantee and keep
-@@ -667,13 +758,13 @@ async def _bank_docs_fts(
+@@ -690,13 +781,13 @@ async def _bank_docs_fts(
      so a bank never goes dark because the keyword index hiccuped."""
      if mddb.is_ops_routed(bank.mddb_collection):
          docs, degraded = await _bank_docs(
@@ -206,7 +206,7 @@ index 744d6e4..8de05bd 100644
          return docs, degraded
      filter_meta = None
      if not include_inactive and bank.writable:
-@@ -687,7 +778,7 @@ async def _bank_docs_fts(
+@@ -710,7 +801,7 @@ async def _bank_docs_fts(
      )
      if docs is None:
          docs, degraded = await _bank_docs(
@@ -215,7 +215,7 @@ index 744d6e4..8de05bd 100644
          return docs, degraded
      for doc in docs or []:
          raw = doc.get("score")
-@@ -702,10 +793,11 @@ async def _timed_bank_docs_fts(
+@@ -725,10 +816,11 @@ async def _timed_bank_docs_fts(
      q: str,
      limit: int,
      include_inactive: bool,
@@ -228,7 +228,7 @@ index 744d6e4..8de05bd 100644
      return docs, degraded, time.perf_counter() - t0
  
  
-@@ -738,6 +830,7 @@ async def _gather_bank_docs(
+@@ -761,6 +853,7 @@ async def _gather_bank_docs(
      limit: int,
      include_inactive: bool,
      fts: bool,
@@ -236,7 +236,7 @@ index 744d6e4..8de05bd 100644
  ) -> list[tuple[list[dict[str, Any]], bool, float]]:
      """Plane-gated fan-out shared by the vector and fts-first phases —
      same ADA_PLANE_CONCURRENCY semaphore discipline as the original
-@@ -751,9 +844,9 @@ async def _gather_bank_docs(
+@@ -774,9 +867,9 @@ async def _gather_bank_docs(
          async with sem:
              if fts:
                  return await _timed_bank_docs_fts(
@@ -248,7 +248,7 @@ index 744d6e4..8de05bd 100644
  
      return list(await asyncio.gather(*(_gated(b) for b in banks)))
  
-@@ -764,6 +857,7 @@ async def _search_banks_fts_first(
+@@ -787,6 +880,7 @@ async def _search_banks_fts_first(
      q: str,
      limit: int,
      include_inactive: bool,
@@ -256,7 +256,7 @@ index 744d6e4..8de05bd 100644
  ) -> tuple[list[tuple[list[dict[str, Any]], bool, float]], dict[str, Any]]:
      """Two-phase fan-out for ADA_MEMORY_SEARCH_MODE='fts-first'.
      Phase 1: FTS-only. If any bank's best raw bm25f score clears
-@@ -771,7 +865,7 @@ async def _search_banks_fts_first(
+@@ -794,7 +888,7 @@ async def _search_banks_fts_first(
      otherwise phase 2 runs vector and per-bank lists fuse via RRF.
      Returns (per-bank (docs, degraded, elapsed) in banks order, meta)."""
      fts_results = await _gather_bank_docs(
@@ -265,7 +265,7 @@ index 744d6e4..8de05bd 100644
      max_raw = max(
          (float(d.get("_fts_raw") or 0.0)
           for docs, _deg, _el in fts_results for d in docs),
-@@ -793,7 +887,8 @@ async def _search_banks_fts_first(
+@@ -816,7 +910,8 @@ async def _search_banks_fts_first(
      try:
          vec_results = await asyncio.wait_for(
              _gather_bank_docs(
@@ -275,7 +275,7 @@ index 744d6e4..8de05bd 100644
              timeout=ADA_FTS_FIRST_VECTOR_BUDGET_S)
      except (asyncio.TimeoutError, TimeoutError):
          return ([(_rrf_merge([docs]), True, elapsed)
-@@ -986,14 +1081,21 @@ async def memory_search(
+@@ -1009,14 +1104,21 @@ async def memory_search(
              banks = kept
          fts_first = (ADA_MEMORY_SEARCH_MODE == "fts-first"
                       and q and q != "*" and not include_inactive)
