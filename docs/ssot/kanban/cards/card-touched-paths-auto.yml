@@ -1,7 +1,7 @@
 id: card-touched-paths-auto
 title: Auto touched-paths at card creation for queue collision checks
-column: backlog
-updated: 2026-12-28 19:36
+column: done
+updated: 2026-12-28 20:06
 brief: Extract likely-touched paths from card spec at /card creation so queue-time collision checks don't rely on
   manual spec reading.
 priority: low
@@ -85,5 +85,17 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-28, ansible=na: repo/script work only; no host or service changes by
     devin: multi-session efficiency batch'
+- at: 2026-12-28 20:06
+  from: devin
+  text: 'Done inline (master e446469663e). board-api: extract_touched_paths() (repo-path regex + host regex, ''host:''
+    prefix) -> action.touched_paths stored at /card create (action present or spawn-and-queue) and settable via
+    ACTION_KEYS//card-set. queue_collision_warn() compares against queued+running cards (live-extracts legacy cards
+    missing the field) and posts an advisory comms NOTE at both /action do=queue and /card create+queue — never
+    gates, names up to 4 overlapping cards+paths. Regex sanity-teste'
+- at: 2026-12-28 20:06
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-28'
 ansible: 'na: repo/script work only; no host or service changes'
+action:
+  status: done
