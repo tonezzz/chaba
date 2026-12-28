@@ -2,24 +2,10 @@
   {
     "type": "function",
     "name": "fly_to_location",
-    "description": "Fly the God's Eye View camera to a known city, geocoded country/region/city/landmark, or explicit WGS84 coordinate. Countries/cities frame the whole place; landmarks/buildings use close framing.",
+    "description": "Fly the God's Eye View camera to a geocoded country/region/city/landmark, or explicit WGS84 coordinate. Countries/cities frame the whole place; landmarks/buildings use close framing.",
     "parameters": {
       "type": "object",
       "properties": {
-        "locationId": {
-          "type": "string",
-          "enum": [
-            "austin",
-            "sf",
-            "nyc",
-            "tokyo",
-            "london",
-            "paris",
-            "dubai",
-            "dc"
-          ],
-          "description": "Known city preset ID. Use when the requested place matches one of these cities."
-        },
         "query": {
           "type": "string",
           "description": "Plain place search query, e.g. \"London\", \"Eiffel Tower\", or \"Dubai Marina\". \"pointer\" = the spot under the cursor."
@@ -62,7 +48,7 @@
   {
     "type": "function",
     "name": "select_nearest_aircraft",
-    "description": "Atomically fly to a place, wait for arrival, enable and load Flights or Military Flights in that viewport, exclude on-ground records, and select/follow the nearest airborne aircraft. Healthy fallback feeds remain usable and are reported in the result. This does not open Contacts or Cockpit.",
+    "description": "Atomically fly to a place, wait for arrival, enable and load Flights or Military Flights in that viewport, exclude on-ground records, and select/follow the nearest airborne aircraft. Healthy fallback feeds remain usable and are reported in the result.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -107,6 +93,45 @@
       "required": [
         "layerId"
       ]
+    }
+  },
+  {
+    "type": "function",
+    "name": "show_street_level",
+    "description": "Fly to a place and open its nearest street-level photo; Street View switches to Google 3D (billed). No query: view centre.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Place or address; \"pointer\" = under the cursor.",
+          "maxLength": 160
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "provider": {
+          "type": "string",
+          "description": "google = Street View; others by name; omit: the lit source.",
+          "enum": [
+            "google",
+            "mapillary",
+            "kartaview",
+            "panoramax"
+          ]
+        },
+        "referent": {
+          "type": "integer",
+          "description": "Numbered item n from the last result list."
+        }
+      }
     }
   },
   {
@@ -157,8 +182,12 @@
       "properties": {
         "layerId": {
           "type": "string",
-          "description": "Spoken names: my receiver/local adsb→local-adsb; ships/vessels→ais-live-vessels; rocket launches/launches→rocket-launches; fires/wildfires→local-firms; fire perimeters/wildfire perimeters→fire-perimeters; cyclones/hurricanes→weather-cyclones; weather radar/radar→weather-radar; weather satellite/clouds→weather-satellite; lightning/lightning strikes→weather-lightning; buses/trains→transit; bike share/bikes→bikeshare; traffic cameras/cameras→cctv; flock cameras/license plate readers→alpr-cameras; street level/street-level imagery→street-level; recent satellite imagery/recent imagery→recent-imagery; military bases/bases→military-installations; datacenters/data centers→local-datacenters; dams→local-dams; submarine cables/undersea cables→telegeography-submarine-cables; flood history/flood zones→local-flood-inundation-high; flood risk medium/medium flood risk→local-flood-inundation-medium; flood risk low/low flood risk→local-flood-inundation-low.",
+          "description": "Spoken names: navigation integrity→gnss-integrity;nautical charts→sea-marks;ski slopes/ski runs→ski-pistes;my receiver→local-adsb;ships→ais-live-vessels;fires/wildfires→local-firms;wildfire perimeters→fire-perimeters;flood history/flood zones→local-flood-inundation-high;flood risk medium/medium flood risk→local-flood-inundation-medium;flood risk low/low flood risk→local-flood-inundation-low;hurricanes→weather-cyclones;clouds→weather-satellite;lightning strikes→weather-lightning;aqhi→air-quality;buses/trains→transit;traffic cameras/cameras→cctv;flock cameras/license plate readers→alpr-cameras;street-level imagery→street-level;recent satellite imagery→recent-imagery;military bases/bases→military-installations;undersea cables→telegeography-submarine-cables;map search results→osm-places.",
           "enum": [
+            "gnss-integrity",
+            "s2-ghostmaps",
+            "sea-marks",
+            "ski-pistes",
             "flights",
             "military",
             "local-adsb",
@@ -168,11 +197,15 @@
             "earthquakes",
             "local-firms",
             "fire-perimeters",
+            "local-flood-inundation-high",
+            "local-flood-inundation-medium",
+            "local-flood-inundation-low",
             "weather-cyclones",
             "weather-radar",
             "weather-satellite",
             "weather-lightning",
             "wind",
+            "air-quality",
             "traffic",
             "transit",
             "bikeshare",
@@ -186,9 +219,7 @@
             "local-datacenters",
             "local-dams",
             "telegeography-submarine-cables",
-            "local-flood-inundation-high",
-            "local-flood-inundation-medium",
-            "local-flood-inundation-low"
+            "osm-places"
           ]
         },
         "enabled": {
@@ -211,6 +242,10 @@
         "layerId": {
           "type": "string",
           "enum": [
+            "gnss-integrity",
+            "s2-ghostmaps",
+            "sea-marks",
+            "ski-pistes",
             "flights",
             "military",
             "local-adsb",
@@ -220,11 +255,15 @@
             "earthquakes",
             "local-firms",
             "fire-perimeters",
+            "local-flood-inundation-high",
+            "local-flood-inundation-medium",
+            "local-flood-inundation-low",
             "weather-cyclones",
             "weather-radar",
             "weather-satellite",
             "weather-lightning",
             "wind",
+            "air-quality",
             "traffic",
             "transit",
             "bikeshare",
@@ -238,9 +277,7 @@
             "local-datacenters",
             "local-dams",
             "telegeography-submarine-cables",
-            "local-flood-inundation-high",
-            "local-flood-inundation-medium",
-            "local-flood-inundation-low"
+            "osm-places"
           ],
           "description": "Optional layer row to scroll into view and highlight."
         }
@@ -250,7 +287,7 @@
   {
     "type": "function",
     "name": "set_panel_open",
-    "description": "Open or close a GEV UI panel/dropdown.",
+    "description": "Camera settings/tools=camera-settings (requires an open camera card). Street Level=street-level-panel. Open Context preserves the selected card. Contacts/show nearby requires set_context_mode nearby. Visual/Visual Presets/styles/filters/map sources=pp-toggles; Scenes/saved scenes=scene-panel; Voice Settings=voice-settings; voice control/Preview=voice-preview; Provider Settings/API keys=provider-settings. Voice panels exit Cockpit directly. radio/cctv/weather/recent-imagery open Context (radio/cctv turn their layer on); space-missions-panel turns on the Space Missions layer and opens its list in Context when available.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -258,15 +295,20 @@
           "type": "string",
           "enum": [
             "data-panel",
-            "location-bar",
-            "control-panel",
             "cctv-panel",
+            "camera-settings",
             "radio-panel",
             "scene-panel",
+            "utilities-panel",
             "pp-toggles",
             "global-context-panel",
+            "street-level-panel",
+            "space-missions-panel",
             "weather-panel",
-            "recent-imagery-panel"
+            "recent-imagery-panel",
+            "voice-settings",
+            "voice-preview",
+            "provider-settings"
           ]
         },
         "open": {
@@ -281,8 +323,26 @@
   },
   {
     "type": "function",
+    "name": "set_voice_inactivity_timeout",
+    "description": "Set the requested exact inactivity duration directly: integer minutes 1–60, 0=None. Report applied/persisted truthfully; an unsaved live change is not saved.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "minutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "minutes"
+      ]
+    }
+  },
+  {
+    "type": "function",
     "name": "set_context_mode",
-    "description": "Enter or exit the Global Context sub-mode used by Contacts and Space Missions. Use Contacts only when the user explicitly requests Contacts, and Space Missions only when explicitly requested. A request to open the parent Context panel alone uses set_panel_open and must not activate either sub-mode. Selecting an aircraft does not imply Context.",
+    "description": "Contacts/show nearby: mode=nearby clears the selected card and shows Nearby, keeping layers. Explicit Space Missions turns its layer on and shows its list; off turns it off.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -290,12 +350,10 @@
           "type": "string",
           "enum": [
             "off",
-            "contacts",
-            "flights",
+            "nearby",
             "space-missions",
             "missions"
-          ],
-          "description": "Use off to exit context mode."
+          ]
         }
       },
       "required": [
@@ -306,7 +364,7 @@
   {
     "type": "function",
     "name": "control_cockpit",
-    "description": "Read or control Cockpit when the user explicitly requests Cockpit: establish Contacts and enter from a selected or tracked aircraft; exit; or navigate nearby Contacts with optional filters. Selecting or viewing an aircraft alone must not enter Cockpit.",
+    "description": "Cockpit: enter on aircraft (icao24/callsign; tracks it) or a selected/tracked one (needs only its own Flights/Military layer on, not Contacts; opens Contacts itself, no set_context_mode), exit, status, or next/previous. Nothing tracked or targetLayer off: fails with candidates or layerOff. exit with voicePanel preview/settings exits and shows that voice panel.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -320,7 +378,7 @@
             "prev",
             "status"
           ],
-          "description": "previous/next (or prev) navigates through nearby contacts in Cockpit context."
+          "description": "previous/next (or prev) cycles nearby Cockpit contacts."
         },
         "targetLayer": {
           "type": "string",
@@ -330,11 +388,27 @@
             "ais-live-vessels",
             "military-installations"
           ],
-          "description": "Optional contact layer filter for next/previous (for example military for a military-only cycle)."
+          "description": "Optional next/previous layer filter (e.g. military-only)."
         },
         "aircraftClass": {
           "type": "string",
-          "description": "Optional aircraft class filter (for example helicopter) when using next/previous navigation."
+          "description": "Optional next/previous aircraft class filter (e.g. helicopter)."
+        },
+        "aircraft": {
+          "type": "string",
+          "description": "icao24 or callsign to ride (in Cockpit, switches the ride); analyst_query finds one by verticalRateMps, altitudeM or onGround.",
+          "maxLength": 40
+        },
+        "enableLayers": {
+          "type": "boolean",
+          "description": "true = turn targetLayer on if off."
+        },
+        "voicePanel": {
+          "type": "string",
+          "enum": [
+            "preview",
+            "settings"
+          ]
         }
       },
       "required": [
@@ -357,8 +431,7 @@
             "surveillance",
             "thermal",
             "anime",
-            "noir",
-            "snow"
+            "noir"
           ]
         }
       },
@@ -412,7 +485,7 @@
   {
     "type": "function",
     "name": "get_current_view_state",
-    "description": "Read the current camera, style, Context, Cockpit, HUD, detection, map stack, post-processing, scene-playback, tracked-entity, and layer state before choosing another action.",
+    "description": "Read the current camera, style, Context, Cockpit, HUD, detection, map stack, post-processing, scene-playback, tracked-entity, and layer state before choosing another action. Tracked aircraft emergency status is a crowd-sourced transponder broadcast, not a confirmed incident: quote emergencyBroadcast and never infer a hijack or an incident ending from a code change.",
     "parameters": {
       "type": "object",
       "properties": {}
@@ -438,9 +511,7 @@
           "type": "string",
           "enum": [
             "tactical",
-            "operator",
-            "minimal",
-            "cyber"
+            "minimal"
           ]
         }
       }
@@ -449,7 +520,7 @@
   {
     "type": "function",
     "name": "set_cyber_sonar",
-    "description": "Adjust Cyber-only sonar controls. Requires the Cyber HUD layout; never switches layout or HUD visibility. Omitted fields stay unchanged. Returns actual settings and separate map/contact sweep activity. A saved setting does not mean the effect is active.",
+    "description": "Adjust the Sonar visual style, which works over any HUD layout. Never switches layout or HUD visibility. Omitted fields stay unchanged. Returns actual settings and separate map/contact sweep activity. A saved setting does not mean the effect is active.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -584,6 +655,15 @@
   },
   {
     "type": "function",
+    "name": "open_stories",
+    "description": "Open the Stories Explore list on request (\"open Stories\", \"show the story list\"). Turns off voice.",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "type": "function",
     "name": "control_scene",
     "description": "Cinematic scene playback: list scenes, play one scene by name, stop, advance, or read status. Play starts a single named scene and returns immediately.",
     "parameters": {
@@ -611,8 +691,126 @@
   },
   {
     "type": "function",
+    "name": "control_time",
+    "description": "The world timeline: status, seek, play, pause, speed or live. status gives the time shown, live/playing, speed, the reachable earliest/latest, and the local date, weekday and time zone (read it when a calendar word needs today). A seek outside the timeline goes to its nearest end (clamped:true) and pauses play, like the slider. play runs from the time shown, never while live. Its returned time and live/playing are the state reached. NO_TIMELINE: no layer that is on has time to show. SCENE_PLAYING: a scene sets the time.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "status",
+            "seek",
+            "play",
+            "pause",
+            "speed",
+            "live"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "description": "seek to: ISO date-time (\"2026-11-29T18:00\"), local unless it ends in Z/offset; or a time of day (\"18:00\") on today's date plus dayOffset, never relative to the time shown.",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "dayOffset": {
+          "type": "integer",
+          "description": "Days from today for a time-of-day at: \"yesterday at 6 pm\" = at \"18:00\", dayOffset -1.",
+          "minimum": -3660,
+          "maximum": 3660
+        },
+        "offsetMinutes": {
+          "type": "number",
+          "description": "seek by a signed move: \"rewind an hour\" = -60, \"back a day\" = -1440. Minutes, not a timestamp.",
+          "minimum": -5270400,
+          "maximum": 5270400
+        },
+        "relativeTo": {
+          "type": "string",
+          "description": "timeline (default, the time shown) or now (\"two hours ago\").",
+          "enum": [
+            "timeline",
+            "now"
+          ]
+        },
+        "speed": {
+          "type": "string",
+          "description": "World time per second; for speed, or with play to set it first.",
+          "enum": [
+            "real",
+            "minute",
+            "hour",
+            "day",
+            "week"
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
+  },
+  {
+    "type": "function",
+    "name": "filter_flights",
+    "description": "Choose what the Flights layer draws (turning it on if off): categories (the row's chips), airlines, aircraft types. Hidden flights leave the map and counts. set replaces the whole filter (name every part wanted); clear shows all; status reads. shown is the count drawn. Military is another layer.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "set",
+            "clear",
+            "status"
+          ]
+        },
+        "categories": {
+          "type": "array",
+          "description": "Categories to show; the rest are hidden.",
+          "minItems": 1,
+          "maxItems": 7,
+          "items": {
+            "type": "string",
+            "enum": [
+              "airliners",
+              "regional",
+              "bizjets",
+              "light",
+              "helicopters",
+              "ground",
+              "other"
+            ]
+          }
+        },
+        "airlines": {
+          "type": "array",
+          "description": "ICAO airline designators (callsign prefix): Delta DAL, United UAL.",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          }
+        },
+        "types": {
+          "type": "array",
+          "description": "ICAO type designators (A320, B738); a family is each of its types.",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]{2,4}$"
+          }
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
+  },
+  {
+    "type": "function",
     "name": "control_cctv",
-    "description": "CCTV camera operations: enable/disable the layer, select a camera by name, next/prev/nearest/focus, toggle coverage wedges / projection overlay / auto-hop, \"viewshed\" for color-coded per-camera coverage volumes, and \"adjust\" for the on-camera calibration gizmo.",
+    "description": "CCTV camera operations: select by name; next/prev walk Context's Cameras list by view centre; nearest; focus flies to the open camera; toggle coverage wedges / projection overlay / auto-hop, \"viewshed\" for color-coded per-camera coverage volumes, and \"adjust\" for the on-camera calibration gizmo. Turns the CCTV layer on if off.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -650,7 +848,7 @@
   {
     "type": "function",
     "name": "control_radio",
-    "description": "Control Internet Radio playback without moving the map. Use select whenever the request includes a station category, name, country, coordinates, or nearby place—even when the user says play. Use play only for an unqualified \"turn on/start the radio\" request so the current or nearest station begins. Enable only reveals the Radio layer/markers without audio. Also supports disable, resume, pause, stop, next/previous, volume, and status.",
+    "description": "Internet Radio. play starts sound from the current or nearest station; select starts sound from a station picked by category, name, country, coordinates or nearby place; enable shows the stations on the map with no sound; disable hides them and stops the sound. Also resume, pause, stop, next/previous, volume and status. The map does not move.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -669,7 +867,7 @@
             "select",
             "status"
           ],
-          "description": "Use select for any request qualified by category, station, country, coordinates, or place. Use play only for an unqualified turn on/start/listen request. Use enable only when the user explicitly asks to show or enable the Radio layer or its markers without requesting audio."
+          "description": "play and select start sound (play with a category, place or station picks that station, as select does); enable and disable only show or hide the station markers."
         },
         "volumePct": {
           "type": "number",
@@ -689,7 +887,7 @@
             "traffic-transit",
             "music"
           ],
-          "description": "Station category for select/next/previous. When the user requests playback with a category, action must be select, not play."
+          "description": "Station category used by select, next and previous."
         },
         "locationId": {
           "type": "string",
@@ -751,7 +949,7 @@
         },
         "layerId": {
           "type": "string",
-          "description": "Optional: flights, military, ais-live-vessels or satellites. Other layers are not trackable; for fires use query \"biggest fire\"."
+          "description": "Optional: flights, military, ais-live-vessels or satellites; the named layer is turned on if it is off, then searched. Without it, the enabled layers are searched. Other layers are not trackable; for fires use query \"biggest fire\" (turns the fires layer on)."
         },
         "referent": {
           "type": "integer",
@@ -780,7 +978,7 @@
   {
     "type": "function",
     "name": "frame_overhead",
-    "description": "Cinematically frame entities near the current view: pulls the camera back and angles it so nearby aircraft, ships, or satellites are visible together.",
+    "description": "Cinematically frame entities near the current view: pulls the camera back and angles it so nearby aircraft, ships, or satellites are visible together. Turns the framed layer on if off.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -806,7 +1004,7 @@
   {
     "type": "function",
     "name": "annotate_map",
-    "description": "Mark places on the 3D map as you talk about them (see WHITEBOARD): pins, highlights, footprints and boundaries, arrows, routes and labels. Give place names (or explicit lat/lng); the app resolves real positions and outlines. Several places may go in one call.",
+    "description": "Mark places on the 3D map as you talk about them (see WHITEBOARD): pins, highlights, footprints, arrows, routes and labels. Give place names (or explicit lat/lng); the app resolves real positions and outlines.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -833,7 +1031,7 @@
               "target": {
                 "type": "string",
                 "maxLength": 200,
-                "description": "Place name to resolve (\"Palace of Fine Arts, San Francisco\"), or \"pointer\" for the spot under the cursor. A monument inside a larger landmark gets its own name + city (\"Tejano Monument, Austin\"), never \"X at the Texas State Capitol\" (that stacks them on one centroid)."
+                "description": "Place name to resolve (\"Palace of Fine Arts, San Francisco\"), \"pointer\" for the spot under the cursor, or \"referent:n\" for item n of the last list. A monument inside a larger landmark gets its own name + city (\"Tejano Monument, Austin\"), never \"X at the Texas State Capitol\"."
               },
               "points": {
                 "type": "array",
@@ -920,7 +1118,7 @@
                   "green",
                   "red"
                 ],
-                "description": "Accent color. primary = neutral, amber = point of interest, cyan = infrastructure, green = confirmed/safe, red = alert."
+                "description": "Leave out for the highlight green; only when the user asks for a color or marks need telling apart."
               },
               "footprint": {
                 "type": "boolean",
@@ -977,7 +1175,7 @@
         },
         "flyTo": {
           "type": "boolean",
-          "description": "Also move the camera to frame the first annotation. Default false — leave false if the user is already looking at the spot."
+          "description": "Frame the first mark; accepts places far from the view (failures list farMatches). Off-screen marks frame themselves."
         },
         "persist": {
           "type": "boolean",
@@ -1001,7 +1199,7 @@
   {
     "type": "function",
     "name": "move_camera",
-    "description": "Direct the camera like a drone operator: orbit the current view target, pan, tilt, or rotate — one bounded nudge (mode=once) or continuous motion until stopped (mode=continuous). Continuous motion also stops on any manual camera input or when a navigation tool runs. Say the RESULTING state when confirming (\"Orbiting slowly\").",
+    "description": "Direct the camera like a drone operator: orbit the current view target, pan, tilt, or rotate — one bounded nudge (mode=once) or continuous motion until stopped (mode=continuous). Continuous motion also stops on any manual camera input or when a navigation tool runs. Say the RESULTING state when confirming (\"Orbiting slowly\"). Globe rotation (rotate_globe) spins Earth right continuously by default; explicit direction, mode and speed take precedence. From close in it zooms out first.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -1012,6 +1210,7 @@
             "pan",
             "tilt",
             "rotate",
+            "rotate_globe",
             "stop"
           ]
         },
@@ -1023,7 +1222,7 @@
             "up",
             "down"
           ],
-          "description": "Required except for orbit (defaults right/clockwise) and stop."
+          "description": "Pan/rotate/tilt steps; orbit/rotate_globe default right."
         },
         "speed": {
           "type": "string",
@@ -1039,7 +1238,11 @@
             "once",
             "continuous"
           ],
-          "description": "once = bounded eased nudge (default); continuous = until stop/manual input."
+          "description": "once = bounded eased nudge; continuous = until stop/manual input. rotate_globe defaults continuous; other motions default once."
+        },
+        "pitchDeg": {
+          "type": "number",
+          "description": "Absolute; -45 default, -89 top-down."
         }
       },
       "required": [
@@ -1072,7 +1275,7 @@
   {
     "type": "function",
     "name": "analyst_query",
-    "description": "Counts, lists, superlatives and attribute filters over records loaded by ENABLED layers — \"how many flights over Texas\", \"biggest fire near LA\", \"ships headed to Oakland\", \"next rocket launch\". A requested list or ranking requires this tool even after set_context_mode returned a Contacts count; that count alone has no requested items. complete:false means the count is a floor (\"at least\") and rankings cover the records examined; partial names unanswered layers. Items carry lat/lon for a follow-up fly_to_location. ok:false codes: LAYER_OFF (offer to enable), NOT_READY (loading), FOLLOW_UP_MISMATCH (ask again without followUp), UNKNOWN_FIELD/UNKNOWN_SCOPE/BAD_VALUE (retry with the allowed values).",
+    "description": "Counts, lists, superlatives, attribute filters, and map spotlighting over layer records — \"how many flights over Texas\", \"biggest fire near LA\", \"highlight tankers in the Strait of Hormuz\", \"only Starlink satellites\", \"hide tankers\". Use show=\"highlight\"|\"only\"|\"hide\" to spotlight, isolate, or hide matches on the map (turning off layers on and framing an out-of-view named place when needed); show=\"list\" (default) answers without moving the camera. A requested list or ranking requires this tool even after set_context_mode returned a Contacts count; that count alone has no requested items. complete:false means the count is a floor (\"at least\") and rankings cover the records examined; partial names unanswered layers. Items carry lat/lon for a follow-up fly_to_location. Off layers: layersOff. ok:false codes: LAYER_OFF (all off), NOT_READY (loading), NEEDS_CLARIFICATION (ask which), FOLLOW_UP_MISMATCH (ask again without followUp), UNKNOWN_FIELD/UNKNOWN_SCOPE/BAD_VALUE (retry with the allowed values). Aircraft emergency fields describe broadcasts, not confirmed incidents: narrate emergencyBroadcast with emergencySource. emergencyKind values are general, unlawful, nordo, downed, minfuel and lifeguard; GEV treats the last two as priorities (emergency:false). lastContactAtMs says when the transponder was last heard, not when the status arrived.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -1091,19 +1294,21 @@
               "local-firms",
               "fire-perimeters",
               "weather-cyclones",
+              "air-quality",
               "transit",
               "bikeshare",
               "alpr-cameras",
               "military-installations",
               "local-datacenters",
-              "local-dams"
+              "local-dams",
+              "osm-places"
             ]
           },
           "description": "Layers to query. fires → local-firms; ships → ais-live-vessels; buses/trains → transit; hurricanes → weather-cyclones; bases → military-installations; my receiver → local-adsb. Units differ per layer, so rank speed within one layer."
         },
         "scope": {
           "type": "object",
-          "description": "Always set it (see WHERE). Explicit \"in view\" uses view; \"nearby\" uses view when Contacts is off. Around the active Contacts subject uses radius with the requested km and center omitted, never view: the five closest within 250 km use scope:{kind:\"radius\",km:250}, sortBy:\"distance\", limit:5. For another requested radius use its actual km, not 250. pointer = \"around here/this\" while pointing (radius at the cursor); region = \"over Texas\"; radius with center {lat, lon} = \"near <place>\" or explicit coordinates; anywhere = no place (\"biggest anywhere\", \"today\"). Preserve explicit view, named place, pointer and explicit center even while Contacts is active; never invent coordinates. There is no drawn-area scope yet: say so rather than answering for the view.",
+          "description": "Always set it (see WHERE). Explicit \"in view\" uses view; \"nearby\" uses view when Contacts is off. Around the active Contacts subject uses radius with the requested km and center omitted, never view: the five closest within 250 km use scope:{kind:\"radius\",km:250}, sortBy:\"distance\", limit:5. For another requested radius use its actual km, not 250. pointer = \"around here/this\" while pointing (radius at the cursor); region = named area with name (\"over Texas\", \"in Washington DC\", \"Strait of Hormuz\"); radius = explicit center {lat, lon} with km (from resolve_area/search_places for a named radius, or omitted center around the active Contacts subject; radius never geocodes by name); anywhere = no place (\"biggest anywhere\", \"today\"); area + areaId from resolve_area; drawn = \"my/selected area or shape\"; annotation = \"the area you outlined\". Preserve explicit view, named place, pointer and explicit center even while Contacts is active; never invent coordinates.",
           "properties": {
             "kind": {
               "type": "string",
@@ -1112,12 +1317,23 @@
                 "region",
                 "radius",
                 "anywhere",
-                "pointer"
+                "pointer",
+                "area",
+                "drawn",
+                "annotation"
               ]
             },
             "name": {
               "type": "string",
-              "description": "For kind=region: a state/country (\"Texas\", \"France\") or a named natural region (\"the Alps\", \"Gulf of Mexico\")."
+              "description": "For kind=region: a city, state, country, or named natural region (\"Washington DC\", \"Texas\", \"France\", \"the Alps\", \"Strait of Hormuz\")."
+            },
+            "areaId": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 60
             },
             "km": {
               "type": "number",
@@ -1147,7 +1363,7 @@
         },
         "filters": {
           "type": "array",
-          "description": "ANDed; values keep their type (numbers, true/false). Altitude is meters (40,000 ft = 12192). Time fields take ISO; ageHours = hours ago. Every layer has id, lat, lon. Fields — flights: altitudeM,speedMps,verticalRateMps,heading(deg),callsign,icao24,originCountry,operator,aircraftClass,military,onGround,routeOrigin,routeDestination; military: as flights minus routeOrigin,routeDestination; local-adsb: altitudeM,speedKts,heading(deg),callsign,icao24,onGround; ais-live-vessels: speedKts,courseDeg,name,mmsi,shipType,destination; satellites: altitudeM,speedMps,name,noradId,satelliteClass,group; rocket-launches: name,provider,status,launchSite,missionName,launchTimeMs,hoursUntil(h); earthquakes: magnitude,depthKm,place,timeMs; local-firms: frp(MW),confidence(0-1),satellite,sensor,acqTime; fire-perimeters: acres(acres),containedPct(%),personnel,costToDate(USD),name,state,county,cause,behavior,complexity,discoveredTime; weather-cyclones: name,classification,basin,windKt,pressureHpa; transit: mode,routeId,speedMps,courseDeg,status,occupancy; bikeshare: bikesAvailable,docksAvailable,capacity,name,city,renting; alpr-cameras: operator,manufacturer,cameraType,directionDeg; military-installations: name,class,kind; local-datacenters: name,operator,capacity; local-dams: name,operator,river,output.",
+          "description": "ANDed; values keep their type (numbers, true/false). Altitude is meters (40,000 ft = 12192). Time fields take ISO; ageHours = hours ago. Every layer has id, lat, lon. Fields — flights: altitudeM,speedMps,verticalRateMps,heading(deg),callsign,icao24,originCountry,flag,operator,aircraftClass,military,onGround,squawk,emergency,emergencyKind,emergencySource,emergencyBroadcast,lastContactAtMs,routeOrigin,routeDestination; military: as flights minus routeOrigin,routeDestination; local-adsb: altitudeM,speedKts,heading(deg),callsign,icao24,onGround; ais-live-vessels: speedKts,courseDeg,name,mmsi,shipType,vesselCategory,flag,destination; satellites: altitudeM,speedMps,name,noradId,satelliteClass,group; rocket-launches: name,provider,status,launchSite,missionName,launchTimeMs,hoursUntil(h); earthquakes: magnitude,depthKm,place,timeMs; local-firms: frp(MW),confidence(0-1),satellite,sensor,acqTime; fire-perimeters: acres(acres),containedPct(%),personnel,costToDate(USD),name,state,county,cause,behavior,complexity,discoveredTime,lastGrowthTime; weather-cyclones: name,classification,basin,windKt,pressureHpa; air-quality: value,units,parameter,averagingMinutes(min),kind,note,pm25(µg/m³),pm10(µg/m³),o3(µg/m³),no2(µg/m³),so2(µg/m³),co(mg/m³),band,scale,provider,name,zone,observedMs; transit: mode,routeId,speedMps,courseDeg,status,occupancy; bikeshare: bikesAvailable,docksAvailable,capacity,name,city,renting; alpr-cameras: operator,manufacturer,cameraType,directionDeg; military-installations: name,originalName,class,kind; local-datacenters: name,operator,capacity; local-dams: name,operator,river,output; osm-places: open24h,emergency,fee,wheelchair,access,sector,name,operator,religion,denomination,cuisine,sport,capacity,beds,rooms,floors,heightM,elevationM,startYear,kind,brand,openingHours,startDate,city,nearKm,nearName,farFromKm,farFromAtLeastKm,farFromName.",
           "items": {
             "type": "object",
             "properties": {
@@ -1177,7 +1393,7 @@
         },
         "sortBy": {
           "type": "string",
-          "description": "Field to rank by, or \"distance\" (nearest first unless sortDir=desc)."
+          "description": "Exact layer field to rank by (e.g. speedKts for vessels, speedMps for flights/satellites, altitudeM, magnitude, frp), or \"distance\" (nearest first unless sortDir=desc)."
         },
         "sortDir": {
           "type": "string",
@@ -1192,6 +1408,268 @@
         "followUp": {
           "type": "boolean",
           "description": "true = re-filter the last answer (its layers) instead of fresh data."
+        },
+        "enableLayers": {
+          "type": "boolean",
+          "description": "true = turn off layers on, then answer."
+        },
+        "show": {
+          "type": "string",
+          "description": "list (default): count/list without moving the camera. highlight: spotlight matches on the map. only: isolate matches and hide non-matches on those layers. hide: hide matches while keeping the rest visible. Non-list modes turn off layers on and frame an out-of-view named place when needed.",
+          "enum": [
+            "list",
+            "highlight",
+            "only",
+            "hide"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "name": "resolve_area",
+    "description": "Named place → reusable areaId for analyst_query scope {kind:area} and other area tools. draw=true outlines it (\"outline Bagmati province\"); around=true is \"an area around <landmark>\": its enclosing mapped area, else a buffer marked approximate (radiusM sizes a circle). needsClarification: ask which, then call again with its candidateId. AREA_TIMEOUT: the lookup timed out; a retry can succeed.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "The place as said, with any kind word.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "level": {
+          "type": "string",
+          "description": "Only when the user names the kind.",
+          "enum": [
+            "country",
+            "admin1",
+            "admin2",
+            "city",
+            "district",
+            "natural",
+            "site"
+          ]
+        },
+        "within": {
+          "type": "string",
+          "description": "Country or state the user added.",
+          "maxLength": 120
+        },
+        "candidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^ne:(?:country|state|county|natural):[\\p{L}\\p{M}\\p{N}]+(?:-[\\p{L}\\p{M}\\p{N}]+)*$"
+        },
+        "draw": {
+          "type": "boolean"
+        },
+        "around": {
+          "type": "boolean"
+        },
+        "radiusM": {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 20000
+        },
+        "flyTo": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "name": "find_imagery",
+    "description": "Satellite imagery (Sentinel-2 10 m ≤200 km, Sentinel-2/Landsat 30 m, VIIRS daily; 30 days): pins the best day in Recent Imagery. areaId from resolve_area; area=pointer for \"this spot\"; else the view. source s2: 10 m only. beforeDate: plus best day ≤ it, side by side. BOX_REFUSED: offer to zoom in. DISPLACED: leave it. SOURCES_OFF: ask which detail.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "areaId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "area": {
+          "type": "string",
+          "enum": [
+            "view",
+            "pointer"
+          ]
+        },
+        "dateRange": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "maxLength": 30
+            },
+            "to": {
+              "type": "string",
+              "maxLength": 30
+            },
+            "days": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 30
+            }
+          }
+        },
+        "beforeDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "maxCloudPct": {
+          "type": "number",
+          "description": "\"cloud-free\" → 10.",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "s2",
+            "hls",
+            "viirs",
+            "any"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "name": "osm_query",
+    "description": "OpenStreetMap places of one kind (\"hospitals in Kathmandu\"). areaId from resolve_area; omit for the view. Shows numbered pins (referents), the last answer. \"Which one…?\": answer, then annotate_map type area, target \"referent:n\", label \"name · fact\". countScope bounding-box: approximate count. OSM_TIMEOUT: retry once. Combine freely: conditions (all must hold), near/farFrom another kind, sortBy distance (from center, else the view), near, farFrom or a number field. Say how many have a fact known; unknown is not \"no\". Tallest: sortBy heightM, limit 1; oldest: startYear, sortDir asc.",
+    "parameters": {
+      "type": "object",
+      "required": [
+        "what"
+      ],
+      "properties": {
+        "what": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "areaId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "countOnly": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "conditions": {
+          "type": "array",
+          "description": "sector (who runs it): public|private|other; access: public|customers|private; wheelchair: yes|limited|no; operator includes brand; a text value may be a list of alternatives.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "open24h",
+                  "emergency",
+                  "fee",
+                  "wheelchair",
+                  "access",
+                  "sector",
+                  "name",
+                  "operator",
+                  "religion",
+                  "denomination",
+                  "cuisine",
+                  "sport",
+                  "capacity",
+                  "beds",
+                  "rooms",
+                  "floors",
+                  "heightM",
+                  "elevationM",
+                  "startYear"
+                ]
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "gt",
+                  "gte",
+                  "lt",
+                  "lte",
+                  "eq",
+                  "neq",
+                  "contains"
+                ]
+              },
+              "value": {}
+            },
+            "required": [
+              "field",
+              "op",
+              "value"
+            ]
+          }
+        },
+        "near": {
+          "type": "object",
+          "properties": {
+            "what": {
+              "type": "string"
+            },
+            "km": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "what",
+            "km"
+          ]
+        },
+        "farFrom": {
+          "type": "object",
+          "properties": {
+            "what": {
+              "type": "string"
+            },
+            "km": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "what",
+            "km"
+          ]
+        },
+        "sortBy": {
+          "type": "string"
+        },
+        "sortDir": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "center": {
+          "type": "object",
+          "properties": {
+            "lat": {
+              "type": "number"
+            },
+            "lon": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "lat",
+            "lon"
+          ]
         }
       }
     }
@@ -1262,36 +1740,60 @@
   },
   {
     "type": "function",
-    "name": "play_tour",
-    "description": "Play a named flyover tour: the camera visits each waypoint in order, dwells at each stop, and shows narration captions. Playback is detached — checkpoints are reported in order; use tour_status to read progress.",
+    "name": "clear_spotlight",
+    "description": "Clear the active spotlight.",
     "parameters": {
       "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "tour": {
-          "type": "string",
-          "description": "Tour id from the tours index (flagship: 'london-icons') or a URL to a tour JSON file."
-        },
-        "startAt": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Optional 0-based stop index to resume from."
-        },
-        "lang": {
-          "type": "string",
-          "description": "Narration language code when the tour provides alternates (e.g. 'th')."
-        }
-      }
+      "properties": {}
     }
   },
   {
     "type": "function",
-    "name": "tour_status",
-    "description": "Read tour playback state: idle/playing/done/stopped, the current stop, and the ordered list of checkpoints reached so far.",
+    "name": "run_workflow",
+    "description": "Analysis workflow by name at a place: \"live cameras in Austin\" (live_cameras), \"next satellite pass over Kyiv\" (satellite_pass). Shows in Context ▸ Runs; say its summary.",
     "parameters": {
       "type": "object",
-      "additionalProperties": false,
-      "properties": {}
+      "required": [
+        "workflow"
+      ],
+      "properties": {
+        "workflow": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string",
+          "description": "Place or coordinates as said; omit for here."
+        },
+        "where": {
+          "type": "string",
+          "description": "here: selected, else drawn, else view. drawn: my area.",
+          "enum": [
+            "here",
+            "selected",
+            "drawn",
+            "view"
+          ]
+        },
+        "areaId": {
+          "type": "string",
+          "description": "resolve_area id or drawn area; beats place."
+        },
+        "buffer_km": {
+          "type": "number",
+          "description": "Grow (+) or shrink (-) it, km.",
+          "minimum": -5,
+          "maximum": 50
+        },
+        "satellite": {
+          "type": "string",
+          "description": "Satellite or NORAD ID said.",
+          "maxLength": 80
+        },
+        "params": {
+          "type": "object",
+          "description": "Other inputs by name."
+        }
+      }
     }
   }
 ]
