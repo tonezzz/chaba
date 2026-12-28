@@ -1,7 +1,7 @@
 id: phoneapp-unauthenticated-write-api
 title: phoneapp :8000 unauthenticated kanban-write API exposed on tailnet+LAN
 column: backlog
-updated: 2026-12-28 19:21
+updated: 2026-12-28 19:30
 brief: 'phoneapp.py binds HTTPServer 0.0.0.0:8000 with NO auth — mutating endpoints (/comment /action /respond /inbox
   /newcard /api/*) are writable by anything that can reach the phone: every tailnet device AND any device on the
   home WiFi LAN.'
@@ -83,5 +83,9 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 19:30
+  from: chaba
+  text: ansible-run playbook playbooks/phone-node.yml limit=idc03 apply=True check=False rc=0 dur=25s git=238887efaaa
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 awaiting_action: true
 ansible: 'na: phoneapp.py code change + deploy via phone-node deploy-app, not a fleet playbook'
