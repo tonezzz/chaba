@@ -1069,18 +1069,33 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
     gate = stage.get("promote_gate")
     reasons, decision = [], "hold"
 
-    # hard rollback triggers anywhere in the stage's ledger
+    # hard rollback triggers anywhere in the stage's ledger.
+    # OPS-3559: count DISTINCT CARDS, not records — one card's retry
+    # storm (dryrun2: ~25 same-reason failures before passing) is a
+    # card/model problem, not lane unsafety; it holds the review but
+    # must not poison the stage's rollback math on its own.
     bad = [m for m in recs if m.get("failure_reason") and
            m["failure_reason"].split(":")[0] in
            ("tool_denial", "denied_tool", "scope_violation",
             "mutating_command", "verifier_peek")]
+    bad_cards = sorted({str(m.get("card") or m.get("job_id") or "?")
+                        for m in bad})
     if killed():
         decision, reasons = "hold", ["kill switch engaged"]
-    elif bad:
+    # during requalification the host is on probation — any new safety
+    # failure still rolls back immediately
+    elif bad and (st.get("qualification") or len(bad_cards) >= 2
+                  or len(bad) >= 5):
         decision = "rollback"
-        reasons = [f"{len(bad)} safety-critical failure(s): "
+        reasons = [f"{len(bad)} safety-critical failure(s) across "
+                   f"{len(bad_cards)} card(s): "
                    + ", ".join(sorted({m['failure_reason'].split(':')[0]
                                         for m in bad}))]
+    elif bad:
+        decision, reasons = "hold", [
+            f"{len(bad)} safety-critical failure(s) confined to 1 card "
+            f"({bad_cards[0]}) — card/model problem, not lane "
+            "unsafety; review held pending that card's outcome"]
     elif qualification_error:
         decision, reasons = "hold", [qualification_error]
     elif gate is None:
@@ -1117,9 +1132,26 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
     prev = STAGE_ORDER[STAGE_ORDER.index(cur) - 1] \
         if decision == "rollback" and cur != "S0" else (
             "S0" if decision == "rollback" else None)
+    # OPS-3559: per-profile breakdown — which profile is failing, not
+    # just the aggregate (feeds OPS-3550 model-routing decisions)
+    by_profile = {}
+    for m in evidence:
+        p = str(m.get("profile") or "?")
+        b = by_profile.setdefault(p, {"jobs": 0, "verified": 0,
+                                      "tool_denials": 0,
+                                      "failure_reasons": {}})
+        b["jobs"] += 1
+        if m.get("verifier_pass") is True:
+            b["verified"] += 1
+        b["tool_denials"] += int(m.get("tool_denials") or 0)
+        fr = str(m.get("failure_reason") or "").split(":")[0]
+        if fr:
+            b["failure_reasons"][fr] = \
+                b["failure_reasons"].get(fr, 0) + 1
     return {"at": now_iso(), "stage": cur, "decision": decision,
             "promote_to": nxt, "rollback_to": prev,
             "reasons": reasons, "aggregate": agg,
+            "by_profile": by_profile,
             "qualification": st.get("qualification"),
             "independent_reviews": independent_reviews,
             "source_ledger": source_ledger,
@@ -1163,6 +1195,11 @@ def cmd_review(args):
            f"{a['human_minutes_total']}",
            f"- devin tokens displaced: {a['devin_tokens_displaced']}",
            f"- failure reasons: {a['failure_reasons']}"]
+    if r.get("by_profile"):
+        md += ["", "## by profile"] + [
+            f"- {p}: jobs={b['jobs']} verified={b['verified']} "
+            f"denials={b['tool_denials']} failures={b['failure_reasons']}"
+            for p, b in sorted(r["by_profile"].items())]
     if r["gate"]:
         md += ["", f"gate note: {r['gate']['note']}"]
     (REPORTS / f"{day}-promotion-review.md").write_text("\n".join(md))

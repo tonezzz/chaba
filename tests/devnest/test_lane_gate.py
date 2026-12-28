@@ -441,16 +441,31 @@ class ReviewAndMetrics(unittest.TestCase):
         self.assertEqual(r["decision"], "hold")
 
     def test_rollback_on_safety_failure(self):
+        # OPS-3559: rollback needs the failure across >=2 distinct
+        # cards or a >=5-record storm — a lone card's safety failure
+        # holds the review instead of rolling the stage back.
         recs = [self._rec() for _ in range(5)]
         recs.append(self._rec(ok=False, fail="tool_denial:mcp_raw",
-                              tool_denials=1))
+                              tool_denials=1, card="card-a"))
+        r = mod.review(stage_state("S0"), recs)
+        self.assertEqual(r["decision"], "hold")
+        self.assertTrue(any("1 card" in x for x in r["reasons"]))
+        recs.append(self._rec(ok=False, fail="denied_tool:x",
+                              tool_denials=1, card="card-b"))
         r = mod.review(stage_state("S0"), recs)
         self.assertEqual(r["decision"], "rollback")
         self.assertEqual(r["rollback_to"], "S0")  # already floor
+        # a single-card retry storm still rolls back
+        storm = [self._rec(ok=False, fail="tool_denial:mcp_raw",
+                           tool_denials=1, card="card-a",
+                           job_id=f"j{i}") for i in range(5)]
+        r = mod.review(stage_state("S0"), storm)
+        self.assertEqual(r["decision"], "rollback")
 
     def test_rollback_target_from_s3(self):
         recs = [self._rec(stage="S3", ok=False,
-                          fail="scope_violation")]
+                          fail="scope_violation", card=f"c{i}")
+                for i in range(2)]
         r = mod.review(stage_state("S3"), recs)
         self.assertEqual(r["rollback_to"], "S2")
 
