@@ -6,7 +6,7 @@ subtitle: Production catalog of execution lanes — which work avoids paid
   OPS-0823.
 icon: route
 version: 1
-updated: 2026-12-01
+updated: 2026-12-28
 
 # Routing model (the one rule that makes the math work)
 # Interactive workstation agents (e.g. antigravity / agy CLI) are NOT DevNest
@@ -39,6 +39,9 @@ routing:
       wrong paid_frontier classification spends paid tokens)"
     OPENCODE_LANES: "1 = model lanes execute via opencode instead of
       devin (runner-agent only; gated on OPS-0846 closeout)"
+    CLAUDE_LANES: "1 = executor=claude cards claimable via
+      claude-dispatch.sh (needs authed claude CLI); declared pins
+      fail closed, never fall back to devin"
     JEVOS_URL: "jevos /v1/systemone endpoint; default http://100.102.134.91:8017
       (idc03, primary since 2026-12-06 card jevos-consumer-flip-idc03;
       idc02 :8017 retired to warm standby), idc02 serves
@@ -373,6 +376,26 @@ lanes:
       starved card); contract violation (unadmitted class, artifact
       outside roots) -> verdict=fail, merge held for a human
 
+  claude:
+    label: Claude Code CLI lane — bounded code fixes
+    status: live (claude_route auto-routing; 147 cards in 30d as of 2026-12-28)
+    plane: work
+    executor: >-
+      scripts/devin/claude-dispatch.sh — shares devin-task-* worktree,
+      unit, and close_out merge/test rails; requires CLAUDE_LANES=1 and
+      an authed Claude CLI. Declared executor=claude fails closed.
+    task_classes:
+      - bounded single-repo code fixes and tests (claude_route)
+    verifier: >-
+      card's own done-condition + merge guard + close_out test gate
+    target_host: "dispatch runners with CLAUDE_LANES=1 + authed claude CLI"
+    expected_cost: "Claude plan/API tokens (strong tokens-per-verified-fix)"
+    expected_tokens: session-scale (lower than multi-step devin)
+    evidence_artifact: >-
+      dispatch-outcome-<task>.md + action.result + merged dispatch branch
+    escalation: >-
+      verifier fail or multi-step expansion -> devin or manual
+
   devin:
     label: Devin default — fallback + heavy lane
     status: live (the baseline every cheaper lane buys down)
@@ -418,6 +441,50 @@ lanes:
     escalation: n/a — terminal; classify_lane emits 'manual' and
       claimers defer
 
+candidate_bots:
+  hermesbot:
+    runtime: NousResearch/hermes-agent v0.23.3 (Python 3.11; distinct from hermes3:8b model)
+    status: pilot-bench-passing (not wired to board-api; gateway idle-stopped 2026-11-21)
+    host: idc02
+    path: "~/.hermes/ (unused internal kanban.db); ~/bench_hermes_edu.py"
+    kanban_fit: "R0/R1 non-git MCP/learning-loop cards (edu ledger, DEV-2430 gym, spec-gap)"
+    verdict: "conditional-pilot — build bounded runner-agent adapter over LiteLLM; never use kanban.db as a second board"
+  clawbot:
+    runtime: OpenClaw gateway (@myChabaBot) + GhostRoute OR :free rotation
+    status: live-non-kanban (edu bench emulated in-process on LiteLLM, not live gateway)
+    host: tony-omen
+    path: "~/.openclaw/ (loopback 127.0.0.1:18789)"
+    kanban_fit: "none — loopback desktop host, stateful session compaction, OR :free churn"
+    verdict: "keep-off-kanban — retain for TG DM, escalation rung 3, nightly-digest, vi-skill-eval MCP"
+  cline_kanban:
+    runtime: Cline Kanban container (BasicAuth proxy :3484) + Omen Ollama qwen2.5:7b/qwen3:4b
+    status: stalled-pilot (KNB-0925/KNB-0932/DEV-1004; intake bridge built but starved)
+    host: con01
+    path: "~/cline-kanban-pilot; scripts/colab/packs/cline-kanban-nest-bridge/"
+    kanban_fit: "isolated proposal-only analysis (requires injected context digest)"
+    verdict: "leave-stalled — opencode and claude cover tasks natively inside runner-agent"
+  copilot_acp:
+    runtime: GitHub Copilot CLI/ACP (1,500 AI credits/mo cap)
+    status: eval-done (SYS-1085)
+    host: tony-dell, tony-omen
+    path: "~/.copilot"
+    kanban_fit: "poor — ~35k input tokens (~10.9 AIU / 0.7% monthly cap) per trivial turn"
+    verdict: "pr-review-only — occasional copilot -p / PR review, not Kanban volume"
+  open_swe:
+    runtime: OpenSWE / Robin (LangGraph + MDA)
+    status: parked-eval
+    host: tony-dell
+    path: "~/CascadeProjects/open-swe; ~/.open-swe"
+    kanban_fit: "poor — LangSmith bootstrap dependency and unsandboxed CLI bridge"
+    verdict: "parked"
+  openmausbot:
+    runtime: OpenMausBot (multi-bot CLI chat UI)
+    status: rejected (2026-10-20)
+    host: none
+    path: "MDDB chaba-lessons/lesson-e5b8a63af847"
+    kanban_fit: "none — single-operator transcript store broke member isolation"
+    verdict: "rejected — replaced by /apps/roster/"
+
 reporting:
   monthly_savings: >-
     scripts/board/lane-savings.py — scans the card YAMLs, merged
@@ -459,3 +526,4 @@ references:
     portable info-find skill + read-only info-find opencode profile —
     the unified-retrieval capability gate; Phase 1 conversational
     skill, no queued research executor yet)
+  - docs/reports/2026-12-28-bot-kanban-catalog-assessment.md
