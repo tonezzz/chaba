@@ -749,11 +749,13 @@ def _norm_fill(d: dict, order: dict, acct, fis) -> dict:
     doc_number, doc_kind, contract, security, trade_date, quantity,
     unit_price, direction, fee_*, net_amount_thb).
 
-    The deal payload schema has never been observed non-empty (every
-    order in the ~1-2d /orders window so far was cancelled) — fields
-    are picked defensively across plausible names and the raw row is
-    preserved under deal_raw so the first real fill teaches the exact
-    shape without losing data."""
+    Real deal-row schema observed live 2026-12-28 (verify dispatch
+    ...-spec-gap): {dealDateTime ISO, dealId str, tradeId, volume,
+    price{value,decimalPlaces}} — NO symbol/side/account/fee fields;
+    those come from the parent /orders row (direction) or are simply
+    absent (fees -> None; the email-sync consumer only uses
+    trade_date/security/quantity/unit_price/direction). deal_raw
+    preserves the raw row regardless."""
     qty = _deal_num(d, "volume", "dealVolume", "qty", "quantity",
                     "matchedVolume", "volumeTraded", "dealQty",
                     "executedVolume")
@@ -822,6 +824,7 @@ def _norm_fill(d: dict, order: dict, acct, fis) -> dict:
         "order_side": order.get("side"),
         "order_status": order.get("status"),
         "deal_time": deal_dt,
+        "deal_id": d.get("dealId"),
         "deal_raw": ({"_truncated": True, "head": raw_s[:4000]}
                      if len(raw_s) > 4000 else d),
     }
