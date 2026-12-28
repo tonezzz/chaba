@@ -1,7 +1,7 @@
 id: chaba-phone-vad-gate
 title: 'chaba-phone: on-device VAD gate before voice streaming'
-column: backlog
-updated: 2026-12-28 06:33
+column: done
+updated: 2026-12-28 16:57
 brief: Chaba App v0.4.0 streams mic over WS on PTT. Add on-device voice-activity detection so silence/noise never
   leaves the phone — biggest battery+battery-radio win for the native voice path. Pairs with wake-word work (OPS-3088).
 priority: medium
@@ -28,7 +28,7 @@ spec: 'FEATURE: in Chaba App (github.com/tonezzz/chaba-phone) VoiceSession path,
   VERIFY: hold PTT in quiet room -> near-zero upstream bytes; speak -> full duplex audio; TTS playing -> mic gated.'
 action:
   type: dispatch
-  status: idle
+  status: done
   queued_at: 1797996434
   lane: devin
   lane_source: fallback
@@ -216,6 +216,17 @@ comms:
   text: 'spec-refs-verify 2026-12-28: 1 refs, 1 ok, 0 stale, 0 missing
 
     card chaba-phone-vad-gate (backlog, OPS-3129) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-28 16:57
+  from: devin
+  text: 'DEPLOYED: agent/MicVad.kt — webrtcvad (VadWebRTC) frame gate with preroll ring, endpoint/tail silence,
+    TTS-mute force-close; wired in VoiceSession (initVad, vadStatus stats). On phone since vc107+. Spec met.'
+- at: 2026-12-28 16:57
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261223-125706-feature-in-chaba-app-github-co — nothing to
+    verify'
+- at: 2026-12-28 16:57
+  from: tony
+  text: closed by tony
 ref: OPS-3129
 claim:
   since: 2026-12-23 12:56
