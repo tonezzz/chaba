@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: review
-updated: 2026-12-28 16:28
+updated: 2026-12-28 21:03
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -216,6 +216,12 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691228-155220-phase-1-pool-expansion-no-code:
     1 commit(s) conflict with origin/master '
+- at: 2026-12-28 21:03
+  from: tony
+  text: 'answered s5-branch-code-model-pick: deepseek — Add or-deepseek-v4-flash as cheap strong'
+- at: 2026-12-28 21:03
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -244,7 +250,7 @@ requests:
     adding a cheap strong model like or-deepseek-v4-flash (~$0.05-0.11/session) to STRONG_MODELS+PRICE_TABLE. Also
     needed eventually: branch-code profile enable + independent_devin verifier + promote evidence — but S4 is blocked
     on a clean-job window first (dryrun2 retry storm poisoned the review).'
-  status: open
+  status: answered
   at: 2026-12-28 15:28
   from: devin
   options:
@@ -257,6 +263,7 @@ requests:
   - id: defer
     label: Defer S5 — focus S3/S4 capacity first
     action: none
+  answer: deepseek — Add or-deepseek-v4-flash as cheap strong
 - id: gemini-free-keys-05-08
   ask: 'Phase 5: mint GEMINI_FREE_KEYS_05..08 in fresh AI Studio projects (per-project quota = real capacity). Slots
     are reserved in stacks/idc03/litellm/config.yaml comments; once the keys exist in mddb-gemini.env I wire the
@@ -292,3 +299,4 @@ requests:
 claim:
   since: 2026-12-28 15:51
 review_kind: verify
+awaiting_action: true
