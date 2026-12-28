@@ -1,0 +1,116 @@
+id: nestcode-pseudocode-rust-eval
+title: 'NestCode eval: two-stage pseudocode+tests -> Rust pilot'
+column: backlog
+updated: 2026-12-28 10:41
+brief: 'First NestCode experiment: can a small model produce pseudocode + unit tests (stage 1) that a second stage
+  converts to working Rust with fewer compile-fix cycles than direct spec->code?'
+priority: high
+tags:
+- nestcode
+- eval
+spec: 'Hypothesis (from Gemini research 2026-12-27): stage-1 small model emits pseudocode + unit tests; stage-2
+  converts to target language. Measure whether the intermediate artifact reduces stage-2 compile-fix cycles vs direct
+  generation.
+
+
+  Corpus (already in-repo, no new data needed):
+
+  - Kanban dispatch cards are spec->code pairs: card spec/brief -> dispatch worktree diff -> merged outcome. ~300+
+  candidates in docs/ssot/kanban/cards/ + git history.
+
+  - Rust-flavored subset: the rust/board-scan ports and recent Rust-adjacent dispatches give known-good targets.
+
+  - Extract: spec text -> ''gold'' diff. Split golden (frozen regression) / hard (spec-gap remainders) / adversarial
+  (borrow-checker-failure cases from the board-invariants-rs port).
+
+
+  Candidates:
+
+  - Stage-1: Qwen3-Coder 8B (ollama, tony-omen), BitNet b1.58 2B (CPU ~1.3GB — fits mn01/idc03 via bitnet.cpp),
+  NCM block-denoiser (ncm-code-blocks/ harness, OPS-1325 learnings).
+
+  - Stage-2: same candidates + frontier baseline (current dispatch lane) for comparison.
+
+  - Baseline: direct spec->code with the current dispatch executor.
+
+
+  Metrics (the ones that matter):
+
+  - cargo check / pytest first-pass compile rate
+
+  - compile-fix iterations to green
+
+  - test pass rate of generated unit tests
+
+  - wall-time + token cost per accepted artifact
+
+
+  Infrastructure reuse:
+
+  - Register ''nestcode'' domain in ssot.nest-bench.yml (golden/hard/adversarial suites).
+
+  - Reuse scripts/ada/nest-train-loop.py stage pattern; gate output = board request only.
+
+  - Any new model serving (bitnet.cpp unit, ollama pulls) via ansible playbooks — ansible-first rule.
+
+  - Eval jobs as ssot.jobs.yml entries for timers + job-emit health.
+
+
+  Executor fit: NOT free-opencode (multi-step research). devin lane or local ollama lanes; stage-2 frontier comparisons
+  may use paid_frontier sparingly.
+
+
+  Depends on: nestcode-research-corpus (OPS-3521) for sourced idea inventory — can start corpus extraction in parallel.'
+ref: OPS-3522
+comms:
+- at: 2026-12-28 10:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-research-corpus'' (backlog/idle shares bitnet, code, corpu,
+    entry, gemini, idea)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares artifact, baseline,
+    bench, case, corpu, golden)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares artifact, cost,
+    harness, idea, iteration, loop)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares cycle, domain, generation, pilot, scan)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares direct, good,
+    inventory, text)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/queued shares block, code, cpu,
+    experiment, ncm)'
+awaiting_action: true
