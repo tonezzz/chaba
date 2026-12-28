@@ -1,7 +1,7 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: doing
-updated: 2026-12-28 19:06
+updated: 2026-12-28 19:18
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
@@ -673,6 +673,10 @@ comms:
     clone has no GitHub push creds (https, no credential helper) so the merge never left the box. Merged 28ef5da
     onto ada-voice main@197ce76 cleanly on tony-dell (the edit point, has gh creds); test_transient_retry 13/13
     pass on the merged tree; full suite running before push.'
+- at: 2026-12-28 19:18
+  from: devin
+  text: 'raised request the-ada-voice-fix-28ef5da-is-verified-bu-d6f176: The ada-voice fix (28ef5da) is verified
+    — but it cannot reach origin/main: merge-sweep on idc03 has no GitHub write cred'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -689,6 +693,22 @@ requests:
   at: 2026-12-23 07:24
   from: backlog-spec-enrich
   answer: ★ Fix the tool failures within the ada-voice repository where tool calls and backend integrations reside.
+- id: the-ada-voice-fix-28ef5da-is-verified-bu-d6f176
+  ask: 'The ada-voice fix (28ef5da) is verified — but it cannot reach origin/main: merge-sweep on idc03 has no GitHub
+    write credential for ada-voice (https remote, no creds; none of idc03 ssh keys are ada-voice deploy keys). The
+    merge is already prepared and suite-verified on tony-dell as branch relay-20261228-28ef5da-merge (28ef5da merged
+    onto main@197ce76; 2300 tests pass). How should it land?'
+  status: open
+  at: 2026-12-28 19:18
+  from: devin
+  options:
+  - Add an ada-voice deploy key to idc03 — durable fix, merge-sweep auto-lands the relayed bundle next pass (tracked
+    as ADA-3568)
+  - Upload the prepared merge ref relay-20261228-28ef5da-merge to main from tony-dell ada-voice checkout — one command,
+    branch kept for forensics
+  - Leave stranded — close card verified, revisit creds later
+  suggested: Add an ada-voice deploy key to idc03 — durable fix, merge-sweep auto-lands the relayed bundle next
+    pass (tracked as ADA-3568)
 spec: 'Fix the tool failures within the ada-voice repository where tool calls and backend integrations reside, specifically
   addressing data size and connection errors causing Google Drive and media control tool failures. Host: tony-dell.
   Constraints: do not invent new paths or endpoints beyond what is established in the ada-voice backend. Testable
