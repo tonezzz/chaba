@@ -1,19 +1,53 @@
 id: runner-auto-tony-omen
-title: Runner host `tony-omen` fails 1 dispatch bootstrap check(s)
+title: Runner host `tony-omen` fails 6 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on tony-omen that will strand dispatch cards. Read the note,
   fix on the host, close the card.
-column: done
+column: review
 review_kind: triage
 generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
-priority: high
-note: 'Auto-recovered 2026-12-28: all bootstrap checks pass.'
+priority: medium
+note: 'Failing: chaba clone 224 commits behind origin/master (limit 200); runner-agent: checkout sha dead76c4393957f4
+  != pin 9d3e409ad8e3b58b — chaba clone is stale/divergent; ~/.local/bin/runner-agent sha dead76c4393957f4 != pin
+  9d3e409ad8e3b58b — installed build is stale; dispatch-repos: checkout sha 17bc43464be0d75d != pin 6c45b15afe855801
+  — chaba clone is stale/divergent; ~/.local/bin/dispatch-repos sha 17bc43464be0d75d != pin 6c45b15afe855801 — installed
+  build is stale; ~/.local/bin/runner-agent sha dead76c4393957f4 != repo 9d3e409ad8e3b58b — installed copy drifted;
+  redeploy. Info: chaba origin is fetch-only (by design — no push creds); merge-sweep salvage path verified; ada-voice:
+  push probe ok — declare push:ada-voice in RUNNER_LABELS for the fast path (live probe still gates); sunsynk-card:
+  push probe ok — declare push:sunsynk-card in RUNNER_LABELS for the fast path (live probe still ga'
 help: 'Per-check fixes:
 
   - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
-  on missing dispatch_repos helpers (idc01, 860 behind).'
-updated: '2026-12-28'
+  on missing dispatch_repos helpers (idc01, 860 behind).
+
+  - tool-pin: A deployed tool''s sha differs from the pin read from origin/master (scripts/devin/runner-tooling.manifest.json).
+  Refresh the checkout FIRST (git -C ~/CascadeProjects/chaba pull --ff-only), then run scripts/devin/sync-runner-tools.sh.
+  If the checkout matches the pin but the install does not, the sync was skipped — check the sync-runner-tools journal
+  line (dirty source / no pin / never-downgrade). Do not edit the manifest on a host; bump it in the same commit
+  as the tool.
+
+  - tool-pin: A deployed tool''s sha differs from the pin read from origin/master (scripts/devin/runner-tooling.manifest.json).
+  Refresh the checkout FIRST (git -C ~/CascadeProjects/chaba pull --ff-only), then run scripts/devin/sync-runner-tools.sh.
+  If the checkout matches the pin but the install does not, the sync was skipped — check the sync-runner-tools journal
+  line (dirty source / no pin / never-downgrade). Do not edit the manifest on a host; bump it in the same commit
+  as the tool.
+
+  - tool-pin: A deployed tool''s sha differs from the pin read from origin/master (scripts/devin/runner-tooling.manifest.json).
+  Refresh the checkout FIRST (git -C ~/CascadeProjects/chaba pull --ff-only), then run scripts/devin/sync-runner-tools.sh.
+  If the checkout matches the pin but the install does not, the sync was skipped — check the sync-runner-tools journal
+  line (dirty source / no pin / never-downgrade). Do not edit the manifest on a host; bump it in the same commit
+  as the tool.
+
+  - tool-pin: A deployed tool''s sha differs from the pin read from origin/master (scripts/devin/runner-tooling.manifest.json).
+  Refresh the checkout FIRST (git -C ~/CascadeProjects/chaba pull --ff-only), then run scripts/devin/sync-runner-tools.sh.
+  If the checkout matches the pin but the install does not, the sync was skipped — check the sync-runner-tools journal
+  line (dirty source / no pin / never-downgrade). Do not edit the manifest on a host; bump it in the same commit
+  as the tool.
+
+  - runner-agent: Usually self-heals within one chaba-repo-sync tick (sync-runner-tools.sh via git-safe-pull). Manual:
+  scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent && ssh <host> chmod +x ~/.local/bin/runner-agent'
+updated: '2026-12-29'
 comms:
 - at: 2026-12-25 21:15
   from: chaba
