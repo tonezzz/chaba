@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-28 15:28
+updated: 2026-12-28 15:38
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -124,6 +124,12 @@ comms:
   from: devin
   text: 'raised request gemini-free-keys-05-08: Phase 5: mint GEMINI_FREE_KEYS_05..08 in fresh AI Studio projects
     (per-project quota = real capacity). Slots are reserve'
+- at: 2026-12-28 15:38
+  from: tony
+  text: 'answered mn01-omen-fasttrack-s0-to-s3: proceed'
+- at: 2026-12-28 15:38
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -132,7 +138,7 @@ requests:
   ask: Fast-track mn01 + tony-omen opencode lanes S0->S3? Both have OPENCODE_LANES=1+OPENCODE_BIN+litellm-chaba.env
     groundwork live; pool membership already merged (inert at S0). Same operator-attested lane_gate fast-track path
     as con01 (KNB-2780). On approval I run fast-track on each host + write attestation JSONs.
-  status: open
+  status: answered
   at: 2026-12-28 15:28
   from: devin
   options:
@@ -145,6 +151,7 @@ requests:
   - id: hold
     label: Hold — keep them out of rotation
     action: none
+  answer: proceed
 - id: s5-branch-code-model-pick
   ask: 'S5 branch-code model pick (Phase 4): litellm/or-claude-fable-5.1 (already in STRONG_MODELS, paid ~$) vs
     adding a cheap strong model like or-deepseek-v4-flash (~$0.05-0.11/session) to STRONG_MODELS+PRICE_TABLE. Also
@@ -177,3 +184,4 @@ requests:
   - id: skip
     label: Skip — current 6-key pool is enough
     action: none
+awaiting_action: true
