@@ -1,0 +1,88 @@
+id: nestcode-coding-subset-bench
+title: 'NestCode: coding-shaped corpus subset + first bench sweep'
+column: backlog
+updated: 2026-12-28 19:24
+brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
+priority: medium
+tags:
+- nestcode
+- eval
+spec: 'Follow-up to OPS-3547 (corpus) + OPS-3566 (harness, both done).
+
+
+  Problem: corpus prompts are ops-task-heavy; stage-2 code can''t be meaningfully verified. Need a coding-shaped
+  subset.
+
+
+  Work:
+
+  1. Add --coding-only filter to extract_corpus.py or a subset script: keep records where prompt signals a programming
+  task (keywords: script/function/module/implement/refactor + diff adds >=30 lines of .py/.sh/.rs) OR card spec
+  has code-shaped shape. Target >=50 records.
+
+  2. First bench sweep: run_eval.py over subset, 2-3 model pairs (e.g. qwen3:0.6b->qwen3:14b, llama3.2:1b->3b, qwen2.5:7b
+  self) on tony-omen ollama. ~50 records x ~2min = manageable; run in chunks.
+
+  3. Publish results-<ts>.jsonl summary (pass rates per stage/model) as card comms + docs/reports/nestcode-bench-1.md.
+
+  4. Optional arm: qwen3-coder pull on omen (ollama pull qwen3-coder:30b may be too big; 14b variant if exists)
+  — check disk first.
+
+
+  Done when: subset defined + first sweep results recorded with per-model pass rates. Feeds OPS-3522 program card.
+
+
+  Executor fit: devin lane (repo + live ollama + judgment on filter).'
+ref: BEN-3570
+comms:
+- at: 2026-12-28 19:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares diff, module, task)'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    filter, keyword, self)'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-research-corpus'' (review/done shares code, corpu, nestcode)'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-adb-ansible-connection-plugin'' (backlog/idle shares optional,
+    task)'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares bench, corpu, pass,
+    real)'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares feed, jsonl, record, variant)'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares feed, harness,
+    pass, stage)'
+- at: 2026-12-28 19:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-pseudocode-rust-eval'' (backlog/idle shares code, nestcode,
+    stage)'
+awaiting_action: true
