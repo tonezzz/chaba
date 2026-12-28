@@ -50,7 +50,7 @@ case " $port " in
              "(${ADA_LIVE_URL:-unset — benchmark default :8002}) — parked, " \
              "zero sessions opened (bench-off-paid-lanes)."
         echo "  to authorize one prod run:  echo <card-id> > $SENTINEL"
-        echo "  to retarget to dev lane:    ADA_LIVE_URL=ws://127.0.0.1:8005/ws"
+        echo "  to retarget to dev lane:    ADA_LIVE_URL=ws://100.75.102.88:8005/ws"
         exit 0
     fi ;;
 esac

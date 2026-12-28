@@ -32,7 +32,8 @@ Reviewer backends (--backend):
               verification and as the cheap baseline; it is a MODEL
               call, not the live Ada assistant.
     ada-ws    the real Ada text lane: WS /ws?mode=text session against
-              pwa_server (ada-dev :8005 on idc03 is loopback-only).
+              pwa_server (ada-dev :8005 on tony-omen, tailnet-IP bind —
+              reachable from any tailnet host, loopback refuses).
               Requires ADA_REVIEW_ALLOW_LIVE=1 — activation of the live
               lane is gated on review per the card spec.
     replay    read a canned response from <case>/review-replay.json or
@@ -74,7 +75,8 @@ DEFAULT_LITELLM = os.environ.get("ADA_REVIEW_LITELLM",
                                  "http://100.102.134.91:4000")
 DEFAULT_REVIEW_MODEL = os.environ.get(
     "ADA_REVIEW_MODEL", "gemini-3.5-flash-lite")
-DEFAULT_ADA_WS = os.environ.get("ADA_REVIEW_WS", "http://127.0.0.1:8005")
+DEFAULT_ADA_WS = os.environ.get("ADA_REVIEW_WS",
+                                "http://100.75.102.88:8005")
 
 SEVERITIES = {"critical", "major", "minor", "info"}
 CATEGORIES = {
@@ -493,8 +495,9 @@ def _ada_session_cookie(base: str, api_key: str) -> str | None:
 def _chat_ada_ws(base: str, api_key: str, prompt: str,
                  timeout: int = 300) -> tuple[str, dict]:
     """Real Ada text lane: WS /ws. Runs wherever the lane is
-    reachable (ada-dev :8005 is loopback on idc03). Gated upstream by
-    ADA_REVIEW_ALLOW_LIVE=1 — never invoked by eval defaults."""
+    reachable (ada-dev :8005 is tailnet-IP-bound on tony-omen).
+    Gated upstream by ADA_REVIEW_ALLOW_LIVE=1 — never invoked by
+    eval defaults."""
     import asyncio
     import websockets  # type: ignore
 

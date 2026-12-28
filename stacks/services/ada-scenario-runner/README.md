@@ -135,10 +135,11 @@ sessions / turns / aux calls / tokens / est $ from the backend's own
 the `spend-ledger` CMS page (`domain: ops` → shows in ops-digest) and
 `report/spend-<date>` snapshot docs.
 
-Dev lane: a scenario can set `url: ws://127.0.0.1:8005/ws` to run against
-`ada-dev` (isolated instance — `dev-*` banks only, no HA tools, admin key
-only). Suitable for dispatch/bench/lab-write experiments, NOT for
-memory-recall or person-keyed scenarios.
+Dev lane: a scenario can set `url: ws://100.75.102.88:8005/ws` to run against
+`ada-dev` on tony-omen (isolated instance — `dev-*` banks only, no HA tools,
+admin key only; migrated idc03->omen 2026-11-18). Suitable for
+dispatch/bench/lab-write experiments, NOT for memory-recall or
+person-keyed scenarios.
 
 ## Install (on the Ada host)
 

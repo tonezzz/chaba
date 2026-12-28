@@ -30,7 +30,7 @@ python3 scripts/devnest/ada_result_review.py bundle \
 python3 scripts/devnest/ada_result_review.py review /tmp/bundle.json \
     --backend litellm --model gemini-3.5-flash-lite
 ADA_REVIEW_ALLOW_LIVE=1 python3 scripts/devnest/ada_result_review.py \
-    review bundle.json --backend ada-ws --ada-url http://127.0.0.1:8005
+    review bundle.json --backend ada-ws --ada-url http://100.75.102.88:8005
 
 # shadow eval over the frozen corpus
 python3 scripts/devnest/ada_result_review.py eval --backend replay

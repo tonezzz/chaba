@@ -242,8 +242,8 @@ COUPLING = [
     ("ada-ha-michael", "idc03:8003", "michael-ha (tailnet)", "Michael OWNER LLAT — Phase B pending approval",
      "same tool set"),
     ("ada-kk", "idc03:8007", "kk-ha — no creds in env", "—", "voice card browser→/ada-ws/kk only"),
-    ("ada-kk-dev", "idc03:8009", "none — dev twin of ada-kk", "—", "HA tools excluded"),
-    ("ada-dev", "idc03:8005", "none (upstream removed)", "—", "HA tools excluded"),
+    ("ada-kk-dev", "tony-omen:8009", "none — dev twin of ada-kk (migrated idc03 2026-11-18)", "—", "HA tools excluded"),
+    ("ada-dev", "tony-omen:8005", "none (upstream removed; migrated idc03 2026-11-18)", "—", "HA tools excluded"),
 ]
 
 WHATIF = [

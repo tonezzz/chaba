@@ -1,0 +1,100 @@
+date: 2026-12-29
+title: ada-dev retire-or-start resolved — lane lives on tony-omen, idc03
+       unit stays retired; SSOT + consumer drift corrected
+       (card ada-dev-service-retire-or-start)
+domain: ada
+job: card ada-dev-service-retire-or-start, dispatch 20261229-004032
+host: mn01 (dispatch worktree); verified on idc03 + tony-omen over ssh
+repo: chaba
+
+summary: >
+  The card asked whether ada-dev.service (:8005) on idc03 should be
+  formally retired or started as a second lab lane. Live verification
+  showed the premise was half-stale: the unit name exists on TWO hosts.
+  The idc03 copy has been disabled+inactive since 2026-11-27 (OPS-1511
+  swap reclaim — a documented twin retirement, not a crash); deploy-ada.sh
+  dropped it from the idc03 SERVICES map the same day, closing the known
+  resurrection vector. The ada-dev LANE itself never went away — it was
+  migrated to tony-omen 2026-11-18 (SYS-0151) and is enabled+active there,
+  bound to tailnet IP 100.75.102.88:8005 with no serve mount by design.
+  Verified consumer-side: /api/health ok:true and /api/auth/status 200 on
+  the omen bind; live line-bot.env already routes ada-dev/chaba-dev to
+  ws://100.75.102.88:8005/ws; scenario gates run in --live-url remote mode
+  so the dead idc03 unit cannot gate them. Decision: keep the lane on
+  omen, keep the idc03 unit retired — no start, no new serve route.
+
+verified_state:
+  idc03:
+    ada-dev.service: "disabled + inactive (dead) — matches
+      ssot.audit.hosts.yml expected_state: inactive"
+    ada-ha-ada.service: "active — 'Ada Lab', ADA_INSTANCE_ID=ada, :8006"
+    serve_config: "no :8005 mount (retired 2026-12-12)"
+    line-bot.env: "LINE_NAME_BACKENDS already points ada-dev/chaba-dev at
+      ws://100.75.102.88:8005/ws; kaewta-dev/kaewta-cms at :8009 omen;
+      chaba at :8008"
+  tony-omen:
+    ada-dev.service: "enabled + active since 2026-12-25, LISTEN
+      100.75.102.88:8005, /api/health {\"ok\":true} lane=dev"
+    ada-kk-dev.service: "enabled + active, LISTEN 100.75.102.88:8009"
+    memory-banks.json: "dev-scratch instances [dev, tony-dev, ada-dev,
+      kk-dev] — 'ada' added in SSOT this dispatch, propagates on next
+      render/deploy-ada run"
+
+decision: >
+  RETIRE the idc03 unit (already disabled — left as documented dead twin,
+  NOT masked: audit.hosts.yml declares expected_state: inactive and the
+  unit file carries the MIGRATED note). KEEP the lane on tony-omen. No
+  tailscale serve route added anywhere — the omen bind is tailnet-IP
+  direct, reachable fleet-wide; a serve mount was never part of the
+  design (ssot.routes.yml services map).
+
+changes:
+  ssot:
+    - "ssot.apps.ada-engines.yml lane_bindings: ada-dev + ada-kk-dev host
+      idc03 -> tony-omen (+bind note); verified stamp refreshed"
+    - "ssot.system-map.yml: ada-ai persona host/listen/tailnet -> omen;
+      kaewta dev_backend note -> omen; mounts_are drops dead
+      /apps/ha/ada-dev=>:8005; ada-ha-ada open decision annotated 'kept'"
+    - "ssot.line-groups.yml: personas synced to verified live line-bot.env
+      (dev twins -> omen ws URLs, chaba -> :8008, kaewta-dev -> :8009);
+      group lane labels + last_updated bumped"
+    - "ssot.terminology.yml: Ada Backend definition — prod lanes idc03,
+      dev twins omen tailnet-IP"
+    - "ssot.apps.ada-memory-banks.yml: dev-scratch instances += 'ada'
+      (ada-ha-ada lab lane) — the card claimed this was already done; it
+      was not. Rendered registries pick it up on next deploy-ada run"
+  scripts:
+    - "scripts/ada/lane-retention.py: dev lane hosts += tony-omen, units
+      += omen ada-dev/ada-kk-dev — dev transcripts (22 files on omen)
+      and journals were invisible to the weekly idc03-only scan"
+    - "scripts/ada/ha-ada-isolation-cms.py: COUPLING table dev rows ->
+      tony-omen:8005/:8009"
+    - "scripts/devnest/ada_result_review.py: DEFAULT_ADA_WS ->
+      http://100.75.102.88:8005 (127.0.0.1 refuses — omen binds tailnet
+      IP only)"
+  stacks+evals:
+    - "stacks/services/ada-scenario-runner/{cms,reports,research}.service:
+      ADA_LIVE_URL + gate --live-url -> omen :8005 (match rendered units)"
+    - "scenario-suite-run.sh retarget hint, runner README dev-lane example,
+      evals/ada-review/PROCEDURE.md --ada-url example -> omen addresses"
+    - "ssot.apps.ada-persona-lanes.yml verify_dev example -> omen :8009"
+
+known_drift_not_fixed:
+  - "scripts/ada/spend-ledger.py UNITS still lists ada-dev for LOCAL
+    journalctl on idc03 — churn columns for the dev lane read zero since
+    the move; ada-dev is FREE-key (not in PAID_UNITS) so spend math is
+    unaffected. Fixing needs remote-journal support — separate card if
+    wanted."
+  - "ssot.apps.ada-engines.yml chaba-guest binding still says
+    host: tony-dell :8014 while ada-guest.service is live on idc03 :8011
+    (2026-12-24) — different lane, out of scope."
+  - "public edge /ada-ws/dev/* on ada-ha.surf-thailand.com still rewrites
+    to the retired idc03 mount (502) — open decision already tracked on
+    card ada-dev-lane-down-since-1127."
+
+verify: |
+  ssh idc03 'systemctl --user is-enabled ada-dev.service'  # disabled
+  ssh idc03 'systemctl --user is-active ada-dev.service'   # inactive
+  ssh tony-omen 'systemctl --user is-active ada-dev.service'  # active
+  curl -s http://100.75.102.88:8005/api/health | head -c 60   # {"ok":true...
+  python3 -c "import yaml; yaml.safe_load(open('docs/ssot/apps/ssot.apps.ada-memory-banks.yml'))"

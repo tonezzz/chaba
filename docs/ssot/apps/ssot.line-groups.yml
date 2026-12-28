@@ -1,7 +1,11 @@
 title: LINE Group → Lane Routing Registry
 subtitle: Group→persona→lane map; applied state in line-bot.env on idc03
 version: 1
-last_updated: "2026-10-14"
+last_updated: "2026-12-29"   # synced to live line-bot.env on idc03 (verified
+                             # 2026-12-29, card ada-dev-service-retire-or-start):
+                             # dev twins moved idc03->tony-omen 2026-11-18;
+                             # chaba persona repointed :8002->:8008 (ada-chaba
+                             # household lane, 2026-12-24)
 
 # ssot.line-groups — LINE group -> lane routing (authoritative map)
 #
@@ -16,13 +20,15 @@ relay:
   journals: "~/.local/share/ada/line-media/<chat_id>/journal-YYYY-MM-DD.jsonl"
 
 personas:            # LINE_NAME_BACKENDS — persona -> lane backend
+                     # (dev twins bind tony-omen tailnet IP — no serve mount;
+                     #  idc03 loopback :8005/:8009 are the retired twins)
   ada:        "ws://127.0.0.1:8002/ws"   # ada-ha-tony (prod)
-  chaba:      "ws://127.0.0.1:8002/ws"   # alias of ada on same lane
-  ada-dev:    "ws://127.0.0.1:8005/ws"   # ada-dev (tony-lane dev twin)
+  chaba:      "ws://127.0.0.1:8008/ws"   # ada-chaba household/ops brain (repointed from :8002 2026-12-24)
+  ada-dev:    "ws://100.75.102.88:8005/ws"   # ada-dev on tony-omen (lab/dev lane)
   kaewta:     "ws://127.0.0.1:8007/ws"   # ada-kk (prod, KK lane)
-  kaewta-cms: "ws://127.0.0.1:8009/ws"   # legacy name -> kk-dev lane
-  kaewta-dev: "ws://127.0.0.1:8009/ws"   # ada-kk-dev (kk-lane dev twin)
-  chaba-dev:  "ws://127.0.0.1:8005/ws"   # alias of ada-dev
+  kaewta-cms: "ws://100.75.102.88:8009/ws"   # legacy name -> kk-dev lane on omen
+  kaewta-dev: "ws://100.75.102.88:8009/ws"   # ada-kk-dev on tony-omen (kk-lane dev twin)
+  chaba-dev:  "ws://100.75.102.88:8005/ws"   # alias of ada-dev (omen)
 
 default_persona: kaewta   # unaddressed group messages go to kaewta
 
@@ -34,15 +40,15 @@ groups:              # LINE_GROUP_PERSONA — pinned lanes; all must be in LINE_
   - group: Cc92a99eba4feb0b37a76c4e5ed57767d
     name: "ชบา - KK-Home-dev"
     persona: kaewta-dev
-    lane: "ada-kk-dev (8009)"
+    lane: "ada-kk-dev on tony-omen :8009"
   - group: C4fb0ce548a58e2d758335b7e21ce3411
     name: "ชบา, tony-home"
     persona: chaba
-    lane: "ada-ha-tony (8002)"
+    lane: "ada-chaba (8008)"
   - group: C46492d367c73b106edb78d6a9068f09c
     name: "ชบา- tony-home-dev"
     persona: chaba-dev
-    lane: "ada-dev (8005)"
+    lane: "ada-dev on tony-omen :8005"
   - group: Cb754717565d4cee5eab43a0e848654a2
     name: "ชบา ada-home"
     persona: ada
@@ -50,7 +56,7 @@ groups:              # LINE_GROUP_PERSONA — pinned lanes; all must be in LINE_
   - group: Ca00f23f0ab37ff73e52147b1720b2e79
     name: "ชบา ada-home-dev"
     persona: ada-dev
-    lane: "ada-dev (8005)"
+    lane: "ada-dev on tony-omen :8005"
 
 callers:             # LINE_USER_CALLERS — room members need an entry (no admin fallback)
   U7efe5dde785e89fc998de234dfbe3d90: user-tonezzzz
