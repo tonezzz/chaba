@@ -500,8 +500,13 @@ real_name_deployments:
   gemini-2.5-flash: [paid(DEAD upstream 2026-10-11), gemini-3.5-flash@free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, qwen2.5:7b-instruct@ollama-tonydell, colab-gemma3, llama3.2:3b@ollama]   # DEAD upstream — Google retired; kept only for stale callers, $0 legs added 2026-12-04
   gemini-2.5-flash-lite: [paid(DEAD upstream), gemini-3.5-flash-lite@free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, qwen2.5:7b-instruct@ollama-tonydell, colab-gemma3, llama3.2:3b@ollama]  # DEAD upstream — same retirement
   gemini-3.5-flash-lite: [paid, free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, qwen3:8b@ollama-kkmac, qwen2.5:7b-instruct@ollama-tonydell, colab-gemma3, llama3.2:3b@ollama]  # the live Gemini on both keys (verified 2026-10-11); agentic class — cf-* before paid or-* per tool-eval PASS 2026-12-04
+  # Raw paid names gained fallbacks 2026-12-28 (card
+  # litellm-router-fallbacks-for-raw-paid-ge-4e2ece) — they hard-failed
+  # "no fallback model group was found" while job-class aliases degraded.
+  gemini-3.5-flash: [free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@openrouter, summary, colab-gemma3, llama3.2:3b@ollama]  # mirrors the chat-class chain verbatim (same paid primary deployment)
+  gemini-3.1-pro: [gemini-3.1-pro@free, cf-qwen38-27b, cf-gpt-oss-120b, gemini-3.1-pro@openrouter, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@openrouter, summary, colab-gemma3, llama3.2:3b@ollama]  # pro-tier raw name, no job class — same-model free/OR legs lead, chat-class degrade tail
   gemini-3.1-flash-image: [paid, openrouter]  # nano-banana-2 gen+edit — paid-only
-  gemini-3.1-flash-lite-image: [paid]         # image-class fallback leg
+  gemini-3.1-flash-lite-image: [gemini-3.1-flash-image@paid (dict-pinned disable_fallbacks), google/gemini-3.1-flash-image@openrouter]  # image-class chain minus itself; pin prevents recursion back through flash-image's own [lite-image, or-image] entry
   gemini-embedding-2: [paid, openrouter]
   openrouter_note: "OR key over limit 2026-10-11 (Key limit exceeded) — all or-* legs fail until rotate-or-key.sh cycles it"
   note: callers sending real model names get the same ordered chains — migrating ada = env change only.

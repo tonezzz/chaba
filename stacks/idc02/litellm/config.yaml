@@ -625,6 +625,21 @@ router_settings:
     # qwen3:8b — ahead of the colab/ollama terminal legs. Keep it behind
     # the paid/free tiers so chat service tier is preserved.
     - chat: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
+    # Raw paid model_names had NO fallbacks -> "no fallback model group
+    # was found" hard-fails while the job-class aliases degraded
+    # (evidence 2026-12-23 gemini-paid-cap-pause-assessment, card
+    # litellm-router-fallbacks-for-raw-paid-ge-4e2ece). Chains mirror
+    # the job-class ordering; `summary` stays bare (recursion into the
+    # reordered summary chain is the intended escape, same as chat).
+    # gemini-3.5-flash = chat's primary deployment, so it inherits the
+    # chat-class $0-first ordering verbatim.
+    - gemini-3.5-flash: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
+    # gemini-3.1-pro: pro-tier raw name (no job class). Same-model legs
+    # first — gemini-3.1-pro-free ($0 pool, daily-capped but cooldown-
+    # parked) then or-gemini-3.1-pro-preview (paid OR pro) — then the
+    # chat-class degrade tail. gemini-3.1-pro-free leg is bare: it has
+    # no fallbacks entry of its own, so nothing recurses.
+    - gemini-3.1-pro: [gemini-3.1-pro-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.1-pro-preview, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
     - gemini-3.5-flash-lite: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash-lite, ollama-qwen38b-kkmac, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
     - summary:
       - gemini-3.5-flash-lite-free
@@ -734,6 +749,15 @@ router_settings:
       - ollama-llama3.2
     - image: [gemini-3.1-flash-lite-image, or-gemini-3.1-flash-image]
     - gemini-3.1-flash-image: [gemini-3.1-flash-lite-image, or-gemini-3.1-flash-image]
+    # Raw paid lite-image name -> the image-class chain minus itself:
+    # the sibling paid image model, then the OR leg. The flash-image
+    # leg is dict-pinned disable_fallbacks:true — it has its OWN
+    # fallbacks entry ([lite-image, or-image]) which would recurse
+    # straight back into this group mid-chain.
+    - gemini-3.1-flash-lite-image:
+      - model: gemini-3.1-flash-image
+        disable_fallbacks: true
+      - or-gemini-3.1-flash-image
     - vision: [ollama-moondream]
     - embedding: [gemini-embedding-2]
     - gemini-embedding-2: [or-gemini-embedding-2]
