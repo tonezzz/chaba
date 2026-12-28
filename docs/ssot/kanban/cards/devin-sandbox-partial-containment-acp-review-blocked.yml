@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
 column: backlog
-updated: 2026-12-28 07:22
+updated: 2026-12-28 10:22
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -786,15 +786,19 @@ comms:
 - at: 2026-12-28 07:22
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-28 08:22'
+- at: 2026-12-28 10:22
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798415271
+  status: queued
+  queued_at: 1798428140
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-19 17:34
     zero_commit: 2026-12-25 10:18
@@ -803,11 +807,6 @@ action:
   last_failure: 'exit=1 vin-task-20261228-071904-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
     | devin-task-20261228-071904-follow-ups-a-decide-if-sandbox.service: Consumed 3.889s CPU time over 11.861s wall
     clock time, 192.7M memory peak.'
-  result: 'exit=1 vin-task-20261228-071904-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
-    | devin-task-20261228-071904-follow-ups-a-decide-if-sandbox.service: Consumed 3.889s CPU time over 11.861s wall
-    clock time, 192.7M memory peak.'
-  runner: tony-omen
-  task_id: 20261228-071904-follow-ups-a-decide-if-sandbox
 claim:
   since: 2026-12-28 07:18
 spec_verified: '2026-12-19'
