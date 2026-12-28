@@ -5287,6 +5287,72 @@ def start_task(card: dict, typ: str) -> tuple:
     return unit, tid, ""
 
 
+def reverify_pass(st: dict) -> bool:
+    """Re-run held opencode:profile-run closeouts (KNB-3558).
+
+    finish_profile_dispatch only fires inside the claim/finish path —
+    a closeout held on a verify ValueError leaves profile-verified.json
+    unwritten and merge-sweep holds 'pending' forever (the 2026-12-28
+    OPS-3553 card sat ~35min until re-invoked by hand). Scan local
+    taskdirs for profile-run metas lacking the receipt and re-run the
+    closeout; merge-sweep stamps verified off the evidence written.
+
+    Bounded: skips tasks still running (no profile-result.json), cards
+    already verified/done, and cids still claimed in state. At most
+    REVERIFY_MAX attempts per taskdir (counter file), then one comm
+    and silence — persistent holds are OPS-3551 circuit-breaker
+    territory, not a hot loop."""
+    troot = Path.home() / ".local/share/devin-dispatch/tasks"
+    if not troot.is_dir():
+        return False
+    ocp = oc_profiles_module()
+    if ocp is None:
+        return False
+    cards = None
+    for tdir in sorted(troot.iterdir()):
+        if not tdir.is_dir() or (tdir / "profile-verified.json").exists() \
+                or not (tdir / "profile-result.json").is_file():
+            continue
+        try:
+            meta = json.loads((tdir / "meta.json").read_text())
+        except Exception:
+            continue
+        if meta.get("executor") != "opencode:profile-run":
+            continue
+        cid = str(meta.get("card") or "").strip()
+        if not cid or cid in st:
+            continue
+        if cards is None:
+            cards = {c.get("id"): c for c in
+                     (api("/cards") or {}).get("cards") or []}
+        card = cards.get(cid)
+        if not card:
+            continue
+        if _act(card).get("verified") is True \
+                or str(card.get("column") or "") in ("done", "archive"):
+            continue
+        att_p = tdir / "reverify-attempts"
+        try:
+            attempts = int(att_p.read_text().strip() or "0")
+        except Exception:
+            attempts = 0
+        if attempts >= 3:
+            continue
+        att_p.write_text(str(attempts + 1))
+        try:
+            v, notes = finish_profile_dispatch(cid, tdir, meta, card, ocp)
+        except Exception as e:
+            v, notes = False, [f"reverify error: {e}"]
+        if v or attempts + 1 >= 3:
+            api("/comment", {"id": cid, "from": "chaba",
+                             "text": ("closeout reverify passed: "
+                                      if v else
+                                      f"closeout reverify failed "
+                                      f"{attempts + 1}x, holding: ")
+                             + "; ".join(notes)[:300]})
+    return False
+
+
 def finish_pass(st: dict) -> bool:
     """Report claimed tasks whose units exited. Returns state changed."""
     changed = False
@@ -7010,7 +7076,7 @@ def main() -> int:
     _self_update()
     st = load_state()
     changed = (finish_pass(st) | watchdog_pass(st) | gate_pass(st)
-               | reconcile_pass(st) | claim_pass(st))
+               | reconcile_pass(st) | claim_pass(st) | reverify_pass(st))
     verdict_pass(st)
     wt_sweep_pass()
     # OPS-2527: heartbeat the fleet devin semaphore with the claims
