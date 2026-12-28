@@ -931,9 +931,15 @@ def push_capable(repo: str) -> bool:
     if hit and now - hit[0] < PUSH_PROBE_TTL:
         return hit[1]
     p = _repo_checkout(canon)
-    ok = bool(p) and (p / ".git").exists() and \
-        sh(["git", "-C", str(p), "push", "--dry-run", "origin",
-            f"HEAD:{PUSH_PROBE_REF}"], timeout=45).returncode == 0
+    try:
+        ok = bool(p) and (p / ".git").exists() and \
+            sh(["git", "-C", str(p), "push", "--dry-run", "origin",
+                f"HEAD:{PUSH_PROBE_REF}"], timeout=45).returncode == 0
+    except (subprocess.TimeoutExpired, OSError):
+        # A hung/unreachable push path (e.g. tony-omen's github route
+        # down 2026-12-28) must read as "cannot push", not crash the
+        # poll loop — the agent exited status=1 every ~60s for hours.
+        ok = False
     _PUSH_PROBE_CACHE[canon] = (now, ok)
     return ok
 
