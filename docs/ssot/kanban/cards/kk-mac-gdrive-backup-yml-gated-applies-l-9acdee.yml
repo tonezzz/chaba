@@ -1,0 +1,79 @@
+id: kk-mac-gdrive-backup-yml-gated-applies-l-9acdee
+title: kk-mac-gdrive-backup.yml gated applies lack card_id traceability (conformance debt)
+column: backlog
+updated: 2026-12-28 10:51
+tags:
+- conformance
+- ansible
+- debt
+spec: 'Conformance verdict: docs/reports/conformance/verdicts/ansible-playbooks-kk-mac-gdrive-backup-yml.json (unit
+  ansible/playbooks/kk-mac-gdrive-backup.yml, verdict debt, recorded via conformance-frontier 2026-12-28).
+
+
+  Finding: the playbook correctly gates all mutations behind kk_external_retire_apply / kk_mac_backup_apply (and
+  kk_external_retire_sudoers for the -K sudoers cleanup), but carries no card_id/card_ref var. ssot.ansible-change-procedure.yml
+  var_contract.gated_apply + prep_plan_apply_verify.apply.required_vars expect traceability, and scripts/ansible-run.sh
+  only posts the gated-apply board-api comment when an apply/approved var is truthy AND card_id is present — so
+  real runs of this playbook are invisible on the card.
+
+
+  Fix: add vars kk_external_retire_card_id:'''' and kk_mac_backup_card_id:'''' (or one shared kk_backup_card_id)
+  plus a pre_tasks assert per play requiring it when the corresponding apply var is true — mirror ansible/playbooks/immich-upgrade.yml
+  lines 44-50.
+
+
+  Done when: gated applies require -e <play>_card_id=<id-or-OPS-ref> and ansible-run.sh board_notify fires; verdict
+  JSON updated.'
+ref: OPS-3525
+comms:
+- at: 2026-12-28 10:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares behind, carry,
+    procedure, require)'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares apply, change, comment,
+    playbook, task, verdict)'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-prepare-yml-lacks-gated-apply-con-f802b6'' (backlog/idle
+    shares apply, conformance, contract, gated, lack)'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares approved, change,
+    line)'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares conformance,
+    debt, task)'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares change, expect, real)'
+- at: 2026-12-28 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares backup, change,
+    plan)'
+awaiting_action: true
