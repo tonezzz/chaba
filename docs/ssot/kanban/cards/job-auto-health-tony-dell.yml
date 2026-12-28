@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-28 11:26
+updated: 2026-12-28 12:01
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,11 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-23 19:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: contract-intel-collect — was failing (zero-successes:2 attempt(s),
-    0 success(es) in journal window), now green.'
-  req: jhs-tony_dell-contract-intel-collect-rec-e2
 - at: 2026-12-23 19:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: contract-intel-setnews — was failing (zero-successes:2 attempt(s),
@@ -1081,5 +1076,11 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: cms-h3-publish — was failing (timer-no-next-elapse), now green.'
   req: jhs-tony_dell-cms-h3-publish-rec-e35
+- at: 2026-12-28 12:01
+  from: chaba
+  text: 'review-sweep(job-auto-health): still failing — job-health-sweep @tony-dell last_run=2026-12-28T11:26:04+07:00
+    110 job(s), 11 failing: ansible-ssh-mesh-verify, chaba-served-mirror-sync, chaba-services-regen, data-census,
+    devin-vacuum-idle, devnest-capacity-broker, search-index-audit, set-factsheet-harvest, set-universe-sweep, timer-health-converge.
+    Card stays in review.'
 action:
   status: done
