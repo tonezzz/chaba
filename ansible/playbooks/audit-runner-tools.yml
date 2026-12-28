@@ -23,7 +23,7 @@
 # idc01 stays excluded via the disabled group.
 
 - name: Audit runner-tool snapshots vs chaba checkout
-  hosts: all:!disabled
+  hosts: all:!disabled:!phones
   gather_facts: false
   become: false  # read-only audit of the login user's files — no sudo
   strategy: free
@@ -162,7 +162,7 @@
 # shell script reports-but-never-overwrites it; keep the same rule here.
 
 - name: Converge runner tools onto the controller's repo copies
-  hosts: all:!disabled:!macos
+  hosts: all:!disabled:!macos:!phones
   gather_facts: false
   become: false
   strategy: free
@@ -193,7 +193,7 @@
 # Hosts: all:!disabled:!macos + delegate_to localhost/run_once so --limit on
 # a subset of hosts still runs the controller notify/report play.
 - name: Report runner-tool drift to kanban (optional)
-  hosts: all:!disabled:!macos
+  hosts: all:!disabled:!macos:!phones
   gather_facts: false
   become: false
   vars:

@@ -755,8 +755,18 @@ def classify_lane(card: dict, with_detail: bool = False):
     # their normal routing.
     tags = {str(t) for t in (card.get("tags") or [])}
     if {"timer-alert", "by:timer-sentinel"} <= tags:
-        return ("free_lane", "timer-alert", 1.0) if with_detail \
-            else "free_lane"
+        # Mutation-intent carve-out (2026-12-28): the pin assumes bounded
+        # read-only diagnosis, but some sentinel alerts carry a concrete
+        # fix in spec (e.g. repo-sync-recover's orphaned-array-lines
+        # repair) that ops-readonly can analyze yet never commit — the
+        # run ends 'done, no diff' and the card needs a manual re-queue.
+        # 'strong' repo-work = unambiguous mutation intent; those fall
+        # through to normal classification where the free_lane_blocked
+        # mutation veto routes them to devin. 'weak'/'' stay pinned —
+        # a path mention without a change verb is still diagnosis work.
+        if repo_work_strength(card) != "strong":
+            return ("free_lane", "timer-alert", 1.0) if with_detail \
+                else "free_lane"
     title = card.get("title", "").lower()
     text = (card.get("title", "") + " " +
             (card.get("brief") or card.get("spec") or "")).lower()
@@ -1555,6 +1565,16 @@ def free_lane_blocked(card: dict) -> str:
         return f"host-pin:{pin}"
     if spec_data_local(card):
         return "data-local"
+    # Mutation veto (2026-12-28): ops-readonly's writable roots are
+    # reports/+evals out dirs — a spec with unambiguous repo-mutation
+    # intent can never be served by the staged envelope. Without this
+    # veto such cards classify free_lane, then lane_envelope_plan
+    # refuses staging and the claim hold stalls them until the
+    # lane-stall sweep. Vetoing here routes them to devin at classify
+    # time instead. 'weak' signals (path mention, no change verb) stay
+    # eligible — bounded read-only work.
+    if repo_work_strength(card) == "strong":
+        return "mutation-intent"
     return ""
 
 
