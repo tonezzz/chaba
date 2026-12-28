@@ -739,6 +739,24 @@ RETRY_REARM_COOLDOWN_S = int(os.environ.get(
     "RUNNER_RETRY_REARM_COOLDOWN_S", "10800"))
 RETRY_REARM_MAX = int(os.environ.get("RUNNER_RETRY_REARM_MAX", "2"))
 
+# --- per-card lane circuit breaker (opencode-lane-card-circuit-breaker)
+# dryrun2 retry-stormed ~25 same-reason opencode failures before
+# passing; the records fed lane_gate review's safety-critical counts
+# and each claim burned an attempt. The lane metric ledger
+# (lane_gate metrics.jsonl) is the durable record — the same rows
+# review() counts — so LANE_BREAKER_N consecutive same-reason
+# executor failures on ONE card opens the breaker: the claim defers
+# board-visibly instead of spending another attempt. A verifier_pass
+# record breaks the streak; a deliberate re-arm (RETRY_REARM_TEXTS
+# comms) forgives the pre-rearm tail via a tip watermark, so a manual
+# retry resets the counter. The watermark file is per-host like the
+# retry ledger — the hold never pins the card fleet-wide.
+LANE_BREAKER_N = int(os.environ.get("RUNNER_LANE_BREAKER_N", "3"))
+LANE_BREAKER_FILE = STATE_DIR / "lane-breaker.json"
+LANE_BREAKER_REASONS = frozenset({
+    "missing_artifact", "unverified_exit", "tool_denial",
+    "mutating_command", "verifier_peek"})
+
 # --- provider rate-limit claim cooldown (dispatch-runner-resilience) --
 # Keep in lockstep with dispatch_repos.RATE_LIMIT_PAT — this vendored
 # copy runs where dispatch_repos can't be imported. A lane model that
@@ -2535,6 +2553,13 @@ def _claimable(card: dict) -> tuple:
             staged = _staged_lane_defer(a.get("lane_envelope"))
             if staged:
                 return "", staged
+            # per-card circuit breaker: a card that already burned
+            # LANE_BREAKER_N consecutive same-reason lane failures is
+            # held for review instead of spending another attempt
+            # (opencode-lane-card-circuit-breaker — the dryrun2 storm)
+            br = _lane_circuit_reason(card)
+            if br:
+                return "", br
         elif ex in ("", "devin", "kk_mac_local"):
             # the devin path launches devin-dispatch, which drives
             # systemd-run itself — outside the launchd seam's reach. On
@@ -2590,6 +2615,11 @@ def _claimable(card: dict) -> tuple:
                     staged = _staged_lane_defer(a["lane_envelope"])
                     if staged:
                         return "", staged
+                    # same circuit breaker as the declared-executor
+                    # branch — this claim would run on the lane
+                    br = _lane_circuit_reason(card)
+                    if br:
+                        return "", br
         # runner-push-cred-gap: never claim a repo this host can't push
         # — finishing here strands the branch (ADA-0673). Applies to the
         # OpenCode lane too: its close-out pushes the session branch.
@@ -2624,6 +2654,127 @@ def _claimable(card: dict) -> tuple:
 def claimable(card: dict) -> str:
     """task type the card wants if this host may claim it, else ""."""
     return _claimable(card)[0]
+
+
+_LANE_LEDGER_CACHE = {"key": None, "recs": []}
+
+
+def _lane_ledger(lg) -> list:
+    """lane_gate.load_ledger() memoized on (module, ledger mtime) — the
+    claim pass evaluates every queued card, so re-reading a multi-MB
+    metrics.jsonl per card per pass would dominate the loop."""
+    try:
+        lf = getattr(lg, "ledger_file", None)
+        f = lf() if callable(lf) else None
+        key = (id(lg), f.stat().st_mtime_ns if f and f.is_file() else 0)
+    except Exception:
+        key = (id(lg), 0)
+    if _LANE_LEDGER_CACHE["key"] != key:
+        try:
+            recs = lg.load_ledger()
+        except Exception:
+            recs = []
+        _LANE_LEDGER_CACHE["key"] = key
+        _LANE_LEDGER_CACHE["recs"] = recs if isinstance(recs, list) else []
+    return _LANE_LEDGER_CACHE["recs"]
+
+
+def _breaker_load() -> dict:
+    try:
+        log = json.loads(LANE_BREAKER_FILE.read_text())
+    except Exception:
+        return {}
+    return log if isinstance(log, dict) else {}
+
+
+def _breaker_save(log: dict) -> None:
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        LANE_BREAKER_FILE.write_text(json.dumps(log, indent=1))
+    except OSError:
+        pass
+
+
+def _lane_breaker_streak(card: dict) -> tuple:
+    """(reason, n) of the card's current consecutive same-reason
+    opencode-lane failure streak — ("", 0) when clean or N/A.
+
+    Only LANE_EXECUTOR records count: devin/other-executor runs are a
+    different lane's evidence. A verifier_pass / artifact_landed record
+    or any different/absent failure_reason breaks the streak. Manual
+    retry forgiveness is a watermark, not a timestamp compare: the
+    entry records the rearm count and the `at` tip of the newest streak
+    record seen; when _rearm_count grows past it, every record at-or-
+    before the tip is forgiven (post-rearm failures stamp later `at`s)."""
+    lg = getattr(oc_profiles_module(), "lane_gate", None)
+    if lg is None or LANE_BREAKER_N <= 0:
+        return "", 0
+    cid = str(card.get("id") or "")
+    if not cid:
+        return "", 0
+    lane_ex = getattr(lg, "LANE_EXECUTOR", "opencode")
+    recs = [m for m in _lane_ledger(lg)
+            if isinstance(m, dict)
+            and str(m.get("card") or "") == cid
+            and m.get("executor") == lane_ex]
+    log = _breaker_load()
+    ent = dict(log.get(cid) or {})
+    rearms = _rearm_count(card)
+    forgiven = str(ent.get("forgiven") or "")
+    if ent.get("rearms") is not None \
+            and rearms > int(ent.get("rearms") or 0):
+        forgiven = str(ent.get("tip") or "") or forgiven
+    reason, n, tip = "", 0, ""
+    for m in reversed(recs):
+        at = str(m.get("at") or "")
+        if not at or (forgiven and at <= forgiven):
+            break  # unordered/forgiven records can't extend a streak
+        base = str(m.get("failure_reason") or "").split(":", 1)[0]
+        if m.get("verifier_pass") or m.get("artifact_landed") \
+                or base not in LANE_BREAKER_REASONS \
+                or (reason and base != reason):
+            break
+        reason = reason or base
+        n += 1
+        tip = tip or at
+    if reason or ent.get("rearms") != rearms \
+            or forgiven != str(ent.get("forgiven") or ""):
+        ent.update({"rearms": rearms, "reason": reason, "n": n,
+                    "tip": tip or str(ent.get("tip") or ""),
+                    "forgiven": forgiven})
+        log[cid] = ent
+        _breaker_save(log)
+    return reason, n
+
+
+def _lane_breaker_serves(card: dict) -> bool:
+    """True only when THIS host's claim would actually run the card on
+    the staged lane — the sole case the breaker may hold. Mirrors the
+    pool boundary _staged_lane_defer draws: a foreign/self-pinned
+    envelope target_host is decided loudly by the start-time contract
+    checks, so the breaker must not mask that path (and a non-pool
+    host never serves staged envelopes at all)."""
+    env = _act(card).get("lane_envelope")
+    if not isinstance(env, dict):
+        return False
+    if _host_key() not in _staged_lane_hosts():
+        return False
+    eth = _canon_host(env.get("target_host"))
+    return not eth or eth in _staged_lane_hosts()
+
+
+def _lane_circuit_reason(card: dict) -> str:
+    """"" when the card's lane failure streak is below the breaker
+    threshold or N/A, else the board-visible hold reason — the claim
+    defers without burning an attempt (transient-defer pattern)."""
+    if not _lane_breaker_serves(card):
+        return ""
+    reason, n = _lane_breaker_streak(card)
+    if not reason or n < LANE_BREAKER_N:
+        return ""
+    return (f"lane circuit breaker: {n} consecutive {reason} "
+            "failures — held for review (a verifier pass or manual "
+            "retry resets the counter; no attempt burned)")
 
 
 def _staged_lane_defer(env: dict) -> str:
@@ -2750,6 +2901,11 @@ def executor_defer_reason(card: dict) -> str:
             paid_why = _paid_frontier_defer(card)
             if paid_why:
                 return paid_why
+        # Mirror of the _claimable circuit breaker — surface the hold
+        # on the board instead of looking like silent starvation.
+        br = _lane_circuit_reason(card)
+        if br:
+            return br
     if ex == "claude":
         missing = []
         if not CLAUDE_LANES:
@@ -2821,6 +2977,15 @@ def executor_defer_reason(card: dict) -> str:
                     "stays queued for a staged envelope or an "
                     "executor=devin pin (unstaged dispatch is held, "
                     "not attempt-burned)")
+        # Staged-envelope mirror of the _claimable circuit breaker —
+        # the claim would run on the lane, so the open breaker is the
+        # reason this host declines it.
+        if lane0 in LANE_MODELS and \
+                (card_profile(card) or LANE_PROFILES.get(lane0)) and \
+                isinstance(a.get("lane_envelope"), dict):
+            br = _lane_circuit_reason(card)
+            if br:
+                return br
     return ""
 
 
