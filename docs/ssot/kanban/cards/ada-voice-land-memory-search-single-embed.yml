@@ -1,7 +1,7 @@
 id: ada-voice-land-memory-search-single-embed
 title: 'ada-voice: land Drop 34 memory_search bank=all single-embed fan-out + prod deploy gate'
 column: doing
-updated: 2026-12-29 01:38
+updated: 2026-12-29 01:40
 priority: low
 tags:
 - ada-voice
@@ -59,6 +59,8 @@ action:
   queued_at: 1798481540
   runner: tony-omen
   attempts: 1
+  sweep:
+    merge_err: 2026-12-29 01:40
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy gate for Drop 34 single-embed fan-out (MEM-3128 remainder of embed-path-boot-persistence
@@ -180,6 +182,11 @@ comms:
     atop origin/main a5bf705. Scope verified (mddb_client.py, memory_ops.py, +test file). Gates: tool-lint clean,
     119/119 targeted pytest green. No deploy/push per guard — deploy-preflight owns the ada-voice-prod approve at
     review. Post-deploy check: embed-pool ~1 win per bank=all, recall-canary unchanged.'
+- at: 2026-12-29 01:40
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261229-013716-land-deploy-dispatch-carries-d failed: push: fatal: could
+    not read Username for ''https://github.com'': No such device or address — 2 commit(s) not in origin/main: work
+    stranded, not merged'
 spec_verified: '2026-12-29'
 ansible: 'na: git patch application + pytest gates only; deploy execution owned by deploy-preflight after Tony approves
   (OPS-1116), no host/service config by the dispatch'
