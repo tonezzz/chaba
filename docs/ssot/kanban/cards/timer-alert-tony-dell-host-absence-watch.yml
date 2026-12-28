@@ -1,0 +1,20 @@
+id: timer-alert-tony-dell-host-absence-watch
+title: Timer host-absence-watch on tony-dell unarmed — no next elapse
+column: backlog
+updated: 2026-12-28 10:29
+priority: high
+auto_done_when:
+- job_green:host-absence-watch@tony_dell
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`host-absence-watch.timer` on `tony-dell` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-28 10:12. Fix: `systemctl --user restart host-absence-watch.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-dell`.'
+ref: SYS-3520
+comms:
+- at: 2026-12-28 10:29
+  from: devin
+  text: card captured via board-api
