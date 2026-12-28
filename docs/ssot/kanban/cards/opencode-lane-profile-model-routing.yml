@@ -1,7 +1,7 @@
 id: opencode-lane-profile-model-routing
 title: 'opencode lane: per-profile default model + missing_artifact auto-retry'
-column: backlog
-updated: 2026-12-28 17:14
+column: doing
+updated: 2026-12-28 17:32
 brief: 'Production gap found by OPS-3540/3548 proof runs: free_lane''s single lane-table model (litellm/agent-local
   = kk-mac qwen3:8b) is too weak for doc-draft''s message-mode artifact contract (missing_artifact x2 on mn01),
   while gemini-3.5-flash-lite verifier-passes but pokes denied tools. Today the only fix is every card pinning action.model
@@ -33,9 +33,11 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1798452212
   executor: devin
+  runner: idc02
+  attempts: 1
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -139,6 +141,11 @@ comms:
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 17:32
+  from: idc02
+  text: claimed
 ref: OPS-3550
 spec_verified: '2026-12-28'
 ansible: 'na: code change in dispatch_repos/runner-agent lane model resolution; no host config'
+claim:
+  since: 2026-12-28 17:32
