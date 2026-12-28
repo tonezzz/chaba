@@ -1,6 +1,6 @@
 id: phoneapp-unauthenticated-write-api
 title: phoneapp :8000 unauthenticated kanban-write API exposed on tailnet+LAN
-column: backlog
+column: done
 updated: 2026-12-28 19:30
 brief: 'phoneapp.py binds HTTPServer 0.0.0.0:8000 with NO auth — mutating endpoints (/comment /action /respond /inbox
   /newcard /api/*) are writable by anything that can reach the phone: every tailnet device AND any device on the
@@ -87,5 +87,16 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/phone-node.yml limit=idc03 apply=True check=False rc=0 dur=25s git=238887efaaa
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
-awaiting_action: true
+- at: 2026-12-28 19:30
+  from: devin
+  text: 'DONE 2026-12-28 (merged master 238887e, deployed via phone-node deploy-app, card_id=SEC-3569). Chose option
+    (b) dual-bind over token auth: phoneapp now binds 127.0.0.1:8000 (PWA/WebAPK) + 100.92.65.6:8000 (tailnet0)
+    via ThreadingHTTPServer threads; tailnet bind failure degrades to localhost-only, never reopens 0.0.0.0. Consumer
+    proof: tailnet /status.json=200, LAN 192.168.2.80:8000=connection refused (was 200), on-device localhost:8000=200.
+    Residual: tailnet devices retain full write access — ac'
+- at: 2026-12-28 19:30
+  from: devin
+  text: closed by devin
 ansible: 'na: phoneapp.py code change + deploy via phone-node deploy-app, not a fleet playbook'
+action:
+  status: done
