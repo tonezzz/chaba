@@ -1,7 +1,7 @@
 id: worktree-reaper-sweep
 title: 'Worktree reaper: prune merged/stale session+dispatch worktrees'
-column: backlog
-updated: 2026-12-28 19:36
+column: done
+updated: 2026-12-28 20:05
 brief: Periodic sweep removing chaba-wt-* and dispatch worktrees whose branches are merged, plus git worktree prune;
   wire into session close.
 priority: medium
@@ -88,5 +88,17 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-28, ansible=na: repo/script work only; no host or service changes by
     devin: multi-session efficiency batch'
+- at: 2026-12-28 20:05
+  from: devin
+  text: 'Done inline (master e446469663e). git-worktree-gc.sh already existed + was job-wired — real gap was live-session
+    safety: merged/pushed fast-paths could reap a worktree mid-session. Added sessions.db guard (working_directory+workspace_dirs,
+    WT_GC_LIVE_HOURS=24 default) + worktree_active file-mtime probe (timeout-bounded, prunes .git/node_modules/target)
+    gating BOTH fast-paths. Dry-run on tony-dell: /tmp/chaba-mcp-wt correctly SKIP merged-active; chaba-wt-macbook-restic
+    + chaba-wt-phone-driver WOU'
+- at: 2026-12-28 20:05
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-28'
 ansible: 'na: repo/script work only; no host or service changes'
+action:
+  status: done
