@@ -13,8 +13,9 @@ Requires the settfex venv (durable install at ~/.venvs/settfex, source
       experiments/trading-strategy-eval/collect_form59_sells.py
 
 Pulls get_executive_trades(date_type="transaction") in monthly chunks for
-the trailing --days window (default 21 — filings for a transaction date
-land within days; weekly job re-covers the margin), filters to market
+the trailing --days window (default 120 — must cover the pump-watch 90d
+lookback every run, since old transaction dates are never re-fetched
+otherwise; ~4 monthly chunks per weekly run is cheap), filters to market
 sells of common shares (side=sell, security_type=หุ้นสามัญ), dedupes via
 settfex economic_trades(), and appends to shard files:
 
@@ -108,8 +109,9 @@ def rebuild_map(out_dir: Path, map_path: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--days", type=int, default=21,
-                    help="transaction-date window to pull (default 21)")
+    ap.add_argument("--days", type=int, default=120,
+                    help="transaction-date window to pull (default 120 — "
+                         "covers the 90d pump-watch lookback)")
     ap.add_argument("--start", default=None, help="YYYY-MM-DD override")
     ap.add_argument("--end", default=None, help="YYYY-MM-DD override")
     ap.add_argument("--out-dir", default=str(OUT_DIR))

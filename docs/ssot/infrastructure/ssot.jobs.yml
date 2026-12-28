@@ -11883,8 +11883,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba && %h/.venvs/settfex/bin/python experiments/trading-strategy-eval/collect_form59_sells.py >> %h/set-eval/form59-sell-collect.log 2>&1'
   note: 'KNB-3124 / DEV-3208 follow-up — weekly pull of SEC Form 59
     executive trades (side=sell, common shares) via settfex
-    get_executive_trades, trailing 21d transaction-date window in monthly
-    chunks. Shards land in data/form59_sells/trades_<start>_<end>.jsonl
+    get_executive_trades, trailing 120d transaction-date window in monthly
+    chunks (covers the pump-watch 90d lookback every run). Shards land in data/form59_sells/trades_<start>_<end>.jsonl
     (idempotent per window) and the run rebuilds
     data/set_insider_sells.json {sym: [sell dates]} (400d keep) which
     set-pump-watch reads for its insider_sell_90d INFO flag. Requires
