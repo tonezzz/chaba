@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-device-telemetry
 title: Timer device-telemetry on tony-omen failing
 column: backlog
-updated: 2026-12-28 20:30
+updated: 2026-12-28 20:40
 priority: high
 tags:
 - timer-alert
@@ -11,9 +11,6 @@ note: 'Last run (11-08 18:00) of `device-telemetry.service` on `tony-omen` resul
   `journalctl --user -u device-telemetry.service` on the host. See CMS `timer-timeline-tony-omen`.'
 ref: OPS-1220
 comms:
-- at: 2026-11-27 14:25
-  from: tony
-  text: closed by tony
 - at: 2026-11-27 22:15
   from: tony
   text: moved done -> backlog
@@ -654,6 +651,11 @@ comms:
 - at: 2026-12-28 20:30
   from: tony
   text: moved done -> backlog
+- at: 2026-12-28 20:40
+  from: devin
+  text: '[still suspicious] `device-telemetry.timer` on `tony-omen` is enabled+active but has NO next elapse on
+    either clock (active-elapsed / Trigger:n/a) — last trigger 12-28 20:29. Fix: `systemctl --user restart device-telemetry.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
 spec: Investigate the failure of device-telemetry.service on tony-omen by checking the systemd journal via `journalctl
   --user -u device-telemetry.service`. Identify the root cause of the exit-code failure from the last run on 11-08
   18:00, referencing CMS timer-timeline-tony-omen as needed. The host is tony-omen. The done-condition is a documented
