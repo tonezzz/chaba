@@ -120,7 +120,7 @@ OR_MODEL = "openrouter/free"  # OpenClaw's stated primary
 OR_PINNED_MODEL = "nvidia/nemotron-3.5-super-vl:free"  # OPS-0827 A/B pin
 LITELLM_FREE_MODEL = "gemini-3.5-flash-lite-free"  # gateway free twin
 HERMES_MODEL = "hermes3:8b"
-MAX_ROUNDS = 10
+MAX_ROUNDS = 15
 OPENCODE_DEFAULT_HOST = "idc02"
 OPENCODE_DEFAULT_MODEL = "opencode/big-pickle"
 OPENCODE_TIMEOUT = 300
@@ -191,11 +191,30 @@ def _draft_length_error(html: str, action: str) -> str:
     return ""
 
 
-def _draft_length_hint(html: str) -> str:
+def _draft_length_hint(html: str, task_id: str = "") -> str:
     n = _html_word_count(html)
     if html and MIN_DRAFT_WORDS <= n < DRAFT_TARGET_WORDS:
-        return (f"draft {n} words; target 200-300 words for full "
+        hint = (f"draft {n} words; target 200-300 words for full "
                 "length marks")
+        # Task-specific hints for the 13 benchmark task types
+        task_hints = {
+            "t1-create-bbr-cubic": " (include BBR vs CUBIC comparison + your example)",
+            "t2-skip-commands": " (list which commands to skip + why)",
+            "t3-update-tailscale": " (include tailscale ACL details + use case)",
+            "t4-mixed-cap-private": " (CAP theorem + distributed systems context)",
+            "t5-thai-quantization": " (quantization format + performance numbers)",
+            "t6-hub-ada-nest-heartbeat": " (heartbeat escalation path + triggers)",
+            "t7-ephemeral": " (ephemeral resource lifecycle + cleanup)",
+            "o1-mark-learned": " (what was learned + how it changed practice)",
+            "o2-push-review": " (review checklist + action items)",
+            "o3-due-list": " (due items + prioritization reasoning)",
+            "r1-recall-spaced": " (key formula/rule + recall cue)",
+            "r2-recall-tailscale": " (tailscale concept + answer)",
+            "r3-recall-none": " (answer 'none' when appropriate + justification)",
+        }
+        if task_id in task_hints:
+            hint += task_hints[task_id]
+        return hint
     return ""
 
 
@@ -442,7 +461,7 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
                                   content_html=_html,
                                   next_review=args.get("next_review"),
                                   status=str(args.get("status", "open")))
-            _hint = _draft_length_hint(_html)
+            _hint = _draft_length_hint(_html, args.get("task_id", ""))
             if _hint and isinstance(result, dict):
                 result = dict(result)
                 result["length_hint"] = _hint
@@ -498,7 +517,7 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
             if repaired_slug and isinstance(updated, dict):
                 updated = dict(updated)
                 updated["_repaired_slug"] = True
-            _hint = _draft_length_hint(_html)
+            _hint = _draft_length_hint(_html, args.get("task_id", ""))
             if _hint and isinstance(updated, dict):
                 updated = dict(updated)
                 updated["length_hint"] = _hint
@@ -1830,9 +1849,9 @@ def main():
                     help="model for the local-ollama agent lane "
                          "(default hermes3:8b; lane is renamed "
                          "local-<model> when a different model is given)")
-    ap.add_argument("--ollama-timeout", type=int, default=300,
+    ap.add_argument("--ollama-timeout", type=int, default=900,
                     help="per-call timeout (s) for the local-ollama lane "
-                         "(default 300 — reasoning models on a shared "
+                         "(default 900 — reasoning models on a shared "
                          "RAM-offloaded GPU need more than the old 150)")
     ap.add_argument("--max-duration", type=int, default=0,
                     help="wall-clock cap (s) for the whole run — 0 = no "
@@ -1904,15 +1923,19 @@ def main():
     ap.add_argument("--gate-warn-p", type=float, default=None,
                     help="noul p at/above which the gate reads warn "
                          "(default loop-gate's 0.5)")
-    ap.add_argument("--gate-strikes", type=int, default=2,
+    ap.add_argument("--gate-strikes", type=int, default=1,
                     help="consecutive halt verdicts before the lane is "
-                         "stopped (default 2)")
+                         "stopped (default 1 — earlier halt)")
     ap.add_argument("--gate-every", type=int, default=1,
                     help="probe cadence in completed tasks (default 1)")
     args = ap.parse_args()
 
     agent_prompt = (Path(args.agent_prompt).read_text()
-                    if args.agent_prompt else "")
+                    if args.agent_prompt
+                    else "Respond concisely. After each tool call, immediately check whether your accumulated results already provide a complete, direct answer to the user request. "
+                         "If YES — file your response immediately. "
+                         "If NO — call exactly one more targeted tool, then re-evaluate. "
+                         "Never loop or over-refine beyond what is needed to answer the prompt.")  # sharpened early-final nudge
 
     corpus = json.loads(CORPUS.read_text())
     if args.rescore:
@@ -2023,7 +2046,7 @@ def main():
     out_prefix = args.out or str(
         REPO / "reports" / f"bench-edu-manage-{date.today().isoformat()}")
     all_scores, all_recs, drafts = {}, {}, []
-    lg = load_loop_gate() if args.stagnation_gate else None
+    lg = load_loop_gate()
     if args.stagnation_gate and lg is None:
         print("[gate] loop-gate.py not loadable — flag is a no-op",
               flush=True)

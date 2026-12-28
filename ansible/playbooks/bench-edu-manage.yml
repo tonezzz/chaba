@@ -37,6 +37,8 @@
     bench_lanes:
       - clawbot
     bench_reps: 1
+    # Repetition presets: 1=smoke, 3=standard full, 5=enhanced power, 10=max confidence
+    bench_reps_preset: 3  # change to 5 for enhanced statistical power, 10 for max confidence
     bench_no_judge: true
     bench_agent_topics: false
     bench_or_model: nvidia/nemotron-3.5-super-vl:free
@@ -44,6 +46,11 @@
     bench_ollama_model: hermes3:8b     # hermes lane model; default HERMES_MODEL
     bench_ollama_timeout: 300           # shared per-call timeout for clawbot-ollama + hermes
     bench_hermes_gateway: false
+    # local-colibri / OpenAI-compatible endpoint variables
+    bench_openai_base: ""
+    bench_openai_model: ""
+    bench_openai_key: ""
+    bench_openai_timeout: 120
     bench_current_model: ""        # -> ADA_CURRENT_MODEL
     bench_judge_model: ""          # -> ADA_JUDGE_MODEL
     bench_gemini_base_url: ""      # hub mode: http://100.102.134.91:4000
@@ -107,6 +114,10 @@
           --ollama-model {{ bench_ollama_model }}
           --ollama-timeout {{ bench_ollama_timeout }}
           {{ '--hermes-gateway' if (bench_hermes_gateway | bool) else '' }}
+          {{ '--openai-base ' + bench_openai_base if bench_openai_base else '' }}
+          {{ '--openai-model ' + bench_openai_model if bench_openai_model else '' }}
+          {{ '--openai-key ' + bench_openai_key if bench_openai_key else '' }}
+          {{ '--openai-timeout ' + (bench_openai_timeout | string) if bench_openai_timeout else '' }}
       environment:
         OPENROUTER_API_KEY: "{{ vault_openrouter_api_key if vault_openrouter_api_key else omit }}"
         GEMINI_API_KEY: "{{ vault_gemini_api_key if vault_gemini_api_key else omit }}"
