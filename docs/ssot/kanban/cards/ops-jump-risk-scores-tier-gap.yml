@@ -2,7 +2,7 @@ id: ops-jump-risk-scores-tier-gap
 title: set_jump_risk_scores.csv stranded in tony-dell local tier — not in canonical source, never syncs to satellite
   tiers
 column: backlog
-updated: 2026-12-28 17:14
+updated: 2026-12-28 17:17
 priority: medium
 tags:
 - ops
@@ -21,7 +21,7 @@ spec: 'Found during set-session-intraday-jump-retest (2026-12-28): set_jump_risk
   default; (b) declare an explicit sync leg if the tier is the intended canonical home. Also decide refresh cadence
   — scores are currently manual/ad-hoc; radar overlay consumes latest-only so staleness is tolerable but undocumented.
   Verify: file present in $DATA_DIR/gold-thb-usd-causality/data/ on a satellite host after sync.'
-ref: OPS-3536
+ref: OPS-3554
 comms:
 - at: 2026-12-28 17:13
   from: tony
@@ -77,4 +77,15 @@ comms:
   text: 'ref corrected OPS-3536->OPS-3547 (3536 belongs to set-session-intraday-jump-retest). Found during that
     card''s run: file exists only in tony-dell local tier, absent from canonical exec-checkout data dir -> chaba-data-sync
     never propagates it; daily_loop._jump_score_map silently {} off-dell.'
+- at: 2026-12-28 17:17
+  from: tony
+  text: 'card stamped: ref OPS-3536 -> OPS-3554 by tony: fix ref collision: OPS-3536 belongs to set-session-intraday-jump-retest'
+- at: 2026-12-28 17:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 17:17
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 awaiting_action: true
