@@ -1,7 +1,7 @@
 id: conformance-sweep-20261226
 title: 'conformance-sweep 20261226: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2026-12-29 04:16
+column: review
+updated: 2026-12-29 04:25
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -40,11 +40,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798295435
   runner: mn01
   attempts: 1
   task_id: 20261229-041442-ssot-conformance-sweep-analyze
+  result: 'exit=0 /share/devin-dispatch/tasks/20261229-041442-ssot-conformance-sweep-analyze/transcript.json | devin-task-20261229-041442-ssot-conformance-sweep-analyze.service:
+    Consumed 41.913s CPU time over 1min 55.263s wall clock time, 464.8M memory peak.'
+  verified: false
 ref: AUD-3466
 comms:
 - at: 2026-12-26 21:30
@@ -699,8 +702,21 @@ comms:
     card; frontier now shows immich-upgrade/kk-mac-gdrive-backup/memory-pressure-dig/memory-verify=conformant, memory-prepare=drift
     (open card MEM-3524/memory-prepare-yml-lacks-gated-apply-con-f802b6 verified live in backlog). No new commits
     needed — verdict JSONs already committed'
+- at: 2026-12-29 04:25
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261229-041442-ssot-conformance-sweep-analyze/transcript.json
+    | devin-task-20261229-'
+- at: 2026-12-29 04:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 04:25
+  from: chaba
+  text: pushed dispatch/20261229-041442-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-29 04:25
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
 ansible: 'na: read-only SSOT-vs-code analysis; verdicts via board-api conformance-frontier, drift carded — no host/service
   config'
 claim:
   since: 2026-12-29 04:13
-  session: 20261229-041442-ssot-conformance-sweep-analyze
+review_kind: verify
