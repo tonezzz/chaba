@@ -602,8 +602,8 @@ jobs:
     units, or systemctl --user disable --now litellm-liveliness-guard.timer
     for a manual stop.'
 - id: doc-mirror
-  name: Hourly doc-archive -> HA www mirror (runs on con01 since 2026-10-22)
-  host: con01
+  name: Hourly doc-archive -> HA www mirror (runs on idc03 — API+MDDB local)
+  host: idc03
   dispatch: systemd
   emit_run: true
   every: 1h
@@ -614,9 +614,13 @@ jobs:
     MDDB_BASE: http://100.102.134.91:11027
   note: publishes doc-archive pages to tony-ha www/documents/ so casted
     /local/documents/<slug>/<page> render on screens. Needs
-    ~/.config/secrets/doc-archive.env (API key) + rsync ssh to tony-dell-m2m
-    (con01 mesh key already on dell). Reads doc-archive API + mddb on idc03.
-    Moved idc03->con01 2026-10-22 (was a hand unit on idc03 — now declared).
+    ~/.config/secrets/doc-archive.env (API key) + rsync ssh to tony-dell-m2m.
+    Reads doc-archive API + mddb — both local to idc03 (100.102.134.91
+    :11025/:11027), so page fetches only pay the Drive leg.
+    History — hand unit on idc03, declared+con01 2026-10-22, back to
+    idc03 2026-12-28 (OPS-3528) after the catalog outgrew con01's 60m
+    timeout doing full refetches; script is now incremental (persistent
+    stage + manifest sha256 skip) so host bandwidth matters far less.
     MDDB_BASE added 2026-11-07 — `documents` is a CMS collection on the :11027
     plane since the 10-22 split; :11023 returned empty slug list -> hourly
     "stage is empty" failures (OPS-1038).
