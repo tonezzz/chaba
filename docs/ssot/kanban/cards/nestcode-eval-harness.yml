@@ -1,0 +1,101 @@
+id: nestcode-eval-harness
+title: 'NestCode: two-stage pseudocode->code eval harness'
+column: backlog
+updated: 2026-12-28 19:07
+brief: Build the stage-1 (pseudocode+unit tests) -> stage-2 (target-lang code) -> cargo check/test harness over
+  the OPS-3547 corpus, run first bench on ollama models.
+priority: high
+tags:
+- nestcode
+- eval
+spec: 'Goal: evals/nestcode/run_eval.py — consume corpus/pairs-*.jsonl, run the two-stage pipeline per record, score
+  with real toolchain checks.
+
+
+  Pipeline per record:
+
+  1. stage-1 prompt (ollama /api/generate or /api/chat): spec/prompt -> JSON {pseudocode, tests[]} — small model
+  candidate (qwen3:0.6b, llama3.2:1b/3b).
+
+  2. stage-2 prompt: pseudocode+tests+target -> code. Target = rust first (corpus diffs are mostly python/shell;
+  restrict eval subset to records whose files touch *.rs OR accept any-lang with a generic ''does it parse'' check
+  — DECIDE: start with rust-only subset if enough records, else python+pytest).
+
+  3. Write scratch crate evals/nestcode/scratch/<task_key>/ (Cargo.toml + src/lib.rs), run cargo check then cargo
+  test --lib, capture pass/fail + first error.
+
+  4. Emit results JSONL: task_key, models, stage1_parse_ok, stage2_parse_ok, cargo_check, cargo_test, n_files, diff_bytes,
+  latency_s.
+
+
+  Models (verified live 2026-12-28): tony-omen ollama qwen3:14b / hermes3:8b / llama3.2:3b,1b / qwen3:0.6b / phi3;
+  tony-dell qwen2.5:7b-instruct / llama3.2:3b. No qwen3-coder yet — ollama pull is a follow-up.
+
+
+  CLI: --corpus, --limit, --offset, --stage1-model, --stage2-model, --ollama (default http://tony-omen:11434), --lang-filter,
+  --out results-<ts>.jsonl. Stdlib only (urllib). Reuse extract_corpus.py record schema (prompt field = conditioning
+  text).
+
+
+  Suite registration: add nestcode domain entry to docs/ssot/ssot.nest-bench.yml pointing at evals/nestcode (golden
+  = card-matched done records, hard = large/truncated diffs, adversarial TBD).
+
+
+  Done when: harness committed, smoke run >=5 records end-to-end with cargo check results recorded, results file
+  + summary in card comms. Full bench sweep is a follow-up card once harness proves stable.
+
+
+  Executor fit: devin lane — repo work + live ollama calls.'
+ref: OPS-3566
+comms:
+- at: 2026-12-28 19:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares bench, build, corpu,
+    goal, golden, latency)'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-research-corpus'' (review/done shares code, corpu, entry,
+    nestcode, pseudocode, small)'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares domain, filter, matched)'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares diff, else, task)'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares prove, reuse, schema)'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-pseudocode-rust-eval'' (backlog/idle shares code, nestcode,
+    pseudocode, rust, small, stage)'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares bench,
+    default, lib, task)'
+- at: 2026-12-28 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares jsonl, lang, record, write)'
+awaiting_action: true
