@@ -1,0 +1,24 @@
+id: timer-alert-mn01-devin-taskdir-prune
+title: Timer devin-taskdir-prune on mn01 unarmed — no next elapse
+column: backlog
+updated: 2026-12-29 05:01
+priority: high
+auto_done_when:
+- job_green:devin-taskdir-prune@mn01
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`devin-taskdir-prune.timer` on `mn01` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-29 04:44. Fix: `systemctl --user restart devin-taskdir-prune.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-mn01`.'
+ref: DEV-3593
+comms:
+- at: 2026-12-29 05:01
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 05:01
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-sweep-20261228 (host:mn01) — auto-extracted
+    hints, verify before parallel dispatch'
