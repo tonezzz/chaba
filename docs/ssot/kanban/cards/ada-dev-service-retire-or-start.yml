@@ -1,7 +1,7 @@
 id: ada-dev-service-retire-or-start
 title: ada-dev.service (:8005) — retire or start? dead since 2026-12-22, superseded by ada-ha-ada 'Ada Lab' (:8006)
 column: doing
-updated: 2026-12-29 00:40
+updated: 2026-12-29 00:45
 brief: 'ada-dev.service on idc03 (ADA_INSTANCE_ID=dev, port 8005) has been inactive since 2026-12-22 09:40 and is
   not exposed via tailscale serve. The running dev/lab persona is ada-ha-ada (:8006, ''Ada Lab'', ADA_INSTANCE_ID=ada),
   which now also has the dev-scratch bank + /memory-bench page. Decision needed: formally retire the unit (host-hygiene
@@ -203,6 +203,13 @@ comms:
     prints ''inactive'' for nonexistent units — verify with list-; [phone-remote-screen-icon] phone-watchdog on
     idc03 is a systemd --user unit — pl; ssot.audit.hosts.yml lane-state notes go stale within hours during active
     lane w; "Foreground `tailscale serve --https=PORT` units never appear'
+- at: 2026-12-29 00:45
+  from: devin
+  text: 'verified live 2026-12-29: card premise is half-stale — ada-dev.service exists on TWO hosts. idc03 copy:
+    disabled+inactive since 2026-11-27 (documented twin retirement, OPS-1511). The LANE is alive on tony-omen: ada-dev.service
+    enabled+active, healthy on http://100.75.102.88:8005 (/api/health ok:true, /api/auth/status 200). ada-ha-ada
+    :8006 lab also active on idc03. No serve route to :8005 anywhere — by design (tailnet-IP bind). LINE dev groups
+    already repointed to ws://100.75.102.88:8005/ws in l'
 spec_verified: '2026-12-22'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
