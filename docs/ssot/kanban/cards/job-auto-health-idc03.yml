@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-28 14:25
+updated: 2026-12-28 15:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,24 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-26 07:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-wiki-talk-watch-rec-e14
-- at: 2026-12-26 08:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-cms-regen — was failing (consecutive-failures:4), now green.'
-  req: jhs-idc03-chaba-cms-regen-rec-e5
-- at: 2026-12-26 08:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-education-report — was failing (zero-successes:1 attempt(s),
-    0 success(es) in journal window), now green.'
-  req: jhs-idc03-chaba-education-report-rec-e5
-- at: 2026-12-26 10:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: prune-old-docs (Daily mddb retention sweep) — timer-no-next-elapse
-    — last error: ''Failed with result ''signal'''''
-  req: jhs-idc03-prune-old-docs-new-e11
 - at: 2026-12-26 11:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
@@ -1068,5 +1050,22 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-cam-wall-pull-vps-rec-e51
+- at: 2026-12-28 15:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 838 attempt(s), 838 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e51
+- at: 2026-12-28 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e39
+- at: 2026-12-28 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: embed-lane-news — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-embed-lane-news-rec-e30
+- at: 2026-12-28 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-wiki-talk-watch-rec-e21
 action:
   status: done
