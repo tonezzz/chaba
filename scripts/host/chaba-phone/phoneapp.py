@@ -216,6 +216,28 @@ def api(method, path, body=None):
     except Exception as e:
         return 0, {"error": f"board-api unreachable: {e}"}
 
+DEBUG_TOKEN = "7bb8c35fac27df3ecf30629d1557eea3d8481b7639d8b2e24760fc17c2749116"
+APP_DEBUG = "http://127.0.0.1:8001"
+
+def app_proxy(method, path, query="", body=None):
+    """Forward to the app's loopback DebugServer (OPS-3535). Loopback is
+    shared phone-wide, so Termux reaches the app even with no network.
+    Returns (status, ctype, bytes)."""
+    url = APP_DEBUG + path + (("?" + query) if query else "")
+    data = body.encode() if isinstance(body, str) else body
+    r = urllib.request.Request(url, data=data, method=method,
+        headers={"X-Debug-Token": DEBUG_TOKEN,
+                 "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            return resp.status, resp.headers.get("Content-Type",
+                "application/octet-stream"), resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, "application/json", e.read()[:4000]
+    except Exception as e:
+        return 0, "application/json", json.dumps(
+            {"error": f"app debug unreachable: {e}"}).encode()
+
 def vizsend(body):
     src = str(body.get("src") or "").strip()
     if not src:
@@ -1672,6 +1694,33 @@ MCP_TOOLS = [
          "text": {"type": "string"},
          "owner": {"type": "string", "default": "tony"}},
       "required": ["text"]}},
+    {"name": "phone_debug_status",
+     "description": "Rich app debug status from the on-device DebugServer "
+                    "(127.0.0.1:8001 via /app proxy): version, persona, "
+                    "ws_state, plus recent DebugLog entries. Works even "
+                    "when Termux ssh is dead — the app FGS owns it.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "phone_logs",
+     "description": "Tail of the app's structured DebugLog ring "
+                    "(WS events, persona claims, crashes breadcrumbs).",
+     "inputSchema": {"type": "object", "properties": {
+         "n": {"type": "integer", "default": 200,
+               "description": "entries (max ~500)"}},
+      "required": []}},
+    {"name": "phone_screenshot",
+     "description": "PNG screenshot of the app's foreground window "
+                    "(PixelCopy — only when the Chaba app UI is in "
+                    "front; 409 otherwise).",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "phone_cmd",
+     "description": "Run an allowlisted phone-cmd verb on the app "
+                    "(status|location|photo|mic|wake|revive) via the "
+                    "loopback debug server — instant, no card-comms "
+                    "poll delay.",
+     "inputSchema": {"type": "object", "properties": {
+         "cmd": {"type": "string",
+                 "description": "e.g. 'status', 'revive', 'mic 10'"}},
+      "required": ["cmd"]}},
     {"name": "compose_status",
      "description": "KK music composer job status by task_id.",
      "inputSchema": {"type": "object", "properties": {
@@ -1767,6 +1816,34 @@ def _mcp_call(name, args):
         code, d = api("POST", "/inbox",
                       {"text": a["text"], "owner": a.get("owner") or "tony"})
         return code == 200, d
+    if name == "phone_debug_status":
+        code, ct, raw = app_proxy("GET", "/status")
+        try:
+            return code == 200, json.loads(raw or b"{}")
+        except Exception:
+            return False, {"error": raw[:300].decode(errors="replace")}
+    if name == "phone_logs":
+        n = int((args or {}).get("n") or 200)
+        code, ct, raw = app_proxy("GET", "/logs", f"n={n}")
+        return code == 200, {"logs": raw.decode(errors="replace")}
+    if name == "phone_screenshot":
+        code, ct, raw = app_proxy("GET", "/screenshot")
+        if code == 200 and ct.startswith("image/"):
+            import base64
+            return True, {"_image": base64.b64encode(raw).decode(),
+                          "_mime": ct}
+        return False, {"error": raw[:300].decode(errors="replace"),
+                       "http": code}
+    if name == "phone_cmd":
+        cmd = str((args or {}).get("cmd") or "").strip()
+        if not cmd:
+            return False, {"error": "cmd required"}
+        code, ct, raw = app_proxy("POST", "/cmd",
+                                  body=json.dumps({"cmd": cmd}))
+        try:
+            return code == 200, json.loads(raw or b"{}")
+        except Exception:
+            return False, {"error": raw[:300].decode(errors="replace")}
     if name == "compose_status":
         code, d = compose_status(str(a.get("task_id") or ""))
         return code == 200, d
@@ -1884,6 +1961,11 @@ class H(BaseHTTPRequestHandler):
                 {"jsonrpc": "2.0", "error": {"code": -32000,
                  "message": "MCP endpoint is POST-only (JSON-RPC)"}}),
                 "application/json")
+        elif p.startswith("/app/"):
+            u = urlparse(self.path)
+            sub = p[len("/app/"):]
+            code, ct, raw = app_proxy("GET", "/" + sub, u.query or "")
+            self._send(code or 502, raw, ct)
         elif p == "/status.json":
             try: self._send(200, open(os.path.join(HOME, "status.json"), "rb").read())
             except Exception: self._send(404, "{}")
@@ -1904,6 +1986,14 @@ class H(BaseHTTPRequestHandler):
                 self._send(202, "", "text/plain")
             else:
                 self._send(200, json.dumps(resp))
+        elif p.startswith("/app/"):
+            ln = int(self.headers.get("Content-Length", 0))
+            raw_body = self.rfile.read(ln) if ln else b""
+            u = urlparse(self.path)
+            sub = p[len("/app/"):]
+            code, ct, raw = app_proxy("POST", "/" + sub,
+                                      u.query or "", raw_body)
+            self._send(code or 502, raw, ct)
         elif p.startswith("/api/"):
             ln = int(self.headers.get("Content-Length", 0))
             try: body = json.loads(self.rfile.read(ln) or b"{}")
