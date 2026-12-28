@@ -2025,4 +2025,25 @@ class H(BaseHTTPRequestHandler):
             self._send(404, "not found", "text/plain")
     def log_message(self, *a): pass
 
-HTTPServer(("0.0.0.0", PORT), H).serve_forever()
+# Dual-bind (SEC-3569): never 0.0.0.0 — the write API has no auth, so a
+# wildcard bind exposed kanban writes to any LAN/wifi client. Serve
+# 127.0.0.1 (PWA/WebAPK on-device) + the tailnet IP (fleet access) only.
+# If tailscale0 is down the tailnet bind fails and we degrade to
+# localhost-only — loudly logged, never silently reopen LAN.
+import threading
+from http.server import ThreadingHTTPServer
+
+TAILNET_IP = "100.92.65.6"
+
+def _serve(bind_ip):
+    try:
+        ThreadingHTTPServer((bind_ip, PORT), H).serve_forever()
+    except OSError as e:
+        print(f"[phoneapp] bind {bind_ip}:{PORT} failed: {e}", flush=True)
+
+_threads = [threading.Thread(target=_serve, args=(_ip,), daemon=True)
+            for _ip in ("127.0.0.1", TAILNET_IP)]
+for _t in _threads:
+    _t.start()
+for _t in _threads:
+    _t.join()  # returns only when every bind failed -> svc.sh respawns
