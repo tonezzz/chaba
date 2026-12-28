@@ -1,0 +1,73 @@
+id: incremental-mirror-pattern-for-growing-jobs
+title: Incremental-work pattern for catalog-refetch jobs (doc-mirror class)
+column: backlog
+updated: 2026-12-28 11:42
+brief: doc-mirror@con01 fails at its 60m timeout because mirror-to-ha-www.sh re-fetches the entire catalog every
+  run (~100 slugs x multi-MB PDFs over a slow link; 300s curl timeouts after 179-209MB partials). It has not completed
+  since 12-22. The every:/OnUnitActiveSec wedge is fixed (OPS-3239) — the remaining problem is the job can never
+  finish in its window on this host.
+priority: high
+tags:
+- efficiency
+- jobs
+- doc-mirror
+- con01
+spec: 'Two decisions needed: (a) short-term — move doc-mirror back to idc03 or tony-dell where the link is fast
+  (script header still says runs on idc03; moved to con01 10-22 before catalog grew); (b) durable — make mirror-to-ha-www.sh
+  incremental: skip slugs whose remote etag/mtime/size unchanged, or chunk the catalog across runs with a cursor
+  file. Any other job that re-fetches a growing catalog on a timer will hit the same wall — the pattern (declared
+  cursor + per-slug skip) should be documented in docs/kb/ for reuse. Pending Tony decision on placement; analysis
+  already posted to job-auto-health-con01 comms.'
+ref: OPS-3528
+comms:
+- at: 2026-12-28 11:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares already, chunk,
+    decision, pending, skip)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares after, before, problem,
+    reuse)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares 100, documented,
+    pending)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-timeout-vs-shim-budget-gap'' (backlog/idle shares because,
+    timeout, wedge)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares after,
+    hit, since, timeout)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares after, move, still)'
+- at: 2026-12-28 11:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares after, durable,
+    timeout)'
+awaiting_action: true
