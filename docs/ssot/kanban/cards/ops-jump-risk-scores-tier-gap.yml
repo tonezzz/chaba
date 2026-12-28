@@ -1,0 +1,75 @@
+id: ops-jump-risk-scores-tier-gap
+title: set_jump_risk_scores.csv stranded in tony-dell local tier — not in canonical source, never syncs to satellite
+  tiers
+column: backlog
+updated: 2026-12-28 17:13
+priority: medium
+tags:
+- ops
+- trading
+- set
+- data-tier
+- jump-hazard
+spec: 'Found during set-session-intraday-jump-retest (2026-12-28): set_jump_risk_scores.csv + set_jump_risk_report.json
+  exist ONLY at tony-dell:~/CascadeProjects/chaba-data/gold-thb-usd-causality/data/ (generated 2026-12-28 08:30,
+  presumably by an ad-hoc research/set_jump_hazard.py --phase 2 run with --out pointed at the tier). They are ABSENT
+  from the canonical source tony-dell:~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/ that scripts/chaba-data-sync.sh
+  mirrors — so con01/idc02/idc03/mn01/tony-omen tiers will never receive them. Impact: experiments/trading-strategy-eval/daily_loop.py
+  _jump_score_map (OPS-3523 radar jump overlay, merged PR #462) silently degrades to {} on every non-dell host;
+  any dispatch needing the scores must ssh-pull from dell. FIX (pick one): (a) move/copy the two files into the
+  canonical exec-checkout data dir so the next nightly sync propagates them, and make phase-2 runs write there by
+  default; (b) declare an explicit sync leg if the tier is the intended canonical home. Also decide refresh cadence
+  — scores are currently manual/ad-hoc; radar overlay consumes latest-only so staleness is tolerable but undocumented.
+  Verify: file present in $DATA_DIR/gold-thb-usd-causality/data/ on a satellite host after sync.'
+ref: OPS-3536
+comms:
+- at: 2026-12-28 17:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    checkout, currently, during, hazard, manual)'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares canonical,
+    checkout, experiment, impact, merged, score)'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-session-intraday-jump-retest'' (doing/running shares hazard,
+    intraday, jump, overlay, retest)'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-jump-risk-overlay'' (backlog/idle shares hazard, jump, overlay,
+    radar, risk, score)'
+- at: 2026-12-28 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares exist, overlay, thb,
+    them)'
+awaiting_action: true
