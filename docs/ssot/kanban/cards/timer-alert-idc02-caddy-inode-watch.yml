@@ -1,7 +1,7 @@
 id: timer-alert-idc02-caddy-inode-watch
 title: Timer caddy-inode-watch on idc02 failing
 column: backlog
-updated: 2026-12-28 06:33
+updated: 2026-12-28 19:54
 priority: high
 tags:
 - timer-alert
@@ -39,6 +39,13 @@ comms:
 
     card timer-alert-idc02-caddy-inode-watch (backlog, OPS-3465) — judge, then stamp spec_verified via /card-set
     {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-28 19:54
+  from: devin
+  text: 'root cause found (runner-tooling-catalog-gaps dispatch 19:44): caddy-inode-watch.service fails 203/EXEC
+    on EVERY run since first fire 2026-12-26 21:14 — unit ExecStart=/usr/local/bin/caddy-inode-watch but that file
+    does NOT exist; the script only exists at ~/.local/bin/caddy-inode-watch (installed 21:16, 2min after first
+    failure — wrong path for the unit). ~570 failed fires, zero successes. web.service target is valid (active).
+    Fix = either install script to /usr/local/bin or repoint ExecStart t'
 spec: 'Investigate the failure of the user systemd timer `caddy-inode-watch.service` on host idc02, which exited
   with a non-zero code on 2026-12-26 21:14. Target host: idc02. Target repo: chaba (fleet ops domain covering host
   services, systemd, and journal logs). Constraints: inspect the journal using `journalctl --user -u caddy-inode-watch.service`
