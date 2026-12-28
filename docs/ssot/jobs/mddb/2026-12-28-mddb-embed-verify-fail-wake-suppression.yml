@@ -1,0 +1,65 @@
+---
+title: "mddb-embed verify — FAIL wake suppression: verify-add-bar-post.py no longer re-queues the spec-gap card on FAIL while a decision request is open"
+subtitle: >
+  2026-12-28 ~10:07-10:30 +07: dispatch
+  20261228-100626-remainder-of-mddb-embed-throug. Fourteenth pass at the
+  2-item spec-gap remainder, claimed on the mddb-embed-verify-gated
+  job's 10:05 FAIL re-queue (the declared persistent timer fired
+  10:04:58, measured trailing-24h, VERDICT=FAIL, re-queued the card
+  ~1min before this dispatch claimed it). State unchanged since the
+  06:06 dispatch: queue axis PASS (max 25), write axes FAIL on idc03
+  host capacity (all-probe p95=10.0s, 12 watchdog restarts = daily
+  cap), decision request ops-3224-gate-cleared-...-aeb9ee still OPEN.
+  Fresh live check 10:08: load 7.7-8.5 (was ~9.5-10), mem 8G/15G used,
+  writeAdmission{inflight:16/16, refused:5438} post-04:48-restart,
+  watchdog consecutive_failures=180, queue depth=2 — same signature.
+  Item (3) reconfirmed done. New work this pass: broke the
+  FAIL->requeue->dispatch burn loop inside the verify machinery
+  itself — verify-add-bar-post.py wake() now skips /action do=queue
+  on FAIL verdicts while the card has unresolved requests[] entries
+  (board-api resolved set {answered, closed}); the verdict comment
+  still posts daily and now carries a 'Re-queue suppressed' line.
+  PASS / MEASURE-ERROR / resolved-requests all keep the legacy wake.
+  Fail-open preserved: card fetch failure or missing card still
+  queues. Deployed copy is the exec checkout
+  (~/CascadeProjects/chaba/scripts/mddb/) which chaba-repo-sync
+  updates hourly — no unit change, no manual install needed.
+icon: database-check
+status: fail-wake-suppression-merged-awaiting-repo-sync-tony-decision-open
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window_measured: "job-fired 2026-12-28 10:05 +07, trailing 24h — FAIL (p95 10.0s floor, queue max 25 PASS, 12 watchdog restarts)"
+
+method: |
+  Live card read via board-api GET /card/<id>?comms_tail; ssh idc03
+  read-only (uptime/free/vmstat, systemctl --user cat + list-timers
+  mddb-embed-verify-gated, /v1/health writeAdmission, watchdog
+  state.json); code change to scripts/mddb/verify-add-bar-post.py +
+  docstring touch on embed-verify-gated-post.py; new offline unit tests
+  tests/mddb/test_verify_add_bar_post.py (local HTTP stub, no network).
+
+results:
+  item3_backpressure:
+    status: done (reconfirmed)
+    evidence: "/v1/health 10:08: writeAdmission{inflight:16,limit:16,refused:5438} — refused re-accrued 5438 in ~5.3h post-04:48 restart; watchdog last_error 'write admission saturated ... (503) (5.0s)' = fast-fail backpressure live"
+  verify_item:
+    status: not-done — blocked on idc03 host capacity, Tony decision pending
+    evidence: "10:05 gated-job verdict FAIL on write axes only; queue axis green (max 25). Open request ops-3224-gate-cleared-done-12-27-04-23-2-aeb9ee awaits Tony (keep gated verify / amend bar / close on evidence)"
+  burn_loop_fix:
+    change: "wake(api, card, verdict, card_state): FAIL + unresolved requests[] -> skip POST /action do=queue; comment gets 'Re-queue suppressed' suffix; PASS/ERROR/done/fetch-fail semantics unchanged"
+    tests: "tests/mddb/test_verify_add_bar_post.py — 9 cases (open/missing/answered/closed status matrix, PASS-wakes, done-skip, fetch-fail-open, live-fetch path); tests/mddb suite 40/40 green"
+    propagation: "job ExecStart=~/CascadeProjects/chaba/scripts/mddb/embed-verify-gated-post.py -> poster resolves sibling verify-add-bar-post.py in same exec checkout -> lands via chaba-repo-sync after merge; ~/.local/bin has no stale poster copy"
+
+followups:
+  - "Tony decision still required on ops-3224-gate-cleared-...-aeb9ee — suppression only pauses dispatch burn while it is OPEN; once answered, FAIL wakes resume under the chosen policy."
+  - "If Tony picks 'keep gated verify', consider a follow-up: FAIL verdicts arguably never need a dispatch (only PASS changes card state) — left as-is pending his call since it changes designed behavior."
+  - "Capacity remediation cards remain backlog: ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937, restart-cadence-evidence-2026-12, mddb-fork-collection-embed-policy-scalab-45de73."
+
+risks:
+  - "Suppression keys on requests[] status — a request left open forever silences FAIL wakes indefinitely; verdict comments still post daily so evidence is never lost, and PASS always wakes."
+  - "None for the verify path itself: change is confined to the re-queue verb; measurement, comment posting, and gating untouched."
