@@ -1,7 +1,7 @@
 id: conformance-gated-apply-card-id-missing-1d21da
 title: 'conformance: gated-apply/card_id missing on crd-host-wallpaper + litellm-idc02-migration playbooks'
 column: doing
-updated: 2026-12-28 18:44
+updated: 2026-12-28 18:50
 tags:
 - conformance
 - ansible
@@ -50,11 +50,6 @@ action:
   runner: mn01
   task_id: 20261228-184227-conformance-sweep-2026-12-24-c
 comms:
-- at: 2026-12-25 08:45
-  from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261225-084418-conformance-sweep-2026-12-24-c.service: Failed with
-    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
-    it'
 - at: 2026-12-25 08:45
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-25 09:45'
@@ -808,6 +803,13 @@ comms:
   text: 'attempt 2 on mn01: prior failures were runner exit=1 (~4s, infra not task). Plan: hard-gate BOTH playbooks
     (neither has automation callers — verified no timer/job/converge-check refs): crd_wallpaper_approved + litellm_migration_approved
     with card_id/card_ref asserts (memory-guard pattern, --check stays preview), then registry entries.'
+- at: 2026-12-28 18:50
+  from: devin
+  text: 'done (attempt 2, mn01). Both playbooks got the HARD gate (verified zero automated callers — no timer/job/converge-check
+    refs): crd-host-wallpaper.yml -> crd_wallpaper_approved + card_id/card_ref assert gating the whole play; litellm-idc02-migration.yml
+    -> litellm_migration_approved + card assert at top of all 3 plays (idc02/idc03/tony-dell); drift_ack documented
+    as content-guard-only, not authorization. Both registered in playbook_registry. Verified: ansible-core --syntax-check
+    --check clean on '
 note: Filed from conformance-frontier verdicts ansible-playbooks-crd-host-wallpaper-yml.json + ansible-playbooks-litellm-idc02-migration-yml.json
   (verdict=drift).
 ref: KNB-3231
