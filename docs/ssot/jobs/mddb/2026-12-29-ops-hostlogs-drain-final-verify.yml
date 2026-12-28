@@ -1,0 +1,72 @@
+---
+title: "mddb-ops host-logs expired backlog — final verify: DRAINED (55k = daily residue)"
+subtitle: >
+  2026-12-29 ~06:00 +07, card
+  ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937 (gen=2
+  spec-gap remainder of ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222).
+  Single uncovered item was "extended drain of the host-logs expired
+  backlog". Verified live on idc03: the multi-week backlog is gone —
+  the only expired docs left are ~1 day of fresh inflow awaiting the
+  09:32 nightly sweep.
+icon: database-search
+date: 2026-12-29
+card: ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937
+status: drained-verified
+owner: devin
+
+summary: |
+  Live probes on idc03 mddb-ops :11026 (2026-12-29 ~06:02 +07):
+  POST /v1/documents:deleteWhere {collection:host-logs,
+  filter:{ts:{lt: now-3d}}, limit:1, dryRun:true} -> matched=55,179.
+  That is ~1 day of host-logs inflow (~60-90k/day observed), i.e.
+  normal pre-sweep residue — NOT backlog. For scale: the backlog was
+  626,826 expired on 2026-12-22, 250,225 on 12-25 ~02:00, 184,620 in
+  the 12-27 06:30 precompact snapshot.
+
+verified_state:
+  expired_now: "deleteWhere dryRun matched=55,179 (cutoff 2026-12-25T23:02Z, ts meta, 3d retention) — responded in <115s on the bloated DB"
+  drain_20261225: "host-logs-drain.py delete over hl-expired-keys-20261225.jsonl (462,389 keys from 12-24 precompact snapshot) COMPLETED 12-25 ~17:22 +07: sent 462,389, deleted 187,387, notFound 275,002, failed 0, 925 calls in 19,078s — log ~/var/chaba/hl-drain-delete-20261225-r2.log on idc03"
+  drain_20261228: "residue-verify drain still RUNNING (PID 2301415, started 12-28 16:12 +07, log ~/var/chaba/hl-drain-delete-20261228.log): 184,620 keys scanned by drainkeys from the 12-27 06:30 precompact snapshot; ~100k/184k sent @13h50m, deleted=30, notFound=85,970+ — the expired set those keys represent was already deleted by the weekend drains + sweeps before this drain started; remaining ~84k unsent keys are the same stale tail (self-terminates ~tonight, all notFound)"
+  doc_count: "host-logs documentCount=390,817 per /v1/stats — STATS ARE CACHED (statsComputedAt 2026-12-28T11:47Z, age ~11h); treat as approximate, deleteWhere matched is the authoritative expired count"
+  db_size: "mddb.db=28,527,939,584B (28.5GB) at 2026-12-29 06:01 +07 — re-bloated from 4.56GB post-compact-3 (12-25) via ~0.4-0.5GB/h delete churn + ingest; precompact rollback mddb.db.precompact-1798327830 (24.7GB, 12-27 06:30) retained under keep-newest-1"
+  nightly_sweep: "prune-old-docs.timer fires 09:32 +07 daily; 12-28 run hit the 3h cap (Result=timeout, 8.8s CPU — stuck in the /v1/export bulk path which still cannot materialize ~390k docs on the bloated DB); today's run pending — the 55k residue is its job"
+  host_state: "idc03 load ~14-16 on 4 cores, mddb-ops active; drain adds modest read load, left running (idempotent, self-terminating)"
+
+drain_lineage: |
+  Approved plan (Tony ★ 2026-12-22): compact ops bank off-cycle, then
+  extended drain. Executed across dispatches:
+  1. compact #1 12-22 (39.78G->8.58G) + nohup prune-old-docs drain —
+     export path found dead at scale (collectExportDocs materializes
+     whole collection; >12h, 0 bytes).
+  2. drainkeys workaround (services/mddbd/cmd/drainkeys in mddb-fork,
+     read-only bbolt scan of precompact snapshot) -> keys file ->
+     host-logs-drain.py delete (chunk=500, delay=1s).
+  3. compact #2 12-24 18:41 (28.59G->6.53G), compact #3 12-25 ~12:00
+     (13.15G->4.56G via ansible playbooks/mddb-ops-maintenance.yml
+     --tags compact) each followed by drain restart — delete speed
+     tracks DB FILE bloat, not doc count.
+  4. r2 drain finished 12-25 ~17:22 (187,387 real deletes).
+  5. 12-27 06:30 weekly compact (DB had regrown to ~24.7GB); 12-28
+     drainkeys rescan of that precompact snapshot -> 184,620 expired
+     keys -> residue drain (current PID 2301415).
+
+root_cause_chain:
+  - "delete-path collapse tracks DB FILE bloat: ~30/s at 6.5GB, ~0.7/s at 13.1GB, ~0.1/s at 28.6GB — compact buys a fast-drain window, then ~0.4GB/h churn re-bloats"
+  - "metaIndexCount ~2M on host-logs is logical (~5 entries/doc) — not the bloat driver"
+  - "the expired BACKLOG is solved; the DB REGROWTH is not — owned by card mddb-ops-db-regrowth-delete-churn-bloat-20261225 (MEM-3288); Tony answered 2026-12-25 08:33: raise ops compact cadence to daily/size-triggered (>15G) — awaiting_action, not yet implemented"
+  - "nightly sweep still cannot complete at this DB size (export path dead ~390k docs/28.5GB) — fresh daily expiries (~55k) accumulate until a sweep gets through or the DB shrinks; this is retention-debt, not the drained backlog"
+
+followups:
+  - "MEM-3288 implementation: daily/size-triggered compact cadence per Tony's 12-25 answer — until then mddb.db will keep re-bloating and deleteWhere/export probes keep slowing"
+  - "if host-logs expired count ever re-approaches >200k, the working drain shape is: stop mddb-ops -> drainkeys scan of newest precompact snapshot (or live DB while stopped) -> host-logs-drain.py delete; drainkeys source still UNTRACKED in mddb-fork @ tony-dell — commit it or lose it"
+  - "drainkeys binary preserved on idc03: ~/var/chaba/drainkeys-20261225 and /tmp/drainkeys; keys files ~/var/chaba/hl-expired-keys-{20261225,20261228}.jsonl"
+  - "host-logs-drain.py delete has NO checkpoint — restart re-sends all keys (idempotent; notFound cheap on a healthy-size DB)"
+
+non_goals:
+  - "no deletes/compacts/drops run by this session — read-only verification (deleteWhere dryRun) only; the running drain was left as found"
+  - "did not touch mddb-cms, leader :11023 host-logs residue (14d auto path), or retention policy"
+
+verification:
+  - "ssh idc03 'curl -s -X POST http://100.102.134.91:11026/v1/documents:deleteWhere -H content-type:application/json -d {\"collection\":\"host-logs\",\"filter\":{\"ts\":{\"lt\":\"<now-3d ISO>\"}},\"limit\":1,\"dryRun\":true}' -> matched=<expired count>"
+  - "ssh idc03 'tail ~/var/chaba/hl-drain-delete-20261228.log; pgrep -af host-logs-drain.py' -> residue drain progress"
+  - "ssh idc03 'systemctl --user show prune-old-docs.service -p Result,ExecMainStartTimestamp' -> last sweep outcome"
