@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/memory-pressure-dig.yml",
+  "purpose": "Read-only memory-pressure diagnostic: per-host MemAvailable/swap, PSI, top RSS/VmSwap processes, failed units, earlyoom state + 24h kills, kernel OOM lines, ollama ps; optional controller-side trend jsonl.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Genuinely read-only on targets: every probe task is shell/command with changed_when:false; the only writes are opt-in (mem_trend_file) and delegate_to:localhost on the controller — inside the 'read-only diagnosis' exclusion of the change procedure.",
+    "Codifies a real repeated manual procedure (2026-12-04 tony-dell memory dig) — exactly the 'repeatable = add a playbook with card/job trail' pattern; card reference in header.",
+    "Broad-but-safe targeting: hosts workstations:servers union, gather_facts for memory_mb; header documents --limit usage. Read-only probes tolerate unreachable hosts per the rc=4 scheduled-audit convention.",
+    "earlyoom is a declared deployed unit family (earlyoom-deploy.yml playbook exists); probing its state aligns with declared-or-dead hygiene.",
+    "ansible-playbook --syntax-check --check clean (2026-12-29)."
+  ],
+  "drift_or_risk": [
+    "Minor: 'Top 10 processes by VmSwap' awk loop scans /proc/*/status per host — fine at fleet scale, noted only for completeness.",
+    "No apply gate needed (no mutations); no card_id needed for read-only runs per var_contract scope."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read playbook end-to-end; confirmed every target-side task is a probe (changed_when:false, no file/service mutation); trend append is localhost-delegated and opt-in via mem_trend_file; workstations/servers groups exist in inventory; ansible-playbook --syntax-check --check OK"
+}

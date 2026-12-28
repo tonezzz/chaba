@@ -1,0 +1,31 @@
+{
+  "unit": "ansible/playbooks/kk-mac-gdrive-backup.yml",
+  "purpose": "Three-play playbook: retire legacy kk-external-backup on tony-macbook, deploy kk-mac Desktop->gdrive backup worker on kk-mac, and install wake-aware daily trigger timer on tony-dell (card OPS-3328).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "All mutations gated: kk_external_retire_apply / kk_mac_backup_apply / kk_external_retire_sudoers, each with a pre_tasks assert requiring kk_backup_card_id (added by conformance-kk-mac-gdrive-backup-catalog, verified present in all 3 plays).",
+    "Refuse-unscoped-run asserts per play (inventory_hostname + ansible_limit) — honours target_policy 'always --limit'.",
+    "Preflight probes are thorough and read-only: legacy file stat, rclone binary + gdrive remote + Desktop/Downloads readability on kk-mac, timer stat on tony-dell.",
+    "All referenced artifacts exist in repo: scripts/ops/kk-mac-gdrive-backup.sh, kk-mac-gdrive-backup-trigger.sh, ansible/files/tony-dell/user-units/kk-mac-gdrive-backup.{service,timer}.",
+    "Declare-verify symmetry now holds: kk-mac-gdrive-backup.timer declared in ssot.audit.hosts.yml tony-dell expected units (line ~334); kk-external-backup retirement annotated there too.",
+    "Host coverage consistent with SSOT: tony-macbook (Linux laptop per host-roles), kk-mac (macOS member device, ssh-enabled per host-roles access_note), tony-dell (primary headless target).",
+    "Sudoers/mountpoint cleanup correctly isolated behind kk_external_retire_sudoers + -K become path with findmnt/rmdir guards.",
+    "ansible-playbook --syntax-check --check clean (2026-12-29)."
+  ],
+  "drift_or_risk": [
+    "Residual from fixed debt card OPS-3525: card-id var is kk_backup_card_id, not literal card_id — ansible-ledger.py board_notify still will not auto-post gated applies (playbook-level assert works; ledger-level traceability does not). OPS-3525 in backlog is now stale on its main finding; only this naming nuance remains.",
+    "kk-mac worker depends on /opt/homebrew/bin/rclone + a configured gdrive: remote, but rclone is not a declared capability in ssot.host-software.yml hosts.kk-mac (capabilities: python3, venv, ollama_bge_m3). Playbook preflights rather than installs, so failure mode is a clean report — but the dependency is undeclared.",
+    "gdrive:KK-External-Backup/current explicitly left untouched on retire — correct non-destructive choice, noted for reviewers."
+  ],
+  "verdict": "conformant",
+  "followups": [
+    {"kind": "card", "ref": "kk-mac-gdrive-backup-yml-gated-applies-l-9acdee", "note": "OPS-3525 backlog card is stale — kk_backup_card_id asserts now exist in all 3 plays (conformance-kk-mac-gdrive-backup-catalog done 2026-12-28). Remaining nuance: namespaced var invisible to ansible-ledger board_notify; consider closing OPS-3525 as fixed or rescoping to the ledger naming gap."},
+    {"kind": "lesson", "ref": "docs/ssot/infrastructure/ssot.host-software.yml", "note": "kk-mac gdrive-backup lane depends on rclone+gdrive remote not declared as a host capability — candidate for a capabilities entry or explicit unmanaged note."}
+  ],
+  "children": [],
+  "evidence": "read playbook end-to-end; verified all src/unit/script paths exist; kk-mac-gdrive-backup.timer declared in ssot.audit.hosts.yml; kk-mac/tony-macbook/tony-dell roles checked vs ssot.host-roles.yml; ansible-playbook --syntax-check --check OK; prior drift findings confirmed fixed on disk"
+}
