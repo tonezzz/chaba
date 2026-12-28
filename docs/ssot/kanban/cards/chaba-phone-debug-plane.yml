@@ -1,7 +1,7 @@
 id: chaba-phone-debug-plane
 title: chaba-phone debug plane — in-app observability + loopback debug server + MCP bridge
 column: doing
-updated: 2026-12-28 14:19
+updated: 2026-12-28 14:24
 brief: 'Tony ask: thorough remote debugging without adb. Design: (L0) DebugLog ring buffer + crash capture; (L1)
   DebugServer on 127.0.0.1:8001 (ping/status/logs/crashlog/screenshot/cmd) token=sha256(device-id); (L2) phoneapp.py
   proxies /app/* -> loopback; (L3) MCP tools phone_debug_status/phone_logs/phone_screenshot/phone_cmd. Survives
@@ -66,6 +66,9 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-28, ansible=na: app-code change in chaba-phone repo + phoneapp.py deploy
     via phone-node.yml  by devin: carded with verified infra refs (loopback :8001, edge /apps/phoneapp/, OPS-3535)'
-awaiting_action: true
+- at: 2026-12-28 14:24
+  from: chaba
+  text: ansible-run playbook playbooks/phone-node.yml limit=idc03 apply=True check=False rc=0 dur=20s git=9ffe27a9bb0
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 spec_verified: '2026-12-28'
 ansible: 'na: app-code change in chaba-phone repo + phoneapp.py deploy via phone-node.yml deploy-app'
