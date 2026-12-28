@@ -50,6 +50,9 @@ Usage:
     vi-evaluate.py --strategy vi-v1,mom-12-1   # subset
     vi-evaluate.py --sealed-from 2025-01-01   # move the seal boundary
     vi-evaluate.py --sealed        # + sealed-OOS pass (job host / vi-eval-refresh)
+    vi-evaluate.py --rescore docs/reports/vi-eval-2026-12-16.json
+                                   # recompute net columns + stats at the
+                                   # current COST_RATES/BASE_COST, no refetch
 """
 from __future__ import annotations
 
@@ -1056,16 +1059,20 @@ def write_report(path_md: Path, payload: dict) -> None:
         "",
         "## Cost sensitivity (excess CAGR, net)",
         "",
-        "| strategy | gross excess | net @0.15% | net @0.30% |",
-        "|---|---|---|---|",
+        "| strategy | gross excess | "
+        + " | ".join(f"net @{c * 100:.2f}%" for c in COST_RATES)
+        + " |",
+        "|---|---|" + "---|" * len(COST_RATES),
     ]
     for r in results:
         sim = r["portfolio_sim"]
-        n15 = (sim.get("net") or {}).get("0.0015") or {}
-        n30 = (sim.get("net") or {}).get("0.0030") or {}
+        cells = []
+        for c in COST_RATES:
+            nc = (sim.get("net") or {}).get(f"{c:.4f}") or {}
+            cells.append(_pct(nc.get("excess")))
         lines.append(
             f"| {r['id']} | {_pct(sim.get('excess_cagr_gross'))} | "
-            f"{_pct(n15.get('excess'))} | {_pct(n30.get('excess'))} |")
+            + " | ".join(cells) + " |")
     lines += [
         "",
         "## Statistical confidence (slice 2 — DEV-2430)",
@@ -1269,6 +1276,52 @@ def sealed_oos_status(eval_id: str) -> dict:
 
 # ----------------------------------------------------------------- main --
 
+def rescore_payload(payload: dict, source: str) -> dict:
+    """Recompute the cost-dependent fields of a saved vi-eval payload at
+    the CURRENT COST_RATES/BASE_COST — no data refetch. raw_series
+    carries per-period port/bench returns + mean turnover, so net CAGRs,
+    the stats layer (bootstrap/paired/DSR, all at BASE_COST) and the
+    scoreboard ranking reproduce exactly offline. IC/quantile fields are
+    cost-independent and carried over unchanged."""
+    raw = payload.get("raw_series") or {}
+    results = payload.get("results") or []
+    for r in results:
+        r.pop("stats", None)
+        sim_raw = (raw.get(r.get("id")) or {}).get("sim")
+        if not sim_raw:
+            continue
+        sim = r.get("portfolio_sim") or {}
+        years = sim.get("years")
+        bench_cagr = sim.get("bench_cagr")
+        mean_to = sim_raw.get("mean_turnover")
+        if years and bench_cagr is not None:
+            net = {}
+            for cr in COST_RATES:
+                drag = (mean_to or 0.5) * cr
+                tot = 1.0
+                for ret in sim_raw["port"]:
+                    tot *= 1.0 + (ret - drag)
+                nc = tot ** (1 / years) - 1 if years > 0 else None
+                net[f"{cr:.4f}"] = {
+                    "cagr": nc,
+                    "excess": (nc - bench_cagr)
+                    if nc is not None else None}
+            sim["net"] = net
+        r["_sim"] = sim_raw
+    payload["cost_rates"] = list(COST_RATES)
+    payload["base_cost"] = BASE_COST
+    payload["generated_at"] = datetime.now(timezone.utc).isoformat()
+    payload["rescore"] = {
+        "source": source,
+        "note": "net columns + stats layer recomputed at current "
+                "COST_RATES/BASE_COST from raw_series; cost-independent "
+                "fields unchanged"}
+    payload["stats_meta"] = run_stats_layer(results)
+    for r in results:
+        r.pop("_sim", None)
+    return payload
+
+
 def prepare_data(thai_n: int = 80, limit: int = 0, refresh: bool = False,
                  workers: int = 6):
     """Fetch/cache universe data, build the PIT panel, attach forward
@@ -1345,7 +1398,26 @@ def main() -> int:
                     help="also run the sealed-window pass and write the "
                          "job-local sealed verdict + audit record "
                          "(auto-enabled inside vi-eval-refresh.service)")
+    ap.add_argument("--rescore", default="",
+                    help="path to a saved vi-eval-*.json payload — "
+                         "recompute cost-dependent fields at the current "
+                         "COST_RATES/BASE_COST and rewrite the report "
+                         "(no data fetch)")
     args = ap.parse_args()
+
+    if args.rescore:
+        src = Path(args.rescore)
+        payload = rescore_payload(json.loads(src.read_text()), str(src))
+        stamp = (payload.get("generated_at") or "")[:10] \
+            or f"{datetime.now():%Y-%m-%d}"
+        out_json = (ROOT / "docs" / "reports"
+                    / f"{args.out_prefix}-{stamp}.json")
+        out_md = (ROOT / "docs" / "reports"
+                  / f"{args.out_prefix}-{stamp}.md")
+        out_json.write_text(json.dumps(payload, indent=1, default=str))
+        write_report(out_md, payload)
+        print(f"rescored {src} ->\nwrote {out_json}\nwrote {out_md}")
+        return 0
 
     if args.sealed_from:
         try:

@@ -39,7 +39,7 @@ OLLAMA = "http://100.75.102.88:11434/v1/chat/completions"
 PROMPT = """You are a skeptical senior quant reviewer. Below are the
 evaluation outcomes of stock-ranking strategies on the Thai SET
 universe (~80 liquid names, quarterly rebalancing, point-in-time
-fundamentals, net of 0.15% round-trip cost). Each strategy shows:
+fundamentals, net of {cost_pct}% round-trip cost). Each strategy shows:
 12m Spearman IC, net excess CAGR vs equal-weight universe, bootstrap
 CI, DSR (multiple-testing-corrected Sharpe significance; <0.95 =
 not significant), and the strategy's hypothesis if generated.
@@ -84,12 +84,17 @@ def load_latest() -> dict | None:
         return None
 
 
+def _cost_key(payload: dict) -> str:
+    bc = payload.get("base_cost")
+    return f"{bc:.4f}" if isinstance(bc, (int, float)) else "0.0015"
+
+
 def results_text(payload: dict) -> str:
     lines = []
     for r in payload.get("results") or []:
         h12 = (r.get("horizons") or {}).get("12") or {}
         net = ((r.get("portfolio_sim") or {}).get("net") or {}).get(
-            "0.0015") or {}
+            _cost_key(payload)) or {}
         ci = (r.get("stats") or {}).get("boot_excess_ci") or {}
         dsr = ((r.get("stats") or {}).get("sharpe") or {}).get("dsr")
         icv, exv = h12.get("ic_mean"), net.get("excess")
@@ -139,9 +144,12 @@ def main() -> int:
                if r["id"] == "random-control"), {})
     rc_ic = ((rc.get("horizons") or {}).get("12") or {}).get("ic_mean") or 0
     rc_ex = (((rc.get("portfolio_sim") or {}).get("net") or {})
-             .get("0.0015") or {}).get("excess") or 0
+             .get(_cost_key(payload)) or {}).get("excess") or 0
+    bc = payload.get("base_cost")
+    cost_pct = (f"{bc * 100:.2f}"
+                if isinstance(bc, (int, float)) else "0.15")
     prompt = PROMPT.format(results=results_text(payload),
-                           rc_ic=rc_ic, rc_ex=rc_ex)
+                           rc_ic=rc_ic, rc_ex=rc_ex, cost_pct=cost_pct)
     if args.dry_run:
         print(prompt)
         return 0

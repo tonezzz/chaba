@@ -585,6 +585,11 @@ def src_vi_eval_json(recs):
         except Exception:
             continue
         date = (d.get("generated_at") or "")[:10] or f.name
+        bc = d.get("base_cost")
+        cost_key = (f"{bc:.4f}"
+                    if isinstance(bc, (int, float)) else "0.0015")
+        cost_pct = (f"{bc * 100:.2f}"
+                    if isinstance(bc, (int, float)) else "0.15")
         for res in d.get("results", []):
             sid = res.get("id") or "unknown"
             r = rec(recs, sid, sid)
@@ -596,7 +601,7 @@ def src_vi_eval_json(recs):
             h = (res.get("horizons") or {}).get("12") or {}
             ps = res.get("portfolio_sim") or {}
             st = res.get("stats") or {}
-            net = (ps.get("net") or {}).get("0.0015") or {}
+            net = (ps.get("net") or {}).get(cost_key) or {}
             bits = []
             if h.get("ic_mean") is not None:
                 bits.append(
@@ -605,8 +610,8 @@ def src_vi_eval_json(recs):
                     f"IC+={h.get('ic_pos_frac', 0):.0%}")
             if h.get("spread_q5_q1") is not None:
                 bits.append(f"Q5-Q1={h['spread_q5_q1']:.1%}")
-            for label, v in (("excess_net@0.15%", net.get("excess")),
-                             ("cagr_net@0.15%", net.get("cagr")),
+            for label, v in ((f"excess_net@{cost_pct}%", net.get("excess")),
+                             (f"cagr_net@{cost_pct}%", net.get("cagr")),
                              ("sharpe_q_ann", ps.get("sharpe_q_ann")),
                              ("max_drawdown", ps.get("max_drawdown")),
                              ("mean_turnover", ps.get("mean_turnover"))):

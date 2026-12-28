@@ -51,10 +51,17 @@ def _load_runs() -> tuple[dict | None, dict | None]:
     return latest, prev
 
 
-def _ranked(results: list[dict]) -> list[str]:
+def _cost_key(payload: dict) -> str:
+    bc = payload.get("base_cost")
+    return f"{bc:.4f}" if isinstance(bc, (int, float)) else "0.0015"
+
+
+def _ranked(results: list[dict], payload: dict) -> list[str]:
+    key_name = _cost_key(payload)
+
     def key(r):
         return -((r.get("portfolio_sim", {}).get("net") or {})
-                 .get("0.0015", {}).get("excess") or -99)
+                 .get(key_name, {}).get("excess") or -99)
     return [r["id"] for r in sorted(results, key=key)]
 
 
@@ -78,7 +85,8 @@ def detect(latest: dict, prev: dict | None) -> list[str]:
         out.append(f"new strategies on scoreboard: {', '.join(new)}")
     if gone:
         out.append(f"strategies dropped: {', '.join(gone)}")
-    top_l, top_p = _ranked(list(lr.values())), _ranked(list(pr.values()))
+    top_l = _ranked(list(lr.values()), latest)
+    top_p = _ranked(list(pr.values()), prev or {})
     if top_l and top_p and top_l[0] != top_p[0]:
         out.append(f"#1 changed: {top_p[0]} -> {top_l[0]}")
     for sid, r in lr.items():
@@ -151,7 +159,7 @@ def main() -> int:
         print("no material delta — staying quiet")
         return 0
     gen = latest.get("generated_at", "")[:10]
-    ranked = _ranked(latest.get("results") or [])
+    ranked = _ranked(latest.get("results") or [], latest)
     body = [f"VI-EVAL DELTA ({gen}): " + "; ".join(findings)
             if findings else f"VI-EVAL monthly refresh ({gen}) "
                              "(forced, no material delta)"]
