@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: doing
-updated: 2026-12-28 17:26
+updated: 2026-12-28 17:27
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -28,6 +28,7 @@ action:
   executor: devin
   runner: idc02
   attempts: 1
+  task_id: 20261228-172737-add-a-circuit-breaker-to-the-s
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -113,8 +114,18 @@ comms:
 - at: 2026-12-28 17:26
   from: idc02
   text: claimed
+- at: 2026-12-28 17:27
+  from: chaba
+  text: started devin-task-20261228-172737-add-a-circuit-breaker-to-the-s on idc02 (dispatch executor=devin)
+- at: 2026-12-28 17:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-lane-mcp-allowlist-envelope-plumbing] test gate failed — merge held:
+    t; [settrade-fills-blotter-e-report-doc-endp-925304] finished (failed): start faile; [timer-alert-idc03-fleet-jobs-report]
+    finished (failed): profile admission refus; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile
+    admission refus; "Prior attempt''s exit=1 was a provider rate-limit signature, not a code failure ; "tests/board/test_executor_contract.py::BoardApiContractTest '
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
 claim:
   since: 2026-12-28 17:26
+  session: 20261228-172737-add-a-circuit-breaker-to-the-s
