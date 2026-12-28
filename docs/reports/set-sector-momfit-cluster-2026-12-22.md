@@ -399,3 +399,40 @@ momentum restated: the strongest sector cut belongs to the
 `set-daily-gainer-ls` stays `reject`, `sector-mom12-ls` stays
 `candidate`. If R1 keeps filing ETRON cards while the sector stays
 top-tercile, that is the sector-mom12 book working as designed.
+## AUTO addendum — card `set-anomaly-sector-auto` (2026-12-28)
+
+The same R1 rule fired for AUTO (3 mom6>0 gainer-entries across 3
+runs since 2026-12-21 — AH +1.6%/mom6 +13.6 on 12-22, AH
++2.88%/mom6 +13.4 on 12-23, TRU +2.12%/mom6 +1.0 on 12-28; 2
+distinct symbols, all `sector_laggard`; AUTO sec_rank=None/17 —
+unranked, sec_top_tercile False). Per-sector cut of `cluster_days`
+(sector EW fwd21, n=27 AUTO cluster-days all-time, 6 repeat):
+
+| event | regime | n | sec fwd21 mean | median | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 17 | +1.69% | +0.00% | 0.18 |
+| cluster | dn | 4 | −2.52% | +0.00% | 0.00 |
+| repeat | up | 6 | **+8.70%** | +8.75% | 0.83 |
+| repeat | dn | 0 | — | — | — |
+
+AUTO is a **thin-history sector** (27 cluster-days, next-rarest tier
+with INSUR n=9 / PETRO n=11) whose headline +8.70% repeat-up mean
+is **five of six events clustered in Aug–Oct 2009** (the sixth,
+2020-11-26, prints exactly 0.00%); the last AUTO cluster day in the
+panel is 2022-11-25 — over four years ago. There is no recent
+eval-level recurrence for R1 to be measuring. Today's trigger is
+list-membership noise on small pops (+1.6/+2.9/+2.1%, all under
+the eval's +3% cluster-day floor) in an unranked sector — the names
+fail the OPS-2601 top-tercile-sector continuation cell regardless
+of stock momentum, and TRU's mom6 +1.0 barely clears the momfit
+bar. NEX (+2.5%, mom6 −18.8 `dead_cat`) tops today's AUTO gainer
+list but is not a cluster member; dead-cat reversion stays REJECTED
+(`set-daily-gainer-ls`, OPS-2638). Regime is FLAT (SET mom6 −6.7%,
+dual-mom long=False), so every gated sim variant holds zero
+positions regardless.
+
+**Verdict: close — already adjudicated, weakest-evidence tier.** The
+parent eval's "no new tradeable edge" verdict applies; AUTO adds no
+independent signal and its repeat-cell mean rests on n=6 mostly-2009
+events. No registry change; `set-daily-gainer-ls` stays `reject`,
+`sector-mom12-ls` stays `candidate`.
