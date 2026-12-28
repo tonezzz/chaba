@@ -1,7 +1,7 @@
 id: ada-dev-service-retire-or-start
 title: ada-dev.service (:8005) — retire or start? dead since 2026-12-22, superseded by ada-ha-ada 'Ada Lab' (:8006)
 column: doing
-updated: 2026-12-29 00:39
+updated: 2026-12-29 00:40
 brief: 'ada-dev.service on idc03 (ADA_INSTANCE_ID=dev, port 8005) has been inactive since 2026-12-22 09:40 and is
   not exposed via tailscale serve. The running dev/lab persona is ada-ha-ada (:8006, ''Ada Lab'', ADA_INSTANCE_ID=ada),
   which now also has the dev-scratch bank + /memory-bench page. Decision needed: formally retire the unit (host-hygiene
@@ -193,6 +193,16 @@ comms:
 - at: 2026-12-29 00:39
   from: mn01
   text: claimed
+- at: 2026-12-29 00:40
+  from: chaba
+  text: started devin-task-20261229-004032-verified-2026-12-22-systemctl- on mn01 (dispatch)
+- at: 2026-12-29 00:40
+  from: chaba
+  text: 'primer injected 8 lesson(s): `systemctl --user enable` creates the wants symlink but does NOT start the
+    unit ; "ssot.audit.hosts.yml expected_services entries go stale across migrations and p; "systemctl is-active
+    prints ''inactive'' for nonexistent units — verify with list-; [phone-remote-screen-icon] phone-watchdog on
+    idc03 is a systemd --user unit — pl; ssot.audit.hosts.yml lane-state notes go stale within hours during active
+    lane w; "Foreground `tailscale serve --https=PORT` units never appear'
 spec_verified: '2026-12-22'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
@@ -204,5 +214,7 @@ action:
   runner: mn01
   repo: chaba
   attempts: 1
+  task_id: 20261229-004032-verified-2026-12-22-systemctl-
 claim:
   since: 2026-12-29 00:39
+  session: 20261229-004032-verified-2026-12-22-systemctl-
