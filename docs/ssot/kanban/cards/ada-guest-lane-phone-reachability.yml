@@ -1,7 +1,7 @@
 id: ada-guest-lane-phone-reachability
 title: ada-guest lane unreachable from chaba-phone — path mount never applied + no fallback URL
 column: backlog
-updated: 2026-12-29 03:06
+updated: 2026-12-29 03:07
 brief: 'Found during chaba-phone-persona verify-r3 (2026-12-24): ada-guest backend live on idc03:8011 but the /apps/ha/ada-guest
   tailnet path mount is missing (404) and Personas.kt GUEST wsUrls is tailnet-only — Guest persona cannot connect
   even with ADA_API_KEY_GUEST baked.'
@@ -239,6 +239,15 @@ comms:
   text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
     a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
     set ansible: <playbook path> or `na: <reason>` [starvation: 332 consecutive defers — needs a human look]'
+- at: 2026-12-29 03:07
+  from: devin
+  text: 'card stamped: ansible=na: operator-only tailnet serve-config mount (dispatch-guard blocks agents) + ch
+    by devin: OPS-3530 ph.6 producer hygiene — ansible-first gate was blocking this card fleet-wide; disposition
+    triaged (spec-gap children inherit parent)'
+- at: 2026-12-29 03:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 action:
   type: dispatch
   status: queued
@@ -247,3 +256,5 @@ action:
   lane_source: fallback
 claim: {}
 awaiting_action: true
+ansible: 'na: operator-only tailnet serve-config mount (dispatch-guard blocks agents) + chaba-phone app fallback
+  URL; no playbook covers the mount'
