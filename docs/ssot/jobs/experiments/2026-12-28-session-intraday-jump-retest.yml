@@ -1,0 +1,90 @@
+title: Session-intraday edge re-test conditioned on set_jump_risk_scores
+subtitle: Card set-session-intraday-jump-retest — hi-jump days do NOT degrade intraday signals; gap-fade family mildly improves
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-28"
+  card: set-session-intraday-jump-retest
+  summary: |
+    Conditioned re-test of the session-intraday registry candidate
+    against the new per-name jump-hazard scores
+    (set_jump_risk_scores.csv, phase-2 of research/set_jump_hazard.py,
+    29 classified SET names through 2026-12-25). Question: on hi-jump
+    days (score_h5>=0.75 or top decile) do intraday momentum signals
+    degrade? Answer: NO — every hi-vs-lo paired day-diff on the powered
+    1h panel (~490d, 14.1k symbol-days) is |t|<1.6; the only real gross
+    effect (lunch-gap fade / gap-down-long) is slightly STRONGER on
+    hi-jump names (gap-fade gross +19.8bp hi75 vs +12.2bp lo50;
+    gapdn-long +23.6 vs +9.3) because jump-risk names gap more at
+    lunch — and still sub-cost everywhere (best cell -5.4bp net at
+    30bp RT). Momentum proper (fh1-cont, orb, close-trend) is
+    ~zero/anti-predictive gross in ALL regimes — no edge to degrade.
+
+    PIT detail that mattered: score_h5[t] uses features through close
+    of day t, so conditioning uses the LAG-1 score. A same-day join
+    (leakage check) flips signs — orb1h +12.9bp t=3.71 — purely
+    mechanical lookahead; documented so nobody repeats it.
+
+    Robustness: xs-decile and emp-score variants agree on direction
+    (fade family improves on hi-jump; fh1-cont mildly worse under
+    emp-score t=-2.43 within the ~180-contrast multiple-testing
+    envelope). Regime separation is real but modest: lagged topdec ->
+    |day ret| 135bp vs 114bp lo50 on 1h (score predicts 5d-forward
+    extremes, single-day separation diluted by construction).
+
+    Verdict: jump score stays a sizing/avoidance flag (per
+    radar-jump-risk-overlay), NOT a session-intraday gate. No registry
+    variant added — conditioning diagnostic, not a scored slate.
+    Shadow/advisory only.
+
+    Deliverables: session_intraday_jump_conditioned.py +
+    session_intraday_jump_robustness.py under
+    experiments/trading-strategy-eval/; report + JSON under
+    docs/reports/trading-strategy-eval/session-intraday-jump-
+    conditioned-2026-12-28.{md,json}.
+
+  deployment: |
+    Research-only — no units, no deploys, no live wiring. Inputs are
+    read-only: set_jump_risk_scores.csv pulled via ssh from
+    tony-dell:~/CascadeProjects/chaba-data/gold-thb-usd-causality/data/
+    (NOT yet in con01's tier — see ops gap below); set_intraday bars
+    from the shared tier ($DATA_DIR/gold-thb-usd-causality/data/
+    set_intraday/). Reproduce commands in the report.
+
+    OPS GAP FOUND: set_jump_risk_scores.csv exists only in tony-dell's
+    LOCAL chaba-data tier copy — it is absent from the canonical
+    source (tony-dell exec checkout
+    experiments/gold-thb-usd-causality/data/) that chaba-data-sync.sh
+    mirrors, so other hosts' tiers will NOT receive it on the nightly
+    sync. daily_loop._jump_score_map silently degrades to {} off-dell.
+    Follow-up needed: land the file in the canonical data dir (or have
+    set_jump_hazard.py phase-2 write there) so the tier propagates it.
+
+  verification: |
+    - Script run end-to-end on con01 with a fresh /tmp/jumpvenv
+      (pandas 3.1.2): panels 5m=761 / 15m=1,332 / 1h=14,137 symbol-days,
+      29 symbols each, spans 2026-11-16/2026-10-19/2024-12-16 ->
+      2026-12-25; JSON written.
+    - 15m orb/gap-fade definitions verified identical to the registered
+      sensitivity rules (session_intraday_eval1.day_row_15m): same OR
+      window, same scan mask, same gap legs.
+    - 1h panel reuses day_row_1h verbatim -> identical to eval1 rules.
+    - Lag-1 join verified: score_h5_lag = per-symbol shift(1) on the
+      score file's own trading-day index; same-day leakage check
+      produces the expected spurious positive momentum diffs.
+    - All 29 score names confirmed present as {sym}_bk_{5m,15m,1h}.csv
+      in the tier.
+
+lessons:
+  - set_jump_risk_scores.csv is NOT in the shared data tier on
+    satellite hosts — it lives only in tony-dell's local tier copy;
+    canonical-source check before assuming $DATA_DIR has a file.
+  - Jump-hazard score_h5 is a trailing percentile of an OOS
+    probability computed through day-t close — always lag-1 join for
+    same-day intraday conditioning or the regime leaks the outcome.
+  - Fine-bar session rules port cleanly by ICT hm labels: morning
+    <13:00, afternoon >=14:30, OR=first 30min, fh1=<11:00 — identical
+    economics across 5m/15m/1h.
+  - pandas 3.x: no system pandas on con01 — python3 -m venv + pip
+    install pandas numpy works fine for analysis scripts.
