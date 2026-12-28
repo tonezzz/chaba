@@ -1,7 +1,7 @@
 id: phone-node-service-drift-start-all
 title: 'phone node: dcim-sync dead + start-all.sh/svc.sh not canonical in repo'
 column: backlog
-updated: 2026-12-28 19:12
+updated: 2026-12-28 19:21
 brief: 'Found 2026-12-28: telemetry.py had been dead since 12-23 (not in start-all.sh) — restored under svc.sh supervision.
   dcim-sync-loop.sh also not running; start-all.sh + svc.sh exist only on-device, violating declared-or-dead/canonical-copy
   hygiene.'
@@ -79,5 +79,11 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
-awaiting_action: true
+- at: 2026-12-28 19:21
+  from: devin
+  text: 'Hygiene items found in same sweep (2026-12-28): (1) unbounded log growth — phoneapp.log 2.2MB, telemetry.jsonl
+    1.9MB, telemetry.log 1.4MB, svc.sh appends forever, no rotation; (2) phone storage 74% (33G/45G, 12G free) —
+    dcim photos + logs; (3) stale adb endpoint 100.92.65.6:34799 shows ''offline'' in dell adb devices — cosmetic,
+    TLS port rotates per boot; (4) phone-watchdog is single-homed on idc03 — if idc03 is down the phone freezes
+    permanently; mn01 (Ada standby) could host a backup watchdog un'
 ansible: 'na: device file canonicalization + SSOT decision, not a playbook run'
