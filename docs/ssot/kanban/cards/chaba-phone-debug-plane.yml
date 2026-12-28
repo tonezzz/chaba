@@ -1,0 +1,65 @@
+id: chaba-phone-debug-plane
+title: chaba-phone debug plane — in-app observability + loopback debug server + MCP bridge
+column: doing
+updated: 2026-12-28 14:19
+brief: 'Tony ask: thorough remote debugging without adb. Design: (L0) DebugLog ring buffer + crash capture; (L1)
+  DebugServer on 127.0.0.1:8001 (ping/status/logs/crashlog/screenshot/cmd) token=sha256(device-id); (L2) phoneapp.py
+  proxies /app/* -> loopback; (L3) MCP tools phone_debug_status/phone_logs/phone_screenshot/phone_cmd. Survives
+  Termux death (app FGS).'
+priority: high
+tags:
+- chaba-phone,debug,mcp
+spec: 'chaba-phone: agent/DebugLog.kt + agent/DebugServer.kt, wire ChabaApp.onCreate + ChabaService, PhoneCmdAgent.exec()
+  public wrapper. chaba repo: phoneapp.py /app/ proxy + 4 MCP tools. Token = sha256(''chaba-phone-debug:''+DEVICE_ID)
+  both sides.'
+ref: OPS-3535
+comms:
+- at: 2026-12-28 14:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 127,
+    proxy, termux)'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares bridge, token)'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-app-persona-icons-mcp'' (doing/idle shares app, ask, mcp,
+    phoneapp)'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-porcupine-wake-word-decision'' (backlog/idle shares
+    server)'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload-spec-gap-spec-gap'' (backlog/queued
+    shares termux)'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''crd-session-restart-wrapper'' (backlog/idle shares wrapper)'
+- at: 2026-12-28 14:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares survive)'
+awaiting_action: true
