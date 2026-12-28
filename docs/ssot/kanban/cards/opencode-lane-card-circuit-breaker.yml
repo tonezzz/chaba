@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
-column: doing
-updated: 2026-12-28 23:52
+column: backlog
+updated: 2026-12-28 23:54
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -23,7 +23,7 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: failed
   queued_at: 1798466777
   executor: devin
   attempts: 2
@@ -32,8 +32,11 @@ action:
     memory peak, 0B memory swap peak.'
   sweep:
     conflict_sig: ea0224a03496|scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py
+    zero_commit_streak: 0
   runner: con01
   task_id: 20261228-235140-add-a-circuit-breaker-to-the-s
+  verified: false
+  last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -247,12 +250,15 @@ comms:
     primer injected 8 lesson(s): [opencode-lane; [settrade-fills-blotter-e-report-doc-endp-925304] finished (failed):
     start faile; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile admission refus; [timer-alert-idc03-fleet-jobs-report]
     finished (failed): prof'
+- at: 2026-12-28 23:54
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
+    isn''t auto-merged; attempt limit reached, needs a human (column -> backlog)'
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
 claim:
   since: 2026-12-28 23:50
-  session: 20261228-235140-add-a-circuit-breaker-to-the-s
 review_kind: verify
 requests:
 - id: merge-conflict
