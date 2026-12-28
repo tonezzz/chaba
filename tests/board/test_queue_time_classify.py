@@ -737,6 +737,30 @@ class ClaudeAutoRouteQueueTest(unittest.TestCase):
         self.assertEqual(r.claimable(card), "dispatch")
         self.assertEqual(r.executor_defer_reason(card), "")
 
+    def test_auto_pin_falls_back_to_devin_not_unstaged_opencode(self):
+        """On OPENCODE_LANES=1 hosts without CLAUDE_LANES, an auto-routed
+        claude card with no lane_envelope must fall back to devin rather
+        than deadlocking in the unstaged-opencode hold."""
+        card = self._card(
+            title="Verify-only: probe docs/foo.md; do not modify")
+        self.api.do_action(card, "queue", "devin")
+        r = self.runner
+        old_oc, old_bin, old_cl = r.OPENCODE_LANES, r.opencode_bin, r.classify_lane
+        try:
+            r.CLAUDE_LANES = False
+            r.claude_lane_ready = lambda: False
+            r.OPENCODE_LANES = True
+            r.opencode_bin = lambda: "/usr/bin/opencode"
+            r.classify_lane = lambda c: "free_lane"
+            self.assertEqual(r.claimable(card), "dispatch")
+            self.assertEqual(r.executor_defer_reason(card), "")
+            self.assertEqual(r.claim_executor(card), "devin")
+            self.assertTrue(r._claim_uses_devin(card, "dispatch"))
+        finally:
+            r.OPENCODE_LANES = old_oc
+            r.opencode_bin = old_bin
+            r.classify_lane = old_cl
+
     def test_declared_claude_still_fails_closed(self):
         """No executor_source = author pin = the strict contract: an
         unservable declared claude card stays queued with the defer
