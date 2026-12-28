@@ -163,6 +163,71 @@ async function dismissDialog(page, text) {
   return 'escaped:' + body.slice(0, 60);
 }
 
+// Colab's Drive-access prompt blocks drive.mount() inside the keypair cell —
+// it re-asks ONCE PER RUNTIME (verified 2026-12-28: consent granted on one
+// runtime does not carry to the next), so every fresh serve runtime needs
+// this click or the notebook falls back to an ephemeral ssh key that idc03
+// rejects. Ported from colab-t4-connect.mjs clickDriveAuth — same dialog,
+// same OAuth popup. Never touches GPU/alloc dialogs.
+async function clickDriveAuth(page) {
+  const btn = page.getByText(/เชื่อมต่อ Google ไดรฟ์|Connect Google Drive/i).first();
+  if (await btn.count().catch(() => 0) && await btn.isVisible().catch(() => false)) {
+    await btn.click({ timeout: 3000 }).catch(() => {});
+    return 'drive-auth:connect-google-drive';
+  }
+  const dlgs = page.locator('md-dialog[open], [role="dialog"], .goog-modalpopup, [class*="dialog"], [class*="popup"]');
+  const n = await dlgs.count().catch(() => 0);
+  for (let i = 0; i < n; i++) {
+    const d = dlgs.nth(i);
+    const txt = ((await d.innerText().catch(() => '')) || '').replace(/\s+/g, ' ');
+    if (!/drive|mount|access|permission|ไดรฟ์|드라이브|액세스|권한|허용|동의/i.test(txt)) continue;
+    const btns = d.locator('button, [role="button"], md-button, md-filled-button, .goog-flat-button, .goog-button');
+    const bn = await btns.count().catch(() => 0);
+    let target = null;
+    for (let j = 0; j < bn; j++) {
+      const t = ((await btns.nth(j).innerText().catch(() => '')) || '').trim();
+      if (/cancel|close|deny|no thanks|later|ไม่เป็นไร|ยกเลิก/i.test(t)) continue;
+      if (/connect|mount|allow|authorize|confirm|ok|select|continue|เชื่อมต่อ|อนุญาต|ยืนยัน|마운트|동의|계속|확인/i.test(t)) { target = btns.nth(j); break; }
+    }
+    if (!target && bn > 0) target = btns.nth(bn - 1);
+    if (target) {
+      await target.click({ timeout: 3000 }).catch(() => {});
+      return 'drive-auth:' + txt.slice(0, 80);
+    }
+  }
+  // OAuth consent may open as a separate accounts.google.com popup.
+  for (const p of page.context().pages()) {
+    if (p === page || !/accounts\.google\.com/.test(p.url())) continue;
+    const body = ((await p.evaluate(() => document.body?.innerText || '').catch(() => '')) || '')
+      .replace(/\s+/g, ' ');
+    if (!/drive|colab|access|permission|ไดรฟ์|드라이브|액세스|권한/i.test(body)) continue;
+    const btn = p.locator('button, [role="button"], input[type="submit"]')
+      .filter({ hasText: /allow|continue|confirm|accept|อนุญาต|계속|확인|동의/i }).first();
+    if (await btn.count().catch(() => 0)) {
+      await btn.click({ timeout: 3000 }).catch(() => {});
+      return 'oauth-consent:' + body.slice(0, 80);
+    }
+  }
+  return null;
+}
+
+// Mirror consent clicks to Drive (queue/oauth-consent/<ms>.json) so fleet can
+// count re-prompts — same ledger the batch lane writes.
+let _lastOauth = { detail: '', at: 0 };
+function oauthEvent(detail) {
+  try {
+    const now = Date.now();
+    if (_lastOauth.detail === detail && now - _lastOauth.at < 600000) return;
+    _lastOauth = { detail, at: now };
+    const rec = JSON.stringify({
+      ts: new Date(now).toISOString(), lane: 'serve',
+      kind: /oauth-consent/.test(detail) ? 'oauth-popup' : 'drive-auth-dialog',
+      detail: String(detail).slice(0, 200),
+    }) + '\n';
+    rclone(['rcat', `${NEST_REMOTE}/queue/oauth-consent/${now}.json`], { input: rec });
+  } catch (_) { /* observability must never break the connect loop */ }
+}
+
 // Serve notebook: cell 1 prints nvidia-smi — a CPU runtime shows no driver
 // output. cellContentsDiv.innerText includes rendered OUTPUT (same field
 // the batch lane greps for PREFLIGHT-OK), so look for driver-table markers,
@@ -218,6 +283,10 @@ async function runAllCells(page) {
     let done = false, tail = '';
     while (Date.now() < deadline && !done) {
       await sleep(10000);
+      // Drive-access consent re-asks per runtime — clear it so drive.mount
+      // inside the keypair cell can proceed (2026-12-28 incident).
+      const da = await clickDriveAuth(page).catch(() => null);
+      if (da) { log('drive-auth', { detail: da }); oauthEvent(da); }
       const st = await page.evaluate((i) => {
         const c = window.colab.global.notebook.cells[i];
         const running = c.isRunning ? c.isRunning() : false;
