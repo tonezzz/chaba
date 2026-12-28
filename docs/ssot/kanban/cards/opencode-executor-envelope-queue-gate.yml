@@ -1,0 +1,85 @@
+id: opencode-executor-envelope-queue-gate
+title: 'Queue door: refuse executor=opencode without lane_envelope'
+column: backlog
+updated: 2026-12-28 16:07
+brief: Author-pinned executor=opencode with no action.lane_envelope passes every write door, queues fine, then every
+  runner defers forever — silent starvation with no escalation. Validate at queue/card-set time instead.
+priority: medium
+tags:
+- kanban
+- dispatch
+spec: 'Evidence (2026-12-28, card nestcode-research-corpus OPS-3521):
+
+  - /card-set accepted executor=opencode + lane=free_lane on a queued dispatch card; every runner then deferred
+  ''executor=opencode declared but action.lane_envelope is not staged — admission would hold at start'' (comms trail
+  on the card).
+
+  - Author lane pins ALSO suppress _apply_classify_at_queue entirely (author lane wins), so the queue-time envelope
+  staging never ran — retry doesn''t classify either; only a hold->queue cycle re-triggered it.
+
+  - Net: card sat queued ~40min burning runner claim cycles until manually unrouted. Q1 invariant would eventually
+  flag it, but nothing tells the author WHY at write time.
+
+
+  Contract (from board-api.py ~line 4240-4260 + dispatch_repos.py lane_envelope_*):
+
+  - executor=opencode is only servable with action.lane_envelope staged (author contract) — per kanban-free-lane-routing-contract,
+  queue-time staging is skipped when executor is declared (''that is the author''s own contract — executor=opencode
+  cards stage their own envelopes'').
+
+
+  Fix options:
+
+  A) Write-door validation (preferred): /card-set and /card refuse executor=opencode (and any non-devin executor
+  needing an envelope) when action.lane_envelope is absent — same fail-closed style as the existing lane/executor
+  whitelist checks. Error message should name the remedy: ''stage action.lane_envelope or drop the executor pin''.
+
+  B) Queue-time auto-stage: run _lane_envelope_plan even when executor=opencode is declared, and stage on success
+  — softer, but lets authors pin executor without understanding the envelope contract.
+
+  C) Claim-time escalation: after N defers with ''lane_envelope not staged'', auto-pin executor=devin (lane_envelope_fallback
+  semantics) instead of holding forever — safety net regardless of A/B.
+
+
+  Recommend A+C: refuse at the door AND keep a bounded fallback so legacy/hand-edited cards can''t starve silently.
+
+
+  Files: scripts/board/board-api.py (do_card_set validation ~L4240, /card action validation ~L4550+, do_action queue
+  path ~L2377), scripts/board/dispatch_repos.py (_lane_envelope_plan, lane_envelope_fallback), tests in tests/board/
+  (card-set refusal tests exist as doctests near L11955).'
+ref: KNB-3541
+comms:
+- at: 2026-12-28 16:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares door, hand,
+    line, starve, validation, write)'
+- at: 2026-12-28 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    refusal, routing, trail)'
+- at: 2026-12-28 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares bounded, envelope,
+    exist, free, queue, staged)'
+- at: 2026-12-28 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-publish-main-guard'' (backlog/idle shares message,
+    non, refuse, until)'
+- at: 2026-12-28 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares even, fine, non, write)'
+- at: 2026-12-28 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares corpu, pass, routing)'
+- at: 2026-12-28 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares deferred, starve, write)'
+- at: 2026-12-28 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-phone-reachability'' (backlog/idle shares even,
+    fallback)'
