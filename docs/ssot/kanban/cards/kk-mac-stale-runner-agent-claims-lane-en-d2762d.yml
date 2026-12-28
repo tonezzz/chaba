@@ -1,7 +1,7 @@
 id: kk-mac-stale-runner-agent-claims-lane-en-d2762d
 title: kk-mac stale runner-agent claims lane_envelope cards then crashes — burns attempts
-column: doing
-updated: 2026-12-29 05:37
+column: review
+updated: 2026-12-29 05:46
 spec: 'Found during OPS-3530 Phase-1 pool proof (2026-12-28). kk-mac''s runner-agent is a Dec-12 build (~/.local/bin/runner-agent,
   launchd-managed) that predates lane-envelope action handling. It claims executor=opencode staged cards, then fails
   at start with ''opencode executor: list indices must be integers or slices, not str'' — three claims on opencode-doc-draft-pool-proof-20261228
@@ -28,7 +28,7 @@ spec: 'Found during OPS-3530 Phase-1 pool proof (2026-12-28). kk-mac''s runner-a
   for claimable cards.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798449454
   lane: free_lane
   lane_source: kw
@@ -37,6 +37,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691229-052729-found-during-ops-3530-phase-1-
+  result: 'exit=0 11252cd1, org.opencontainers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691229-052729-found-during-ops-3530-phase-1-.service:
+    Consumed 5min 40.552s CPU time over 10min 26.884s wall clock time, 1.2G memory peak.'
+  verified: false
 comms:
 - at: 2026-12-28 16:17
   from: chaba
@@ -386,9 +389,25 @@ comms:
     — implemented the done-condition board-side instead: new SSOT key execution.concurrency.runner_claim_deny declares
     kk-mac denied; board-api do_claim refuses it at the atomic claim door (silent 400, no comms spam) and runner-agent._claimable
     mirrors it as a /ready verdict'
+- at: 2026-12-29 05:46
+  from: tony-dell
+  text: 'finished (ok): exit=0 11252cd1, org.opencontainers.image.source=https://github.com/github/github-mcp-server)
+    | devin-task-25691229-0527'
+- at: 2026-12-29 05:46
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 05:46
+  from: chaba
+  text: pushed dispatch/25691229-052729-found-during-ops-3530-phase-1- to origin
+- at: 2026-12-29 05:46
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-29 05:46
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-3546
 ansible: 'na: kk-mac launchd runner-agent refresh is manual — deploy-runner-agent.yml excludes macOS; no repeatable
   playbook'
 claim:
   since: 2026-12-29 05:26
-  session: 25691229-052729-found-during-ops-3530-phase-1-
+review_kind: verify
