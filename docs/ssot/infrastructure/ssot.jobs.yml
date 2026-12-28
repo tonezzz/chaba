@@ -6906,7 +6906,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:15:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos-mtf-g0 --mtf-gate 0 >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-19 --tag oos-sma200entry --entry-sma-gate --mtf-log >> %h/set-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos-mtf-g0 --mtf-gate 0 >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-19 --tag oos-sma200entry --entry-sma-gate --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-28 --tag oos-divgate --sent-gate --mtf-log >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2222 / card set-trading-strategy — forward OOS evidence for
     the only positive-Sharpe variant from set_backtest.py first pass:
     D_dual_mom on MAI (long when mom6m(mai)>0 & mom6m(usd_thb)<0; exit
@@ -6926,7 +6926,14 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     registered candidate mai-dual-momentum-sma200-entry, a DIFFERENT
     strategy from canonical (50/54 canonical entries are below sma200);
     in-sample +97.3%/Sharpe 0.76 on only 5 round-trips, fails DSR —
-    forward ledger from 2026-12-19 is the honest arbiter.'
+    forward ledger from 2026-12-19 is the honest arbiter.
+    oos-divgate variant added 2026-12-28 (card OPS-3563, shadow of the
+    news-sentiment-overlay-eval divgate finding): --sent-gate requires
+    SET GDELT sentiment >=0 at FLAT->BUY (lagged, NaN allowed); exits
+    unchanged. In-sample 2015->: +83.4%/Sharpe 0.67/maxdd -18.9 vs
+    canonical +75.1/0.62/-20.9 — forward ledger from 2026-12-28 is the
+    honest arbiter; construct seam = GDELT tone, not the live lexicon
+    scorer.'
 - id: set-ord100-paper
   name: SET ord100 flat-overlay paper ledger — daily refresh (MAI '100' -> PIT small-cap basket)
   host: tony_dell
