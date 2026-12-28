@@ -1,0 +1,9 @@
+[Unit]
+Description=Approve low-risk-path PRs so armed auto-merge can land them (job:pr-path-autoapprove, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/audits/pr-path-autoapprove.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job pr-path-autoapprove --host tony_omen --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
