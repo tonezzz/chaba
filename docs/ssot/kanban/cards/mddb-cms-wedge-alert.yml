@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
 column: review
-updated: 2026-12-28 09:08
+updated: 2026-12-28 18:27
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -20,12 +20,6 @@ help: 'Manual check: curl -m8 http://100.102.134.91:11027/health. Remediate: ssh
   mddb-cms.service'' (bbolt replay + vector rebuild ~1-3min).'
 ref: OPS-2368
 comms:
-- at: 2026-12-26 07:26
-  from: chaba
-  text: '[2026-12-26 07:26] AUTO-RESTART — 3 consecutive probe failures (write-canary curl rc=28 curl: (28) Operation
-    timed out after 10004 milliseconds with 0 bytes received (10.0s) | cms embed queue depth=13/4000 dropped=0).
-    Issued ''systemctl --user restart mddb-cms.service'' (restart ok; restart #2 today, cap 12). Polling /health
-    + write canary for 120s…'
 - at: 2026-12-26 07:26
   from: chaba
   text: '[2026-12-26 07:26] POST-RESTART OK — /health 200 AND write canary ok within 120s of the restart (health+write
@@ -941,6 +935,14 @@ comms:
     is NOT the fix (and idc02''s note explicitly says re-promote only if omen loses GPU — it hasn''t, it''s CPU-loaded).
     The real gap: mddb''s embed timeout/deadline is tighter than the shim''s 16s budget + defer latency, so under
     upstream degradation writes queue faster than they drain → sat'
+- at: 2026-12-28 18:27
+  from: devin
+  text: 'STATUS SWEEP EVIDENCE 2026-12-28 18:24: write wedge recurred. Verified /health and /v1/vector-stats fast/200,
+    but fixed-key /v1/add write canary timed out with 0 bytes after 10s; watchdog rc=1 every 2min since at least
+    17:52. idc03 state probe: mddb-cms active, maintenance flag absent, backup unit inactive/failed. Recent journal
+    shows embedding failed/requeueing + failed to store embedding. Embed probes: shim :11436 succeeded but slow
+    (~7s), idc02 upstream succeeded (~2.7s), tony-omen upstream r'
+  req: mddb-cms-wedge-20261228-evening
 action:
   status: done
 spec_verified: '2026-12-19'
