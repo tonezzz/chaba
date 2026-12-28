@@ -31,7 +31,16 @@ Environment=MDDB_AUTH_ENABLED=false
 Environment=MDDB_PRODUCTION=false
 Environment=MDDB_SEARCH_MAX_CONCURRENT=4
 Environment=MDDB_VERIFY_TIMEOUT=6h
-Environment=GOMEMLIMIT=1300MiB
+# GOMEMLIMIT 1300MiB -> 4096MiB (2026-12-28, card MEM-3288 / drain
+# evidence): stale from the 2G-container era — cgroup MemoryMax is now
+# ~16.7GB. GC thrash on large collection ops (export materialization,
+# delete-batch index churn) is the leading suspect for the collapsed
+# delete path (~2.6 docs/s vs ~23 docs/s baseline 2026-12-06). Live
+# quadlet already bumped + restarted 12-28 ~16:05; this commit keeps
+# converge from reverting it. Probe result inconclusive (backlog was
+# already drained); revisit if delete-batch latency stays high on the
+# next large collection.
+Environment=GOMEMLIMIT=4096MiB
 Environment=GOGC=150
 Environment=TZ=Asia/Bangkok
 
