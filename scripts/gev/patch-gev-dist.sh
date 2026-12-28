@@ -14,8 +14,11 @@
 #   1. "/api/…"    → "/apps/gev/api/…"    (GEV API proxy is subpatched;
 #      except the shared input-bridge service, which stays /api/input-bridge)
 #   2. "/models/…" → "/apps/gev/models/…" (glTF models under the app path)
-#   3. msaaSamples:4 → iPad/iPhone/iPod UA ternary ?1:4 — iPad WebGL
-#      crashes at msaa 4; DO NOT drop this patch (card gev-map).
+#   3. msaaSamples iOS guard — iPad WebGL crashes at msaa 4; DO NOT drop
+#      this patch (card gev-map). Upstream v0.4 moved msaa behind a
+#      configurable default, so the preferred fix is now source-first in
+#      render/cesium/memoryClass.js; the legacy msaaSamples:4 rewrite is
+#      retained for older single-bundle builds.
 #   4. voice playback patches (card gev-voice) — delegated to
 #      stacks/web/scripts/gev-patch-dist.mjs (node): binary PCM16@24k ws
 #      frames -> playGeminiAudio, {type:interrupted} flush, AudioContext
@@ -76,11 +79,13 @@ check_js() {
     && { echo "  UNPATCHED: $f still has \"/models/…\""; bad=1; }
   grep -q 'msaaSamples:4' "$f" \
     && { echo "  UNPATCHED: $f still has msaaSamples:4 (iPad crash)"; bad=1; }
-  # only bundles that set msaaSamples at all must carry the ternary —
-  # vendor chunks legitimately have none
+  # only bundles that set msaaSamples at all must carry the iOS guard —
+  # vendor chunks legitimately have none. v0.4+ implements the guard in
+  # source, so accept the UA-detection regex anywhere in the bundle rather
+  # than requiring the legacy literal-assignment shape.
   if grep -q 'msaaSamples' "$f"; then
-    grep -q 'msaaSamples:/iPad' "$f" \
-      || { echo "  MISSING: $f has no iPad msaaSamples ternary"; bad=1; }
+    grep -q 'iPad|iPhone|iPod' "$f" \
+      || { echo "  MISSING: $f has no iPad/iPhone/iPod msaaSamples guard"; bad=1; }
   fi
   return $bad
 }

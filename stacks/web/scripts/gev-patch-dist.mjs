@@ -13,7 +13,8 @@
 //   api      "/api/...     -> "/apps/gev/api/...     (string literals only,
 //            except the shared input-bridge service, which stays at /api/input-bridge)
 //   models   "/models/...  -> "/apps/gev/models/...  (string literals only)
-//   msaa     msaaSamples:4 -> UA-gated 1 on iPad/iPhone (WebGL crash)
+//   msaa     legacy msaaSamples:4 -> UA-gated 1 on iPad/iPhone (WebGL crash);
+//            v0.4+ normally implements the same guard in source instead
 //   playback voice controller plays inbound binary PCM16@24k frames,
 //            flushes on {type:interrupted}, closes ctx in cleanupSession
 //
@@ -60,7 +61,11 @@ const PATCHES = [
   {
     name: 'msaaSamples iOS guard',
     anchor: 'msaaSamples:4',
-    appliedIf: s => s.includes('msaaSamples:/iPad|iPhone|iPod/'),
+    // Source-first v0.4+ builds may keep every msaaSamples use in a non-entry
+    // chunk, or compile the guard out of the legacy literal-assignment shape.
+    // If this bundle has no msaaSamples at all there is nothing to patch; if it
+    // does, the Apple-mobile detection regex must be present somewhere in it.
+    appliedIf: s => !s.includes('msaaSamples') || s.includes('iPad|iPhone|iPod'),
     apply: s => s.replace('msaaSamples:4',
       'msaaSamples:/iPad|iPhone|iPod/.test(navigator.userAgent)?1:4'),
   },
@@ -87,7 +92,7 @@ const PATCHES = [
   {
     name: 'interrupted flush',
     anchor: 'async handleGeminiMessage(t){t.type==="status"||(',
-    appliedIf: s => /\.type===["']interrupted["']/.test(s) && s.includes('stopGeminiAudio()'),
+    appliedIf: s => /\.type===[`"']interrupted[`"']/.test(s) && s.includes('stopGeminiAudio()'),
     apply: s => s.replace('async handleGeminiMessage(t){t.type==="status"||(',
       'async handleGeminiMessage(t){t.type==="interrupted"?this.stopGeminiAudio():' +
       't.type==="status"||('),
