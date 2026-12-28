@@ -1,7 +1,7 @@
 id: conformance-gated-apply-card-id-missing-1d21da
 title: 'conformance: gated-apply/card_id missing on crd-host-wallpaper + litellm-idc02-migration playbooks'
-column: doing
-updated: 2026-12-28 18:50
+column: review
+updated: 2026-12-28 18:56
 tags:
 - conformance
 - ansible
@@ -29,7 +29,7 @@ spec: 'Conformance sweep 2026-12-24 (card conformance-sweep-20261223) found two 
   clean; registry entries added.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798457816
   task_class: report_triage
   executor: claude
@@ -44,15 +44,12 @@ action:
   last_failure: 'exit=1 evin-task-20261228-183634-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
     | devin-task-20261228-183634-conformance-sweep-2026-12-24-c.service: Consumed 3.400s CPU time over 3.995s wall
     clock time, 314.3M memory peak.'
-  result: 'exit=1 evin-task-20261228-183634-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
-    | devin-task-20261228-183634-conformance-sweep-2026-12-24-c.service: Consumed 3.400s CPU time over 3.995s wall
-    clock time, 314.3M memory peak.'
+  result: 'exit=0 e/devin-dispatch/tasks/20261228-184227-conformance-sweep-2026-12-24-c/transcript.json | devin-task-20261228-184227-conformance-sweep-2026-12-24-c.service:
+    Consumed 2min 53.793s CPU time over 7min 35.088s wall clock time, 532.5M memory peak.'
   runner: mn01
   task_id: 20261228-184227-conformance-sweep-2026-12-24-c
+  verified: true
 comms:
-- at: 2026-12-25 08:45
-  from: chaba
-  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-25 09:45'
 - at: 2026-12-25 08:59
   from: tony
   text: retry requested
@@ -810,6 +807,10 @@ comms:
     -> litellm_migration_approved + card assert at top of all 3 plays (idc02/idc03/tony-dell); drift_ack documented
     as content-guard-only, not authorization. Both registered in playbook_registry. Verified: ansible-core --syntax-check
     --check clean on '
+- at: 2026-12-28 18:56
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261228-184227-conformance-sweep-2026-12-24-c/transcript.json
+    | devin-task-20261228-18422'
 note: Filed from conformance-frontier verdicts ansible-playbooks-crd-host-wallpaper-yml.json + ansible-playbooks-litellm-idc02-migration-yml.json
   (verdict=drift).
 ref: KNB-3231
@@ -817,4 +818,4 @@ spec_verified: '2026-12-24'
 ansible: 'na: card edits playbook YAML governance gates; no host ansible run required'
 claim:
   since: 2026-12-28 18:41
-  session: 20261228-184227-conformance-sweep-2026-12-24-c
+review_kind: verify
