@@ -1,0 +1,95 @@
+title: "runner_claim_deny — board-side claim refusal for unfixable runners (kk-mac)"
+subtitle: >-
+  Card kk-mac-stale-runner-agent-claims-lane-en-d2762d. kk-mac's launchd
+  runner-agent is a stale Dec-12 build with no remote fix path (member
+  device, ssh_enabled:false, KK sudo sign-off). It crash-claimed
+  executor=opencode staged cards — 7 claims, 0 finishes, attempt-burn +
+  comms noise on every staged card. Fix: a host-level claim deny declared
+  in SSOT and enforced at the atomic /claim door.
+icon: 🚫
+id: 2026-12-29-runner-claim-deny-kk-mac
+status: done
+owner: devin-dispatch
+project: chaba
+card: kk-mac-stale-runner-agent-claims-lane-en-d2762d
+started: "2026-12-29"
+completed: "2026-12-29"
+
+context:
+  problem: >-
+    kk-mac (~/.local/bin/runner-agent, launchd-managed, Dec-12 build)
+    predates lane-envelope action handling. It claims executor=opencode
+    staged cards then fails at start with 'opencode executor: list
+    indices must be integers or slices, not str'. ansible/playbooks/
+    deploy-runner-agent.yml excludes macOS; ssh to kk-mac times out
+    (tailscale offline, ssh_enabled:false pending KK sign-off).
+  evidence: >-
+    Card comms: opencode-doc-draft-pool-proof-20261228 claimed+failed by
+    kk-mac at 16:04, 16:10, 16:12, 21:04 on 2026-12-28; also
+    timer-alert-idc02-ansible-repo-sync-tooling (12-23) and two
+    timer-alert cards (12-28). Every kk-mac comms entry ever is a
+    failed claim — zero successful finishes.
+
+decision:
+  chosen: >-
+    Option 2 variant implemented board-side: deny kk-mac's claims at
+    board-api do_claim via a new SSOT key, instead of reaching the host
+    (impossible unattended) or accepting attempt-burn (card option 3,
+    explicitly bad — attempt caps park cards in backlog).
+  rejected:
+    - "Option 1 (manual runner-agent update on kk-mac): no ssh path —
+      host offline, ssh_enabled:false, KK member device."
+    - "Option 3 (leave as-is): every staged card burns attempts and
+      can park in backlog at the attempt cap."
+
+implementation:
+  - "docs/ssot/kanban/ssot.kanban.yml — execution.concurrency.
+     runner_claim_deny: {kk-mac: <reason + re-enable steps>} (new key,
+     dict host->reason)."
+  - "scripts/board/dispatch_repos.py — claim_denied_hosts(): parses
+     the key via _find_key, canon_host-normalized, mtime+signature
+     cached like fleet_capabilities, fail-open {} on any error."
+  - "scripts/board/board-api.py — do_claim refuses a denied host
+     BEFORE all card-level gates, silently (ValueError -> 400, no
+     comms — a denied host polls every tick, notes would be spam)."
+  - "scripts/board/runner-agent.py — _claimable mirrors the deny so a
+     CURRENT runner on a denied host defers with a 'host claim-denied'
+     /ready verdict instead of POSTing claims that get refused.
+     getattr-guarded: hosts with a stale dispatch_repos copy fail open
+     (the API door still enforces)."
+  - "tests/board/test_board_api_claim_gates.py — ClaimDenyTest: deny
+     refuses every card type, canon host forms, pins toward the denied
+     host still refuse, other hosts unaffected, parser shape."
+
+verification:
+  unit: >-
+    tests/board/test_board_api_claim_gates.py 30/30 pass incl. 5 new
+    ClaimDenyTest cases; manual do_claim probe refuses kk-mac /
+    kk_mac and still claims tony-dell.
+  live_pending: >-
+    Effective once this merges to master and idc03's served checkout
+    pulls (kanban-commit ~15min cadence) — board-api runs from that
+    checkout. After merge, kk-mac's next poll gets 'not claimable —
+    kk-mac is claim-denied' instead of claiming. kk-mac itself still
+    polls /cards every ~60s (its stale build can't be told otherwise)
+    but can never claim — no attempt burn, no comms noise.
+
+re_enable_runbook: >-
+  1. On kk-mac (needs KK or working ssh): update
+     ~/.local/bin/runner-agent to current scripts/board/runner-agent.py
+     (scripts/ops/kk-mac-runner-onboard.sh or manual copy).
+  2. Confirm a staged executor=opencode card produces a defer comms /
+     /ready verdict instead of a crash-claim.
+  3. Delete the kk-mac entry under runner_claim_deny in
+     docs/ssot/kanban/ssot.kanban.yml.
+
+lessons:
+  - "fleet_capabilities() parses runner_fleet PROSE — kk-mac was already
+     a declared fleet member (labels arm64,cpu,desktop,mac) despite the
+     prose saying 'STAGED, not yet in fleet'; declared != healthy."
+  - "board-api do_claim is the single atomic claim door — every claim
+     verb funnels through it, so a host-level gate there covers all
+     runners including stale builds that can't be updated."
+  - "runner-agent deploys single-file but imports dispatch_repos from a
+     local checkout — new dr functions MUST be getattr-guarded or stale
+     checkouts crash _claimable (FakeDR test caught this)."

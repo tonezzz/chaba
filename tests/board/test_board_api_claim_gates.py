@@ -294,6 +294,68 @@ class ClaimHostContractTest(unittest.TestCase):
                          "claimed")
 
 
+DENY_YML = FLEET_YML + """\
+    runner_claim_deny:
+      kk-mac: stale runner-agent test deny
+"""
+
+
+class ClaimDenyTest(unittest.TestCase):
+    """runner_claim_deny — host-level claim refusal enforced at the
+    atomic /claim door (card kk-mac-stale-runner-agent-claims-lane-
+    en-d2762d: kk-mac's stale launchd runner crash-claims opencode
+    cards; no remote fix path, so the board refuses it)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._ssot = Path(self._tmp.name) / "ssot.kanban.yml"
+        self._ssot.write_text(DENY_YML)
+        self._env = patch.dict(
+            os.environ, {"KANBAN_SSOT": str(self._ssot)})
+        self._env.start()
+
+    def tearDown(self):
+        self._env.stop()
+        self._tmp.cleanup()
+
+    def test_denied_host_refuses_every_card(self):
+        for cid in ("plain", "staged"):
+            c = _queued(cid)
+            if cid == "staged":
+                c["action"]["lane_envelope"] = {"stage": "S1"}
+            with self.assertRaises(ValueError) as ctx:
+                api.do_claim(c, {"host": "kk-mac"})
+            self.assertIn("claim-denied", str(ctx.exception))
+            self.assertIn("stale runner-agent test deny",
+                          str(ctx.exception))
+            self.assertEqual(c["action"]["status"], "queued")
+
+    def test_denied_host_canon_forms(self):
+        # kk_mac == kk-mac — the deny keys canonicalize like pins
+        c = _queued("canon")
+        with self.assertRaises(ValueError):
+            api.do_claim(c, {"host": "kk_mac"})
+
+    def test_other_hosts_unaffected(self):
+        c = _queued("open")
+        self.assertEqual(api.do_claim(c, {"host": "tony-dell"}),
+                         "claimed")
+
+    def test_pin_toward_denied_host_still_refuses(self):
+        # a card pinned AT the denied host can't be claimed by it —
+        # and no other host can claim it either (target_host gate)
+        c = _queued("pinned", target_host="kk-mac")
+        with self.assertRaises(ValueError):
+            api.do_claim(c, {"host": "kk-mac"})
+        with self.assertRaises(ValueError):
+            api.do_claim(c, {"host": "tony-dell"})
+
+    def test_claim_denied_hosts_parser(self):
+        self.assertEqual(
+            dr.claim_denied_hosts(),
+            {"kk_mac": "stale runner-agent test deny"})
+
+
 class BlockerReleasedSharedTest(unittest.TestCase):
     """dr.blocker_released — the predicate all three claim gates share."""
 

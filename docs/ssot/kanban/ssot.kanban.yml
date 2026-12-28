@@ -720,6 +720,28 @@ execution:
                from fleet 2026-10-10; runner-agent.timer stopped+disabled after
                stranded dispatches), bench cadence/corpus ->
                idc02/idc03, GPU FT/LoRA -> omen (labels). con01: cap 3 gate 1.6 labels con01,vps,batch,script,container,dispatch,always-on,push:chaba (dispatch+script+container — devin CLI installed, devin_cli_hosts v3000.16.11, executor=devin dispatches verified 2026-12-06, claude auto-route falls through to devin; job host — no agent MCP surface per ssot.mcp.yml agent_lane_hosts; corrected 2026-12-07 card con01-tool-surface-decision)."
+    runner_claim_deny:
+      kk-mac: "claim-denied 2026-12-29 (card
+               kk-mac-stale-runner-agent-claims-lane-en-d2762d) — its
+               launchd runner-agent (~/.local/bin/runner-agent) is a
+               stale Dec-12 build that claims executor=opencode staged
+               cards then crashes at start ('opencode executor: list
+               indices must be integers or slices, not str'), burning
+               an attempt + comms noise per claim — 7 claims, 0
+               finishes across 3 cards (opencode-doc-draft-pool-proof-
+               20261228 x4, timer-alert-idc02-ansible-repo-sync-
+               tooling, timer-alert-idc03-ada-scenario-smoke,
+               timer-alert-tony-omen-ada-pi-orch-bench). kk-mac has
+               no remote fix path (member device, ssh_enabled:false,
+               KK sudo sign-off required), so the deny is enforced
+               board-side: board-api do_claim refuses the host and
+               current runner-agents defer via _claimable with a
+               'host claim-denied' /ready verdict. RE-ENABLE: update
+               runner-agent on kk-mac to current
+               scripts/board/runner-agent.py (manual copy or
+               scripts/ops/kk-mac-runner-onboard.sh), confirm a staged
+               card defers cleanly instead of crash-claiming, then
+               delete this entry."
     dead_runner: "kanban-dispatch sweeps 'running' cards each pass —
                a runner unreachable via ssh for KANBAN_REQUEUE_MISSES
                consecutive passes (default 3 ≈ 6min) gets its card
