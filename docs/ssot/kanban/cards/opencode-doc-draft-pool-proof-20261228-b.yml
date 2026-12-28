@@ -1,0 +1,124 @@
+id: opencode-doc-draft-pool-proof-20261228-b
+title: 'doc-draft staged-lane proof r2: pool host table, flash-lite model (OPS-3530)'
+column: backlog
+updated: 2026-12-28 16:46
+brief: Retry of OPS-3540 with a stronger model pin — agent-local (kk-mac qwen) failed missing_artifact twice on
+  mn01.
+priority: low
+tags:
+- opencode-lane
+- proof
+spec: 'Write a markdown report to the declared artifact path listing the opencode staged-dispatch lane pool: idc02,
+  con01, mn01, tony-omen — one line each with host + lane stage (all four at S3 as of 2026-12-28; mn01/tony-omen
+  fast-tracked under OPS-3530). Read-only research; cite docs/ssot/infrastructure/ssot.devnest-lanes.yml for host
+  facts. Output the markdown document as your final message — do not describe it, emit it.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  agent_profile: doc-draft
+  artifact: evals/opencode-lane/out/opencode-doc-draft-pool-proof-20261228-b.md
+  lane: free_lane
+  verify_contains:
+  - mn01
+  - tony-omen
+  - idc02
+  - con01
+  - S3
+  status: queued
+  queued_at: 1798451179
+  executor: opencode
+  task_class: report
+  lane_envelope:
+    id: opencode-doc-draft-pool-proof-20261228-b
+    card: opencode-doc-draft-pool-proof-20261228-b
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: doc-draft
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    artifact:
+      path: evals/opencode-lane/out/opencode-doc-draft-pool-proof-20261228-b.md
+      schema: 'evals/opencode-lane/profiles/doc-draft/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/doc-draft/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+comms:
+- at: 2026-12-28 16:46
+  from: chaba
+  text: staged lane_envelope (profile=doc-draft model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/mn01/tony-omen
+    executor=opencode)
+- at: 2026-12-28 16:46
+  from: devin
+  text: r2 proof card — OPS-3540 showed agent-local too weak for doc-draft artifact contract
+- at: 2026-12-28 16:46
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228'' (backlog/failed shares
+    20261228, 3530, draft, listing, markdown, pool)'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares document, infrastructure,
+    twice)'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-publish-main-guard'' (backlog/idle shares message,
+    twice)'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-router-fallbacks-for-raw-paid-ge-4e2ece'' (backlog/queued
+    shares flash, lite)'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    listing, output)'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''doc-draft-agent-local-tool-denial-fails-a90740'' (backlog/queued
+    shares draft, local)'
+- at: 2026-12-28 16:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-persona-split-leftovers'' (backlog/idle shares four)'
+ref: OPS-3548
+awaiting_action: true
