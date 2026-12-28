@@ -257,6 +257,11 @@ AUTO_PROMOTE = True           # kill-switch constant (env can veto)
 PROMO_NOTIFY_CARDS = [
     "vi-paper-shadow-book-promotion-review-pr-fab7ac",   # OPS-2409
     "vi-quant-hybrid-stock-framework-phase-0-77135e",   # DEV-2230
+    # live race owners (OPS-3304): the two cards above are archived —
+    # events must also land on the cards that actually track the
+    # shadow race (spec-gap vi-shadow-race-wait-spec-gap, 2026-12-28)
+    "vi-shadow-race-wait",
+    "vi-shadow-race-verdict",
 ]
 BOARD_API = os.environ.get(
     "CHABA_BOARD_API",
@@ -1095,6 +1100,10 @@ def _event_stats_txt(ev: dict) -> str:
             f"after {ev.get('tracked_refreshes')} tracked refreshes")
 
 
+def _notify_cards_label() -> str:
+    return ", ".join(PROMO_NOTIFY_CARDS)
+
+
 def event_notify_text(ev: dict, today: str) -> str:
     """Plain-language Telegram body: which variant, numbers vs live
     v1, effective date, exact rollback command."""
@@ -1111,7 +1120,7 @@ def event_notify_text(ev: dict, today: str) -> str:
             "running mark-only; VI_AUTO_PROMOTE=0 returns to "
             "recommend-only)\n"
             f"Report: docs/reports/vi-paper-{today}.md — cards "
-            "OPS-2409/DEV-2230 notified.")
+            f"{_notify_cards_label()} notified.")
     return (
         f"VI paper shadow RETIRED — {ev['variant']} dropped from "
         f"shadow tracking as of {today}.\n"
@@ -1121,11 +1130,11 @@ def event_notify_text(ev: dict, today: str) -> str:
         "refreshes). Frozen evidence stays in the ledger periods; "
         "the live book is untouched.\n"
         f"Report: docs/reports/vi-paper-{today}.md — cards "
-        "OPS-2409/DEV-2230 notified.")
+        f"{_notify_cards_label()} notified.")
 
 
 def event_card_text(ev: dict, today: str) -> str:
-    """Short card-comms body for OPS-2409 / DEV-2230."""
+    """Short card-comms body for PROMO_NOTIFY_CARDS."""
     if ev.get("type") == "promote":
         return (f"vi-paper auto-promotion {today}: {ev['variant']} -> "
                 f"live selector (was {ev.get('from_selector')}). "
@@ -1214,7 +1223,7 @@ def promotion_event_md_lines(events: list) -> list:
                 "variants keep running mark-only; "
                 "VI_AUTO_PROMOTE=0 -> recommend-only",
                 "  - notified: Telegram (ChabaGold) + card comms "
-                "OPS-2409/DEV-2230",
+                f"{_notify_cards_label()}",
             ]
         else:
             lines += [
@@ -1225,7 +1234,7 @@ def promotion_event_md_lines(events: list) -> list:
                 f"  - {ev.get('desc')}",
                 f"  - evidence: {_event_stats_txt(ev)}",
                 "  - notified: Telegram (ChabaGold) + card comms "
-                "OPS-2409/DEV-2230",
+                f"{_notify_cards_label()}",
             ]
     return lines
 

@@ -1,0 +1,48 @@
+brief: 'Dated decision point for the VI shadow race — first shadow-vs-live-v1 comparison lands at the 2027-02-15
+  quarterly refresh; promotion eligibility earliest ~2027-11-15. Flagged by lab-review-sweep once lab.review_by
+  passes.'
+column: lab
+comms:
+- at: 2026-12-28 19:36
+  from: devin
+  text: 'filed by dispatch vi-shadow-race-wait-spec-gap (20261228-192742) — carries parent spec items (3)+(4)
+    and the acceptance "promotion decision documented at 2027-02-15": the comparison and the promote/retire-or-diagnose
+    decision are calendar-bound, so this lab card is the durable tracker that survives vi-shadow-race-wait closing.'
+id: vi-shadow-race-verdict
+lab:
+  hypothesis: 'The mark-only shadow race produces a documented promotion decision per the pre-registered PROMO_*
+    bar — dividend-owner + v1-no-quality (OPS-3304) and v1-exccre are racing live v1.'
+  metric: 'promotion_review block present in docs/reports/vi-paper-2027-02-15.md; verdict posted as card comms;
+    lab.review_by re-dated to the next quarterly checkpoint'
+  review_by: '2027-02-16'
+note: 'Parent vi-shadow-race-wait (OPS-3304) registered dividend-owner + v1-no-quality as mark-only SHADOW_VARIANTS
+  and seeded them 2026-12-28; v1-exccre seeded 2026-12-26. First tracked period_ret accrues at the 2027-02-15
+  vi-paper-refresh (tony-dell, quarterly 02/05/08/11-15 05:30 +07). PROMO_MIN_REFRESHES=4 -> earliest eligibility
+  ~2027-11-15. Runbook: docs/ssot/jobs/trading/2026-12-28-vi-shadow-race-wait.yml.'
+spec: 'Dated verdict for the VI shadow race (parents: vi-shadow-race-wait OPS-3304,
+  vi-shadow-race-wait-spec-gap OPS-3538). Trigger: lab-review-sweep flags this card once lab.review_by
+  (2027-02-16) passes — i.e. after the 2027-02-15 quarterly vi-paper-refresh (tony-dell exec checkout,
+  on_calendar *-02,05,08,11-15 05:30 Asia/Bangkok) has run and committed docs/reports/vi-paper-2027-02-15.{md,json}.
+
+  Do: (1) read the refresh report''s promotion_review block and ledger docs/reports/vi-paper-ledger.json
+  periods[-1].shadow — dividend-owner, v1-no-quality and v1-exccre record their FIRST tracked period_ret
+  (the 2026-12-26/28 seeds are mark-only nav marks, not tracked refreshes). Compare each shadow cum_ret/NAV
+  vs live v1 and post the comparison as a card comms entry. (2) Expected verdict: keep-racing —
+  PROMO_MIN_REFRESHES=4 means earliest promotion eligibility is the 2027-11-15 refresh, and the retire bar
+  (cum gap <-15pp) also needs >=4 tracked refreshes. If period.promotion_events is non-empty (impossible
+  before tracked refresh #4 — flag loudly if seen), AUTO_PROMOTE already switched live_selector: file a
+  promotion-record card documenting variant, evidence and rollback (`python3 scripts/vi-paper.py selector v1`).
+  (3) Re-date lab.review_by to the next quarterly checkpoint — 2027-05-16 after the May refresh, then
+  2027-08-16, then 2027-11-16 (eligibility). The sweep''s extend option only adds 14d — hand-set review_by
+  for quarterly cadence.
+
+  Constraints: advisory only — never hand-edit live_selector or the live book; promotion/retire is mechanical
+  via the pre-registered PROMO_* bar + AUTO_PROMOTE (VI_AUTO_PROMOTE=0 vetoes). Evidence trail:
+  docs/ssot/jobs/trading/2026-12-28-vi-shadow-race-wait.yml; scorer semantics docs/reports/vi-eval-2026-12-16.md.'
+tags:
+- vi
+- shadow-book
+- promotion
+- forward-test
+title: 'Lab: VI shadow race verdict — 2027-02-15 refresh comparison, promotion decision'
+updated: 2026-12-28 19:36

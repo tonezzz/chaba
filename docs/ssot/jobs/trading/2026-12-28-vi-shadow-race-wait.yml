@@ -61,6 +61,30 @@ decision:
     retire/diagnose) is tracked by this card's open spec items —
     spec_coverage marks them not-done (future-dated) so the sweep
     cards the remainder.
+  verdict_tracking: >
+    Spec-gap dispatch vi-shadow-race-wait-spec-gap
+    (20261228-192742) verified the calendar-bound items end-to-end
+    and delegated the wait to durable trackers (same resolution as
+    the v1-exccre spec-gap, dispatch 20261226-034057). Verified
+    2026-12-28 against the master ledger: promotion_review() emits
+    dividend-owner + v1-no-quality + v1-exccre identically to every
+    other shadow (keep-racing, tracked_refreshes=0, eligible=false)
+    — the 2027-02-15 refresh's promotion_review block IS the
+    shadow-vs-live-v1 comparison, committed to
+    docs/reports/vi-paper-2027-02-15.{md,json} by vi-paper-refresh
+    (tony-dell, '*-02,05,08,11-15 05:30 Asia/Bangkok'). TIMELINE:
+    first tracked period_ret at 2027-02-15 (1), then 05-15 (2),
+    08-15 (3), 11-15 (4) -> earliest PROMO_MIN_REFRESHES=4
+    eligibility ~2027-11-15; the retire bar needs the same >=4
+    tracked refreshes, so no promote/retire event can fire before
+    then. The human verdict write-up is owned by lab card
+    vi-shadow-race-verdict (column=lab, lab.review_by=2027-02-16) —
+    lab-review-sweep flags it the week after the refresh and its
+    spec carries the full compare/document/re-date procedure;
+    promotion/retire events additionally notify card comms on
+    vi-shadow-race-wait + vi-shadow-race-verdict (added to
+    PROMO_NOTIFY_CARDS alongside the archived OPS-2409/DEV-2230) +
+    Telegram + the report's Promotion-event section.
 
 verification:
   - "python3 -c json.load ledger -> shadow['dividend-owner'/'v1-no-quality'] present, nav==nav0, 9/16 names, date 2026-12-28"
