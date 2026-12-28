@@ -2,7 +2,7 @@ id: disk-auto-kk-mac-System-Volumes-VM
 title: Disk kk-mac /System/Volumes/VM fills in <7d
 brief: Disk space on kk-mac (/System/Volumes/VM) is running low — check the note for the rate and top growers, then
   free space or close the card.
-column: review
+column: done
 review_kind: triage
 tags:
 - ops-disk
@@ -14,7 +14,7 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-28 06:33
+updated: 2026-12-28 12:00
 comms:
 - at: 2026-12-25 21:14
   from: chaba
@@ -27,3 +27,11 @@ comms:
   text: 'spec-refs-verify 2026-12-28: 1 refs, 1 ok, 0 stale, 0 missing
 
     card disk-auto-kk-mac-System-Volumes-VM (review) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-28 12:00
+  from: chaba
+  text: '[verify] review-sweep(disk): /System/Volumes/VM 48% used, 21.2GiB free — condition cleared; closing.'
+- at: 2026-12-28 12:00
+  from: chaba
+  text: closed by chaba
+action:
+  status: done
