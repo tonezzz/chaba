@@ -8,13 +8,19 @@ board-api /report (pull-model — no ansible at report time; the job is
 deployed by ssot.jobs.yml like every other scheduled unit).
 
 Data sources:
-  psql   podman exec litellm-db psql   — run on idc03 (default):
+  psql   podman exec litellm-db psql   — run on idc02 (default):
          LiteLLM_SpendLogs joined to LiteLLM_VerificationToken.token
          for key_alias attribution + LiteLLM_UserTable proxy cap row.
+         The gateway backend moved idc03 -> idc02 on 2026-12-06
+         (MEM-1879); on hosts without a local litellm-db container
+         psql() falls back to `ssh $LITELLM_DB_SSH_HOST podman exec`
+         (default idc02) so the idc03-declared job still works.
   api    LITELLM_MASTER_KEY fallback  — /key/list for budgets and
-         /global/spend/report for spend when psql is unavailable
-         (off-host runs; spend rows then carry truncated key hashes
-         with no alias join).
+         /global/spend/models for spend when psql is unavailable
+         (off-host runs; /global/spend/report is LiteLLM-Enterprise
+         gated and 400s, /global/spend/models returns lifetime
+         per-model totals — spend rows then carry "?" keys with no
+         alias join, no window filter, no calls/tokens).
   probes GET {GW}/v1/models per LITELLM_KEY_* in
          ~/.config/secrets/litellm-keys.env — read-only auth check,
          fingerprinted last-6 only, secrets never printed.
@@ -28,7 +34,8 @@ POSTs the note to board-api /report. --dry-run prints without posting.
     python3 scripts/litellm/usage-digest.py --selftest
 
 Env: LITELLM_URL, LITELLM_MASTER_KEY, LITELLM_DB_CONTAINER,
-     BOARD_API, USAGE_DIGEST_SLUG, USAGE_DIGEST_STATE.
+     LITELLM_DB_SSH_HOST, BOARD_API, MDDB_BASE_URL,
+     USAGE_DIGEST_SLUG, USAGE_DIGEST_STATE.
 """
 from __future__ import annotations
 
@@ -37,6 +44,7 @@ import datetime
 import hashlib
 import json
 import os
+import shlex
 import subprocess
 import sys
 import urllib.error
@@ -47,8 +55,11 @@ ICT = datetime.timezone(datetime.timedelta(hours=7))
 GW = os.environ.get("LITELLM_URL", "http://100.102.134.91:4000").rstrip("/")
 MASTER = os.environ.get("LITELLM_MASTER_KEY", "")
 DB_CONTAINER = os.environ.get("LITELLM_DB_CONTAINER", "litellm-db")
+DB_SSH_HOST = os.environ.get("LITELLM_DB_SSH_HOST", "idc02")
 BOARD_API = os.environ.get(
     "BOARD_API", "https://idc03.taila0626a.ts.net:10000").rstrip("/")
+MDDB = os.environ.get(
+    "MDDB_BASE_URL", "http://100.102.134.91:11027/v1").rstrip("/")
 SLUG = os.environ.get("USAGE_DIGEST_SLUG", "llm-usage-digest")
 KEYS_ENV = Path(os.environ.get(
     "USAGE_DIGEST_KEYS_ENV",
@@ -86,10 +97,20 @@ CLASSES = {200: "ok", 400: "bad-request", 401: "invalid", 402: "billing-dead",
 
 
 def psql(sql: str, timeout: int = 30) -> str:
-    out = subprocess.run(
-        ["podman", "exec", DB_CONTAINER, "psql", "-U", "litellm",
-         "-d", "litellm", "-At", "-F", "|", "-c", sql],
-        capture_output=True, text=True, timeout=timeout)
+    args = ["podman", "exec", DB_CONTAINER, "psql", "-U", "litellm",
+            "-d", "litellm", "-At", "-F", "|", "-c", sql]
+    out = subprocess.run(args, capture_output=True, text=True,
+                         timeout=timeout)
+    if out.returncode != 0 and DB_SSH_HOST:
+        # litellm-db lives on idc02 since the 2026-12-06 gateway move;
+        # reach it over ssh when there's no local container. shlex.join
+        # keeps the SQL intact through the remote shell re-parse.
+        remote = shlex.join(args)
+        out = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes",
+             "-o", f"ConnectTimeout={min(timeout, 15)}",
+             DB_SSH_HOST, remote],
+            capture_output=True, text=True, timeout=timeout + 15)
     if out.returncode != 0:
         raise RuntimeError(out.stderr.strip()[:200])
     return out.stdout
@@ -123,25 +144,21 @@ def spend_rows(days: int) -> tuple[list[dict], str]:
         if not MASTER:
             raise RuntimeError(
                 f"psql failed ({e}) and no LITELLM_MASTER_KEY for API fallback")
-        # API fallback: per-model rows, api_key truncated — no alias join.
-        start = (datetime.datetime.now(datetime.timezone.utc)
-                 - datetime.timedelta(days=days)).strftime("%Y-%m-%d")
-        end = datetime.datetime.now(datetime.timezone.utc)\
-            .strftime("%Y-%m-%d")
+        # API fallback: /global/spend/report is LiteLLM-Enterprise-gated
+        # (400 on OSS); /global/spend/models is OSS but returns lifetime
+        # per-model totals — no window filter, no calls/tokens, no keys.
         req = urllib.request.Request(
-            f"{GW}/global/spend/report?start_date={start}&end_date={end}",
+            f"{GW}/global/spend/models",
             headers={"Authorization": f"Bearer {MASTER}"})
         with urllib.request.urlopen(req, timeout=30) as r:
             data = json.loads(r.read())
         rows = []
         for grp in (data or []):
-            meta = grp.get("metadata") or {}
-            rows.append({"key": (meta.get("api_key") or "?")[:12] + "…",
-                         "model": grp.get("model", "?"),
-                         "calls": int(meta.get("api_calls", 0)),
-                         "spend_usd": float(grp.get("spend", 0)),
-                         "tokens": int(meta.get("total_tokens", 0))})
-        return rows, "admin:/global/spend/report"
+            rows.append({"key": "?", "model": grp.get("model", "?"),
+                         "calls": 0,
+                         "spend_usd": float(grp.get("total_spend", 0)),
+                         "tokens": 0})
+        return rows, "admin:/global/spend/models(lifetime)"
 
 
 def budget_rows() -> list[dict]:
@@ -262,8 +279,49 @@ def build_note(rep: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _mddb_get_page() -> str:
+    """Existing dossier body for append-merge; '' when absent/unreachable
+    (MDDB reads are unauthenticated tailnet GETs — writes still go
+    through board-api)."""
+    try:
+        req = urllib.request.Request(
+            f"{MDDB}/get", data=json.dumps(
+                {"collection": "ada-cms-pages", "key": SLUG,
+                 "lang": "en"}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            doc = json.loads(r.read())
+        if isinstance(doc, dict):
+            return doc.get("contentMd") or ""
+        return ""
+    except Exception:
+        return ""
+
+
+def _trim_sections(content: str, budget: int = 150_000) -> str:
+    """Drop oldest `## llm-usage-digest — ` sections until under budget
+    (board-api truncates content_md at 200KB)."""
+    marker = "## llm-usage-digest — "
+    first = content.find(marker)
+    while len(content) > budget:
+        second = content.find(marker, first + len(marker))
+        if second == -1:
+            break
+        content = content[:first] + content[second:]
+    return content
+
+
 def post_report(note: str) -> dict:
-    body = {"slug": SLUG, "note": note, "lang": "en"}
+    # /report note-mode collapses text to a one-line session-log bullet —
+    # wrong shape for a markdown digest, and 400s while the page doesn't
+    # exist. Create-mode upserts the dossier; merge with the existing
+    # body so daily runs accumulate as dated sections.
+    prior = _mddb_get_page()
+    content = (prior.rstrip() + "\n\n" + note) if prior.strip() \
+        else "# LLM Usage Digest\n\n" + note
+    content = _trim_sections(content)
+    body = {"slug": SLUG, "title": "LLM Usage Digest",
+            "content_md": content, "lang": "en"}
     req = urllib.request.Request(
         f"{BOARD_API}/report", data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json"}, method="POST")

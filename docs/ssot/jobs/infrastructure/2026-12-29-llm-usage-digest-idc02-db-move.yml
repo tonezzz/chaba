@@ -1,0 +1,99 @@
+id: 2026-12-29-llm-usage-digest-idc02-db-move
+title: "llm-usage-digest exit-code — litellm-db moved to idc02; API fallback was Enterprise-gated; /report note-mode wrong shape"
+card: timer-alert-idc03-llm-usage-digest
+dispatch: 20261229-204904-investigate-the-failure-of-the
+host: con01 (authoring), idc03 (verify)
+date: 2026-12-29
+status: fix-committed — next scheduled run 2026-12-30 07:23 +07 produces the job_green envelope
+
+summary: |
+  `llm-usage-digest.service` on idc03 failed every recorded run
+  (job-runs.jsonl: 12-23 through 12-29, all rc=1 exit-code; timer
+  elapse 07:20 +07 daily). Three stacked defects, all fixed in
+  scripts/litellm/usage-digest.py:
+
+  1. PRIMARY — `podman exec litellm-db psql` assumed the LiteLLM
+     postgres container was local. The gateway backend moved
+     idc03 -> idc02 on 2026-12-06 (MEM-1879,
+     ssot.llm-gateway.yml host_note); idc03's litellm.service /
+     litellm-db.service are masked and no litellm-db container exists.
+     Every psql() call raised "no container with name or ID
+     litellm-db".
+
+  2. FALLBACK — the LITELLM_MASTER_KEY API fallback called
+     GET /global/spend/report, which is LiteLLM-Enterprise-gated:
+     live probe returns HTTP 400 "/spend/report endpoint You must be
+     a LiteLLM Enterprise user". The fallback could never have
+     worked. Replaced with /global/spend/models (verified 200 —
+     lifetime per-model totals; degraded: no window filter, no
+     calls/tokens, "?" keys).
+
+  3. PUBLISH — post_report POSTed {slug, note} to board-api /report,
+     which infers mode=note -> cms-report-note.note() -> (a) 400s
+     "no such page ada-cms-pages/llm-usage-digest" while the dossier
+     doesn't exist, and (b) even when the page exists collapses the
+     whole markdown digest into ONE session-log bullet
+     (" ".join(text.split())). Switched to mode=create
+     {slug, title, content_md}: MDDB /v1/get reads the prior body
+     (unauthenticated tailnet read), the new dated section is
+     appended, oldest sections trimmed past 150KB (board-api caps
+     content_md at 200KB), then upserted via /report create.
+
+fix: |
+  scripts/litellm/usage-digest.py:
+  - psql() tries local `podman exec` first; on failure falls back to
+    `ssh -o BatchMode=yes $LITELLM_DB_SSH_HOST podman exec ...`
+    (shlex.join preserves SQL quoting through the remote shell;
+    default host idc02, env-overridable). Covers spend_rows,
+    key_aliases and budget_rows — all psql callers.
+  - spend_rows API fallback -> /global/spend/models.
+  - post_report -> /report create-mode with append-merge + trim.
+  - new env: LITELLM_DB_SSH_HOST (default idc02), MDDB_BASE_URL.
+
+  docs/ssot/infrastructure/ssot.jobs.yml llm-usage-digest:
+  - env.LITELLM_DB_SSH_HOST=idc02 declared; note updated.
+  - Job stays host=idc03 (auto_done_when job_green:...@idc03 pins the
+    host; board-api post is tailnet-adjacent either way).
+
+verification: |
+  Live on idc03 with the patched script (/tmp copy, litellm.env
+  sourced — same env the unit loads):
+  - --dry-run: source=postgres:LiteLLM_SpendLogs via ssh->idc02,
+    69 spend rows / $0.901 trailing-1d, 24 budget rows, 10 probes
+    (9x200 ok, 1x401 — LITELLM_KEY_CONSULT value in
+    litellm-keys.env looks malformed, fp "…12-18)"; pre-existing
+    secrets-data quirk, not this fix).
+  - real run x2: rc=0, posted {"ok":true,"message":"created report
+    page llm-usage-digest"}; ada-cms-pages/llm-usage-digest now has
+    2 dated sections (append-merge verified, 4188 -> 8358 bytes).
+  - Page consumer check: MDDB /v1/get shows "# LLM Usage Digest"
+    header + dated ## sections with spend/budget/probe tables.
+
+  Remaining gate: the deployed unit still runs the OLD script until
+  merge + chaba-repo-sync (idc03 syncs ~15min). Next timer elapse
+  2026-12-30 07:23 +07 should emit the first green job-run envelope;
+  auto_done_when job_green:llm-usage-digest@idc03 needs 3 trailing
+  non-failure runs -> realistically closes ~12-31/01-01.
+
+followups: |
+  - litellm-ledger.service on idc02 also failing (rc=1 12-28/12-29,
+    TimeoutError on publish — MDDB write-admission wedge window,
+    already carded as timer-alert-idc02-litellm-ledger). Its
+    spend_via_api has the SAME Enterprise-gated /global/spend/report
+    fallback — dormant while psql works on idc02, but worth fixing
+    in the same pass if that card dispatches.
+  - LITELLM_KEY_CONSULT in ~/.config/secrets/litellm-keys.env probes
+    401 invalid — likely stale/rotated value; secrets-file fix, not
+    code.
+
+lessons:
+  - "job_green:<job>@<host> pins the host — moving a job to fix it
+    silently fails the card's auto_done_when; fix in place instead."
+  - "/global/spend/report is LiteLLM-Enterprise-gated (400 on OSS) —
+    /global/spend/models is the working OSS spend endpoint."
+  - "board-api /report note-mode collapses text to one session-log
+    bullet and 400s on missing pages — markdown payloads need
+    create-mode {slug,title,content_md}."
+  - "podman exec <container> jobs break silently on host migration —
+    grep dispatch-outcomes for 'moved idc0X->idc0Y' before assuming
+    local resources."
