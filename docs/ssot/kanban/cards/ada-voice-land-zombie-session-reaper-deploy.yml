@@ -1,7 +1,7 @@
 id: ada-voice-land-zombie-session-reaper-deploy
 title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
 column: backlog
-updated: 2026-12-29 08:53
+updated: 2026-12-29 20:38
 priority: medium
 spec_verified: '2026-12-25'
 ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
@@ -65,6 +65,8 @@ action:
   type: dispatch
   repo: ada-voice
   executor: devin
+  status: queued
+  queued_at: 1798551497
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for the zombie-session-reaper landing (card ada-voice-zombie-session-reaper-kill-ws-f21998
@@ -116,3 +118,12 @@ comms:
     patch/commit 05e66ae + gates; carries deploy:{target:ada-voice-prod} with Tony approval/deploy-preflight ownership).
     No landing/deploy outcome recorded. Next: dispatch land+gate flow when approved; do not run deploy without operator
     gate.'
+- at: 2026-12-29 20:38
+  from: tony
+  text: queued for processing
+- at: 2026-12-29 20:38
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+claim: {}
