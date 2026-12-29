@@ -222,6 +222,10 @@ comms:
     ada:8002/house:8008/kaewta:8007/kraut:8003/guest:8011, keys baked, vc114 released); item4 mounts /apps/ha/ada-guest+:8011
     and /apps/roster-shim+:8796 BOTH live on idc03 serve (survived today 22:12 reboot) — check-serve-config.timer
     does NOT run on idc03 (job is tony_dell-only) — planning ssot.jobs.yml idc03 entry. Working items 2+3 now.'
+- at: 2026-12-29 23:09
+  from: devin
+  text: 'raised request household-chaba-8008-has-no-telegram-rel-49175a: Household Chaba (:8008) has no Telegram
+    relay — every other lane has one (main->:8002, kk->:8007, mn->:8003). A relay ne'
 spec_verified: '2026-12-25'
 ansible: 'na: mixed app-code + env + tailscale-serve leftovers, no single playbook covers it'
 action:
@@ -237,3 +241,17 @@ action:
 claim:
   since: 2026-12-29 23:00
   session: 25691229-230139-1-chaba-phone-app-chaba-person
+requests:
+- id: household-chaba-8008-has-no-telegram-rel-49175a
+  ask: Household Chaba (:8008) has no Telegram relay — every other lane has one (main->:8002, kk->:8007, mn->:8003).
+    A relay needs a dedicated bot token (one bot = one relay; none spare). Should household Chaba be reachable on
+    TG?
+  status: open
+  at: 2026-12-29 23:09
+  from: devin
+  options:
+  - Yes — I create @ChabaBot via BotFather + group; you wire ada-tg-relay-chaba -> :8008
+  - No — LINE @chaba + PWA /apps/ha/ada-chaba is enough; document :8008 as TG-excluded
+  - Reuse @ChabaGoldBot token for the :8008 relay (no BotFather step, but mixes gold-surface bot with household
+    chat)
+  suggested: Yes — I create @ChabaBot via BotFather + group; you wire ada-tg-relay-chaba -> :8008
