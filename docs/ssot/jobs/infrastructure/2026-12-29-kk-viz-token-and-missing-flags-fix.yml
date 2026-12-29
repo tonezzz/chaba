@@ -1,0 +1,90 @@
+title: kk-viz stale navidrome token + mass missing-flags fix
+subtitle: >
+  Dispatch of kanban card kk-music-public-edge-spec-gap-spec-gap
+  (spec-gap gen=2, verify items "Tempo adds server" / "viz reachable").
+  Verify pass found and fixed two latent breaks that made the viz player
+  and Tempo/Subsonic browsing non-functional even after KK's Google
+  login; both re-verified live through the public edge.
+icon: music
+
+planning:
+  goal: >
+    Verify the two uncovered spec items for the musics.surf-thailand.com
+    edge and fix anything machine-fixable blocking KK's music access.
+  scope: >
+    Live verification only (curl through Cloudflare->idc02->tailnet,
+    podman logs on idc02, navidrome DB + journal on tony-dell) plus two
+    minimal live fixes on tony-dell.
+  owner: devin (dispatch)
+  related_focus:
+    - label: card
+      file: docs/ssot/kanban/cards/kk-music-public-edge-spec-gap-spec-gap.yml
+    - label: parent card
+      file: docs/ssot/kanban/cards/kk-music-public-edge.yml
+
+processing:
+  status: done
+  findings:
+    edge_state: >
+      musics.surf-thailand.com / ->302 Google (client
+      517766007004-cnrv96the19gfjn00dm9t3v7e32scdom), /viz/ ->302 via
+      oauth2-proxy-viz (:4181, --proxy-prefix=/viz -> tony-dell:8322),
+      /rest/* -> oauth2-proxy-music (:4180, --skip-auth-route=^/rest/ ->
+      navidrome :4533). photos.* is the Immich sibling edge. All proxies
+      Up 3 days; zero kkgt* logins ever (KK's Google sign-in still
+      pending — consent-screen test users per Tony's 12-28 answer).
+    break_1_stale_viz_token: >
+      ~/kk-viz/index.html embedded Subsonic creds
+      (u=kk&t=b7d95f6d...&s=801e7a) returned navidrome error 40 — the
+      token went stale when the kk password/user was touched on
+      2026-12-22 (user.token_epoch=1). Fixed by recomputing
+      t=md5(NAVIDROME_PASSWORD+salt) from
+      ~/.config/secrets/navidrome.env on tony-dell and sed-replacing
+      the token in place. Backup: ~/kk-viz/index.html.bak-20261229.
+      WARNING: token is deterministic md5(password+salt) — it breaks
+      again on the next kk password rotation; refresh procedure below.
+    break_2_mass_missing_flags: >
+      ALL 60 media_file + 15 album rows had missing=1, last touched by
+      the 2026-12-25 19:32 QUICK scan — /home/tony/kk-music-mount is a
+      fuse.rclone mount of gdrive:KK-Music and was presumably stalled
+      during that scan, so navidrome marked the whole library missing.
+      Every Subsonic LIST endpoint (getAlbumList2 all types, getArtists,
+      search3) returned empty / error 70 while direct fetches
+      (getAlbum.view, stream.view) still worked — masking the breakage
+      from health checks. Fixed by GET /rest/startScan.view?fullScan=true
+      with the kk token (admin) — clean 2m11s scan, tracksMissing=0.
+    verification_after_fix: >
+      Through https://musics.surf-thailand.com/rest/ with the viz token:
+      ping ok, getMusicFolders -> library 1, getAlbumList2 newest ->
+      real albums (Half-Light etc.), getArtists -> KK/15 albums,
+      getAlbum -> songs, stream.view -> HTTP 206 audio/x-wav,
+      getCoverArt -> 200 image/png. kk-viz server.py _path() strips the
+      /viz prefix so both proxy-prefix modes work; page JS uses
+      ND=location.origin on :443 so all API calls stay same-origin and
+      hit the /rest/* skip-auth route — no Google needed for data.
+  actions:
+    - "tony-dell: cp index.html index.html.bak-20261229; sed token in ~/kk-viz/index.html"
+    - "public edge: GET /rest/startScan.view?fullScan=true&<kk subsonic creds> (admin)"
+    - "carded follow-up: navidrome-guard-against-mass-missing-fla-f41729 (AUD-3629) — alert/block on mount-stall scans"
+  residual_human_steps:
+    - "KK's first Google login on musics.surf-thailand.com (her gmails as OAuth consent-screen test users — Tony console action answered 12-28)"
+    - "KK adds musics.surf-thailand.com as Tempo/Subsonic server with navidrome user kk + password (in ~/.config/secrets/navidrome.env on tony-dell — Tony may need to hand it to her)"
+    - "KK's first post-auth /viz/ page load — now actually functional (token + library both fixed)"
+
+runbook:
+  viz_token_refresh: >
+    When kk-viz shows an empty/broken player or /rest/* returns error 40
+    for u=kk: on tony-dell run
+      set -a; . ~/.config/secrets/navidrome.env; set +a
+      S=$(grep -o 's=[a-f0-9]*' ~/kk-viz/index.html | head -1 | cut -d= -f2)
+      T=$(printf '%s%s' "$NAVIDROME_PASSWORD" "$S" | md5sum | cut -d' ' -f1)
+      sed -i "s/t=[a-f0-9]\{32\}/t=$T/" ~/kk-viz/index.html
+    then verify: curl -s "https://musics.surf-thailand.com/rest/ping.view?u=kk&t=$T&s=$S&v=1.16.1&c=viz&f=json"
+    must return status ok. No service restart needed (static file).
+  mass_missing_recovery: >
+    If Subsonic list endpoints return empty but getAlbum.view works:
+    sqlite3 ~/navidrome-data/navidrome.db "SELECT missing,count(*) FROM
+    media_file GROUP BY missing" — all 1s means a bad scan. Recover via
+    GET /rest/startScan.view?fullScan=true with admin subsonic creds,
+    poll /rest/getScanStatus.view until scanning=false, then re-check
+    missing counts. Root-cause guard carded as AUD-3629.
