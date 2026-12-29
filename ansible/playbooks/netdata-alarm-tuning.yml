@@ -36,10 +36,16 @@
 # host alarms. Apply per-host with --limit; safe on cool hosts (the tuned
 # thresholds only matter when CPU is hot).
 #
-# Usage (from ansible/) — ALWAYS pass an explicit --limit or inventory group:
+# Usage (from ansible/) — ALWAYS pass an explicit --limit or inventory group.
+# Default run (and --check --diff) is a read-only report; the file copy +
+# reload-health handler are gated on -e netdata_alarm_tuning_apply=true
+# plus card traceability (card_id or card_ref):
 #   ansible-playbook playbooks/netdata-alarm-tuning.yml --check --diff --limit idc02
-#   ansible-playbook playbooks/netdata-alarm-tuning.yml --limit idc02
-#   ansible-playbook playbooks/netdata-alarm-tuning.yml --limit 'idc02,idc03'
+#   ansible-playbook playbooks/netdata-alarm-tuning.yml --check --diff --limit idc02 -e netdata_alarm_tuning_apply=true
+#   ansible-playbook playbooks/netdata-alarm-tuning.yml --limit idc02 \
+#     -e netdata_alarm_tuning_apply=true -e card_id=<card>
+#   ansible-playbook playbooks/netdata-alarm-tuning.yml --limit 'idc02,idc03' \
+#     -e netdata_alarm_tuning_apply=true -e card_ref=<ref>
 #
 # Targets default to the two hosts verified flapping on 2026-12-12
 # (netdata_alarm_tuning_hosts) — override with -e to widen/narrow.
@@ -53,10 +59,25 @@
   become: false
 
   vars:
+    netdata_alarm_tuning_apply: false
     netdata_health_dir: "/etc/netdata/health.d"
     netdata_alarm_file: "{{ netdata_health_dir }}/chaba-cpu-usage.conf"
 
   tasks:
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e netdata_alarm_tuning_apply=true) requires
+          traceability: re-run with -e card_id=<card> or
+          -e card_ref=<ref> (ssot.ansible-change-procedure gated_apply
+          var contract).
+      when:
+        - netdata_alarm_tuning_apply | bool
+        - not ansible_check_mode
+      tags: [always]
+
     - name: Ensure Netdata health.d exists
       ansible.builtin.file:
         path: "{{ netdata_health_dir }}"
@@ -65,7 +86,9 @@
         group: root
         mode: "0755"
       become: true
-      when: inventory_hostname in netdata_alarm_tuning_hosts | default(['idc02', 'idc03'])
+      when:
+        - inventory_hostname in netdata_alarm_tuning_hosts | default(['idc02', 'idc03'])
+        - netdata_alarm_tuning_apply | bool
       tags: [alarms]
 
     - name: Install hysteresis-tuned 10min_cpu_usage override
@@ -99,7 +122,9 @@
                  info: Average CPU utilization over the last 10 minutes (excluding iowait, nice and steal); hysteresis/duration tuned by chaba to stop alert flapping
                    to: sysadmin
       become: true
-      when: inventory_hostname in netdata_alarm_tuning_hosts | default(['idc02', 'idc03'])
+      when:
+        - inventory_hostname in netdata_alarm_tuning_hosts | default(['idc02', 'idc03'])
+        - netdata_alarm_tuning_apply | bool
       notify: Reload Netdata health configuration
       tags: [alarms]
 
@@ -108,4 +133,5 @@
       ansible.builtin.command: /usr/sbin/netdatacli reload-health
       become: true
       changed_when: false
+      when: netdata_alarm_tuning_apply | bool
       tags: [alarms]

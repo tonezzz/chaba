@@ -9,18 +9,15 @@
   "strengths": [
     "Excellent header documentation: verified live root cause (stock cpu.conf warn>85/crit>95 with 75/85 deadband flapped ~17 transitions/7d on idc02), architecture note that each child's own health.d is authoritative (parent does not re-evaluate child alarms), rollback path stated (rm file + netdatacli reload-health).",
     "Mutation is a single idempotent copy of an inline-managed file with 'Managed by chaba' marker; targets native installs only and correctly excludes tony-omen's docker parent.",
-    "Header instructs --check --diff --limit first and per-host --limit apply; rollback documented.",
-    "ansible-playbook --syntax-check rc=0 on con01 (1 play; full ansible parse incl. inventory + host_vars/vault)."
+    "Gated apply added 2026-12-29 (card conformance-netdata-mn01-gated-apply-gaps): netdata_alarm_tuning_apply bool (default false) gates the health.d dir create + file copy, and the reload-health handler carries the same when; a card_id/card_ref assert fires on real apply runs (excluded under --check so converge-check-style --check -e apply=true previews keep working). Matches var_contract.gated_apply + idc03-gmail-netdata-hygiene precedent.",
+    "Registered in playbook_registry (ssot.ansible-change-procedure.yml) 2026-12-29.",
+    "ansible-playbook --syntax-check rc=0 on tony-omen (2026-12-29, ANSIBLE_VAULT_PASSWORD_FILE dummy override — no vault file on this host)."
   ],
   "drift_or_risk": [
-    "Mutates hosts with NO apply/approved gate and no card_id: the file copy + health.d dir create + reload-health handler run on any non-check invocation for hosts in netdata_alarm_tuning_hosts (default idc02,idc03). ssot.ansible-change-procedure.yml: 'Read-only by default; mutations require explicit approval, rollback, producer+consumer verification' and var_contract.gated_apply expects card_id traceability. Header says '--check first' but nothing enforces it — a plain run mutates /etc immediately.",
-    "Not registered in playbook_registry (curated list) — minor discoverability gap.",
-    "No post-apply consumer verification task (e.g. assert alarm config loaded / flap rate) — procedure step 8 'consumer proof' is left to the operator; acceptable for a tuning file but worth noting."
+    "No post-apply consumer verification task (e.g. assert alarm config loaded / flap rate) — procedure step 8 'consumer proof' is left to the operator; acceptable for a tuning file."
   ],
-  "verdict": "drift",
-  "followups": [
-    {"kind": "card", "ref": "conformance-netdata-mn01-gated-apply-gaps", "note": "New card filed this sweep — add netdata_alarm_tuning_apply + card_id assert gating the copy/handler, or codify converge-class exemption."}
-  ],
+  "verdict": "conformant",
+  "followups": [],
   "children": [],
-  "evidence": "read playbook end-to-end (111 lines); confirmed copy/file/handler tasks have only host-membership `when`, no *_apply var or card_id anywhere in file; ansible-playbook --syntax-check rc=0 (run 2026-12-29 via payload script — dispatch-guard blocks the literal string in exec commands); yaml.safe_load OK; compared vs var_contract.gated_apply / 'read-only by default' gate and prior drift precedents (memory-prepare MEM-3524, gmail-netdata-hygiene, gated-apply-card-id-missing)"
+  "evidence": "re-verified 2026-12-29 post-fix: vars carry netdata_alarm_tuning_apply:false; assert 'Require card traceability for a gated apply run' gated on apply AND not ansible_check_mode; both mutating tasks AND handler gated on apply; usage header documents gated apply; ansible-playbook --syntax-check --check rc=0 for all three playbooks; yaml.safe_load OK on ssot.ansible-change-procedure.yml with all three registry keys present"
 }
