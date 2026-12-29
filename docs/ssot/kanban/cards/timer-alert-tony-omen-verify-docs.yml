@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-verify-docs
 title: Timer verify-docs on tony-omen failing
 column: doing
-updated: 2026-12-29 21:29
+updated: 2026-12-29 21:30
 priority: high
 auto_done_when:
 - job_green:verify-docs@tony_omen
@@ -174,6 +174,13 @@ comms:
     empty (blob e69de29) by kanban-bot sweep 87a91d59520 on 12-18 15:57. journalctl has no entries because tony-omen
     rebooted 12-28 11:39 (user journal = current boot only); verify.log shows both 12-20 and 12-27 Sunday runs failing
     at exactly this check. CMS timer-timeline-tony-omen leaf ('
+- at: 2026-12-29 21:30
+  from: devin
+  text: 'DONE (diagnosis-only per card scope). verify-docs.service exits 1 because verify-docs.sh finds 2 git-tracked
+    0-byte files — docs/reports/lesson-audit/lesson-audit-2026-12-17.json + -12-18.json (empty blob, kanban-bot
+    commit 87a91d59520, 12-18 15:57). journalctl empty because tony-omen rebooted 12-28 — verify.log holds the real
+    evidence (12-20 + 12-27 runs, same 2 files). CMS timer-timeline-tony-omen confirms exit-code, leaf fresh. All
+    other checks pass on-host. Upstream: 12-17/18 chaba-lessons-a'
 spec: 'Goal: Investigate the failing `verify-docs.service` timer on `tony-omen` by inspecting its systemd user journal
   via `journalctl --user -u verify-docs.service`. Target host: `tony-omen`. Target repo: `chaba` (fleet ops and
   host services domain). Constraints: Only investigate and diagnose the failure using the host journal and CMS `timer-timeline-tony-omen`.
