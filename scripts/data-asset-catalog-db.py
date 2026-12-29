@@ -357,13 +357,17 @@ FILE_STORES = [
              "degraded to MDDB embeddings",
      "write_jobs": ["weaviate-index (parked)"], "consumers": []},
     {"id": "postgres-mcp-profile", "engine": "postgres",
-     "host": "tony-dell", "path": "postgres MCP @ 127.0.1.1:5432",
-     "canonical": None, "status": "unreachable",
-     "note": "postgres MCP pg_connect ECONNREFUSED — DATABASE_URL "
-             "resolves localhost->127.0.1.1 but the quadlet binds "
-             "127.0.0.1/100.68.142.13 only. Direct podman-exec psql "
-             "works (see chaba-postgres). Fix = point env at "
-             "127.0.0.1 or the tailscale IP",
+     "host": "tony-dell", "path": "postgres MCP @ 127.0.0.1:5432 "
+                                 "+ tailnet 100.68.142.13:5432",
+     "canonical": None, "status": "ok",
+     "note": "FIXED 2026-12-30 (lab-data-assets-db-ops): env "
+             "DATABASE_URL host 'tony-dell' resolved to 127.0.1.1 in "
+             "tony-dell's own /etc/hosts while the quadlet binds only "
+             "127.0.0.1/100.68.142.13 — pg_connect ECONNREFUSED. "
+             "postgres-mcp-{ro,}.env repointed: tony-dell -> 127.0.0.1, "
+             "tony-omen/tony-macbook -> 100.68.142.13; verified via "
+             "run-postgres-mcp.sh MCP handshake pg_connection_status "
+             "connected=true on tony-dell + tony-omen",
      "write_jobs": [], "consumers": ["postgres MCP tools"]},
 ]
 
@@ -742,7 +746,7 @@ def build_file_dbs(no_probe: bool):
     dbs = []
     by_host = {}
     for s in FILE_STORES:
-        if s.get("status") in ("missing", "unreachable"):
+        if s.get("status") in ("missing", "unreachable", "ok"):
             dbs.append({
                 "id": s["id"], "engine": s["engine"],
                 "status": s["status"],

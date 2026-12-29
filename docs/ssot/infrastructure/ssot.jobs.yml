@@ -8217,6 +8217,46 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     freshness contract and estate shape land together. Read-only;
     per-asset errors degrade, never fail the unit (publish failure
     does — a silently stale page is worse than a failed run).'
+- id: data-assets-db-regen
+  name: DB-tier data-assets catalog regen -> docs/ssot/generated/data-assets-db.yml (weekly)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Tue *-*-* 06:20:00 Asia/Bangkok'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path:
+  - '%h/CascadeProjects/chaba/scripts/data-asset-catalog-db.py'
+  - '%h/CascadeProjects/chaba/scripts/data-assets-db-commit.sh'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/data-asset-catalog-db.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/data-assets-db-commit.sh
+  note: 'card lab-data-assets-db-ops (follow-up to lab-database-catalog /
+    OPS-1731 sibling of data-assets.yml) — weekly regen of
+    docs/ssot/generated/data-assets-db.yml so the DB-tier catalog served
+    at board-api GET /data-assets-db does not go stale (runbook said
+    "no timer wired yet — regen is manual"). data-asset-catalog-db.py
+    probes MDDB planes over HTTP, postgres via podman exec
+    chaba-postgres-16 psql (LOCAL — the quadlet lives on tony-dell, so
+    the job MUST run here or the postgres section degrades to
+    unreachable), and sqlite/jsonl stores locally + one ssh python3
+    call per remote host; all read-only. HOST: tony_dell exec
+    checkout — the only place a job-side commit+push is precedented
+    (vi-score-incremental-weekly / set-anomaly-scan twins). ExecStart[1]
+    data-assets-db-commit.sh pathspec-commits ONLY
+    docs/ssot/generated/data-assets-db.yml (CHABA_ROLE_COMMIT_OK exec
+    escape + git-safe-push.sh; kanban-commit does NOT sweep this path —
+    it only auto-commits the idc03 served checkout). No-change runs
+    exit 0 quietly. TIMING: Tue 06:20 Asia/Bangkok — quiet slot (the
+    only other Tue job fires 05:55); sits a day after the Mon 06:45
+    data-census window so census+catalog refreshes never overlap;
+    persistent=true catches missed weeks. timeout 20m covers ~5 serial
+    ssh probe legs (120s cap each, 4 workers) + mddb HTTP.
+    condition_path guards both scripts until chaba-repo-sync lands
+    them post-merge (vi-scoreboard-weekly precedent). Install via
+    render-jobs --host tony_dell --install after merge + repo-sync on
+    tony-dell; runbook docs/ssot/jobs/lab/2026-12-30-data-assets-db-regen.yml.'
 - id: chaba-fleet-status
   name: Fleet status rollup for chaba memory (worst-first -> ~/.local/share/chaba/fleet-status.md)
   host: tony_dell
