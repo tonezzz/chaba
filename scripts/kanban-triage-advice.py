@@ -19,58 +19,9 @@ except Exception:
 
 ROOT = Path(__file__).resolve().parent.parent
 CARDS = ROOT / "docs/ssot/kanban/cards"
-RULES = [
-    ("runner_drift", re.compile(r"runner-agent drifted", re.I)),
-    ("retry_cap", re.compile(r"retry cap:", re.I)),
-    ("retry_backoff", re.compile(r"retry backoff", re.I)),
-    ("unstaged_envelope", re.compile(r"lane_envelope is not staged", re.I)),
-    ("launchd_mismatch", re.compile(r"executor=devin declared but this runner is launchd", re.I)),
-    ("ansible_gate", re.compile(r"ansible-first gate", re.I)),
-    ("push_guard", re.compile(r"push guard:", re.I)),
-    ("provider_cooldown", re.compile(r"provider rate-limited", re.I)),
-    ("host_overload", re.compile(r"host overloaded", re.I)),
-]
-PRIORITY = [r[0] for r in RULES]
-ACTIONS = {
-    "runner_drift": "Advisory: converge/sync runner-agent tools (self_update); do not re-queue",
-    "retry_cap": "Advisory: manual review; do not re-queue (retry cap reached)",
-    "retry_backoff": "Advisory: wait for backoff window before next claim",
-    "unstaged_envelope": "Advisory: inspect envelope for executor=devin (manual); do not re-queue",
-    "launchd_mismatch": "Advisory: inspect runner/executor mismatch (linux systemd vs launchd); do not re-queue",
-    "ansible_gate": "Advisory: provide ansible: disposition (manual review)",
-    "push_guard": "Advisory: fix push creds/label then manual review",
-    "provider_cooldown": "Advisory: wait for provider cooldown/rate-limit to clear",
-    "host_overload": "Advisory: wait for load to drop; do not re-queue",
-    "needs_human": "Advisory: manual human review required",
-}
+from triage_taxonomy import RULES, PRIORITY, ACTIONS, classify  # noqa: E402
 
-def classify(comms):
-    # scan newest-first for the most recent specific actionable blocker
-    found = []
-    for c in comms:
-        t = c.get("text", "") if isinstance(c, dict) else str(c)
-        for name, rx in RULES:
-            if rx.search(t) and name not in found:
-                found.append(name)
-    # prefer the most recent specific blocker (newest-first) over host_overload
-    primary = "needs_human"
-    for c in reversed(comms):
-        t = c.get("text", "") if isinstance(c, dict) else str(c)
-        for name, rx in RULES:
-            if name != "host_overload" and rx.search(t):
-                primary = name
-                break
-        if primary != "needs_human":
-            break
-    if primary == "needs_human":
-        primary = next((c for c in PRIORITY if c in found), "needs_human")
-    ev = []
-    for c in reversed(comms):
-        t = str(c.get("text","")) if isinstance(c, dict) else str(c)
-        if primary != "needs_human" and any(n==primary and rx.search(t) for n,rx in RULES):
-            ev.append(t[:180])
-        if len(ev) >= 2: break
-    return found or ["needs_human"], primary, ev
+
 
 def load_card(ref):
     ref = ref.upper()
