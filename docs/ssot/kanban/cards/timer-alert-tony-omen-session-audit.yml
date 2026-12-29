@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-session-audit
 title: Timer session-audit on tony-omen failing
 column: backlog
-updated: 2026-12-28 06:33
+updated: 2026-12-29 16:19
 priority: high
 auto_done_when:
 - job_green:session-audit@tony_omen
@@ -30,8 +30,18 @@ comms:
 
     card timer-alert-tony-omen-session-audit (backlog, AUD-3477) — judge, then stamp spec_verified via /card-set
     {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-29 16:19
+  from: devin
+  text: 'Triage (2026-12-29): active/timer-failing — Timer alert still suspicious/failing per recent comms. Next:
+    inspect journal on target host, fix root cause, verify next run green.'
+- at: 2026-12-29 16:19
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
+    is required by devin: bulk triage: stamp missing metadata'
 spec: 'Goal: Investigate the failure of `session-audit.service` on host `tony-omen` from the 12-27 05:34 run. Host:
   tony-omen. Repo: chaba (fleet ops / host services / systemd / journal). Constraints: Use only existing diagnostic
   tools such as `journalctl --user -u session-audit.service` on `tony-omen` and reference CMS `timer-timeline-tony-omen`.
   Done-condition: The root cause of the `session-audit.service` exit-code failure on `tony-omen` is identified from
   the journal logs and documented or resolved.'
+spec_verified: '2026-12-29'
+ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
