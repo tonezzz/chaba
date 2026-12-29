@@ -1,0 +1,92 @@
+title: chaba-phone opencode-proxy durable start/restart (OPS-2935)
+date: 2026-12-30
+dispatch: 20261230-033148-integrate-proxy-start-restart-
+card: opencode-phone-termux-proxy-durable
+ref: OPS-2935
+attempt: 2  # attempt 1 (20261229-213922 on tony-omen) died exit=1 in ~5s — infra, not task
+scope: |
+  Make the Termux opencode-proxy (loopback 127.0.0.1:4096 -> ssh con01 ->
+  ssh idc02 -> nc 100.123.163.11:4096 -> opencode-serve) durable via the
+  existing boot/start-all/nest-agent watchdog path, Ansible-first where
+  applicable; document runbook; evaluate direct phone->idc02 tailnet path;
+  preserve invariant: no persistent phone SSH key on idc02.
+
+changes: |
+  - scripts/host/chaba-phone/nest-agent.py — new ensure_opencode_proxy():
+    every 60s loop curls http://127.0.0.1:4096/global/health (-m 8); 3
+    consecutive non-200s -> pkill opencode-proxy.sh + socat.*4096 then
+    nohup restart. Warns once if ~/opencode-proxy.sh absent. Exposes
+    opencode_proxy_http in the heartbeat status blob. Bracket-glob pkill
+    patterns ([y], [9]) so the sh -c wrapper's own cmdline can't
+    self-match — unescaped pkill -f 'opencode-proxy.sh' would kill the
+    wrapper mid-command.
+  - ansible/playbooks/phone-node.yml — new verbs:
+    proxy-status (read-only: proc pgrep, health code, stanza presence,
+    log tail) and proxy-apply (gated phone_apply=true + card_id):
+    timestamped .bak of start-all.sh/nest-agent.py/opencode-proxy.sh,
+    idempotent stanza append (grep-guarded, base64 snippet), deploy
+    canonical nest-agent.py from idc03 checkout + sha256 verify,
+    anchored pkill restart (svc.sh respawns ~30s), guarded proxy start,
+    remote ~60s health poll + assert (waivable via
+    phone_proxy_health_required=false).
+  - ansible/files/chaba-phone/start-all-opencode-proxy.snippet — the
+    stanza appended to phone ~/start-all.sh: pgrep + bash /dev/tcp
+    port probe, nohup start only when :4096 unserved. Shell-agnostic
+    (works under sh where /dev/tcp is absent — falls through to pgrep).
+  - docs/ssot/apps/ssot.apps.android-node.yml — opencode-proxy.sh service
+    entry + nest-agent role updated.
+  - docs/kb/opencode-phone-proxy.md — runbook: topology, durability
+    layers, ops commands, post-reboot verification, direct-path
+    evaluation, rollback.
+
+findings: |
+  - Phone state at session start (2026-12-30 ~03:33 +07): Termux dead
+    ~5.7h (sshd banner-stall, adb ep=none, phoneapp :8000 refused) while
+    the Chaba App native heartbeat stayed fresh (app v0.9.123). idc03
+    phone-watchdog v3.12 in guard mode had outage_active=true; auto-revive
+    restored Termux (revives logged 23:16/00:39/02:02). Termux ssh stayed
+    flaky — banner timeouts persisted post-revive, so live proxy
+    verification this session is not guaranteed.
+  - Tailnet ACL (verified live 2026-12-30): idc02 PacketFilter allows
+    :4096 ONLY from 100.123.163.11/32 (idc02 itself); all other tailnet
+    sources denied :4096. Phone 100.92.65.6 cannot reach idc02:4096
+    directly — the ssh chain is REQUIRED under current policy.
+    con01->idc02:4096 health = 200.
+  - opencode-proxy.sh remains device-local (~/opencode-proxy.sh on the
+    phone, not canonical in repo) — noted as capture candidate in SSOT.
+    Password for opencode-serve lives only in a mode-600 file on the
+    phone (per card brief; never printed).
+  - svc.sh does NOT supervise opencode-proxy — durability rests on
+    start-all.sh stanza + nest-agent health watch. If Termux itself is
+    dead, recovery is the idc03 phone-watchdog adb path / unlock.
+
+direct_path_evaluation: |
+  Options documented in docs/kb/opencode-phone-proxy.md:
+  A) keep ssh-chain proxy (recommended — zero ACL change, no new
+     credential surface, self-healing now);
+  B) widen tailnet ACL for phone->idc02:4096 (needs tailnet admin edit,
+     exposes serve to another source);
+  C) use con01's own :4096 listener if it serves the same backend
+     (unverified — needs check).
+  Recommendation A; decision escalated to Tony via board request —
+  tailnet ACL is admin-owned.
+
+security_invariant: |
+  Preserved: no phone key on idc02 added; proxy uses existing
+  phone->con01 Termux key + con01->idc02 key only. No persistent
+  phone->idc02 access created.
+
+verification: |
+  - python3 -m py_compile nest-agent.py: OK
+  - ansible-run.sh playbooks/phone-node.yml --limit idc03
+    -e phone_action=proxy-status --check: parses + runs clean
+    (all tasks skip under --check as expected)
+  - YAML parse of playbook + ssot file: OK
+  - LIVE apply/verify (proxy-apply + health 200 + Android app connect)
+    pending: phone Termux ssh was flapping at session time; board
+    request raised for a thaw window + direct-path decision.
+
+board_request: |
+  Raised on card: (1) approve a phone thaw/awake window so proxy-apply +
+  live health-200 + OpenCode-app-connect verification can run;
+  (2) decide direct-path question (options A/B/C, suggested A).

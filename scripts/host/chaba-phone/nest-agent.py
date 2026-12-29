@@ -3,8 +3,10 @@
 
 Runs inside Termux on the Honor X5d. Three jobs:
 
-1. WATCHDOG — every 60s make sure sshd / telemetry.py / phoneapp.py /
-   dcim-sync-loop are alive; restart via start-all.sh when missing.
+1. WATCHDOG — every 60s make sure sshd / phoneapp.py / dcim-sync-loop are
+   alive; restart via start-all.sh when missing. Also probes the
+   opencode-proxy loopback health (127.0.0.1:4096/global/health) and
+   restarts ~/opencode-proxy.sh directly after 3 consecutive non-200s.
    This is the "get control back" path: even if services die, the agent
    revives them on its own tick as long as Termux itself survives.
 
@@ -48,6 +50,17 @@ SERVICES = [
     ("phoneapp.py", ["pgrep", "-f", "phoneapp.py"]),
     ("dcim-sync-loop.sh", ["pgrep", "-f", "dcim-sync-loop.sh"]),
 ]
+
+# opencode-proxy (card opencode-phone-termux-proxy-durable): ~/opencode-proxy.sh
+# fronts 127.0.0.1:4096 -> idc02 opencode-serve through the ssh chain
+# con01 -> idc02 -> nc 100.123.163.11 4096 (tailnet ACL only lets idc02
+# originate :4096, so the final hop must run there). It is a single cheap
+# socat process — restarted directly here rather than via full start-all.sh.
+PROXY_URL = "http://127.0.0.1:4096/global/health"
+PROXY_FAILS_BEFORE_RESTART = 3
+proxy_fail_count = 0
+proxy_last_code = ""
+proxy_script_warned = False
 
 
 def log(msg):
@@ -107,6 +120,40 @@ def heal():
     return dead
 
 
+def ensure_opencode_proxy():
+    """Restart ~/opencode-proxy.sh after consecutive health failures.
+
+    The health URL exercises the whole chain (socat -> ssh con01 ->
+    ssh idc02 -> nc -> opencode-serve), so a non-200 can mean a dead
+    listener OR a dead upstream hop; a few consecutive misses before
+    restarting avoids churn on transient ssh/upstream blips. When the
+    script file is absent (proxy never provisioned on this device) we
+    warn once and stay quiet."""
+    global proxy_fail_count, proxy_last_code, proxy_script_warned
+    code = sh(f"curl -s -m 8 -o /dev/null -w '%{{http_code}}' {PROXY_URL} || true", 15).strip()
+    proxy_last_code = code or "?"
+    if code == "200":
+        proxy_fail_count = 0
+        return
+    if not os.path.exists(os.path.join(HOME, "opencode-proxy.sh")):
+        if not proxy_script_warned:
+            proxy_script_warned = True
+            log("watchdog: ~/opencode-proxy.sh absent — proxy watch disabled")
+        return
+    proxy_fail_count += 1
+    if proxy_fail_count < PROXY_FAILS_BEFORE_RESTART:
+        return
+    log(f"watchdog: opencode-proxy health {proxy_fail_count}x non-200 "
+        f"(last={proxy_last_code}) — restarting")
+    proxy_fail_count = 0
+    # Bracket-glob patterns: pkill -f matches full cmdlines, and the
+    # sh -c wrapper running these very commands contains the literal
+    # target text — unescaped patterns would kill the wrapper mid-run.
+    sh("pkill -f 'opencode-prox[y].sh' 2>/dev/null; true", 10)
+    sh("pkill -f 'socat.*40[9]6' 2>/dev/null; true", 10)
+    sh("sleep 1; nohup bash ~/opencode-proxy.sh >>~/opencode-proxy.log 2>&1 &", 10)
+
+
 def last_gps():
     try:
         if time.time() - os.path.getmtime(TELEMETRY) > 3600:
@@ -153,6 +200,7 @@ def status_blob():
         "uptime": up,
         "last_gps": gps,
         "last_telemetry": gts,
+        "opencode_proxy_http": proxy_last_code or None,
         "outbox": outbox.stats(),
     }
 
@@ -286,6 +334,7 @@ def main():
     while True:
         try:
             heal()
+            ensure_opencode_proxy()
             now = time.time()
             if now - last_cmd >= CMD_EVERY_S:
                 poll_commands(st)
