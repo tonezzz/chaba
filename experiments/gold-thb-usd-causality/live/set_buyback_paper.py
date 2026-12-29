@@ -46,6 +46,7 @@ REPO = ROOT.parents[1]                           # chaba
 DEFAULT_EVENTS = REPO / "experiments" / "event-store" / "events" / "buyback.jsonl"
 DEFAULT_DATA_ROOT = Path("/home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data")
 DEFAULT_COST_PANEL = Path("/home/tony/CascadeProjects/chaba/data/cost-model-v2/cost_panel.pkl")
+DEFAULT_WATCH_EVENTS = Path.home() / "gold-eval" / "forecast" / "buyback_live" / "events.jsonl"
 OUT_DEFAULT = Path.home() / "set-eval" / "paper"
 
 OPEN_CUT = time(10, 0)
@@ -68,9 +69,47 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def load_and_dedup_events(base_path: Path, live_path: Path, gap_days: int = DEDUP_DAYS) -> list[dict[str, Any]]:
-    """Combine base + optional live buyback events and deduplicate per ticker within gap_days."""
-    combined = load_jsonl(base_path) + load_jsonl(live_path)
+def normalize_watch_event(rec: dict[str, Any]) -> dict[str, Any] | None:
+    """Normalize a buyback-watch JSONL row to the standard event-store shape.
+
+    Accepts only type=='buyback' with non-empty ticker and YYYY-MM-DD event_date.
+    Maps anchor=='next' to 17:00 ICT (after close -> next trading day in
+    determine_t0_and_e1) and anything else to 09:00 ICT (pre-open same day).
+    """
+    if str(rec.get("type") or "").strip().lower() != "buyback":
+        return None
+    ticker = str(rec.get("ticker") or "").strip().upper()
+    event_date = str(rec.get("event_date") or "").strip()[:10]
+    if not ticker or len(event_date) != 10:
+        return None
+    try:
+        datetime.strptime(event_date, "%Y-%m-%d")
+    except ValueError:
+        return None
+    anchor = str(rec.get("anchor") or "same").strip().lower()
+    filed_at = f"{event_date}T17:00:00+07:00" if anchor == "next" else f"{event_date}T09:00:00+07:00"
+    return {
+        "class": "buyback",
+        "entity": ticker,
+        "ann_date": event_date,
+        "source": "buyback-watch",
+        "title": str(rec.get("title") or ""),
+        "meta": {"filed_at": filed_at, "anchor": anchor},
+    }
+
+
+def load_and_dedup_events(
+    base_path: Path,
+    live_path: Path,
+    watch_path: Path | None = None,
+    gap_days: int = DEDUP_DAYS,
+) -> tuple[list[dict[str, Any]], int]:
+    """Combine base + optional live + optional buyback-watch events and dedup per ticker."""
+    watch_rows = [
+        ev for ev in (normalize_watch_event(r) for r in load_jsonl(watch_path))
+        if ev is not None
+    ] if watch_path is not None else []
+    combined = load_jsonl(base_path) + load_jsonl(live_path) + watch_rows
 
     def _key(ev: dict[str, Any]) -> tuple[str, str]:
         meta = ev.get("meta") or {}
@@ -91,7 +130,7 @@ def load_and_dedup_events(base_path: Path, live_path: Path, gap_days: int = DEDU
             continue
         kept.append(ev)
         last_by_tkr[tkr] = dt
-    return kept
+    return kept, len(watch_rows)
 
 
 def load_price_panel(csv_path: Path, is_bench: bool = False) -> pd.DataFrame | None:
@@ -373,6 +412,8 @@ def main() -> int:
     ap.add_argument("--events", type=Path, default=DEFAULT_EVENTS)
     ap.add_argument("--live-events", type=Path, default=None,
                     help="Optional live JSONL events file (defaults to <out-dir>/buyback_live_events.jsonl)")
+    ap.add_argument("--watch-events", type=Path, default=DEFAULT_WATCH_EVENTS,
+                    help="Optional buyback-watch JSONL stream (defaults to ~/gold-eval/forecast/buyback_live/events.jsonl)")
     ap.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
     ap.add_argument("--cost-panel", type=Path, default=DEFAULT_COST_PANEL)
     ap.add_argument("--from", dest="start", default="2026-12-28")
@@ -396,7 +437,9 @@ def main() -> int:
         raise SystemExit(f"SET benchmark CSV not found under {args.data_root}")
     cost_df = pickle.load(open(args.cost_panel, "rb")) if args.cost_panel.exists() else None
 
-    events = load_and_dedup_events(args.events, live_events_path)
+    events, n_watch_buybacks = load_and_dedup_events(
+        args.events, live_events_path, watch_path=args.watch_events
+    )
     needed_tickers = sorted({str(e.get("entity") or "").upper() for e in events if e.get("entity")})
     stock_dir = args.data_root / "set_pit_stocks_tr"
     stocks: dict[str, pd.DataFrame] = {}
@@ -451,6 +494,8 @@ def main() -> int:
         "liq_max_m_thb": args.liq_max,
         "start": args.start,
         "end": str(end_ts.date()),
+        "watch_events_path": str(args.watch_events),
+        "n_watch_buybacks": n_watch_buybacks,
         "n_events_total_dedup": len(events),
         "n_events_in_window": len(trades),
         "paper_only": True,

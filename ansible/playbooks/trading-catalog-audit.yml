@@ -32,6 +32,7 @@
     trading_catalog_publish: false
     trading_ledger_max_age_days: 7
     trading_weekly_ledger_max_age_days: 14
+    trading_monthly_ledger_max_age_days: 35
 
   tasks:
     - name: Assert required trading catalog scripts and SSOT files exist
@@ -91,6 +92,7 @@
 
         max_daily = int("{{ trading_ledger_max_age_days }}")
         max_weekly = int("{{ trading_weekly_ledger_max_age_days }}")
+        max_monthly = int("{{ trading_monthly_ledger_max_age_days }}")
         now = time.time()
         home = Path.home()
         repo = Path("{{ trading_catalog_repo }}")
@@ -105,8 +107,26 @@
         legacy_gold = [p for p in all_gold if os.path.basename(p) not in active_gold_names]
         missing_active = sorted(active_gold_names - {os.path.basename(p) for p in active_gold})
 
+        all_set = sorted(glob.glob(str(home / "set-eval/paper/summary_*.json")))
+        set_monthly = []
+        set_historical = []
+        set_active = []
+        for p in all_set:
+            bn = os.path.basename(p)
+            if bn.startswith("summary_sector_"):
+                set_monthly.append(p)
+            elif (
+                bn.startswith("summary_insample")
+                or bn.startswith("summary_test-")
+                or bn.endswith("_mom6.json")
+            ):
+                set_historical.append(p)
+            else:
+                set_active.append(p)
+
         groups = [
-            ("set-eval/paper", sorted(glob.glob(str(home / "set-eval/paper/summary_*.json"))), max_weekly),
+            ("set-eval/paper (daily)", set_active, max_weekly),
+            ("set-eval/paper (monthly)", set_monthly, max_monthly),
             ("gold-eval/paper", active_gold, max_daily),
             ("gold-eval/forecast", sorted(glob.glob(str(home / "gold-eval/forecast/*.jsonl"))), max_daily),
             ("vi-reports/ledgers", sorted(glob.glob(str(repo / "docs/reports/vi-*-ledger.json"))), max_weekly),
@@ -131,6 +151,11 @@
             for name, age in stale[:10]:
                 print(f"  STALE {label}/{name}: {age}d > {max_age}d")
 
+        if set_historical:
+            print(
+                f"set-eval/paper-historical-snapshots: count={len(set_historical)} "
+                "status=INFO (insample/test/retired mom6 snapshots, excluded from freshness alert)"
+            )
         if legacy_gold:
             print(
                 f"gold-eval/paper-legacy-snapshots: count={len(legacy_gold)} "

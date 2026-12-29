@@ -230,6 +230,8 @@ def _build_fixture_repo(root: Path) -> None:
         {
             "jobs": [
                 {"id": "set-sector-paper", "host": "tony_dell"},
+                {"id": "buyback-watch", "host": "tony_dell"},
+                {"id": "set-factor-paper", "host": "tony_dell"},
                 {"id": "set-mystery-paper", "host": "tony_dell"},
             ]
         },
@@ -275,6 +277,7 @@ class TestExplorationCatalogFixture(unittest.TestCase):
         self.assertEqual(by_id["set-buyback-announcement"]["scientific_step"], 5)
         self.assertIn("strategy-registry", by_id["set-buyback-announcement"]["sources"])
         self.assertIn("event-taxonomy", by_id["set-buyback-announcement"]["sources"])
+        self.assertIn("buyback-watch", by_id["set-buyback-announcement"]["jobs"])
         self.assertNotIn("buyback", by_id)
         self.assertEqual(by_id["screen-item"]["scientific_step"], 4)
         self.assertEqual(by_id["unscored-cand"]["scientific_step"], 3)
@@ -295,6 +298,8 @@ class TestExplorationCatalogFixture(unittest.TestCase):
         drift = data["drift"]
         self.assertIn("set-mystery-paper", drift["uncataloged_paper_jobs"])
         self.assertNotIn("set-sector-paper", drift["uncataloged_paper_jobs"])
+        self.assertNotIn("set-factor-paper", drift["uncataloged_paper_jobs"])
+        self.assertNotIn("buyback-watch", drift["uncataloged_paper_jobs"])
         self.assertEqual(drift["registry_missing_trl"], ["set-buyback-announcement", "unscored-cand"])
         self.assertEqual(drift["event_promote_not_in_trl"], ["ma_announcement"])
         self.assertEqual([x["id"] for x in drift["parked_past_due"]], ["old-parked"])

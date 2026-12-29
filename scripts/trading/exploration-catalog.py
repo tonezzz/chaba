@@ -93,11 +93,17 @@ JOB_LINKS: dict[str, str] = {
     "set-lowvol-paper": "set-lowvol-anomaly",
     "set-52whigh-paper": "set-52w-high-momentum",
     "set-buyback-paper": "set-buyback-announcement",
+    "buyback-watch": "set-buyback-announcement",
     "vi-paper-refresh": "vi-quality-value",
     "vi-us-paper-refresh": "vi-us",
     "set-paper-trade": "mai-dual-momentum",
     "set-ord100-paper": "mai-ord100-flat",
     "gold-paper-trade": "gold-paper-oos",
+}
+
+# Shared data-fetch jobs whose IDs match PAPER_JOB_RE but do not run a strategy ledger.
+DATA_FEED_JOBS: set[str] = {
+    "set-factor-paper",
 }
 
 # Additional job-id prefix/match hints when checking uncataloged paper jobs.
@@ -655,7 +661,7 @@ def build_catalog(
     paper_jobs: list[dict[str, Any]] = []
     for j in jobs:
         jid = str(j.get("id") or "").strip()
-        if not jid:
+        if not jid or jid in DATA_FEED_JOBS:
             continue
         if PAPER_JOB_RE.search(jid) or jid in JOB_LINKS:
             paper_jobs.append(j)
