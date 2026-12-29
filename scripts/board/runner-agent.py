@@ -6162,7 +6162,7 @@ def _claim_reject_load() -> dict:
 
 
 def _claim_reject_skip(card: dict) -> bool:
-    """True if this card recently returned 'not claimable' and neither its
+    """True if this card's last claim POST failed and neither its
     `updated` timestamp nor CLAIM_REJECT_TTL_S has changed."""
     cid = str(card.get("id") or "")
     if not cid:
@@ -6979,9 +6979,19 @@ def claim_pass(st: dict) -> bool:
             # and lost responses were previously invisible in the journal
             err_msg = str(resp["error"])
             print(f"{cid}: claim POST failed: {err_msg[:160]}")
+            # ANY claim-POST failure backs the card off for
+            # CLAIM_REJECT_TTL_S — not just 'not claimable'. A transient
+            # board-api error (timeout/flock convoy/500) used to retry
+            # every pass: acquire grant -> POST fail -> release = one
+            # devin-lane claims++/ended++ per card per pass with zero
+            # sessions launched (the 2026-12-23/24 39k-claims/day churn).
+            # The skip self-clears when the winner's write bumps
+            # card.updated, so lost races still retry promptly.
+            _claim_reject_record(card, err_msg)
             if "not claimable" in err_msg.lower():
-                _claim_reject_record(card, err_msg)
                 note_defer(card, "claim-rejected", err_msg[:160])
+            else:
+                note_defer(card, "claim-error", err_msg[:160])
             if lane_held:
                 devin_lane_release(cid)
             continue  # lost the race or rejected — next card
