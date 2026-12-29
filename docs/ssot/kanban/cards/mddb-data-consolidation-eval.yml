@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: doing
-updated: 2026-12-30 02:13
+updated: 2026-12-30 02:30
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -294,6 +294,13 @@ comms:
     int8 flip on devin-handoff+devin-tony. Source dive on deployed 2.19.14 found the flat→quantized auto-remap (planSearch
     QuantizedDefault) — quantization alone would route ALL vector search to un-rescored int8 with flat unreachable,
     so I am applying the cms-proven pattern instead:'
+- at: 2026-12-30 02:30
+  from: devin
+  text: 'DONE — approved bundle executed and measured. sq4 half already resolved by MEM-3645 (verdict: do not enable).
+    int8 flip on devin-handoff+devin-tony applied as quantization=int8+diskOnlyVectors+oversample=10 (source-verified:
+    flat auto-remaps to quantized once populated, so diskOnly rescore was required). RESULT: recall gate FAILED
+    at full corpus — top-10 Jaccard vs flat ~0.0-0.33 on both whales (int8 calibration too coarse inside near-dup
+    clusters; oversample hard-capped at 10). Rolled back full'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
