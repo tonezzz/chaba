@@ -63,7 +63,7 @@ def _llm_escalate_flash_lite(d, comms_tail):
     key = _load_secret(("LITELLM_KEY","LITELLM_API_KEY"), ("~/.config/secrets/mddb-gemini.env","~/.config/secrets/litellm.env"))
     if not key:
         return {"ok": False, "error": "no LITELLM_KEY", "fallback": "l0"}
-    url = os.environ.get("LITELLM_URL", "http://100.75.102.88:4010/v1").rstrip("/") + "/chat/completions"
+    url = os.environ.get("LITELLM_URL", "http://100.123.163.11:4000/v1").rstrip("/") + "/chat/completions"
     model = os.environ.get("TRIAGE_LLM_MODEL", "gemini-3.5-flash-lite")
     card_view = {"ref": d.get("ref"), "id": d.get("id"), "title": str(d.get("title",""))[:160],
                  "action": d.get("action") or {}, "comms_tail": comms_tail}
