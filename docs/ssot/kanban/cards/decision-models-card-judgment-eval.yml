@@ -1,7 +1,7 @@
 id: decision-models-card-judgment-eval
 title: 'Decision-plane eval: open-weight System-1 models (Laya / Joey-1 / Kev) on card-judgment'
 column: doing
-updated: 2026-12-29 21:38
+updated: 2026-12-29 21:50
 brief: Benchmark verified open-weight System-1 decision models (convaiinnovations/laya 421M, baselabs/joey-1 2B,
   Kev, Bespoke-Nimble-9B) in scripts/bench/card-judgment/score.py against live jevos/jev-student.
 priority: medium
@@ -289,6 +289,13 @@ comms:
     variants); baselabs/* MIT-on-APACHE-2.0 safetensors+custom engine (no GGUF/Ollama); Bespoke-Nimble-9B v1 Apache-2.0
     LoRA (v3 is CC-BY-NC — excluded); Kev-4B/9B Apache-2.0 (jaredpalmer, LoRA+head.pt; taigrr/kev-9b-gguf f16 exists).
     Building laya CPU env + exte'
+- at: 2026-12-29 21:50
+  from: devin
+  text: 'bench running: score.py gained systemone + laya entities (choice question over act/defer/correct/observe,
+    latency+ECE captured). jev-student DONE both corpora: choice head fully degenerate (returns answer@0.0 on all
+    188 cases, acc 0.0) — formally unusable for card-judgment. jevos idc03:8017 live again (restarted dead unit),
+    bench in progress ~25s/case under idc03 load. laya-en CPU running. kev-0.8b serving locally via uv (kev.serve
+    /v1/systemone). joey-1 local ruled out for now: engine is CUDA-o'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — bench scorer only; any persistent serving unit lands as a separate ansible card'
 action:
