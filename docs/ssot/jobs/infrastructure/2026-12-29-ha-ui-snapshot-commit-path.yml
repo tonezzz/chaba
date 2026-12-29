@@ -1,0 +1,111 @@
+title: 'Infra: ssot.ui.ha.yml volatile-field strip + commit-cadence (OPS-3253)'
+subtitle: Card ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b — Tony-approved option (c)
+icon: database
+
+card: ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
+ref: OPS-3253
+parent_runbook: docs/ssot/jobs/lab/2026-12-25-etoro-catalog-data-commit.yml
+date: 2026-12-29
+dispatch: 25691229-165311-found-during-etoro-catalog-ref
+
+decision:
+  summary: >
+    stacks/web/public/apps/ha/ssot.ui.ha.yml is git-tracked and rebuilt
+    every 15m by network-scan-tony (network-scan.py --push ->
+    build-ha-devices-ui.py) on the tony-dell exec checkout. It diffed
+    EVERY run (per-device last_seen = scan discovered_at) and had no
+    commit path since the manual 26b8848fb29 rescue — origin/master
+    served the 2026-12-07 snapshot while repo-sync-recover
+    preserve_paths kept the live diff alive. Card request answered
+    2026-12-25: option (c) strip volatile fields then commit-cadence.
+  verify_by_surface: >
+    Live check 2026-12-29 ~17:00 +07: GET
+    /apps/ha/ssot.ui.ha.yml on both tony-dell and idc02 edges returned
+    last_updated '2026-12-07' + last_seen null (the stale committed
+    snapshot — web-srv-sync rsyncs idc03's served checkout, which only
+    ever sees committed content). The exec checkout file had
+    last_updated '2026-12-29' + fresh scan timestamps. Exposure was
+    real: the /apps/ha page showed 22-day-old topology.
+  consumer_audit: >
+    ha-common.js is the ONLY consumer of the UI file (grep over
+    stacks/web/public + scripts/) and renders label/ip/mac/
+    interface_id/type/source/status only — it never reads last_seen,
+    first_seen, or config.last_updated. The volatile timestamps remain
+    in data/ssot/infrastructure/ssot.ha-devices.yml (gitignored runtime
+    SSOT) which build-dossier-devices.py pushes to the HA dossier —
+    that path is untouched.
+  changes: >
+    scripts/build-ha-devices-ui.py — UI_DROP_KEYS frozenset
+    {ha_instance, last_seen, first_seen} filtered from UI device rows;
+    config.last_updated dropped from the UI doc (still emitted in the
+    gitignored data/ SSOT). Rationale: last_seen changes every 15m
+    scan; first_seen on discovered-* rows is regenerated as `today`
+    each build (daily churn); last_updated is daily churn. Registry-row
+    first_seen is curated but unconsumed by the UI — uniform strip
+    keeps the rule simple. Discovered-* row membership/IP/status
+    changes still diff — those ARE real topology changes.
+    scripts/lab-data-commit.sh — optional LAB_COMMIT_PREFIX env
+    overrides the "lab data" commit-message prefix (default unchanged,
+    etoro/gold callers unaffected).
+    scripts/ha-ui-commit.sh (new) — thin wrapper pinning label
+    ha-devices-ui + pathspec stacks/web/public/apps/ha/ssot.ui.ha.yml,
+    LAB_COMMIT_PREFIX="ha ui" -> commits read "ha ui: ha-devices-ui
+    refresh <date>".
+    docs/ssot/infrastructure/ssot.jobs.yml — network-scan-tony exec
+    string -> list: [existing scan chain, ha-ui-commit.sh]; ExecStart[1]
+    runs only on ExecStart[0] success (oneshot semantics). Note
+    documents the commit step + install path.
+    systemd/generated/tony_dell/network-scan-tony.service — re-rendered
+    via render-jobs.py --host tony_dell --ids network-scan-tony;
+    jobs-render-drift --repo-only clean (7 ok).
+    .gitignore — removed the inert `stacks/web/public/apps/ha/
+    ssot.ui.ha.yml` ignore line (tracked files ignore .gitignore; the
+    line was vestigial from the untrack option and contradicted the
+    keep-tracked decision).
+    stacks/web/public/apps/ha/ssot.ui.ha.yml — regenerated in this
+    dispatch with the live 2026-12-29 scan so the merge ships fresh
+    topology immediately instead of waiting for the first post-install
+    scan commit.
+  verification: >
+    Generated UI file is byte-identical to the live exec-checkout file
+    minus the stripped volatile fields (yaml-level compare, all 3
+    instances equal). Builder re-run produces identical md5 —
+    idempotent, so unchanged topology = no diff = no commit.
+    Scratch-repo test of ha-ui-commit.sh: no-op exits 0 with
+    'no data changes'; dirty run commits ONLY the pathspec file
+    (unrelated dirty file left alone) with message 'ha ui:
+    ha-devices-ui refresh <date>'; push path is the proven
+    git-safe-push.sh (untestable in scratch — no origin — same as the
+    etoro twin's verified mechanism).
+  install: >
+    NOT installed by this dispatch (no deploy — dispatch guard). Same
+    path as the etoro/gold pipelines: chaba-repo-sync lands
+    script+manifest+rendered unit on tony-dell exec ~/CascadeProjects/
+    chaba, then ansible-converge-check -> jobs-units-converge.yml
+    installs the updated network-scan-tony.service. First evidence:
+    next 15m tick — expect either 'ha ui: ha-devices-ui refresh
+    <date>' on origin/master or a clean no-op (common case). The exec
+    checkout's currently-dirty file converges on the first post-merge
+    scan: generator output == committed content -> git status clean.
+    Failure mode is loud: ExecStart[1] rc!=0 recorded by
+    emit_run/job-emit.py.
+
+expected_steady_state:
+  commit_cadence: >
+    Commits only on real topology/status/label/IP changes or discovered-*
+    host membership changes — expected a few per day at most, vs ~96/day
+    for the unstripped file. No-op runs exit 0 silently.
+  dirty_window: >
+    ~seconds (same oneshot, ExecStart[1] immediately after rebuild)
+    vs indefinitely before. repo-sync-recover preserve_paths entry for
+    the file stays — still correct for the residual seconds-window and
+    for failed-commit cycles.
+
+followups:
+  - 'If discovered-* DHCP churn proves noisy in practice, a follow-up
+    could exclude ephemeral unknown-host rows from the tracked artifact
+    entirely (they carry no curated identity).'
+  - 'data/ssot/infrastructure/ssot.ha-devices.yml first_seen on
+    discovered-* rows has the same daily-reset semantics — harmless
+    (gitignored) but the dossier "first seen" for discovered devices is
+    approximate; fix only if the dossier view matters.'

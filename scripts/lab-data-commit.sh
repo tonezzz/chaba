@@ -14,6 +14,8 @@
 #
 # Usage: lab-data-commit.sh <commit-label> <git-pathspec> [pathspec...]
 #   e.g. lab-data-commit.sh etoro-catalog data/etoro
+#   LAB_COMMIT_PREFIX overrides the "lab data" message prefix for
+#   non-lab callers (e.g. ha-ui-commit.sh uses "ha ui").
 #
 # Scope rules (unchanged from the gold script):
 # - `git add -u -- <pathspecs>` stages TRACKED modifications only —
@@ -52,6 +54,6 @@ fi
 
 CHABA_ROLE_COMMIT_OK=1 git \
     -c user.name="lab-data" -c user.email="lab-data@chaba.local" \
-    commit -qm "lab data: $LABEL refresh $(date '+%F')" -- "${SPECS[@]}"
+    commit -qm "${LAB_COMMIT_PREFIX:-lab data}: $LABEL refresh $(date '+%F')" -- "${SPECS[@]}"
 
 exec bash scripts/git-safe-push.sh "$REPO"

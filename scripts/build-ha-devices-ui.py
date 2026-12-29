@@ -10,7 +10,15 @@ Sources:
 
 Outputs:
 - data/ssot/infrastructure/ssot.ha-devices.yml (runtime flat list with last_seen)
-- data/apps/ha/ssot.ui.ha.yml (UI-optimized grouped view)
+- stacks/web/public/apps/ha/ssot.ui.ha.yml (UI-optimized grouped view)
+
+The UI file is git-tracked and regenerated every 15m by network-scan-tony.
+Volatile observation timestamps (last_seen/first_seen per device,
+config.last_updated) are stripped from the UI artifact so the committed
+file only diffs on real topology/status changes — they remain in the
+gitignored runtime SSOT which feeds the HA dossier (card
+ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b, Tony-approved option (c)
+2026-12-25).
 """
 
 from __future__ import annotations
@@ -27,6 +35,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT_SSOT = REPO_ROOT / "data" / "ssot" / "infrastructure" / "ssot.ha-devices.yml"
 OUT_UI = REPO_ROOT / "stacks" / "web" / "public" / "apps" / "ha" / "ssot.ui.ha.yml"
 SCAN_FILE = REPO_ROOT / "data" / "network-scan" / "tony-ha-scan.json"
+
+# Keys omitted from the tracked UI artifact: scan-derived timestamps that
+# change every run (last_seen) or daily (first_seen on discovered-* rows,
+# which is regenerated as `today` each build). They stay in OUT_SSOT.
+UI_DROP_KEYS = frozenset({"ha_instance", "last_seen", "first_seen"})
 
 REGISTRY = {
     "tony-ha": {
@@ -465,13 +478,13 @@ def main() -> None:
         all_rows.extend(rows)
         ui_instances[ha_instance]["network"] = active_net
         ui_instances[ha_instance]["devices"] = [
-            {k: v for k, v in row.items() if k not in ("ha_instance",)} for row in rows
+            {k: v for k, v in row.items() if k not in UI_DROP_KEYS} for row in rows
         ]
 
     dev_rows = build_mn_ha_dev_rows()
     all_rows.extend(dev_rows)
     ui_instances["mn-ha-dev"]["devices"] = [
-        {k: v for k, v in row.items() if k not in ("ha_instance",)} for row in dev_rows
+        {k: v for k, v in row.items() if k not in UI_DROP_KEYS} for row in dev_rows
     ]
     OUT_SSOT.parent.mkdir(parents=True, exist_ok=True)
     OUT_UI.parent.mkdir(parents=True, exist_ok=True)
@@ -530,7 +543,6 @@ def main() -> None:
         "icon": "🏠",
         "config": {
             "version": 1,
-            "last_updated": today,
             "maintainer": "tony",
             "status": "active",
             "source": "data/ssot/infrastructure/ssot.ha-devices.yml",
