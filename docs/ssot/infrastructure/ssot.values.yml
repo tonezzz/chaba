@@ -39,9 +39,11 @@ hosts:
     note: "Portable Ubuntu PC in mn-home (192.168.1.0/24). Planned local IP 192.168.1.200; Tailscale subnet router for mn-home. Hosts mn-ha-dev since 2026-11-25 (moved off idc02)."
   idc01:
     name: idc01
+    status: retired   # permanently retired 2026-11-14 (OPS-0096) — dropped
+                      # from chaba memory host inventory via skip_status
     tailscale: idc01.taila0626a.ts.net
     tailscale_ip: "100.74.146.0"
-    note: "Siamdata VPS, Bangkok — returned 2026-10-06 (2vCPU/31G/96G). New role: warm-DR node — mddb follower #2 (mddb-follower.service :11123/:11124, data ~/.config/containers/mddb-follower/), standby caddy-edge (public IP answers, pinned synced cert), ada stack installed-stopped, secrets-backup target. Old leader data retired to data.leader-retired-20261006 — mddb.service stays masked. Public IP masked per data-isolation."
+    note: "Siamdata VPS, Bangkok — RETIRED 2026-11-14 (was warm-DR node: mddb-follower, standby caddy-edge, masked former-prod units). No services expected; node record kept for historical reference only — do not probe, audit, or deploy to it. Specs: docs/kb/hardware-idc01-specs.md; detail: ssot.idc01.yml."
   idc02:
     name: idc02
     note: "Siamdata-class public VPS — lab/offload node + public edge (caddy-edge, surf-thailand.com fronts). Public IP masked per data-isolation."

@@ -148,17 +148,43 @@ services:
     name: Postgres
     type: container
     container: chaba-postgres-16
-    host: idc03
+    host: tony_dell
     expected_state: running
     timeout: 5
     category: datastore
     profiles:
       - home
       - mobile
-    disabled: true
-    note:
-      Postgres now runs in a rootless Podman container on idc03 (migrated off tony-dell in OPS-0725). Health is best inferred from yomi-api and the pg tailscale
-      endpoint. If both Postgres and Yomi are down, use the failover plan in docs/ssot/infrastructure/ssot.yomi-failover.yml.
+    note: >-
+      App-facing primary per ssot.services.yml (tony-dell section) and DATABASE_URL consumers
+      (100.68.142.13:5432) — podman quadlet chaba-postgres-16.service on tony-dell, restored to live
+      (supersedes the OPS-0725 idc03 migration). Holds chaba/guacamole/trade DBs. Checked via podman ps
+      over ssh — remote container checks are supported; the earlier disable note was stale.
+      Re-enabled 2026-12-29 (card fleet-status-data-quality). If Postgres and Yomi are both down, use
+      the failover plan in docs/ssot/infrastructure/ssot.yomi-failover.yml.
+    verification:
+      - "Test container on tony-dell: ssh tony-dell podman ps | grep chaba-postgres-16"
+      - "Test port: nc -zv 127.0.0.1 5432"
+      - "Check logs: ssh tony-dell journalctl --user -u chaba-postgres-16.service --tail 20"
+    recovery_actions:
+      - "Restart container on tony-dell: ssh tony-dell systemctl --user restart chaba-postgres-16.service"
+      - "Check data volume: /home/tony/.config/containers/postgres/data on tony-dell"
+      - "If tony-dell cannot be recovered, run the failover script: /home/tony/.local/bin/yomi-failover-to-omen.sh"
+  - id: postgres-idc03
+    name: Postgres (idc03)
+    type: container
+    container: chaba-postgres-16
+    host: idc03
+    expected_state: running
+    timeout: 8
+    category: datastore
+    profiles:
+      - home
+      - mobile
+    note: >-
+      Secondary instance on idc03 (chaba-postgres.service quadlet, tailnet 100.102.134.91:5432) hosting
+      the mcp-health health_checks/alerts DB — checked separately so a dead health-DB cannot blind the
+      fleet monitor silently. Re-enabled 2026-12-29 (card fleet-status-data-quality).
     verification:
       - "Test container on idc03: ssh idc03 podman ps | grep chaba-postgres-16"
       - "Test port: nc -zv 100.102.134.91 5432"

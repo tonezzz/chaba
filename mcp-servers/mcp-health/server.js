@@ -783,6 +783,54 @@ function shellQuote(value) {
   return "'" + String(value).replace(/'/g, "'\"'\"'") + "'";
 }
 
+// Stored-status freshness bound (card fleet-status-data-quality item D,
+// 2026-12-29): read paths that surface the LATEST health_checks row must
+// not pose a >24h-old verdict as current — the snapshot sweep writes
+// every ~15min, so a day-old row means the writer is dead or the service
+// left the config. Stale rows report status "unknown" with the stored
+// verdict preserved in last_status. check_health itself always writes a
+// fresh row, so live probes are unaffected.
+const STATUS_STALE_MS = 24 * 60 * 60 * 1000;
+
+function freshnessOf(timestamp) {
+  // -> {stale, age_hours}; timestamp may be a Date (type parser above),
+  // an ISO string, or a naive 'YYYY-MM-DD HH:MM:SS' UTC wall-clock.
+  let ts = timestamp;
+  if (typeof ts === "string") {
+    ts = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(ts)
+      ? ts : ts.replace(" ", "T") + "Z");
+  } else if (!(ts instanceof Date)) {
+    ts = ts == null ? null : new Date(ts);
+  }
+  const ageMs = ts instanceof Date && Number.isFinite(ts.getTime())
+    ? Date.now() - ts.getTime()
+    : null;
+  return {
+    stale: ageMs === null || ageMs > STATUS_STALE_MS,
+    age_hours: ageMs === null
+      ? null
+      : Math.round((Math.max(ageMs, 0) / 3600000) * 10) / 10,
+  };
+}
+
+function effectiveStatus(lastCheck) {
+  // Latest-row verdict for read paths: fresh row -> stored status;
+  // stale/missing-timestamp row -> "unknown" (stored kept in
+  // last_status); no row at all -> plain "unknown".
+  if (!lastCheck) {
+    return { status: "unknown", last_status: null, stale: false,
+             age_hours: null };
+  }
+  const f = freshnessOf(lastCheck.timestamp);
+  const stored = lastCheck.status || "unknown";
+  return {
+    status: f.stale ? "unknown" : stored,
+    last_status: stored,
+    stale: f.stale,
+    age_hours: f.age_hours,
+  };
+}
+
 async function checkHTTPService(service) {
   const { execSync } = await import("child_process");
   const startTime = Date.now();
@@ -1662,18 +1710,22 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               }
 
               const stmt = db.prepare(`
-            SELECT * FROM health_checks 
-            WHERE service_name = ? 
-            ORDER BY timestamp DESC 
+            SELECT * FROM health_checks
+            WHERE service_name = ?
+            ORDER BY timestamp DESC
             LIMIT 1
           `);
               const lastCheck = await stmt.get(serviceName);
+              const eff = effectiveStatus(lastCheck);
 
               return {
                 service: serviceName,
                 category: service.category || "uncategorized",
                 type: service.type,
-                status: lastCheck?.status || "unknown",
+                status: eff.status,
+                last_status: eff.last_status,
+                stale: eff.stale,
+                age_hours: eff.age_hours,
                 last_checked: lastCheck?.timestamp || null,
                 response_time: lastCheck?.response_time || null,
                 error: lastCheck?.error || null,
@@ -1794,11 +1846,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         });
 
         // Calculate uptime percentage
-        const summaryWithUptime = summaryWithCategory.map((item) => ({
-          ...item,
-          uptime_percentage:
-            item.total_checks > 0 ? ((item.healthy_count / item.total_checks) * 100).toFixed(2) : 0,
-        }));
+        const summaryWithUptime = summaryWithCategory.map((item) => {
+          // last_check is MAX(timestamp) — annotate staleness so a
+          // month-old aggregate can't pass for a live verdict (item D).
+          const fresh = freshnessOf(item.last_check);
+          return {
+            ...item,
+            uptime_percentage:
+              item.total_checks > 0 ? ((item.healthy_count / item.total_checks) * 100).toFixed(2) : 0,
+            last_check_stale: fresh.stale,
+            last_check_age_hours: fresh.age_hours,
+          };
+        });
 
         // Group by category
         const groupedSummary = summaryWithUptime.reduce((acc, item) => {
@@ -1848,10 +1907,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             LIMIT 1
           `);
           const lastCheck = await stmt.get(serviceName);
+          const eff = effectiveStatus(lastCheck);
 
           statusResults.push({
             service: serviceName,
-            status: lastCheck?.status || "unknown",
+            status: eff.status,
+            stale: eff.stale,
             category: service.category || "uncategorized",
             type: service.type || "unknown",
             deployment_method:
@@ -2298,6 +2359,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           LIMIT 1
         `);
         const lastCheck = await stmt.get(service.name || service.id);
+        const eff = effectiveStatus(lastCheck);
 
         // Use the resolved URL from config (after profile substitution)
         // The service.url should already be resolved by loadHealthConfig
@@ -2311,7 +2373,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
         const troubleshootingInfo = getEnhancedErrorContext(
           args.service_name, // serviceName
-          lastCheck?.status || "unknown", // status
+          eff.status, // status — stale stored verdicts read as unknown
           lastCheck?.error || null, // error
           service.type || "unknown", // serviceType
           serviceUrl, // serviceUrl
@@ -2325,7 +2387,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               text: JSON.stringify(
                 {
                   service: args.service_name,
-                  current_status: lastCheck?.status || "unknown",
+                  current_status: eff.status,
+                  last_status: eff.last_status,
+                  stale: eff.stale,
+                  age_hours: eff.age_hours,
                   service_type: service.type || "unknown",
                   service_url: serviceUrl,
                   last_checked: lastCheck?.timestamp || null,

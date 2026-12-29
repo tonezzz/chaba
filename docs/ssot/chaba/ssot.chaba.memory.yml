@@ -102,8 +102,9 @@ sections:
     limits: {soft: 1500, hard: 2500}
     include:
       - file: docs/ssot/infrastructure/ssot.values.yml
-        key: hosts
+        key: hosts.*   # .* expands the map so skip_status filters per host
         format: "- {name} — {tailscale} ({tailscale_ip})"
+        skip_status: [retired]   # idc01 retired 2026-11-14 — no live-host line
       - {file: docs/ssot/ssot.mysystem.home.yml,           key: context.agent}
     guest_include:
       - {file: docs/ssot/ssot.mysystem.home.yml,           key: context.guest}

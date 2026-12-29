@@ -17,7 +17,6 @@ config:
   repo:
     tony_dell: '%h/CascadeProjects/chaba'
     tony_omen: '%h/CascadeProjects/chaba'
-    idc01: '%h/CascadeProjects/chaba-vault'
     idc02: '%h/CascadeProjects/chaba'
     idc03: '%h/CascadeProjects/chaba'
     con01: '%h/CascadeProjects/chaba'
@@ -30,7 +29,7 @@ conventions:
 
     '
   host: 'The job''s only address — move = change this field, re-render, re-install on the new host. Host keys match
-    ssot naming (tony_dell, idc01, idc02, tony_omen, mn01, macbook).
+    ssot naming (tony_dell, idc02, idc03, tony_omen, mn01, macbook); retired hosts (idc01) are not valid keys.
 
     '
   schedule: 'on_calendar: systemd OnCalendar string, or every: interval like 15m/1h/6h/1d. Dispatcher jobs MUST
@@ -378,7 +377,7 @@ jobs:
     (card report-graph-producer-metas-never-reach) — reports/* is gitignored so producer metas
     stay on producer hosts; con01's checkout saw only ~12 local metas and ~20 nodes resolved
     'missing'. The pull step rsyncs meta*.yml (-u newest-wins, recursive) from every producer
-    checkout (idc03 served+exec+kanban-sync, idc02, tony-dell x2, tony-omen, mn01, idc01) plus
+    checkout (idc03 served+exec+kanban-sync, idc02, tony-dell x2, tony-omen, mn01) plus
     tony-dell's ~/var/chaba/health/meta.yml before the render; all soft-fail so an unreachable
     host never blocks the report. kk-mac added 2026-11-24 (audit-hosts-macos-blindspot) —
     macOS branch of audit-hosts.py; offline_ok absorbs member-device sleep. PREREQ — con01
@@ -2076,24 +2075,6 @@ jobs:
     Pure-CMS producer: writes ada-cms-automation/flood-alert state doc via flood-news-update machinery only;
     MDDB_BASE_URL repointed :11023 -> :11027 2026-10-22 (cms-11023-parked-writers). Was rendered from this manifest
     under commit 120a10896 but the jobs entry was lost; restored 2026-10-22 to match the deployed unit.'
-- id: flood-hub-poll
-  name: Flood Hub gauge status poll -> MDDB (idc01, key IP-locked)
-  host: idc01
-  dispatch: systemd
-  emit_run: true
-  every: 1h
-  persistent: true
-  timeout: 10m
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba-vault/scripts/ada/flood-hub-poll.py
-  env:
-    MDDB_BASE_URL: http://100.102.134.91:11027/v1
-  note: 'card flood-hub-integration (OPS-0007). Declared 2026-11-24 ahead of waitlist approval — the FLOODS_API_KEY
-    lives in ~/.config/secrets/flood-forecasting.env on idc01 and the key is IP-restricted to idc01 egress, so this
-    poller is the ONLY Flood Hub API caller; every consumer (flood-hub:auto CMS block, flood-alert hub severities,
-    mn-ha-dev flood_hub_* sensors) reads the ada-cms-automation/flood-hub-status doc it publishes. Script exits 0
-    quietly while the key is absent. idc01 was offline ~33d at declaration — install with
-    render-jobs.py --host idc01 --install once the host is back AND the key file exists. exec checkout for idc01 is
-    chaba-vault per config.repo.'
 - id: chaba-kb-audit
   name: KB audit chain (weekly)
   host: con01
