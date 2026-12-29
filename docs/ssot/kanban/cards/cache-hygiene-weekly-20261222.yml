@@ -1,7 +1,7 @@
 id: cache-hygiene-weekly-20261222
 title: Weekly package/tool cache hygiene job (uv/npm/pnpm/podman)
 column: backlog
-updated: 2026-12-28 06:33
+updated: 2026-12-29 08:53
 spec: 'Caches regrow silently: tony-dell had ~10G across .cache/uv 2.3G, .npm 3.3G, pnpm store 2.2G, .cache/copilot
   1.8G, puppeteer 0.7G, restic 0.4G+ before manual cleanup 2026-12-22. Add a weekly systemd job (ssot.jobs.yml,
   likely tony-dell + other heavy dev hosts): uv cache clean, npm cache clean --force, pnpm store prune, podman image
@@ -73,5 +73,11 @@ comms:
   text: 'spec-refs-verify 2026-12-28: 1 refs, 1 ok, 0 stale, 0 missing
 
     card cache-hygiene-weekly-20261222 (backlog, OPS-3179) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-29 08:53
+  from: devin
+  text: 'Triage (2026-12-29): needs-spec/owner-decision — useful manual job idea (weekly uv/npm/pnpm/podman cache
+    hygiene) but no spec_verified, no host scope decision beyond suggestion, and includes .npm/_npx caveat. Next:
+    confirm target hosts/schedule and ansible/systemd implementation path, then stamp spec_verified and convert
+    to dispatchable job card.'
 ref: OPS-3179
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
