@@ -1,0 +1,49 @@
+id: jobs/bench/2026-12-29-decision-models-card-judgment
+title: Decision-plane eval — open-weight System-1 models on card-judgment corpus
+card: decision-models-card-judgment-eval
+ref: OPS-3521 / OPS-3522 (NestCode research corpus Track B)
+date: 2026-12-29
+host: tony-omen (runner), idc03 (jevos arm), packet in dispatch worktree
+session: devin dispatch 20261229-213345-decoupled-track-b-from-nestcod
+status: dispatch-complete (hosted arms pending spend approval; jevos-v4 partial)
+
+spec_coverage:
+  - item: "Pre-pull check: exact license & quantization on baselabs/*, Bespoke-Nimble-9B, Kev"
+    status: done
+    note: "HF API + LICENSE files verified 2026-12-29 (see manifest.license_precheck)"
+  - item: "Plug candidates as scorer entities into scripts/bench/card-judgment/score.py"
+    status: done
+    note: "new --entity systemone (any /v1/systemone backend) + --entity laya (in-process checkpoints); latency+ECE captured per case"
+  - item: "Run on corpus.jsonl / corpus-v4.jsonl (94 cases each in-tree; spec said 115 — corpus was rebuilt smaller)"
+    status: partial
+    note: "complete: jev-student, kev-0.8b, laya-en (both corpora), jevos corpus.jsonl; jevos corpus-v4 partial 40/94 — idc03 rebooted ~22:13 +07 mid-run, post-reboot saturation degraded it to ~5-25min/case (partial JSON synthesized from log)"
+  - item: "Compare accuracy, calibration, latency vs live jevos (idc03:8017) and jev-student"
+    status: done
+    note: "packet-decision-models-20261229/{manifest,results,report,verdict}.json+md + compare.py"
+  - item: "laya via ONNX/CPU"
+    status: done
+    note: "laya 0.7.1 pip, in-process torch CPU (english checkpoint; ONNX extra exists but torch path used)"
+  - item: "joey-1 / Kev / Bespoke-Nimble-9B local"
+    status: partial
+    note: "kev-0.8b RAN on GTX1650 CUDA (KEV_CUDA_GRAPHS=0 + expandable_segments; cuda-graphs OOM vs Ada bge-reranker 1.13GB): acc 0.660 both corpora, p50 ~0.65-1.0s, 0 parse-fails — beats jevos acc 0.638 on corpus.jsonl, worse ECE 0.188 vs 0.113 + corr_prec 0.60 vs 1.0. CPU path abandoned (~44s+/req). joey-1/elephant-1/mammoth-1 CUDA-only engine needs ~4.2GB vs ~2.5GB free VRAM — local infeasible, hosted spend-gated. Bespoke-Nimble-9B ~18GB bf16 / ~9GB int8-ov > ~3GB avail RAM."
+  - item: "Hosted Baseten/OpenRouter arms ONLY after explicit spend approval"
+    status: not-done
+    note: "board request raised 2026-12-29; no approval received in-session — gated as spec requires"
+
+pre_pull_check:
+  convaiinnovations/laya: "apache-2.0; safetensors; variants multilingual (322M mmBERT) + typed-decisions (421M) in same repo"
+  baselabs/joey-1: "MIT (Baseten) on Apache-2.0 Qwen3.5-2B base; HF safetensors + custom OneJev/qev engine (CUDA-only)"
+  baselabs/elephant-1: "same license; 9B"
+  baselabs/mammoth-1: "same license; 27B"
+  bespokelabs/Bespoke-Nimble-9B: "apache-2.0 LoRA adapter on Qwen3.5-9B-Base (adapter_model.safetensors + head schema); v3 is CC-BY-NC-4.0 — EXCLUDED"
+  jaredpalmer/kev-0.8b|4b|9b: "apache-2.0; LoRA + head.pt pointer head on Qwen3.5-{0.8,4,9}B-Base; kev.serve = /v1/systemone drop-in"
+  taigrr/kev-9b-gguf: "apache-2.0 f16 GGUF (~18GB) + head.json — exists but too large for host"
+
+infra_notes:
+  - "jevos.service on idc03 was dead (clean SIGTERM) since 2026-12-29 07:42 — restarted ~21:40 +07; then idc03 REBOOTED ~22:13 +07 (ssh host key changed). jevos auto-started but stayed saturated by post-reboot fleet catch-up (ollama embeddings ~170% CPU). Two unexplained clean stops in one day — check idc03 shutdown cause."
+  - "tony-omen was under severe memory pressure during the eval (load 50-146, swap ~40/41GB used, ~2-3GB RAM avail) — all local-arm latencies are contended-host numbers, not clean benchmarks."
+  - "Qwen3.5-hybrid backbones (kev, joey-1) fall back to reference PyTorch kernels without flash-linear-attention/causal-conv1d (CUDA-only libs) — CPU serving is pathologically slow (~44s for an 18-token ping on kev-0.8b); on CUDA the same checkpoint serves ~1.4 cases/s."
+  - "kev.serve on a shared 4GB GPU: cuda-graphs (serving default) OOMs when Ada's bge-rerank-server holds 1.13GB — needs KEV_CUDA_GRAPHS=0 + PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True; device probe needs KEV_DEVICE_PROBE_TIMEOUT>30 under load."
+  - "jev-student-distilmulti choice head is degenerate: returns choice='answer'@confidence 0.0 on 100% of cases — formally unusable for 4-way card-judgment choice (consistent with card-triage.py notes)."
+
+results: "see packet scripts/bench/card-judgment/packet-decision-models-20261229/ — headline: kev-0.8b CUDA acc 0.660 both corpora (beats jevos 0.638 on corpus.jsonl; ECE 0.188 vs 0.113, corr_prec 0.60 vs 1.0); laya-en acc 0.372/0.309 ECE 0.016/0.136; jev-student degenerate; jevos corpus-v4 partial shows act-collapse (0.325) — corpus formulation is a first-order variable"

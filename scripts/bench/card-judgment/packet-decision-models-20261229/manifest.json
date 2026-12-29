@@ -1,0 +1,79 @@
+{
+ "packet": "decision-models-card-judgment-eval",
+ "card": "decision-models-card-judgment-eval",
+ "dispatch": "20261229-213345-decoupled-track-b-from-nestcod",
+ "created": "2026-12-29T18:13:26.898305+00:00",
+ "host": "tony-omen",
+ "git_rev": "a5ae157c42cdf9525e17728cfc658a532565c399",
+ "corpora": {
+  "corpus": {
+   "path": "scripts/bench/card-judgment/corpus.jsonl",
+   "sha256": "3186564cc11cd4bd2296355258ff58e4c4027260f7ba2aea9cfcdea4d12dd050",
+   "n_cases": 94
+  },
+  "corpus-v4": {
+   "path": "scripts/bench/card-judgment/corpus-v4.jsonl",
+   "sha256": "12b9d57d662e69c6c08c3f1b93aff8d241c236e661ddd654a4fc83ef008b6087",
+   "n_cases": 94
+  }
+ },
+ "harness": "scripts/bench/card-judgment/score.py (--entity systemone|laya; choice question over act|defer|correct|observe; latency+ECE captured)",
+ "question": "SYSTEMONE_QUESTIONS.action \u2014 type=choice, criteria act/defer/correct/observe (see score.py)",
+ "arms": {
+  "jevos": {
+   "kind": "baseline",
+   "endpoint": "jevos-v5 OpenVINO int8, idc03:8017 /v1/systemone",
+   "runs": [
+    "corpus-v4",
+    "corpus"
+   ]
+  },
+  "jevstudent": {
+   "kind": "baseline",
+   "endpoint": "jev-student-distilmulti, tony-omen:8780 /v1/systemone",
+   "runs": [
+    "corpus-v4",
+    "corpus"
+   ]
+  },
+  "kev-08b": {
+   "kind": "candidate",
+   "endpoint": "jaredpalmer/kev-0.8b (Qwen3.5-0.8B-Base + LoRA + pointer head) kev.serve /v1/systemone, GTX1650 CUDA bf16 (CPU fallback pathologically slow \u2014 no fla/causal-conv1d kernels)",
+   "runs": [
+    "corpus-v4",
+    "corpus"
+   ]
+  },
+  "laya-en": {
+   "kind": "candidate",
+   "endpoint": "convaiinnovations/laya (english, ModernBERT-large 421M) in-process CPU torch",
+   "runs": [
+    "corpus-v4",
+    "corpus"
+   ]
+  }
+ },
+ "not_run": {
+  "laya-ml": "convaiinnovations/laya multilingual (mmBERT-base 322M) in-process CPU torch",
+  "laya-td": "convaiinnovations/laya-typed-decisions (421M) in-process CPU torch",
+  "kev-4b": "jaredpalmer/kev-4b \u2014 NOT RUN (needs ~8GB RAM, host had ~8GB avail shared)",
+  "kev-9b": "jaredpalmer/kev-9b \u2014 NOT RUN (~18GB bf16, exceeds host RAM)",
+  "joey-1": "baselabs/joey-1 \u2014 NOT RUN (engine CUDA-only; host GPU 4GB VRAM/~1.4GB free vs ~4.2GB needed; hosted Baseten arm spend-gated)",
+  "elephant-1": "baselabs/elephant-1 \u2014 NOT RUN (9B, same CUDA engine; hosted spend-gated)",
+  "mammoth-1": "baselabs/mammoth-1 \u2014 NOT RUN (27B; hosted spend-gated)",
+  "nimble-9b": "bespokelabs/Bespoke-Nimble-9B \u2014 NOT RUN (LoRA on Qwen3.5-9B ~18GB; int8-ov variant ~9GB > 8GB avail RAM)"
+ },
+ "license_precheck": {
+  "convaiinnovations/laya(+multilingual,typed-decisions)": "apache-2.0",
+  "baselabs/joey-1|elephant-1|mammoth-1": "MIT (Baseten) on Apache-2.0 (Qwen3.5) base",
+  "bespokelabs/Bespoke-Nimble-9B": "apache-2.0 (v1; v3 is CC-BY-NC \u2014 excluded)",
+  "jaredpalmer/kev-0.8b|4b|9b": "apache-2.0",
+  "taigrr/kev-9b-gguf": "apache-2.0 f16 (not used \u2014 18GB)"
+ },
+ "host_caveats": [
+  "tony-omen load ~10-16 during runs; laya/kev CPU latency reflects a contended host",
+  "jevos on idc03 under load ~20 (unit restarted 2026-12-29 ~21:40 +07 after dead since 07:42)",
+  "corpus.jsonl = full prose snapshots; corpus-v4 = distilled brief + raw gate fields"
+ ],
+ "paid_spend_usd": 0.0
+}
