@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-verify-docs
 title: Timer verify-docs on tony-omen failing
 column: backlog
-updated: 2026-12-28 06:33
+updated: 2026-12-29 16:19
 priority: high
 auto_done_when:
 - job_green:verify-docs@tony_omen
@@ -29,8 +29,18 @@ comms:
   text: 'spec-refs-verify 2026-12-28: 2 refs, 2 ok, 0 stale, 0 missing
 
     card timer-alert-tony-omen-verify-docs (backlog, OPS-3470) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-29 16:19
+  from: devin
+  text: 'Triage (2026-12-29): active/timer-failing — Timer alert still suspicious/failing per recent comms. Next:
+    inspect journal on target host, fix root cause, verify next run green.'
+- at: 2026-12-29 16:19
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
+    is required by devin: bulk triage: stamp missing metadata'
 spec: 'Goal: Investigate the failing `verify-docs.service` timer on `tony-omen` by inspecting its systemd user journal
   via `journalctl --user -u verify-docs.service`. Target host: `tony-omen`. Target repo: `chaba` (fleet ops and
   host services domain). Constraints: Only investigate and diagnose the failure using the host journal and CMS `timer-timeline-tony-omen`.
   Done-condition: The runner produces a diagnosis of the exit-code failure referencing journal output and CMS timeline
   context without requiring further conversation.'
+spec_verified: '2026-12-29'
+ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'

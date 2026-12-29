@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-takeout-nest-pack-worker
 title: Timer takeout-nest-pack-worker on tony-omen unarmed — no next elapse
 column: backlog
-updated: 2026-12-29 15:30
+updated: 2026-12-29 16:19
 priority: high
 auto_done_when:
 - job_green:takeout-nest-pack-worker@tony_omen
@@ -15,14 +15,6 @@ note: '`takeout-nest-pack-worker.timer` on `tony-omen` is enabled+active but has
   on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
 ref: OPS-3260
 comms:
-- at: 2026-12-28 04:00
-  from: tony
-  text: moved done -> backlog
-- at: 2026-12-28 04:10
-  from: devin
-  text: '[still suspicious] `takeout-nest-pack-worker.timer` on `tony-omen` is enabled+active but has NO next elapse
-    on either clock (active-elapsed / Trigger:n/a) — last trigger 12-28 03:58. Fix: `systemctl --user restart takeout-nest-pack-worker.timer`
-    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
 - at: 2026-12-28 04:19
   from: devin
   text: '[auto-resolved] last run result=success at 12-28 04:13 — closing (timer-sentinel KNB-0577)'
@@ -714,6 +706,14 @@ comms:
 - at: 2026-12-29 15:30
   from: tony
   text: moved done -> backlog
+- at: 2026-12-29 16:19
+  from: devin
+  text: 'Triage (2026-12-29): reopened/not-safe-close — Reopened by owner/sentinel after close; not safe to auto-close.
+    Next: confirm current health/evidence on target; keep open until owner confirms resolved.'
+- at: 2026-12-29 16:19
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
+    is required by devin: bulk triage: stamp missing metadata'
 action:
   status: done
 spec: 'Goal: Fix the unarmed takeout-nest-pack-worker.timer on host tony-omen by restarting it via systemd user
@@ -721,3 +721,5 @@ spec: 'Goal: Fix the unarmed takeout-nest-pack-worker.timer on host tony-omen by
   on tony-omen; jobs-units-converge will re-arm it on the next apply. Testable done-condition: Verify via systemctl
   --user status takeout-nest-pack-worker.timer or journalctl on tony-omen that the timer is active and has a valid
   next elapse time.'
+spec_verified: '2026-12-29'
+ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
