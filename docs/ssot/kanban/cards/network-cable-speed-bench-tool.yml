@@ -1,7 +1,7 @@
 id: network-cable-speed-bench-tool
 title: Fleet cable & bandwidth benchmark tool (net-cable-bench + Ansible playbook)
-column: backlog
-updated: 2026-12-30 03:43
+column: doing
+updated: 2026-12-30 04:03
 brief: Turn ad-hoc wired cable diagnostics into a reusable fleet benchmark tool catching PHY downshifts, CRC/align
   errors under load, wrong-subnet ports, and wired-vs-Wi-Fi route-metric traps, with before/after cable swap comparison
   and catalog registration.
@@ -211,17 +211,23 @@ comms:
 - at: 2026-12-30 03:43
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 13.16 > 0.8)'
+- at: 2026-12-30 04:03
+  from: tony-dell
+  text: claimed
+- at: 2026-12-30 04:03
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/network-speed-bench.yml
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798555065
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=1 evin-task-20261229-213651-phase-1-mvp-1-build-scripts-op.service: Failed with result ''exit-code''.
     | devin-task-20261229-213651-phase-1-mvp-1-build-scripts-op.service: Consumed 4.642s CPU time over 7.155s wall
     clock time, 207.5M memory peak.'
@@ -231,5 +237,6 @@ action:
   sweep:
     stale_running: 2026-12-29 21:39
     verify_deferred: 2026-12-29 21:39
+  runner: tony-dell
 claim:
-  since: 2026-12-29 21:35
+  since: 2026-12-30 04:03
