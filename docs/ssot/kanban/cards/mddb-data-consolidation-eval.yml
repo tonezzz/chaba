@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: doing
-updated: 2026-12-29 18:55
+updated: 2026-12-29 18:57
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -156,6 +156,11 @@ comms:
     can happen via sibling merges: always `git fetch` + che; Benchmark windows must share the same `--to` clip:
     bench data extends past panel; [ada-voice-land-memory-search-single-embed] test gate failed — merge held: tools;
     [lesson-polish-run] card stamped: ansible=na: lesson content '
+- at: 2026-12-29 18:57
+  from: devin
+  text: 'dispatch picked up: live recon done — :11023 ops plane runs only auto/flat/quantized algos (MDDB_VECTOR_ALGORITHMS
+    restricted); quantized index EMPTY (all collections float32). :11027 cms has 21 int8 + 4 float32 collections
+    = live quantization A/B possible. Running read-only /v1/eval baselines next.'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
