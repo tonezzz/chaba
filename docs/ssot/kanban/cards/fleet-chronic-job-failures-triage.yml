@@ -1,7 +1,7 @@
 id: fleet-chronic-job-failures-triage
 title: Chronic fleet job failures triage — 7d ledgers (2026-12-20)
 column: doing
-updated: 2026-12-30 01:39
+updated: 2026-12-30 01:46
 brief: 'Failed user units are everywhere (idc03 25, tony-dell 13, idc02 12, tony-omen 10, con01 6) and the 7-day
   job-run ledgers show most are not one-offs. 100% failing: ci-master-transition-watch (531/531), chaba-pytest-suite
   (13/13), aihub-credit-usage-sweep (28/28). High-rate: wp-cam-snapshot 69%, timer-timeline-update 68%, house-timeline
@@ -242,6 +242,10 @@ comms:
     + refreshed known_hosts on dell/idc02/con01/macbook. Code fixes committed: or-credits-poll.py (ENOENT 13/13
     -> committed script), db-freshness-watchdog KeyError ts_col, vector-reindex TypeError. ssot.jobs.yml: 8 cap
     raises + session-audit BOARD_API + watchdog expected_alert_exit; rend'
+- at: 2026-12-30 01:46
+  from: chaba
+  text: 'merge-sweep: devin-task-25691230-005652-goal-each-failed-job-gets-one- no longer active on tony-dell but
+    card still says running — sweeping its branch'
 spec_verified: '2026-12-20'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
@@ -261,6 +265,8 @@ action:
     clock time, 281.4M memory peak.'
   runner: tony-dell
   task_id: 25691230-005652-goal-each-failed-job-gets-one-
+  sweep:
+    stale_running: 2026-12-30 01:46
 claim:
   since: 2026-12-30 00:56
   session: 25691230-005652-goal-each-failed-job-gets-one-
