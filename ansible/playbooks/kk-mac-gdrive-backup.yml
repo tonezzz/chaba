@@ -20,14 +20,17 @@
 # Usage (from ansible/ on tony-dell):
 #   ansible-playbook -i inventory/hosts.yml playbooks/kk-mac-gdrive-backup.yml \
 #     --check --diff --limit tony-macbook,kk-mac,tony-dell \
-#     -e kk_external_retire_apply=true -e kk_mac_backup_apply=true
+#     -e kk_external_retire_apply=true -e kk_mac_backup_apply=true \
+#     -e card_id=<card-or-OPS-id>
 #   ansible-playbook -i inventory/hosts.yml playbooks/kk-mac-gdrive-backup.yml \
 #     --limit tony-macbook,kk-mac,tony-dell \
-#     -e kk_external_retire_apply=true -e kk_mac_backup_apply=true
+#     -e kk_external_retire_apply=true -e kk_mac_backup_apply=true \
+#     -e card_id=<card-or-OPS-id>
 #
 # One-time sudoers cleanup on tony-macbook (interactive sudo prompt):
 #   ansible-playbook -i inventory/hosts.yml playbooks/kk-mac-gdrive-backup.yml \
-#     --limit tony-macbook -e kk_external_retire_sudoers=true -K
+#     --limit tony-macbook -e kk_external_retire_sudoers=true \
+#     -e card_id=<card-or-OPS-id> -K
 
 - name: Retire legacy kk-external-backup on tony-macbook
   hosts: tony-macbook
@@ -42,16 +45,17 @@
     kk_legacy_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-external-backup.sh"
     kk_legacy_sudoers: /etc/sudoers.d/ansible-kk-mount
     kk_legacy_mountpoint: /mnt/kk-exfat-ro
-    kk_backup_card_id: ""
+    card_id: ""
 
   pre_tasks:
     - name: Gate — require card id for gated apply
       ansible.builtin.assert:
         that:
-          - (kk_backup_card_id | length > 0) or (not (kk_external_retire_apply | bool))
+          - (card_id | length > 0) or (not ((kk_external_retire_apply | bool) or (kk_external_retire_sudoers | bool)))
         fail_msg: >-
-          kk_external_retire_apply=true requires -e kk_backup_card_id=<card-or-OPS-id>
-          (retiring legacy units is a mutation; OPS-1424 gated-apply traceability).
+          kk_external_retire_apply=true or kk_external_retire_sudoers=true requires
+          -e card_id=<card-or-OPS-id> (retiring legacy units / sudoers cleanup is a
+          mutation; OPS-1424 gated-apply traceability).
 
   tasks:
     - name: Refuse unscoped runs (tony-macbook)
@@ -183,15 +187,15 @@
     kk_mac_script_src: "{{ playbook_dir }}/../../scripts/ops/kk-mac-gdrive-backup.sh"
     kk_mac_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-mac-gdrive-backup.sh"
     kk_mac_rclone: /opt/homebrew/bin/rclone
-    kk_backup_card_id: ""
+    card_id: ""
 
   pre_tasks:
     - name: Gate — require card id for gated apply
       ansible.builtin.assert:
         that:
-          - (kk_backup_card_id | length > 0) or (not (kk_mac_backup_apply | bool))
+          - (card_id | length > 0) or (not (kk_mac_backup_apply | bool))
         fail_msg: >-
-          kk_mac_backup_apply=true requires -e kk_backup_card_id=<card-or-OPS-id>
+          kk_mac_backup_apply=true requires -e card_id=<card-or-OPS-id>
           (installing backup worker is a mutation; OPS-1424 gated-apply traceability).
 
   tasks:
@@ -279,16 +283,16 @@
     kk_mac_trigger_src: "{{ playbook_dir }}/../../scripts/ops/kk-mac-gdrive-backup-trigger.sh"
     kk_mac_trigger_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-mac-gdrive-backup-trigger.sh"
     kk_mac_systemd_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
-    kk_backup_card_id: ""
+    card_id: ""
     kk_mac_unit_src_dir: "{{ playbook_dir }}/../files/tony-dell/user-units"
 
   pre_tasks:
     - name: Gate — require card id for gated apply
       ansible.builtin.assert:
         that:
-          - (kk_backup_card_id | length > 0) or (not (kk_mac_backup_apply | bool))
+          - (card_id | length > 0) or (not (kk_mac_backup_apply | bool))
         fail_msg: >-
-          kk_mac_backup_apply=true requires -e kk_backup_card_id=<card-or-OPS-id>
+          kk_mac_backup_apply=true requires -e card_id=<card-or-OPS-id>
           (installing timer/trigger is a mutation; OPS-1424 gated-apply traceability).
 
   tasks:
