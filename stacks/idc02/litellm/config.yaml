@@ -58,50 +58,17 @@ model_list:
   # Duplicate model_name entries are LiteLLM deployments of one model —
   # the router load-balances and per-deployment allowed_fails/cooldown
   # parks a 429'd key while siblings serve.
-  # flash-free group restored to all 10 keys (2026-12-29 ~13:15Z,
-  # OPS-3530 phase 5): _01.._04/_09/_10 had been pulled while their
-  # projects exhausted daily free quota; post-~07:00Z-reset probes on
-  # gemini-3.5-flash returned HTTP 200 for every restored key, so the
-  # legs are back. NOTE: GEMINI_FREE_KEYS_06 now returns 401 "API key
-  # not valid" on every model (was the michael-paid project free-tier
-  # key) — the leg stays wired; litellm cooldown parks it, but Tony
-  # should re-mint/rotate _06 in AI Studio.
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_01
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_02
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_03
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_04
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
+  # flash-free group narrowed to _05+_06+_07+_08 (2026-12-29 ~20:09Z,
+  # OPS-3530 phase 5, reconciled into repo same day): the all-10 restore
+  # (84fa8be) was re-narrowed live after post-restore probes showed
+  # gemini-3.5-flash still returning upstream 503 "high demand" on
+  # _01.._04/_09/_10 — litellm's per-deployment cooldown did not park
+  # them reliably and most requests still failed, killing multi-call
+  # agent runs. Restore sibling legs only after a fresh probe shows
+  # gemini-3.5-flash healthy again. NOTE: GEMINI_FREE_KEYS_06 returns
+  # 401 "API key not valid" on every model (was the michael-paid
+  # project free-tier key) — the leg stays wired; litellm cooldown
+  # parks it, but Tony should re-mint/rotate _06 in AI Studio.
   - model_name: gemini-3.5-flash-free
     litellm_params:
       model: gemini/gemini-3.5-flash
@@ -133,24 +100,6 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.5-flash
       api_key: os.environ/GEMINI_FREE_KEYS_08
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_09
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.5-flash-free
-    litellm_params:
-      model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_FREE_KEYS_10
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
