@@ -273,17 +273,21 @@ providers:
     ssot.secrets.yml openrouter-litellm-bench rotate steps (provisioning
     API + litellm.env rewrite + litellm restart on idc02).
   ollama: >-
-    ollama/nomic-embed-text @ http://100.102.134.91:11434 DIRECT (embed
-    LB leg 1 of 2; sibling = gated tony-dell leg). Briefly wired through
-    llm-admission-shim :11450 on 2026-12-07 then reverted same day
-    (card llm-admission-shim-prod-wiring): idc03 is chronically
+    ollama/nomic-embed-text @ http://100.102.134.91:11436 (embed-pool-shim
+    raced pool; sibling = gated tony-dell leg :11451). Repointed off direct
+    idc03 :11434 on 2026-12-29 (SYS-3598): idc03 ollama is now
+    loopback-only — the tailnet bind was the entry point for unplanned
+    generative eval traffic that saturated the 4-core host. History: briefly
+    wired through llm-admission-shim :11450 on 2026-12-07 then reverted
+    same day (card llm-admission-shim-prod-wiring): idc03 is chronically
     load1/core >1.5 so the gate denies ~always, and LiteLLM surfaces a
     denied same-name deployment's 503 to embedding callers instead of
     failing over in-request — embed-lane.py pins this model and fails
     hard, so the gated leg caused intermittent client 503s. The :11450
-    listener stays live for future consumers (see ssot.llm-admission.yml
-    consumer map). Env via ansible/playbooks/ollama-tune.yml (quadlet):
-    NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=3. (Chat models
+    listener was disabled with the loopback move (see
+    ssot.llm-admission.yml consumer map). Env via
+    ansible/playbooks/ollama-tune.yml (quadlet): NUM_PARALLEL=2,
+    KEEP_ALIVE=30m, MAX_LOADED_MODELS=3. (Chat models
     llama3.2/moondream moved to omen 2026-12-04 — see ollama-omen.)
   ollama-kkmac: >-
     ollama_chat/* @ http://100.102.134.91:11447 reached from idc02 —

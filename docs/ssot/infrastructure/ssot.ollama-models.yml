@@ -68,7 +68,7 @@ litellm_endpoints:
   http://100.75.102.88:11434: tony-omen        # direct tailnet
   http://127.0.0.1:11447: kk-mac              # kkmac-admission-shim.service (fail-fast gate)
   http://127.0.0.1:11446: tony-dell           # tonydell-ollama-tunnel.service (ssh -L)
-  http://100.102.134.91:11434: idc03         # idc03 local ollama (embed LB leg)
+  http://100.102.134.91:11434: idc03         # RETIRED 2026-12-29 (SYS-3598) — ollama now loopback-only; embed entry = :11436 shim
   http://127.0.0.1:11434: colab               # ephemeral Colab worker — not drift-tracked
 
 hosts:
@@ -163,15 +163,21 @@ hosts:
 
   idc03:
     tailnet_ip: 100.102.134.91
-    endpoint: http://100.102.134.91:11434  # binds tailnet IP only (not loopback)
+    endpoint: http://127.0.0.1:11434  # loopback-only since 2026-12-29 (SYS-3598); tailnet embed entry = embed-pool-shim :11436
     extras_policy: strict
     gpu: "cpu-only VPS — embedding fallback lane for mddb"
+    models_drift_note: >-
+      2026-12-29 (SYS-3598): declared embed/spare models below are STALE —
+      /api/tags shows only qwen3:8b actually pulled (an eval landing zone
+      with no declared consumer; embed traffic never used this daemon —
+      embed-pool-shim races omen/idc02/mn01 instead). Re-pull declared
+      models only if a consumer returns.
     models:
       - name: bge-m3:latest
         role: embed
       - name: nomic-embed-text:latest
         role: embed
-        used_by: [ollama-nomic-embed]      # first LB leg (idc03-local :11434)
+        used_by: []      # litellm embed leg repointed to shim :11436 (SYS-3598)
       - name: llama3.2:3b
         role: spare
       - name: moondream:latest

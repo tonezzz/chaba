@@ -108,7 +108,8 @@
 #
 #   Rollback per leg: set that deployment's api_base back to the direct
 #   upstream (http://100.68.142.13:11446 dell / http://100.75.102.88:11434
-#   omen / http://100.102.134.91:11434 idc03) in BOTH the live idc02
+#   omen; idc03 leg disabled SYS-3598 — ollama is loopback-only now) in
+#   BOTH the live idc02
 #   config and stacks/idc02/litellm/config.yaml, then restart
 #   litellm.service (~2-3min boot). Emergency blanket rollback: disable
 #   llm-admission-shim.service on idc03 — legs then 503 upstream_
@@ -151,19 +152,20 @@ shim:
 hosts:
   idc03-ollama:
     listen: "100.102.134.91:11450"
-    upstream: "http://100.102.134.91:11434"   # tailnet bind — 127.0.0.1:11434 refused
+    upstream: "http://127.0.0.1:11434"    # loopback-only since SYS-3598
     probe: local
     cpu_cores: 4               # informational; local probe reads os.cpu_count()
     max_load_per_core: 1.5
     max_resident_models: 3     # MAX_LOADED_MODELS=3 per ollama-tune
     min_mem_avail_mb: 1500     # 15GiB box is chronically pressured — tighter floor
-    enabled: true
+    enabled: false
     note: >-
-      Local leg behind litellm ollama/* (nomic-embed LB leg) + ollama_chat/*
-      llama3.2 tail legs. idc03 routinely runs load1/core >4 (dispatch +
-      edge + mddb on 4 vCPU) — expect this gate to DENY most of the time;
-      that IS the shed-load intent. Repoint only after the follow-up
-      rollout card reviews which chains can tolerate always-fallback.
+      DISABLED 2026-12-29 (SYS-3598): idc03 ollama moved to loopback-only —
+      idc03 is embed-fallback infrastructure, not a generative host, and
+      the tailnet :11434 bind was the entry point for unplanned eval
+      traffic that saturated the 4-core VPS (zombie generations outlived
+      client timeouts). Re-enable only if a declared generative consumer
+      returns; embed traffic uses embed-pool-shim :11436 instead.
 
   tony-dell-ollama:
     listen: "100.102.134.91:11451"
