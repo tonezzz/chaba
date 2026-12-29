@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: review
-updated: 2026-12-29 20:24
+updated: 2026-12-29 20:42
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -212,6 +212,13 @@ comms:
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-data-consolidation-eval-spec-gap
     (2 item(s): (1) QUANT-TIER per-collection vectorAlgorithm eval, gated by recall benchmark; Benchmark layers
     A/B/C + evidence bar (same golden set, >=3 seeds, report deltas))'
+- at: 2026-12-29 20:42
+  from: tony
+  text: 'answered ops-plane-quantization-flip-needs-an-mdd-67bb56: Bundle: one restart sets quantization=int8 on
+    devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS for sq4 eval (MEM-3645) — most efficient'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
@@ -238,7 +245,7 @@ requests:
   ask: Ops-plane quantization flip needs an mddb restart (quantized index only populates at startup for existing
     docs). Scratch A/B showed int8 AND int4 recall-neutral (r@10=1.0=flat, Jaccard 1.0) on a 607-doc devin-handoff
     replica. How to sequence the real change?
-  status: open
+  status: answered
   at: 2026-12-29 20:09
   from: devin
   options:
@@ -249,4 +256,7 @@ requests:
   - Other
   suggested: 'Bundle: one restart sets quantization=int8 on devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS
     for sq4 eval (MEM-3645) — most efficient'
+  answer: 'Bundle: one restart sets quantization=int8 on devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS
+    for sq4 eval (MEM-3645) — most efficient'
 review_kind: verify
+awaiting_action: true
