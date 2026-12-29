@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
 column: doing
-updated: 2026-12-30 03:08
+updated: 2026-12-30 03:11
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -199,7 +199,26 @@ comms:
     chunks, ETA hours — SSOTDocument now 47,317 objects). Weaviate still has NO cms class (classes: SSOTDocument,
     TradingVerdict, GeminiTest, YomiMessage). mddb :11027 healthy; ada-cms-pages exportable via /v1/search pagination.
     Decision analysis in progress -> decision doc + follow-up'
+- at: 2026-12-30 03:11
+  from: devin
+  text: 'raised request dual-store-decision-for-weaviate-ada-cms-5f6034: Dual-store decision for weaviate ada-cms-pages
+    (~2.3k mddb-only CMS docs). Verified: KNB-3664 code merged, first index r'
 ref: MEM-3665
 claim:
   since: 2026-12-30 03:04
   session: 25691230-030502-follow-up-from-retrieval-bench
+requests:
+- id: dual-store-decision-for-weaviate-ada-cms-5f6034
+  ask: 'Dual-store decision for weaviate ada-cms-pages (~2.3k mddb-only CMS docs). Verified: KNB-3664 code merged,
+    first index run still in flight (SSOTDocument 47.9k objects and climbing). Recommendation: confirm bench-first
+    ordering — I filed MEM-3691 (weaviate-cms-pages-bench-arm-mddb-export, queued, gated on indexer completion)
+    which exports the mddb banks into a weaviate CMSPage class and re-runs the bench; weaviate-hybrid vs mddb-semantic
+    numbers then decide build-sync-job (a) vs stay-mddb (b). Decision doc: docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml'
+  status: open
+  at: 2026-12-30 03:11
+  from: devin
+  options:
+  - (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
+  - (a) skip bench — build the CMSPage mddb->weaviate sync job now
+  - (b) close as stay-mddb — no weaviate cms coverage, drop MEM-3691
+  suggested: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
