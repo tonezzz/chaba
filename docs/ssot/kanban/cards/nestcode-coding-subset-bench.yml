@@ -1,7 +1,7 @@
 id: nestcode-coding-subset-bench
 title: 'NestCode: coding-shaped corpus subset + first bench sweep'
 column: backlog
-updated: 2026-12-29 21:24
+updated: 2026-12-29 21:45
 brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
 priority: medium
 tags:
@@ -150,6 +150,13 @@ comms:
     the arms are indistinguishable. Self-grading inflates ~3.4x. Held-out suite cached per task_key (evals/nestcode/heldout/)
     so future arms score against the same tests for free. Remaining lever for real score gains: corpus records that
     are behavior-testable (many ops-task records aren''t'
+- at: 2026-12-29 21:45
+  from: devin
+  text: 'OVERNIGHT SWEEPS IN FLIGHT (tony-dell worktree chaba-wt-ansible-gate): haiku-fix3 (~30min, pid in /tmp/nestcode-haiku-fix3.log)
+    and nemotron-ultra-fix3 (slow free tier, /tmp/nestcode-nu-fix3.log) writing results-python-litellm-{haiku,nemotron-ultra}-fix3.jsonl.
+    TOMORROW: score both with ''python3 evals/nestcode/heldout_tests.py <file> --corpus corpus/subset-coding-20261228.jsonl''
+    (heldout/ suites already cached — no synthesis cost), then diff_f1 via score_diff.py. Results files are gitignored
+    but'
 spec_verified: '2026-12-28'
 ansible: 'na: eval reads corpus + calls existing ollama endpoints; qwen3-coder pull is optional follow-up with disk
   check'
