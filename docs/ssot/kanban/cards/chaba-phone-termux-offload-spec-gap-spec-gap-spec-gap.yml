@@ -1,7 +1,7 @@
 id: chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap
 title: 'chaba-phone-termux-offload-spec-gap-spec-gap: spec-gap remainder (1 item(s))'
-column: doing
-updated: 2026-12-29 17:09
+column: review
+updated: 2026-12-29 17:12
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-070712-remainder-of-chaba-phone-termu covered only part of
   chaba-phone-termux-offload-spec-gap-spec-gap''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -104,7 +104,7 @@ action:
   - docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap.yml
   - docs/ssot/kanban/cards/chaba-phone-termux-offload.yml
   - host:con01
-  status: running
+  status: done
   queued_at: 1798529264
   task_class: verify_only
   executor: claude
@@ -116,11 +116,11 @@ action:
   sweep:
     stale_running: 2026-12-29 11:22
     verify_deferred: 2026-12-29 11:22
-  result: 'exit=1 evin-task-20261229-142632-remainder-of-chaba-phone-termu.service: Failed with result ''exit-code''.
-    | devin-task-20261229-142632-remainder-of-chaba-phone-termu.service: Consumed 3.645s CPU time over 4.155s wall
-    clock time, 191.9M memory peak.'
+  result: 'exit=0 25691229-165006-remainder-of-chaba-phone-termu/transcript.json | devin-task-25691229-165006-remainder-of-chaba-phone-termu.service:
+    Consumed 5min 3.138s CPU time over 19min 45.914s wall clock time, 1.2G memory peak, 538.3M memory swap peak.'
   runner: tony-dell
   task_id: 25691229-165006-remainder-of-chaba-phone-termu
+  verified: true
 comms:
 - at: 2026-12-29 07:38
   from: chaba
@@ -443,12 +443,36 @@ comms:
     (git am of the 070712 patch, clean). omen: fetched via dell remote, worktree ~/chaba-phone-board-wt2, assembleDebug
     BUILD SUCCESSFUL 3m24s -> vc119/0.9.119+bdd7c5db APK sha256 edaf5894...1563 (55.4MB). Kotlin-compile risk retired.
     Install BLOCKED: phone off'
+- at: 2026-12-29 17:12
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691229-165006-remainder-of-chaba-phone-termu/transcript.json | devin-task-25691229-165006-remainder-of-chaba-ph'
+- at: 2026-12-29 17:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 17:12
+  from: chaba
+  text: pushed dispatch/25691229-165006-remainder-of-chaba-phone-termu to origin
+- at: 2026-12-29 17:12
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 17:12
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 99.9s)
+- at: 2026-12-29 17:12
+  from: chaba
+  text: auto-merged e9a49162 (dispatch/25691229-165006-remainder-of-chaba-phone-termu) → origin/master
+- at: 2026-12-29 17:12
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-165006-remainder-of-chaba-phone-termu,
+    branch dispatch/25691229-165006-remainder-of-chaba-phone-termu'
 ref: OPS-3597
 ansible: 'na: phone app/Termux code migration; no repeatable host configuration'
 spec_verified: '2026-12-29'
 claim:
   since: 2026-12-29 16:49
-  session: 25691229-165006-remainder-of-chaba-phone-termu
 requests:
 - id: ops-3127-item4-board-module-is-now-lande-ee38b9
   ask: 'OPS-3127 item4 board module is now LANDED-as-branch + COMPILED: chaba-phone branch dispatch/20261229-165006-board-webview
@@ -466,3 +490,4 @@ requests:
   - Leave unmerged for now — kanban stays Termux-dependent
   suggested: Merge branch to chaba-phone main, then publish-apk.sh on omen — phone self-updates via UpdateAgent
     when it wakes (no adb needed)
+review_kind: verify
