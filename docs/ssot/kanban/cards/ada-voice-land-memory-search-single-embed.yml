@@ -1,7 +1,7 @@
 id: ada-voice-land-memory-search-single-embed
 title: 'ada-voice: land Drop 34 memory_search bank=all single-embed fan-out + prod deploy gate'
-column: review
-updated: 2026-12-29 08:17
+column: backlog
+updated: 2026-12-29 08:18
 priority: low
 tags:
 - ada-voice
@@ -55,16 +55,14 @@ action:
   - tests/test_memory_banks.py
   - tests/test_memory_fts_first.py
   - tests/test_memory_search_single_embed.py
-  status: done
-  queued_at: 1798481540
-  runner: tony-omen
+  status: queued
+  queued_at: 1798507096
   attempts: 1
   sweep:
     merge_err: 2026-12-29 01:40
   result: 'exit=0 al/share/devin-dispatch/tasks/20261229-013716-land-deploy-dispatch-carries-d/transcript.json |
     devin-task-20261229-013716-land-deploy-dispatch-carries-d.service: Consumed 46.758s CPU time over 1min 21.889s
     wall clock time, 1.1G memory peak.'
-  verified: false
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy gate for Drop 34 single-embed fan-out (MEM-3128 remainder of embed-path-boot-persistence
@@ -248,6 +246,14 @@ comms:
 - at: 2026-12-29 08:17
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-29 08:18
+  from: tony
+  text: queued for processing
+- at: 2026-12-29 08:18
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-guest-lane-phone-reachability (host:idc03); ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap
+    (host:idc03); conformance-sweep-20261228 (host:idc03); gold-thb-usd-lab-fresh-data-csvs-live-on-f89-spec-gap-e1044b
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
 spec_verified: '2026-12-29'
 ansible: 'na: git patch application + pytest gates only; deploy execution owned by deploy-preflight after Tony approves
   (OPS-1116), no host/service config by the dispatch'
@@ -277,4 +283,3 @@ requests:
   - abort — do not deploy
   suggested: hold — keep merged, do not deploy
   answer: approve — run the deploy now
-awaiting_action: true
