@@ -1,7 +1,7 @@
 id: mddb-reversible-near-dup-merge-job-for-j-f3f614
 title: mddb reversible near-dup merge job for job/* banks — devin-handoff/devin-tony
-column: backlog
-updated: 2026-12-29 20:04
+column: doing
+updated: 2026-12-29 20:26
 priority: medium
 tags:
 - mddb
@@ -20,7 +20,7 @@ spec: 'Follow-up from mddb-data-consolidation-eval (MEM-3012, report docs/report
   batch through the recall eval golden set before/after.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798547922
   touched_paths:
   - docs/call
@@ -28,11 +28,13 @@ action:
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
     slot'
   last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
     the slot'
+  runner: tony-omen
+  task_id: 20261229-202606-follow-up-from-mddb-data-conso
 comms:
 - at: 2026-12-29 19:35
   from: chaba
@@ -125,8 +127,36 @@ comms:
 - at: 2026-12-29 20:04
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-29 20:08
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-29 20:22
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 20:24
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 20:26
+  from: chaba
+  text: started devin-task-20261229-202606-follow-up-from-mddb-data-conso on tony-omen (dispatch)
+- at: 2026-12-29 20:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): "MDDB REST write: POST http://100.102.134.91:11023/v1/add {collection,key,lang,c;
+    "prune-old-docs.py is multi-bank (env-routed OPS_MDB/MDDB/CMS_URL) — matching on; The door stays the only write
+    path so the MDDB chaba-lessons mirror and provenan; lp.build does a repo walk + a 10s-timeout MDDB bank fetch
+    on first call — unit t; [ada-memory-search-bank-all-embed-query-o-bf4b39] primer injected 8 lesson(s): "; [global-index-bars-hangs-post-fetch-on-sy-a3f10c]
+    primer inje'
 ref: MEM-3646
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval follow-up — job script + mddb meta writes, no host/service changes'
 claim:
-  since: 2026-12-29 19:37
+  since: 2026-12-29 20:24
+  session: 20261229-202606-follow-up-from-mddb-data-conso

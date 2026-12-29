@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
 column: review
-updated: 2026-12-29 16:22
+updated: 2026-12-29 20:28
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -57,88 +57,6 @@ spec: 'Goal: KK opens https://photos.surf-thailand.com on her phone browser anyw
   DONE WHEN: KK can open the URL on mobile data (no tailnet) and reach login -> music.'
 ref: SYS-2983
 comms:
-- at: 2026-12-22 09:54
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares allowlist,
-    route, serve)'
-- at: 2026-12-22 09:54
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares asked, plan)'
-- at: 2026-12-22 09:54
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''idc02-stale-podman-healthcheck-timers'' (backlog/idle shares hygiene,
-    podman)'
-- at: 2026-12-22 09:54
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
-    shares optional, sit)'
-- at: 2026-12-22 09:54
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares cloud, plan)'
-- at: 2026-12-22 09:59
-  from: devin
-  text: 'SESSION HANDOFF 2026-12-22: spec verified live - photos.surf-thailand.com confirmed NXDOMAIN/free; DNS
-    converge path + edge pattern documented in spec. NEXT ACTION for picking-up session: (1) get Google OAuth client_id+secret
-    from Tony (redirect https://photos.surf-thailand.com/oauth2/callback) + allowed emails, (2) deploy oauth2-proxy
-    quadlet on idc02 edge host, (3) add DNS record to ansible/inventory/cloudflare/dns-records.surf-thailand.yml
-    + gated converge, (4) caddy-edge route -> tony-dell:4'
-- at: 2026-12-22 10:03
-  from: devin
-  text: 'CORRECTION 2026-12-22 (Tony in chat): hostname is musics.surf-thailand.com, NOT photos.surf-thailand.com
-    — photos.* is reserved for the Immich edge (separate card). Redirect URI becomes https://musics.surf-thailand.com/oauth2/callback.
-    All other spec steps unchanged. Verified live this session: navidrome :4533 + kk-viz :8322 + rclone-serve :8321
-    all listening on tony-dell; musics.surf-thailand.com also NXDOMAIN/free. Immich queue check while here: all
-    BullMQ queues on con01 empty, 2529 assets — '
-- at: 2026-12-22 10:04
-  from: tony
-  text: 'raised request google-oauth-client-for-musics-surf-thai-5aded8: Google OAuth client for musics.surf-thailand.com
-    (and photos.surf-thailand.com): create OAuth client ID (Web application'
-- at: 2026-12-22 10:14
-  from: devin
-  text: 'OAUTH CLIENT AUDIT 2026-12-22: existing Google client is google_credentials.json = Desktop/installed type
-    in GCP project gen-lang-client (client 517766007004-...apps.googleusercontent.com, used for calendar/tasks/gmail
-    consent with redirect_uri=http://localhost). Desktop clients cannot register public https redirect URIs — NOT
-    reusable for oauth2-proxy. The mcp-rview CLIENT_ID on tony-omen is not Google at all (mcp-client-*). No gcloud
-    CLI on fleet hosts. Options: (a) Tony creates a Web-applicat'
-- at: 2026-12-22 11:49
-  from: tony
-  text: 'answered google-oauth-client-for-musics-surf-thai-5aded8: I will create the OAuth client and drop creds
-    on idc02'
-- at: 2026-12-22 11:49
-  from: chaba
-  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
-- at: 2026-12-22 12:32
-  from: chaba
-  text: 'spec-refs-verify 2026-12-22: 3 refs, 3 ok, 0 stale, 0 missing
-
-    card kk-music-public-edge (backlog, SYS-2983) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
-- at: 2026-12-22 13:55
-  from: chaba
-  text: 'spec-refs-verify 2026-12-22: 3 refs, 3 ok, 0 stale, 0 missing
-
-    card kk-music-public-edge (backlog, SYS-2983) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
-- at: 2026-12-22 19:01
-  from: devin
-  text: 'OAuth client RECEIVED 2026-12-22: web client 517766007004-cnrv96the19gfjn00dm9t3v7e32scdom (gen-lang-client
-    project) with both redirect URIs. Stored as ~/.config/secrets/chaba-edge-oauth.env (0600) on tony-dell AND idc02
-    edge host. Allowlist emails identified from archive/member-node-kk-ha.yml: tonezzzz@gmail.com + kkgtaday24@gmail.com
-    + kkgt6019@gmail.com (KK''s two gmails) — flag if a different set is wanted. Remaining gates: DNS record add
-    + converge (needs -e cf_dns_apply=true -e card_id appr'
-- at: 2026-12-22 19:09
-  from: devin
-  text: 'PREP COMPLETE 2026-12-22 (branch devin/edge-photos-music, worktree dispatch-wt-edge-photos-music, commit
-    12e68a80afd — not yet merged/pushed): dns-records.surf-thailand.yml +2 CNAMEs (musics, photos -> edge.surf-thailand.com
-    proxied); Caddyfile +2 site blocks; new stacks/idc02/oauth2-proxy/ (3 quadlets :4180 music->navidrome, :4181
-    /viz->kk-viz proxy-prefix, :4182 photos->immich :2283 skip-auth ^/api/). Secrets live: ~/.config/secrets/oauth2-proxy.env
-    + chaba-edge-oauth.env + ~/.config/oauth2-pr'
-- at: 2026-12-22 19:14
-  from: chaba
-  text: ansible-run playbook playbooks/cloudflare-dns-converge.yml limit=idc03 apply=True check=False rc=2 dur=5s
-    git=54f79ea0011 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
-- at: 2026-12-22 19:14
-  from: chaba
-  text: ansible-run playbook playbooks/cloudflare-dns-converge.yml limit=idc03 apply=True check=False rc=0 dur=10s
-    git=54f79ea0011 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 - at: 2026-12-22 19:18
   from: devin
   text: 'DEPLOYED + VERIFIED 2026-12-22 ~19:20. DNS CNAME live (CF proxied), 3 oauth2-proxy quadlets active on idc02
@@ -821,6 +739,79 @@ comms:
   from: devin
   text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
     verify current state, then execute or close with evidence.'
+- at: 2026-12-29 20:14
+  from: tony
+  text: queued for processing
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265 (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
+    (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2266 (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.87 > 0.7)'
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:14
+  from: con01
+  text: claimed
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:17
+  from: chaba
+  text: started devin-task-20261229-201648-goal-kk-opens-https-photos-sur on con01 (dispatch executor=devin)
+- at: 2026-12-29 20:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kk-music-public-edge] primer injected 8 lesson(s): ansible-playbook --syntax-ch;
+    [kk-music-public-edge] VERIFY pass 3 (2026-12-26 ~08:25 +07): unauth->Google 302; [kk-music-public-edge] DONE
+    (verify+diagnose). Outcome doc: dispatch-outcome-202; Post-auth upstream proof without credentials: curl the
+    tailnet upstream root dir; oauth2-proxy + Immich pattern that works: `--skip-auth-route=^/api/` keeps the m;
+    oauth2-proxy + Immich pattern that works: `--skip-auth-route='
+- at: 2026-12-29 20:18
+  from: devin
+  text: 'Verify pass 8 (2026-12-29 ~20:20 +07): all gates + API + viz data path re-verified live; still zero kkgt*
+    logins — remainder remains KK first Google sign-in.'
+- at: 2026-12-29 20:18
+  from: devin
+  text: 'DONE (verify pass 8, no-op on infra): outcome doc dispatch-outcome-20261229-201648-goal-kk-opens-https-photos-sur.md
+    on dispatch/20261229-201648-goal-kk-opens-https-photos-sur (commit e0b06c6ccb7). All machine-checkable spec
+    items re-verified live ~20:17 +07: musics.* / + /viz/ + photos.* ->302 Google (correct redirect_uris), /rest/*
+    Subsonic API returns real catalog with viz token, navidrome missing=0 across library, oauth2-proxy-{music,viz,photos}
+    Up 4d. Still zero kkgt* logins ever — DONE-WHE'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'merge-sweep: merged 0b461a69 (dispatch/20261229-201648-goal-kk-opens-https-photos-sur from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261229-201648-goal-kk-opens-https-photos-sur.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261229-201648-goal-kk-opens-https-photos-sur.md
+    declares not-done/partial: "Verify: Tempo adds https://<host> as server", "Verify: viz player reachable", "DONE
+    WHEN: KK opens URL on mobile data -> login -> mus'
+- at: 2026-12-29 20:24
+  from: local
+  text: 'pub milestone: card verified: kk-music-public-edge on idc03 — merged 0b461a69 (dispatch/20261229-201648-goal-kk-opens-https-photos-sur
+    from con01) -> origin/master — verified — held — merged 0b461a69 (dispatch/20261229-201648-goal-kk-opens-https-photos-sur
+    from con01) -> origin/master — verified — held in review (spec coverage incomplete — di [evt-9ad6b9359bd650e7]'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-201648-goal-kk-opens-https-photos-sur,
+    branch dispatch/20261229-201648-goal-kk-opens-https-photos-sur on con01'
+- at: 2026-12-29 20:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 20:28
+  from: chaba
+  text: pushed dispatch/20261229-201648-goal-kk-opens-https-photos-sur to origin
+- at: 2026-12-29 20:28
+  from: chaba
+  text: dispatch/20261229-201648-goal-kk-opens-https-photos-sur already in origin/master (ancestor check after merge
+    failure)
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
@@ -857,12 +848,12 @@ ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
   status: done
-  queued_at: 1798534377
+  queued_at: 1798550040
   lane: free_lane
   lane_source: jevos
   executor: devin
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-26 03:22
     close_held: 2026-12-26 03:37
@@ -870,9 +861,11 @@ action:
   result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261229-114858-goal-kk-opens-https-photos-sur/transcript.json
     | devin-task-20261229-114858-goal-kk-opens-https-photos-sur.service: Consumed 43.269s CPU time, 178.2M memory
     peak, 0B memory swap peak.'
+  runner: con01
+  task_id: 20261229-201648-goal-kk-opens-https-photos-sur
   verified: true
 claim:
-  since: 2026-12-29 11:47
+  since: 2026-12-29 20:14
 spec_verified: '2026-12-26'
 review_kind: verify
 awaiting_action: true

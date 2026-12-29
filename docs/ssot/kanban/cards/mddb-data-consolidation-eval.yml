@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
-column: doing
-updated: 2026-12-29 19:46
+column: review
+updated: 2026-12-29 20:24
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -168,11 +168,55 @@ comms:
     Dedup measured via gRPC find-duplicates: 39.9% of handoff sample in >=0.95 groups. int8/int4 A/B running on
     607-doc scratch replicas of devin-handoff — embed queue draining (~30-60min ETA on saturated pool). Follow-ups
     filed: MEM-3645 (sq4/bq eval window), MEM-3646 (reversible d'
+- at: 2026-12-29 20:09
+  from: devin
+  text: 'raised request ops-plane-quantization-flip-needs-an-mdd-67bb56: Ops-plane quantization flip needs an mddb
+    restart (quantized index only populates at startup for existing docs). Scratch'
+- at: 2026-12-29 20:10
+  from: devin
+  text: 'DONE — arm eval complete. Report: docs/reports/2026-12-29-mddb-data-consolidation-eval.md (+ raw JSONs
+    docs/reports/mddb-eval-2026-12-29/, harness eval_cms_quant.py). Headlines: int8 AND int4 quantization recall-neutral
+    on 607-doc devin-handoff replica (r@10=1.0=flat, top-10 Jaccard=1.0) — vector r@10=0.0 on devin-handoff is a
+    DEDUP problem not quant (39.9% of sampled docs in >=0.95 cosine groups, mostly job/* re-dispatch variants).
+    Embed-skip safe everywhere except personal-*; devin-tony is pri'
+- at: 2026-12-29 20:14
+  from: tony-dell
+  text: 'finished (ok): exit=0 691229-185544-research-done-2026-12-22-githu/transcript.json | devin-task-25691229-185544-research-done-2026-12-2'
+- at: 2026-12-29 20:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 20:14
+  from: chaba
+  text: pushed dispatch/25691229-185544-research-done-2026-12-22-githu to origin
+- at: 2026-12-29 20:14
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 20:14
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 123.1s)
+- at: 2026-12-29 20:14
+  from: chaba
+  text: auto-merged 4101fa9d (dispatch/25691229-185544-research-done-2026-12-22-githu) → origin/master
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-185544-research-done-2026-12-22-githu,
+    branch dispatch/25691229-185544-research-done-2026-12-22-githu'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''ops-plane-quantization-flip-ne''] block close)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-data-consolidation-eval-spec-gap
+    (2 item(s): (1) QUANT-TIER per-collection vectorAlgorithm eval, gated by recall benchmark; Benchmark layers
+    A/B/C + evidence bar (same golden set, >=3 seeds, report deltas))'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798538208
   lane: free_lane
   lane_source: kw
@@ -181,6 +225,28 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691229-185544-research-done-2026-12-22-githu
+  result: 'exit=0 691229-185544-research-done-2026-12-22-githu/transcript.json | devin-task-25691229-185544-research-done-2026-12-22-githu.service:
+    Consumed 2min 6.526s CPU time over 1h 15min 4.095s wall clock time, 1.6G memory peak, 725.4M memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-29 20:24
+    spec_cov_carded: mddb-data-consolidation-eval-spec-gap
 claim:
   since: 2026-12-29 18:54
-  session: 25691229-185544-research-done-2026-12-22-githu
+requests:
+- id: ops-plane-quantization-flip-needs-an-mdd-67bb56
+  ask: Ops-plane quantization flip needs an mddb restart (quantized index only populates at startup for existing
+    docs). Scratch A/B showed int8 AND int4 recall-neutral (r@10=1.0=flat, Jaccard 1.0) on a 607-doc devin-handoff
+    replica. How to sequence the real change?
+  status: open
+  at: 2026-12-29 20:09
+  from: devin
+  options:
+  - 'Bundle: one restart sets quantization=int8 on devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS for
+    sq4 eval (MEM-3645) — most efficient'
+  - int8 flip only at next routine restart; sq4 eval separately later
+  - Defer all ops-plane quantization — FTS already covers recall
+  - Other
+  suggested: 'Bundle: one restart sets quantization=int8 on devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS
+    for sq4 eval (MEM-3645) — most efficient'
+review_kind: verify

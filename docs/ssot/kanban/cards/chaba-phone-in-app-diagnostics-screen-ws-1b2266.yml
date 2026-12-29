@@ -1,7 +1,7 @@
 id: chaba-phone-in-app-diagnostics-screen-ws-1b2266
 title: 'chaba-phone: in-app diagnostics screen — WS close codes, reconnects, gate/VAD stats, heartbeat ack'
-column: backlog
-updated: 2026-12-29 20:04
+column: review
+updated: 2026-12-29 20:24
 priority: medium
 tags:
 - chaba-phone
@@ -47,7 +47,7 @@ spec: 'Repo: chaba-phone (Android, Kotlin). Add a Diagnostics section/screen (To
   builds happen on tony-omen (JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2, sdk.dir=/home/tony/Android/Sdk).'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798545344
   touched_paths:
   - host:tony-dell
@@ -55,13 +55,17 @@ action:
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261229-104012-repo-chaba-phone-android-kotli/transcript.json
     | devin-task-20261229-104012-repo-chaba-phone-android-kotli.service: Consumed 4min 10.019s CPU time, 341.0M
     memory peak, 0B memory swap peak.'
   sweep:
     close_held: 2026-12-29 11:22
     spec_cov_carded: chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
+    stale_running: 2026-12-29 20:22
+  runner: tony-omen
+  task_id: 20261229-201303-repo-chaba-phone-android-kotli
+  verified: true
 comms:
 - at: 2026-12-29 09:37
   from: chaba
@@ -347,11 +351,68 @@ comms:
 - at: 2026-12-29 20:04
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-29 20:10
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 20:14
+  from: chaba
+  text: started devin-task-20261229-201303-repo-chaba-phone-android-kotli on tony-omen (dispatch)
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-phone-in-app-diagnostics-screen-ws-1b2266] primer injected 8 lesson(s):
+    "; "chaba-phone builds on tony-omen need JAVA_HOME=<jdk17>: system JDK 25.0.5.1''s f; "chaba-phone build recipe
+    that works unattended: rsync/patch onto a tony-omen wo; "Build-verify recipe that worked end-to-end unattended:
+    rsync whole repo (incl .; "any build.gradle.kts edit on tony-omen forces Kotlin-DSL recompile which crashe;
+    "Spec-gap remainder cards CAN be executed for real when the d'
+- at: 2026-12-29 20:20
+  from: devin
+  text: 'dispatch 20261229-201303 (tony-omen): feature already merged+published — live-verified on device. Channel
+    vc123 = gitSha 7782250 (current main) built 19:57; phone-status + app /status both report 0.9.123+7782250 running.Opened
+    Diagnostics remotely via am start open_module=diagnostics extra; screenshot OCR shows per-agent status cards
+    live (Voice off / Control up last-push 6m / Heartbeat ok beat-ws-sent / Inbox ok / Phone-cmd standby) with event-age
+    stamps — Diagnostics ring is populating in prod'
+- at: 2026-12-29 20:21
+  from: devin
+  text: 'DONE (dispatch 20261229-201303): no code changes needed — diagnostics screen already merged to chaba-phone
+    main, published as vc123 (gitSha 7782250), and self-installed on the phone. Live-verified this session: DebugServer
+    reachable via ssh idc03→phone :8022; am start open_module=diagnostics opened the screen; screenshot OCR shows
+    per-agent status cards with live chips/ages (Control up, Heartbeat ok beat-ws-sent, Inbox ok, Phone-cmd standby,
+    Voice off under guest). Unit tests re-run on omen @778'
+- at: 2026-12-29 20:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261229-201303-repo-chaba-phone-android-kotli no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-29 20:23
+  from: chaba
+  text: 'merge-sweep: merged 5b3fae3c (dispatch/20261229-201303-repo-chaba-phone-android-kotli from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261229-201303-repo-chaba-phone-android-kotli.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261229-201303-repo-chaba-phone-android-kotli.md
+    declares not-done/partial: "done-when: per-agent state + event feed visible; forced reco")'
+- at: 2026-12-29 20:23
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-in-app-diagnostics-screen-ws-1b2266 on idc03 — merged 5b3fae3c
+    (dispatch/20261229-201303-repo-chaba-phone-android-kotli from tony-omen) -> origin/master — verified — h — merged
+    5b3fae3c (dispatch/20261229-201303-repo-chaba-phone-android-kotli from tony-omen) -> origin/master — verified
+    — held in review (spec coverage incomplete  [evt-189553429f4509ed]'
+- at: 2026-12-29 20:23
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-201303-repo-chaba-phone-android-kotli,
+    branch dispatch/20261229-201303-repo-chaba-phone-android-kotli on tony-omen'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 20:24
+  from: chaba
+  text: pushed dispatch/20261229-201303-repo-chaba-phone-android-kotli to origin
+- at: 2026-12-29 20:24
+  from: chaba
+  text: dispatch/20261229-201303-repo-chaba-phone-android-kotli already in origin/master (ancestor check after merge
+    failure)
 ref: MED-3611
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
 claim:
-  since: 2026-12-29 10:38
+  since: 2026-12-29 20:10
 requests:
 - id: diagnostics-spec-gap-commit-is-build-ver-b9d9f7
   ask: Diagnostics spec-gap commit is build-verified on tony-omen but dispatch sessions cannot push — merge it into

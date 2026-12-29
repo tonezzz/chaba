@@ -1,7 +1,7 @@
 id: mddb-ops-db-regrowth-delete-churn-bloat-20261225
 title: mddb-ops DB regrows ~20-30G/day under delete churn — weekly compact can't keep up (+52G/wk fleet warn)
 column: backlog
-updated: 2026-12-29 16:00
+updated: 2026-12-29 20:17
 brief: 'Post-compaction regrowth measured: 8.6G->38G in ~46h (pre-fix), 8.6G->28.6G in ~46h (post-fix, needed 2nd
   manual compact 12-24 18:41), now 12G and climbing again within hours. Delete-batch churn + metaIndexCount ~4.6M
   on host-logs scatters bbolt freelist pages; file never shrinks between compactions. Fleet growth warn: ops +52G/wk.
@@ -118,6 +118,13 @@ comms:
     1 bbolt write tx (fsync: doc+bykey+~9 meta-idx+revisions) + afterDelete -> FTSIndex.Remove = a SECOND bbolt
     write tx, plus TTL/geo/cache/webhook/SSE per doc. A 500-doc batch = ~1000 sequential fsync txs -> observed ~193s.
     Meanwhile gRPC DeleteBatch and MCP already use BatchDeleter.Process'
+- at: 2026-12-29 20:17
+  from: devin
+  text: 'Disk remediation 2026-12-29: deleted both precompact rollbacks (cms 104.5G + ops 28.5G — together 59% of
+    used disk; mostly-freelist copies of already-bloated DBs, live DBs verified healthy post-compact). idc03 disk
+    226G->102G used, 65G->189G free. Also found+deleted a stray 24.7G copy of the ops precompact on idc02:~/mddb-backups-idc03
+    (idc02 disk 90%->82%). Durable fix shipped: PR #503 merged — compact lane now deletes the surviving rollback
+    when it exceeds max(30GiB, 3x live size), so bloated '
 spec_verified: '2026-12-25'
 ansible: 'na: decision card — options span fork code change (mddb-fork), ansible cadence change (mddb-ops-maintenance.yml),
   and retention policy (ssot.mddb-retention.yml); needs Tony''s pick before any playbook applies'

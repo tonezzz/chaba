@@ -1,7 +1,7 @@
 id: job-chronic-devnest-capacity-broker-tony-dell
 title: Chronic job failure — devnest-capacity-broker on tony_dell
-column: review
-updated: 2026-12-29 19:25
+column: done
+updated: 2026-12-29 20:25
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -167,6 +167,18 @@ comms:
 
     FIX (branch fix/capacity-broker-timeout): single lsf reused; per-pass caps DEVNEST_MAX_ROUTES=5 / DEVNEST_MAX_SPEC_READS=20;
     permanent spec rejects'
+- at: 2026-12-29 20:11
+  from: devin
+  text: 'FIXED + DEPLOYED 2026-12-29 ~20:06. PR #502 merged (squash 23f5322c024): bounded pass (5 routes / 20 spec-reads
+    per run), .rejected markers for permanent spec failures, local held-cache (6h retry) so kk-gate holds stop starving
+    colab specs, timeout 5m->15m (rebased over OPS-3039''s 10m). jobs-units-converge installed TimeoutStartSec=900
+    on tony-dell; timer re-enabled. FIRST GREEN RUN: rc=0 in 8m42s (would have failed under both old 300s and OPS-3039''s
+    600s caps). 559-failure streak ends.
+
+    FOLLOW-U'
+- at: 2026-12-29 20:25
+  from: chaba
+  text: closed by chaba
 action:
   status: done
 auto_done_when:

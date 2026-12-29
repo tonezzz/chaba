@@ -25,3 +25,85 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares container, inventory,
     podman)'
+- at: 2026-12-22 09:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares allowlist,
+    route, serve)'
+- at: 2026-12-22 09:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares asked, plan)'
+- at: 2026-12-22 09:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-stale-podman-healthcheck-timers'' (backlog/idle shares hygiene,
+    podman)'
+- at: 2026-12-22 09:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares optional, sit)'
+- at: 2026-12-22 09:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares cloud, plan)'
+- at: 2026-12-22 09:59
+  from: devin
+  text: 'SESSION HANDOFF 2026-12-22: spec verified live - photos.surf-thailand.com confirmed NXDOMAIN/free; DNS
+    converge path + edge pattern documented in spec. NEXT ACTION for picking-up session: (1) get Google OAuth client_id+secret
+    from Tony (redirect https://photos.surf-thailand.com/oauth2/callback) + allowed emails, (2) deploy oauth2-proxy
+    quadlet on idc02 edge host, (3) add DNS record to ansible/inventory/cloudflare/dns-records.surf-thailand.yml
+    + gated converge, (4) caddy-edge route -> tony-dell:4'
+- at: 2026-12-22 10:03
+  from: devin
+  text: 'CORRECTION 2026-12-22 (Tony in chat): hostname is musics.surf-thailand.com, NOT photos.surf-thailand.com
+    — photos.* is reserved for the Immich edge (separate card). Redirect URI becomes https://musics.surf-thailand.com/oauth2/callback.
+    All other spec steps unchanged. Verified live this session: navidrome :4533 + kk-viz :8322 + rclone-serve :8321
+    all listening on tony-dell; musics.surf-thailand.com also NXDOMAIN/free. Immich queue check while here: all
+    BullMQ queues on con01 empty, 2529 assets — '
+- at: 2026-12-22 10:04
+  from: tony
+  text: 'raised request google-oauth-client-for-musics-surf-thai-5aded8: Google OAuth client for musics.surf-thailand.com
+    (and photos.surf-thailand.com): create OAuth client ID (Web application'
+- at: 2026-12-22 10:14
+  from: devin
+  text: 'OAUTH CLIENT AUDIT 2026-12-22: existing Google client is google_credentials.json = Desktop/installed type
+    in GCP project gen-lang-client (client 517766007004-...apps.googleusercontent.com, used for calendar/tasks/gmail
+    consent with redirect_uri=http://localhost). Desktop clients cannot register public https redirect URIs — NOT
+    reusable for oauth2-proxy. The mcp-rview CLIENT_ID on tony-omen is not Google at all (mcp-client-*). No gcloud
+    CLI on fleet hosts. Options: (a) Tony creates a Web-applicat'
+- at: 2026-12-22 11:49
+  from: tony
+  text: 'answered google-oauth-client-for-musics-surf-thai-5aded8: I will create the OAuth client and drop creds
+    on idc02'
+- at: 2026-12-22 11:49
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 3 refs, 3 ok, 0 stale, 0 missing
+
+    card kk-music-public-edge (backlog, SYS-2983) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 3 refs, 3 ok, 0 stale, 0 missing
+
+    card kk-music-public-edge (backlog, SYS-2983) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 19:01
+  from: devin
+  text: 'OAuth client RECEIVED 2026-12-22: web client 517766007004-cnrv96the19gfjn00dm9t3v7e32scdom (gen-lang-client
+    project) with both redirect URIs. Stored as ~/.config/secrets/chaba-edge-oauth.env (0600) on tony-dell AND idc02
+    edge host. Allowlist emails identified from archive/member-node-kk-ha.yml: tonezzzz@gmail.com + kkgtaday24@gmail.com
+    + kkgt6019@gmail.com (KK''s two gmails) — flag if a different set is wanted. Remaining gates: DNS record add
+    + converge (needs -e cf_dns_apply=true -e card_id appr'
+- at: 2026-12-22 19:09
+  from: devin
+  text: 'PREP COMPLETE 2026-12-22 (branch devin/edge-photos-music, worktree dispatch-wt-edge-photos-music, commit
+    12e68a80afd — not yet merged/pushed): dns-records.surf-thailand.yml +2 CNAMEs (musics, photos -> edge.surf-thailand.com
+    proxied); Caddyfile +2 site blocks; new stacks/idc02/oauth2-proxy/ (3 quadlets :4180 music->navidrome, :4181
+    /viz->kk-viz proxy-prefix, :4182 photos->immich :2283 skip-auth ^/api/). Secrets live: ~/.config/secrets/oauth2-proxy.env
+    + chaba-edge-oauth.env + ~/.config/oauth2-pr'
+- at: 2026-12-22 19:14
+  from: chaba
+  text: ansible-run playbook playbooks/cloudflare-dns-converge.yml limit=idc03 apply=True check=False rc=2 dur=5s
+    git=54f79ea0011 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-22 19:14
+  from: chaba
+  text: ansible-run playbook playbooks/cloudflare-dns-converge.yml limit=idc03 apply=True check=False rc=0 dur=10s
+    git=54f79ea0011 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl

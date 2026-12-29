@@ -1,7 +1,7 @@
 id: mddb-fork-route-http-v1-delete-batch-thr-904ac2
 title: 'mddb-fork: route HTTP /v1/delete-batch through BatchDeleter + batched afterDelete'
-column: doing
-updated: 2026-12-29 19:49
+column: review
+updated: 2026-12-29 20:24
 priority: high
 spec: 'Root cause of mddb-ops delete collapse + bbolt regrowth (MEM-3288). In services/mddbd/http_handlers_delete.go,
   handleDeleteBatch loops s.deleteDocumentInternal per doc = 2 bbolt fsync txs/doc (KV tx + FTSIndex.Remove tx)
@@ -18,7 +18,7 @@ spec: 'Root cause of mddb-ops delete collapse + bbolt regrowth (MEM-3288). In se
   (MEM-3288) has full evidence trail.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798547018
   touched_paths:
   - host:idc03
@@ -26,14 +26,17 @@ action:
   lane_source: fallback
   repo: chaba
   attempts: 2
-  result: 'exit=1 RE | devin-task-20261229-191647-root-cause-of-mddb-ops-delete-.service: Failed with result ''exit-code''.
-    | devin-task-20261229-191647-root-cause-of-mddb-ops-delete-.service: Consumed 41.748s CPU time, 378.5M memory
-    peak, 0B memory swap peak.'
+  result: 'exit=0 e/devin-dispatch/tasks/20261229-194907-root-cause-of-mddb-ops-delete-/transcript.json | devin-task-20261229-194907-root-cause-of-mddb-ops-delete-.service:
+    Consumed 10min 24.973s CPU time over 20min 49.561s wall clock time, 2.2G memory peak.'
   last_failure: 'exit=1 RE | devin-task-20261229-191647-root-cause-of-mddb-ops-delete-.service: Failed with result
     ''exit-code''. | devin-task-20261229-191647-root-cause-of-mddb-ops-delete-.service: Consumed 41.748s CPU time,
     378.5M memory peak, 0B memory swap peak.'
   runner: mn01
   task_id: 20261229-194907-root-cause-of-mddb-ops-delete-
+  verified: true
+  sweep:
+    close_held: 2026-12-29 20:24
+    spec_cov_carded: mddb-fork-route-http-v1-delete-batch-thr-904ac2-spec-gap
 comms:
 - at: 2026-12-29 19:06
   from: chaba
@@ -173,10 +176,56 @@ comms:
     CHAIN (2026-12-28 ~09:05): wedge is embed-upst; [timer-alert-tony-dell-chaba-services-regen] primer injected
     8 lesson(s): [timer; [timer-alert-tony-omen-chaba-pytest-suite] investigating: pulled journal on tony; "A 10-key
     /v1/delete-batch probe returns in <1s — fixed per-c'
+- at: 2026-12-29 20:08
+  from: devin
+  text: 'attempt 2: implementation complete on mddb-fork branch fix/delete-batch-batched-afterdelete (7556bab3,
+    base d06757e9). /v1/delete-batch now shares BatchDeleter; commitDelete gained afterBatchDelete covering FTS/TTL/geo/vector/image-bytes/payload
+    + per-doc webhook/SSE — fixes the gRPC/MCP orphan bug too. Local bench 500 docs: 167.7ms -> 10.2ms (~16x). All
+    delete/vector/fts/ttl/geo tests + go vet green. Live idc03 bench is gated (needs image build+deploy). Patch
+    exported to reports/2026-12-29-mddb'
+- at: 2026-12-29 20:09
+  from: devin
+  text: 'DONE (attempt 2). mddb-fork branch fix/delete-batch-batched-afterdelete @ 7556bab3 (base d06757e9): /v1/delete-batch
+    now shares BatchDeleter.ProcessBatchDelete; commitDelete gained afterBatchDelete — batched FTS/TTL/geo/vector/image-bytes
+    cleanup (1000-doc txs) + per-doc payload/cache/webhook/SSE. Also fixes latent bug: gRPC/MCP batch deletes orphaned
+    all derived indexes. Local bench 500 docs: 167.7ms -> 10.2ms (~16x). All delete/vector/fts/ttl/geo tests + vet
+    green. Deliverables on dispatch bra'
+- at: 2026-12-29 20:12
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261229-194907-root-cause-of-mddb-ops-delete-/transcript.json
+    | devin-task-20261229-19490'
+- at: 2026-12-29 20:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 20:12
+  from: chaba
+  text: pushed dispatch/20261229-194907-root-cause-of-mddb-ops-delete- to origin
+- at: 2026-12-29 20:12
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_executor_capability_floor.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_claim_cycle_races.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 79.0s)
+- at: 2026-12-29 20:12
+  from: chaba
+  text: auto-merged 807db2d0 (dispatch/20261229-194907-root-cause-of-mddb-ops-delete-) → origin/master
+- at: 2026-12-29 20:12
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-194907-root-cause-of-mddb-ops-delete-,
+    branch dispatch/20261229-194907-root-cause-of-mddb-ops-delete-'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261229-194907-root-cause-of-mddb-ops-delete-.md
+    declares not-done/partial: "VERIFY: bench delete-batch 500 docs before/after on idc03 op")'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-fork-route-http-v1-delete-batch-thr-904ac2-spec-gap
+    (1 item(s): VERIFY: bench delete-batch 500 docs before/after on idc03 ops bank; expect 10-100x)'
 ref: MEM-3639
 spec_verified: '2026-12-29'
 ansible: 'na: code change in mddb-fork repo (services/mddbd Go), verified by go test + live delete-batch bench —
   no ansible surface'
 claim:
   since: 2026-12-29 19:48
-  session: 20261229-194907-root-cause-of-mddb-ops-delete-
+review_kind: verify

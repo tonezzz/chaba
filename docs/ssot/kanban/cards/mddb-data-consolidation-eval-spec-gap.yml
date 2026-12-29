@@ -1,0 +1,128 @@
+id: mddb-data-consolidation-eval-spec-gap
+title: 'mddb-data-consolidation-eval: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-29 20:30
+brief: 'Auto-carded by merge-sweep: dispatch 25691229-185544-research-done-2026-12-22-githu covered only part of
+  mddb-data-consolidation-eval''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of mddb-data-consolidation-eval — spec_coverage gap declared by dispatch 25691229-185544-research-done-2026-12-22-githu
+  (outcome doc dispatch-outcome-25691229-185544-research-done-2026-12-22-githu.md).
+
+  Parent card: docs/ssot/kanban/cards/mddb-data-consolidation-eval.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=mddb-data-consolidation-eval sig=59719e3620fe63be run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (1) QUANT-TIER per-collection vectorAlgorithm eval, gated by recall benchmark
+
+  - Benchmark layers A/B/C + evidence bar (same golden set, >=3 seeds, report deltas)
+
+
+  --- parent spec (context) ---
+
+  Research done 2026-12-22 (GitHub+papers+mddb docs). Arms to evaluate, each gated by recall benchmark: (1) QUANT-TIER:
+  per-collection vectorAlgorithm — keep float32/hot banks, sq4/sq on cold bulk (devin-handoff 250k docs, devin session
+  dumps, chaba-archive); mddb supports flat/hnsw/ivf/pq/opq/sq/sq4/bq per collection-config + /v1/eval built-in
+  (recall@k/nDCG@k/MRR/latency/tokens across up to 8 configs). CMS int8 rollout measured ~14pt r@5 regression, oversample=10
+  mitigation -> ~3-5pt residual (card mddb-cms-int8-recall-tradeoff-decision). (2) DEDUP-MERGE: near-dup doc merge
+  (cosine>=0.95) on devin-handoff/devin banks; memory-merge-proposals.py exists; prior-art says merges must be reversible
+  + threshold from stated error budget (arxiv 2612.15556 MAC criteria; Graphiti expired_at-not-delete). (3) EMBED-SKIP:
+  strip vectors from cold docs -> keyword/FTS-only stubs (devin-kb precedent: search_mode=keyword meta-only stubs
+  stamped 2026-11-25); card mddb-fork-vector-skip-embed-skip-collections exists. (4) TIERING: hot float32 / warm
+  sq / cold embed-skip or archive-plane move; Routing-Memory paper shows VQ tiered hot/cold = 14.4x RAM cut at 99%+
+  recall. (5) CHUNK/HYGIENE: devin-handoff 261k chunks vs 250k docs; FTS dead-posting purge precedent (job-runs
+  586k). Benchmark layers: A) per-collection /v1/eval query sets; B) cross-bank bank=all bench (card memory-recall-bench-v1);
+  C) global-fidelity theme-drift check per LAQ paper (arxiv 2611.08341) so compression that preserves local recall
+  but scrambles global structure is caught. Evidence bar: same golden set before/after each arm, >=3 seeds, report
+  deltas.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/mddb-data-consolidation-eval.yml
+  status: queued
+  queued_at: 1798550685
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-29 20:24
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 20:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (review/done shares 250k, 261k,
+    already, arm, benchmark, chunk)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-reversible-near-dup-merge-job-for-j-f3f614'' (backlog/queued
+    shares dedup, dup, handoff, near, reversible)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares bench, benchmark,
+    golden, latency, mrr, recall)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares config, dump, evaluate,
+    latency, local, token)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-plane-sq4-bq-vector-algorithm-e-f8ba5b'' (doing/running
+    shares benchmark, plane, sq4, vector)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-bank-all-embed-query-o-bf4b39'' (review/done
+    shares query, search, vector)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares config, move,
+    stamped)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: auto-carded from mddb-data-consolidation-eval's spec_coverage gap — dispatch 25691229-185544-research-done-2026-12-22-githu
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691229-185544-research-done-2026-12-22-githu.md)
+    carry the context
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:25
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 20:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.05 > 0.7)'
+- at: 2026-12-29 20:25
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-29 20:25
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:27
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:28
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 20:29
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.99 > 1.6)'
+- at: 2026-12-29 20:30
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-29 20:30
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+ref: OPS-3653

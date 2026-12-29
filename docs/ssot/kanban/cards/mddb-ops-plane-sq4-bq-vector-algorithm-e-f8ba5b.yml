@@ -1,7 +1,7 @@
 id: mddb-ops-plane-sq4-bq-vector-algorithm-e-f8ba5b
 title: mddb ops-plane sq4/bq vector-algorithm eval — needs MDDB_VECTOR_ALGORITHMS + restart window
-column: backlog
-updated: 2026-12-29 20:04
+column: doing
+updated: 2026-12-29 20:30
 priority: medium
 tags:
 - mddb
@@ -18,13 +18,17 @@ spec: 'Follow-up from mddb-data-consolidation-eval (MEM-3012, report docs/report
   same golden set, >=3 seeds for nondeterministic arms.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798547715
   touched_paths:
   - docs/reports/2026-12-29-mddb-data-consolidation-eval.md
   - host:idc03
   lane: devin
   lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261229-202348-follow-up-from-mddb-data-conso
 comms:
 - at: 2026-12-29 19:35
   from: chaba
@@ -127,7 +131,41 @@ comms:
 - at: 2026-12-29 20:04
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-29 20:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-29 20:22
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 20:23
+  from: mn01
+  text: claimed
+- at: 2026-12-29 20:23
+  from: chaba
+  text: started devin-task-20261229-202348-follow-up-from-mddb-data-conso on mn01 (dispatch)
+- at: 2026-12-29 20:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-data-consolidation-eval] primer injected 8 lesson(s): [mddb-cms-int8-recal;
+    Repo container files are not always the live env — idc03 mddb-ops has no MDDB_VE; "idc03/mn01/tony-omen never
+    self-write runner-tooling-audit.json — they are ansi; flat,quantized banks can still have an EMPTY quantized
+    index — the pin keeps the; [ada-memory-search-bank-all-embed-query-o-bf4b39] primer injected 8 lesson(s): ";
+    [ansible-repo-sync-recover] repo-sync-recover REPORT: classes'
+- at: 2026-12-29 20:30
+  from: devin
+  text: 'plan update: executing eval on the con01 read-only follower (:11123, same mddb 2.19.14-quantpersist image,
+    lag=0, all 252k chunks replicated) instead of restarting leader :11023 — identical binary+data, zero prod risk,
+    no 3.8GB MemoryHigh constraint. Arms: flat,quantized,sq,sq4,pq,opq,bq via MDDB_VECTOR_ALGORITHMS on follower
+    quadlet; revert after. Leader capacity answer will be extrapolated from measured per-algo RSS. Baseline flat
+    eval running first.'
 ref: MEM-3645
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — runtime env change lands via quadlet edit + restart in a maintenance window,
   verified by /v1/eval recall numbers'
+claim:
+  since: 2026-12-29 20:23
+  session: 20261229-202348-follow-up-from-mddb-data-conso
