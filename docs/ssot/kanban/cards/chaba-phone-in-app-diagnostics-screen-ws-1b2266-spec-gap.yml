@@ -1,7 +1,7 @@
 id: chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
 title: 'chaba-phone-in-app-diagnostics-screen-ws-1b2266: spec-gap remainder (1 item(s))'
-column: doing
-updated: 2026-12-29 16:48
+column: review
+updated: 2026-12-29 16:52
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-104012-repo-chaba-phone-android-kotli covered only part of
   chaba-phone-in-app-diagnostics-screen-ws-1b2266''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -70,13 +70,16 @@ action:
   - docs/ssot/kanban/cards/chaba-phone-in-app-diagnostics-screen-ws-1b2266.yml
   - host:tony-dell
   - host:tony-omen
-  status: running
+  status: done
   queued_at: 1798518141
   lane: devin
   lane_source: kw
   runner: tony-dell
   attempts: 1
   task_id: 25691229-163006-remainder-of-chaba-phone-in-ap
+  result: 'exit=0 /25691229-163006-remainder-of-chaba-phone-in-ap/transcript.json | devin-task-25691229-163006-remainder-of-chaba-phone-in-ap.service:
+    Consumed 4min 282ms CPU time over 18min 36.003s wall clock time, 1.1G memory peak, 545.3M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-29 11:22
   from: chaba
@@ -272,12 +275,36 @@ comms:
     re-verified on merged tree on tony-omen: assembleDebug + testDebugUnitTest BUILD SUCCESSFUL, 61/61 tests green
     (DiagnosticsTest 6/6, HeartbeatCadenceTest 6/6), APK 55MB at omen:~/chaba-phone-verify-merge + dell /tmp/chaba-phone-apk/app-debug-f8d0914.apk.
     Remaining is operator+device ga'
+- at: 2026-12-29 16:52
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691229-163006-remainder-of-chaba-phone-in-ap/transcript.json | devin-task-25691229-163006-remainder-of-chaba-p'
+- at: 2026-12-29 16:52
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 16:52
+  from: chaba
+  text: pushed dispatch/25691229-163006-remainder-of-chaba-phone-in-ap to origin
+- at: 2026-12-29 16:52
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 16:52
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 93.2s)
+- at: 2026-12-29 16:52
+  from: chaba
+  text: auto-merged 5f3290f8 (dispatch/25691229-163006-remainder-of-chaba-phone-in-ap) → origin/master
+- at: 2026-12-29 16:52
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-163006-remainder-of-chaba-phone-in-ap,
+    branch dispatch/25691229-163006-remainder-of-chaba-phone-in-ap'
 ref: OPS-3618
 spec_verified: '2026-12-29'
 ansible: 'na: chaba-phone code change; no repeatable host provisioning'
 claim:
   since: 2026-12-29 16:29
-  session: 25691229-163006-remainder-of-chaba-phone-in-ap
 requests:
 - id: chaba-phone-main-on-tony-dell-now-holds-05d128
   ask: chaba-phone main on tony-dell now holds the merged diagnostics work (f8d0914 = heartbeat-tests 39287fe +
@@ -293,3 +320,4 @@ requests:
   - Hold — fold into the next scheduled chaba-phone release
   suggested: 'Operator: push chaba-phone main to origin, then run scripts/publish-apk.sh on tony-omen (publishes
     ~vc121; phone self-updates, then eyeball Tools>Diagnostics)'
+review_kind: verify
