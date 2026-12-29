@@ -44,10 +44,16 @@ reconciled instead of re-implementing:
 - `test_control_pane_projection.py`: 7 passed, 1 skipped (generated
   artifact absent in worktree).
 - `python3 -m ast` syntax check on all touched sources: clean.
-- Full `pytest tests/board tests/devin tests/devnest` run in progress
-  at write time; no failures observed before the gate-suite subset
-  completed green (the only earlier failure was the stale pane test,
-  now fixed).
+- Full `pytest tests/board tests/devin tests/devnest`: 2393 passed,
+  27 failed — **every failure reproduces identically on clean
+  origin/master** (verified in a detached worktree at `2ba0fedced6`):
+  ~14 are live-state leaks (fleet devin rate-limit hold active on
+  idc02 + `OPENCODE_LANES=1` exported into the pytest env), the rest
+  are stale master tests (`test_dispatch_repo_domains`,
+  `test_ref_allocation`, `test_runner_defer_spam`,
+  `test_runner_agent_gpu`, `test_opencode_profiles` review decision).
+  None touch the merged diff; the merge-gate subset above is what
+  merge-sweep enforces and it is green.
 
 ## Live state re-verified (this attempt, on idc02)
 
