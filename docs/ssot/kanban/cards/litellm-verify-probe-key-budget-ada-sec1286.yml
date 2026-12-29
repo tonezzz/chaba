@@ -1,7 +1,7 @@
 id: litellm-verify-probe-key-budget-ada-sec1286
 title: Litellm verify probe key ada-sec1286 budget exceeded (ocb-model-verify inconclusive)
-column: doing
-updated: 2026-12-30 02:06
+column: review
+updated: 2026-12-30 02:15
 brief: Probe key budget exceeded breaks litellm model verification signal.
 priority: medium
 tags:
@@ -267,11 +267,26 @@ comms:
     litellm-keys.env:LITELLM_KEY_ADA (sha256-matched, no secrets). Old KEY_FILES fallback authenticated probes as
     that capped product key -> universal HTTP 422. Fix live: idc02 hourly run uses file:litellm-probe.env (dedicated
     $2/30d key, hash differs), gateway_ok, rc=0, mddb 200'
+- at: 2026-12-30 02:15
+  from: tony-dell
+  text: 'finished (ok): exit=0 modelcontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691230-020037-verify-opencode'
+- at: 2026-12-30 02:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 02:15
+  from: chaba
+  text: pushed dispatch/25691230-020037-verify-opencode-models-py-dry- to origin
+- at: 2026-12-30 02:15
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 02:15
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 spec_verified: '2026-12-29'
 ansible: 'na: litellm key/budget config + probe verification; use secrets/vault + verify playbook path as needed'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798554417
   task_class: repo_fix
   executor: claude
@@ -281,11 +296,11 @@ action:
   last_failure: 'exit=1  devin-task-20261229-212509-verify-opencode-models-py-dry-.service: Failed with result ''exit-code''.
     | devin-task-20261229-212509-verify-opencode-models-py-dry-.service: Consumed 3.924s CPU time over 4.451s wall
     clock time, 269M memory peak.'
-  result: 'exit=1  devin-task-20261229-212509-verify-opencode-models-py-dry-.service: Failed with result ''exit-code''.
-    | devin-task-20261229-212509-verify-opencode-models-py-dry-.service: Consumed 3.924s CPU time over 4.451s wall
-    clock time, 269M memory peak.'
+  result: 'exit=0 modelcontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691230-020037-verify-opencode-models-py-dry-.service:
+    Consumed 43.183s CPU time over 6min 4.364s wall clock time, 1.2G memory peak, 333.6M memory swap peak.'
   runner: tony-dell
   task_id: 25691230-020037-verify-opencode-models-py-dry-
+  verified: false
 claim:
   since: 2026-12-30 01:59
-  session: 25691230-020037-verify-opencode-models-py-dry-
+review_kind: verify
