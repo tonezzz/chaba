@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-archive-digest
 title: Timer chaba-archive-digest on idc03 failing
-column: doing
-updated: 2026-12-29 21:02
+column: review
+updated: 2026-12-29 21:06
 priority: high
 auto_done_when:
 - job_green:chaba-archive-digest@idc03
@@ -185,6 +185,32 @@ comms:
     rejects kind=lesson bodies >200,000 chars (publication.DOC_BODY_MAX). 12-27 window = 1,106 cards / 234,765 chars
     -> 400 -> exit-code. Trigger: aecdabfaeae (12-25) unblocked archive-done -> 718-card backlog flush on 12-25
     filled the window. Recurs we'
+- at: 2026-12-29 21:06
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261229-204254-goal-investigate-why-the-syste/transcript.json
+    | devin-task-'
+- at: 2026-12-29 21:06
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 21:06
+  from: chaba
+  text: pushed dispatch/20261229-204254-goal-investigate-why-the-syste to origin
+- at: 2026-12-29 21:06
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 21:06
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 124.0s)
+- at: 2026-12-29 21:06
+  from: chaba
+  text: auto-merged a3e1c10d (dispatch/20261229-204254-goal-investigate-why-the-syste) → origin/master
+- at: 2026-12-29 21:06
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-204254-goal-investigate-why-the-syste,
+    branch dispatch/20261229-204254-goal-investigate-why-the-syste'
 spec: 'Goal: Investigate why the systemd user service `chaba-archive-digest.service` failed with an exit-code on
   host `idc03` during its last run on 12-27 05:12. Host: idc03. Repo: chaba. Constraints: Inspect the journal using
   `journalctl --user -u chaba-archive-digest.service` on idc03 and cross-reference CMS `timer-timeline-idc03`. Done-condition:
@@ -194,7 +220,7 @@ spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible/systemd as needed'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798551571
   task_class: verify_only
   executor: claude
@@ -209,6 +235,10 @@ action:
     verify_deferred: 2026-12-29 17:39
   runner: idc02
   task_id: 20261229-204254-goal-investigate-why-the-syste
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261229-204254-goal-investigate-why-the-syste/transcript.json
+    | devin-task-20261229-204254-goal-investigate-why-the-syste.service: Consumed 8min 4.796s CPU time, 476.5M memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-29 20:42
-  session: 20261229-204254-goal-investigate-why-the-syste
+review_kind: verify
