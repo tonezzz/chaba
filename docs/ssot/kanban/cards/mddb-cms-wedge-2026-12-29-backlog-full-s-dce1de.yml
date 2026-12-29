@@ -97,5 +97,17 @@ comms:
 - at: 2026-12-29 09:35
   from: devin
   text: probe
+- at: 2026-12-29 09:35
+  from: devin
+  text: 'ROOT CAUSE DIG (2026-12-29 ~09:45 ICT) — full chain identified:
+
+
+    1. PROXIMATE: mddb-cms write path saturated. Measured demand ~166-177 attempted writes/min vs bbolt commit capacity
+    ~94-108/min on the 103.7GB DB (job-runs collection alone: 671k docs, 6.7M meta indices, ~10 meta keys/doc, ~29-32k
+    docs/day inflow fleet-wide). admission_saturated refusals ~1.2-1.7/s sustained.
+
+
+    2. ACCELERANT (fixed): memory envelope sized for a small DB — GOMEMLIMIT=1500MiB + cgroup MemoryHigh=2048M while
+    working se'
 spec_verified: '2026-12-29'
 ansible: 'na: incident-response card — diagnosis + watchdog design fix, not a repeatable provision'
