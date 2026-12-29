@@ -1,8 +1,8 @@
 id: ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
 title: ha ssot.ui.ha.yml regenerated every 15m on tony-dell exec checkout has no commit path — perpetually dirty
   tracked file
-column: backlog
-updated: 2026-12-29 10:14
+column: doing
+updated: 2026-12-29 10:37
 tags:
 - ops
 - data-freshness
@@ -25,15 +25,6 @@ spec: 'Found during etoro-catalog-refresh-has-no-commit-path-2da7b2 audit (runbo
   stale the exposure is real, not theoretical.'
 ref: OPS-3253
 comms:
-- at: 2026-12-27 08:25
-  from: chaba
-  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
-    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
-- at: 2026-12-27 08:25
-  from: chaba
-  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
-    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
-    ansible: <playbook path> or `na: <reason>`'
 - at: 2026-12-27 08:26
   from: chaba
   text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
@@ -812,6 +803,13 @@ comms:
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 10:37
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-29 10:37
+  from: tony-omen
+  text: claimed
 requests:
 - id: ssot-ui-ha-yml-is-regenerated-every-15m-bc0030
   ask: ssot.ui.ha.yml is regenerated every 15m on the tony-dell exec checkout and diffs every run (last_seen timestamps),
@@ -828,13 +826,13 @@ requests:
   answer: (c) strip volatile fields then commit-cadence — keep git-shipped snapshot, kill the churn
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798502932
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
@@ -845,7 +843,7 @@ action:
     | devin-task-20261229-070735-found-during-etoro-catalog-ref.service: Consumed 3.172s CPU time over 3.880s wall
     clock time, 254.5M memory peak.'
   verified: false
+  runner: tony-omen
 claim:
-  since: 2026-12-29 07:06
+  since: 2026-12-29 10:37
 ansible: 'na: repo script/job commit-path change for regenerated ha ui file; rides existing jobs — no unit/env config'
-awaiting_action: true
