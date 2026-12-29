@@ -1,0 +1,208 @@
+From a328971509f54710de11f2d58434636ca6d8e77c Mon Sep 17 00:00:00 2001
+From: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 09:57:19 +0700
+Subject: [PATCH] test(agent): extract HeartbeatCadence state machine + JVM
+ tests
+
+Pure cadence logic (fast 5min / slow 9min, immediate beat on control
+loss edge) pulled out of HeartbeatAgent so the transition rules are
+unit-testable without Android deps. Behavior unchanged; SLOW_MS stays
+under the idc03 watchdog APP_HB_MAX_AGE=600s window (card
+chaba-phone-adaptive-heartbeat-cadence-d-316910).
+---
+ .../dev/chaba/phone/agent/HeartbeatAgent.kt   | 24 +++----
+ .../dev/chaba/phone/agent/HeartbeatCadence.kt | 47 +++++++++++++
+ .../chaba/phone/agent/HeartbeatCadenceTest.kt | 68 +++++++++++++++++++
+ 3 files changed, 123 insertions(+), 16 deletions(-)
+ create mode 100644 app/src/main/java/dev/chaba/phone/agent/HeartbeatCadence.kt
+ create mode 100644 app/src/test/java/dev/chaba/phone/agent/HeartbeatCadenceTest.kt
+
+diff --git a/app/src/main/java/dev/chaba/phone/agent/HeartbeatAgent.kt b/app/src/main/java/dev/chaba/phone/agent/HeartbeatAgent.kt
+index f48fcaf..40e32ab 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/HeartbeatAgent.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/HeartbeatAgent.kt
+@@ -22,7 +22,8 @@ import org.json.JSONObject
+ import java.util.concurrent.TimeUnit
+ 
+ /**
+- * Watchdog heartbeat (OPS-3032 spec item 3): every [BEAT_MS] the service
++ * Watchdog heartbeat (OPS-3032 spec item 3): on the [HeartbeatCadence]
++ * interval the service
+  * POSTs a small liveness record to board-api `/phone-heartbeat`
+  * {device, version, ws_state, battery_pct, net, ...}. idc03's
+  * phone-watchdog reads the ingest file via GET /phone-status and stops
+@@ -36,29 +37,21 @@ class HeartbeatAgent(private val context: Context) {
+ 
+     companion object {
+         private const val TAG = "HeartbeatAgent"
+-        private const val BEAT_MS = 300_000L          // 5 min — standalone
+-        // 9 min slow cadence: must stay under the server watchdog's
+-        // APP_HB_MAX_AGE=600s freshness window or it resumes adb pokes.
+-        private const val SLOW_BEAT_MS = 540_000L     // 9 min — ws-control up
+         private const val FIRST_BEAT_MS = 45_000L     // let WS connect first
+         private const val CADENCE_TICK_MS = 30_000L   // re-check interval
+     }
+ 
+     private val job = SupervisorJob()
+     private val scope = CoroutineScope(job + Dispatchers.Default)
++    private val cadence = HeartbeatCadence()
+ 
+-    /** Set by ControlAgent on every connect-state change. When the push
+-     *  channel is healthy the socket itself proves liveness, so beats
+-     *  relax to SLOW_BEAT_MS; on loss we beat immediately and return to
+-     *  the fast cadence (card chaba-phone-adaptive-heartbeat-cadence). */
+-    @Volatile var controlConnected = false
+-        private set
++    /** True while the /ws-control push channel is healthy — beats then
++     *  ride the slow cadence (card chaba-phone-adaptive-heartbeat-cadence). */
++    val controlConnected: Boolean get() = cadence.controlConnected
+ 
+     fun onControlStateChanged(connected: Boolean) {
+-        val was = controlConnected
+-        controlConnected = connected
+         Diagnostics.event("ctrl", "state=${if (connected) "up" else "down"}")
+-        if (was && !connected) {
++        if (cadence.onControlStateChanged(connected)) {
+             // Control socket just died — prove liveness now over HTTP
+             // fallback and resume the fast cadence on the next tick.
+             scope.launch {
+@@ -69,8 +62,7 @@ class HeartbeatAgent(private val context: Context) {
+         }
+     }
+ 
+-    private fun cadenceMs(): Long =
+-        if (controlConnected) SLOW_BEAT_MS else BEAT_MS
++    private fun cadenceMs(): Long = cadence.intervalMs
+ 
+     fun start() {
+         scope.launch {
+diff --git a/app/src/main/java/dev/chaba/phone/agent/HeartbeatCadence.kt b/app/src/main/java/dev/chaba/phone/agent/HeartbeatCadence.kt
+new file mode 100644
+index 0000000..cbf2a49
+--- /dev/null
++++ b/app/src/main/java/dev/chaba/phone/agent/HeartbeatCadence.kt
+@@ -0,0 +1,47 @@
++package dev.chaba.phone.agent
++
++/**
++ * Pure cadence state machine for [HeartbeatAgent] (card
++ * chaba-phone-adaptive-heartbeat-cadence): fast cadence while the
++ * /ws-control push channel is down or absent, slow cadence while it is
++ * connected — the socket itself then proves liveness, so beats can
++ * relax. JVM-testable: no Android deps.
++ *
++ * Transition rules (spec):
++ *  - connect  -> interval relaxes to [SLOW_MS] on the next beat
++ *  - disconnect -> caller fires one immediate beat, interval back to [FAST_MS]
++ *  - a beat is never skipped entirely — slow cadence still beats
++ *  - initial state is fast, so the first beat after service start
++ *    proves liveness early
++ */
++class HeartbeatCadence(
++    val fastMs: Long = FAST_MS,
++    val slowMs: Long = SLOW_MS,
++) {
++    companion object {
++        const val FAST_MS = 300_000L        // 5 min — standalone / control down
++        // 9 min slow cadence: must stay under the server watchdog's
++        // APP_HB_MAX_AGE=600s freshness window or it resumes adb pokes
++        // (a 15min cadence would trip the watchdog — verified
++        // scripts/host/idc03/phone-watchdog.sh on idc03).
++        const val SLOW_MS = 540_000L        // 9 min — ws-control up
++        const val WATCHDOG_MAX_AGE_MS = 600_000L
++    }
++
++    @Volatile var controlConnected = false
++        private set
++
++    val intervalMs: Long get() = if (controlConnected) slowMs else fastMs
++
++    /**
++     * Feed a control-socket connect-state change. Returns true only on
++     * a connected -> disconnected edge: the caller should fire an
++     * immediate beat (HTTP fallback proves liveness while the push
++     * channel is dead) and the next scheduled beat reverts to fast.
++     */
++    fun onControlStateChanged(connected: Boolean): Boolean {
++        val was = controlConnected
++        controlConnected = connected
++        return was && !connected
++    }
++}
+diff --git a/app/src/test/java/dev/chaba/phone/agent/HeartbeatCadenceTest.kt b/app/src/test/java/dev/chaba/phone/agent/HeartbeatCadenceTest.kt
+new file mode 100644
+index 0000000..673aa2f
+--- /dev/null
++++ b/app/src/test/java/dev/chaba/phone/agent/HeartbeatCadenceTest.kt
+@@ -0,0 +1,68 @@
++package dev.chaba.phone.agent
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * JVM tests for [HeartbeatCadence]'s transition rules (card
++ * chaba-phone-adaptive-heartbeat-cadence): fast while /ws-control is
++ * down, slow while connected, immediate beat + fast resume on loss,
++ * never a skipped beat.
++ */
++class HeartbeatCadenceTest {
++
++    @Test
++    fun `starts fast so first beat proves liveness early`() {
++        val c = HeartbeatCadence()
++        assertFalse(c.controlConnected)
++        assertEquals(HeartbeatCadence.FAST_MS, c.intervalMs)
++    }
++
++    @Test
++    fun `control connect relaxes to slow cadence`() {
++        val c = HeartbeatCadence()
++        val fire = c.onControlStateChanged(true)
++        assertTrue(c.controlConnected)
++        assertEquals(HeartbeatCadence.SLOW_MS, c.intervalMs)
++        assertFalse(fire) // connect never fires an immediate beat
++    }
++
++    @Test
++    fun `control disconnect fires immediate beat and reverts to fast`() {
++        val c = HeartbeatCadence()
++        c.onControlStateChanged(true)
++        val fire = c.onControlStateChanged(false)
++        assertTrue(fire)
++        assertFalse(c.controlConnected)
++        assertEquals(HeartbeatCadence.FAST_MS, c.intervalMs)
++    }
++
++    @Test
++    fun `disconnect while already down does not refire`() {
++        val c = HeartbeatCadence()
++        assertFalse(c.onControlStateChanged(false))
++        c.onControlStateChanged(true)
++        assertFalse(c.onControlStateChanged(true)) // repeated up is idempotent
++        assertTrue(c.onControlStateChanged(false))
++        assertFalse(c.onControlStateChanged(false)) // flap-down edge only once
++    }
++
++    @Test
++    fun `slow cadence stays under server watchdog freshness window`() {
++        // idc03 phone-watchdog treats beats older than APP_HB_MAX_AGE=600s
++        // as stale and resumes adb pokes — the spec's 15min cadence would
++        // trip it, so slow must remain below the window.
++        assertTrue(
++            "SLOW_MS=${HeartbeatCadence.SLOW_MS} must be < " +
++                "WATCHDOG_MAX_AGE_MS=${HeartbeatCadence.WATCHDOG_MAX_AGE_MS}",
++            HeartbeatCadence.SLOW_MS < HeartbeatCadence.WATCHDOG_MAX_AGE_MS,
++        )
++    }
++
++    @Test
++    fun `slow cadence is meaningfully slower than fast`() {
++        assertTrue(HeartbeatCadence.SLOW_MS > HeartbeatCadence.FAST_MS)
++    }
++}
+-- 
+2.43.0
+
