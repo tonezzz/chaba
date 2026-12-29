@@ -1,7 +1,7 @@
 id: devin-lane-fleet-wide-daily-budget-cap-d-55ecb0
 title: 'Devin lane: fleet-wide daily budget + cap-denial backoff'
 column: backlog
-updated: 2026-12-28 11:28
+updated: 2026-12-29 09:42
 brief: 'Which limit actually bites (verified 2026-12-25 via /devin-lane status): the fleet semaphore, not per-host
   budgets. effective_cap is decayed-pinned at 1 (static BOARD_API_DEVIN_CAP=3) by 8-11 rate-limit holds/day (~2h
   fleet hold/day); throughput ~1 concurrent devin session. sessions_per_day=12 is per-host and only enforced in
@@ -103,3 +103,8 @@ comms:
     on 12-22 ~14:44 ICT and stayed exhausted until the 12-25 ~02:46 ICT reset. On-demand balance went negative (-$0.28)
     — ''sessions will pause when included quota is exceeded''. Burn in the exhaustion window (~12-19 to 12-22):
     ~281 dispatch sessions / ~1.26B tokens (dispatch-only; interac'
+- at: 2026-12-29 09:42
+  from: devin
+  text: 'Triage (2026-12-29): ready/high-priority — clear spec (cap-denial jittered backoff + fleet daily budget
+    cap in /devin-lane + clients). Evidence shows semaphore/cap storm and quota exhaustion history. Next: implement
+    in small PR with verification (retry_after_s behavior, budget counters), then observe poll rate.'
