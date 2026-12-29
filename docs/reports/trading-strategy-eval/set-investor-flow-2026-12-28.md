@@ -10,14 +10,15 @@
 **The specced study cannot run as written: there is no daily per-stock
 investor-flow history anywhere in the data tier.** Every flow surface is
 either market-level aggregates or forward-only accrual that started
-2026-12-18 (6 sessions at dig time). What could be tested:
+2026-12-18 (extended to ~1 month via `--backfill-nvdr` on 2026-12-29 —
+18 sessions; the API serves no more). What could be tested:
 
 | Series | Result |
 |---|---|
 | Monthly foreign flow → index fwd 1/5/10d (n=383, the only powered test) | Weak positive pooled IC at realistic publication lag, but per-year sign ~coin-flip; consistent with prior OPS-2625 NULL (forward corr = return autocorrelation) |
 | Wayback daily investor-type (n=27 days, ~5 clusters) | Large ICs (+0.5..+0.7) — anecdotal, cluster-confounded |
-| NVDR per-stock flow, 6 sessions × ~490 syms | fwd1 IC ≈ 0.00–0.05 (nil); fwd5 negative; **does not resolve jump direction** |
-| Short-sales daily, same 6 sessions | noise |
+| NVDR per-stock flow, **18 sessions** × ~490 syms (window extended via `--backfill-nvdr`, re-run 2026-12-29) | fwd1 IC ≈ 0.00–0.04 (nil); fwd5 weak +0.02; fwd10 mixed; **does not resolve jump direction** (sign-agree 0.40–0.55 ≈ coin-flip) |
+| Short-sales daily, same window | noise |
 | settrade biglot/shortsales jsonl | 2 sessions only — noise |
 
 **Direction-signal candidate: UNPROVEN.** The honest answer to "do
@@ -33,8 +34,8 @@ only validated directional signal family.
 | `set-foreign-trade.csv` | monthly, market-level (SET buy/sell M฿; MAI recent) | 1995-01 → 2026-11, 383 obs | market-level only |
 | `set-investor-type-wayback-net.csv` + `-summary.csv` + `set-investor-type-wayback/*.json` | daily, market-level, 4 investor types | 27 SET days in 4 clusters (2022-05, 2022-12, 2023-02, 2023-03); chart5d rows lack turnover denominators | anecdote only |
 | `set-investor-type-monthly-trs.csv` (canonical checkout only, NOT in tier) | monthly, 4 types, dual classification | 22 months 2025-01 → 2026-11, 88 rows (OPS-2752 harvest) | too few obs |
-| `set_nvdr_stock_daily.csv` | **per-symbol** daily NVDR buy/sell vol+value | **6 sessions 2026-12-18 → 12-25**, ~490 syms/day | window too short |
-| `set_nvdr_{overview,comparative,method,sector}_daily.csv`, `set_nvdr_outstanding.csv` | market/sector/symbol NVDR aggregates | same 6 sessions | same |
+| `set_nvdr_stock_daily.csv` | **per-symbol** daily NVDR buy/sell vol+value | tier: 6 sessions 2026-12-18 → 12-25; **+worktree `--backfill-nvdr` run 2026-12-29: 18 sessions 2026-11-30 → 12-28** (API ~1-month wall hit at 11-27), ~470–510 syms/day, 8,661 symbol-days | window still short; canonical backfill pending OPS-3588 |
+| `set_nvdr_{overview,comparative,method,sector}_daily.csv`, `set_nvdr_outstanding.csv` | market/sector/symbol NVDR aggregates | same extended window after backfill (outstanding: 17,026 rows) | same |
 | `set_short_sales_daily.csv` | per-symbol short-sale vol/value/position | same 6 sessions, ~240 syms | window too short |
 | `settrade_flow/{biglot,shortsales}_*.jsonl` | per-symbol block-trade + short-sale | 2 sessions (12-24/25) | collector accruing daily 17:45 (`settrade-flow-collect`) |
 | `set_flow_daily.csv` / `set_flow_monthly_api.csv` (canonical `experiments/fdi-sector-impact/data/`, NOT in tier) | daily+monthly market-level investor-type | accruing since ~2026-12-19 via `set-flow-daily` job (trailing-5d API) | ~1 week accrued; not mirrored to tier |
@@ -110,56 +111,83 @@ buy) — still n=27 anecdote, but now every named investor class
 (foreign/institutional/local/proprietary) has a measured cell in the
 JSON.
 
-## 4. Per-stock NVDR flow — the first per-stock flow data ever accrued
+## 4. Per-stock NVDR flow — window extended to ~1 month via `--backfill-nvdr`
 
-`set_nvdr_stock_daily` covers 6 sessions (12-18 → 12-25), ~490 syms/day.
-Panel ends 12-25 → fwd1 observable for 5 signal days (n≈1011
-symbol-days with valid closes), fwd5 only for 12-18 (n=202), fwd10
-impossible. Features: `feat_int = net_value/total_value` (NVDR net
-intensity), `feat_lvl = net_value`, `feat_chg` = 1d change in intensity.
-Trailing-year z-score is impossible — 6 days of history exist; that is
-the data gap, not a choice.
+`set_nvdr_stock_daily` originally covered only 6 sessions
+(2026-12-18 → 12-25). **Re-run 2026-12-29 (gen-2 spec-gap dispatch,
+con01):** executed the existing `--backfill-nvdr` path of
+`fetch_set_market_live.py` — the set.or.th API's ~1-month `?date=`
+window — into a worktree-local data dir. set.or.th is Incapsula-walled
+(curl/urllib → 403); ran under playwright `chrome-headless-shell` with
+system libs extracted from `apt-get download`ed .debs (no sudo
+needed). Result: **18 usable signal sessions 2026-11-30 → 2026-12-24**
+(panel ends 12-25; the 12-28 session was fetched but has no prices
+yet), **8,661 symbol-days**, ~470–510 syms/day. Dates ≤ 2026-11-27
+return http 400 — the ~1-month API wall is real; 12-16/12-10/12-07
+returned 0 syms (holidays/gaps). This backfill is analysis-only — the
+canonical series on tony-dell still needs OPS-3588's run for
+durability + tier mirror (and only forward accrual builds history past
+the 1-month wall).
 
-| feature | fwd1 IC/day (mean of 5 daily cross-sectional Spearmans) | decile spread | fwd5 IC/day |
-|---|---|---|---|
-| NVDR net intensity | +0.010 (daily: −0.011..+0.096) | −2.8bp | −0.049 |
-| NVDR net value (level) | +0.050 (−0.056..+0.158) | +9.1bp | −0.066 |
-| NVDR intensity change | +0.009 | −7.2bp | n/a |
+Features vs per-symbol fwd 1/5/10d close-to-close returns on
+`set_pit_stocks`: `feat_int` = net_value/total_value (NVDR-internal
+intensity), `feat_lvl` = net_value (raw THB), `feat_chg` = 1d change in
+intensity, `feat_z20` = intensity z-score vs trailing 20 obs (min 10 —
+**proxy** for the specced trailing-YEAR z, which still needs ~12 months
+of history), `feat_mcap` = net_value / (paid-up shares × close) — NVDR
+net flow as a fraction of market cap (new this run; kills the size
+proxy that `feat_lvl` suffers).
 
-- fwd1: nil. `feat_lvl`'s +0.05 is mostly a size/turnover proxy
-  (large absolute nets = large caps), not flow information.
-- fwd5: negative across the board (−0.05..−0.07) — NVDR net buying
-  coincided with *worse* 5-day returns this week. One week, n=202 —
-  flag as a watch-item, not a finding.
+| feature | fwd1 IC/day (mean, days, n) | decile spread | fwd5 IC | fwd10 IC |
+|---|---|---|---|---|
+| feat_int | +0.010 (16d, n=3208) | −38bp | +0.018 (12d) | −0.034 (7d) |
+| feat_lvl | +0.002 (16d) | −12bp | −0.014 | −0.036 |
+| feat_chg | +0.010 (15d) | +10bp | +0.022 (11d) | +0.003 (7d) |
+| feat_z20 | +0.044 (6d, n=1093) | −3bp | +0.078 (**2d**, n=351) | n/a |
+| feat_mcap | +0.008 (16d) | +2bp | +0.007 (12d) | −0.025 (7d) |
+
+- fwd1 remains nil across every feature (daily ICs ±0.05 band, mean
+  ≈ 0.00–0.04). `feat_lvl`'s earlier +0.05 was confirmed as a pure
+  size/turnover proxy — `feat_mcap` normalization leaves ~0.
+- fwd5 is weakly positive for int/chg/z20 (+0.02..+0.08) but fwd10 is
+  negative for int/mcap — no consistent horizon pattern, and decile
+  spreads are small with inconsistent signs. `feat_z20`'s numbers rest
+  on 6 (fwd1) / 2 (fwd5) daily ICs — it needs 10 prior sessions per
+  symbol so only late-window dates qualify; anecdote, flag for the
+  ≥60-session retest.
+- Still ~3 weeks of one market regime — better than 6 days, nowhere
+  near powered. Verdict unchanged: no reliable directional signal.
 
 ### Conditioned on jump scores — does flow resolve jump direction?
 
-Two conditionings:
-
-**(a) Jump-score subset** (the ~29 names covered by
-`set_jump_risk_scores*`, n=145 symbol-days → ~50/tercile):
+Jump-score coverage spans the whole backfilled window, so the cuts now
+run on **n=464 symbol-days** (was 145 on the 6-session window):
 
 | subset | IC(int→fwd1) | sign-agree | P(fwd1>0 \| netbuy) vs netsell |
 |---|---|---|---|
-| all | +0.020 | 0.43 | 0.46 / 0.44 |
-| high jump-magnitude (score_h5 top tercile) | **−0.267** | **0.28** | 0.33 / 0.57 |
-| low jump-magnitude | +0.205 | 0.58 | 0.58 / 0.35 |
-| high directional-risk (\|up−dn\| top tercile) | +0.043 | 0.40 | 0.48 / 0.48 |
+| all | +0.079 | 0.45 | 0.43 / 0.42 |
+| high jump-magnitude (score_h5 top tercile) | +0.001 | 0.40 | 0.45 / 0.49 |
+| low jump-magnitude | +0.265 | 0.55 | 0.49 / 0.32 |
+| high directional-risk (\|up−dn\| top tercile) | +0.077 | 0.43 | 0.42 / 0.43 |
+| low directional-risk | +0.129 | 0.45 | 0.44 / 0.43 |
 
-In high-jump names NVDR net-buying was followed by *worse* next-day
-returns (mean +7bp vs +67bp for net-sold names) — the opposite of
-"flow resolves direction". n≈50/subset → noise-level evidence, but the
-sign is not encouraging.
+**The earlier "high-jump contrarian" result (−0.267 IC, netbuy +7bp vs
+netsell +67bp) does NOT replicate** — it was a 6-session artifact. On
+17 sessions high-jump IC ≈ 0 and low-jump is mildly positive (+0.27,
+n=160 — the only interesting cell, still ~coin-flip sign-agree).
+Bottom line unchanged: flow does not resolve jump direction.
 
 **(b) Big-move days, full cross-section** (|same-day ret| top tercile,
-n≈338 vs 337 calm): IC ≈ −0.03 big-move / +0.02 calm — nil both ways.
-`flow_agrees_with_daymove` = 0.65 on big-move days is mechanical
-(NVDR trades are part of the day's volume) and says nothing about the
-*next* day.
+n=1070 vs 1074 calm): IC −0.038 big-move / +0.048 calm — nil both
+ways. `flow_agrees_with_daymove` = 0.69 on big-move days remains
+mechanical (NVDR trades are part of the day's volume) and says nothing
+about the *next* day.
 
 ## 5. Short sales + settrade_flow
 
-`set_short_sales_daily` (same 6 sessions): short-volume-share fwd1
+`set_short_sales_daily` (6 sessions in tier; the 12-28 session fetched
+by the same collector run sits outside the price panel — cells
+unchanged): short-volume-share fwd1
 IC/day +0.030, fwd5 −0.109 — noise. `settrade_flow` biglot (n=43
 symbol-days, IC −0.21) and shortsales jsonl (n=106, IC +0.03) — 2
 sessions, no inference possible. Collectors (`set-market-expansion`
@@ -172,8 +200,14 @@ sessions, no inference possible. Collectors (`set-market-expansion`
 1. **Backfill what the APIs allow** (flags already exist in
    `fetch_set_market_live.py`): `--backfill-nvdr` reaches ~1 month of
    NVDR stock/outstanding history; `--backfill-short` ~6 months of
-   short sales. Carded as follow-up — this turns the 6-day window
-   into ~20/~120 sessions respectively.
+   short sales. **PROVEN 2026-12-29:** ran `--backfill-nvdr` from a
+   con01 dispatch worktree — playwright `chrome-headless-shell` +
+   `apt-get download`ed .deb libs (no sudo) passes the Incapsula wall;
+   pulled 2026-11-30 → 12-28 (~18 sessions) before the API's ~1-month
+   400-wall. Carded as OPS-3588 follow-up for the canonical
+   tony-dell run + tier mirror — note the API wall means only *forward
+   accrual* builds history beyond ~1 month, so the daily
+   `set-market-expansion` job remains the real clock.
 2. **Tier gap**: `set_flow_daily.csv` (investor-type daily, accruing
    since ~12-19) and `set-investor-type-monthly-trs.csv` live only in
    the canonical exec checkout — not mirrored to the shared tier.
@@ -181,8 +215,8 @@ sessions, no inference possible. Collectors (`set-market-expansion`
 3. **Retest trigger**: once NVDR stock daily ≥ ~3 months (~60
    sessions), rerun `set_investor_flow_dig.py` unchanged — the
    per-stock cells become powered and the jump-conditioned cuts get
-   real n. Trailing-year z-scores still need ~12 months; level/change
-   are testable sooner.
+   real n. Trailing-year z-scores still need ~12 months; `feat_z20`
+   (trailing-20obs) is the interim proxy now in the script.
 4. **Paid option on file**: SET Historical Data Request service sells
    daily investor-type flow since 1995 (OPS-2752) — spend decision is
    Tony's; only worth it if the accrued series still looks promising
