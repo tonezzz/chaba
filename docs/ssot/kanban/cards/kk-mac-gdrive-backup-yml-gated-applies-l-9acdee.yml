@@ -1,7 +1,7 @@
 id: kk-mac-gdrive-backup-yml-gated-applies-l-9acdee
 title: kk-mac-gdrive-backup.yml gated applies lack card_id traceability (conformance debt)
 column: doing
-updated: 2026-12-29 15:11
+updated: 2026-12-29 15:13
 tags:
 - conformance
 - ansible
@@ -173,6 +173,13 @@ comms:
     visibility — ansible-ledger.py only extracts literal card_id. Plan: rename to canonical card_id per var_contract.gated_apply,
     extend play-1 gate to cover kk_external_retire_sudoers, update verdict JSON, file systemic follow-up for immich_upgrade_card_id/cost_card_ref/card_ref
     playbooks.'
+- at: 2026-12-29 15:13
+  from: devin
+  text: 'done: spec was partially stale — kk_backup_card_id asserts already existed in all 3 plays (prior card dfeba732c).
+    Real gap was ledger visibility: renamed to canonical card_id (var_contract.gated_apply + ansible-ledger key==card_id)
+    so ansible-run.sh board_notify fires; play-1 gate extended to cover kk_external_retire_sudoers -K path; usage
+    docs updated. Verified: syntax-check clean, _sanitize_args simulation proves card_id extraction + notify condition.
+    Verdict JSON updated (conformant, residual'
 spec_verified: '2026-12-28'
 ansible: ansible/playbooks/kk-mac-gdrive-backup.yml
 action:
