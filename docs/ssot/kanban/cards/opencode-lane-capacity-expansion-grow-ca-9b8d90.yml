@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-30 05:43
+updated: 2026-12-30 05:51
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -64,18 +64,6 @@ action:
   task_id: 20261230-052850-phase-1-pool-expansion-no-code
 ref: OPS-3530
 comms:
-- at: 2026-12-29 08:35
-  from: chaba
-  text: 'mn01 defers: staggered release window (~24s left)'
-- at: 2026-12-29 08:35
-  from: chaba
-  text: 'tony-macbook defers: staggered release window (~218s left)'
-- at: 2026-12-29 08:35
-  from: chaba
-  text: 'con01 defers: staggered release window (~68s left)'
-- at: 2026-12-29 08:36
-  from: chaba
-  text: 'idc02 defers: staggered release window (~166s left)'
 - at: 2026-12-29 08:36
   from: chaba
   text: 'answer-sweep: ''mint — I''ll mint the 4 keys'' resolves gemini-free-keys-05-08 — no board action (option
@@ -836,6 +824,18 @@ comms:
     supervised-only (deepseek default). NEW WORK: Phase 5 partial restore executed — gemini-3.5-flash healthy on
     FREE_KEYS_01/_04/_09/_10, so those legs are back in gemini-3.5-flash-free (now 8 legs) in repo stacks/idc02/litellm/config.yaml
     AND live idc02 (~/.config/litellm/config.yaml,'
+- at: 2026-12-30 05:51
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-30 05:51
+  from: chaba
+  text: pushed dispatch/20261230-052850-phase-1-pool-expansion-no-code to origin
+- at: 2026-12-30 05:51
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 05:51
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
