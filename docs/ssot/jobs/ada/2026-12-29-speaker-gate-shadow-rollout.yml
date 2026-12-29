@@ -1,0 +1,84 @@
+title: speaker-gate ambient-audio fix — shadow rollout state + enforce runbook
+subtitle: ADA_SPEAKER_GATE=shadow armed on 3/6 lanes by operator 2026-12-28/29;
+  day-soak then per-lane enforce remains
+icon: activity
+id: 2026-12-29-speaker-gate-shadow-rollout
+status: shadow-armed-soak-pending   # shadow live on 3 lanes; soak clock starts with first voice session; enforce per-lane after ~24h of clean shadow data
+owner: devin-dispatch
+project: chaba
+started: "2026-12-29"
+card: ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap
+parent_card: ada-voice-speaker-gate-ambient-audio-bef-e5a1d0
+repo: ada-voice (github.com/tonezzz/ada-voice @ main)
+
+context: >
+  Parent card spec-gap remainder, attempt 2 (dispatch
+  20261229-084558-remainder-of-ada-voice-speaker, host tony-omen).
+  Two uncovered items were declared by the 2026-12-25 implementation
+  dispatch: (1) repo-AGENTS deploy with gates green, (2) shadow-first
+  rollout then per-lane enforce. Verified live on idc03 2026-12-29
+  ~08:50 +07 before touching anything — the operator had already
+  shipped and begun the rollout himself.
+
+verified_state:
+  code: >
+    ada-voice origin/main = de6c5f2 (includes speaker gate 63c0da9,
+    idle reaper 197ce76, deploy-lane fix a5bf705, flap cooldown
+    de6c5f2). idc03 prod checkout ~/CascadeProjects/ada-voice is
+    ff-clean at de6c5f2 == origin/main; backend/speaker_gate.py
+    present and wired in pwa_server.py (gate created per /ws session
+    when ADA_SPEAKER_GATE != off; feed() intercepts client PCM before
+    provider.send_audio()).
+  lanes_shadow: >
+    ADA_SPEAKER_GATE=shadow confirmed in the LIVE process env
+    (/proc/<MainPID>/environ) on 2026-12-29 ~08:50 +07:
+      - ada-ha-tony  :8002  (env edited 12-29 08:10:44, restarted 08:31:43)
+      - ada-ha-ada   :8006  (env edited 12-28 20:03:25, restarted 20:05 then 08:33:33)
+      - ada-kk       :8007  (env edited 12-29 08:10:44, restarted 08:31:43)
+    Still unset (=off): ada-chaba :8008, ada-guest :8011,
+    ada-ai-kraut :8003 (michael-ha lane). Env files:
+    ~/.config/secrets/<lane>/backend.env (guest: ~/.config/secrets/ada-guest.env).
+  fleet_restart: >
+    All six lanes restarted 2026-12-29 08:31:43–08:33:33 +07
+    (ada-start-stagger offsets 0/20/35/50/65/110) after the 08:22
+    ff-pull of de6c5f2 — consistent with deploy-ada.sh or equivalent.
+    /api/health ok=true on all six ports.
+  tests: >
+    tests/test_speaker_gate.py 12/12 pass on the deployed idc03 tree
+    (.venv pytest, 7.2s). Full-suite gate (2292 tests) was green at the
+    2026-12-28 18:51 deploy per parent-card comms.
+  soak_data: >
+    ZERO voice sessions on any lane since shadow armed — journal shows
+    no 'speaker gate=' session lines and no speaker-gate transitions
+    fleet-wide since 2026-12-28 20:00. /api/health 'speaker_gate' is
+    null until a live /ws session exists (aggregates _live_sessions
+    only) — null is expected, not broken. The ~24h soak effectively
+    starts with the first real voice session.
+
+how_to_verify_soak:
+  - "journalctl --user -u <unit> --since today | grep -E 'speaker gate=|speaker-gate' — session arm line 'session=<id> speaker gate=shadow' plus 'speaker-gate hold -> pass|drop' transitions and 'speaker-gate shadow decision=...' rate-limited decision logs."
+  - "During a live session: curl -s http://127.0.0.1:<port>/api/health | jq .speaker_gate — per-lane aggregate counters (frames_pass/hold/drop, media_drops, guest_timeouts, person_passes, states)."
+  - "Expect: media-profile audio -> decision=drop; unresolved non-media -> hold then timeout_pass (guest_ok latches); enrolled person -> person hit flush+pass. Shadow forwards EVERYTHING — zero audio-path change."
+
+how_to_enforce_per_lane:
+  - "After ~24h of clean shadow data per lane: edit ~/.config/secrets/<lane>/backend.env on idc03, set ADA_SPEAKER_GATE=enforce, then systemctl --user restart <unit> (staggered — see ada-start-stagger.sh offsets; never restart all at once mid-conversation; deploy-ada.sh drains /ws sessions if used)."
+  - "Lane -> unit/port/env map: tony-ha=ada-ha-tony:8002 (~/.config/secrets/tony-ha/backend.env), ada=ada-ha-ada:8006 (~/.config/secrets/ada-ha/backend.env), kk=ada-kk:8007 (~/.config/secrets/kk-ha/backend.env), chaba=ada-chaba:8008 (~/.config/secrets/ada-chaba.env), guest=ada-guest:8011 (~/.config/secrets/ada-guest.env), kraut/michael=ada-ai-kraut:8003 (~/.config/secrets/michael-ha/backend.env)."
+  - "Rollback any lane: set ADA_SPEAKER_GATE=off (or remove line) + restart — instant, no code change. Enforce-mode bug reports -> flip that lane back to shadow/off first, investigate after."
+  - "Suggested order: ada-ha-ada :8006 first (lab lane, bug was verified there), then ada-ha-tony :8002 (main voice), then kk :8007; chaba/guest/kraut only after their shadow data (if enabled) looks clean — guest lane is the spec's must-not-break case."
+
+notes:
+  - "Media verdicts come from enrolled profiles flagged media:true in the shared speaker-profiles store (speaker_id.is_media) — ADA_SPEAKER_SHADOW_MODEL is only an auxiliary agreement backend and is NOT required for the gate; guest/chaba/kraut envs lack it but media classification still works via the media profile pool."
+  - "ada-ha-ada was previously skipped by deploy-ada.sh ADA_SERVICES; fixed by a5bf705 (restart ALL pwa_server lanes) — verified live: all six units carry the current code."
+  - "Operator was mid-rollout during this dispatch (env edits 08:10, fleet restart 08:31) — dispatch deliberately did NOT edit prod env or restart services; per-lane staging left to operator/next dispatch."
+
+verification_method: >
+  ssh idc03: git -C ~/CascadeProjects/ada-voice rev-parse HEAD origin/main
+  (equal @ de6c5f2); systemctl --user show <unit> -p MainPID +
+  tr '\0' '\n' </proc/<pid>/environ | grep ADA_SPEAKER_GATE;
+  journalctl --user -u <unit> | grep 'speaker';
+  curl -s 127.0.0.1:<port>/api/health .speaker_gate during live session;
+  .venv/bin/python -m pytest tests/test_speaker_gate.py -x -q (12/12).
+
+lessons:
+  - "Spec-gap deploy remainders go stale within hours — always check parent-card comms AND live /proc env + journal before re-doing; here the operator shipped+armed shadow himself the same morning."
+  - "/api/health speaker_gate=null is normal with zero live /ws sessions — it aggregates _live_sessions only; verify the env flag via /proc/<MainPID>/environ instead."
