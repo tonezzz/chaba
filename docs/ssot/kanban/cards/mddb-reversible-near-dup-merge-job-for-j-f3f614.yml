@@ -1,0 +1,72 @@
+id: mddb-reversible-near-dup-merge-job-for-j-f3f614
+title: mddb reversible near-dup merge job for job/* banks — devin-handoff/devin-tony
+column: backlog
+updated: 2026-12-29 19:35
+priority: medium
+tags:
+- mddb
+- memory
+- dedup
+spec: 'Follow-up from mddb-data-consolidation-eval (MEM-3012, report docs/reports/2026-12-29-mddb-data-consolidation-eval.md).
+  Measured: /v1/find-duplicates cosine>=0.95 puts 39.9% of a 5000-doc prefix sample of ada-ha-bank-devin-handoff
+  into similar groups (largest n=145, timer-failure doc families) and 86k similar pairs across ada-ha-bank-devin-tony.
+  This near-dup mass is the likely cause of vector r@10=0.0 on the bank. Build a dedup-merge job: (1) shard /v1/find-duplicates
+  (O(n²) pairwise, ~5k docs/call via gRPC :11024 to dodge the 30s HTTP write timeout — REST cannot return on big
+  collections) or use mode=minhash for scale; (2) merge = REVERSIBLE stamp only — set meta status=superseded + merge_group=<canonical
+  key> + merged_into, never hard-delete (Graphiti expired_at-not-delete precedent; memory-merge-proposals.py is
+  the recommend-mode pattern to mirror); (3) threshold from a stated error budget — 0.95 chains whole job families,
+  likely too loose for same-fact merges; consider exact content-hash first then a higher cosine bar or human review;
+  (4) shakedown on ada-ha-bank-devin-tony (4.4k docs, fully scannable) before touching devin-handoff; (5) gate every
+  batch through the recall eval golden set before/after.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798547725
+  touched_paths:
+  - docs/call
+  - docs/reports/2026-12-29-mddb-data-consolidation-eval.md
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-29 19:35
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 19:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): mddb-ops-plane-sq4-bq-vector-algorithm-e-f8ba5b (docs/reports/2026-12-29-mddb-data-consolidation-eval.md)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (doing/running shares consolidation,
+    content, dedup, handoff, measured, mem)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (review/done shares group,
+    pair, precedent)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (backlog/idle
+    shares batch, cause, collection, higher, measured, meta)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares across, batch, exact,
+    human, whole)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares build, golden, recall,
+    threshold)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''triage-close-candidate-report'' (backlog/idle shares likely, merged,
+    superseded)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-us-edgar-fox-shares-0-421-unit-scale-b178e5'' (backlog/idle
+    shares fact, scale)'
+ref: MEM-3646
