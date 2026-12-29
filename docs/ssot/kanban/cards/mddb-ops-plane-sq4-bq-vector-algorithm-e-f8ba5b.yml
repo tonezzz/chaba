@@ -1,7 +1,7 @@
 id: mddb-ops-plane-sq4-bq-vector-algorithm-e-f8ba5b
 title: mddb ops-plane sq4/bq vector-algorithm eval — needs MDDB_VECTOR_ALGORITHMS + restart window
 column: doing
-updated: 2026-12-29 21:36
+updated: 2026-12-29 22:28
 priority: medium
 tags:
 - mddb
@@ -166,6 +166,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.3932157344547375 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-29 22:28
+  from: devin
+  text: 'Progress: eval moved to con01 read-only follower (no prod restart needed). KEY FINDING: sq/sq4 enforce
+    exact stored-vector dim — 7 collections hold legacy 768-dim vectors (incl. ada-ha-bank-devin-tony, 113k chunks)
+    so text queries embed at 1024-dim return total=0 under sq/sq4 while flat/bq still answer. Full dim audit across
+    all 36 collections done. 3-rep eval (flat/sq/sq4/bq + fts + hybrid, drift pass) now running against follower.
+    pq/opq excluded — k-means never converged (>45min still-trainin'
 ref: MEM-3645
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — runtime env change lands via quadlet edit + restart in a maintenance window,
