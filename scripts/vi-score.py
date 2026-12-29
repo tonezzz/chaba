@@ -50,7 +50,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.cookiejar import CookieJar
 from pathlib import Path
 
@@ -330,6 +330,59 @@ class Yahoo:
                 out[t[0]] = series_of([r], t[0])
         time.sleep(REQUEST_SLEEP)
         return out
+
+
+def _pit_public_date(pit: dict, asof: str, ttype: str) -> str:
+    """First public date (ISO) for one annual period inside a PIT-store
+    record (built by scripts/vi-set-pit-audit.py --emit-store).
+
+    pit.filing[asof] = {statement_group: earliest_filing_date, any, all}.
+    The timeseries type's statement group gates it; a group with no SET
+    row falls back to the period's earliest any-group date; a period
+    with no filing row at all falls back to asof + fallback_lag_days.
+    """
+    filing = (pit.get("filing") or {}).get(asof) or {}
+    grp = (pit.get("type_group") or {}).get(ttype)
+    if grp and grp in filing:
+        return filing[grp]
+    if filing.get("any"):
+        return filing["any"]
+    if filing:
+        return min(filing.values())
+    try:
+        lag = int(pit.get("fallback_lag_days", 150))
+        return (date.fromisoformat(asof) + timedelta(days=lag)).isoformat()
+    except (ValueError, TypeError):
+        return asof
+
+
+def load_pit_fundamentals(pit_dir: Path, symbol: str,
+                          asof: str | None = None) -> dict:
+    """PIT-store ingest (card vi-set-pit-fundamentals): read
+    <pit_dir>/<SYM>.json — {quoteSummary, timeseries (full history),
+    pit.filing} — and return a fundamentals record identical in shape to
+    fetch_fundamentals(), with timeseries restricted to periods that
+    were publicly filed on/before `asof` (default: run date).
+
+    This is an ingest-source option only: scoring, gates and selection
+    are untouched, and the default Yahoo path is unchanged.
+    """
+    safe = re.sub(r"[^A-Za-z0-9.]", "_", symbol)
+    path = pit_dir / f"{safe}.json"
+    rec = _cache_get(path)
+    if rec is None:
+        raise RuntimeError(f"pit fundamentals missing: {path}")
+    cutoff = asof or datetime.now().strftime("%Y-%m-%d")
+    pit = rec.get("pit") or {}
+    ts = rec.get("timeseries") or {}
+    filt = {t: {d: v for d, v in s.items()
+                if _pit_public_date(pit, d, t) <= cutoff}
+            for t, s in ts.items()}
+    return {"symbol": symbol,
+            "fetched_at": rec.get("fetched_at"),
+            "quoteSummary": rec.get("quoteSummary") or {},
+            "timeseries": filt,
+            "pit_source": rec.get("pit_source")}
 
 
 def _cache_get(path: Path) -> dict | None:
@@ -897,6 +950,14 @@ def main() -> int:
     ap.add_argument("--fund-max-age", type=int, default=75,
                     help="refetch fundamentals cache older than N days "
                          "(0 = never expire, pre-2026-12-23 behavior)")
+    ap.add_argument("--pit-dir", type=Path, default=None,
+                    help="ingest fundamentals from a PIT store directory "
+                         "(per-symbol JSON with quoteSummary + full "
+                         "timeseries + pit.filing dates, built by "
+                         "scripts/vi-set-pit-audit.py --emit-store) "
+                         "instead of Yahoo; periods not yet publicly "
+                         "filed are filtered out. Scoring/gates "
+                         "unchanged; default live path unaffected")
     args = ap.parse_args()
 
     today = datetime.now().strftime("%Y-%m-%d")
@@ -908,14 +969,17 @@ def main() -> int:
     universe = [(s, "TH") for s in thai] + [(s, "US") for s in us]
     print(f"universe: {len(thai)} TH + {len(us)} US = {len(universe)}", flush=True)
 
-    y = Yahoo(refresh=args.refresh)
+    y = None if args.pit_dir else Yahoo(refresh=args.refresh)
     cb = None if args.no_bars else _load_backtester()
 
     results = []
     for idx, (sym, region) in enumerate(universe):
         try:
-            rec = fetch_fundamentals(y, sym, args.refresh,
-                                     args.fund_max_age or None)
+            if args.pit_dir:
+                rec = load_pit_fundamentals(args.pit_dir, sym)
+            else:
+                rec = fetch_fundamentals(y, sym, args.refresh,
+                                         args.fund_max_age or None)
         except Exception as e:  # noqa: BLE001
             print(f"[{idx+1}/{len(universe)}] {sym}: FUNDAMENTALS FAIL {e}",
                   file=sys.stderr)
