@@ -1,0 +1,757 @@
+From 7556bab3d36b55240c101d4207fa7ca020f17f53 Mon Sep 17 00:00:00 2001
+From: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 20:07:47 +0700
+Subject: [PATCH] fix(delete): route /v1/delete-batch through BatchDeleter,
+ batch derived-index cleanup (MEM-3288)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+handleDeleteBatch looped deleteDocumentInternal per document — several
+bbolt commits per doc (KV + FTS + TTL + geo + vector stores) — ~193s
+per 500-doc batch on the 25G ops bank. It now shares
+BatchDeleter.ProcessBatchDelete with gRPC and MCP: parallel lookup,
+one commit for the document buckets, then batched cleanup.
+
+commitDelete also skipped afterDelete entirely, so gRPC/MCP batch
+deletes orphaned FTS postings, TTL entries, geo points, vectors,
+image bytes and payloads. afterBatchDelete now runs the same cleanup
+deleteDocumentIf does, with the bolt-backed stores batched
+(1000-doc transactions): VectorStore.DeleteDocs (legacy + chunk +
+summary + image keys), GeoStore.DeleteDocs, TTLManager.RemoveDocs,
+deleteImageBytesBatch, FTSIndex.RemoveDocs; in-memory indexes,
+webhooks and SSE stay per document. OldDoc is retained only when
+MDDB_TRIGGERS=true so trigger evaluation keeps working without
+holding every batch document in memory.
+
+Also switches lookupDocument from unmarshalDoc to loadDoc so
+JSON-serialized documents don't fail the lookup.
+
+Local bench, 500 docs: 167.7ms -> 10.2ms (~16x, 2981 -> 48868 docs/s).
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ services/mddbd/batchdelete.go                 |  97 ++++++++++++++-
+ services/mddbd/batchdelete_bench_test.go      |  79 ++++++++++++
+ services/mddbd/batchdelete_fts_test.go        | 116 ++++++++++++++++++
+ services/mddbd/document_delete.go             |  37 ++++++
+ services/mddbd/http_handlers_delete.go        |  43 +++----
+ services/mddbd/image_store.go                 |  26 ++++
+ services/mddbd/internal/geo/geo_store.go      |  36 ++++++
+ services/mddbd/internal/ttl/ttl.go            |  56 +++++++--
+ .../mddbd/internal/vector/vector_store.go     |  68 ++++++++++
+ 9 files changed, 520 insertions(+), 38 deletions(-)
+ create mode 100644 services/mddbd/batchdelete_bench_test.go
+ create mode 100644 services/mddbd/batchdelete_fts_test.go
+
+diff --git a/services/mddbd/batchdelete.go b/services/mddbd/batchdelete.go
+index 2e73ca99..d17405bf 100644
+--- a/services/mddbd/batchdelete.go
++++ b/services/mddbd/batchdelete.go
+@@ -4,6 +4,7 @@ import (
+ 	"bytes"
+ 	"context"
+ 	"fmt"
++	"log/slog"
+ 	"sync"
+ 
+ 	"mddb/internal/binlog"
+@@ -38,7 +39,15 @@ type DeletedDoc struct {
+ 	DocID   string
+ 	Found   bool
+ 	OldMeta map[string][]string
+-	Error   error
++	// OldDoc is the stored document, kept only when delete triggers are
++	// enabled — they evaluate against its content (MEM-3288: retaining every
++	// document of a large batch would hold the whole batch in memory for a
++	// feature that is off by default).
++	OldDoc *storage.Doc
++	Error  error
++	// deleted marks the documents commitDelete's transaction actually
++	// removed; afterBatchDelete cleans up only those.
++	deleted bool
+ }
+ 
+ // ProcessBatchDelete processes multiple document deletions in parallel
+@@ -110,12 +119,15 @@ func (bd *BatchDeleter) lookupDocument(collection string, deleteDoc *proto.Delet
+ 	err := bd.server.DBViewC(collection, func(tx *bolt.Tx) error {
+ 		bDocs := tx.Bucket(bd.server.BucketNames.Docs)
+ 		if v := bDocs.Get(storage.DocKey(collection, docID)); v != nil {
+-			existingDoc, err := unmarshalDoc(v)
++			existingDoc, err := loadDoc(v)
+ 			if err != nil {
+ 				return err
+ 			}
+ 			result.Found = true
+ 			result.OldMeta = existingDoc.Meta
++			if bd.server.AutomationManager != nil && env("MDDB_TRIGGERS", "false") == "true" {
++				result.OldDoc = existingDoc
++			}
+ 		}
+ 		return nil
+ 	})
+@@ -190,6 +202,7 @@ func (bd *BatchDeleter) commitDelete(collection string, deleted []*DeletedDoc) *
+ 			cacheKey := cache.BuildCacheKey(collection, d.Key, d.Lang)
+ 			bd.server.Cache.Delete(cacheKey)
+ 
++			d.deleted = true
+ 			resp.Deleted++
+ 		}
+ 
+@@ -204,7 +217,87 @@ func (bd *BatchDeleter) commitDelete(collection string, deleted []*DeletedDoc) *
+ 		// Once per batch rather than per document: the generation counter
+ 		// makes one bump enough for the whole collection (GO-031).
+ 		bd.server.invalidateSearchCache(collection)
++		bd.afterBatchDelete(collection, deleted)
+ 	}
+ 
+ 	return resp
+ }
++
++// afterBatchDelete runs the clean-up a committed batch delete owes each
++// document — what deleteDocumentIf's dropDocumentVectors and afterDelete do
++// per document, with the bolt-backed stores batched: one transaction per
++// thousand documents instead of one per document. That per-document commit
++// loop was the delete collapse on the ops bank (MEM-3288): every transport
++// that took this path — gRPC and MCP already did — orphaned the full-text,
++// TTL, geo and vector entries the single-document delete removes.
++func (bd *BatchDeleter) afterBatchDelete(collection string, deleted []*DeletedDoc) {
++	s := bd.server
++	docIDs := make([]string, 0, len(deleted))
++	for _, d := range deleted {
++		if d.deleted {
++			docIDs = append(docIDs, d.DocID)
++		}
++	}
++	if len(docIDs) == 0 {
++		return
++	}
++
++	// Vectors first, as deleteDocumentIf orders them before afterDelete.
++	s.dropBatchVectors(collection, docIDs)
++
++	if s.TTLManager != nil {
++		if err := s.TTLManager.RemoveDocs(collection, docIDs); err != nil {
++			slog.Warn("batch TTL cleanup failed", "collection", collection, "err", err)
++		}
++	}
++	// Automation triggers before FTS cleanup so docs are still searchable,
++	// the order afterDelete keeps.
++	if s.AutomationManager != nil && env("MDDB_TRIGGERS", "false") == "true" {
++		for _, d := range deleted {
++			if !d.deleted || d.OldDoc == nil {
++				continue
++			}
++			doc := *d.OldDoc
++			go s.AutomationManager.EvaluateTriggers(collection, doc, "delete")
++		}
++	}
++	for _, d := range deleted {
++		if !d.deleted {
++			continue
++		}
++		// Payloads leave the backend after the commit, as in
++		// deleteCollection: best effort, logged rather than reported.
++		if err := s.deleteDocPayload(collection, d.DocID); err != nil {
++			slog.Warn("deleting a document body from the collection's backend failed",
++				"collection", collection, "docID", d.DocID, "err", err)
++		}
++		s.invalidateDocReadCaches(collection, d.Key, d.Lang)
++	}
++	if s.FTSIndex != nil {
++		if err := s.FTSIndex.RemoveDocs(collection, docIDs); err != nil {
++			slog.Warn("batch full-text cleanup failed", "collection", collection, "err", err)
++		}
++	}
++	if s.GeoStore != nil {
++		if err := s.GeoStore.DeleteDocs(collection, docIDs); err != nil {
++			slog.Warn("batch geo cleanup failed", "collection", collection, "err", err)
++		}
++	}
++	for _, d := range deleted {
++		if !d.deleted {
++			continue
++		}
++		if s.GeoIndex != nil {
++			s.GeoIndex.Remove(collection, d.DocID)
++		}
++		if s.GeoHashIndex != nil {
++			s.GeoHashIndex.Remove(collection, d.DocID)
++		}
++		if s.WebhookManager != nil {
++			s.WebhookManager.Fire("doc.deleted", collection, d.Key, d.Lang, nil)
++		}
++		if s.SSEHub != nil {
++			s.SSEHub.BroadcastWithAuth("doc.deleted", collection, d.Key, d.Lang, s.AuthManager)
++		}
++	}
++}
+diff --git a/services/mddbd/batchdelete_bench_test.go b/services/mddbd/batchdelete_bench_test.go
+new file mode 100644
+index 00000000..8238c7bd
+--- /dev/null
++++ b/services/mddbd/batchdelete_bench_test.go
+@@ -0,0 +1,79 @@
++package main
++
++import (
++	"context"
++	"fmt"
++	"testing"
++
++	proto "mddb/proto"
++)
++
++// MEM-3288 evidence: the same 500-document delete through the path
++// /v1/delete-batch used to take (a deleteDocumentInternal loop, several bolt
++// commits per document) and the BatchDeleter path it now shares with gRPC
++// and MCP (one commit for the documents, batched commits for the derived
++// indexes). Run:
++//
++//	go test -bench 'BenchmarkDeleteBatch' -benchmem -run '^$' ./services/mddbd/
++
++const deleteBenchDocs = 500
++
++// benchDeleteSetup builds a server holding deleteBenchDocs indexed
++// documents and returns the delete requests for them.
++func benchDeleteSetup(b *testing.B) (*Server, []*proto.DeleteDocument, func()) {
++	b.Helper()
++	s, cleanup := newHandlerTestServer(b)
++	defer s.closeCollectionFiles()
++
++	deletes := make([]*proto.DeleteDocument, 0, deleteBenchDocs)
++	for i := 0; i < deleteBenchDocs; i++ {
++		key := fmt.Sprintf("doc-%05d", i)
++		addTestDoc(b, s, "bench", key, "en", "bench body "+key, nil)
++		deletes = append(deletes, &proto.DeleteDocument{Key: key, Lang: "en"})
++	}
++	return s, deletes, cleanup
++}
++
++// The old /v1/delete-batch behaviour: deleteDocumentInternal per document.
++func BenchmarkDeleteBatchPerDocLoop(b *testing.B) {
++	b.ReportAllocs()
++	for b.Loop() {
++		b.StopTimer()
++		s, deletes, cleanup := benchDeleteSetup(b)
++		b.StartTimer()
++
++		for _, d := range deletes {
++			if err := s.deleteDocumentInternal("bench", d.Key, d.Lang); err != nil {
++				b.Fatal(err)
++			}
++		}
++
++		b.StopTimer()
++		cleanup()
++		b.StartTimer()
++	}
++	b.ReportMetric(float64(deleteBenchDocs)/b.Elapsed().Seconds()*float64(b.N), "docs/s")
++}
++
++// The new shared path: BatchDeleter.ProcessBatchDelete.
++func BenchmarkDeleteBatchBatchDeleter(b *testing.B) {
++	b.ReportAllocs()
++	for b.Loop() {
++		b.StopTimer()
++		s, deletes, cleanup := benchDeleteSetup(b)
++		b.StartTimer()
++
++		resp, err := NewBatchDeleter(s, 8).ProcessBatchDelete(context.Background(), "bench", deletes)
++		if err != nil {
++			b.Fatal(err)
++		}
++		if resp.Deleted != deleteBenchDocs {
++			b.Fatalf("deleted %d of %d", resp.Deleted, deleteBenchDocs)
++		}
++
++		b.StopTimer()
++		cleanup()
++		b.StartTimer()
++	}
++	b.ReportMetric(float64(deleteBenchDocs)/b.Elapsed().Seconds()*float64(b.N), "docs/s")
++}
+diff --git a/services/mddbd/batchdelete_fts_test.go b/services/mddbd/batchdelete_fts_test.go
+new file mode 100644
+index 00000000..86255cbe
+--- /dev/null
++++ b/services/mddbd/batchdelete_fts_test.go
+@@ -0,0 +1,116 @@
++package main
++
++import (
++	"bytes"
++	"context"
++	"net/http"
++	"testing"
++
++	bolt "go.etcd.io/bbolt"
++
++	proto "mddb/proto"
++)
++
++// MEM-3288: batch deletes used to orphan every derived index entry.
++// commitDelete removed the document buckets but never ran afterDelete, so
++// gRPC and MCP batch deletes left full-text postings, TTL entries, geo
++// points and vectors behind — and the HTTP /v1/delete-batch loop paid a
++// bolt commit per document per index. The shared path now batches them.
++func TestBatchDeleteRemovesDerivedEntries(t *testing.T) {
++	s, cleanup := newHandlerTestServer(t)
++	defer cleanup()
++	defer s.closeCollectionFiles()
++
++	term := "zxqvraretoken"
++	for _, key := range []string{"alpha", "beta", "gamma"} {
++		addTestDoc(t, s, "c", key, "en", "the "+term+" document", nil)
++	}
++	// One document with a TTL entry, deleted in the same batch.
++	ttlDoc, _, err := s.addDocument("c", "ttl-doc", "en", nil, "expiring "+term, 3600, true)
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	hits, err := s.FTSIndex.Search("c", term, 10)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(hits) != 4 {
++		t.Fatalf("precondition: %d hits for %q, want 4", len(hits), term)
++	}
++
++	deletes := []*proto.DeleteDocument{
++		{Key: "alpha", Lang: "en"},
++		{Key: "beta", Lang: "en"},
++		{Key: "gamma", Lang: "en"},
++		{Key: "ttl-doc", Lang: "en"},
++		{Key: "ghost", Lang: "en"}, // not found — must not be cleaned or counted
++	}
++	resp, err := NewBatchDeleter(s, 2).ProcessBatchDelete(context.Background(), "c", deletes)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if resp.Deleted != 4 || resp.NotFound != 1 || resp.Failed != 0 {
++		t.Fatalf("deleted %d notFound %d failed %d (%v), want 4/1/0",
++			resp.Deleted, resp.NotFound, resp.Failed, resp.Errors)
++	}
++
++	// Full-text postings for the deleted documents are gone.
++	hits, err = s.FTSIndex.Search("c", term, 10)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(hits) != 0 {
++		t.Errorf("%d FTS hits survived the batch delete: %v", len(hits), hits)
++	}
++
++	// The TTL reverse index holds no entry for the deleted document.
++	if err := s.DBViewC("c", func(tx *bolt.Tx) error {
++		bRev := tx.Bucket([]byte("ttlrev"))
++		if bRev == nil {
++			return nil
++		}
++		return bRev.ForEach(func(k, v []byte) error {
++			if bytes.HasPrefix(k, []byte("c|"+ttlDoc.ID)) {
++				t.Errorf("ttlrev entry %q survived", k)
++			}
++			return nil
++		})
++	}); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// The HTTP /v1/delete-batch handler takes the same BatchDeleter path, so its
++// deletes clean the derived indexes too — and still answer the documented
++// response shape.
++func TestDeleteBatchHandlerRemovesFTSEntries(t *testing.T) {
++	s, cleanup := newHandlerTestServer(t)
++	defer cleanup()
++	defer s.closeCollectionFiles()
++
++	term := "zxqvhttptoken"
++	for _, key := range []string{"one", "two"} {
++		addTestDoc(t, s, "blog", key, "en", "body with "+term, nil)
++	}
++
++	rec := doRequest(t, s.handleDeleteBatch, map[string]any{
++		"collection": "blog",
++		"documents": []map[string]string{
++			{"key": "one", "lang": "en"},
++			{"key": "two", "lang": "en"},
++			{"key": "gone", "lang": "en"},
++		},
++	})
++	if rec.Code != http.StatusOK {
++		t.Fatalf("delete-batch: %d %s", rec.Code, rec.Body.String())
++	}
++
++	hits, err := s.FTSIndex.Search("blog", term, 10)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(hits) != 0 {
++		t.Errorf("%d FTS hits survived the HTTP batch delete: %v", len(hits), hits)
++	}
++}
+diff --git a/services/mddbd/document_delete.go b/services/mddbd/document_delete.go
+index 5dae093c..68e8d3f3 100644
+--- a/services/mddbd/document_delete.go
++++ b/services/mddbd/document_delete.go
+@@ -2,6 +2,7 @@ package main
+ 
+ import (
+ 	"bytes"
++	"log/slog"
+ 	"strconv"
+ 
+ 	"mddb/internal/binlog"
+@@ -137,6 +138,42 @@ func (s *Server) dropDocumentVectors(collection, docID string) {
+ 	}
+ }
+ 
++// dropBatchVectors is dropDocumentVectors for a committed batch delete
++// (MEM-3288): the vector store's bolt records go through DeleteDocs' batched
++// transactions and the image bytes through one transaction, while the
++// in-memory indexes are still cleaned per document — the same split
++// dropDocumentVectors makes for one.
++func (s *Server) dropBatchVectors(collection string, docIDs []string) {
++	if len(docIDs) == 0 {
++		return
++	}
++	if s.VectorStore != nil {
++		if err := s.VectorStore.DeleteDocs(collection, docIDs); err != nil {
++			slog.Warn("removing a deleted batch from the vector store failed",
++				"collection", collection, "documents", len(docIDs), "err", err)
++		}
++	}
++	s.deleteImageBytesBatch(collection, docIDs)
++	for _, docID := range docIDs {
++		s.summaries().remove(collection, docID)
++		s.imageIndex().remove(collection, docID)
++	}
++	if s.VectorStore == nil {
++		return
++	}
++	for _, docID := range docIDs {
++		for _, searcher := range s.VectorSearchers {
++			searcher.Remove(collection, docID)
++			for i := 0; i < 100; i++ {
++				if searcher.CollectionSize(collection) == 0 {
++					break
++				}
++				searcher.Remove(collection, docID+"#"+strconv.Itoa(i))
++			}
++		}
++	}
++}
++
+ // afterDelete runs what follows a committed delete: the TTL entry, the
+ // automation triggers, the read caches, full text, geo, webhooks and SSE.
+ func (s *Server) afterDelete(ref docRef, deleted storage.Doc) {
+diff --git a/services/mddbd/http_handlers_delete.go b/services/mddbd/http_handlers_delete.go
+index 17e9cf4f..5852f747 100644
+--- a/services/mddbd/http_handlers_delete.go
++++ b/services/mddbd/http_handlers_delete.go
+@@ -4,8 +4,8 @@ import (
+ 	"errors"
+ 	"log/slog"
+ 	json "mddb/internal/jsonx"
++	proto "mddb/proto"
+ 	"net/http"
+-	"strings"
+ )
+ 
+ // handleDelete deletes a single document from a collection
+@@ -73,34 +73,29 @@ func (s *Server) handleDeleteBatch(w http.ResponseWriter, r *http.Request) {
+ 		}
+ 	}
+ 
+-	var deleted, notFound, failed int
+-	var errs []string
+-	for _, d := range req.Documents {
+-		if d.Key == "" || d.Lang == "" {
+-			failed++
+-			errs = append(errs, "missing key or lang")
+-			continue
+-		}
+-		if err := s.deleteDocumentInternal(req.Collection, d.Key, d.Lang); err != nil {
+-			if strings.Contains(err.Error(), "not found") {
+-				notFound++
+-			} else {
+-				failed++
+-				errs = append(errs, err.Error())
+-			}
+-			continue
+-		}
+-		deleted++
++	// The same BatchDeleter gRPC and MCP use: parallel lookup plus one
++	// transaction for the document deletes, then batched clean-up of the
++	// full-text, TTL, geo and vector entries. The per-document loop this
++	// replaces paid several bolt commits per document — ~193s for 500 on the
++	// ops bank (MEM-3288).
++	protoDocs := make([]*proto.DeleteDocument, len(req.Documents))
++	for i, d := range req.Documents {
++		protoDocs[i] = &proto.DeleteDocument{Key: d.Key, Lang: d.Lang}
++	}
++	resp, err := NewBatchDeleter(s, 8).ProcessBatchDelete(r.Context(), req.Collection, protoDocs)
++	if err != nil {
++		bad(w, err)
++		return
+ 	}
+ 
+ 	ok(w, map[string]interface{}{
+-		"deleted":  deleted,
+-		"notFound": notFound,
++		"deleted":  resp.Deleted,
++		"notFound": resp.NotFound,
+ 		// Deprecated since 2.19.0: the snake_case spelling of notFound, kept
+ 		// for callers written against it; to be removed in a later minor.
+-		"not_found": notFound,
+-		"failed":    failed,
+-		"errors":    errs,
++		"not_found": resp.NotFound,
++		"failed":    resp.Failed,
++		"errors":    resp.Errors,
+ 	})
+ }
+ 
+diff --git a/services/mddbd/image_store.go b/services/mddbd/image_store.go
+index 65da9ecb..d8583b0c 100644
+--- a/services/mddbd/image_store.go
++++ b/services/mddbd/image_store.go
+@@ -86,6 +86,32 @@ func (s *Server) deleteImageBytes(collection, docID string) {
+ 	})
+ }
+ 
++// deleteImageBytesBatch removes a batch's image bytes in one transaction —
++// deleteImageBytes' counterpart for the batch delete path, which would
++// otherwise pay a commit per document (MEM-3288).
++func (s *Server) deleteImageBytesBatch(collection string, docIDs []string) {
++	if len(docIDs) == 0 {
++		return
++	}
++	_ = s.updateLogged(collection, func(tx *bolt.Tx, bo *binlog.BinlogOps) error {
++		b := tx.Bucket(bucketImages)
++		if b == nil {
++			return nil
++		}
++		for _, docID := range docIDs {
++			key := imageBytesKey(collection, docID)
++			if b.Get(key) == nil {
++				continue
++			}
++			bo.Delete(string(bucketImages), key)
++			if err := b.Delete(key); err != nil {
++				return err
++			}
++		}
++		return nil
++	})
++}
++
+ // deleteCollectionImageBytes removes a collection's image bytes inside the
+ // collection delete's transaction, recording each deletion for followers.
+ func deleteCollectionImageBytes(tx *bolt.Tx, collection string, bo *binlog.BinlogOps) error {
+diff --git a/services/mddbd/internal/geo/geo_store.go b/services/mddbd/internal/geo/geo_store.go
+index e91678aa..3d1a5d70 100644
+--- a/services/mddbd/internal/geo/geo_store.go
++++ b/services/mddbd/internal/geo/geo_store.go
+@@ -79,6 +79,42 @@ func (gs *GeoStore) Delete(collection, docID string) error {
+ 	})
+ }
+ 
++// geoDeleteBatch bounds a write transaction in DeleteDocs: a batch delete
++// removes hundreds of documents, and one transaction per document paid an
++// fsync each (MEM-3288).
++const geoDeleteBatch = 1000
++
++// DeleteDocs removes many documents' geo points in transactions of up to
++// geoDeleteBatch — the batch delete's counterpart to Delete.
++func (gs *GeoStore) DeleteDocs(collection string, docIDs []string) error {
++	for start := 0; start < len(docIDs); start += geoDeleteBatch {
++		end := min(start+geoDeleteBatch, len(docIDs))
++		var bo binlog.BinlogOps
++		err := boltx.Update(gs.rt(), collection, bo.InTx(gs.binlog, func(tx *bolt.Tx) error {
++			b := tx.Bucket(geoBucketName)
++			if b == nil {
++				return nil
++			}
++			for _, docID := range docIDs[start:end] {
++				key := buildGeoKey(collection, docID)
++				if b.Get(key) == nil {
++					continue
++				}
++				bo.Delete("geo", key)
++				if err := b.Delete(key); err != nil {
++					return err
++				}
++			}
++			return nil
++		}))
++		err = bo.Settle(gs.binlog, err)
++		if err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
+ // DeleteCollection drops all geo points for a collection. Called from the
+ // regular /v1/delete-collection path alongside the FTS/vector cleanup.
+ func (gs *GeoStore) DeleteCollection(collection string) error {
+diff --git a/services/mddbd/internal/ttl/ttl.go b/services/mddbd/internal/ttl/ttl.go
+index a841b87e..b63f385a 100644
+--- a/services/mddbd/internal/ttl/ttl.go
++++ b/services/mddbd/internal/ttl/ttl.go
+@@ -104,23 +104,55 @@ func (t *TTLManager) Set(collection, docID string, expiresAt int64) error {
+ func (t *TTLManager) Remove(collection, docID string) error {
+ 	var bo binlog.BinlogOps
+ 	err := boltx.Update(t.rt(), collection, bo.InTx(t.binlog, func(tx *bolt.Tx) error {
+-		bTTL := tx.Bucket(bucketTTL)
+-		bRev := tx.Bucket(bucketTTLRev)
+-
+-		revKey := ttlRevKey(collection, docID)
+-		if old := bRev.Get(revKey); old != nil {
+-			oldExpiry := int64(binary.BigEndian.Uint64(old)) // #nosec G115 -- TTL timestamp within int64 range
+-			oldKey := ttlKey(oldExpiry, collection, docID)
+-			_ = bTTL.Delete(oldKey)
+-			bo.Delete("ttl", oldKey)
+-		}
+-		bo.Delete("ttlrev", revKey)
+-		return bRev.Delete(revKey)
++		return t.removeInTx(tx, &bo, collection, docID)
+ 	}))
+ 	err = bo.Settle(t.binlog, err)
+ 	return err
+ }
+ 
++// removeInTx deletes one document's TTL entries inside tx.
++func (t *TTLManager) removeInTx(tx *bolt.Tx, bo *binlog.BinlogOps, collection, docID string) error {
++	bTTL := tx.Bucket(bucketTTL)
++	bRev := tx.Bucket(bucketTTLRev)
++
++	revKey := ttlRevKey(collection, docID)
++	if old := bRev.Get(revKey); old != nil {
++		oldExpiry := int64(binary.BigEndian.Uint64(old)) // #nosec G115 -- TTL timestamp within int64 range
++		oldKey := ttlKey(oldExpiry, collection, docID)
++		_ = bTTL.Delete(oldKey)
++		bo.Delete("ttl", oldKey)
++	}
++	bo.Delete("ttlrev", revKey)
++	return bRev.Delete(revKey)
++}
++
++// ttlRemoveBatch bounds a write transaction in RemoveDocs: a batch delete
++// removes hundreds of documents, and one transaction per document paid an
++// fsync each (MEM-3288).
++const ttlRemoveBatch = 1000
++
++// RemoveDocs removes TTL entries for many documents in transactions of up
++// to ttlRemoveBatch — the batch delete's counterpart to Remove.
++func (t *TTLManager) RemoveDocs(collection string, docIDs []string) error {
++	for start := 0; start < len(docIDs); start += ttlRemoveBatch {
++		end := min(start+ttlRemoveBatch, len(docIDs))
++		var bo binlog.BinlogOps
++		err := boltx.Update(t.rt(), collection, bo.InTx(t.binlog, func(tx *bolt.Tx) error {
++			for _, docID := range docIDs[start:end] {
++				if err := t.removeInTx(tx, &bo, collection, docID); err != nil {
++					return err
++				}
++			}
++			return nil
++		}))
++		err = bo.Settle(t.binlog, err)
++		if err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
+ // StartCleanup runs a background goroutine that reaps expired documents.
+ func (t *TTLManager) StartCleanup(interval time.Duration) {
+ 	go func() {
+diff --git a/services/mddbd/internal/vector/vector_store.go b/services/mddbd/internal/vector/vector_store.go
+index a7344b6c..325a8a10 100644
+--- a/services/mddbd/internal/vector/vector_store.go
++++ b/services/mddbd/internal/vector/vector_store.go
+@@ -332,6 +332,74 @@ func (vs *VectorStore) Delete(collection, docID string) error {
+ 	})
+ }
+ 
++// vecDeleteBatch bounds a write transaction in DeleteDocs: a batch delete
++// removes hundreds of documents, and one transaction per document paid an
++// fsync each (MEM-3288).
++const vecDeleteBatch = 1000
++
++// DeleteDocs removes every vector record of the given documents — legacy
++// document vectors, chunk vectors, summary (RAG-009) and image (RAG-010)
++// vectors — in transactions of up to vecDeleteBatch documents. It is the
++// batch delete's counterpart to Delete, DeleteSummary and DeleteImage,
++// which a per-document loop would pay three commits for.
++func (vs *VectorStore) DeleteDocs(collection string, docIDs []string) error {
++	for start := 0; start < len(docIDs); start += vecDeleteBatch {
++		end := min(start+vecDeleteBatch, len(docIDs))
++		var bo binlog.BinlogOps
++		err := boltx.Update(vs.rt(), collection, bo.InTx(vs.binlog, func(tx *bolt.Tx) error {
++			b := tx.Bucket(vs.bucketName)
++			if b == nil {
++				return nil
++			}
++			for _, docID := range docIDs[start:end] {
++				if err := deleteVectorDocInTx(b, &bo, collection, docID); err != nil {
++					return err
++				}
++			}
++			return nil
++		}))
++		err = bo.Settle(vs.binlog, err)
++		if err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
++// deleteVectorDocInTx removes one document's records from the vectors bucket
++// inside tx: the legacy key, the summary and image keys, and every chunk key
++// under the docID# prefix. Chunk keys are collected before deleting — bbolt
++// does not support deleting under the cursor that is iterating them.
++func deleteVectorDocInTx(b *bolt.Bucket, bo *binlog.BinlogOps, collection, docID string) error {
++	for _, key := range [][]byte{
++		buildVecKey(collection, docID),
++		SummaryKey(collection, docID),
++		ImageKey(collection, docID),
++	} {
++		if b.Get(key) == nil {
++			continue
++		}
++		if err := b.Delete(key); err != nil {
++			return err
++		}
++		bo.Delete("vectors", key)
++	}
++
++	prefix := []byte("vec|" + collection + "|" + docID + "#")
++	c := b.Cursor()
++	var keys [][]byte
++	for k, _ := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, _ = c.Next() {
++		keys = append(keys, bytes.Clone(k))
++	}
++	for _, k := range keys {
++		if err := b.Delete(k); err != nil {
++			return err
++		}
++		bo.Delete("vectors", k)
++	}
++	return nil
++}
++
+ // LoadCollection loads all embedding records for a collection.
+ // Returns records keyed by their full suffix (docID or docID#N).
+ // Supports both v1 (float32) and v2 (quantized) storage formats.
+-- 
+2.53.0
+
