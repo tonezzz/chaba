@@ -1,7 +1,7 @@
 id: mddb-cms-db-compaction-103-7gb-bbolt-fil-51c9d8
 title: mddb-cms DB compaction — 103.7GB bbolt file drives wedge loop
 column: backlog
-updated: 2026-12-29 09:35
+updated: 2026-12-29 10:18
 tags:
 - mddb
 - idc03
@@ -28,3 +28,18 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (backlog/idle
     shares bbolt, compaction)'
+- at: 2026-12-29 10:18
+  from: devin
+  text: 'COMPACTION IN FLIGHT (2026-12-29 ~10:15 ICT).
+
+
+    Pre-flight done: freed ~30G disk (moved mddb-ops 24G precompact rollback + 2 stale gz backups to idc02:~/mddb-backups-idc03
+    — remote copies verified). df avail 47G->79.5G.
+
+
+    Governed lane running: ansible/playbooks/mddb-ops-maintenance.yml --tags compact -e mddb_compact_target=cms
+    -e mddb_ops_compact_apply=true
+
+    - All gates passed: db=104.5GB, est_live=41.8GB, docs_baseline=699,334
+
+    - mddb-cms STOPPED ~10:15 — planned full write outage until compact+sw'
