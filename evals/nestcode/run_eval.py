@@ -569,6 +569,7 @@ def run_arm_record(rec: dict, arm: str, args, gen_s1, gen_s2,
 
     prompt_s2 = build_prompt()
     code_so_far, test_so_far = "", ""
+    s2_raw = ""
     verify = {"check": "skipped", "ok": False, "detail": ""}
     first_pass = None
     fix_iters = 0
@@ -585,6 +586,8 @@ def run_arm_record(rec: dict, arm: str, args, gen_s1, gen_s2,
             break
         s2_lat += time.time() - ts
         usage_add(row, u2, "s2_")
+        if args.store_raw:
+            s2_raw = s2  # keep last attempt — that's the verified code
         blocks = code_blocks(s2, "python" if not is_rs else "rust")
         if not blocks:
             verify = {"check": "parse_fail", "ok": False,
@@ -635,6 +638,8 @@ def run_arm_record(rec: dict, arm: str, args, gen_s1, gen_s2,
     row["verify"] = {k: v for k, v in verify.items() if k != "raw_tail"}
     if verify.get("raw_tail") and not verify.get("ok"):
         row["verify"]["detail"] = (verify.get("detail") or "")
+    if args.store_raw and s2_raw:
+        row["stage2_raw"] = s2_raw[:60000]
     row["total_latency_s"] = round(time.time() - t0, 1)
     # roll s2 tokens into totals too (s2_ prefix kept separate already)
     tin = row.get("s1_prompt_tokens", 0) + row.get("s2_prompt_tokens", 0)
@@ -680,6 +685,10 @@ def main() -> None:
     ap.add_argument("--fix-iters", type=int, default=3,
                     help="compile-fix iterations after first failure "
                          "(0 = single-shot, legacy behavior)")
+    ap.add_argument("--store-raw", action="store_true",
+                    help="store raw stage-2 model output in results rows "
+                         "(needed by score_diff.py for reference_diff "
+                         "scoring; ~10-50KB/record)")
     ap.add_argument("--max-files", type=int, default=15,
                     help="skip records touching more files (spec too broad)")
     ap.add_argument("--rust-host", default=None,
