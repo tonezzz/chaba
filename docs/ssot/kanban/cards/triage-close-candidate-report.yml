@@ -1,7 +1,7 @@
 id: triage-close-candidate-report
 title: 'Board triage: auto-surface close-candidate backlog cards (read-only report)'
 column: backlog
-updated: 2026-12-29 16:19
+updated: 2026-12-29 21:22
 brief: Add a read-only report/script that scores backlog cards for likely-safe closure using evidence signals (done/merged/verified
   comms, cleared alerts, superseded rollouts/spec-gaps) with negative filters; output evidence + proposed close
   commands for confirmation only.
@@ -82,5 +82,27 @@ comms:
   from: devin
   text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
     verify current state, then execute or close with evidence.'
+- at: 2026-12-29 21:22
+  from: chaba
+  text: spec host pin — target_host=idc02
+- at: 2026-12-29 21:22
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 21:22
+  from: chaba
+  text: queued for processing
+- at: 2026-12-29 21:22
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-drift-stale-unit-installers-20261221
+    (host:idc02); fix-failing-daily-lanes-ansible-audit-dr-f40ded (host:idc02); fleet-chronic-job-failures-triage
+    (host:idc02); hotmail-old-mail-triage (host:idc02) — auto-extracted hints, verify before parallel dispatch'
 spec_verified: '2026-12-29'
 ansible: 'na: read-only board report script in repo; no host/service configuration'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798554137
+  target_host: idc02
+  lane: devin
+  lane_source: fallback
+claim: {}
