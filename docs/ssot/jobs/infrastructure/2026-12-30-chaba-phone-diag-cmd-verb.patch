@@ -1,0 +1,124 @@
+From 0f159dca0257968346749f2f39ac961704f4b26c Mon Sep 17 00:00:00 2001
+From: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 06:49:46 +0700
+Subject: [PATCH] feat(diag): phone-cmd diag/bounce verbs + sherpa-onnx R8 keep
+ fix
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Two changes, both needed to close the diagnostics done-when remotely:
+
+1. PhoneCmdAgent gains 'diag' (Diagnostics ring dump: per-source status
+   chips + newest 30 events as text) and 'bounce [ctrl]' (ControlAgent
+   .kick() -> ws close -> ~2s redial). All three cmd entry points share
+   the allowlist, so the verbs work via card-comms poll, ws-control
+   push, or DebugServer /cmd — including takeover mode with dead
+   Termux, the exact field case. ControlAgent.kick() resets the retry
+   counter and closes the socket so the reconnect loop redials fast.
+
+2. proguard-rules.pro keeps com.k2fsa.sherpa.onnx.** — R8 was
+   stripping KeywordSpotterResult's constructor (JNI constructs it
+   reflectively), crashing every wake-mode session with
+   NoSuchMethodError. Observed live on vc123 2026-12-30: input_mode=wake
+   crash-looped the whole app (ws_state=down fleet-wide).
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ app/proguard-rules.pro                        |  5 +++
+ .../dev/chaba/phone/agent/ControlAgent.kt     |  7 +++
+ .../dev/chaba/phone/agent/PhoneCmdAgent.kt    | 43 ++++++++++++++++++-
+ 3 files changed, 53 insertions(+), 2 deletions(-)
+
+diff --git a/app/proguard-rules.pro b/app/proguard-rules.pro
+index 9eba7b6..62f3bdc 100644
+--- a/app/proguard-rules.pro
++++ b/app/proguard-rules.pro
+@@ -4,3 +4,8 @@
+ -keepattributes SourceFile,LineNumberTable
+ # BuildConfig fields are read reflectively by some tooling.
+ -keep class dev.chaba.phone.BuildConfig { *; }
++# sherpa-onnx JNI boundary: native code constructs KeywordSpotterResult
++# and calls back into these classes reflectively — R8 strips the
++# "unused" constructor and the app dies with NoSuchMethodError on the
++# first KWS decode (seen live on-device 2026-12-30, vc123 wake mode).
++-keep class com.k2fsa.sherpa.onnx.** { *; }
+diff --git a/app/src/main/java/dev/chaba/phone/agent/ControlAgent.kt b/app/src/main/java/dev/chaba/phone/agent/ControlAgent.kt
+index a79695f..f097203 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/ControlAgent.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/ControlAgent.kt
+@@ -60,6 +60,13 @@ class ControlAgent(
+     @Volatile var totalRetries = 0
+         private set
+ 
++    /** Force the reconnect loop to redial promptly — the phone-cmd
++     *  'bounce' verb uses this to prove the Diagnostics feed live. */
++    fun kick() {
++        attempt = 0
++        runCatching { ws?.close(1000, "kick") }
++    }
++
+     /** Send a liveness beat over the control channel; returns false when
+      *  the socket is down so the caller can fall back to HTTP. */
+     fun sendBeat(payload: JSONObject): Boolean {
+diff --git a/app/src/main/java/dev/chaba/phone/agent/PhoneCmdAgent.kt b/app/src/main/java/dev/chaba/phone/agent/PhoneCmdAgent.kt
+index dac3ccf..85b3585 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/PhoneCmdAgent.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/PhoneCmdAgent.kt
+@@ -322,10 +322,49 @@ class PhoneCmdAgent(private val context: Context) {
+             }
+             "wake" -> DeviceOps.wake(context)
+             "revive", "termux_up", "termux" -> revive()
++            "diag", "diagnostics" -> diagDump()
++            "bounce" -> bounceCmd(arg)
+             "nmap", "restart", "exec" ->
+                 "unsupported natively ($c is a Termux/shell command — " +
+-                    "native agent only owns status|location|photo|mic|wake|revive)"
+-            else -> "unknown command '$c' — native allowlist: status location photo mic wake revive"
++                    "native agent only owns status|location|photo|mic|wake|revive|diag|bounce)"
++            else -> "unknown command '$c' — native allowlist: status location photo mic wake revive diag bounce"
++        }
++    }
++
++    /** Diagnostics ring as text: per-source status chips (the screen's
++     *  header cards) then the newest events, newest-first. Same data
++     *  DiagnosticsScreen renders — this is the remote read path for
++     *  field forensics. */
++    private fun diagDump(): String {
++        val sb = StringBuilder()
++        for (src in listOf("voice", "ctrl", "hb", "inbox",
++                "phonecmd", "update", "vad")) {
++            val st = Diagnostics.statusOf(src) ?: continue
++            sb.append("[$src] ${st.chip}")
++            if (st.detail.isNotEmpty()) sb.append(" — ${st.detail}")
++            sb.append(" · seen ${Diagnostics.formatAge(st.ts)}\n")
++        }
++        sb.append("-- events --\n")
++        for (e in Diagnostics.tail(30).asReversed()) {
++            sb.append("${Diagnostics.formatTs(e.ts)} [${e.src}] ${e.msg}\n")
++        }
++        return sb.toString().trimEnd().take(MAX_OUT)
++    }
++
++    /** Force a reconnect on a long-lived channel so the Diagnostics feed
++     *  proves it live (done-when: forced reconnect in feed within
++     *  seconds). 'ctrl' kicks the /ws-control socket — its reconnect
++     *  loop redials in ~2s and the open/failure/retry events land in
++     *  the ring immediately. */
++    private fun bounceCmd(arg: String): String {
++        return when (arg.trim().lowercase().ifEmpty { "ctrl" }) {
++            "ctrl", "control" -> {
++                val c = dev.chaba.phone.ChabaService.controlAgent
++                    ?: return "control agent not running"
++                c.kick()
++                "control ws kicked — watch 'ctrl' events in diag"
++            }
++            else -> "bounce supports: ctrl (got '$arg')"
+         }
+     }
+ 
+-- 
+2.53.0
+

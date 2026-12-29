@@ -1,0 +1,102 @@
+id: 2026-12-30-chaba-phone-diag-cmd-verb
+title: "chaba-phone — phone-cmd diag/bounce verbs + sherpa-onnx R8 keep fix (diagnostics done-when)"
+card: chaba-phone-in-app-diagnostics-screen-ws-1b2266
+dispatch: 20261230-055252-repo-chaba-phone-android-kotli
+host: mn01 (authoring), tony-dell (build — omen unreachable all session)
+date: 2026-12-30
+status: built+unit-tested green on tony-dell; commit 0f159dc on
+  dispatch/20261230-diag-cmd; merge+publish operator-gated (no push);
+  phone currently tailnet-dark after a remote wifi-toggle attempt
+
+summary: |
+  The diagnostics screen itself shipped in vc123 and was re-verified
+  live this dispatch via adb+run-as (see below). This dispatch closes
+  the remaining done-when gap — remote read of the Diagnostics ring
+  and a remotely-triggerable reconnect — and fixes a live crash that
+  was keeping the whole app down.
+
+  Branch dispatch/20261230-diag-cmd @ 0f159dc (off origin/main 7782250,
+  github.com:tonezzz/chaba-phone — note: omen remote is stale at
+  8d22bc6; GitHub origin is canonical now):
+
+  1. PhoneCmdAgent.runCmd gains 'diag'/'diagnostics' -> diagDump()
+     (per-source status chips voice/ctrl/hb/inbox/phonecmd/update/vad
+     + newest 30 ring events, newest-first, .take(MAX_OUT)) and
+     'bounce [ctrl]' -> bounceCmd() -> ControlAgent.kick(). All three
+     cmd entry points share the allowlist (card-comms poll,
+     ws-control push, DebugServer /cmd), so the verbs work in takeover
+     mode with dead Termux — the exact field case. kick() resets the
+     retry counter and closes the socket; the loop redials in ~2s and
+     emits closing/retry/open events — a forced reconnect provable
+     within seconds.
+
+  2. proguard-rules.pro: -keep class com.k2fsa.sherpa.onnx.** { *; }
+     R8 (debug isMinifyEnabled=true) was stripping
+     KeywordSpotterResult's (String,[String,[F) constructor — the JNI
+     constructs it reflectively — so every wake-mode capture died with
+     NoSuchMethodError. Verified in the built APK: the class is now
+     `public final` with the full ctor + all members (baksmali check).
+     This was the live crash-looping vc123 on the phone.
+
+live_findings: |
+  - vc123 on device was crash-looping: input_mode=wake ->
+    SherpaKwsDetector.feed -> kws.getResult -> NoSuchMethodError ->
+    FATAL, process died ~5s after every launch. Explains the fleet's
+    ws_state=down. Fixed on-device for verification by flipping
+    shared_prefs input_mode wake->ptt via run-as (app then ran clean;
+    Diagnostics screen + feed verified via uiautomator dump, remote
+    scroll via input swipe works — prior "rows below fold, no remote
+    scroll" gap is closed by adb input, no new build needed).
+  - tony-omen unreachable all session (tailscale relay-only, ping
+    loss) — its chaba-phone checkout, gradle caches and debug.keystore
+    are stranded. GitHub origin is the live remote; omen's repo is
+    behind (omen/main=8d22bc6 vs origin/main=7782250).
+  - mn01 has no Java/Android toolchain and only ~1.3G free RAM —
+    Gradle daemon + Kotlin daemon OOM-die. Toolchain installed fresh
+    (Temurin 17.0.21.1+2, cmdline-tools + platform-35 + build-tools
+    35.0.0) then the build moved to tony-dell where it went green.
+  - Published vc123's BuildConfig was extracted from the APK via
+    jadx — all 7 lane keys + DEVICE_ID + IMMICH + NAVI values
+    reproduced bit-for-bit in the new build (env-var path in
+    build.gradle.kts; PORCUPINE_KEY is "" upstream — never provisioned).
+  - At ~06:36+07 a `svc wifi disable; sleep 4; svc wifi enable`
+    forced-reconnect attempt dropped the adb transport mid-command;
+    `svc wifi enable` apparently never ran on-device. Phone has been
+    tailnet-unreachable since (tailnet_up=no, adb_endpoint empty,
+    heartbeat stale >17min at last check). Needs a physical wifi
+    toggle or power cycle — flagged on card comms.
+
+build_verify: |
+  tony-dell ~/chaba-phone-dispatch (rsync of mn01 clone):
+    JAVA_HOME=~/tools/jdk17 ANDROID_HOME=~/android-sdk \
+    source /tmp/build-env.sh (lane keys + DEVICE_ID + IMMICH + NAVI,
+    values verified against published vc123 BuildConfig via jadx)
+    ./gradlew :app:assembleDebug :app:testDebugUnitTest
+  -> BUILD SUCCESSFUL 7m15s; 9 unit-test classes, 0 failures.
+  APK: app/build/outputs/apk/debug/app-debug.apk (~55.7MB, debug
+  signature = host debug.keystore — NOT omen's, so install -r over
+  vc123 will fail signature check until omen's keystore is available
+  or the app is uninstalled/reinstalled).
+
+merge_path: |
+  No push from dispatch (guard + rules). Branch + commit live at
+  mn01:~/chaba-phone-mn01 (dispatch/20261230-diag-cmd,
+  0f159dc) and tony-dell:~/chaba-phone-dispatch (same commit).
+  Patch: this file's sibling .patch (git format-patch -1).
+  To land: fetch branch onto any host with github creds
+  (https://github.com/tonezzz/chaba-phone, token in
+  ~/.git-credentials on tony-dell/mn01), merge to main, then
+  scripts/publish-apk.sh on a host with JDK17+SDK (dell now has
+  both at ~/tools/jdk17 + ~/android-sdk — publish-apk.sh defaults
+  match those paths).
+
+verify_plan: |
+  After merge+publish+install:
+    1. card comms "phone-cmd: diag" -> takeover poll or ws push ->
+       ring dump returns as comms = remote Diagnostics read.
+    2. "phone-cmd: bounce" then "phone-cmd: diag" -> fresh
+       [ctrl] closing code=1000 / retry in 2s / open events with
+       current timestamps = forced reconnect in feed within seconds.
+  Interim proof already captured: Diagnostics screen rendered live
+  status cards + scrolling event feed on vc123 via adb (see
+  live_findings); uiautomator dumps are the evidence trail.
