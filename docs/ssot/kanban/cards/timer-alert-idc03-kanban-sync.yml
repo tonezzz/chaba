@@ -1,7 +1,7 @@
 id: timer-alert-idc03-kanban-sync
 title: Timer kanban-sync on idc03 failing
 column: backlog
-updated: 2026-12-29 07:10
+updated: 2026-12-29 07:22
 priority: high
 auto_done_when:
 - job_green:kanban-sync@idc03
@@ -278,6 +278,15 @@ comms:
   from: devin
   text: '[still suspicious] `kanban-sync.timer` on `idc03` is enabled+active but has NO next elapse on either clock
     (active-elapsed / Trigger:n/a) — last trigger 12-29 06:59. Fix: `systemctl --user restart kanban-sync.timer`
+    on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+- at: 2026-12-29 07:22
+  from: devin
+  text: '[still suspicious] Last run (12-29 07:13) of `kanban-sync.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u kanban-sync.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-29 07:22
+  from: devin
+  text: '[still suspicious] `kanban-sync.timer` on `idc03` is enabled+active but has NO next elapse on either clock
+    (active-elapsed / Trigger:n/a) — last trigger 12-29 07:13. Fix: `systemctl --user restart kanban-sync.timer`
     on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
 action:
   status: done
