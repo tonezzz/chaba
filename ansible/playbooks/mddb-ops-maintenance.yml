@@ -25,8 +25,10 @@
 #     df avail >= 2x DB + 10GiB,
 #     /v1/stats baseline reachable. Post-checks: health 200, doc-count
 #     no-loss assert, /v1/add probe <10s on compact-probe (deleted after),
-#     df delta, and precompact rollback retention (keep newest 1 —
-#     unbounded rollback files caused the 2026-12-06 disk incident).
+#     df delta, and precompact rollback retention (keep newest 1 under
+#     max(30GiB, 3x live size) — unbounded rollback files caused the
+#     2026-12-06 disk incident, and 2026-12-29's bloated-DB rollbacks
+#     parked 133G on idc03).
 #     Multi-bank (2026-12-12, card idc03-disk-89-mddb-data-93g-backups-68g-a1521b):
 #     -e mddb_compact_target=<ops|leader|cms> selects the bank; default ops.
 #     leader (:11023) has binlog replication to con01 — compaction preserves
@@ -788,6 +790,28 @@
           changed_when: mddb_ops_rollback_prune.stdout | trim | length > 0
           tags: [compact]
 
+        - name: compact | Post — size-cap the surviving rollback
+          # 2026-12-29 (MEM-3288 follow-up): "keep newest 1" parked 133G
+          # of known-freelist rollback on idc03 (cms 104G + ops 28G vs
+          # ~5G live DBs) — 59% of used disk. The rollback exists for
+          # catastrophic compact failure; post-checks (health, doc-count,
+          # write probe) already passed, so a bloated rollback bigger
+          # than max(30GiB, 3x live size) costs more disk than its
+          # recovery value. Deletes the survivor too when oversized;
+          # a missing rollback is recoverable (re-ingest/snapshot),
+          # a full disk is not.
+          ansible.builtin.shell: >-
+            podman unshare sh -c 'cd {{ m_c.data_dir }} &&
+            newest=$(ls -1 {{ mddb_ops_db_name }}.precompact-* 2>/dev/null | sort | tail -1) &&
+            [ -n "$newest" ] || exit 0;
+            sz=$(stat -c %s "$newest");
+            cap=$(( {{ mddb_ops_compact_stat.stat.size }} * 3 ));
+            [ $cap -lt 32212254720 ] && cap=32212254720;
+            if [ "$sz" -gt "$cap" ]; then rm -f "$newest" && echo "pruned oversized rollback $newest (${sz}B > cap ${cap}B)"; fi'
+          register: mddb_ops_rollback_cap
+          changed_when: mddb_ops_rollback_cap.stdout | trim | length > 0
+          tags: [compact]
+
         - name: compact | Report result + rollback path
           ansible.builtin.debug:
             msg: >-
@@ -799,7 +823,8 @@
               {{ (mddb_ops_df_post.stdout_lines | default([], true) | last | default('?') | trim) }}B.
               Rollback retained: {{ m_c.data_dir }}/{{ mddb_ops_db_name }}.precompact-{{ mddb_ops_compact_ts }}
               (newest of {{ (mddb_ops_rollback_prune.stdout_lines | default([]) | length) + 1 }};
-              older pruned: {{ mddb_ops_rollback_prune.stdout | default('none') | trim }})
+              older pruned: {{ mddb_ops_rollback_prune.stdout | default('none') | trim }};
+              size-cap pruned: {{ mddb_ops_rollback_cap.stdout | default('none') | trim }})
           tags: [compact]
 
         # ── result + baseline persistence (mddb-scheduled-compaction) ──
