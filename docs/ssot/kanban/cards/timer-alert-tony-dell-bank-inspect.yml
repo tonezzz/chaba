@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-bank-inspect
 title: Timer bank-inspect on tony-dell failing
 column: doing
-updated: 2026-12-29 18:06
+updated: 2026-12-29 18:09
 priority: high
 auto_done_when:
 - job_green:bank-inspect@tony_dell
@@ -123,6 +123,10 @@ comms:
     12-27 journal rotated out but identical timeouts hit 12-28 + twice 12-29. Client had zero retry: ~40 pages x
     fast-503/60s-timeout blew past TimeoutStartSec=900 -> SIGTERM. CMS timer-timeline-tony-dell confirms timeout
     exit=15. Fix committed on dispatch branch: bank-inspect.py now retri'
+- at: 2026-12-29 18:09
+  from: chaba
+  text: 'merge-sweep: devin-task-25691229-180143-investigate-why-the-user-level no longer active on tony-dell but
+    card still says running — sweeping its branch'
 spec: 'Investigate why the user-level systemd timer/service `bank-inspect.service` on host `tony-dell` timed out
   during its run on 12-27 at 05:57 by querying the host journal via `journalctl --user -u bank-inspect.service`,
   and cross-reference the CMS `timer-timeline-tony-dell`. Target repo: chaba (fleet ops covering host services,
@@ -142,6 +146,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691229-180143-investigate-why-the-user-level
+  sweep:
+    stale_running: 2026-12-29 18:09
 claim:
   since: 2026-12-29 18:00
   session: 25691229-180143-investigate-why-the-user-level
