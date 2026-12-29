@@ -1,0 +1,77 @@
+id: network-cable-speed-bench-tool
+title: Fleet cable & bandwidth benchmark tool (net-cable-bench + Ansible playbook)
+column: backlog
+updated: 2026-12-29 20:01
+brief: Turn ad-hoc wired cable diagnostics into a reusable fleet benchmark tool catching PHY downshifts, CRC/align
+  errors under load, wrong-subnet ports, and wired-vs-Wi-Fi route-metric traps, with before/after cable swap comparison
+  and catalog registration.
+priority: medium
+tags:
+- network,ansible,tooling,ops
+spec: "Phase 1 (MVP):\n1. Build scripts/ops/net-cable-bench.py (local or SSH, JSON + table output):\n   - L1 health:
+  ethtool negotiated speed/duplex, link-partner advertised modes (100M vs 1G), recent kernel downshift/carrier-flap
+  count, pre/post NIC error deltas (rx_crc_errors, rx_errors, tx_errors, align_errors, rx_missed, tx_dropped, collisions).\n
+  \  - L2/L3 routing guard: verify wired NIC wins both ip -4 route get and ip -6 route get over Wi-Fi (catch metric
+  30000 / ipv6 disabled traps) and gateway ARP matches home 192.168.2.0/24.\n   - Latency & throughput: 20-pkt wired-bound
+  ping to gateway + peer, Cloudflare 50MB DL x3 / UL x2 (--mode wan).\n   - Swap comparison: --save-baseline <tag>
+  and --compare <file> printing side-by-side Before vs After + PASS/WARN/FAIL verdict.\n2. Add read-only Ansible
+  playbook ansible/playbooks/network-speed-bench.yml (--limit scoped, respects portable/macos/disabled) writing
+  timestamped artifacts to reports/ansible-benchmark/network-speed/<ts>/.\n3. Register in NestTools (docs/ssot/infrastructure/ssot.tools.yml)
+  and script registry (docs/ssot/ssot.registry.script.yml).\n\nFollow-ups (separate cards/phases):\n- Phase 2: Ansible-managed
+  LAN-only (192.168.2.0/24) UFW rule for iperf3 TCP 5201 so --mode lan tests true ~940 Mbps cable throughput without
+  ISP variance.\n- Phase 3: Fold lightweight zero-bandwidth L1 speed + error delta + wired-beats-Wi-Fi metric check
+  into ansible/playbooks/network-drift-audit.yml and surface latest JSON in sysdiag."
+ref: SYS-3649
+comms:
+- at: 2026-12-29 20:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'spec-refs: 1 refs — 0 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares artifact, baseline,
+    bench, benchmark, build, latency)'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 168, 192, network, routing)'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares json, latency, local,
+    match, ups)'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares json, managed, nesttool, playbook)'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares artifact, benchmark,
+    registry, table)'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares cloudflare,
+    guard, route)'
+- at: 2026-12-29 20:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/queued shares json, maco,
+    ssh)'
+awaiting_action: true
