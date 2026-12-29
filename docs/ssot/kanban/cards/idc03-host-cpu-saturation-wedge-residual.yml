@@ -1,7 +1,7 @@
 id: idc03-host-cpu-saturation-wedge-residual
 title: idc03 host CPU saturation — residual mddb wedge driver after MEM-3515
 column: backlog
-updated: 2026-12-29 07:53
+updated: 2026-12-29 07:54
 brief: idc03 (4c/16G) runs at load 14-24 with mddb leader+cms, ollama LLM (qwen3:8b at ~94% CPU for 10h+), and 49
   user services. mddb-cms wedged again overnight 12-28/29 from host contention even with the embed-store-park fix
   live — write handlers hit 19m vs 2m timeout, search slots 4/4 rejecting. The embed amplifier is fixed; host capacity
@@ -81,6 +81,13 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=ansible/playbooks/idc03-memory-guard.yml by devin: live
     infra refs re-verified 12-29; CPUWeight work lands in the ansible-owned drop-in dir'
+- at: 2026-12-29 07:54
+  from: devin
+  text: 'ATTRIBUTION (07:55): ollama.service journal 2h — 12x POST /api/generate from tony-dell 100.68.142.13 (the
+    qwen3:8b CPU peg; model expires_at=2319 = keep-alive forever, 5.5GB RSS) + 4 hits from idc02 100.123.163.11
+    (litellm via upstream-fwd-11448 socket -> :11434). qwen3:8b at ~9.7tok/s on VPS CPU = ~94% of one core continuously.
+    Candidate dell callers: anything with OLLAMA/LLM base -> idc03:11434 direct (NOT via llm-admission-shim :11450
+    or tony-omen); check job envs + litellm route configs next'
 awaiting_action: true
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/idc03-memory-guard.yml
