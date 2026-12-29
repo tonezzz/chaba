@@ -507,6 +507,10 @@ def main():
     ap.add_argument("--reps", type=int, default=1)
     ap.add_argument("--out", default=str(REPORTS))
     ap.add_argument("--ollama-url", default=os.environ.get("OLLAMA_URL", "http://100.75.102.88:11434"))
+    ap.add_argument("--ollama-model", default=os.environ.get("BENCH_OLLAMA_MODEL", "hermes3:8b"),
+                    help="Ollama model for the hermes lane")
+    ap.add_argument("--ollama-lane-name", default="hermes",
+                    help="Lane label to record when using --ollama-model")
     ap.add_argument("--ollama-min-toks", type=float, default=8)
     ap.add_argument("--or-model", default=os.environ.get("ADA_OR_MODEL", "nvidia/nemotron-3.5-super-vl:free"))
     ap.add_argument("--or-base", default="https://openrouter.ai/api/v1")
@@ -541,13 +545,15 @@ def main():
         if name == "l0":
             lanes[name] = "l0"
         elif name == "hermes":
-            ok, note = ollama_preflight(args.ollama_url, "hermes3:8b", args.ollama_min_toks)
+            model = args.ollama_model
+            lane_name = args.ollama_lane_name or name
+            ok, note = ollama_preflight(args.ollama_url, model, args.ollama_min_toks)
             if not ok:
-                print(f"hermes preflight FAIL: {note}; skipping lane")
+                print(f"{lane_name} preflight FAIL ({model}): {note}; skipping lane")
                 continue
-            print(f"hermes preflight OK: {note}")
-            lanes[name] = OpenAILane(name, args.ollama_url + "/v1", "none", "hermes3:8b",
-                                     timeout=args.timeout)
+            print(f"{lane_name} preflight OK ({model}): {note}")
+            lanes[lane_name] = OpenAILane(lane_name, args.ollama_url + "/v1", "none", model,
+                                           timeout=args.timeout)
         elif name == "clawbot":
             if not or_key:
                 print("clawbot: no OPENROUTER_API_KEY; skipping lane")
@@ -593,6 +599,7 @@ def main():
     meta = {"frozen_at": corpus["frozen_at"], "count": len(cards),
             "gold_window": corpus["gold_window"], "comms_window": args.comms_window,
             "reps": args.reps, "or_model": args.or_model, "flash_model": args.flash_model,
+            "ollama_model": args.ollama_model,
             "corpus": str(corpus_path)}
     jp.write_text(json.dumps({"meta": meta, "summary": rows, "details": details}, indent=2),
                   encoding="utf-8")
