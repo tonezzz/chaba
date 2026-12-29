@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: review
-updated: 2026-12-30 02:01
+updated: 2026-12-30 02:03
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -63,10 +63,6 @@ action:
   verified: true
 ref: OPS-3530
 comms:
-- at: 2026-12-29 03:28
-  from: chaba
-  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
-    isn''t auto-merged; attempt limit reached, needs a human'
 - at: 2026-12-29 03:28
   from: chaba
   text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
@@ -832,6 +828,10 @@ comms:
   text: 'pub milestone: card verified: opencode-lane-capacity-expansion-grow-ca-9b8d90 on idc03 — dispatch/20261229-201318-phase-1-pool-expansion-no-code
     already in origin/master — verified — held in review (multi-item — dispatch/20261229-201318-phase-1-pool-expansion-no-code
     already in origin/master — verified — held in review (multi-item spec but no dispatch-outcome doc for 20 [evt-b4309e14121b571a]'
+- at: 2026-12-30 02:03
+  from: devin
+  text: 'raised request phase-3-s4-unblock-ops-3545-tool-denial-d992f7: Phase 3 S4 unblock: OPS-3545 tool_denial
+    fix merged (a240b8aa, card done) ~21h ago — your fix-then-fasttrack answer said'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -952,6 +952,18 @@ requests:
   - Wire _07/_08 legs now anyway (will 403 until keys land)
   suggested: I will paste the minted keys into mddb-gemini.env on idc02+idc03 and run the S4 fast-track
   answer: Wire _07/_08 legs now anyway (will 403 until keys land)
+- id: phase-3-s4-unblock-ops-3545-tool-denial-d992f7
+  ask: 'Phase 3 S4 unblock: OPS-3545 tool_denial fix merged (a240b8aa, card done) ~21h ago — your fix-then-fasttrack
+    answer said you would run lane_gate fast-track S3->S4 on idc02 with attestation. idc02 stage.json still S3.
+    Run it now, or should a dispatch run it with a tony-attested JSON (mn01/omen precedent)?'
+  status: open
+  at: 2026-12-30 02:03
+  from: devin
+  options:
+  - tony-fasttrack — I run lane_gate fast-track S3->S4 on idc02 myself
+  - devin-fasttrack — dispatch runs lane_gate fast-track on idc02 with a tony-attested JSON
+  - hold-s4 — leave idc02 at S3 for now
+  suggested: tony-fasttrack — I run lane_gate fast-track S3->S4 on idc02 myself
 claim:
   since: 2026-12-30 01:58
 review_kind: verify
