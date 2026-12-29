@@ -1,7 +1,7 @@
 id: decision-models-card-judgment-eval
 title: 'Decision-plane eval: open-weight System-1 models (Laya / Joey-1 / Kev) on card-judgment'
 column: doing
-updated: 2026-12-29 23:37
+updated: 2026-12-29 23:40
 brief: Benchmark verified open-weight System-1 decision models (convaiinnovations/laya 421M, baselabs/joey-1 2B,
   Kev, Bespoke-Nimble-9B) in scripts/bench/card-judgment/score.py against live jevos/jev-student.
 priority: medium
@@ -353,6 +353,12 @@ comms:
     corr_rec 0.97, p50 ~1s, ECE 0.188. Caveat: corr_prec 0.60 vs jevos 1.0, calibration worse. jev-student confirmed
     degenerate (94/94 parse-fail both corpora). laya-en ~85%. jevos-v4 re-running @500s timeout after idc03 reboot+restart
     (was wedged post-reboot, now answering ~82s/ping under load).'
+- at: 2026-12-29 23:40
+  from: devin
+  text: 'attempt-2 (mn01): recovered prior tony-omen session worktree via ssh — score.py systemone/laya entities,
+    compare.py, 5 completed arm JSONs (jevos-corpus, jevstudent x2, kev-0.8b x2) harvested into this worktree. Prior
+    session still alive on tony-omen finishing laya-en-corpus (~84/94) + jevos-corpus-v4 (restarted w/ timeout 500).
+    Setting up laya env on mn01 to run corpus-v4 arm locally instead of waiting ~2h on contended host.'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — bench scorer only; any persistent serving unit lands as a separate ansible card'
 action:
