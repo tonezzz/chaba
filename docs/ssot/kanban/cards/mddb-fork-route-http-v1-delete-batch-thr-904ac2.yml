@@ -1,7 +1,7 @@
 id: mddb-fork-route-http-v1-delete-batch-thr-904ac2
 title: 'mddb-fork: route HTTP /v1/delete-batch through BatchDeleter + batched afterDelete'
 column: backlog
-updated: 2026-12-29 19:26
+updated: 2026-12-29 19:36
 priority: high
 spec: 'Root cause of mddb-ops delete collapse + bbolt regrowth (MEM-3288). In services/mddbd/http_handlers_delete.go,
   handleDeleteBatch loops s.deleteDocumentInternal per doc = 2 bbolt fsync txs/doc (KV tx + FTSIndex.Remove tx)
@@ -155,6 +155,9 @@ comms:
 - at: 2026-12-29 19:26
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-29 19:36
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
 ref: MEM-3639
 spec_verified: '2026-12-29'
 ansible: 'na: code change in mddb-fork repo (services/mddbd Go), verified by go test + live delete-batch bench —
