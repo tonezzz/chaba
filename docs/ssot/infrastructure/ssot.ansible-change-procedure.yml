@@ -74,6 +74,7 @@ playbook_registry:
   netdata-alarm-tuning.yml: "install /etc/netdata/health.d/chaba-cpu-usage.conf hysteresis override + netdatacli reload-health on native netdata hosts (default idc02,idc03 via netdata_alarm_tuning_hosts); read-only report by default; gated apply -e netdata_alarm_tuning_apply=true -e card_id=<id>"
   netdata-streaming.yml: "converge send charts matching in /etc/netdata/stream.conf per host_vars netdata_send_charts_matching (idc03 filtered set); read-only stat/report by default; gated apply -e netdata_streaming_apply=true -e card_id=<id> — lineinfile change notifies netdata.service restart"
   mn01-base.yml: "codify mn01 base config (sudoers, modules-load, mn01-canary units, junk sweep, shell rc) + DRIFT-AUDIT line; read-only by default; gated apply -e mn01_base_apply=true --limit mn01 -e card_id=<id>"
+  memory-prepare.yml: "prepare half of memory-recall benchmark on session_capture hosts (tony-dell,tony-omen,idc03): arm chaba-render-memory.timer + force fresh render-memory.py + assert artifacts/report clean; verify-only by default; gated apply -e memory_prepare_apply=true -e memory_prepare_card_id=<id> (card_id/card_ref aliases accepted)"
 
 workflow:
   - step: 1
