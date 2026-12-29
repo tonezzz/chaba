@@ -1,0 +1,214 @@
+title: GEV upstream v0.4 merge — validated bundle staged, production publish still pending
+subtitle: >
+  First execution of the canonical gev-upstream-update procedure. The
+  tonezzz/gods-eye-view fork was merged to upstream v0.4 in a dedicated
+  tony-dell worktree, fork-local Gemini Live/input-bridge/flood-layer
+  integrations were preserved, the suite/build/patch chain was validated,
+  and the resulting static bundle was staged into chaba. No production
+  publish or service restart has happened yet.
+icon: map
+
+planning:
+  goal: >
+    Update GEV from the very old fork baseline to upstream v0.4 without
+    losing fork-local production features: Gemini Live voice playback,
+    passive ?remote=1 input-bridge clients with capture_frame, flood
+    inundation layers, clean-view behavior, /apps/gev path rewriting, and
+    the honest-fail surface.
+  scope: >
+    Fork merge in ~/gods-eye-view-upstream-2026-12-25 on tony-dell;
+    source-test repair; build and post-build patch verification; chaba
+    tools.json synchronization; static staging under
+    stacks/web/public/apps/gev/; procedure and SSOT documentation.
+    Out of scope for this job: production publish, Cloudflare/browser
+    verification, and gev-gemini container rebuild/restart.
+  success_criteria:
+    - upstream/main fully merged into the fork branch (HEAD..upstream/main = 0)
+    - fork-local files are tracked and the fork worktree is clean
+    - no known source assertion failure remains after isolated reruns
+    - npm run format, check:boundaries, and build pass with Node 24
+    - dist is fully patched and the staged tree passes the non-spend checks
+    - no contact/push/PR to the upstream originator
+  owner: devin
+  related_focus:
+    - label: gev-upstream-update-procedure
+      file: docs/ssot/kanban/cards/gev-upstream-update-procedure.yml
+    - label: procedure
+      file: docs/kb/gev-upstream-update.md
+
+processing:
+  status: done
+  started_at: "2026-12-28 20:15 +07"
+  finished_at: "2026-12-28 22:30 +07"
+  steps:
+    - id: 1
+      label: Isolated merge
+      status: done
+      notes: >
+        Branch upstream-sync/2026-12-25 in the dedicated tony-dell worktree
+        is merge commit e86e839dde95a5f680fe519e4c7f2b9b3a9df1d4 with
+        parents 72a2037f3da59e3785f301893b4dcd4ba07bdba1 (fork origin/main)
+        and 77cdafc8527e92d7bbc5dbd3c3df07b61b6cf1a6 (upstream/main).
+        upstream/main is fully merged (git rev-list --count
+        HEAD..upstream/main = 0); 13 fork-side commits/objects remain ahead
+        of upstream because of the fork-local integration and merge commit.
+        Branch is pushed to tonezzz/gods-eye-view only. The upstream remote
+        was used read-only; no upstream push, PR, issue, comment, mention,
+        or other contact.
+    - id: 2
+      label: Fork-local integration preservation
+      status: done
+      notes: >
+        The previously worrying untracked-file gap is closed: the worktree
+        is clean and these fork-local files are tracked on the branch:
+        src/voice/gevGeminiRealtime.js, src/chabaRuntimeIntegration.js,
+        scripts/gen-gemini-realtime-tools.mjs,
+        src/tooling/geminiToolsSnapshot.test.mjs,
+        scripts/package-boundaries.local.json,
+        src/render/cesium/memoryClass.js, and
+        src/render/cesium/memoryClass.test.mjs. src/app/tools.js points at
+        the fork Gemini controller, while chabaRuntimeIntegration owns the
+        passive remote channel/capture_frame path. Flood layer tokens are
+        03/04/05 and next free token 06.
+    - id: 3
+      label: Source validation
+      status: done
+      notes: >
+        Node v24.14.0 from ~/.local/node24/bin was used. npm run format
+        formatted 3096 source files and exits clean. npm run
+        check:boundaries passes with the fork-local boundary overlay.
+        Full aggregate npm test exits 1 only because
+        src/ui/contextPanel.test.mjs hits a V8 heap OOM under the aggregate
+        host-memory conditions on 14GB tony-dell. The aggregate runner
+        reported 24,667 counted tests: 24,654 pass, 1 failed file entry,
+        12 skipped, duration about 707s. Because the contextPanel process
+        OOMs, that file's individual tests are not represented in the
+        aggregate count. Isolated rerun with
+        node --max-old-space-size=4096 passes contextPanel: 455 tests,
+        451 pass, 0 fail, 4 skipped. The KML/geofile isolated-process
+        deadline concern also passes isolated: 45/45. Net: no known source
+        assertion failure remains; the accepted caveat is host memory in
+        aggregate execution, documented in docs/kb/gev-upstream-update.md.
+    - id: 4
+      label: Build and patch validation
+      status: done
+      notes: >
+        npm run build exits 0 in about 7.2s. Entry bundle:
+        dist/assets/index-Bhzoh6yd.js, 7,201.97 kB minified (gzip about
+        2,380.61 kB), with chunked application-DHkiieMA.js and locale/worker
+        chunks. scripts/gev/patch-gev-dist.sh --check reports dist fully
+        patched: index-Bhzoh6yd.js 7 already, 0 applied, 0 missing,
+        0 anchor-miss; honest-fail.js injected/staged. Upstream v0.4 now
+        carries source-first voice playback and Apple-mobile MSAA guards,
+        so legacy dist rewrites are verification-only for those areas.
+    - id: 5
+      label: Chaba bridge/tool synchronization
+      status: done
+      notes: >
+        stacks/tony-dell/gev-gemini/tools.json was synchronized to 40
+        upstream v0.4 tool declarations. Local verification passed:
+        gev-voice-check.mjs 21/21, gev-honest-fail-check.mjs all pass,
+        audio-forward-check.py 7/7, and tools-check.mjs PASS when run with
+        a copied vite.config under Node 24. The production gev-gemini
+        container still needs rebuild/restart after the merge/publish
+        decision; that is intentionally outside this job.
+    - id: 6
+      label: Static staging
+      status: done
+      notes: >
+        dist was staged without rsync --delete. The vite-plugin-cesium
+        nested dist/apps/gev/cesium output was rehomed to
+        stacks/web/public/apps/gev/cesium/ and the nested apps/ prefix was
+        not committed. Fork-local tours/, legacy flat models/*.glb, and
+        manifest.json were preserved; 12 obsolete hashed assets were
+        removed. Final staged tree: 1,640 files, about 115MB. The index
+        keeps apple-mobile-web-app-capable content="no" for the iOS mic
+        constraint.
+
+decisions:
+  - label: Source-first voice/MSAA guards accepted
+    rationale: >
+      Upstream v0.4 changed minified output and moved MSAA behind a
+      configurable default. Fork source now owns defaultMsaaSamples(),
+      isAppleMobileBrowser(), and the Gemini playback path, so the dist
+      patcher must verify those properties rather than require the old
+      exact minified replacements.
+  - label: Aggregate contextPanel OOM accepted as host caveat
+    rationale: >
+      The file passes isolated with a 4GB heap and all deterministic
+      targeted tests pass. The aggregate failure is an ineffective
+      mark-compact heap OOM on a 14GB host, not a source assertion. The
+      procedure now requires recording both aggregate and isolated results.
+  - label: Publish deferred
+    rationale: >
+      Tony approved pushing the procedure/docs and running the isolated
+      update, not production publication. The static bundle is staged and
+      committed in chaba, but master merge, idc02 mirror publication,
+      browser verification, and gev-gemini restart remain explicit gates.
+
+changes:
+  - file: docs/kb/gev-upstream-update.md
+    summary: Canonical low-profile upstream update procedure, including staging, verification, host-memory caveat, and no-contact rule.
+  - file: docs/ssot/ssot.procedures.yml
+    summary: Added gev-upstream-update catalog entry.
+  - file: docs/ssot/ssot.programs.yml
+    summary: Registered the gev program.
+  - file: scripts/gev/patch-gev-dist.sh
+    summary: Accepts source-first upstream voice/MSAA guards while preserving api/models prefix rewrites and honest-fail injection.
+  - file: stacks/web/scripts/gev-patch-dist.mjs
+    summary: Verification updated for chunked upstream v0.4 bundles and current minified voice forms.
+  - file: stacks/tony-dell/gev-gemini/tools.json
+    summary: Synced to 40 upstream v0.4 Gemini tool declarations.
+  - file: stacks/web/public/apps/gev/
+    summary: Staged validated upstream v0.4 static bundle plus preserved fork-local tours/models/manifest assets.
+  - file: docs/ssot/apps/ssot.apps.gev.yml
+    summary: Runtime ownership, current bundle, tool count, edge routing, and patcher behavior corrected for the idc02/v0.4 architecture.
+  - file: docs/ssot/jobs/gev/2026-12-28-gev-upstream-v04-merge.yml
+    summary: This evidence trail.
+
+verification:
+  - command: ssh tony-dell 'cd ~/gods-eye-view-upstream-2026-12-25 && git status --short --branch'
+    result: clean on upstream-sync/2026-12-25; fork-local files tracked
+  - command: ssh tony-dell 'cd ~/gods-eye-view-upstream-2026-12-25 && git rev-list --count HEAD..upstream/main'
+    result: "0"
+  - command: ssh tony-dell 'cd ~/gods-eye-view-upstream-2026-12-25 && git ls-remote origin refs/heads/upstream-sync/2026-12-25'
+    result: e86e839dde95a5f680fe519e4c7f2b9b3a9df1d4 present on tonezzz/gods-eye-view
+  - command: npm run format
+    result: pass; Formatted 3096 source files
+  - command: npm run check:boundaries
+    result: pass
+  - command: npm test
+    result: aggregate exit 1 only from contextPanel heap OOM; 24,654/24,667 counted tests passed, 12 skipped
+  - command: node --max-old-space-size=4096 ... --test src/ui/contextPanel.test.mjs
+    result: 455 tests, 451 pass, 0 fail, 4 skipped
+  - command: isolated geofile/KML test
+    result: 45/45 pass
+  - command: npm run build
+    result: pass; entry dist/assets/index-Bhzoh6yd.js
+  - command: scripts/gev/patch-gev-dist.sh --check
+    result: dist fully patched; 7 already, 0 missing, 0 anchor-miss on entry bundle
+  - command: stacks/web/input-bridge/gev-voice-check.mjs
+    result: 21/21 PASS on staged bundle
+  - command: stacks/tony-dell/gev-gemini/audio-forward-check.py
+    result: 7/7 PASS
+  - command: stacks/web/input-bridge/tools-check.mjs
+    result: PASS; 40 declarations
+
+artifacts:
+  fork_branch: upstream-sync/2026-12-25
+  fork_merge_commit: e86e839dde95a5f680fe519e4c7f2b9b3a9df1d4
+  fork_previous_main: 72a2037f3da59e3785f301893b4dcd4ba07bdba1
+  upstream_commit: 77cdafc8527e92d7bbc5dbd3c3df07b61b6cf1a6
+  entry_bundle: index-Bhzoh6yd.js
+  application_chunk: application-DHkiieMA.js
+  staged_tree: stacks/web/public/apps/gev/
+  staged_files: 1640
+  staged_size: 115M
+  production_publish: pending
+
+open_gates:
+  - Merge chaba branch devin/gev-v04-bundle-20261228 to master after review/decision.
+  - Run canonical publication path: idc03 chaba-repo-sync pull, then idc02 web-srv-sync mirror.
+  - Verify /apps/gev/ on idc02, gev-cmd health, map3d.surf-thailand.com origin and Cloudflare Access behavior.
+  - Perform the required human/browser visual verification before calling production verified.
+  - Rebuild/restart gev-gemini on idc02 because tools.json changed, following ansible-first and host-hygiene rules.

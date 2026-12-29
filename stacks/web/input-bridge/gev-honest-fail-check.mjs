@@ -67,17 +67,20 @@ if (fs.existsSync(hfPath)) {
 const gevHtml = fs.readFileSync(path.join(GEV_DIR, "index.html"), "utf8");
 check("gev index.html injects honest-fail.js", gevHtml.includes("honest-fail.js"));
 
-const bundle = fs.readdirSync(path.join(GEV_DIR, "assets"))
-  .filter(f => /^index-.*\.js$/.test(f))
-  .map(f => fs.readFileSync(path.join(GEV_DIR, "assets", f), "utf8"))
-  .find(b => b.includes("msaaSamples"));
-check("served bundle has msaaSamples", !!bundle);
+const assetSource = fs.readdirSync(path.join(GEV_DIR, "assets"))
+  .filter(f => /\.js$/.test(f))
+  .map(f => fs.readFileSync(path.join(GEV_DIR, "assets", f), "utf8"));
+const bundle = assetSource.find(b => b.includes("msaaSamples"));
+check("served assets have msaaSamples", !!bundle);
 if (bundle) {
-  check("iPad msaaSamples:1 patch kept",
-        bundle.includes("msaaSamples:/iPad|iPhone|iPod/.test(navigator.userAgent)?1:4"));
+  // v0.4+ keeps msaaSamples in the shared application chunk and implements
+  // the guard in source; older single-entry builds carry the legacy ternary.
+  check("iPad/iPhone/iPod msaaSamples guard kept", bundle.includes("iPad|iPhone|iPod"));
   check("no raw msaaSamples:4 left", !bundle.includes("msaaSamples:4"));
-  check("api prefix patched", !/["'`]\/api\//.test(bundle) && bundle.includes("/apps/gev/api/"));
 }
+const appBundle = assetSource.find(b => b.includes("/apps/gev/api/"));
+check("api prefix patched", !!appBundle &&
+  !/["'`]\/api\/(?!input-bridge\/)/.test(appBundle));
 
 // --- patch script + ada-voice drop ------------------------------------
 check("patch-gev-dist.sh present", fs.existsSync(PATCH));

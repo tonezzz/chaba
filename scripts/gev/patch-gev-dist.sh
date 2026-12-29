@@ -11,10 +11,14 @@
 #   ./patch-gev-dist.sh --self-test        run the fixture self-test
 #
 # Patches applied to dist/assets/*.js:
-#   1. "/api/…"    → "/apps/gev/api/…"    (GEV API proxy is subpatched)
+#   1. "/api/…"    → "/apps/gev/api/…"    (GEV API proxy is subpatched;
+#      except the shared input-bridge service, which stays /api/input-bridge)
 #   2. "/models/…" → "/apps/gev/models/…" (glTF models under the app path)
-#   3. msaaSamples:4 → iPad/iPhone/iPod UA ternary ?1:4 — iPad WebGL
-#      crashes at msaa 4; DO NOT drop this patch (card gev-map).
+#   3. msaaSamples iOS guard — iPad WebGL crashes at msaa 4; DO NOT drop
+#      this patch (card gev-map). Upstream v0.4 moved msaa behind a
+#      configurable default, so the preferred fix is now source-first in
+#      render/cesium/memoryClass.js; the legacy msaaSamples:4 rewrite is
+#      retained for older single-bundle builds.
 #   4. voice playback patches (card gev-voice) — delegated to
 #      stacks/web/scripts/gev-patch-dist.mjs (node): binary PCM16@24k ws
 #      frames -> playGeminiAudio, {type:interrupted} flush, AudioContext
@@ -50,6 +54,7 @@ patch_js() {
   # "/apps/gev/api/…" string cannot re-match, so re-runs are safe.
   sed -i -E \
     -e 's|(["'"'"'`])/api/|\1/apps/gev/api/|g' \
+    -e 's|(["'"'"'`])/apps/gev/api/input-bridge/|\1/api/input-bridge/|g' \
     -e 's|(["'"'"'`])/models/|\1/apps/gev/models/|g' \
     "$f"
   # 3. iPad/iPhone/iPod crash on msaa 4 — keep this patch. The ternary is
@@ -59,20 +64,28 @@ patch_js() {
     "$f"
 }
 
+unpatched_api() {
+  grep -oE '["'"'"'`]/api/[^"'"'"'` ]*' "$1" 2>/dev/null \
+    | grep -vE '^["'"'"'`]/api/input-bridge/' \
+    | grep -q .
+}
+
 # check_js <file> — exit-nonzero truth table for the same three patches.
 check_js() {
   local f="$1" bad=0
-  grep -qE '["'"'"'`]/api/' "$f" \
+  unpatched_api "$f" \
     && { echo "  UNPATCHED: $f still has \"/api/…\""; bad=1; }
   grep -qE '["'"'"'`]/models/' "$f" \
     && { echo "  UNPATCHED: $f still has \"/models/…\""; bad=1; }
   grep -q 'msaaSamples:4' "$f" \
     && { echo "  UNPATCHED: $f still has msaaSamples:4 (iPad crash)"; bad=1; }
-  # only bundles that set msaaSamples at all must carry the ternary —
-  # vendor chunks legitimately have none
+  # only bundles that set msaaSamples at all must carry the iOS guard —
+  # vendor chunks legitimately have none. v0.4+ implements the guard in
+  # source, so accept the UA-detection regex anywhere in the bundle rather
+  # than requiring the legacy literal-assignment shape.
   if grep -q 'msaaSamples' "$f"; then
-    grep -q 'msaaSamples:/iPad' "$f" \
-      || { echo "  MISSING: $f has no iPad msaaSamples ternary"; bad=1; }
+    grep -q 'iPad|iPhone|iPod' "$f" \
+      || { echo "  MISSING: $f has no iPad/iPhone/iPod msaaSamples guard"; bad=1; }
   fi
   return $bad
 }
@@ -116,6 +129,7 @@ self_test() {
   cat > "$tmp/assets/index-TEST.js" <<'EOF'
 const a = `/api/flights?x=1`, b = "/api/geocode", c = '/models/jet.glb';
 const d = "https://other.example/api/leave-me-alone";
+const inputBridge = "/api/input-bridge/frame";
 const viewer = new CesiumWidget(el, { msaaSamples:4 });
 EOF
   cat > "$tmp/index.html" <<'EOF'
@@ -131,6 +145,8 @@ EOF
   grep -q '/apps/gev/api/flights' "$f"   || die "self-test: /api/ not patched"
   grep -q '/apps/gev/api/geocode' "$f"   || die "self-test: /api/ dq not patched"
   grep -q '/apps/gev/models/jet.glb' "$f" || die "self-test: /models/ not patched"
+  grep -q '"/api/input-bridge/frame"' "$f" \
+    || die "self-test: shared input-bridge path was moved under /apps/gev"
   grep -q 'other.example/api/leave-me-alone' "$f" \
     || die "self-test: absolute URL was mangled"
   grep -q 'msaaSamples:/iPad|iPhone|iPod/.test(navigator.userAgent)?1:4' "$f" \

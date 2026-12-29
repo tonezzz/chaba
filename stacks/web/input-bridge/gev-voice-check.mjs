@@ -172,8 +172,8 @@ async function main() {
   const setMicParam = setMicSig && setMicSig[1];
   const setMicBody = setMicSig && methodBody(s, setMicSig[0]);
   rec('setMicrophoneEnabled method located', !!setMicBody);
-  rec('setMicrophoneEnabled gates the GAIN on the same transition (v?1:0)',
-    !!setMicBody && /gain\.value=\w+\?1:0/.test(setMicBody));
+  rec('setMicrophoneEnabled gates the GAIN on the same transition',
+    !!setMicBody && /gain\.value=(?:\w+\?1:0|\+!!\w+)/.test(setMicBody));
   rec('setMicrophoneEnabled sets the recording flag too',
     !!setMicBody && /isRecording=!!\w+/.test(setMicBody));
 
@@ -226,7 +226,7 @@ async function main() {
 
     // E. sanity: harness would catch a dead gain gate — flag slip under a
     //    regressed gain (stuck at 1) leaks live audio. Guards the sim itself.
-    const badSet = setMicBody.replace(/gain\.value=\w+\?1:0/, 'gain.value=1');
+    const badSet = setMicBody.replace(/gain\.value=(?:\w+\?1:0|\+!!\w+)/, 'gain.value=1');
     const hb = makeHarness(badSet, onaudioBody, setMicParam, onaudioParam);
     hb.setMic(false);
     hb.ctx.isRecording = true;   // simulate a flag slip while "muted"
@@ -238,12 +238,12 @@ async function main() {
 
   // ---- playback path -------------------------------------------------------
   rec('ws listener routes inbound binary frames to playback',
-    /i\.data instanceof ArrayBuffer/.test(s) && s.includes('playGeminiAudio'));
+    /instanceof ArrayBuffer.{0,40}playGeminiAudio\(/.test(s));
   rec('playback decodes PCM16 -> Float32 through an AudioContext',
-    /new Int16Array\(t\)/.test(s) && /createBuffer\(1,/.test(s) &&
+    /new Int16Array\(\w+\)/.test(s) && /createBuffer\(1,/.test(s) &&
     /createBufferSource\(\)/.test(s));
   rec('{type:interrupted} flushes the playback queue',
-    s.includes('t.type==="interrupted"?this.stopGeminiAudio()'));
+    /interrupted[`"'].{0,24}this\.stopGeminiAudio\(\)/.test(s));
   rec('cleanupSession stops playback + closes the play context',
     s.includes('this.playCtx&&(this.playCtx.close()'));
 
