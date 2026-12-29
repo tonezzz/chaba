@@ -1,0 +1,81 @@
+id: 2026-12-29-chaba-phone-termux-offload-item4-board-module
+title: "chaba-phone — OPS-3127 item 4 (kanban UI) landing-gap audit + board module re-implementation patch"
+card: chaba-phone-termux-offload-spec-gap-spec-gap
+parent_card: chaba-phone-termux-offload-spec-gap
+root_card: chaba-phone-termux-offload
+ref: OPS-3127
+dispatch: 20261229-070712-remainder-of-chaba-phone-termu
+host: idc02 (verify + patch authoring; no phone/host mutation)
+date: 2026-12-29
+status: patch-delivered — board module re-implemented on current chaba-phone main, awaiting operator apply/build/install
+
+summary: |
+  Gen-2 spec-gap remainder covering ONLY item 4 of chaba-phone-termux-
+  offload: "phoneapp.py kanban UI :8000 -> native screens or WebView".
+  Audit found the 2026-12-23 WebView module was built and device-
+  verified but NEVER landed: the delivery branch
+  dispatch/25691223-134914-board-webview is absent from chaba-phone
+  origin (git ls-remote 2026-12-29) despite Tony's 2026-12-25
+  "Pushed it / will push manually" answer on request
+  chaba-phone-branch-dispatch-25691223-134-8ba45f, and origin/main
+  @47a4aad carries no board module (no BoardScreen.kt, no 'board'
+  entry in Modules.kt, no board2 reference outside BoardApi/
+  NeedsYouScreen). The phone runs canonical-main builds (vc98+,
+  persona-consolidation merged 2026-12-25), so the installed app has
+  no kanban surface — if Termux dies, kanban UI is lost.
+
+  Delivered a commit-ready re-implementation on CURRENT main:
+  ui/BoardScreen.kt mirrors TradingScreen's WebView-hub pattern
+  (tailnet primary https://tony-dell.taila0626a.ts.net/apps/board2/,
+  one-shot LAN fallback http://192.168.2.67/apps/board2/, non-http
+  scheme handoff, back-navigation), Modules.kt gains
+  ChabaModule("board","Board","kanban board",ViewKanban,"live"),
+  ChabaHome.kt routes module.id=="board", ModulesTest pins the
+  module. Patch: git format-patch of commit 8f0d356 (parent 47a4aad)
+  at docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-board-
+  webview-module.patch — `git am` verified onto pristine 47a4aad.
+
+remaining: |
+  Operator/Tony-gated (foreign repo + no dispatch push authority):
+  1. On tony-dell ~/CascadeProjects/chaba-phone: fetch, checkout main,
+     `git am` the patch (or cherry-pick equivalent), push branch.
+  2. Build on omen: JAVA_HOME=~/tools/jdk-17.0.21.1+2 ./gradlew
+     assembleDebug (git-derived versionCode auto-increments).
+  3. Install via idc03 adb when phone reachable (adb endpoints were
+     refusing 2026-12-29 ~04:44 per sibling dispatch).
+  4. Termux-dead verify: Board tile -> board2 renders + a card
+     action POSTs 200; then merge to main is Tony's call per spec.
+  5. phoneapp.py :8000 stays for /compose /viz /files /status.json
+     residual — out of scope per parent card.
+
+verified: |
+  - git ls-remote https://github.com/tonezzz/chaba-phone: branch list
+    has NO dispatch/25691223-134914-board-webview; main=47a4aad.
+  - origin/main@47a4aad tree: Modules.kt module list lacks 'board';
+    no BoardScreen.kt; git grep board2 hits only BoardApi.kt +
+    NeedsYouScreen.kt (API client paths, not a board surface).
+  - https://tony-dell.taila0626a.ts.net/apps/board2/ returns 200 live
+    board HTML (verified this session); ssot.routes.yml kind=static
+    /apps/board2/* owner chaba no-store.
+  - Patch `git am` applies cleanly onto FETCH_HEAD=47a4aad (verify-am
+    branch, rc=0); diff = 4 files, +130 lines.
+  - MDDB chaba-phone/device-state updated (rev via /v1/add 200):
+    corrected the stale "Board module covered natively since
+    2026-12-23" claim, updated offload table row + history entry.
+
+not_verified: |
+  - Kotlin compile — no JDK17/Android SDK on idc02; code is a
+    line-for-line TradingScreen adaptation (proven pattern on same
+    main) with identifier renames only. Build gate is the omen
+    assembleDebug step above.
+  - Icons.Filled.ViewKanban availability — material-icons-extended
+    is a declared dependency (BOM 2024.12.01); icon is in the
+    extended set. If the build rejects it, swap to
+    Icons.Filled.Dashboard (one-line change in Modules.kt + test).
+  - On-device state — phone adb-unreachable this session (sibling
+    dispatch 20261229-044419 same finding); installed version assumed
+    main-line >=vc98 per UpdateAgent self-update + 12-25 vc98 install.
+  - Whether tony-dell still holds the original
+    dispatch/25691223-134914-board-webview branch locally — if it
+    does, operator may prefer merging that (has on-device CDP verify
+    evidence) over the new patch; both implement the same design.
