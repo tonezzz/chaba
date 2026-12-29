@@ -14,14 +14,19 @@
 #   3. context.md / report.yml exist afterwards and the render report
 #      carries no errors/over-hard profiles
 #
-# Safe to run on a schedule (e.g. before audits/dispatches) or ad-hoc:
+# Mutations are gated per ssot.ansible-change-procedure.yml
+# var_contract.gated_apply: a default run (and --check) is read-only —
+# it verifies the current render artifacts/report without arming the
+# timer or forcing a render. To apply:
+#   ansible-playbook playbooks/memory-prepare.yml --limit idc03 \
+#     -e memory_prepare_apply=true -e memory_prepare_card_id=<card-or-OPS-id>
 # render-memory is idempotent and emits its normal inject event to the
-# host recall ledger. Nothing else is mutated.
+# host recall ledger; nothing else is mutated.
 #
 # Usage (from ansible/):
-#   ansible-playbook playbooks/memory-prepare.yml
+#   ansible-playbook playbooks/memory-prepare.yml            # verify-only
 #   ansible-playbook playbooks/memory-prepare.yml --limit idc03
-#   ansible-playbook playbooks/memory-prepare.yml --check   # asserts only
+#   ansible-playbook playbooks/memory-prepare.yml --check    # asserts only
 
 - name: Prepare Chaba memory context (render now, arm schedule)
   hosts: session_capture
@@ -29,11 +34,27 @@
   become: false
 
   vars:
+    memory_prepare_apply: false
+    memory_prepare_card_id: ""
     chaba_memory_dir: "{{ ansible_facts.env.HOME }}/.local/share/chaba"
     chaba_systemd_user_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
     chaba_render_service_name: chaba-render-memory
 
   pre_tasks:
+    - name: Gate — require card id and explicit apply flag for mutations
+      ansible.builtin.assert:
+        that:
+          - (not (memory_prepare_apply | bool))
+            or (memory_prepare_card_id | length > 0)
+            or (card_id is defined)
+            or (card_ref is defined)
+        fail_msg: >-
+          memory_prepare_apply=true requires card traceability:
+          -e memory_prepare_card_id=<card-or-OPS-id> (or -e card_id=<card>
+          / -e card_ref=<ref>) — arms chaba-render-memory.timer and forces a
+          fresh render-memory.py run on session_capture hosts.
+      tags: [always]
+
     - name: Verify chaba repo path is configured
       ansible.builtin.assert:
         that:
@@ -71,6 +92,7 @@
       changed_when: "'Created symlink' in (chaba_timer_enable.stdout | default('') + chaba_timer_enable.stderr | default(''))"
       failed_when: false
       when:
+        - memory_prepare_apply | bool
         - chaba_render_timer_enabled | default(true) | bool
         - not ansible_check_mode
       tags: [schedule]
@@ -81,6 +103,7 @@
       changed_when: false
       failed_when: false
       when:
+        - memory_prepare_apply | bool
         - chaba_render_timer_enabled | default(true) | bool
         - not ansible_check_mode
       tags: [schedule]
@@ -93,7 +116,9 @@
       register: chaba_render_run
       changed_when: true
       failed_when: chaba_render_run.rc != 0
-      when: not ansible_check_mode
+      when:
+        - memory_prepare_apply | bool
+        - not ansible_check_mode
       tags: [render]
 
     - name: Check rendered artifacts exist
