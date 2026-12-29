@@ -1,7 +1,7 @@
 id: idc03-ada-voice-push-cred-gap
 title: idc03 cannot push ada-voice — merge-sweep strands every ada-voice dispatch
 column: backlog
-updated: 2026-12-29 10:03
+updated: 2026-12-29 14:17
 spec: 'idc03 (merge-sweep host) has no GitHub credential authorized for tonezzz/ada-voice: origin is https with
   no credential helper, gh absent, and none of its ssh keys match the repo deploy keys (idc02-runner-ada, omen''s
   pushed, tony-macbook runner — all read_only=false). Every ada-voice dispatch delivered via patch-relay or dispatch
@@ -77,4 +77,11 @@ comms:
   text: 'Triage (2026-12-29): blocked/needs-owner-action — idc03 merge-sweep lacks GitHub write credential for tonezzz/ada-voice
     (HTTPS no creds, no matching deploy key). spec_verified missing. Next: add deploy key/credential on idc03 (or
     route merge via authorized host) and record verification.'
+- at: 2026-12-29 14:17
+  from: devin
+  text: 'FIXED 2026-12-29 (dispatch fix-data-size-and-connection-errors-caus-6c9d3c re-run 5, per Tony''s answered
+    request on that card): generated ~/.ssh/id_ada_voice_deploy on idc03, added it to tonezzz/ada-voice deploy keys
+    with write access (key id 174840748, verified:true, read_only:false), added ssh Host gh-ada to idc03 ~/.ssh/config,
+    and set remote.origin.pushurl=gh-ada:tonezzz/ada-voice.git on idc03 ~/CascadeProjects/ada-voice. ssh -T git@gh-ada
+    returns Hi tonezzz/ada-voice. Done-when (test push/m'
 ansible: 'na: one-off host git config + GitHub deploy-key admin — no playbook surface; host-hygiene manual change'
