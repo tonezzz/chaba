@@ -60,6 +60,12 @@ vocab:
     native-decl: model-native function declaration (Gemini Live tools / in-process dispatch)
     stdio-mcp: MCP server over stdio (FastMCP / wrapper script)
     http: remote HTTP MCP endpoint or direct HTTP service
+    cli: >-
+      no packaged surface — the agent invokes a repo script directly over
+      shell/exec (local or `ssh <host>`); added 2026-12-30 for
+      ops.net_cable_bench (card network-cable-speed-bench-tool). Rows with
+      this transport have no surfaces{} entry — the `backend`/`source`
+      fields name the script path.
   agent_lanes:
     ada-voice: production voice instances (ada-ha-tony, ada-ha-michael, PWA, relays) — realtime_provider + tools.d
     ada-voice-guest: guest/Chaba-web sub-surface of ada-voice — CHABA_ALLOW allowlist, guest-scoped decls
@@ -932,6 +938,37 @@ tools:
   source: ada-voice:backend/tools.d/ada_fleet_jobs.py
   notes: how-are-jobs report-verb — one MDDB /get + freshness gate,
     never live-computes (card ada-voice-fleet-jobs-verb)
+- name: ops.net_cable_bench
+  kind: tool
+  sig: net-cable-bench.py [--host <ssh>] [--mode l1|lan|wan|all]
+    [--iface <nic>] [--save-baseline <tag>|--compare <file>] [--json]
+  policy: read
+  timeout_s: 900
+  backend: >-
+    local exec or `ssh <host> python3 -` of chaba
+    scripts/ops/net-cable-bench.py — ethtool/ip route get/ip neigh/ping
+    -I/curl cloudflare on the target; read-only (wan mode generates
+    ~250MB traffic, mutates nothing)
+  transport: cli
+  agents:
+  - devin
+  source: chaba:scripts/ops/net-cable-bench.py
+  notes: >-
+    Fleet cable & bandwidth benchmark (card
+    network-cable-speed-bench-tool, SYS-3649, added 2026-12-30). L1
+    ethtool speed/duplex + link-partner advertised modes + kernel
+    link-event count + pre/post NIC error deltas; wired-beats-Wi-Fi
+    route guard for ip -4/-6 route get + gateway ARP in
+    192.168.2.0/24; 20-pkt wired-bound pings; Cloudflare 50MB
+    DL x3 / UL x2 in --mode wan; --save-baseline/--compare for
+    cable-swap before/after verdicts. Fleet driver:
+    ansible/playbooks/network-speed-bench.yml (read-only,
+    --limit-scoped) writing
+    reports/ansible-benchmark/network-speed/<ts>/ via
+    scripts/ops/net-bench-report.py. No packaged lane surface —
+    devin/agents invoke the script over shell; first live catch:
+    tony-omen WiFi metric 10 beats wired eno1 metric 20 (FAIL
+    route.v4/v6) on 2026-12-30.
 - name: device.gesture_controls
   kind: tool
   sig: op,confirmed,confirm_token

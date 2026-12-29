@@ -1,0 +1,147 @@
+---
+# network-speed-bench.yml — fleet cable & bandwidth benchmark (read-only).
+#
+# Runs scripts/ops/net-cable-bench.py on each targeted host via the ansible
+# `script` module (payload is self-contained python3 — no repo checkout or
+# ethtool dependency beyond what the target already has; missing tools
+# degrade to WARN inside the result, never fail the play).
+#
+# Per host the probe collects: L1 ethtool speed/duplex + link-partner
+# advertised modes + kernel link-event count + pre/post NIC error deltas,
+# the wired-beats-Wi-Fi route guard (ip -4/-6 route get + gateway ARP in
+# 192.168.2.0/24), wired-bound pings to gateway + LAN peer, and — in wan
+# mode — Cloudflare 50MB DL x3 / UL x2 throughput. Every result carries a
+# PASS/WARN/FAIL verdict.
+#
+# Usage (from ansible/):
+#   scripts/ansible-run.sh playbooks/network-speed-bench.yml --limit tony-omen
+#   scripts/ansible-run.sh playbooks/network-speed-bench.yml \
+#       --limit tony-dell:tony-omen -e network_speed_bench_mode=wan
+#   scripts/ansible-run.sh playbooks/network-speed-bench.yml \
+#       --limit tony-dell -e network_speed_bench_mode=l1   # zero-bandwidth
+#
+# Modes (network_speed_bench_mode): l1 | lan (default) | wan | all.
+# wan moves ~250MB per host — keep the --limit scope tight.
+#
+# Artifacts (controller-side, gitignored):
+#   reports/ansible-benchmark/network-speed/<ts>/<host>.json
+#   reports/ansible-benchmark/network-speed/<ts>/SUMMARY.md
+#   reports/ansible-benchmark/network-speed/<ts>/summary.json
+#
+# Baseline/swap comparison is a CLI concern, not a playbook one:
+#   scripts/ops/net-cable-bench.py --host <h> --mode wan \
+#       --save-baseline before-swap
+#   scripts/ops/net-cable-bench.py --host <h> --mode wan \
+#       --compare reports/net-cable-bench/baseline-<h>-before-swap.json
+
+- name: Run net-cable-bench probe on LAN hosts
+  hosts: workstations:portable:!macos:!disabled:!phones
+  gather_facts: false
+  become: false
+  strategy: free
+  vars:
+    bench_mode: "{{ network_speed_bench_mode | default('lan') }}"
+    bench_count: "{{ network_speed_bench_count | default(20) }}"
+    bench_peer: "{{ network_speed_bench_peer | default('192.168.2.200') }}"
+    bench_home_cidr: "{{ network_speed_bench_home_cidr
+                        | default('192.168.2.0/24') }}"
+
+  tasks:
+    - name: Refuse unscoped runs
+      ansible.builtin.assert:
+        that:
+          - (ansible_limit | default('all')) not in ['', 'all']
+          - bench_mode in ['l1', 'lan', 'wan', 'all']
+        fail_msg: >-
+          network-speed-bench probes every targeted host (wan mode moves
+          ~250MB/host) — always pass --limit <host|group>
+          (e.g. --limit tony-dell) and pick a mode via
+          -e network_speed_bench_mode=<l1|lan|wan|all>.
+
+    - name: Run net-cable-bench (read-only probe)
+      ansible.builtin.script: >-
+        {{ playbook_dir }}/../../scripts/ops/net-cable-bench.py
+        --mode {{ bench_mode }} --count {{ bench_count }}
+        --peer '{{ bench_peer }}' --home-cidr {{ bench_home_cidr }} --json
+      register: bench
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+
+    - name: Keep raw JSON per host for the controller-side report
+      ansible.builtin.set_fact:
+        netbench_raw: "{{ bench.stdout | default('') }}"
+      when: bench.stdout is defined and bench.stdout | length > 0
+      ignore_unreachable: true
+
+    - name: Mark unreachable/failed hosts so the report still renders
+      ansible.builtin.set_fact:
+        netbench_raw: >-
+          {{ '{"error": "probe failed or host unreachable", "target": "' ~
+             inventory_hostname ~ '", "rc": ' ~
+             (bench.rc | default(-1) | string) ~ ', "msg": ' ~
+             ((bench.msg | default('') | to_json)) ~ '}' }}
+      when: not (bench.stdout is defined and bench.stdout | length > 0)
+      ignore_unreachable: true
+
+- name: Write timestamped benchmark artifacts (controller-side)
+  hosts: workstations:portable:!macos:!disabled:!phones
+  gather_facts: false
+  become: false
+  vars:
+    bench_mode: "{{ network_speed_bench_mode | default('lan') }}"
+    audited_hosts: >-
+      {{ groups['workstations'] | default([])
+         + groups['portable'] | default([])
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | difference(groups['phones'] | default([]))
+         | unique | sort }}
+
+  tasks:
+    # Play vars template lazily per task — resolve the artifact dir ONCE
+    # into a fact so file/copy/report tasks all agree on the same <ts>.
+    - name: Stamp artifact dir once
+      ansible.builtin.set_fact:
+        bench_out_dir: >-
+          {{ playbook_dir }}/../../reports/ansible-benchmark/network-speed/{{ lookup('pipe', 'date +%Y%m%d-%H%M%S') }}
+      run_once: true
+      delegate_to: localhost
+
+    - name: Ensure the report dir exists
+      ansible.builtin.file:
+        path: "{{ bench_out_dir }}"
+        state: directory
+        mode: "0755"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Write per-host result JSON
+      ansible.builtin.copy:
+        content: "{{ hostvars[target].netbench_raw | default('{}') }}"
+        dest: "{{ bench_out_dir }}/{{ target }}.json"
+        mode: "0644"
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        loop_var: target
+      when: hostvars[target].netbench_raw is defined
+      run_once: true
+      delegate_to: localhost
+
+    - name: Aggregate summary.json + SUMMARY.md
+      ansible.builtin.command: >-
+        python3 {{ playbook_dir }}/../../scripts/ops/net-bench-report.py
+        --dir {{ bench_out_dir }} --mode {{ bench_mode }}
+      register: bench_report
+      changed_when: false
+      failed_when: false
+      run_once: true
+      delegate_to: localhost
+
+    - name: Show run summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ bench_report.stdout | default('report step produced no output')
+             | truncate(2000) }}
+      run_once: true
+      delegate_to: localhost
