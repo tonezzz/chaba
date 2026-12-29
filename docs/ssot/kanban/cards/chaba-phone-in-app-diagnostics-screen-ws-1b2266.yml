@@ -1,7 +1,7 @@
 id: chaba-phone-in-app-diagnostics-screen-ws-1b2266
 title: 'chaba-phone: in-app diagnostics screen — WS close codes, reconnects, gate/VAD stats, heartbeat ack'
 column: doing
-updated: 2026-12-30 06:44
+updated: 2026-12-30 06:54
 priority: medium
 tags:
 - chaba-phone
@@ -545,6 +545,10 @@ comms:
     Fixed via proguard keep in branch dispatch/20261230-diag-cmd (mn01 clone, building on tony-dell — omen still
     down). (2) Diagnostics screen verified live via adb+run-as: flipped input_mode wake->ptt (wake was crash-looping
     the whole app — that is why ws_state=down), opened Diagnostics'
+- at: 2026-12-30 06:54
+  from: devin
+  text: 'raised request diag-bounce-branch-0f159dc-is-built-test-c72fb3: diag/bounce branch 0f159dc is built+tested
+    green (also fixes the sherpa R8 crash that was killing the app in wake mode).'
 ref: MED-3611
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
@@ -567,5 +571,21 @@ requests:
     repo convention'
   answer: 'Merge on tony-dell: git fetch omen, merge dispatch/20261229-diag-screen-gap into main, publish per repo
     convention'
+- id: diag-bounce-branch-0f159dc-is-built-test-c72fb3
+  ask: 'diag/bounce branch 0f159dc is built+tested green (also fixes the sherpa R8 crash that was killing the app
+    in wake mode). Merge+publish needs a decision: (a) omen is the only host with the debug.keystore that signs
+    update-compatible APKs — wait for it and publish there; (b) authorize uninstall+reinstall on the phone with
+    a dell/mn01-signed APK (loses app prefs, re-grant perms via pm); (c) merge to main now and publish whenever
+    omen returns. ALSO: the phone went tailnet-dark ~06:36+07 after an adb svc-wifi toggle dropped mid-command —
+    it likely needs a physical wifi toggle/power cycle before any install path works.'
+  status: open
+  at: 2026-12-30 06:54
+  from: devin
+  options:
+  - wait for tony-omen, then merge+publish there (keeps update signature)
+  - merge to main now; publish from omen when it returns
+  - uninstall+reinstall phone app with dell-signed APK (data loss, re-onboard)
+  - hold everything until phone is physically revived
+  suggested: wait for tony-omen, then merge+publish there (keeps update signature)
 review_kind: verify
 awaiting_action: true
