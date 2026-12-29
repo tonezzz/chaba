@@ -1,0 +1,30 @@
+id: mddb-cms-db-compaction-103-7gb-bbolt-fil-51c9d8
+title: mddb-cms DB compaction — 103.7GB bbolt file drives wedge loop
+column: backlog
+updated: 2026-12-29 09:35
+tags:
+- mddb
+- idc03
+- ops
+- compaction
+note: "Follow-on from OPS-3599 (wedge incident 2026-12-29).\n\nSTATE: mddb-cms bbolt DB = 103.7GB and never shrinks
+  (bbolt freelist). Contains job-runs 671k docs / 6.7M meta indices (~96% of all docs). Every restart replays ~30-60min
+  catch-up at ~240MB/s read I/O during which writes crawl -> admission saturation -> wedge -> restart death spiral
+  (fired twice on 2026-12-29).\n\nASK: schedule an offline compaction window. Options:\n  a) mddbd-native compact/vacuum
+  if the binary supports it (check `mddbd --h..."
+ref: MEM-3610
+comms:
+- at: 2026-12-29 09:35
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'note truncated at 500 chars (898 dropped) — long spec/done-conditions text belongs in spec:'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-db-bloat-write-wedge-loop'' (backlog/idle shares bbolt,
+    compaction, loop, wedge)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (backlog/idle
+    shares bbolt, compaction)'
