@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-29 05:27
+updated: 2026-12-29 07:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,15 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-14 22:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-con01-retry-storm-watch-rec-e9
-- at: 2026-12-14 22:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: runner-tools-converge — was failing (consecutive-failures:3), now
-    green.'
-  req: jhs-con01-runner-tools-converge-rec-e6
 - at: 2026-12-14 22:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
@@ -1157,5 +1148,17 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: jev-bench — was failing (consecutive-failures:4), now green.'
   req: jhs-con01-jev-bench-rec-e3
+- at: 2026-12-29 07:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: ada-flood-news (Flood news CMS refresh) — consecutive-failures:4
+    — journal: 347 attempt(s), 225 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "ada-flood-news",
+    "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_error"'''
+  req: jhs-con01-ada-flood-news-new-e25
+- at: 2026-12-29 07:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: chaba-system-report — was failing (consecutive-failures:4), now
+    green.'
+  req: jhs-con01-chaba-system-report-rec-e2
 action:
   status: done
