@@ -24,7 +24,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
+import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -64,6 +66,7 @@ def load_csv(name: str, **kw) -> pd.DataFrame:
 def autonomous_dims(reg: dict, asof: date) -> dict[str, dict]:
     """-> {dim: {value, detail}} autonomous (non-impulse) contributions."""
     out = {}
+    xau_close = thb_close = None
 
     xau = load_csv("xau_usd.csv", parse_dates=["date"]).set_index("date")["close"]
     xau = xau[xau.index.date <= asof]
@@ -75,6 +78,7 @@ def autonomous_dims(reg: dict, asof: date) -> dict[str, dict]:
         raw = (r20 - 0.5 * r63) / (vol * math.sqrt(20 / 252) + 1e-9)
         out["xauusd_trend"] = {"value": clamp(raw / 3.0),
                                "detail": f"r20={r20:+.1%} r63={r63:+.1%}"}
+        xau_close = float(xau.iloc[-1])
 
     thb = load_csv("usd_thb.csv", parse_dates=["date"]) \
         .set_index("date")["close"]
@@ -84,6 +88,7 @@ def autonomous_dims(reg: dict, asof: date) -> dict[str, dict]:
         raw = zscore(thb.pct_change().tail(252), 252)
         out["thb_fx"] = {"value": clamp(raw / 3.0),
                          "detail": f"20d={chg:+.2%} z={raw:+.2f}"}
+        thb_close = float(thb.iloc[-1])
 
     rr = load_csv("real10y.csv", parse_dates=["date"]) \
         .set_index("date")["close"]
@@ -127,17 +132,77 @@ def autonomous_dims(reg: dict, asof: date) -> dict[str, dict]:
     except Exception as e:
         print(f"warn: sentiment feed: {e}", file=sys.stderr)
 
+    out.update(domestic_premium(xau_close, thb_close, asof))
     return out
 
 
-def load_impulses(event_store: Path, since: date):
-    """-> list of {type, dims:{dim:delta}, magnitude, confidence,
-    halflife_days, source, valid_at, raw} from event-store jsonl."""
-    import re
-    sigs = yaml.safe_load((HERE / "impulses.yaml").read_text())["signatures"]
+GOLDTRADERS_URL = "https://goldtraders.or.th/dailyprices"
+BAHT_G = 15.244          # 1 baht-weight in grams
+TROY_G = 31.1035         # 1 troy oz in grams
+PREM_HIST = HERE / "out" / "premium_history.csv"
+
+
+def fetch_thai_gold_bar() -> dict | None:
+    """สมาคมค้าทองคำ latest fix — same scrape as portfolio_pulse.py.
+    Returns bar buy/sell per baht-weight, or None (never raises)."""
+    try:
+        req = urllib.request.Request(
+            GOLDTRADERS_URL, headers={"User-Agent": "Mozilla/5.0"})
+        html = urllib.request.urlopen(req, timeout=12).read().decode(
+            "utf-8", "replace")
+    except Exception:
+        return None
+    h = html.replace('\\"', '"')
+    rows = re.findall(
+        r'"asTime":"([^"]+)"[^{}]*?"bL_BuyPrice":(\d+),'
+        r'"bL_SellPrice":(\d+)', h)
+    if not rows:
+        return None
+    t, bb, bs = rows[-1]
+    return {"as_time": t, "bar_buy": int(bb), "bar_sell": int(bs)}
+
+
+def domestic_premium(xau_close, thb_close, asof: date) -> dict:
+    """Bangkok bar price vs XAU*USDTHB implied — the local-premium dim.
+    premium% = (bar_sell/BAHT_G) / (xau*thb/TROY_G) - 1.
+    Mapped: ~1% baseline -> 0, +6% -> +1 (retail bid = bullish local)."""
+    if not xau_close or not thb_close:
+        return {}
+    fix = fetch_thai_gold_bar()
+    if not fix:
+        return {}
+    try:  # avoid look-ahead: fix must not be newer than the snapshot date
+        if date.fromisoformat(fix["as_time"][:10]) > asof:
+            return {}
+    except ValueError:
+        pass
+    implied_thb_g = xau_close * thb_close / TROY_G
+    thai_thb_g = fix["bar_sell"] / BAHT_G
+    prem = thai_thb_g / implied_thb_g - 1.0
+    try:
+        OUT.mkdir(exist_ok=True)
+        new = not PREM_HIST.exists()
+        with PREM_HIST.open("a") as fh:
+            if new:
+                fh.write("date,premium_pct,bar_sell,implied_thb_g\n")
+            fh.write(f"{asof.isoformat()},{prem:.5f},"
+                     f"{fix['bar_sell']},{implied_thb_g:.2f}\n")
+    except Exception as e:
+        print(f"warn: premium history: {e}", file=sys.stderr)
+    return {"domestic_premium": {
+        "value": clamp((prem - 0.01) / 0.05),
+        "detail": f"premium={prem:+.2%} bar_sell={fix['bar_sell']} "
+                  f"fix@{fix['as_time'][:16]}",
+        "writable": True}}
+
+
+def load_catalog_events(root: Path, since: date):
+    """experiments/event-*/catalog/events.jsonl -> pseudo event-store rows.
+    class = 'catalog.<dir>', subtype = type, direction normalized lower."""
+    import re as _re  # noqa: F401  (kept local: jsonl scan is stdlib-only)
     imps = []
-    for f in sorted(event_store.glob("*.jsonl")):
-        cls = f.stem
+    for f in sorted(root.glob("event-*/catalog/events.jsonl")):
+        cls = f"catalog.{f.parent.parent.name}"
         for line in f.read_text().splitlines():
             line = line.strip()
             if not line:
@@ -146,37 +211,82 @@ def load_impulses(event_store: Path, since: date):
                 ev = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            ad = ev.get("ann_date") or ev.get("date")
-            if not ad:
-                continue
+            ad = ev.get("date") or ev.get("ann_date")
             try:
                 evd = date.fromisoformat(str(ad)[:10])
-            except ValueError:
+            except (TypeError, ValueError):
                 continue
             if evd < since:
                 continue
-            for name, sig in sigs.items():
-                m = sig.get("match")
-                if not m or m.get("class") != cls:
-                    continue
-                sub = str(ev.get("subtype") or "")
-                if m.get("subtype") and not re.search(
-                        m["subtype"], sub, re.I):
-                    continue
-                if m.get("entities") and not any(
-                        e in str(ev.get("entities", ""))
-                        for e in m["entities"]):
-                    continue
-                imps.append({
-                    "type": name, "dims": sig.get("dims") or {},
-                    "magnitude": sig.get("magnitude", 1.0),
-                    "confidence": sig.get("confidence", "medium"),
-                    "halflife_days": sig.get("halflife_days", 14),
-                    "source": f"event-store:{cls}",
-                    "valid_at": evd.isoformat(),
-                    "raw": f"{cls}/{sub or ev.get('entity','?')}",
-                })
-                break  # first matching signature wins per event
+            imps.append({
+                "class": cls,
+                "subtype": ev.get("type") or "",
+                "direction": str(ev.get("direction") or "").lower(),
+                "ann_date": evd.isoformat(),
+                "entity": ev.get("id") or ev.get("entity") or "",
+                "entities": ev.get("entities") or [],
+            })
+    return imps
+
+
+def load_impulses(event_store: Path, since: date,
+                  catalog_root: Path | None = None):
+    """-> list of impulse dicts from event-store jsonl + event-*/catalog."""
+    import re
+    sigs = yaml.safe_load((HERE / "impulses.yaml").read_text())["signatures"]
+    rows = []
+    for f in sorted(event_store.glob("*.jsonl")):
+        for line in f.read_text().splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            rows.append((f.stem, ev))
+    if catalog_root is not None:
+        rows += [(None, ev) for ev in
+                 load_catalog_events(catalog_root, since)]
+
+    imps = []
+    for cls, ev in rows:
+        if cls is None:
+            cls = ev["class"]
+        ad = ev.get("ann_date") or ev.get("date")
+        if not ad:
+            continue
+        try:
+            evd = date.fromisoformat(str(ad)[:10])
+        except ValueError:
+            continue
+        if evd < since:
+            continue
+        sub = str(ev.get("subtype") or ev.get("type") or "")
+        direc = str(ev.get("direction") or "").lower()
+        for name, sig in sigs.items():
+            m = sig.get("match")
+            if not m or m.get("class") != cls:
+                continue
+            if m.get("subtype") and not re.search(
+                    m["subtype"], sub, re.I):
+                continue
+            if m.get("direction") and direc != m["direction"].lower():
+                continue
+            if m.get("entities") and not any(
+                    e in str(ev.get("entities", ""))
+                    for e in m["entities"]):
+                continue
+            imps.append({
+                "type": name, "dims": sig.get("dims") or {},
+                "magnitude": sig.get("magnitude", 1.0),
+                "confidence": sig.get("confidence", "medium"),
+                "halflife_days": sig.get("halflife_days", 14),
+                "source": f"{cls}:{sub or ev.get('entity','?')}",
+                "valid_at": evd.isoformat(),
+                "raw": f"{cls}/{sub or ev.get('entity','?')}",
+            })
+            break  # first matching signature wins per event
     return imps
 
 
@@ -285,14 +395,18 @@ def main():
         try:
             p = json.loads(prev[-1].read_text())
             for n, d in p.get("dims", {}).items():
-                if dims_cfg["dimensions"].get(n, {}).get("writable"):
+                if (dims_cfg["dimensions"].get(n, {}).get("writable")
+                        and n not in auto):
                     auto[n] = {"value": d["value"],
                                "detail": "manual carry-over"}
         except Exception:
             pass
 
     since = asof - timedelta(days=args.impulse_window)
-    imps = load_impulses(EVENT_STORE, since)
+    catalog_root = Path(__import__("os").environ.get(
+        "INSTRUMENT_CATALOG", REPO / "experiments"))
+    imps = load_impulses(EVENT_STORE, since,
+                         catalog_root if catalog_root.is_dir() else None)
     dims, applied = apply_impulses(auto, imps, asof)
     g = gauges(dims)
 

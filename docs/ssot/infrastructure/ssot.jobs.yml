@@ -6997,6 +6997,22 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (in-sample +45.8k vs unbounded sellmax5 +47.5k, ~96% of upside with
     a real exit floor). Paper-only; invented params flagged for veto —
     approved 2026-12-13.'
+- id: instrument-state-daily
+  name: Instrument state vector — daily goldTHB snapshot -> MDDB
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:15:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/state.py --mddb
+  note: 'OPS-3666 — daily state snapshot for the instrument-state pilot.
+    Runs after the 06:30 gold-thb-usd-lab collect so xau/usd_thb/real10y/
+    cot/gld/news CSVs are fresh; scrapes goldtraders.or.th for the
+    domestic_premium dim; scans event-store/*.jsonl + event-*/catalog/
+    events.jsonl (FOMC/BOT MPC) for decayed impulses; stores snapshot in
+    MDDB collection instrument-state. Output also lands in
+    experiments/instrument-state/out/state-<date>.json.'
 - id: set-paper-trade
   name: SET paper-trade ledgers — daily OOS refresh (MAI dual-momentum)
   host: tony_dell
