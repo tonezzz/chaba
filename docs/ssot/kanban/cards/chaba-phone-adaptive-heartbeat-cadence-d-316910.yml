@@ -1,7 +1,7 @@
 id: chaba-phone-adaptive-heartbeat-cadence-d-316910
 title: 'chaba-phone: adaptive heartbeat cadence — drop to 15min when ws-control is healthy'
 column: doing
-updated: 2026-12-29 09:55
+updated: 2026-12-29 09:56
 priority: medium
 tags:
 - chaba-phone
@@ -179,6 +179,13 @@ comms:
     (idc03:8447/chaba-phone/version.json) is a viable install pa; embed-pool-shim /health stats are CUMULATIVE since
     process start — any ''wins==0 ; "Every embed-pool thin-out banks queue violations for ~6h even when writes stay
     ; "Prior attempt''s exit=1 was a provider rate-limit signature, '
+- at: 2026-12-29 09:56
+  from: devin
+  text: 'progress: feature already landed on chaba-phone main — bc8a39c (Devin Fleet, 2026-12-29 09:43 +0700) adds
+    controlConnected signal + 5min/9min adaptive cadence + immediate beat on control loss. Slow=9min not 15min by
+    design: server watchdog APP_HB_MAX_AGE=600s (verified scripts/host/idc03/phone-watchdog.sh + live /phone-status
+    stale flag) cannot tolerate 15min gaps; 9min is the max safe slow cadence. Remainder in flight: unit tests for
+    the cadence state machine (project has app/src/test) — delive'
 ref: OPS-3612
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
