@@ -1,0 +1,63 @@
+id: litellm-or-credits-poll-spend-hook-dedup
+title: 'litellm: or-credits-poll.py vs spend-hook.py — dedup/ownership decision'
+column: backlog
+updated: 2026-12-30 01:34
+spec: 'or-credits-poll.py (committed 2026-12-30, fixes 100% ENOENT fails) and spend-hook.py both write/consume or-credits
+  data on idc03. Decide: keep poll as scheduled truth, or fold into spend-hook path; document owner in ssot.jobs.yml
+  litellm section. Follow-up from fleet-chronic-job-failures-triage.'
+ref: OPS-3686
+comms:
+- at: 2026-12-30 01:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap (host:idc03) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''job-chronic-or-credits-poll-idc03'' (review/idle shares credit,
+    poll)'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-or-credits-poll'' (backlog/done shares credit,
+    poll)'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares document, owner)'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares poll)'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares dedup)'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-reversible-near-dup-merge-job-for-j-f3f614'' (review/done
+    shares dedup)'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (backlog/queued shares spend)'
+- at: 2026-12-30 01:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-paid-frontier-dedicated-key'' (backlog/idle shares spend)'
+awaiting_action: true
