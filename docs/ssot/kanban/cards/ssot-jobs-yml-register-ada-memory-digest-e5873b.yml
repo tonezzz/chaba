@@ -1,7 +1,7 @@
 id: ssot-jobs-yml-register-ada-memory-digest-e5873b
 title: 'ssot.jobs.yml: register ada-memory-digest + ada-memory-search-ledger timers (ADA-3052)'
-column: doing
-updated: 2026-12-29 12:06
+column: review
+updated: 2026-12-29 12:09
 brief: Codify the two ADA-3052 memory timers (digest + ledger rollup) in ssot.jobs.yml; hand units already live
   on idc03, rendered units supersede on converge.
 priority: medium
@@ -41,7 +41,7 @@ spec: "Register the two ADA-3052 memory-context-loop jobs in docs/ssot/infrastru
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   queued_at: 1798101393
   target_host: idc03
   lane: devin
@@ -49,6 +49,8 @@ action:
   runner: idc03
   attempts: 1
   task_id: 20261229-120256-register-the-two-ada-3052-memo
+  result: 20261229-120256-register-the-two-ada-3052-memo finished (inactive) — see `devin-dispatch logs 20261229-120256-register-the-two-ada-3052-memo`
+  merge_pending: true
 ref: ADA-3215
 comms:
 - at: 2026-12-24 15:08
@@ -381,8 +383,31 @@ comms:
     per live unit/ada-voice f120475 — spec omitted env, would have written degraded digests. Rendered+committed
     systemd/generated/idc03 4 units + jobs.idc03.yml catalog. Installed on idc03 via render-jobs --install --ids
     (ansible converge unavailable from idc03 — controller is tony-dell, '
+- at: 2026-12-29 12:08
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-29 12:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 12:09
+  from: chaba
+  text: pushed dispatch/20261229-120256-register-the-two-ada-3052-memo to origin
+- at: 2026-12-29 12:09
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba-tony-dell/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py
+    tests/board/test_claim_order.py tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 86.5s)
+- at: 2026-12-29 12:09
+  from: chaba
+  text: auto-merged 5197e7c5 (dispatch/20261229-120256-register-the-two-ada-3052-memo) → origin/master
+- at: 2026-12-29 12:09
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-120256-register-the-two-ada-3052-memo,
+    branch dispatch/20261229-120256-register-the-two-ada-3052-memo'
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/jobs-units-converge.yml
 claim:
   since: 2026-12-29 12:02
-  session: 20261229-120256-register-the-two-ada-3052-memo
+review_kind: verify
