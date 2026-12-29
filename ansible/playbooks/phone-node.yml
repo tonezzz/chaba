@@ -31,15 +31,28 @@
 #                      idc03 chaba checkout to the phone (timestamped
 #                      .bak kept on-device), sha256-verify, then run the
 #                      app-restart sequence and poll :8000.
+#   proxy-status      read-only: phone-side opencode-proxy probe —
+#                      process match, 127.0.0.1:4096/global/health code,
+#                      start-all.sh stanza presence, log tail.
+#   proxy-apply       gated (card opencode-phone-termux-proxy-durable):
+#                      append the guarded opencode-proxy stanza to
+#                      ~/start-all.sh (idempotent, .bak kept), deploy the
+#                      canonical nest-agent.py (which now watches proxy
+#                      health every 60s and restarts it after 3
+#                      consecutive non-200s), start the proxy if the
+#                      loopback port is unbound, then verify.
 #
-# Apply gate (thaw/watchdog-restart/app-restart):
+# Apply gate (thaw/watchdog-restart/app-restart/proxy-apply):
 #   -e phone_apply=true -e card_id=<CARD> --limit idc03
-# Read-only status needs no gate but still wants --limit idc03.
+# Read-only status/proxy-status need no gate but still want --limit idc03.
 #
 # Usage:
 #   scripts/ansible-run.sh playbooks/phone-node.yml --limit idc03
 #   scripts/ansible-run.sh playbooks/phone-node.yml --limit idc03 \
 #     -e phone_action=thaw -e phone_apply=true -e card_id=<CARD>
+#   scripts/ansible-run.sh playbooks/phone-node.yml --limit idc03 \
+#     -e phone_action=proxy-apply -e phone_apply=true \
+#     -e card_id=opencode-phone-termux-proxy-durable
 
 - name: Honor phone node ops (delegated via idc03)
   hosts: idc03
@@ -62,6 +75,13 @@
     phoneapp_src_candidates:
       - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba-tony-dell/scripts/host/chaba-phone/phoneapp.py"
       - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba/scripts/host/chaba-phone/phoneapp.py"
+    nestagent_src_candidates:
+      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba-tony-dell/scripts/host/chaba-phone/nest-agent.py"
+      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba/scripts/host/chaba-phone/nest-agent.py"
+    # Guarded stanza appended once to ~/start-all.sh by proxy-apply —
+    # starts ~/opencode-proxy.sh when nothing listens on 127.0.0.1:4096.
+    phone_proxy_stanza_file: "{{ playbook_dir }}/../files/chaba-phone/start-all-opencode-proxy.snippet"
+    phone_proxy_health_required: true
 
   tasks:
     # ---------- shared probes (read-only, run for every verb) ----------
@@ -123,7 +143,7 @@
         fail_msg: >-
           phone_action={{ phone_action }} mutates phone/watchdog state.
           Re-run with -e phone_apply=true -e card_id=<CARD> --limit idc03.
-      when: phone_action != 'status'
+      when: phone_action not in ['status', 'proxy-status']
 
     # ---------- verbs ----------
 
@@ -216,7 +236,164 @@
       until: phone_app_post.rc == 0
       when: phone_action in ['app-restart', 'deploy-app']
 
+    # ---------- opencode-proxy verbs (card opencode-phone-termux-proxy-durable) ----------
+
+    - name: Probe proxy process on phone (read-only)
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        "pgrep -af 'opencode-proxy|socat.*4096'"
+      register: phone_proxy_proc
+      changed_when: false
+      failed_when: false
+      when: phone_action in ['proxy-status', 'proxy-apply']
+
+    - name: Probe proxy health on phone (read-only)
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'curl -s -m 8 -o /dev/null -w "%{http_code}" http://127.0.0.1:4096/global/health; echo'
+      register: phone_proxy_health
+      changed_when: false
+      failed_when: false
+      when: phone_action in ['proxy-status', 'proxy-apply']
+
+    - name: Probe proxy stanza + log on phone (read-only)
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'grep -n opencode-proxy ~/start-all.sh; echo "--log--"; tail -n 8 ~/opencode-proxy.log 2>/dev/null || true'
+      register: phone_proxy_stanza
+      changed_when: false
+      failed_when: false
+      when: phone_action in ['proxy-status', 'proxy-apply']
+
+    - name: Show phone-side proxy state
+      ansible.builtin.debug:
+        msg:
+          - "proc: {{ phone_proxy_proc.stdout_lines | default(['(probe skipped/failed)']) }}"
+          - "health: {{ phone_proxy_health.stdout | default('?') }}"
+          - "stanza/log: {{ phone_proxy_stanza.stdout_lines | default(['(probe skipped/failed)']) }}"
+      when: phone_action == 'proxy-status'
+
+    - name: Resolve canonical nest-agent.py source on idc03
+      ansible.builtin.shell: >-
+        for f in {{ nestagent_src_candidates | join(' ') }}; do
+        [ -f "$f" ] && { echo "$f"; exit 0; }; done; exit 1
+      register: nestagent_src
+      changed_when: false
+      when: phone_action == 'proxy-apply'
+
+    - name: Backup on-device files before proxy-apply (timestamped)
+      ansible.builtin.command: >-
+        timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        "cp ~/start-all.sh ~/start-all.sh.bak-$(date +%Y%m%d-%H%M%S) 2>/dev/null;
+         cp ~/nest-agent.py ~/nest-agent.py.bak-$(date +%Y%m%d-%H%M%S) 2>/dev/null;
+         cp ~/opencode-proxy.sh ~/opencode-proxy.sh.bak-$(date +%Y%m%d-%H%M%S) 2>/dev/null; true"
+      changed_when: false
+      when: phone_action == 'proxy-apply'
+
+    - name: Append opencode-proxy stanza to phone start-all.sh (idempotent)
+      ansible.builtin.shell: >-
+        timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'grep -q opencode-proxy ~/start-all.sh &&
+         { echo "stanza already present"; exit 0; } ||
+         { echo {{ lookup("file", phone_proxy_stanza_file) | b64encode }} | base64 -d >> ~/start-all.sh &&
+           echo "stanza appended"; }'
+      register: phone_proxy_stanza_apply
+      changed_when: "'appended' in phone_proxy_stanza_apply.stdout"
+      when: phone_action == 'proxy-apply'
+
+    - name: Deploy canonical nest-agent.py to phone
+      ansible.builtin.command: >-
+        timeout 30 scp -i {{ phone_ssh_key }} -P {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} {{ nestagent_src.stdout }}
+        tony@{{ phone_tailnet_ip }}:~/nest-agent.py
+      when: phone_action == 'proxy-apply'
+
+    - name: sha256-verify deployed nest-agent.py on phone
+      ansible.builtin.shell: >-
+        local_sha=$(sha256sum {{ nestagent_src.stdout }} | cut -d' ' -f1);
+        remote_sha=$(timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'sha256sum ~/nest-agent.py | cut -d" " -f1');
+        echo "local=$local_sha remote=$remote_sha";
+        [ "$local_sha" = "$remote_sha" ]
+      register: phone_nestagent_sha
+      changed_when: false
+      when: phone_action == 'proxy-apply'
+
+    - name: Restart nest-agent on phone (anchored pkill; svc.sh respawns)
+      ansible.builtin.command: >-
+        timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'pkill -f "^python3 .*nest-agent\.py";
+         pkill -f "files/usr/bin/python3 .*nest-agent\.py"; true'
+      changed_when: true
+      when: phone_action == 'proxy-apply'
+
+    - name: Wait for nest-agent respawn on phone
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        "pgrep -af 'python.*nest-agent\\.py'"
+      register: phone_nestagent_up
+      changed_when: false
+      retries: 8
+      delay: 8
+      until: phone_nestagent_up.rc == 0
+      when: phone_action == 'proxy-apply'
+
+    - name: Ensure opencode-proxy running on phone (guarded start)
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        '(exec 3<>/dev/tcp/127.0.0.1/4096) 2>/dev/null &&
+         { echo "proxy already listening"; exit 0; };
+         nohup bash ~/opencode-proxy.sh </dev/null >>~/opencode-proxy.log 2>&1 &
+         echo "proxy started"'
+      register: phone_proxy_start
+      changed_when: "'started' in phone_proxy_start.stdout"
+      when: phone_action == 'proxy-apply'
+
+    - name: Verify proxy health on phone after apply (remote poll, ~60s)
+      ansible.builtin.command: >-
+        timeout 90 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'code=""; for i in 1 2 3 4 5 6; do
+         code=$(curl -s -m 8 -o /dev/null -w "%{http_code}" http://127.0.0.1:4096/global/health);
+         [ "$code" = "200" ] && break; sleep 10; done; echo "$code"'
+      register: phone_proxy_health_post
+      changed_when: false
+      failed_when: false
+      when: phone_action == 'proxy-apply'
+
+    - name: Report proxy health result
+      ansible.builtin.debug:
+        msg: >-
+          proxy health after apply: {{ phone_proxy_health_post.stdout | default('?') }}
+          (200 expected; non-200 means the upstream chain
+          phone->con01->idc02->nc->opencode-serve is down — check
+          ~/opencode-proxy.log on the phone)
+      when: phone_action == 'proxy-apply'
+
+    - name: Assert proxy health when required
+      ansible.builtin.assert:
+        that:
+          - phone_proxy_health_post.stdout is match('200')
+        fail_msg: >-
+          proxy health is {{ phone_proxy_health_post.stdout | default('?') }},
+          not 200 — apply succeeded but upstream chain unhealthy.
+          Re-run with -e phone_proxy_health_required=false to accept,
+          or check ~/opencode-proxy.log on the phone.
+      when:
+        - phone_action == 'proxy-apply'
+        - phone_proxy_health_required | bool
+        - not ansible_check_mode
+
     - name: Reject unknown phone_action
       ansible.builtin.fail:
-        msg: "unknown phone_action={{ phone_action }} (status|thaw|watchdog-restart|app-restart|deploy-app)"
-      when: phone_action not in ['status', 'thaw', 'watchdog-restart', 'app-restart', 'deploy-app']
+        msg: "unknown phone_action={{ phone_action }} (status|proxy-status|thaw|watchdog-restart|app-restart|deploy-app|proxy-apply)"
+      when: phone_action not in ['status', 'proxy-status', 'thaw', 'watchdog-restart', 'app-restart', 'deploy-app', 'proxy-apply']

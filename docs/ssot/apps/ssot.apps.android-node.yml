@@ -63,7 +63,11 @@ services:  # all supervised by ~/svc.sh restart-loop wrappers, launched by ~/sta
     endpoint: "polls board-api /board/attention every 120s"
     role: termux-notification on new open card requests (POST_NOTIFICATIONS granted)
   - name: nest-agent.py
-    role: present on phone (started by start-all.sh; details TBD)
+    role: DevNest pilot agent — 60s watchdog (sshd/phoneapp.py/dcim-sync-loop heal via start-all.sh + opencode-proxy health watch since 2026-12-30, card opencode-phone-termux-proxy-durable), 15min heartbeat to /report, 2min phone-cmd channel, store-and-forward outbox; canonical copy scripts/host/chaba-phone/nest-agent.py
+  - name: opencode-proxy.sh
+    endpoint: "http://127.0.0.1:4096/global/health (loopback only)"
+    role: "phone -> idc02 opencode-serve bridge for the Android OpenCode app: socat :4096 -> ssh con01 -> ssh idc02 -> nc 100.123.163.11:4096. The tailnet ACL only lets idc02 itself originate :4096, so the phone cannot reach idc02:4096 directly (verified 2026-12-30). Started by the guarded stanza appended to ~/start-all.sh (idempotent port probe, card opencode-phone-termux-proxy-durable) AND health-restarted by nest-agent.py after 3 consecutive non-200s. Deploy/ops: ansible/playbooks/phone-node.yml phone_action=proxy-status|proxy-apply (gated); runbook docs/kb/opencode-phone-proxy.md"
+    note: "device-local file ~/opencode-proxy.sh (not yet canonical in repo — capture candidate); log ~/opencode-proxy.log"
   - name: svc.sh (x5)
     role: restart-loop supervisor — one per service (phoneapp/board-watch/telemetry/dcim-sync/nest-agent); sshd self-daemonizes
 
