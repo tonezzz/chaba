@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-29 13:23
+updated: 2026-12-29 14:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,17 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-27 08:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: qc-scoreboard — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-qc-scoreboard-rec-e4
-- at: 2026-12-27 09:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: market-news-refresh (Hourly market-report news block refresh (:10))
-    — consecutive-failures:3 — journal: 42 attempt(s), 31 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "market-news-refresh", "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_e'''
-  req: jhs-idc03-market-news-refresh-new-e5
 - at: 2026-12-27 09:23
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
@@ -1051,5 +1040,25 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: backlog-spec-enrich (Backlog spec enrichment (thin cards -> drafted
     spec | owner ask)) — timer-no-next-elapse — journal: 5 attempt(s), 5 success(es), consec-fail=0'
   req: jhs-idc03-backlog-spec-enrich-new-e17
+- at: 2026-12-29 14:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (14 job(s)):
+
+    - ada-memory-merge-proposals: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing
+    since 2026-12-27)
+
+    - ada-spend-ledger: consecutive-failures:3 (consec=3, failing since 2026-12-28)
+
+    - chaba-archive-digest: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-27)
+
+    - chaba-education-report: consecutive-failures:3 (consec=3, failing since 2026-12-29)
+
+    - focus-dispatcher-ov'
+  req: jhs-idc03-summary-2026-12-29
+- at: 2026-12-29 14:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: backlog-spec-enrich — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-backlog-spec-enrich-rec-e18
 action:
   status: done
