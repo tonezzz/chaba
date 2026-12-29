@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: doing
-updated: 2026-12-30 02:14
+updated: 2026-12-30 02:15
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -245,6 +245,13 @@ comms:
   from: devin
   text: 'raised request os-update-yml-cadence-pick-the-declared-635100: os-update.yml cadence: pick the declared-job
     shape. (a) monthly auto-apply timer on tony_dell running ansible-run.sh pla'
+- at: 2026-12-30 02:15
+  from: devin
+  text: 'Outcome: blocked on cadence decision — raised request os-update-yml-cadence-pick-the-declared-635100 (options:
+    manual-only / monthly auto-apply / weekly report-only; suggested manual-only). No ssot.jobs.yml change made.
+    Outcome doc: dispatch-outcome-20261230-021329-playbook-ansible-playbooks-os-.md in the dispatch worktree, incl.
+    a ready-to-paste job entry for option (a) and verified install path (tony_dell controller, render-jobs --ids
+    + generated units committed together).'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
