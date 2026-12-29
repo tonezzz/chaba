@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-29 12:03
+updated: 2026-12-29 12:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,12 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-23 09:23
-  from: chaba
-  text: moved done -> review
-- at: 2026-12-23 09:23
-  from: chaba
-  text: '[job-health-sweep] 1 job(s) failing again on idc02 — card reopened.'
 - at: 2026-12-23 09:23
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
@@ -1025,5 +1019,14 @@ comms:
     41 job(s), 10 failing: ansible-audit-board, ansible-repo-sync-recover, cam-wall-pull-vps, fs-catalog, home-catalog,
     litellm-ledger, local-bin-census, log-shipper, opencode-models-verify-publish, process-catalog. Card stays in
     review.'
+- at: 2026-12-29 12:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-repo-sync-recover — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-ansible-repo-sync-recover-rec-e1
+- at: 2026-12-29 12:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e73
 action:
   status: done
