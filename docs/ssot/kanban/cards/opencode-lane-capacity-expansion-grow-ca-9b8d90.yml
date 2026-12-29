@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
-column: backlog
-updated: 2026-12-29 10:51
+column: doing
+updated: 2026-12-29 11:06
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -47,9 +47,9 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1798516020
-  attempts: 0
+  attempts: 1
   sweep:
     conflict_sig: 8b0a9951273d|scripts/devin/runner-tooling.manifest.json
     stale_running: 2026-12-29 03:24
@@ -57,12 +57,9 @@ action:
     verify_hold: 2026-12-29 08:38
     zero_commit_streak: 0
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
+  runner: con01
 ref: OPS-3530
 comms:
-- at: 2026-12-28 11:52
-  from: chaba
-  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
-    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 - at: 2026-12-28 11:52
   from: chaba
   text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
@@ -835,6 +832,9 @@ comms:
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 11:06
+  from: con01
+  text: claimed
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -940,6 +940,5 @@ requests:
     backlog), then I run lane_gate fast-track S3->S4 on idc02 with attestation; keeps false tool_denial records
     out of the S4 ledger that the S5 review will read
 claim:
-  since: 2026-12-29 09:47
+  since: 2026-12-29 11:06
 review_kind: verify
-awaiting_action: true
