@@ -1,7 +1,7 @@
 id: ada-guest-lane-phone-reachability
 title: ada-guest lane unreachable from chaba-phone — path mount never applied + no fallback URL
 column: doing
-updated: 2026-12-29 09:43
+updated: 2026-12-29 09:44
 brief: 'Found during chaba-phone-persona verify-r3 (2026-12-24): ada-guest backend live on idc03:8011 but the /apps/ha/ada-guest
   tailnet path mount is missing (404) and Personas.kt GUEST wsUrls is tailnet-only — Guest persona cannot connect
   even with ADA_API_KEY_GUEST baked.'
@@ -515,6 +515,10 @@ comms:
     on origin/main@47a4aad already has GUEST wsUrls=[LAN ws://192.168.2.67, tailnet wss] — api.surf-thailand.com
     verified NOT proxying the lane (404) so no edge fallback needed; (3) published APK 0.9.114+47a4aad on update
     channel has guest key + LAN URL baked in '
+- at: 2026-12-29 09:44
+  from: devin
+  text: 'raised request honor-phone-is-off-battery-died-03-05-07-a66ad5: Honor phone is off (battery died ~03:05
+    +07 at 2%). Everything server-side is verified — mount live, GUEST fallbacks on '
 action:
   type: dispatch
   status: running
@@ -530,3 +534,16 @@ claim:
   session: 20261229-093713-context-ada-guest-service-prov
 ansible: 'na: operator-only tailnet serve-config mount (dispatch-guard blocks agents) + chaba-phone app fallback
   URL; no playbook covers the mount'
+requests:
+- id: honor-phone-is-off-battery-died-03-05-07-a66ad5
+  ask: Honor phone is off (battery died ~03:05 +07 at 2%). Everything server-side is verified — mount live, GUEST
+    fallbacks on main, 0.9.114 installed with guest key, WS ready proven. When the phone is charged, please open
+    Chaba App and tap the Guest tile once to close the loop?
+  status: open
+  at: 2026-12-29 09:44
+  from: devin
+  options:
+  - Will do — tapped Guest, works
+  - Will do — tapped Guest, issue seen
+  - Skip — server-side proof is enough
+  suggested: Will do — tapped Guest, works
