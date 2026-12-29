@@ -305,6 +305,7 @@ def test_parse_probe_json_tolerates_stray_lines():
 def test_observe_antigravity_lane_uses_user_bin_path_and_normalizes_servers(
         monkeypatch):
     seen = []
+    probe_calls = []
 
     def fake_run_remote(host, command, timeout=8):
         seen.append((host, command))
@@ -312,8 +313,23 @@ def test_observe_antigravity_lane_uses_user_bin_path_and_normalizes_servers(
         assert "$HOME/.gemini/antigravity/bin" in command
         return (0, "") if host == "tony_dell" else (1, "")
 
+    def fake_live_probe(host, config_path=None):
+        probe_calls.append((host, config_path))
+        return {
+            "ran": True,
+            "ok": True,
+            "ok_count": 4,
+            "total": 4,
+            "servers": {
+                k: {"ok": True}
+                for k in ("ada-control", "mcp-health", "postgres", "mcp-debug")
+            },
+            "error": None,
+        }
+
     monkeypatch.setattr(mcp, "is_local", lambda _h: False)
     monkeypatch.setattr(mcp, "run_remote", fake_run_remote)
+    monkeypatch.setattr(mcp, "live_probe", fake_live_probe)
     monkeypatch.setattr(
         mcp, "config_servers_detail",
         lambda host, path: (True, {
@@ -331,10 +347,45 @@ def test_observe_antigravity_lane_uses_user_bin_path_and_normalizes_servers(
     }
     obs = mcp.observe_antigravity_lane(ssot)
     assert [h for h, _ in seen] == ["tony_dell", "mn01"]
+    assert probe_calls == [("tony_dell", "~/.gemini/config/mcp_config.json")]
     assert obs["status"] == "ok"
     assert obs["installed_hosts"] == ["tony_dell"]
     assert obs["observed"] == {
         "ada_control", "mcp_health", "postgres", "mcp_debug"}
+    assert obs["live_probe_failing"] == {}
+    assert obs["live_probe_errors"] == {}
+
+
+def test_observe_antigravity_lane_records_live_probe_failures(monkeypatch):
+    monkeypatch.setattr(mcp, "is_local", lambda _h: False)
+    monkeypatch.setattr(mcp, "run_remote", lambda h, cmd, timeout=8: (0, ""))
+    monkeypatch.setattr(
+        mcp, "config_servers_detail",
+        lambda host, path: (True, {
+            "ada-control": True,
+            "mcp-health": True,
+        }))
+    monkeypatch.setattr(
+        mcp, "live_probe",
+        lambda host, config_path=None: {
+            "ran": True,
+            "ok": False,
+            "ok_count": 1,
+            "total": 2,
+            "servers": {
+                "ada-control": {"ok": False, "error": "import error"},
+                "mcp-health": {"ok": True},
+            },
+            "error": None,
+        })
+    ssot = {
+        "fleet_observation": {
+            "lane_coverage": {"antigravity_probe_hosts": ["tony_dell"]}
+        }
+    }
+    obs = mcp.observe_antigravity_lane(ssot)
+    assert obs["live_probe_failing"] == {"tony_dell": ["ada-control"]}
+    assert obs["per_host"]["tony_dell"]["live_probe"]["failing"] == ["ada-control"]
 
 
 def test_antigravity_registry_rows_match_tier1_surface():

@@ -65,3 +65,16 @@
     dest: "{{ nt_entry.dest }}"
     mode: "{{ nt_entry.mode | default('0644') }}"
     validate: "{{ nesttools_validate_map[nt_entry.validate | default('none')] }}"
+  register: nt_file_copy
+
+- name: "Disable newly deployed agy plugin {{ nt_entry.agy_disable_on_create | default('') }}"
+  ansible.builtin.shell: |
+    export PATH="$HOME/.local/bin:$HOME/.gemini/antigravity/bin:$PATH"
+    command -v agy >/dev/null 2>&1 || exit 0
+    agy plugin disable "{{ nt_entry.agy_disable_on_create }}"
+  args:
+    executable: /bin/bash
+  when:
+    - nt_entry.agy_disable_on_create is defined
+    - nt_file_copy is changed
+  changed_when: true

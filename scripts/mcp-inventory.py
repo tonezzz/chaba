@@ -234,27 +234,46 @@ def _parse_probe_json(text: str):
     return None
 
 
-def live_probe(host: str) -> dict:
-    """Run verify-all-mcp-servers.py --json against the host's devin config.
+def live_probe(host: str, config_path: str | None = None) -> dict:
+    """Run verify-all-mcp-servers.py --json against a host MCP config.
 
-    Local fast-path runs this checkout's copy; remote hosts run it over
-    SSH inside their exec checkout (~/CascadeProjects/chaba) — the same
-    invocation the retired audit-mcp-verify ansible lane used. Never
-    raises: a probe that cannot run is data (``error``), not a crash.
+    Defaults to ~/.config/devin/mcp_config.json when ``config_path`` is
+    omitted; pass e.g. ``~/.gemini/config/mcp_config.json`` to probe the
+    antigravity lane. Local fast-path runs this checkout's copy; remote
+    hosts run it over SSH inside their exec checkout
+    (~/CascadeProjects/chaba). Never raises: a probe that cannot run is
+    data (``error``), not a crash.
     """
     if is_local(host):
+        env = None
+        if config_path:
+            env = {**os.environ, "MCP_CONFIG": os.path.expanduser(config_path)}
         try:
             p = subprocess.run(
                 [sys.executable, str(REPO / VERIFY_SCRIPT), "--json"],
                 capture_output=True, text=True, timeout=PROBE_TIMEOUT,
-                cwd=str(REPO))
+                cwd=str(REPO), env=env)
             rc, out = p.returncode, p.stdout or ""
         except subprocess.TimeoutExpired:
             return {"ran": False, "error": f"probe timeout {PROBE_TIMEOUT}s"}
         except OSError as exc:
             return {"ran": False, "error": f"probe spawn failed: {exc}"}
     else:
-        rc, out = run_remote(host, _REMOTE_PROBE_CMD,
+        cmd = _REMOTE_PROBE_CMD
+        if config_path:
+            import shlex
+            if config_path.startswith("~/"):
+                cfg_expr = '"$HOME/"' + shlex.quote(config_path[2:])
+            else:
+                cfg_expr = shlex.quote(config_path)
+            cmd = (
+                'CO="$HOME/CascadeProjects/chaba"; '
+                'if [ ! -f "$CO/scripts/verify-all-mcp-servers.py" ]; then '
+                "printf '%s\\n' '" + _SKIP_PROBE_JSON + "'; "
+                'else cd "$CO" && MCP_CONFIG=' + cfg_expr +
+                ' timeout ' + str(PROBE_TIMEOUT) +
+                ' python3 scripts/verify-all-mcp-servers.py --json; fi')
+        rc, out = run_remote(host, cmd,
                              timeout=PROBE_TIMEOUT + 30)
         if rc == 124 and not out:
             return {"ran": False, "error": f"probe timeout {PROBE_TIMEOUT}s"}
@@ -883,13 +902,14 @@ def observe_ada_ocb_lane(ssot: dict, ada_voice: dict) -> dict:
                     "opencode/ada_mcp.py; bridge presence per opencode.json"}
 
 
-def observe_antigravity_lane(ssot: dict) -> dict:
+def observe_antigravity_lane(ssot: dict, probe_live: bool = True) -> dict:
     """`agy` probe: absent everywhere = 'not installed', never a finding."""
     cfg_hosts = (_lane_cfg(ssot).get("antigravity_probe_hosts")
                  or list((ssot.get("hosts") or {}).keys()))
     probe = ('PATH="$HOME/.local/bin:$HOME/.gemini/antigravity/bin:$PATH" '
              'command -v agy >/dev/null 2>&1')
     installed, observed, per_host = [], set(), {}
+    live_probe_failing, live_probe_errors = {}, {}
     for host in cfg_hosts:
         if is_local(host):
             has = subprocess.run(
@@ -899,21 +919,47 @@ def observe_antigravity_lane(ssot: dict) -> dict:
             rc, _ = run_remote(host, probe, timeout=6)
             has = rc == 0
         names = []
+        lp_summary = None
         if has:
             installed.append(host)
             _, servers = config_servers_detail(
                 host, "~/.gemini/config/mcp_config.json")
             names = sorted(n for n, ok in servers.items() if ok)
             observed |= {norm_tool_name(n) for n in names}
+            if probe_live and names:
+                lp = live_probe(
+                    host, config_path="~/.gemini/config/mcp_config.json")
+                failing = []
+                if lp.get("ran") and not lp.get("skipped") and not lp.get("error"):
+                    enabled_set = set(names)
+                    failing = sorted(
+                        n for n, res in (lp.get("servers") or {}).items()
+                        if not res.get("ok") and n in enabled_set)
+                lp_summary = {
+                    "ran": bool(lp.get("ran")),
+                    "ok": lp.get("ok"),
+                    "ok_count": lp.get("ok_count"),
+                    "total": lp.get("total"),
+                    "failing": failing,
+                    "error": lp.get("error"),
+                }
+                if failing:
+                    live_probe_failing[host] = failing
+                elif lp.get("error"):
+                    live_probe_errors[host] = lp["error"]
         per_host[host] = {"agy": has, "servers": names}
+        if lp_summary is not None:
+            per_host[host]["live_probe"] = lp_summary
     if not installed:
         return {"status": "not-installed",
                 "note": "agy not installed on any probed host",
                 "per_host": per_host}
     return {"status": "ok", "installed_hosts": installed,
             "per_host": per_host, "observed": observed,
+            "live_probe_failing": live_probe_failing,
+            "live_probe_errors": live_probe_errors,
             "note": "observed = ~/.gemini/config/mcp_config.json server keys "
-                    "on hosts with agy"}
+                    "on hosts with agy (plus live initialize/tools-list probe)"}
 
 
 def _row_verdict(row: dict, lane: str, observed_names) -> tuple[str, list]:
@@ -1164,6 +1210,28 @@ def lane_coverage(ssot: dict) -> tuple[dict, list]:
                    + (" ..." if len(entry["unobserved"]) > 12 else "")
                    if entry.get("unobserved") else ""),
                 entry["missing"], today))
+
+        if lane == "antigravity":
+            lp_fail = obs.get("live_probe_failing") or {}
+            lp_err = obs.get("live_probe_errors") or {}
+            if lp_fail:
+                entry["live_probe_failing"] = lp_fail
+                all_failing = sorted(
+                    {s for ss in lp_fail.values() for s in ss})
+                findings.append(make_finding(
+                    fleet, "antigravity", "live-probe-fail", "warn",
+                    "antigravity live MCP probe failed on "
+                    + ", ".join(sorted(lp_fail.keys())),
+                    all_failing, today))
+            elif lp_err:
+                entry["live_probe_errors"] = lp_err
+                findings.append(make_finding(
+                    fleet, "antigravity", "live-probe-error", "warn",
+                    "antigravity live MCP probe error on "
+                    + ", ".join(sorted(lp_err.keys()))
+                    + ": " + "; ".join(
+                        f"{h}={str(e)[:100]}" for h, e in sorted(lp_err.items())),
+                    [], today))
     return result, findings
 
 

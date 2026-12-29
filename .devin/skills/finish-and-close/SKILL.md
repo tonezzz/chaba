@@ -34,8 +34,9 @@ Standard workflow for ending a session when the user asks to finish/close.
    - Check in-flight work: cards with `action.status: running` or `queued` that this
      session dispatched, open `requests:` on touched cards — list them so nothing is
      orphaned mid-flight.
-   - Check the live checkout (`chaba-tony-dell`) for dirty state if this session
-     touched it — flag unsynced/uncommitted work instead of closing blind.
+   - Check any active worktree or served checkout for dirty state if this session
+     touched it (never mutate `role=exec` or `role=readonly` checkouts) — flag
+     unsynced/uncommitted work instead of closing blind.
    - If the session pushed dashboard changes, run
      `scripts/home-assistant/sync-ssot-from-live.sh` and commit before closing.
    - **Session-capture sweep (mandatory, per `ssot.knowledge-capture.yml` / `session-capture` procedure):**
