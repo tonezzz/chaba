@@ -9661,6 +9661,29 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     cash_summary.json. Data is statement-granularity (monthly/quarterly)
     so daily cadence is ample; KTB sources are Apr-2026 vintage until
     Tony requests newer statements in Krungthai NEXT.'
+- id: wealth-track-monthly
+  name: Wealth tracker — monthly net-worth snapshot + missing-asset report
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-01 08:00:00'
+  persistent: true
+  timeout: 15m
+  exec: >-
+    /usr/bin/python3 %h/CascadeProjects/chaba/experiments/portfolio-snapshot/live/wealth_track.py
+    >> %h/bank-harvest/wealth_track.log 2>&1
+  note: 'card OPS-3604 (Tony 2026-12-29 "track my wealth yearly/monthly so
+    we can see if anything is missing"). Monthly run on the 1st reports the
+    last month with data: appends ~/bank-harvest/wealth_history.jsonl
+    (198-month backfill on first run), posts CMS page wealth-report-YYYY-MM
+    via board-api /report, sends TG digest via ChabaGold bot, and prints an
+    audit — NO-BALANCE accounts (KTB X3536 etc.), STALE balances, unexplained
+    >50k third-party credits, counterparty watch totals. Sources: txns.db
+    balances (Kasikorn 2008+), K-ConsolidatedStatement fund tables
+    (2021-03+), kasset_summary units x kasset-nav for post-statement months,
+    YLG ledger x GC-futures x USDTHB gold, TNS M007 securities, manual
+    wealth_manual.json property items. Backfill once manually:
+    wealth_track.py --backfill. Stdlib only, no venv needed.'
 - id: ansible-disk-remediate
   name: Daily ansible disk remediate T1 (pressure-gated apply, infra Linux)
   host: idc02
