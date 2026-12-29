@@ -2,7 +2,7 @@ title: Home Assistant Automations — tony-ha
 subtitle: Inventory + management grouping for all automations on tony-ha; edit plan lives in docs/ssot/decisions/ssot.technical-decisions.yml (tv-casting-groups)
 icon: automation
 version: 1
-last_updated: "2026-09-24"
+last_updated: "2026-12-29"
 maintainer: tony
 
 host: tony-ha
@@ -188,6 +188,19 @@ automations:
     deployed: "2026-11-24 (dispatch omen-battery-charge-policy, HA git bd17c99);
       awaiting plug purchase+pair — see
       docs/ssot/jobs/home-assistant/2026-11-24-omen-battery-charge-band.yml"
+  - id: mac_plug_charge_band_80_60
+    alias: "MacBook plug: charge band (80/60)"
+    group: editable
+    entity_id: automation.mac_plug_charge_band_80_60
+    purpose: "battery swell guard for tony-macbook via smart plug —
+      PARKED OFF (desired state: off) since the 2026-11-27 stay-on bundle:
+      permanent uptime as dispatch runner beats charge band, and the Mac
+      has no charge_control_* so the plug cycle was the only lever.
+      Drift-checked daily by converge-check pair
+      playbooks/macbook-stay-on.yml x tony-macbook (digest-only)."
+    note: "parked off 2026-11-27 via automation.turn_off — evidence
+      infra/macbook-stay-on-2026-11-27.md; re-enable only deliberately
+      (HA toggle or macbook-stay-on.yml apply) and update this entry"
   - id: battery_reminder_kk_macbook
     alias: "Battery reminder: tony-macbook"
     group: editable

@@ -70,6 +70,7 @@ playbook_registry:
   cloudflare-dns-converge.yml: "report-only diff of the surf-thailand.com Cloudflare DNS zone vs ansible/inventory/cloudflare/dns-records.surf-thailand.yml (runs on idc03, cfat_ token from secrets_vault); emits DRIFT-AUDIT for converge-check — digest-only, never auto-applied; gated apply -e cf_dns_apply=true -e card_id=<id> creates/updates only, deletes never performed"
   crd-host-wallpaper.yml: "per-host CRD session wallpaper + xfdesktop hook on tony-dell/mn01/tony-omen/tony-macbook (rewrites ~/.chrome-remote-desktop-session, live xfdesktop restart); gated apply -e crd_wallpaper_approved=true -e card_id=<id>, --check is the preview"
   litellm-idc02-migration.yml: "converge LiteLLM-on-idc02 gateway + idc03 edge forwarders + tony-dell ollama-tailnet-fwd (MEM-1879/OPS-1930 codification); idc02 play slurp-drift-guards live-only edits (-e litellm_migration_drift_ack=true waives content guard only); gated apply -e litellm_migration_approved=true -e card_id=<id>"
+  macbook-stay-on.yml: "converge tony-macbook stay-on bundle (2026-11-27): GNOME sleep-inactive-*-type='nothing', logind hibernate.conf HandleLidSwitch=suspend, HA automation.mac_plug_charge_band_80_60 parked off; read-only preflight + DRIFT-AUDIT verdict by default, digest-only in converge-check; gated apply -e macbook_stay_on_apply=true -e card_id=<id> (-K for the become task)"
 
 workflow:
   - step: 1
