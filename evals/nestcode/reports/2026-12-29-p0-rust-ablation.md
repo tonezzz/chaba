@@ -46,16 +46,30 @@ first-pass green at ≤ cost/wall-time.)
 | pc | 11 | 7/11 (64%) | 8/11 (73%) | 0.64 | 140s | stage-1 JSON parse failed 9/11 |
 | pct | 11 | 7/11 (64%) | 8/11 (73%) | 0.73 | 159s | stage-1 JSON parse failed ~9/11 |
 
-Run C (stage-1 = hermes3:8b @ omen, the best available small
-JSON-capable candidate — kk-mac qwen3:8b down, idc02 qwen2.5:7b busy):
-in flight at report time; see `results-rust-p0-c.jsonl` + card comms.
-
 ### Run B — stage-1 = gemini-3.5-flash-lite-free (strong stage-1)
 
 | arm | n | 1st-pass | final | fix_mean | lat_mean | tok (in+out) |
 |-----|---|----------|-------|----------|----------|--------------|
 | pc | 11 | 6/11 (55%) | 9/11 (82%) | 0.82 | 18s | 39k+32k |
 | pct | 11 | 6/11 (55%) | 9/11 (82%) | 0.82 | 20s | 39k+31k |
+
+### Run C — stage-1 = hermes3:8b @ omen (best available small
+JSON-capable candidate; kk-mac qwen3:8b down, idc02 qwen2.5:7b busy)
+
+pc arm completed 11/11; pct arm cut short (shared omen GPU lane —
+prod qwen3:14b competes; rerun in OPS-3636).
+
+| arm | n | 1st-pass | final | fix_mean | lat_mean |
+|-----|---|----------|-------|----------|----------|
+| pc (hermes3:8b) | 11 | 5/11 (45%) | 8/11 (73%) | 1.18 | 191s |
+
+### Stage-1 format-adherence (the real gate)
+
+| stage-1 model | JSON parse rate | notes |
+|---------------|-----------------|-------|
+| llama3.2:3b @omen | pc 2/11, pct 0/11 (~8%) | degrades to direct+empty-artifact |
+| hermes3:8b @omen | 7/11 (64%) | parses, but pseudocode quality poor — worst fix_mean of all arms |
+| gemini-3.5-flash-lite-free | 22/22 (100%) | only stage-1 that reliably emits the contract |
 
 vs direct (run A): 1st 64%, final 73% (80% excl. the 401-error row),
 fix_mean 0.64, 11s.
@@ -69,11 +83,12 @@ fix_mean 0.64, 11s.
    stage-1 call and ~10× latency. Any small-model stage-1 must clear a
    format-adherence bar before the hypothesis is even testable.
 
-2. **With a strong stage-1, the intermediate artifact does NOT reduce
-   compile-fix cycles.** pc/pct first-pass 55% vs direct 64%; fix_mean
-   0.82 vs 0.64; final 82% vs ~80% (excl. transport error). Direction is
-   slightly NEGATIVE on first-pass — within noise at n=11, but nowhere
-   near the ≥15–20% improvement the P0 gate requires.
+2. **With a working stage-1, the intermediate artifact does NOT reduce
+   compile-fix cycles — and a weak stage-1 makes it WORSE.** Strong
+   stage-1: pc/pct first-pass 55% vs direct 64%, fix_mean 0.82 vs 0.64.
+   hermes3:8b stage-1: first-pass 45%, fix_mean 1.18 — the worst arm in
+   the pilot. Nowhere near the ≥15–20% improvement the P0 gate requires;
+   direction is negative at every stage-1 quality tested.
 
 3. **Per-tier hint**: pct went 4/4 final on adversarial (borrow-checker
    traps) vs direct 3/4 — the generated-tests artifact may help exactly
@@ -99,7 +114,8 @@ better pseudocode) — but there is currently no evidence to spend on it.
 - `evals/nestcode/rust-tasks.jsonl` + `make_rust_tasks.py` (committed)
 - `evals/nestcode/run_eval.py` — arms/fix-loop/tokens/remote-verify
 - `evals/nestcode/summarize.py` — per-arm rollup
-- `evals/nestcode/results-rust-p0-{a,b}.jsonl` (gitignored, regenerable)
+- `evals/nestcode/results-rust-p0-{a,b,c}.jsonl` (gitignored,
+  regenerable; run C = pc arm only, pct cut for lane courtesy)
 - Remote crate: `tony-dell:~/nestcode-eval/{crate,target}`
 
 ## Follow-ups
