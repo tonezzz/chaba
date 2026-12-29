@@ -41,7 +41,12 @@ Pilot: 11 rust tasks × arms, stage-2 `gemini-3.5-flash-lite-free`
 | llama3.2:3b @omen | pct | 7/11 (64%) | 8/11 (73%) | 0.73 | 159s |
 | gemini-3.5-flash-lite-free | pc | 6/11 (55%) | 9/11 (82%) | 0.82 | 18s |
 | gemini-3.5-flash-lite-free | pct | 6/11 (55%) | 9/11 (82%) | 0.82 | 20s |
-| hermes3:8b @omen | pc,pct | in flight at close | | | |
+| hermes3:8b @omen | pc | 5/11 (45%) | 8/11 (73%) | 1.18 | 191s |
+
+Stage-1 JSON parse rates: llama3.2:3b ~8% (pc 2/11, pct 0/11),
+hermes3:8b 64% (7/11), gemini-3.5-flash-lite-free 100% (22/22).
+Run C pct arm cut short for shared-lane courtesy (omen GPU also serves
+prod qwen3:14b) — rerun covered by OPS-3636.
 
 Findings:
 
@@ -50,10 +55,12 @@ Findings:
    fails the arm silently degrades to direct+empty-pseudocode at ~10×
    latency. Small-model stage-1 must clear a format bar before the
    hypothesis is testable.
-2. **Strong stage-1 → artifact does not help.** pc/pct first-pass 55%
-   vs direct 64%, fix_mean 0.82 vs 0.64, final ~equal. Nowhere near the
-   ≥15–20% improvement the P0 gate required → per the tightened scope,
-   bitnet.cpp unit + Qwen3-Coder-8B pull stay deferred.
+2. **No stage-1 configuration beats direct — weak ones are worse.**
+   Strong stage-1: pc/pct first-pass 55% vs direct 64%, fix_mean 0.82 vs
+   0.64. hermes3:8b stage-1: first-pass 45%, fix_mean 1.18 — worst arm
+   in the pilot. Nowhere near the ≥15–20% improvement the P0 gate
+   required → per the tightened scope, bitnet.cpp unit + Qwen3-Coder-8B
+   pull stay deferred.
 3. **Hint, not proof**: pct went 4/4 final on the adversarial
    borrow-checker tier vs direct 3/4 — generated-tests may matter exactly
    where ownership errors dominate; n=4 can't carry it.
@@ -116,10 +123,11 @@ numbers. Remote verify crate: `tony-dell:~/nestcode-eval/`.
 
 ## Follow-ups filed
 
-- `nestcode-p0-followup-reps-ref-tests` — reps=3, weaker stage-2 arm,
-  hidden reference-test suite for rust-tasks, fold in hermes3:8b run-C
-  results (in flight at close; results-rust-p0-c.jsonl is worktree-
-  local/gitignored — rerun ~30min if lost).
+- `nestcode-p0-followup-reps-ref-tests` (OPS-3636) — reps=3, weaker
+  stage-2 arm, hidden reference-test suite for rust-tasks, hermes3:8b
+  pct arm + full run-C pct rerun (pc arm done: 45%/73%/1.18, folded
+  into report in commit 8f50bb1). Results JSONLs are worktree-local/
+  gitignored — rerun ~30min if lost.
 
 ## lessons
 

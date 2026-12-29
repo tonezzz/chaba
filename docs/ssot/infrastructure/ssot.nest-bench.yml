@@ -162,14 +162,18 @@ domains:
       make_rust_tasks.py.
     status: pilot-done    # P0 ablation DONE 2026-12-29 (OPS-3522):
                            # direct|pc|pct x rust-tasks (11) x
-                           # {llama3.2:3b, gemini-flash-lite-free} stage-1,
-                           # stage-2 gemini-3.5-flash-lite-free constant.
+                           # {llama3.2:3b, hermes3:8b, gemini-flash-lite-free}
+                           # stage-1, stage-2 gemini-3.5-flash-lite-free
+                           # constant.
                            # VERDICT: intermediate artifact does NOT beat
-                           # direct (1st-pass 55-64% all arms; strong
-                           # stage-1 pc/pct fix_mean 0.82 vs direct 0.64);
-                           # small stage-1 gated by JSON parse rate
-                           # (llama3.2:3b 2/11). P0 gate FAILED ->
-                           # bitnet.cpp/Qwen3-Coder pulls stay deferred.
+                           # direct (1st-pass 45-64% all arms; strong
+                           # stage-1 pc/pct fix_mean 0.82 vs direct 0.64,
+                           # hermes3:8b stage-1 worst at 1.18);
+                           # stage-1 gated by JSON parse rate
+                           # (llama3.2:3b ~8%, hermes3:8b 64%,
+                           # gemini-flash-lite-free 100%). P0 gate FAILED
+                           # -> bitnet.cpp/Qwen3-Coder pulls stay
+                           # deferred. Follow-up: OPS-3636.
                            # Report: evals/nestcode/reports/
                            # 2026-12-29-p0-rust-ablation.md
     scorer: >-
