@@ -1,7 +1,7 @@
 id: mddb-cms-db-bloat-write-wedge-loop
 title: mddb-cms DB high-water bloat/write wedge loop — emergency compaction + job-runs offload decision
 column: done
-updated: 2026-12-29 10:32
+updated: 2026-12-29 10:46
 brief: 'mddb-cms write wedge is now primarily a 96GiB high-water bbolt/memory-capacity incident: compaction skipped
   because the bank was wedged, creating a self-reinforcing loop. Needs an emergency compact path plus structural
   job-runs/chat-offload decisions.'
@@ -169,11 +169,14 @@ comms:
 - at: 2026-12-29 10:32
   from: tony
   text: moved backlog -> done
+- at: 2026-12-29 10:46
+  from: tony
+  text: 'answered emergency-mddb-cms-remediation-path-the-c911d5: fix-gate-then-compact — fix gate then compact'
 requests:
 - id: emergency-mddb-cms-remediation-path-the-c911d5
   ask: Emergency mddb-cms remediation path? The write plane is already degraded; compaction means a planned full
     write outage and may need disk-space surgery.
-  status: open
+  status: answered
   at: 2026-12-29 08:56
   from: tony
   options:
@@ -195,6 +198,7 @@ requests:
     description: Prioritize per-collection storage/job-runs offload or moving mddb-cms off idc03 before another
       compact; slower but structural.
   suggested: compact-after-prep — ★ compact after prep
+  answer: fix-gate-then-compact — fix gate then compact
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/mddb-ops-maintenance.yml
 claim: {}
