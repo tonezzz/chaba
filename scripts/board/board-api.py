@@ -3056,7 +3056,7 @@ def do_claim(card: dict, body: dict) -> str:
     model = str(body.get("model") or "").strip()
     if lane:
         if lane not in {"codemod", "free_lane", "paid_frontier", "devin",
-                        "manual", "nlm_batch"}:
+                        "manual", "nlm_batch", "hermes"}:
             raise ValueError("invalid action lane")
         # A claim-time lane is classifier output, not author intent —
         # stamp lane_source provenance so the next queue re-evaluates it

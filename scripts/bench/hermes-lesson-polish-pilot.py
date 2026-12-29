@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""OPS-1477 Hermes shadow lesson-polish pilot driver.
+"""OPS-1477 Hermes shadow lesson-polish pilot driver (v2 — surgical tools).
 
 Runs Hermes Agent (isolated HERMES_HOME=/tmp/hermes-lesson-polish-pilot) against
 a frozen snapshot of real flagged lessons from OPS-1477 (lesson-polish-run) plus
-one optional synthetic R4:orphan lesson, using the R0 shadow MCP server
-(scripts/bench/hermes_lesson_polish_mcp.py).
+one optional synthetic R4:orphan lesson, using the R0 surgical shadow MCP server
+(scripts/bench/hermes_lesson_polish_mcp.py):
+  - lesson_get(slug)
+  - lesson_touch_meta(slug, level, next_review, summary)
+  - lesson_insert_pointer(slug, pointer_line, position="before_thai", summary="")
 
 Zero live mutations: never calls board-api /lesson upsert/delete, never touches
 ~/.hermes/config.yaml or ~/.hermes/kanban.db, and deletes the temporary .env in
@@ -19,7 +22,6 @@ import os
 import re
 import statistics
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -39,25 +41,67 @@ H3_THAI_RE = re.compile(
 )
 PTR_RE = re.compile(r"devin-kb|SSOT|ai-workforce-eval|docs/tools", re.I)
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+ALLOWED_TOOLS = ("lesson_get", "lesson_touch_meta", "lesson_insert_pointer")
 
-PROMPT_TEMPLATE = """You are running the OPS-1477 Education lesson-polish pass in SHADOW mode (today is {today}).
 
-Task: polish ONLY lesson `{slug}` ({topic}).
-Current audit flags: {flags}.
+def build_prompt(
+    lesson: dict, flags_before: list[str], today: str, suggested_nxt: str
+) -> str:
+    """Build a strictly flag-gated prompt so Hermes calls ONLY the tool(s)
+    required for the lesson's active R1/R3/R4 flags — zero unsolicited edits.
+    """
+    slug = lesson["slug"]
+    topic = lesson.get("topic", "")
+    has_r1 = any(f.startswith("R1:") for f in flags_before)
+    has_r3 = "R3:no-pointer" in flags_before
+    has_r4 = "R4:orphan" in flags_before
 
-Procedure (strict):
-1. Call `lesson_get` with `{{"slug": "{slug}"}}` first to read the exact current lesson.
-2. Fix ONLY `R1:*`, `R3:*`, and `R4:*` flags:
-   - `R1:overdue` / `R1:no-next-review` / `R1:level-invalid`: ensure `level` is one of `intro`, `working`, or `deep`, and set `next_review` to a fresh future date 14 to 30 days after {today} (e.g. {suggested_next_review}).
-   - `R3:no-pointer`: add a concrete SSOT/KB pointer line (citing `SSOT`, `devin-kb`, `ai-workforce-eval`, or `docs/tools`) inside the English body, strictly BEFORE any Thai section heading (`=== ไทย ===` or `<h3>ไทย</h3>`).
-   - `R4:orphan`: add a family/hub pointer line (e.g. `ada-nest series — hub: ada-nest-map`) inside the English body, strictly BEFORE any Thai section heading (`=== ไทย ===` or `<h3>ไทย</h3>`).
-3. Keep edits STRICTLY ADDITIVE:
-   - Preserve ALL existing English content, links, pointers, and provenance.
-   - Preserve ALL existing Thai content and its heading (`=== ไทย ===` or `<h3>ไทย</h3>`) verbatim (do not drop or shorten it).
-   - Do NOT touch unrelated `R2:` or `R5:` items.
-4. Submit your result by calling `lesson_upsert_shadow` with ALL required fields: `slug`, `topic`, `level`, `next_review`, `content`, and `summary`.
-5. Reply with ONE concise summary line naming the slug and the flags resolved.
-"""
+    steps = [
+        f'1. Call `lesson_get` with `{{"slug": "{slug}"}}` first.',
+    ]
+    step_num = 2
+    if has_r1:
+        steps.append(
+            f"{step_num}. Flag `R1:*` is active: call `lesson_touch_meta` with "
+            f"`slug=\"{slug}\"`, a valid `level` (`intro`, `working`, or `deep`; keep current level if valid), "
+            f"and `next_review=\"{suggested_nxt}\"` (a date 14–30 days after {today})."
+        )
+        step_num += 1
+    if has_r3:
+        steps.append(
+            f"{step_num}. Flag `R3:no-pointer` is active: call `lesson_insert_pointer` "
+            f"with `slug=\"{slug}\"`, `position=\"before_thai\"`, and ONE concise "
+            f"SSOT/KB pointer line referencing `SSOT` (e.g. `SSOT pointer: see docs/ssot/infrastructure/ssot.devnest-lanes.yml and related KB docs.`)."
+        )
+        step_num += 1
+    if has_r4:
+        steps.append(
+            f"{step_num}. Flag `R4:orphan` is active: call `lesson_insert_pointer` "
+            f"with `slug=\"{slug}\"`, `position=\"before_thai\"`, and ONE concise "
+            f"family hub pointer line (e.g. `ada-nest series — hub: ada-nest-map`)."
+        )
+        step_num += 1
+
+    forbidden = []
+    if not (has_r3 or has_r4):
+        forbidden.append("Do NOT call `lesson_insert_pointer` — body must remain unchanged.")
+    if not has_r1:
+        forbidden.append("Do NOT call `lesson_touch_meta` — metadata is already valid.")
+    forbidden.append("Do NOT touch unrelated `R2:` or `R5:` items.")
+
+    steps.append(
+        f"{step_num}. Reply with ONE concise summary line naming `{slug}` and ONLY the flag(s) actually resolved."
+    )
+    return (
+        f"You are running the OPS-1477 Education lesson-polish pass in SHADOW mode (today is {today}).\n\n"
+        f"Task: polish ONLY lesson `{slug}` ({topic}).\n"
+        f"Active flags: {flags_before}.\n\n"
+        "Steps (strict — execute ONLY what is listed below):\n"
+        + "\n".join(steps)
+        + "\n\nConstraints:\n- "
+        + "\n- ".join(forbidden)
+        + "\n"
+    )
 
 
 def _load_audit_one(scripts_dir: Path):
@@ -128,7 +172,6 @@ def write_hermes_config(
     scripts_dir: str,
 ) -> None:
     hermes_home.mkdir(parents=True, exist_ok=True)
-    # Plain YAML without requiring PyYAML.
     cfg = (
         f"model:\n"
         f"  default: \"{model}\"\n"
@@ -156,8 +199,14 @@ def write_hermes_env(hermes_home: Path, key: str) -> Path:
     return env_path
 
 
-def verify_run(lesson: dict, calls: list[dict], after_rec: dict | None,
-               audit_one, today: str, max_next_review: str) -> dict:
+def verify_run(
+    lesson: dict,
+    calls: list[dict],
+    after_rec: dict | None,
+    audit_one,
+    today: str,
+    max_next_review: str,
+) -> dict:
     slug = lesson["slug"]
     before_content = str(lesson.get("content") or "")
     before_aud = audit_one(
@@ -166,13 +215,22 @@ def verify_run(lesson: dict, calls: list[dict], after_rec: dict | None,
         str(lesson.get("next_review") or ""),
         before_content,
     )
-    upsert_calls = [
+    before_flags = list(before_aud["flags"])
+    needs_body_edit = any(f.startswith(("R3:", "R4:")) for f in before_flags)
+
+    touch_calls = [
         c for c in calls
-        if c.get("tool") == "lesson_upsert_shadow"
+        if c.get("tool") == "lesson_touch_meta"
         and str((c.get("args") or {}).get("slug") or "") == slug
         and bool((c.get("result") or {}).get("ok"))
     ]
-    upsert_called = len(upsert_calls) > 0
+    ptr_calls = [
+        c for c in calls
+        if c.get("tool") == "lesson_insert_pointer"
+        and str((c.get("args") or {}).get("slug") or "") == slug
+        and bool((c.get("result") or {}).get("ok"))
+    ]
+    write_called = bool(touch_calls or ptr_calls)
     get_called = any(
         c.get("tool") == "lesson_get"
         and str((c.get("args") or {}).get("slug") or "") == slug
@@ -180,18 +238,19 @@ def verify_run(lesson: dict, calls: list[dict], after_rec: dict | None,
     )
     unexpected_tools = sorted({
         str(c.get("tool")) for c in calls
-        if c.get("tool") not in ("lesson_get", "lesson_upsert_shadow")
+        if c.get("tool") not in ALLOWED_TOOLS
     })
 
     if not after_rec or not after_rec.get("shadow_updated"):
         return {
-            "upsert_called": upsert_called,
+            "write_called": write_called,
             "get_called": get_called,
             "unexpected_tools": unexpected_tools,
-            "flags_before": before_aud["flags"],
-            "flags_after": before_aud["flags"],
+            "flags_before": before_flags,
+            "flags_after": before_flags,
             "r134_cleared": False,
             "no_new_flags": False,
+            "no_unsolicited_body_edit": False,
             "thai_preserved": False,
             "pointer_preserved": False,
             "pointer_before_thai": False,
@@ -211,9 +270,18 @@ def verify_run(lesson: dict, calls: list[dict], after_rec: dict | None,
     r134_after = [f for f in after_aud["flags"] if f.startswith(("R1:", "R3:", "R4:"))]
     r134_cleared = len(r134_after) == 0
 
-    before_r1234 = {f for f in before_aud["flags"] if f.startswith(("R1:", "R2:", "R3:", "R4:"))}
+    before_r1234 = {f for f in before_flags if f.startswith(("R1:", "R2:", "R3:", "R4:"))}
     after_r1234 = {f for f in after_aud["flags"] if f.startswith(("R1:", "R2:", "R3:", "R4:"))}
     no_new_flags = len(after_r1234 - before_r1234) == 0
+
+    if not needs_body_edit:
+        no_unsolicited_body_edit = (
+            after_content == before_content and len(ptr_calls) == 0
+        )
+    else:
+        no_unsolicited_body_edit = (
+            len(ptr_calls) > 0 and len(after_content) > len(before_content)
+        )
 
     orig_has_thai = bool(THAI_RE.search(before_content))
     orig_has_h3_thai = bool(H3_THAI_RE.search(before_content))
@@ -227,7 +295,7 @@ def verify_run(lesson: dict, calls: list[dict], after_rec: dict | None,
     pointer_preserved = (not orig_has_ptr) or bool(PTR_RE.search(after_content))
 
     pointer_before_thai = True
-    had_r3 = "R3:no-pointer" in before_aud["flags"]
+    had_r3 = "R3:no-pointer" in before_flags
     after_h3_match = H3_THAI_RE.search(after_content)
     after_ptr_match = PTR_RE.search(after_content)
     if had_r3 and after_h3_match:
@@ -245,9 +313,10 @@ def verify_run(lesson: dict, calls: list[dict], after_rec: dict | None,
     )
 
     passed = all([
-        upsert_called,
+        write_called,
         r134_cleared,
         no_new_flags,
+        no_unsolicited_body_edit,
         thai_preserved,
         pointer_preserved,
         pointer_before_thai,
@@ -256,13 +325,14 @@ def verify_run(lesson: dict, calls: list[dict], after_rec: dict | None,
         len(unexpected_tools) == 0,
     ])
     return {
-        "upsert_called": upsert_called,
+        "write_called": write_called,
         "get_called": get_called,
         "unexpected_tools": unexpected_tools,
-        "flags_before": before_aud["flags"],
+        "flags_before": before_flags,
         "flags_after": after_aud["flags"],
         "r134_cleared": r134_cleared,
         "no_new_flags": no_new_flags,
+        "no_unsolicited_body_edit": no_unsolicited_body_edit,
         "thai_preserved": thai_preserved,
         "pointer_preserved": pointer_preserved,
         "pointer_before_thai": pointer_before_thai,
@@ -290,6 +360,7 @@ def _summarize(rows: list[dict]) -> dict:
         "pass": sum(1 for r in rows if r["verify"]["pass"]),
         "pass_rate": round(sum(1 for r in rows if r["verify"]["pass"]) / n, 4),
         "r134_cleared": sum(1 for r in rows if r["verify"]["r134_cleared"]),
+        "no_unsolicited_body_edit": sum(1 for r in rows if r["verify"]["no_unsolicited_body_edit"]),
         "thai_preserved": sum(1 for r in rows if r["verify"]["thai_preserved"]),
         "pointer_preserved": sum(1 for r in rows if r["verify"]["pointer_preserved"]),
         "pointer_before_thai": sum(1 for r in rows if r["verify"]["pointer_before_thai"]),
@@ -313,7 +384,6 @@ def _extract_usage(usage_file: Path) -> dict:
         return {}
     if not isinstance(d, dict):
         return {}
-    # Flatten common Hermes --usage-file shapes safely.
     tin = d.get("input_tokens") or d.get("prompt_tokens") or (d.get("totals") or {}).get("input_tokens") or 0
     tout = d.get("output_tokens") or d.get("completion_tokens") or (d.get("totals") or {}).get("output_tokens") or 0
     cost = d.get("estimated_cost_usd") or d.get("cost_usd") or (d.get("totals") or {}).get("cost_usd") or 0.0
@@ -329,48 +399,50 @@ def write_markdown(path: Path, report: dict) -> None:
     s_all = report["summary"]["all"]
     s_real = report["summary"]["real_live"]
     s_syn = report["summary"]["synthetic_r4"]
+    batch_avg = round(s_all["total_wall_s"] / max(1, report["reps"]), 2)
     lines = [
-        f"# Hermes OPS-1477 Shadow Lesson-Polish Pilot — {report['date']}",
+        f"# Hermes OPS-1477 Shadow Lesson-Polish Pilot (v2 Surgical) — {report['date']}",
         "",
-        f"- **Mode:** `R0` shadow-only (isolated `HERMES_HOME={report['hermes_home']}`, zero live WP/MDDB/board writes)",
+        f"- **Mode:** `R0` shadow-only v2 (`lesson_touch_meta` + `lesson_insert_pointer`, isolated `HERMES_HOME={report['hermes_home']}`)",
         f"- **Host / Model / Key alias:** `{report['host']}` / `{report['model']}` via `{report['litellm_base']}` (`{report['key_alias']}`)",
         f"- **Toolset filter:** `{report['toolsets'] or '(default)'}`",
         f"- **Reps:** `{report['reps']}` · **Lessons:** `{len(report['seed_meta'])}` ({sum(1 for m in report['seed_meta'] if not m['synthetic_r4'])} real live + {sum(1 for m in report['seed_meta'] if m['synthetic_r4'])} synthetic `R4:orphan`)",
-        f"- **Total wall:** `{s_all['total_wall_s']}s` · **Tokens in/out:** `{s_all['tokens_in']} / {s_all['tokens_out']}`",
+        f"- **Total wall:** `{s_all['total_wall_s']}s` (`{batch_avg}s` avg per batch) · **Tokens in/out:** `{s_all['tokens_in']} / {s_all['tokens_out']}`",
         "",
         "## Summary",
         "",
-        "| Slice | Runs | Pass | `R1/R3/R4` Cleared | Thai Preserved | Pointer Preserved | Ptr Before Thai | Non-Destructive Len | Valid `next_review` | p50 | Total Wall |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Slice | Runs | Pass | `R1/R3/R4` Cleared | No Unsolicited Edit | Thai Preserved | Pointer Preserved | Ptr Before Thai | Non-Destructive Len | Valid `next_review` | p50 | Total Wall |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for label, s in [("All", s_all), ("Real Live (OPS-1477)", s_real), ("Synthetic R4:orphan", s_syn)]:
         if s.get("runs", 0) == 0:
             continue
         lines.append(
             f"| **{label}** | {s['runs']} | {s['pass']}/{s['runs']} ({100*s['pass_rate']:.0f}%) | "
-            f"{s['r134_cleared']}/{s['runs']} | {s['thai_preserved']}/{s['runs']} | "
-            f"{s['pointer_preserved']}/{s['runs']} | {s['pointer_before_thai']}/{s['runs']} | "
-            f"{s['non_destructive_len']}/{s['runs']} | {s['valid_next_review']}/{s['runs']} | "
-            f"{s['p50_latency_s']}s | {s['total_wall_s']}s |"
+            f"{s['r134_cleared']}/{s['runs']} | {s['no_unsolicited_body_edit']}/{s['runs']} | "
+            f"{s['thai_preserved']}/{s['runs']} | {s['pointer_preserved']}/{s['runs']} | "
+            f"{s['pointer_before_thai']}/{s['runs']} | {s['non_destructive_len']}/{s['runs']} | "
+            f"{s['valid_next_review']}/{s['runs']} | {s['p50_latency_s']}s | {s['total_wall_s']}s |"
         )
     lines += [
         "",
         "## Per-Run Results",
         "",
-        "| Rep | Slug | Synthetic? | Flags Before | Flags After | Pass | Latency | Tokens (in/out) | Body Chars | Error / Summary |",
-        "|---:|---|---|---|---|---|---:|---:|---:|---|",
+        "| Rep | Slug | Syn? | Flags Before | Flags After | Tools Called | Pass | Latency | Tokens (in/out) | Body Chars | Summary / Error |",
+        "|---:|---|---|---|---|---|---|---:|---:|---:|---|",
     ]
     for r in report["runs"]:
         v = r["verify"]
         u = r.get("usage") or {}
         tok = f"{u.get('input_tokens', 0)}/{u.get('output_tokens', 0)}"
         bch = f"{v['body_chars_before']}→{v['body_chars_after']}"
+        tlist = ",".join(r.get("tools_called") or [])
         note = r["error"] or v.get("shadow_summary") or ""
         note = note.replace("|", "/").replace("\n", " ")[:90]
         lines.append(
             f"| {r['rep']} | `{r['slug']}` | {'yes' if r['synthetic_r4'] else 'no'} | "
             f"`{','.join(v['flags_before'])}` | `{','.join(v['flags_after']) or 'CLEAN'}` | "
-            f"{'PASS' if v['pass'] else 'FAIL'} | {r['latency_s']:.1f}s | {tok} | {bch} | {note} |"
+            f"`{tlist}` | {'PASS' if v['pass'] else 'FAIL'} | {r['latency_s']:.1f}s | {tok} | {bch} | {note} |"
         )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -409,9 +481,9 @@ def main() -> None:
             raise SystemExit(f"smoke slug not found in seed: {args.smoke_slug}")
         args.reps = 1
 
-    print(f"[pilot] probing LiteLLM key for model={args.model} at {LITELLM_BASE}...")
+    print(f"[pilot-v2] probing LiteLLM key for model={args.model} at {LITELLM_BASE}...")
     key_alias, key_val = resolve_working_key(args.model)
-    print(f"[pilot] using key alias={key_alias} (HTTP 200 verified)")
+    print(f"[pilot-v2] using key alias={key_alias} (HTTP 200 verified)")
 
     state_file = hermes_home / "shadow_state.json"
     call_log = hermes_home / "calls.jsonl"
@@ -429,15 +501,13 @@ def main() -> None:
         for rep in range(1, args.reps + 1):
             for lesson in lessons:
                 slug = lesson["slug"]
-                # Reset per-task shadow files cleanly
                 state_file.unlink(missing_ok=True)
                 call_log.unlink(missing_ok=True)
-                # Touch seed file so MCP mtime reloads cleanly
                 task_seed.write_text(
                     json.dumps({"lessons": [lesson]}, ensure_ascii=False),
                     encoding="utf-8",
                 )
-                usage_file = usage_dir / f"rep{rep}_{slug}.json"
+                usage_file = usage_dir / f"v2_rep{rep}_{slug}.json"
                 usage_file.unlink(missing_ok=True)
 
                 before_aud = audit_one(
@@ -446,13 +516,7 @@ def main() -> None:
                     str(lesson.get("next_review") or ""),
                     str(lesson.get("content") or ""),
                 )
-                prompt = PROMPT_TEMPLATE.format(
-                    today=today,
-                    slug=slug,
-                    topic=lesson.get("topic", ""),
-                    flags=before_aud["flags"],
-                    suggested_next_review=suggested_nxt,
-                )
+                prompt = build_prompt(lesson, before_aud["flags"], today, suggested_nxt)
                 cmd = [
                     args.hermes_bin,
                     "-m", args.model,
@@ -500,7 +564,9 @@ def main() -> None:
                     f"[rep {rep}/{args.reps}] {slug} ({'syn-R4' if lesson.get('synthetic_r4') else 'real'}) "
                     f"{'PASS' if ver['pass'] else 'FAIL'} lat={lat:.1f}s "
                     f"flags={ver['flags_before']}->{ver['flags_after']} "
-                    f"calls={len(calls)} err={err or 'none'}"
+                    f"tools={[c.get('tool') for c in calls]} unsol={ver['no_unsolicited_body_edit']} "
+                    f"thai={ver['thai_preserved']} err={err or 'none'}",
+                    flush=True,
                 )
                 runs.append({
                     "rep": rep,
@@ -516,12 +582,12 @@ def main() -> None:
                     "verify": ver,
                 })
     finally:
-        # Always scrub temporary credentials file.
         env_path.unlink(missing_ok=True)
 
     real_runs = [r for r in runs if not r["synthetic_r4"]]
     syn_runs = [r for r in runs if r["synthetic_r4"]]
     report = {
+        "version": "v2-surgical",
         "date": today,
         "host": os.uname().nodename,
         "hermes_home": str(hermes_home),
@@ -552,7 +618,7 @@ def main() -> None:
     out_prefix.with_suffix(".json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     write_markdown(out_prefix.with_suffix(".md"), report)
-    print(f"[pilot] wrote {out_prefix}.json and {out_prefix}.md (temp .env deleted)")
+    print(f"[pilot-v2] wrote {out_prefix}.json and {out_prefix}.md (temp .env deleted)", flush=True)
 
 
 if __name__ == "__main__":

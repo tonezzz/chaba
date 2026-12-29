@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Shadow MCP stdio server for the Hermes OPS-1477 lesson-polish pilot.
+"""Shadow MCP stdio server (v2) for the Hermes OPS-1477 lesson-polish pilot.
 
-Exposes ONLY two R0 shadow tools (no shell, no delete, no live network):
+Exposes ONLY three R0 shadow tools (no shell, no delete, no live network,
+no full-body echo overwrites):
   - lesson_get(slug)
-  - lesson_upsert_shadow(slug, topic, level, next_review, content, summary)
+  - lesson_touch_meta(slug, level, next_review, summary)
+  - lesson_insert_pointer(slug, pointer_line, position="before_thai", summary="")
 
 Reloads PILOT_SEED_FILE on mtime change, appends every call to PILOT_CALL_LOG,
 and writes the latest shadow lesson state to PILOT_STATE_FILE.
@@ -42,8 +44,29 @@ except Exception as e:  # pragma: no cover — fallback below if path differs
 
 TAG_STRIP = re.compile(r"<!--.*?-->|</?[a-zA-Z][a-zA-Z0-9]*(\s[^<>]*)?/?>",
                        re.S)
+THAI_HEADING_RE = re.compile(
+    r"(<h3[^>]*>[^<]*ไทย[^<]*</h3>|^\s*={2,4}\s*ไทย\s*={2,4}\s*$|^\s*#{2,4}\s*ไทย\s*$)",
+    re.I | re.M,
+)
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 VALID_LEVELS = ("intro", "working", "deep")
+MAX_POINTER_CHARS = 400
+
+
+def insert_pointer_text(
+    content: str, pointer_line: str, position: str = "before_thai"
+) -> tuple[str, bool]:
+    """Deterministically insert `pointer_line` into `content` without altering
+    any existing English or Thai characters. Returns (new_content, before_thai).
+    """
+    line = pointer_line.strip()
+    if position == "before_thai":
+        m = THAI_HEADING_RE.search(content)
+        if m:
+            before = content[:m.start()].rstrip("\n")
+            after = content[m.start():]
+            return f"{before}\n\n{line}\n\n{after}", True
+    return f"{content.rstrip()}\n\n{line}\n", False
 
 
 def _audit(slug: str, topic: str, level: str, nxt: str, content: str) -> dict:
@@ -137,22 +160,38 @@ TOOLS = [
         },
     },
     {
-        "name": "lesson_upsert_shadow",
+        "name": "lesson_touch_meta",
         "description": (
-            "Propose a polished update to a lesson in the SHADOW store only "
-            "(no live WP/MDDB writes). Validates slug, level, and YYYY-MM-DD next_review."
+            "Update ONLY metadata (level and next_review) in the shadow store "
+            "for R1:* flags. Leaves lesson body byte-for-byte unchanged."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "slug": {"type": "string"},
-                "topic": {"type": "string"},
                 "level": {"type": "string", "enum": ["intro", "working", "deep"]},
                 "next_review": {"type": "string", "description": "YYYY-MM-DD"},
-                "content": {"type": "string", "description": "Full updated HTML/markdown body"},
-                "summary": {"type": "string", "description": "One-line summary of edits made"},
+                "summary": {"type": "string", "description": "One-line summary of metadata change"},
             },
-            "required": ["slug", "topic", "level", "next_review", "content", "summary"],
+            "required": ["slug", "level", "next_review", "summary"],
+        },
+    },
+    {
+        "name": "lesson_insert_pointer",
+        "description": (
+            "Deterministically insert ONE additive pointer line for R3:no-pointer "
+            "or R4:orphan flags into the shadow lesson without altering any existing "
+            "English or Thai text. Use ONLY when R3:no-pointer or R4:orphan is flagged."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slug": {"type": "string"},
+                "pointer_line": {"type": "string", "description": "Single concise pointer paragraph (<=400 chars)"},
+                "position": {"type": "string", "enum": ["before_thai", "end"], "default": "before_thai"},
+                "summary": {"type": "string", "description": "One-line summary of pointer inserted"},
+            },
+            "required": ["slug", "pointer_line", "summary"],
         },
     },
 ]
@@ -182,7 +221,7 @@ def _exec_tool(name: str, args: dict) -> dict:
             "body_chars": aud["body_chars"],
         }
 
-    if name == "lesson_upsert_shadow":
+    if name == "lesson_touch_meta":
         slug = str(args.get("slug") or "").strip()
         if slug not in _lessons:
             return {"ok": False, "error": f"unknown slug: {slug}"}
@@ -192,27 +231,70 @@ def _exec_tool(name: str, args: dict) -> dict:
         nxt = str(args.get("next_review") or "").strip()
         if not DATE_RE.match(nxt):
             return {"ok": False, "error": f"invalid next_review: {nxt!r}; expected YYYY-MM-DD"}
-        topic = str(args.get("topic") or _lessons[slug].get("topic") or "").strip()
-        content = str(args.get("content") or "")
         summary = str(args.get("summary") or "").strip()
-        if not content.strip():
-            return {"ok": False, "error": "content must be non-empty"}
+        rec = _lessons[slug]
+        prev_body_edited = bool(rec.get("shadow_body_edited", False))
         _lessons[slug] = {
-            **_lessons[slug],
-            "topic": topic,
+            **rec,
             "level": level,
             "next_review": nxt,
-            "content": content,
             "shadow_summary": summary,
             "shadow_updated": True,
+            "shadow_body_edited": prev_body_edited,
         }
         _dump_state()
-        aud = _audit(slug, topic, level, nxt, content)
+        aud = _audit(
+            slug, str(rec.get("topic") or ""), level, nxt,
+            str(rec.get("content") or ""),
+        )
+        return {
+            "ok": True,
+            "shadow": True,
+            "slug": slug,
+            "level": level,
+            "next_review": nxt,
+            "body_chars": aud["body_chars"],
+            "flags_after": aud["flags"],
+        }
+
+    if name == "lesson_insert_pointer":
+        slug = str(args.get("slug") or "").strip()
+        if slug not in _lessons:
+            return {"ok": False, "error": f"unknown slug: {slug}"}
+        pointer_line = str(args.get("pointer_line") or "").strip()
+        if not pointer_line:
+            return {"ok": False, "error": "pointer_line must be non-empty"}
+        if len(pointer_line) > MAX_POINTER_CHARS:
+            return {"ok": False, "error": f"pointer_line too long ({len(pointer_line)} > {MAX_POINTER_CHARS})"}
+        if "\n\n" in pointer_line:
+            return {"ok": False, "error": "pointer_line must be a single paragraph"}
+        position = str(args.get("position") or "before_thai").strip()
+        if position not in ("before_thai", "end"):
+            return {"ok": False, "error": f"invalid position: {position!r}"}
+        summary = str(args.get("summary") or "").strip()
+        rec = _lessons[slug]
+        new_content, before_thai = insert_pointer_text(
+            str(rec.get("content") or ""), pointer_line, position=position)
+        _lessons[slug] = {
+            **rec,
+            "content": new_content,
+            "shadow_summary": summary,
+            "shadow_updated": True,
+            "shadow_body_edited": True,
+        }
+        _dump_state()
+        aud = _audit(
+            slug, str(rec.get("topic") or ""),
+            str(rec.get("level") or ""),
+            str(rec.get("next_review") or ""),
+            new_content,
+        )
         return {
             "ok": True,
             "shadow": True,
             "slug": slug,
             "body_chars": aud["body_chars"],
+            "inserted_before_thai": before_thai,
             "flags_after": aud["flags"],
         }
 
@@ -224,17 +306,17 @@ def _handle(method: str, params: dict | None) -> dict:
         return {
             "protocolVersion": "2025-06-18",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "lesson-polish-shadow", "version": "0.1.0"},
+            "serverInfo": {"name": "lesson-polish-shadow", "version": "0.2.0"},
         }
     if method == "ping":
         return {}
     if method == "tools/list":
         return {"tools": TOOLS}
-    if method in ("resources/list",):
+    if method == "resources/list":
         return {"resources": []}
-    if method in ("resources/templates/list",):
+    if method == "resources/templates/list":
         return {"resourceTemplates": []}
-    if method in ("prompts/list",):
+    if method == "prompts/list":
         return {"prompts": []}
     if method == "tools/call":
         p = params or {}
