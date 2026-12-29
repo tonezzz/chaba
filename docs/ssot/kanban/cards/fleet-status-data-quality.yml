@@ -2,7 +2,7 @@ id: fleet-status-data-quality
 title: 'Fleet status data quality: mcp-health stale checks + Postgres false-FAIL + backup freshness + idc01 inventory
   drift'
 column: doing
-updated: 2026-12-30 00:40
+updated: 2026-12-30 00:46
 brief: '2026-12-18 assessment findings: get_health_status served checks stamped 2026-11-15 as current; Postgres
   check FAILs while chaba-postgres-16 container is healthy (config drift after podman move); chaba-backup failed
   02:14 and surfaced ~6h later; idc01 retired in SSOT but still counted unreachable in audits.'
@@ -190,6 +190,11 @@ comms:
     E: postgres repointed idc03->tony_dell (app-facing primary) + re-enabled — remote container checks proven (iCloud
     MCP@mn01); new postgres-idc03 entry covers the health_checks DB instance; both containers verified Up(healthy).
     F: fleet-status.py backups section l'
+- at: 2026-12-30 00:46
+  from: chaba
+  text: 'merge-sweep: merged 4bf00649 (dispatch/20261229-235222-four-small-fixes-from-the-2026 from con01) -> origin/master
+    but verified withheld — work present (outcome doc dispatch-outcome-20261229-235222-four-small-fixes-from-the-2026.md)
+    but the unit exit is unverifiable (no exit record)'
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
@@ -205,6 +210,7 @@ action:
     stale_running: 2026-12-29 23:47
     zero_commit: 2026-12-29 23:47
     zero_commit_streak: 1
+    verify_hold: 2026-12-30 00:46
   verified: false
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
     retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
