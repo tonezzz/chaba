@@ -1,0 +1,1104 @@
+From 6553b0c1648cf7a6cb2d851444e33e5d85cc8710 Mon Sep 17 00:00:00 2001
+From: Devin <devin@cognition.ai>
+Date: Tue, 29 Dec 2026 10:51:06 +0700
+Subject: [PATCH] feat(diag): per-agent status headers + full agent
+ instrumentation
+
+Spec-gap completion on bc8a39c's v1 diagnostics screen
+(card chaba-phone-in-app-diagnostics-screen-ws-1b2266):
+
+- Diagnostics: per-source status() channel (chip+detail+ts) alongside
+  the event ring; optional SharedPreferences persistence of newest 20
+  events via lambda hooks (DiagnosticsPersistence) so the ring
+  survives process death; stays pure-Kotlin/JVM for unit tests.
+- VoiceSession: vad gate open/close/mute events + status (duty cycle,
+  TTS mutes), reconnect backoff events + totalReconnects counter, dial
+  + persona-switch + session-stop events, server lifecycle frames
+  (live_reconnecting/live_budget_hold/error).
+- ControlAgent: push-received events (phone_cmd/needs_you/notify) +
+  lastPush/lastPushAt, reconnect retry events + totalRetries, status.
+- HeartbeatAgent: beat ack detail (ws-sent vs http status via
+  BoardApi.lastHttpStatus), lastBeat summary, status ok/err.
+- InboxAgent: poll ok/err status each cycle, new-asks + push events.
+- PhoneCmdAgent: takeover on/off edge events, per-tick status
+  (termux up/down), cmd exec + auto-revive events.
+- UpdateAgent/AppUpdate: manifest-seen + download result status and
+  events (staged MB, sha256 ok/mismatch, HTTP code).
+- DiagnosticsScreen: per-agent cards (state chip, detail, last-event
+  + last-seen ages) above the event feed; 2s auto-refresh kept.
+- BoardApi: lastHttpStatus for beat ack detail.
+- DiagnosticsTest: ring cap/order, tail(n), lastEventAt, status,
+  persistence restore+save (6 tests, pure JVM).
+---
+ .../main/java/dev/chaba/phone/AppUpdate.kt    |  27 +-
+ .../main/java/dev/chaba/phone/ChabaService.kt |   1 +
+ .../main/java/dev/chaba/phone/MainActivity.kt |   1 +
+ .../main/java/dev/chaba/phone/VoiceSession.kt |  34 +++
+ .../dev/chaba/phone/agent/ControlAgent.kt     |  36 ++-
+ .../java/dev/chaba/phone/agent/Diagnostics.kt |  58 +++-
+ .../phone/agent/DiagnosticsPersistence.kt     |  51 ++++
+ .../dev/chaba/phone/agent/HeartbeatAgent.kt   |  27 +-
+ .../java/dev/chaba/phone/agent/InboxAgent.kt  |   5 +
+ .../dev/chaba/phone/agent/PhoneCmdAgent.kt    |  20 +-
+ .../java/dev/chaba/phone/agent/UpdateAgent.kt |   7 +
+ .../java/dev/chaba/phone/data/BoardApi.kt     |   8 +
+ .../dev/chaba/phone/ui/DiagnosticsScreen.kt   | 250 +++++++++++++++---
+ .../dev/chaba/phone/agent/DiagnosticsTest.kt  |  84 ++++++
+ 14 files changed, 552 insertions(+), 57 deletions(-)
+ create mode 100644 app/src/main/java/dev/chaba/phone/agent/DiagnosticsPersistence.kt
+ create mode 100644 app/src/test/java/dev/chaba/phone/agent/DiagnosticsTest.kt
+
+diff --git a/app/src/main/java/dev/chaba/phone/AppUpdate.kt b/app/src/main/java/dev/chaba/phone/AppUpdate.kt
+index b1b291b..78881a8 100644
+--- a/app/src/main/java/dev/chaba/phone/AppUpdate.kt
++++ b/app/src/main/java/dev/chaba/phone/AppUpdate.kt
+@@ -12,6 +12,7 @@ import java.io.File
+ import java.security.MessageDigest
+ import java.util.concurrent.TimeUnit
+ import android.util.Log
++import dev.chaba.phone.agent.Diagnostics
+ 
+ /**
+  * Self-update channel. version.json + the APK live on idc03's
+@@ -97,10 +98,14 @@ object AppUpdate {
+             }.getOrNull()
+             if (found != null) {
+                 Log.i("AppUpdate", "update manifest from $base")
++                Diagnostics.status("update", "ok",
++                    "manifest v${found.versionName} (${found.versionCode})")
+                 return@withContext Found(found, base)
+             }
+         }
+-        lastError = errs.joinToString("; ").ifEmpty { "no bases configured" }
++        val err = errs.joinToString("; ").ifEmpty { "no bases configured" }
++        lastError = err
++        Diagnostics.status("update", "warn", "check failed: ${err.take(120)}")
+         null
+     }
+ 
+@@ -187,7 +192,11 @@ object AppUpdate {
+                 )
+                     .execute().use { resp ->
+                         val body = resp.body
+-                        if (!resp.isSuccessful || body == null) return@use null
++                        if (!resp.isSuccessful || body == null) {
++                            Diagnostics.event("update",
++                                "apk download HTTP ${resp.code} v${info.versionCode}")
++                            return@use null
++                        }
+                         val total = body.contentLength()
+                         body.byteStream().use { input ->
+                             part.outputStream().use { output ->
+@@ -217,6 +226,10 @@ object AppUpdate {
+                         .joinToString("") { "%02x".format(it) }
+                     if (!hex.equals(info.sha256, true)) {
+                         part.delete()
++                        Diagnostics.event("update",
++                            "sha256 mismatch — v${info.versionCode} apk rejected")
++                        Diagnostics.status("update", "err",
++                            "sha256 mismatch v${info.versionCode}")
+                         return@runCatching null
+                     }
+                 }
+@@ -241,8 +254,16 @@ object AppUpdate {
+                     f.name.startsWith("chaba-phone-") &&
+                         f.name.endsWith(".apk") && f.name != out.name
+                 }?.forEach { it.delete() }
++                Diagnostics.event("update",
++                    "apk v${info.versionCode} staged (${out.length() / 1048576}MB" +
++                        (if (info.sha256 != null) ", sha256 ok" else "") + ")")
++                Diagnostics.status("update", "staged",
++                    "v${info.versionName} (${info.versionCode}) ready to install")
+                 out
+-            }.onFailure { Log.w("AppUpdate", "download failed: ${it.message}") }
++            }.onFailure {
++                Log.w("AppUpdate", "download failed: ${it.message}")
++                Diagnostics.event("update", "download failed: ${it.message}")
++            }
+                 .getOrNull()
+         }
+ 
+diff --git a/app/src/main/java/dev/chaba/phone/ChabaService.kt b/app/src/main/java/dev/chaba/phone/ChabaService.kt
+index b283a9e..c4bac90 100644
+--- a/app/src/main/java/dev/chaba/phone/ChabaService.kt
++++ b/app/src/main/java/dev/chaba/phone/ChabaService.kt
+@@ -204,6 +204,7 @@ class ChabaService : Service() {
+         loadPersona(prefs)
+         earpiecePref = prefs.getBoolean("earpiece", false)
+         running = true
++        dev.chaba.phone.agent.DiagnosticsPersistence.attach(this)
+         if (phoneCmd == null) {
+             // Agents (heartbeat, inbox, phone-cmd, control channel) run
+             // whenever the service is up — the hands-off plane does not
+diff --git a/app/src/main/java/dev/chaba/phone/MainActivity.kt b/app/src/main/java/dev/chaba/phone/MainActivity.kt
+index 939b353..28de613 100644
+--- a/app/src/main/java/dev/chaba/phone/MainActivity.kt
++++ b/app/src/main/java/dev/chaba/phone/MainActivity.kt
+@@ -44,6 +44,7 @@ class MainActivity : FragmentActivity() {
+ 
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
++        dev.chaba.phone.agent.DiagnosticsPersistence.attach(this)
+         ensurePermissions()
+         maybePromptBatteryExemption()
+         // Mic-mode pref survives service restarts; mirror it into the
+diff --git a/app/src/main/java/dev/chaba/phone/VoiceSession.kt b/app/src/main/java/dev/chaba/phone/VoiceSession.kt
+index 7fd7e59..8314a82 100644
+--- a/app/src/main/java/dev/chaba/phone/VoiceSession.kt
++++ b/app/src/main/java/dev/chaba/phone/VoiceSession.kt
+@@ -165,6 +165,8 @@ class VoiceSession(private val context: Context) {
+         if (!prefs.getBoolean("vad_enabled", true)) {
+             vadStatus = "vad: off (pref)"
+             Log.i(TAG, vadStatus)
++            Diagnostics.event("vad", "disabled by vad_enabled pref")
++            Diagnostics.status("vad", "off", "vad_enabled=false")
+             return
+         }
+         vadGate = runCatching {
+@@ -177,13 +179,22 @@ class VoiceSession(private val context: Context) {
+                 gate.onEvent = { msg ->
+                     Log.i(TAG, msg)
+                     vadStatus = gate.statsShort()
++                    Diagnostics.event("vad", msg)
++                    Diagnostics.status("vad",
++                        if (gate.isActive) "speech" else "idle",
++                        "${gate.statsShort()} · ${gate.stats()}")
+                 }
+             }
+         }.onFailure {
+             Log.w(TAG, "vad init failed — mic streams ungated: ${it.message}")
++            Diagnostics.event("vad", "init failed: ${it.message}")
+         }.getOrNull()
+         vadStatus = vadGate?.statsShort() ?: "vad: bypass"
+         Log.i(TAG, "vad gate: ${vadStatus} endpoint=${prefs.getInt("vad_endpoint_ms", 800)}ms")
++        Diagnostics.event("vad", "init: $vadStatus")
++        Diagnostics.status("vad",
++            if (vadGate == null) "bypass" else "idle",
++            "$vadStatus endpoint=${prefs.getInt("vad_endpoint_ms", 800)}ms")
+     }
+ 
+     /**
+@@ -239,6 +250,7 @@ class VoiceSession(private val context: Context) {
+     }
+ 
+     fun stop() {
++        Diagnostics.event("voice", "session stop")
+         streaming.set(false)
+         scope.cancel()
+         runCatching { ws?.close(1000, "service stop") }
+@@ -321,6 +333,7 @@ class VoiceSession(private val context: Context) {
+         urlIdx = 0
+         connGen.incrementAndGet()
+         Log.i(TAG, "persona -> ${p.id} (${p.label})")
++        Diagnostics.event("voice", "persona -> ${p.id}")
+         runCatching { ws?.close(1000, "persona switch") }
+         ws = null
+         connected.set(false)
+@@ -331,6 +344,8 @@ class VoiceSession(private val context: Context) {
+     private fun connect() {
+         lastConnectMs = System.currentTimeMillis()
+         val gen = connGen.incrementAndGet()
++        Diagnostics.event("voice",
++            "dial ${persona.id} url#${urlIdx % persona.wsUrls.size}")
+         val req = Request.Builder().url(wsUrl()).build()
+         ws = client.newWebSocket(req, object : WebSocketListener() {
+             private fun stale() = gen != connGen.get()
+@@ -385,10 +400,18 @@ class VoiceSession(private val context: Context) {
+     }
+ 
+     private var reconnectAttempt = 0
++
++    /** Total reconnect schedules this session — Diagnostics screen. */
++    var totalReconnects = 0
++        private set
++
+     private fun scheduleReconnect() {
+         if (!ChabaService.running) return
+         val delayMs = minOf(30_000L, 1000L shl minOf(reconnectAttempt, 5))
+         reconnectAttempt++
++        totalReconnects++
++        Diagnostics.event("voice",
++            "reconnect #$totalReconnects in ${delayMs}ms (attempt $reconnectAttempt)")
+         scope.launch {
+             delay(delayMs)
+             if (ChabaService.running) connect()
+@@ -474,6 +497,17 @@ class VoiceSession(private val context: Context) {
+                 assertionDeferred?.complete(false)
+                 assertionDeferred = null
+             }
++            // Server-side lifecycle frames the PWA surfaces (voice.js) —
++            // logged so a wedged Gemini session is visible on-device.
++            "live_reconnecting" ->
++                Diagnostics.event("voice", "srv live_reconnecting")
++            "live_budget_hold" ->
++                Diagnostics.event("voice",
++                    "srv budget_hold ${o.optString("reason").take(60)}")
++            "error" ->
++                Diagnostics.event("voice", "srv error: " +
++                    (o.optString("message").ifEmpty { o.optString("error") }
++                        .ifEmpty { text.take(80) }).take(80))
+             else -> Log.d(TAG, "event ${o.optString("type")}")
+         }
+     }
+diff --git a/app/src/main/java/dev/chaba/phone/agent/ControlAgent.kt b/app/src/main/java/dev/chaba/phone/agent/ControlAgent.kt
+index 792824d..a79695f 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/ControlAgent.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/ControlAgent.kt
+@@ -50,6 +50,16 @@ class ControlAgent(
+ 
+     val isConnected: Boolean get() = connected.get()
+ 
++    /** Last push frame received over the socket — Diagnostics screen. */
++    @Volatile var lastPush: String? = null
++        private set
++    @Volatile var lastPushAt = 0L
++        private set
++
++    /** Total reconnect attempts this session — Diagnostics screen. */
++    @Volatile var totalRetries = 0
++        private set
++
+     /** Send a liveness beat over the control channel; returns false when
+      *  the socket is down so the caller can fall back to HTTP. */
+     fun sendBeat(payload: JSONObject): Boolean {
+@@ -68,6 +78,11 @@ class ControlAgent(
+                 }
+                 val backoff = minOf(60_000L, 2_000L shl minOf(attempt, 5))
+                 attempt++
++                totalRetries++
++                if (isActive && ChabaService.running) {
++                    Diagnostics.event("ctrl",
++                        "retry in ${backoff / 1000}s (attempt $attempt)")
++                }
+                 delay(backoff)
+             }
+         }
+@@ -92,6 +107,7 @@ class ControlAgent(
+                     attempt = 0
+                     ChabaService.heartbeatAgent?.onControlStateChanged(true)
+                     Diagnostics.event("ctrl", "open (${persona.id})")
++                    Diagnostics.status("ctrl", "up", persona.id)
+                     Log.i(TAG, "control ws open (${persona.id})")
+                 }
+                 override fun onMessage(webSocket: WebSocket, text: String) {
+@@ -101,6 +117,7 @@ class ControlAgent(
+                     connected.set(false)
+                     ChabaService.heartbeatAgent?.onControlStateChanged(false)
+                     Diagnostics.event("ctrl", "closing code=$code")
++                    Diagnostics.status("ctrl", "down", "code=$code")
+                     runCatching { webSocket.close(code, reason) }
+                     latch.countDown()
+                 }
+@@ -108,6 +125,7 @@ class ControlAgent(
+                     connected.set(false)
+                     ChabaService.heartbeatAgent?.onControlStateChanged(false)
+                     Diagnostics.event("ctrl", "failure: ${t.message}")
++                    Diagnostics.status("ctrl", "down", t.message ?: "?")
+                     Log.w(TAG, "control ws failure: ${t.message}")
+                     latch.countDown()
+                 }
+@@ -117,10 +135,14 @@ class ControlAgent(
+ 
+     private suspend fun handle(text: String) {
+         val ev = try { JSONObject(text) } catch (e: Exception) { return }
+-        when (ev.optString("type")) {
++        val type = ev.optString("type")
++        when (type) {
+             "phone_cmd" -> {
+                 val cmd = ev.optString("cmd")
+                 if (cmd.isNotEmpty()) {
++                    lastPush = "phone_cmd ${cmd.take(50)}"
++                    lastPushAt = System.currentTimeMillis()
++                    Diagnostics.event("ctrl", "push phone_cmd: ${cmd.take(60)}")
+                     phoneCmd.execPushed(
+                         cmd,
+                         ev.optString("at").ifEmpty { null },
+@@ -130,10 +152,17 @@ class ControlAgent(
+                 }
+             }
+             "needs_you" -> {
++                val ask = ev.optString("ask")
++                if (ask.isNotEmpty()) {
++                    lastPush = "needs_you ${ev.optString("card")}" +
++                        "/${ev.optString("request_id")}"
++                    lastPushAt = System.currentTimeMillis()
++                    Diagnostics.event("ctrl",
++                        "push needs_you: ${ev.optString("card")}")
++                }
+                 // Route through InboxAgent so pushes share its prefs
+                 // dedup set with the HTTP poll — no double-notify.
+                 val inbox = ChabaService.inboxAgent
+-                val ask = ev.optString("ask")
+                 if (inbox != null && ask.isNotEmpty()) {
+                     inbox.onPushedNeedsYou(
+                         kind = ev.optString("kind", "request"),
+@@ -156,6 +185,9 @@ class ControlAgent(
+                 val title = ev.optString("title", "Chaba")
+                 val body = ev.optString("text")
+                 if (body.isNotEmpty()) {
++                    lastPush = "notify ${title.take(50)}"
++                    lastPushAt = System.currentTimeMillis()
++                    Diagnostics.event("ctrl", "push notify: ${title.take(60)}")
+                     dev.chaba.phone.ChabaNotifications.notify(context, title, body)
+                 }
+             }
+diff --git a/app/src/main/java/dev/chaba/phone/agent/Diagnostics.kt b/app/src/main/java/dev/chaba/phone/agent/Diagnostics.kt
+index ccc9c97..7b654d3 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/Diagnostics.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/Diagnostics.kt
+@@ -11,30 +11,86 @@ import java.util.Locale
+  * ok/fail, poll results — so the Diagnostics screen can answer "what
+  * happened last" without logcat/adb. Bounded, thread-safe, in-memory;
+  * the crash handler in DebugLog covers post-mortem tails.
++ *
++ * Two channels per source:
++ *  - [event] — the feed: transitions worth a row (open/close/fail/push).
++ *  - [status] — the per-agent header: latest chip + detail + timestamp,
++ *    updated on routine ok ticks too, so "last seen" stays fresh even
++ *    when nothing event-worthy happened.
++ *
++ * Persistence is optional and lambda-based ([attachPersistence]) so this
++ * object stays pure Kotlin/JVM — the app wires SharedPreferences in
++ * DiagnosticsPersistence; the ring restores the newest [PERSIST_N]
++ * events after process death.
+  */
+ object Diagnostics {
+     private const val CAP = 300
++    const val PERSIST_N = 20
+ 
+     class Entry(val ts: Long, val src: String, val msg: String)
+ 
++    /** Latest status snapshot for one source — chip is a short token the
++     *  UI maps to a color (ok-ish / warn / err / off). */
++    class Status(val ts: Long, val chip: String, val detail: String)
++
+     private val buf = ArrayDeque<Entry>()
+     private val lock = Any()
+     private val lastAt = HashMap<String, Long>()
++    private val statuses = HashMap<String, Status>()
++
++    @Volatile private var persistLoad: (() -> List<Entry>)? = null
++    @Volatile private var persistSave: ((List<Entry>) -> Unit)? = null
++    @Volatile private var restored = false
+ 
+     private val tsFmt = object : ThreadLocal<SimpleDateFormat>() {
+         override fun initialValue() =
+             SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
+     }
+ 
++    /**
++     * Wire durable storage for the newest [PERSIST_N] events. [load]
++     * returns previously saved entries (oldest-first); [save] receives
++     * the newest [PERSIST_N] after every event. Idempotent — the restore
++     * runs once per process.
++     */
++    fun attachPersistence(load: () -> List<Entry>, save: (List<Entry>) -> Unit) {
++        persistLoad = load
++        persistSave = save
++        if (restored) return
++        restored = true
++        val old = runCatching { load() }.getOrNull().orEmpty()
++        if (old.isEmpty()) return
++        synchronized(lock) {
++            for (e in old) {
++                if (buf.size >= CAP) buf.pollFirst()
++                buf.addLast(e)
++                lastAt[e.src] = maxOf(lastAt[e.src] ?: 0L, e.ts)
++            }
++        }
++    }
++
+     fun event(src: String, msg: String) {
+         val e = Entry(System.currentTimeMillis(), src, msg.take(300))
+-        synchronized(lock) {
++        val (snap, fn) = synchronized(lock) {
+             if (buf.size >= CAP) buf.pollFirst()
+             buf.addLast(e)
+             lastAt[src] = e.ts
++            val fn = persistSave
++            fn?.let { buf.toList().takeLast(PERSIST_N) } to fn
++        }
++        if (snap != null && fn != null) runCatching { fn(snap) }
++    }
++
++    /** Record/refresh the per-agent status header for [src]. */
++    fun status(src: String, chip: String, detail: String = "") {
++        synchronized(lock) {
++            statuses[src] = Status(
++                System.currentTimeMillis(), chip.take(24), detail.take(200))
+         }
+     }
+ 
++    fun statusOf(src: String): Status? = synchronized(lock) { statuses[src] }
++
+     /** Entries oldest-first; n<=0 returns everything. */
+     fun tail(n: Int = 0): List<Entry> = synchronized(lock) {
+         val sel = if (n > 0) buf.toList().takeLast(n) else buf.toList()
+diff --git a/app/src/main/java/dev/chaba/phone/agent/DiagnosticsPersistence.kt b/app/src/main/java/dev/chaba/phone/agent/DiagnosticsPersistence.kt
+new file mode 100644
+index 0000000..1f6fdbd
+--- /dev/null
++++ b/app/src/main/java/dev/chaba/phone/agent/DiagnosticsPersistence.kt
+@@ -0,0 +1,51 @@
++package dev.chaba.phone.agent
++
++import android.content.Context
++import org.json.JSONArray
++import org.json.JSONObject
++
++/**
++ * SharedPreferences backing for [Diagnostics] (spec: "optionally persist
++ * last 20 events for post-restart forensics"). The phone's field failure
++ * mode is process/service death — the in-memory ring alone loses exactly
++ * the window that matters, so the newest [Diagnostics.PERSIST_N]... 20
++ * events survive in prefs "diagnostics"/"events" as a small JSON array.
++ *
++ * [attach] is idempotent via Diagnostics.attachPersistence; call it from
++ * both the service and the activity so whichever starts first restores.
++ */
++object DiagnosticsPersistence {
++    private const val PREFS = "diagnostics"
++    private const val KEY = "events"
++
++    fun attach(context: Context) {
++        val prefs = context.applicationContext
++            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++        Diagnostics.attachPersistence(
++            load = {
++                val raw = prefs.getString(KEY, null) ?: return@attachPersistence emptyList()
++                runCatching {
++                    val arr = JSONArray(raw)
++                    (0 until arr.length()).mapNotNull { i ->
++                        val o = arr.optJSONObject(i) ?: return@mapNotNull null
++                        Diagnostics.Entry(
++                            o.optLong("ts"),
++                            o.optString("src"),
++                            o.optString("msg"),
++                        )
++                    }
++                }.getOrDefault(emptyList())
++            },
++            save = { entries ->
++                val arr = JSONArray()
++                entries.takeLast(Diagnostics.PERSIST_N).forEach { e ->
++                    arr.put(JSONObject()
++                        .put("ts", e.ts)
++                        .put("src", e.src)
++                        .put("msg", e.msg))
++                }
++                prefs.edit().putString(KEY, arr.toString()).apply()
++            },
++        )
++    }
++}
+diff --git a/app/src/main/java/dev/chaba/phone/agent/HeartbeatAgent.kt b/app/src/main/java/dev/chaba/phone/agent/HeartbeatAgent.kt
+index f48fcaf..ffc4df6 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/HeartbeatAgent.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/HeartbeatAgent.kt
+@@ -54,6 +54,10 @@ class HeartbeatAgent(private val context: Context) {
+     @Volatile var controlConnected = false
+         private set
+ 
++    /** Last beat result summary — Diagnostics screen status line. */
++    @Volatile var lastBeat: String? = null
++        private set
++
+     fun onControlStateChanged(connected: Boolean) {
+         val was = controlConnected
+         controlConnected = connected
+@@ -78,6 +82,7 @@ class HeartbeatAgent(private val context: Context) {
+             while (isActive) {
+                 try { beat() } catch (e: Exception) {
+                     Diagnostics.event("hb", "beat failed: ${e.message}")
++                    Diagnostics.status("hb", "err", e.message ?: "?")
+                     Log.w(TAG, "beat failed: ${e.message}")
+                 }
+                 // Sleep in 30s slices so a control-socket flap tightens
+@@ -168,12 +173,20 @@ class HeartbeatAgent(private val context: Context) {
+         // route to :10000 (home LAN, tailscaled dead). HTTP fallback
+         // keeps the watchdog fed when the control socket is down.
+         val viaWs = ChabaService.controlAgent?.sendBeat(payload) == true
+-        if (!viaWs) BoardApi.heartbeat(payload)
+-        Diagnostics.event("hb", "beat ok (${if (viaWs) "ws" else "http"}) " +
+-            "ws=${payload.getString("ws_state")} " +
+-            "batt=${payload.getInt("battery_pct")}%")
+-        Log.i(TAG, "beat ok (${if (viaWs) "ws" else "http"}): " +
+-            "ws=${payload.getString("ws_state")} " +
+-            "batt=${payload.getInt("battery_pct")}% net=${payload.getString("net")}")
++        // Ack detail: ws beats have no server ack — "ws-sent" is the send
++        // result; http beats carry the real status code via BoardApi.
++        val ack = if (viaWs) {
++            "ws-sent"
++        } else {
++            BoardApi.heartbeat(payload)
++            "http ${BoardApi.lastHttpStatus}"
++        }
++        val summary = "beat ok ($ack) ws=${payload.getString("ws_state")} " +
++            "batt=${payload.getInt("battery_pct")}% net=${payload.getString("net")}"
++        lastBeat = summary
++        Diagnostics.event("hb", summary)
++        Diagnostics.status("hb", "ok",
++            "$ack · cadence ${if (controlConnected) "9min" else "5min"}")
++        Log.i(TAG, "$summary net=${payload.getString("net")}")
+     }
+ }
+diff --git a/app/src/main/java/dev/chaba/phone/agent/InboxAgent.kt b/app/src/main/java/dev/chaba/phone/agent/InboxAgent.kt
+index cbfa84d..8890d02 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/InboxAgent.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/InboxAgent.kt
+@@ -57,6 +57,7 @@ class InboxAgent(private val context: Context) {
+                 try { poll() } catch (e: Exception) {
+                     Log.w(TAG, "poll failed: ${e.message}")
+                     Diagnostics.event("inbox", "poll failed: ${e.message}")
++                    Diagnostics.status("inbox", "err", e.message ?: "?")
+                 }
+                 // /ws-control pushes needs_you for new decision items —
+                 // while it's connected the HTTP poll drops to a slow
+@@ -107,7 +108,10 @@ class InboxAgent(private val context: Context) {
+         while (next.size > MAX_SEEN) next.remove(next.first())
+         prefs.edit().putStringSet("seen", next).apply()
+ 
++        Diagnostics.status("inbox", "ok",
++            "poll ${current.size} open · ${fresh.size} new")
+         if (fresh.isEmpty()) return
++        Diagnostics.event("inbox", "${fresh.size} new ask(s)")
+         notify(fresh.map { current[it]!! })
+     }
+ 
+@@ -148,6 +152,7 @@ class InboxAgent(private val context: Context) {
+         notify(listOf(item))
+         Log.i(TAG, "pushed needs_you: $key")
+         Diagnostics.event("inbox", "pushed needs_you: $key")
++        Diagnostics.status("inbox", "push", key)
+     }
+ 
+     private fun notify(fresh: List<BoardApi.NyItem>) {
+diff --git a/app/src/main/java/dev/chaba/phone/agent/PhoneCmdAgent.kt b/app/src/main/java/dev/chaba/phone/agent/PhoneCmdAgent.kt
+index 8841122..dac3ccf 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/PhoneCmdAgent.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/PhoneCmdAgent.kt
+@@ -89,6 +89,7 @@ class PhoneCmdAgent(private val context: Context) {
+                 try { tick() } catch (e: Exception) {
+                     Log.w(TAG, "tick error: ${e.message}")
+                     Diagnostics.event("phonecmd", "tick error: ${e.message}")
++                    Diagnostics.status("phonecmd", "err", e.message ?: "?")
+                 }
+                 delay(LOOP_MS)
+             }
+@@ -143,14 +144,22 @@ class PhoneCmdAgent(private val context: Context) {
+         val now = System.currentTimeMillis()
+         val termuxAlive = probe(8000, 700) || probe(8022, 700)
+         if (termuxAlive) {
++            if (takeover) {
++                Diagnostics.event("phonecmd",
++                    "takeover off — termux stack answering again")
++            }
+             takeover = false
+             takeoverSince = 0L
+-            return
+-        }
+-        if (!takeover) {
++        } else if (!takeover) {
+             takeover = true
+             takeoverSince = now
++            Diagnostics.event("phonecmd",
++                "takeover on — termux dead, native cmd channel active")
+         }
++        Diagnostics.status("phonecmd",
++            if (takeover) "takeover" else "standby",
++            "termux=${if (termuxAlive) "up" else "down"}")
++        if (termuxAlive) return
+         if (now - lastCmdPoll >= CMD_EVERY_MS) {
+             lastCmdPoll = now
+             pollCommands()
+@@ -167,6 +176,7 @@ class PhoneCmdAgent(private val context: Context) {
+                 "__EXC__ ${e.message}"
+             }
+             Log.i(TAG, "auto-revive: ${result.take(200)}")
++            Diagnostics.event("phonecmd", "auto-revive: ${result.take(120)}")
+             post("/comment", JSONObject()
+                 .put("id", CARD)
+                 .put("from", "chaba")
+@@ -215,6 +225,8 @@ class PhoneCmdAgent(private val context: Context) {
+         for (cmd in newCmds.takeLast(5)) {
+             Log.i(TAG, "cmd: ${cmd.take(120)}")
+             val result = try { runCmd(cmd) } catch (e: Exception) { "__EXC__ ${e.message}" }
++            Diagnostics.event("phonecmd",
++                "cmd '${cmd.take(60)}': ${result.take(120)}")
+             post("/comment", JSONObject()
+                 .put("id", CARD)
+                 .put("from", "chaba")
+@@ -247,6 +259,8 @@ class PhoneCmdAgent(private val context: Context) {
+         }
+         Log.i(TAG, "pushed cmd: ${cmd.take(120)}")
+         val result = try { runCmd(cmd) } catch (e: Exception) { "__EXC__ ${e.message}" }
++        Diagnostics.event("phonecmd",
++            "pushed '${cmd.take(60)}': ${result.take(120)}")
+         post("/comment", JSONObject()
+             .put("id", CARD)
+             .put("from", "chaba")
+diff --git a/app/src/main/java/dev/chaba/phone/agent/UpdateAgent.kt b/app/src/main/java/dev/chaba/phone/agent/UpdateAgent.kt
+index a3e94a9..3c7e925 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/UpdateAgent.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/UpdateAgent.kt
+@@ -37,6 +37,12 @@ class UpdateAgent(private val context: Context) {
+             while (isActive) {
+                 try {
+                     val status = AppUpdate.prefetch(context)
++                    Diagnostics.status("update", when {
++                        status == "up-to-date" -> "current"
++                        status.startsWith("staged") -> "staged"
++                        status == "unreachable" -> "warn"
++                        else -> "err"
++                    }, "prefetch: $status")
+                     if (status != "up-to-date") {
+                         Log.i(TAG, "prefetch: $status")
+                         Diagnostics.event("update", "prefetch: $status")
+@@ -44,6 +50,7 @@ class UpdateAgent(private val context: Context) {
+                 } catch (e: Exception) {
+                     Log.w(TAG, "prefetch failed: ${e.message}")
+                     Diagnostics.event("update", "prefetch failed: ${e.message}")
++                    Diagnostics.status("update", "err", e.message ?: "?")
+                 }
+                 delay(EVERY_MS)
+             }
+diff --git a/app/src/main/java/dev/chaba/phone/data/BoardApi.kt b/app/src/main/java/dev/chaba/phone/data/BoardApi.kt
+index c644e04..6774027 100644
+--- a/app/src/main/java/dev/chaba/phone/data/BoardApi.kt
++++ b/app/src/main/java/dev/chaba/phone/data/BoardApi.kt
+@@ -14,6 +14,12 @@ import java.util.concurrent.TimeUnit
+ object BoardApi {
+     private const val BASE = "https://idc03.taila0626a.ts.net:10000"
+ 
++    /** HTTP status of the most recent call — Diagnostics heartbeat ack.
++     *  Read immediately after the call it describes; a concurrent call
++     *  can interleave (diagnostics-grade, not transactional). */
++    @Volatile var lastHttpStatus = 0
++        private set
++
+     private val client = OkHttpClient.Builder()
+         .connectTimeout(10, TimeUnit.SECONDS)
+         .readTimeout(20, TimeUnit.SECONDS)
+@@ -34,6 +40,7 @@ object BoardApi {
+     private fun get(path: String): JSONObject {
+         val req = Request.Builder().url(BASE + path).get().build()
+         client.newCall(req).execute().use { resp ->
++            lastHttpStatus = resp.code
+             val body = resp.body?.string().orEmpty()
+             if (!resp.isSuccessful) throw java.io.IOException("HTTP ${resp.code}: $body")
+             return JSONObject(body)
+@@ -46,6 +53,7 @@ object BoardApi {
+             .post(payload.toString().toRequestBody("application/json".toMediaType()))
+             .build()
+         client.newCall(req).execute().use { resp ->
++            lastHttpStatus = resp.code
+             val body = resp.body?.string().orEmpty()
+             if (!resp.isSuccessful) throw java.io.IOException("HTTP ${resp.code}: $body")
+             return JSONObject(body)
+diff --git a/app/src/main/java/dev/chaba/phone/ui/DiagnosticsScreen.kt b/app/src/main/java/dev/chaba/phone/ui/DiagnosticsScreen.kt
+index 7a3b710..7114387 100644
+--- a/app/src/main/java/dev/chaba/phone/ui/DiagnosticsScreen.kt
++++ b/app/src/main/java/dev/chaba/phone/ui/DiagnosticsScreen.kt
+@@ -14,75 +14,90 @@ import androidx.compose.foundation.lazy.items
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+-import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableIntStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+-import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.text.font.FontFamily
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+ import dev.chaba.phone.AppUpdate
+ import dev.chaba.phone.BuildConfig
+ import dev.chaba.phone.ChabaService
++import dev.chaba.phone.VoiceSession
++import dev.chaba.phone.agent.ControlAgent
+ import dev.chaba.phone.agent.Diagnostics
++import dev.chaba.phone.agent.HeartbeatAgent
+ import kotlinx.coroutines.delay
+ 
+ /**
+- * Diagnostics (card chaba-phone-in-app-diagnostics-screen): agent status
+- * chips + the bounded Diagnostics event ring, so "what happened last"
+- * is answerable on-device without logcat/adb. Auto-refreshes every 2s.
++ * Diagnostics (card chaba-phone-in-app-diagnostics-screen): one status
++ * card per agent (state chip + last-seen age + detail) over the bounded
++ * Diagnostics event ring, so "what happened last" is answerable on-device
++ * without logcat/adb. Auto-refreshes every 2s while visible.
+  */
++
++private enum class Tone { OK, WARN, ERR, OFF }
++
++private class AgentRow(
++    val src: String,
++    val title: String,
++    val chip: String,
++    val tone: Tone,
++    val lines: List<String>,
++)
++
++private fun toneOf(chip: String): Tone = when (chip) {
++    "err" -> Tone.ERR
++    "off", "—", "-" -> Tone.OFF
++    "live", "up", "ok", "current", "staged", "armed", "idle",
++    "speech", "push", "standby", "manifest" -> Tone.OK
++    else -> Tone.WARN // down, connecting, warn, takeover, bypass, ...
++}
++
++/** Row driven purely by Diagnostics.status() — for agents whose live
++ *  object isn't exposed on ChabaService (inbox/phonecmd/update/vad). */
++private fun statusRow(
++    src: String,
++    title: String,
++    extra: List<String>,
++): AgentRow {
++    val st = Diagnostics.statusOf(src)
++    val chip = st?.chip ?: "—"
++    return AgentRow(
++        src, title, chip, toneOf(chip),
++        extra + listOfNotNull(st?.detail?.takeIf { it.isNotEmpty() }),
++    )
++}
++
+ @Composable
+ fun DiagnosticsScreen(modifier: Modifier = Modifier) {
+-    val context = LocalContext.current
++    val context = androidx.compose.ui.platform.LocalContext.current
+     var tick by remember { mutableIntStateOf(0) }
+     LaunchedEffect(Unit) {
+         while (true) { delay(2000); tick++ }
+     }
+ 
++    val svcUp = ChabaService.running
++    val vs = ChabaService.voiceSession
+     val ctrl = ChabaService.controlAgent
+     val hb = ChabaService.heartbeatAgent
+-    val vs = ChabaService.voiceSession
+-    val svcUp = ChabaService.running
+-
+-    val staged = AppUpdate.stagedUpdate(context)
+-    val statusLines = buildList {
+-        add("service: " + if (svcUp) "running" else "stopped")
+-        add("voice: " + when {
+-            !svcUp -> "—"
+-            vs == null -> "off"
+-            !vs.isConnected -> "link down (reconnecting)"
+-            !vs.isReady -> "connecting"
+-            else -> "live"
+-        })
+-        add("control ws: " + when {
+-            !svcUp -> "—"
+-            ctrl == null -> "—"
+-            ctrl.isConnected -> "connected"
+-            else -> "down"
+-        })
+-        add("heartbeat: " + when {
+-            !svcUp || hb == null -> "—"
+-            else -> "every ${if (hb.controlConnected) "9" else "5"}min" +
+-                " (control ${if (hb.controlConnected) "up" else "down"})"
+-        })
+-        add("update: v${BuildConfig.VERSION_NAME} installed" +
+-            (staged?.let { " · v${it.first.info.versionName} staged" } ?: ""))
+-        val svcStart = ChabaService.serviceStartElapsedMs
+-        if (svcStart != null) {
+-            val upMin = (System.currentTimeMillis() - svcStart) / 60_000
+-            add("uptime: " + if (upMin >= 60) "${upMin / 60}h${upMin % 60}m" else "${upMin}m")
+-        }
++    val vadEnabled = remember {
++        context.getSharedPreferences("chaba", android.content.Context.MODE_PRIVATE)
++            .getBoolean("vad_enabled", true)
++    }
++    val stagedLine = AppUpdate.stagedUpdate(context)?.let {
++        "staged v${it.first.info.versionName} ready — install via Tools"
+     }
+ 
+     val events = remember(tick) { Diagnostics.tail(0).asReversed() }
++    val rows = agentRows(svcUp, vs, ctrl, hb, vadEnabled, stagedLine)
+ 
+     LazyColumn(
+         modifier = modifier.fillMaxSize(),
+@@ -93,20 +108,45 @@ fun DiagnosticsScreen(modifier: Modifier = Modifier) {
+             Card(colors = CardDefaults.cardColors(
+                 containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                 Column(Modifier.padding(16.dp)) {
+-                    statusLines.forEach { line ->
+-                        Text(line, style = MaterialTheme.typography.bodyMedium)
+-                        Spacer(Modifier.height(2.dp))
++                    Row(verticalAlignment = Alignment.CenterVertically) {
++                        Text("Chaba Service",
++                            fontWeight = FontWeight.SemiBold,
++                            modifier = Modifier.weight(1f))
++                        ToneChip(
++                            if (svcUp) "running" else "stopped",
++                            if (svcUp) Tone.OK else Tone.OFF,
++                        )
+                     }
++                    Spacer(Modifier.height(4.dp))
++                    Text(
++                        "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" +
++                            " · persona ${ChabaService.persona.label}" +
++                            " · input ${ChabaService.inputMode}" +
++                            (ChabaService.serviceStartElapsedMs?.let { start ->
++                                val upMin =
++                                    (System.currentTimeMillis() - start) / 60_000
++                                " · up " + if (upMin >= 60)
++                                    "${upMin / 60}h${upMin % 60}m" else "${upMin}m"
++                            } ?: ""),
++                        style = MaterialTheme.typography.bodySmall,
++                        color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    )
+                 }
+             }
+         }
++        items(rows, key = { it.src }) { row ->
++            AgentCard(row) { src ->
++                events.firstOrNull { it.src == src }?.msg
++            }
++        }
+         item {
+             Text("Recent events", fontWeight = FontWeight.SemiBold,
+                 modifier = Modifier.padding(top = 4.dp))
+         }
+         if (events.isEmpty()) {
+             item {
+-                Text("no events yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
++                Text("no events yet",
++                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+             }
+         } else {
+             items(events, key = { "${it.ts}-${it.src}-${it.msg}" }) { e ->
+@@ -128,3 +168,131 @@ fun DiagnosticsScreen(modifier: Modifier = Modifier) {
+         }
+     }
+ }
++
++private fun agentRows(
++    svcUp: Boolean,
++    vs: VoiceSession?,
++    ctrl: ControlAgent?,
++    hb: HeartbeatAgent?,
++    vadEnabled: Boolean,
++    stagedLine: String?,
++): List<AgentRow> {
++    val rows = mutableListOf<AgentRow>()
++
++    // -- voice session ---------------------------------------------------
++    val vChip: String
++    val vTone: Tone
++    when {
++        !svcUp || vs == null -> { vChip = "off"; vTone = Tone.OFF }
++        !vs.isConnected -> { vChip = "link down"; vTone = Tone.WARN }
++        !vs.isReady -> { vChip = "connecting"; vTone = Tone.WARN }
++        else -> { vChip = "live"; vTone = Tone.OK }
++    }
++    rows += AgentRow("voice", "Voice session", vChip, vTone, buildList {
++        if (svcUp) {
++            add("persona ${ChabaService.persona.label} · input ${ChabaService.inputMode}")
++            vs?.let {
++                add("ws reconnects=${it.totalReconnects}")
++                if (it.vadStatus.isNotEmpty()) add(it.vadStatus)
++            }
++        } else {
++            add("service stopped")
++        }
++    })
++
++    // -- control channel -------------------------------------------------
++    val cChip: String
++    val cTone: Tone
++    when {
++        ctrl == null -> { cChip = "—"; cTone = Tone.OFF }
++        ctrl.isConnected -> { cChip = "up"; cTone = Tone.OK }
++        else -> { cChip = "down"; cTone = Tone.WARN }
++    }
++    rows += AgentRow("ctrl", "Control WS", cChip, cTone, buildList {
++        ctrl?.let {
++            add("push channel · ${ChabaService.persona.id} · retries=${it.totalRetries}")
++            it.lastPush?.let { p ->
++                add("last push: $p (${Diagnostics.formatAge(it.lastPushAt)})")
++            }
++        } ?: add("not running")
++    })
++
++    // -- heartbeat ---------------------------------------------------------
++    val hChip = Diagnostics.statusOf("hb")?.chip
++        ?: if (hb != null) "armed" else "—"
++    rows += AgentRow("hb", "Heartbeat", hChip, toneOf(hChip), buildList {
++        hb?.let {
++            add("cadence ${if (it.controlConnected) "9min (control up)" else "5min"}")
++            it.lastBeat?.let { b -> add(b) }
++        } ?: add("not running")
++    })
++
++    // -- status-driven agents ----------------------------------------------
++    rows += statusRow("inbox", "Inbox", listOf("needs-you poll · 3min (15min while ctrl up)"))
++    rows += statusRow("phonecmd", "Phone-cmd", listOf("termux probe · cmd poll 2min in takeover"))
++    rows += AgentRow("update", "App update",
++        Diagnostics.statusOf("update")?.chip ?: "—",
++        toneOf(Diagnostics.statusOf("update")?.chip ?: "—"),
++        buildList {
++            add("installed v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
++            stagedLine?.let { add(it) }
++            Diagnostics.statusOf("update")?.detail
++                ?.takeIf { it.isNotEmpty() }?.let { add(it) }
++        })
++    rows += statusRow("vad", "Mic VAD",
++        listOf("vad_enabled=$vadEnabled · duty cycle + TTS mutes in stats"))
++
++    return rows
++}
++
++@Composable
++private fun AgentCard(row: AgentRow, lastEvent: (String) -> String?) {
++    val st = Diagnostics.statusOf(row.src)
++    val seenTs = st?.ts ?: Diagnostics.lastEventAt(row.src)
++    Card(colors = CardDefaults.cardColors(
++        containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
++        Column(Modifier.padding(12.dp)) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Text(row.title, fontWeight = FontWeight.SemiBold,
++                    modifier = Modifier.weight(1f))
++                ToneChip(row.chip, row.tone)
++            }
++            Spacer(Modifier.height(4.dp))
++            row.lines.forEach { line ->
++                Text(line, style = MaterialTheme.typography.bodySmall,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant)
++            }
++            lastEvent(row.src)?.let { msg ->
++                Text("last: ${msg.take(110)}",
++                    style = MaterialTheme.typography.bodySmall,
++                    fontFamily = FontFamily.Monospace,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant)
++            }
++            Text(
++                "event ${Diagnostics.formatAge(Diagnostics.lastEventAt(row.src))}" +
++                    " · seen ${Diagnostics.formatAge(seenTs)}",
++                style = MaterialTheme.typography.bodySmall,
++                color = MaterialTheme.colorScheme.onSurfaceVariant,
++            )
++        }
++    }
++}
++
++@Composable
++private fun ToneChip(text: String, tone: Tone) {
++    val (bg, fg) = when (tone) {
++        Tone.OK -> MaterialTheme.colorScheme.primaryContainer to
++            MaterialTheme.colorScheme.onPrimaryContainer
++        Tone.WARN -> MaterialTheme.colorScheme.tertiaryContainer to
++            MaterialTheme.colorScheme.onTertiaryContainer
++        Tone.ERR -> MaterialTheme.colorScheme.errorContainer to
++            MaterialTheme.colorScheme.onErrorContainer
++        Tone.OFF -> MaterialTheme.colorScheme.surface to
++            MaterialTheme.colorScheme.onSurfaceVariant
++    }
++    Surface(color = bg, shape = MaterialTheme.shapes.small) {
++        Text(text, style = MaterialTheme.typography.labelSmall,
++            color = fg,
++            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
++    }
++}
+diff --git a/app/src/test/java/dev/chaba/phone/agent/DiagnosticsTest.kt b/app/src/test/java/dev/chaba/phone/agent/DiagnosticsTest.kt
+new file mode 100644
+index 0000000..af221d7
+--- /dev/null
++++ b/app/src/test/java/dev/chaba/phone/agent/DiagnosticsTest.kt
+@@ -0,0 +1,84 @@
++package dev.chaba.phone.agent
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * JVM tests for [Diagnostics] — the ring is pure Kotlin (persistence is
++ * lambda-injected), so no Android deps. Tests share the singleton, so
++ * each uses a unique src tag.
++ */
++class DiagnosticsTest {
++
++    @Test
++    fun `event ring caps at 300`() {
++        repeat(320) { Diagnostics.event("cap-test", "e$it") }
++        val mine = Diagnostics.tail().count { it.src == "cap-test" }
++        assertEquals(300, mine)
++        // oldest-first ordering, newest last
++        val msgs = Diagnostics.tail().filter { it.src == "cap-test" }.map { it.msg }
++        assertEquals("e20", msgs.first())
++        assertEquals("e319", msgs.last())
++    }
++
++    @Test
++    fun `tail n returns newest n`() {
++        Diagnostics.event("tail-test", "a")
++        Diagnostics.event("tail-test", "b")
++        val t = Diagnostics.tail(1)
++        assertEquals(1, t.size)
++        assertEquals("b", t[0].msg)
++        assertEquals("tail-test", t[0].src)
++    }
++
++    @Test
++    fun `lastEventAt tracks per source`() {
++        Diagnostics.event("age-test", "x")
++        val at = Diagnostics.lastEventAt("age-test")
++        assertTrue(at > 0)
++        assertEquals(0L, Diagnostics.lastEventAt("no-such-src"))
++    }
++
++    @Test
++    fun `status tracks latest per source`() {
++        Diagnostics.status("st-test", "ok", "d1")
++        Diagnostics.status("st-test", "err", "d2")
++        val s = Diagnostics.statusOf("st-test")
++        assertNotNull(s)
++        assertEquals("err", s!!.chip)
++        assertEquals("d2", s.detail)
++        assertTrue(s.ts > 0)
++    }
++
++    @Test
++    fun `attachPersistence restores entries and saves on event`() {
++        val stored = listOf(
++            Diagnostics.Entry(1000L, "persist-test", "old1"),
++            Diagnostics.Entry(2000L, "persist-test", "old2"),
++        )
++        val saved = mutableListOf<List<Diagnostics.Entry>>()
++        Diagnostics.attachPersistence(
++            load = { stored },
++            save = { saved += it.toList() },
++        )
++        val restored = Diagnostics.tail()
++            .filter { it.src == "persist-test" && it.ts < 100_000L }
++        assertTrue(restored.any { it.msg == "old1" })
++        assertTrue(restored.any { it.msg == "old2" })
++
++        Diagnostics.event("persist-test", "new")
++        assertTrue(saved.isNotEmpty())
++        val last = saved.last()
++        assertTrue(last.size <= Diagnostics.PERSIST_N)
++        assertTrue(last.any { it.src == "persist-test" && it.msg == "new" })
++    }
++
++    @Test
++    fun `formatAge and formatTs`() {
++        assertEquals("never", Diagnostics.formatAge(0))
++        assertTrue(Diagnostics.formatAge(System.currentTimeMillis()).endsWith("ago"))
++        assertTrue(Diagnostics.formatTs(0).isNotEmpty())
++    }
++}
+-- 
+2.43.0
+
