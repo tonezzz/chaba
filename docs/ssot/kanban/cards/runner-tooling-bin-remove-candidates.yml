@@ -1,7 +1,7 @@
 id: runner-tooling-bin-remove-candidates
 title: Runner tooling ~/.local/bin remove-candidates — verify-then-remove stale binaries (OPS-3174)
 column: backlog
-updated: 2026-12-29 15:55
+updated: 2026-12-29 20:53
 brief: 'Operator-assisted cleanup of the remove_candidates set from the OPS-3174 classification: stale pre-rename
   runner-agent copies, divergent ada-deploy script copies, superseded devin-cleanup scripts, .bak/.old strays, omen
   npm/json strays. NEVER delete without per-item reference verification.'
@@ -40,6 +40,8 @@ action:
   type: dispatch
   repo: chaba
   lane: codemod
+  status: queued
+  queued_at: 1798552408
 ref: OPS-3187
 comms:
 - at: 2026-12-23 18:23
@@ -82,3 +84,12 @@ comms:
   from: devin
   text: 'Triage (2026-12-29): ready/needs-verification — remove-candidate list exists (OPS-3174 classification).
     Next: verify no repo/unit references per candidate on target hosts, then remove with evidence.'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: queued for processing
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:idc03, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+claim: {}
