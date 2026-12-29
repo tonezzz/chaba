@@ -1,7 +1,7 @@
 id: opencode-lane-promote-con01-lane-stage-s-f4f0d3
 title: 'opencode-lane: promote con01 lane stage S0->S3 (qualification program)'
-column: doing
-updated: 2026-12-29 19:36
+column: review
+updated: 2026-12-29 19:41
 priority: medium
 tags:
 - kanban
@@ -211,6 +211,31 @@ comms:
     S3 read-only report verified:; "lane_gate promote is structurally unreachable on a poisoned append-only ledger:;
     "lane_gate review on idc02 can recommend ROLLBACK from as few as 2 distinct pois; "lane_gate.admit treats envelope.stage
     as a FLOOR vs the lane'
+- at: 2026-12-29 19:41
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261229-192526-goal-con01-s-opencode-lane-rea/transcript.json | devin-task-20261229-192526-goal-con01-s-opencode-'
+- at: 2026-12-29 19:41
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 19:41
+  from: chaba
+  text: pushed dispatch/20261229-192526-goal-con01-s-opencode-lane-rea to origin
+- at: 2026-12-29 19:41
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 19:41
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 121.9s)
+- at: 2026-12-29 19:41
+  from: chaba
+  text: auto-merged cb9a5145 (dispatch/20261229-192526-goal-con01-s-opencode-lane-rea) → origin/master
+- at: 2026-12-29 19:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-192526-goal-con01-s-opencode-lane-rea,
+    branch dispatch/20261229-192526-goal-con01-s-opencode-lane-rea'
 requests:
 - id: con01-s1-canary-or-fasttrack
   ask: 'con01 opencode lane is at S1 and fully provisioned — the only gate to S2 is ONE human-watched canary (envelope
@@ -236,7 +261,7 @@ requests:
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798538212
   lane: free_lane
   lane_source: kw
@@ -245,7 +270,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261229-192526-goal-con01-s-opencode-lane-rea
+  result: 'exit=0 0261229-192526-goal-con01-s-opencode-lane-rea/transcript.json | devin-task-20261229-192526-goal-con01-s-opencode-lane-rea.service:
+    Consumed 1min 28.617s CPU time over 11min 48.942s wall clock time, 1.3G memory peak, 192.9M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-29 19:23
-  session: 20261229-192526-goal-con01-s-opencode-lane-rea
 awaiting_action: true
+review_kind: verify
