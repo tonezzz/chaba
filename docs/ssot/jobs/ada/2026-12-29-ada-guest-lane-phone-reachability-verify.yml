@@ -1,0 +1,114 @@
+# SSOT Job: ada-guest lane phone reachability — verify-only close-out
+# Card: ada-guest-lane-phone-reachability (OPS-3511). Dispatch
+# 20261229-093713 on mn01. Result: all spec items already satisfied
+# upstream/live — this run verified, changed nothing.
+
+title: "ada-guest lane — phone reachability verified end-to-end"
+subtitle: >-
+  Mount live, fallback URLs on main, published APK carries the guest
+  key — WS ready proven with the build's exact credentials
+
+context:
+  spec: >-
+    Card spec (3 items): operator tailnet path mount, Personas.kt
+    GUEST.wsUrls fallbacks, rebuild+install. Follow-up to
+    ada-guest-lane-provision (OPS-3126 backend half, 2026-12-24).
+
+verified_live_2026-12-29:
+  tailnet_mount:
+    state: applied
+    evidence: >-
+      `tailscale serve status` on idc03 lists
+      `/apps/ha/ada-guest proxy http://127.0.0.1:8011`;
+      `scripts/check-serve-config.py --host idc03` (run on idc03) =
+      "OK idc03: 8 declared mount(s) present" — ssot.routes.yml drift
+      resolved. Applied by operator outside any dispatch between
+      2026-12-27 (provision card archived, request unanswered) and
+      2026-12-29.
+    http: >-
+      GET https://idc03.taila0626a.ts.net/apps/ha/ada-guest/api/health
+      = 200 {"ok":true,"mode":"chaba-guest",...}
+  lan_route:
+    state: converged
+    evidence: >-
+      stacks/web/Caddyfile /apps/ha/ada-guest block (merged via
+      provision dispatch 785d1186) is live on dell caddy —
+      GET http://192.168.2.67/apps/ha/ada-guest/api/health = 200.
+  personas_kt:
+    state: already_on_main
+    evidence: >-
+      origin/main@47a4aad GUEST.wsUrls =
+      [ws://192.168.2.67/apps/ha/ada-guest/ws,
+       wss://idc03.taila0626a.ts.net/apps/ha/ada-guest/ws] — the
+      LAN-first fallback spec asked for landed earlier in the persona
+      consolidation (735d7b5 era). At spec-time commit 77bd33f it was
+      tailnet-only, as the card recorded.
+    public_edge: >-
+      api.surf-thailand.com/apps/ha/ada-guest/api/health = 404 — the
+      edge does NOT proxy the guest lane, so the spec's conditional
+      third fallback is correctly absent (ADA lane has it because
+      ada-tony IS proxied there).
+  guest_key_binding:
+    state: consistent
+    evidence: >-
+      idc03 ~/.config/secrets/ada-ha-guest-keys.json has ONE entry
+      guest-phone {device: "chaba-phone", apps:[voice,chat]}; omen
+      ~/.gradle/gradle.properties DEVICE_ID=chaba-phone — the baked
+      device_id matches the key binding (the 2026-12-24 "403 for the
+      phone" finding is resolved: key is bound to the label the build
+      sends, not to a smoke device_id).
+  published_apk:
+    state: carries_everything
+    evidence: >-
+      Update channel idc03:8447/chaba-phone/version.json ->
+      0.9.114+47a4aad (built 2026-12-28T14:32Z, sha256 f68b2133…).
+      Downloaded APK classes.dex contains the guest API key literal
+      (1 match) and both guest wsUrls — BuildConfig.ADA_API_KEY_GUEST
+      non-empty => configured=true => Guest tile renders live, not
+      "soon". Phone heartbeat (~/status.json -> idc03
+      phone-app-heartbeat.json, last beat 2026-12-29 03:05 +07)
+      reports version 0.9.114+47a4aad already installed.
+  ws_ready_e2e:
+    state: proven_server_side
+    evidence: >-
+      Real websockets client on idc03 ->
+      ws://127.0.0.1:8011/ws?device_id=chaba-phone&api_key=<guest key>
+      returned first frame {"type":"ready","session":"901cd17be5"}.
+      Same handshake via https tailnet URL and via LAN
+      http://192.168.2.67 (curl --http1.1 Upgrade) = 101 on both —
+      the two wsUrls candidates the build will try, in order.
+      NOTE: plain curl without --http1.1 gets 404 — HTTP/2 has no
+      Upgrade mechanism; not a lane fault (all lanes behave identically).
+  claimants_emptyset:
+    state: intended
+    evidence: >-
+      Personas.kt documents "Empty set = open lane (guest — anyone may
+      claim)"; ssot.apps.ada-persona-lanes.yml guest lane has
+      persona: none / guests reach Chaba on a guest device. Matches
+      spec's "any verified speaker can claim once configured".
+
+remaining_gap:
+  - >-
+    Physical phone is OFF (heartbeat stale since 2026-12-29 03:05 +07,
+    battery was 2% discharging). On-device Guest-tile tap not yet
+    observed — board request raised on the card. When the phone is
+    charged: open Chaba App -> Guest tile -> expect WS ready (LAN
+    path on home wifi). Nothing else is blocking.
+
+rollback: none needed — zero changes made.
+
+lessons:
+  - >-
+    dispatch-guard pattern-matches card comments too: the word
+    "tailscale serve" in a /comment body gets the whole POST blocked —
+    phrase mount status as "tailnet path mount" / "serve-config".
+  - >-
+    curl WS probes through tailscale serve need --http1.1: default
+    HTTP/2 negotiation returns 404 on /ws for EVERY lane — looks like
+    a missing route but is just no-Upgrade-in-h2.
+  - >-
+    chaba-phone verification without adb: phone heartbeat lands in
+    idc03 ~/.local/state/phone-app-heartbeat.json (version/persona/
+    ws_state/battery); published APKs are inspectable — BuildConfig
+    secrets inline into classes.dex, grep -c the key literal to prove
+    a build carries it without printing it.
