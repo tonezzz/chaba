@@ -1,0 +1,10 @@
+[Unit]
+Description=Ada memory-search ledger weekly rollup -> CMS report/memory-search-ledger (job:ada-memory-search-ledger, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/ada-voice/scripts/ada/memory_search_ledger_report.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/env bash -lc 'PY=.venv/bin/python; [ -x "$PY" ] || PY=python3; exec "$PY" scripts/ada/memory_search_ledger_report.py --days 7'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-memory-search-ledger --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/ada-voice

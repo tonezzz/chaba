@@ -1,0 +1,12 @@
+[Unit]
+Description=Ada per-instance memory digest -> ops-plane memory-digest docs (+ bounded auto-prime) (job:ada-memory-digest, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/ada-voice/scripts/ada/memory_digest.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/env bash -lc 'PY=.venv/bin/python; [ -x "$PY" ] || PY=python3; exec "$PY" scripts/ada/memory_digest.py --all --promote --apply'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-memory-digest --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/ada-voice
+Environment="MDDB_BASE_URL=http://100.102.134.91:11023/v1"
+Environment="PYTHONUNBUFFERED=1"
