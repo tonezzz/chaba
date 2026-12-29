@@ -1,7 +1,7 @@
 id: fix-verify-docs-empty-lesson-audit-artifacts
 title: 'verify-docs fails weekly: remove 0-byte lesson-audit JSONs + harden writers'
-column: backlog
-updated: 2026-12-29 23:00
+column: doing
+updated: 2026-12-29 23:18
 priority: high
 tags:
 - timer-alert
@@ -141,14 +141,21 @@ comms:
 - at: 2026-12-29 23:00
   from: chaba
   text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 23:18
+  from: mn01
+  text: claimed
 spec_verified: '2026-12-29'
 ansible: 'na: repo-only change — git rm of 2 generated artifacts + lessons-audit.py/verify-docs.sh hardening in
   chaba; no host mutation beyond normal repo-sync + one manual systemctl --user start verify-docs.service on tony-omen
   for early verification'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798557906
   lane: codemod
   lane_source: kw
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-29 23:18
