@@ -1,7 +1,7 @@
 id: conformance-netdata-mn01-gated-apply-gaps
 title: 'conformance: gated-apply/card_id gaps on netdata-alarm-tuning, netdata-streaming, mn01-base playbooks'
-column: doing
-updated: 2026-12-29 18:24
+column: review
+updated: 2026-12-29 18:28
 brief: Conformance sweep 2026-12-29 (card conformance-sweep-20261228) found three mutating playbooks diverging from
   docs/ssot/infrastructure/ssot.ansible-change-procedure.yml (read-only by default; var_contract.gated_apply = card_id/card_ref
   + <playbook>_approved; apply stage requires card_id or card_ref).
@@ -42,7 +42,7 @@ spec: 'Fix gated-apply conformance on three playbooks (verdicts in docs/reports/
   syntax-check clean; registry entries added; re-run conformance-frontier record to flip verdicts.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798519302
   touched_paths:
   - ansible/playbooks/mn01-base.yml
@@ -60,6 +60,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261229-181953-fix-gated-apply-conformance-on
+  result: 'exit=0 /20261229-181953-fix-gated-apply-conformance-on/transcript.json | devin-task-20261229-181953-fix-gated-apply-conformance-on.service:
+    Consumed 1min 15.674s CPU time over 4min 15.960s wall clock time, 1.5G memory peak, 95.4M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-29 11:41
   from: chaba
@@ -275,9 +278,31 @@ comms:
     assert on mn01_base_apply. All asserts exclude ansible_check_mode so converge-check --check previews keep working.
     All 3 registered in playbook_registry. syntax-check rc=0 x3. Verdicts re-recorded conformant via conformance-frontier
     (status=scanned, cv comms posted). Comm'
+- at: 2026-12-29 18:28
+  from: tony-omen
+  text: 'finished (ok): exit=0 /20261229-181953-fix-gated-apply-conformance-on/transcript.json | devin-task-20261229-181953-fix-gated-apply-conf'
+- at: 2026-12-29 18:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 18:28
+  from: chaba
+  text: pushed dispatch/20261229-181953-fix-gated-apply-conformance-on to origin
+- at: 2026-12-29 18:28
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 144.7s)
+- at: 2026-12-29 18:28
+  from: chaba
+  text: auto-merged f33952fa (dispatch/20261229-181953-fix-gated-apply-conformance-on) → origin/master
+- at: 2026-12-29 18:28
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-181953-fix-gated-apply-conformance-on,
+    branch dispatch/20261229-181953-fix-gated-apply-conformance-on'
 ref: AUD-3621
 spec_verified: '2026-12-29'
 ansible: 'na: ansible playbook conformance fixes in repo; gated applies require explicit card_id at run time'
 claim:
   since: 2026-12-29 18:18
-  session: 20261229-181953-fix-gated-apply-conformance-on
+review_kind: verify
