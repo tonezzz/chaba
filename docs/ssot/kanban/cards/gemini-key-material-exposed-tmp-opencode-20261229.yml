@@ -1,0 +1,82 @@
+id: gemini-key-material-exposed-tmp-opencode-20261229
+title: Rotate Gemini/LiteLLM key material exposed in /tmp/opencode artifacts
+column: backlog
+updated: 2026-12-29 08:03
+brief: 2026-12-29 diagnosis of the Gemini key pool printed plaintext key material from idc02:/tmp/opencode helper
+  scripts/JSONs and ~/.config/secrets/gemini_key_processing_log.txt. Files were redacted, but session/tool transcripts
+  may retain values. Treat exposed Gemini upstream keys and any LiteLLM virtual keys shown as compromised.
+priority: high
+tags:
+- security
+- secrets
+- gemini
+- litellm
+- rotation
+spec: 'Rotate exposed credentials, do not reuse the printed values. Scope: Gemini API keys in idc02 gemini-keys.env
+  + mddb-gemini.env (paid/lane/free pool slots that were present in /tmp/opencode/organize_keys.py, gemini-keys-structure.json,
+  organized_gemini_keys.json, gemini_key_assessment.md, session-context-save.md and the processing log). Mint replacements
+  in AI Studio, update ~/.config/secrets/gemini-keys.env and mddb-gemini.env on idc02 (and mirrored copies on idc03/tony-dell
+  if those hosts carry the same slots), restart LiteLLM only if env contents change, then verify with ansible/playbooks/verify-llm-keys.yml
+  --limit idc02. Keep future trackers fingerprint-only (sha256/last4); never store key material under /tmp or in
+  kanban/report artifacts.'
+action:
+  type: manual
+  touched_paths:
+  - ansible/playbooks/verify-llm-keys.yml
+  - host:idc02
+  - host:idc03
+  - host:tony-dell
+  - scripts/JSONs
+ref: SEC-3602
+comms:
+- at: 2026-12-29 08:03
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-guest-lane-phone-reachability (host:idc03); ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap
+    (host:idc03); conformance-sweep-20261228 (host:idc03); devjev-colab-t4-sweep (host:idc02) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rotate-compromised-ws-api-key'' (backlog/idle shares compromised,
+    rotate, rotation, security)'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rotate-compromised-gemini-api-key-e6098c'' (backlog/idle shares
+    compromised, gemini, rotate)'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares artifact, reuse,
+    structure)'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-audit-ansible-mcp-verify-log-shipper-20261206'' (backlog/idle
+    shares env, value)'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares env, scope)'
+- at: 2026-12-29 08:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares config, json, playbook, scope)'
