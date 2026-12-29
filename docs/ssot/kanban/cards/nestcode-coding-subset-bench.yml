@@ -1,7 +1,7 @@
 id: nestcode-coding-subset-bench
 title: 'NestCode: coding-shaped corpus subset + first bench sweep'
 column: backlog
-updated: 2026-12-28 19:36
+updated: 2026-12-29 08:02
 brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
 priority: medium
 tags:
@@ -90,6 +90,13 @@ comms:
   text: 'card stamped: spec_verified=2026-12-28, ansible=na: eval reads corpus + calls existing ollama endpoints;
     qwen3-coder pull is opt by devin: gate triage: ollama read-only eval calls; optional model pull noted as disk-check
     first'
+- at: 2026-12-29 08:02
+  from: devin
+  text: 'Interim (master 7df2937afaa+): subset_coding.py landed — 67 coding-shaped records (59 py) with Task:-stripped
+    prompts + per-file reference diffs; run_eval hardened (file/dir corpus, lang_hint/target_file, dedupe, 429/5xx/timeout
+    backoff). FIRST SWEEP BLOCKED ON INFERENCE CAPACITY, not code: tony-omen ollama queue saturated by production
+    lanes (''server busy, max pending''), idc03 llama3.2:3b host at load ~20 (13/13 records timed out at 600s —
+    killed); tony-dell CPU-only too slow for 3b cold loads.'
 spec_verified: '2026-12-28'
 ansible: 'na: eval reads corpus + calls existing ollama endpoints; qwen3-coder pull is optional follow-up with disk
   check'
