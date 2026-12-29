@@ -21,5 +21,12 @@
   ],
   "drift_or_risk": "None found. Minor note: the playbook's preflight play runs `hosts: ocb_pane:!disabled` (both idc02 and tony-dell fallback) while the write play is idc02-only — intentional and documented (probe both, write primary).",
   "followups": [],
-  "evidence": "ansible --syntax-check pass; ssot.ansible-change-procedure.yml prep_plan_apply_verify stages + playbook_registry entry verified by inspection."
+  "evidence": "ansible --syntax-check pass; ssot.ansible-change-procedure.yml prep_plan_apply_verify stages + playbook_registry entry verified by inspection.",
+  "annotations": [
+    {
+      "at": "2026-12-29",
+      "actor": "devin",
+      "note": "Gated applies passing -e card_ref=<id> (or card_id) with -e ocb_change_approved=true now populate ledger card_id — scripts/ops/ansible-ledger.py CARD_TRACE_RE (^|_)card_(id|ref)$ (card ansible-ledger-board-notify-blind-to-nam-6ab1c4); previously only literal card_id was seen so board_notify never fired."
+    }
+  ]
 }

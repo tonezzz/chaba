@@ -20,12 +20,12 @@
   "drift_or_risk": [
     "kk-mac worker depends on /opt/homebrew/bin/rclone + a configured gdrive: remote, but rclone is not a declared capability in ssot.host-software.yml hosts.kk-mac (capabilities: python3, venv, ollama_bge_m3). Playbook preflights rather than installs, so failure mode is a clean report — but the dependency is undeclared.",
     "gdrive:KK-External-Backup/current explicitly left untouched on retire — correct non-destructive choice, noted for reviewers.",
-    "Systemic residual (not this unit): immich-upgrade.yml (immich_upgrade_card_id), lane-cost-guard.yml (cost_card_ref) and the ada-ocb card_ref playbooks remain invisible to ansible-ledger board_notify — tracked by follow-up card."
+    "Systemic residual RESOLVED 2026-12-29 (card ansible-ledger-board-notify-blind-to-nam-6ab1c4): immich-upgrade.yml (immich_upgrade_card_id), lane-cost-guard.yml (cost_card_ref) and the ada-ocb card_ref playbooks were invisible to ansible-ledger board_notify; ansible-ledger.py now matches (^|_)card_(id|ref)$ so all populate meta.card_id."
   ],
   "verdict": "conformant",
   "followups": [
     {"kind": "card", "ref": "kk-mac-gdrive-backup-yml-gated-applies-l-9acdee", "note": "RESOLVED 2026-12-29: kk_backup_card_id renamed to canonical card_id in all 3 plays; play-1 gate extended to kk_external_retire_sudoers; ledger board_notify verified via _sanitize_args simulation. OPS-3525 fully closed — no residual."},
-    {"kind": "card", "ref": "ansible-ledger-board-notify-blind-to-nam-6ab1c4", "note": "Namespaced/card_ref traceability vars invisible to ansible-ledger.py board_notify (key=='card_id' only): immich_upgrade_card_id, cost_card_ref, ada-ocb card_ref. Fix = extend _note_var regex to (^|_)card_(id|ref)$ or normalize playbooks to card_id. (KNB-3627, queued 2026-12-29.)"},
+    {"kind": "card", "ref": "ansible-ledger-board-notify-blind-to-nam-6ab1c4", "note": "RESOLVED 2026-12-29: _note_var now matches traceability keys via CARD_TRACE_RE (^|_)card_(id|ref)$ — card_id, card_ref, *_card_id, *_card_ref all populate meta.card_id (first wins); verified via _sanitize_args simulation for card_ref, immich_upgrade_card_id, cost_card_ref (apply + card_id + not check -> board_notify true)."},
     {"kind": "lesson", "ref": "docs/ssot/infrastructure/ssot.host-software.yml", "note": "kk-mac gdrive-backup lane depends on rclone+gdrive remote not declared as a host capability — candidate for a capabilities entry or explicit unmanaged note."}
   ],
   "children": [],
