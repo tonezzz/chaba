@@ -1,7 +1,7 @@
 id: job-chronic-wp-cam-snapshot-tony-dell
 title: Chronic job failure — wp-cam-snapshot on tony_dell
 column: done
-updated: 2026-12-29 19:25
+updated: 2026-12-29 19:58
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -83,8 +83,24 @@ comms:
     rc=0 (job green again; partial camera failure is non-fatal by design).
 
     REMAINING (physical/token, not chaba): ip_cam_65 @192.168.2.71 no route to host (camera offline)'
+- at: 2026-12-29 19:58
+  from: devin
+  text: 'raised request job-is-green-again-omen-cam-streaming-re-f76ac5: Job is green again (omen_cam streaming).
+    Remaining camera issues need hands: xiaomi_c100 token re-auth (log into account'
 auto_done_when:
 - job_green:wp-cam-snapshot@tony_dell
 autonomy: t2
 action:
   status: done
+requests:
+- id: job-is-green-again-omen-cam-streaming-re-f76ac5
+  ask: 'Job is green again (omen_cam streaming). Remaining camera issues need hands: xiaomi_c100 token re-auth (log
+    into account.xiaomi.com for xiaomi-token-refresh.py) and ip_cam_65(.71)/xiaomi_c201(.77) appear physically offline.
+    Track as a separate hardware card or fold into cam maintenance?'
+  status: open
+  at: 2026-12-29 19:58
+  from: devin
+  options:
+  - new hardware card for offline/token cameras
+  - fold into existing cam card
+  - ignore — omen_cam is enough
