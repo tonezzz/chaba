@@ -1,18 +1,12 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: doing
-updated: 2026-12-29 14:21
+updated: 2026-12-29 14:24
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
-- at: 2026-12-25 21:11
-  from: chaba
-  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-25 21:12
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-25 21:22
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -754,6 +748,17 @@ comms:
     patch-inbox; merge onto current main de6c5f2 is clean (tree 95fc4117) and suite-verified on tony-dell: test_transient_retry
     13/13, full suite 2297 passed/0 failed. Prepared merge kept as branch relay-20261229-28ef5da-merge on idc03.
     Direct push is dispatch-guard-blocked'
+- at: 2026-12-29 14:24
+  from: chaba
+  text: 'merge-sweep: merged eef1d1a7 (dispatch/20261226-033535-fix-data-size-connection-errors from idc02) -> origin/main
+    — via patch-relay fix-data-size-and-connection-errors-caus-6c9d3c-28ef5da842.bundle (runner can''t push) — marked
+    verified (finish report exit=0; 9 file(s) changed vs base) — auto-closed'
+- at: 2026-12-29 14:24
+  from: local
+  text: 'pub milestone: card verified: fix-data-size-and-connection-errors-caus-6c9d3c on idc03 — merged eef1d1a7
+    (dispatch/20261226-033535-fix-data-size-connection-errors from idc02) -> origin/main — via patch-relay f — merged
+    eef1d1a7 (dispatch/20261226-033535-fix-data-size-connection-errors from idc02) -> origin/main — via patch-relay
+    fix-data-size-and-connection-errors-caus- [evt-37027b30496ece6c]'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
