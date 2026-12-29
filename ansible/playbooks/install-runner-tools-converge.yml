@@ -1,12 +1,36 @@
 ---
-# install-runner-tools-converge.yml — install the daily user timer that runs
-# scripts/devin/runner-tools-converge.sh (check -> apply -> audit -> re-arm).
-# The unit is local-scoped: the script converges only its own host
+# install-runner-tools-converge.yml — install scripts/devin/runner-tools-converge.sh
+# into each managed host's chaba checkout (the pinned, hash-verified
+# bootstrap copy path).
+#
+# Unit ownership moved to the ssot.jobs.yml render path (codified
+# 2026-12-03, card adhoc-timer-fleet-codify): runner-tools-converge
+# .{service,timer} are rendered per-host into systemd/generated/<host>/
+# and installed+enabled by jobs-units-converge.yml. This playbook NO
+# LONGER writes or enables unit files — conformance-drift-stale-unit-
+# installers-20261221 found the old ansible/systemd/ copies stale vs all
+# 7 rendered manifests (missing RandomizedDelaySec, job-emit ExecStopPost,
+# TimeoutStartSec=900) and re-running the playbook regressed every host's
+# units; the stale ansible/systemd/runner-tools-converge.* files were
+# deleted with this change. Do not re-add hand-managed unit copies here.
+#
+# The script also lands via each host's chaba-repo-sync git pull — this
+# playbook is the fast path that verifies the installed bytes against the
+# controller checkout. The script converges only its own host
 # (--limit <inventory_hostname>) and exits 0 when ansible-playbook is
-# absent, so portable/off-net hosts (tony-macbook, mn01) are safe to keep
-# the timer on — a sleeping host just misses that day's local run and the
-# controller's fleet pass covers it (OPS-1478).
-- name: Install runner-tools convergence timer
+# absent, so portable/off-net hosts are safe to keep it (OPS-1478).
+#
+# Gated apply (ssot.ansible-change-procedure gated_apply contract): the
+# file copy is the converge but a fleet-wide mutation still requires
+# -e runner_tools_converge_apply=true -e card_id=<card>; --check --diff
+# previews drift without the vars.
+#
+# Usage (controller = tony-dell; explicit --limit or group — never bare all):
+#   ansible-playbook playbooks/install-runner-tools-converge.yml \
+#     --check --diff --limit idc03
+#   scripts/ansible-run.sh playbooks/install-runner-tools-converge.yml \
+#     --limit idc03 -e runner_tools_converge_apply=true -e card_id=<card>
+- name: Install runner-tools converge script (units owned by ssot.jobs.yml render path)
   hosts: all:!macos:!disabled:!phones
   gather_facts: true
   become: false
@@ -14,86 +38,77 @@
   any_errors_fatal: false
 
   vars:
-    converge_units:
-      - runner-tools-converge.service
-      - runner-tools-converge.timer
+    runner_tools_converge_apply: false
+    converge_script_src: "{{ playbook_dir }}/../../scripts/devin/runner-tools-converge.sh"
+    converge_script_dest: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba/scripts/devin/runner-tools-converge.sh"
 
   tasks:
-    - name: Ensure user systemd directory exists
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e runner_tools_converge_apply=true) requires
+          traceability: re-run with -e card_id=<card> or
+          -e card_ref=<ref> (ssot.ansible-change-procedure gated_apply
+          var contract).
+      when:
+        - runner_tools_converge_apply | bool
+        - not ansible_check_mode
+      tags: [always]
+
+    - name: Ensure host chaba checkout scripts/devin directory exists
       ansible.builtin.file:
-        path: "{{ ansible_facts.user_dir }}/.config/systemd/user"
+        path: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba/scripts/devin"
         state: directory
         mode: "0755"
+      when: runner_tools_converge_apply | bool
 
     - name: Install converge script into the host checkout
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../scripts/devin/runner-tools-converge.sh"
-        dest: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba/scripts/devin/runner-tools-converge.sh"
+        src: "{{ converge_script_src }}"
+        dest: "{{ converge_script_dest }}"
         mode: preserve
         backup: true
+      when: runner_tools_converge_apply | bool
 
-    - name: Install unit files
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../systemd/{{ item }}"
-        dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/{{ item }}"
-        mode: "0644"
-      loop: "{{ converge_units }}"
-      register: units
-
-    # Prove the code landed: the copy tasks are checksum-gated, but a
+    # Prove the code landed: the copy task is checksum-gated, but a
     # silent no-op (wrong dest, read-only mount) would still report no
-    # change. Read back installed bytes and compare to canonical sources.
-    - name: Hash canonical converge script and units on the controller
+    # change. Read back installed bytes and compare to the canonical
+    # source. Read-only — runs under --check too so drift stays visible.
+    - name: Hash canonical converge script on the controller
       ansible.builtin.stat:
-        path: "{{ item.path }}"
+        path: "{{ converge_script_src }}"
         get_checksum: true
         checksum_algorithm: sha256
-      loop:
-        - path: "{{ playbook_dir }}/../../scripts/devin/runner-tools-converge.sh"
-        - path: "{{ playbook_dir }}/../systemd/{{ converge_units[0] }}"
-        - path: "{{ playbook_dir }}/../systemd/{{ converge_units[1] }}"
-      loop_control:
-        label: "{{ item.path }}"
       register: canonical_stat
       delegate_to: localhost
       run_once: true
 
-    - name: Hash installed converge script and units
+    - name: Hash installed converge script
       ansible.builtin.stat:
-        path: "{{ item.path }}"
+        path: "{{ converge_script_dest }}"
         get_checksum: true
         checksum_algorithm: sha256
-      loop:
-        - path: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba/scripts/devin/runner-tools-converge.sh"
-        - path: "{{ ansible_facts.user_dir }}/.config/systemd/user/{{ converge_units[0] }}"
-        - path: "{{ ansible_facts.user_dir }}/.config/systemd/user/{{ converge_units[1] }}"
-      loop_control:
-        label: "{{ item.path }}"
       register: installed_stat
-      when: not ansible_check_mode
 
-    - name: Fail if installed converge code differs from canonical source
+    - name: Report installed-vs-canonical converge script state
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: converge script
+          {{ 'in-sync' if installed_stat.stat.checksum | default('') == canonical_stat.stat.checksum
+             else ('missing' if not installed_stat.stat.exists else 'DRIFT') }}
+      changed_when: false
+
+    - name: Fail if installed converge script differs from canonical source
       ansible.builtin.assert:
         that:
-          - installed_stat.results[item].stat.checksum == canonical_stat.results[item].stat.checksum
+          - installed_stat.stat.checksum | default('') == canonical_stat.stat.checksum
         fail_msg: >-
-          {{ inventory_hostname }}: installed file #{{ item }} hash
-          {{ installed_stat.results[item].stat.checksum }} != canonical
-          {{ canonical_stat.results[item].stat.checksum }} — install did
-          not land
-      loop: [0, 1, 2]
-      when: not ansible_check_mode
-
-    - name: Reload user systemd
-      ansible.builtin.systemd_service:
-        daemon_reload: true
-        scope: user
-      when: units.changed
-
-    - name: Enable and start the timer
-      ansible.builtin.systemd_service:
-        name: runner-tools-converge.timer
-        scope: user
-        enabled: true
-        state: started
-      ignore_errors: true
+          {{ inventory_hostname }}: installed runner-tools-converge.sh
+          {{ 'is missing' if not installed_stat.stat.exists else
+             'hash ' ~ installed_stat.stat.checksum ~ ' != canonical ' ~
+             canonical_stat.stat.checksum }} — install did not land
+      when:
+        - runner_tools_converge_apply | bool
+        - not ansible_check_mode

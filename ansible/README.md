@@ -521,9 +521,11 @@ ansible-playbook playbooks/audit-runner-tools.yml                   # re-audit
 `deploy-runner-tools.yml` copies every pinned tool, verifies the installed
 sha256 against the manifest, uses `serial: 1` and a non-blocking restart
 handler, and is safe to call from cron. `scripts/devin/runner-tools-converge.sh`
-wraps check → apply → audit → board re-arm → re-audit, and
-`install-runner-tools-converge.yml` installs the daily user timer on managed
-hosts. Drift found by `audit-runner-tools.yml` is turned into a board card by
+wraps check → apply → audit → board re-arm → re-audit. The daily user timer
+units are rendered from `ssot.jobs.yml` and installed by
+`jobs-units-converge.yml`; `install-runner-tools-converge.yml` is now the
+script-copy-only bootstrap path (gated apply) that lands the converge
+script itself — it no longer writes unit files. Drift found by `audit-runner-tools.yml` is turned into a board card by
 `scripts/board/runner-drift-rearm.py` (use `--dry-run` to parse without
 writing); `--verify` comments the re-audit result and closes the card when
 clean.

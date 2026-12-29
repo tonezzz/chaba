@@ -14,14 +14,23 @@
 #     external-library staging path). Plus the immich-server.service.d
 #     drop-in that orders immich-import before immich-server.
 #
-# Copy-only + daemon-reload + enable — never restarts a running unit.
+# Copy + daemon-reload + enable — never restarts a running unit.
 # The rclone mount is Requires=-ed by immich-server.container, so a
 # converge-time restart of the mount would drop Immich's storage; leave
 # restarts to natural reboot/maintenance.
 #
+# COPY/ACTIVATE split (same contract as jobs-units-converge.yml,
+# conformance-drift-stale-unit-installers-20261221): the unit-file copies
+# are INERT — systemd does not load, enable or start anything from a file
+# merely existing in ~/.config/systemd/user — so they converge ungated
+# and --check --diff previews drift. ACTIVATION (daemon-reload + enable)
+# is gated on -e immich_converge_apply=true -e card_id=<card>
+# (ssot.ansible-change-procedure gated_apply var contract).
+#
 # Usage (controller = tony-dell or any ansible host):
 #   ansible-playbook playbooks/immich-converge.yml --check --diff
-#   scripts/ansible-run.sh playbooks/immich-converge.yml
+#   scripts/ansible-run.sh playbooks/immich-converge.yml \
+#     -e immich_converge_apply=true -e card_id=<card>
 # Rollback: `systemctl --user disable --now immich-library.service`,
 # remove ~/.config/systemd/user/immich-library.service, daemon-reload.
 
@@ -31,6 +40,7 @@
   become: false
 
   vars:
+    immich_converge_apply: false
     immich_units_src: "{{ playbook_dir }}/../files/con01/user-units"
     immich_unit_dest: /home/tony/.config/systemd/user
     immich_unit_files:
@@ -40,6 +50,20 @@
       - immich-server.service.d/10-import-ordering.conf
 
   tasks:
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e immich_converge_apply=true) requires
+          traceability: re-run with -e card_id=<card> or
+          -e card_ref=<ref> (ssot.ansible-change-procedure gated_apply
+          var contract).
+      when:
+        - immich_converge_apply | bool
+        - not ansible_check_mode
+      tags: [always]
+
     - name: Install immich user unit files
       ansible.builtin.copy:
         src: "{{ immich_units_src }}/{{ item }}"
@@ -67,11 +91,15 @@
          | list | length > 0) or
         (immich_dropin_copies.results | default([]) | selectattr('changed')
          | list | length > 0)
+      when: immich_converge_apply | bool
 
     - name: Enable immich units
-      ansible.builtin.command: systemctl --user enable {{ item }}
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        scope: user
+        enabled: true
       loop: "{{ immich_unit_files }}"
-      changed_when: true
+      when: immich_converge_apply | bool
 
     - name: Report unit state
       ansible.builtin.shell: |

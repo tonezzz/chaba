@@ -75,6 +75,9 @@ playbook_registry:
   netdata-streaming.yml: "converge send charts matching in /etc/netdata/stream.conf per host_vars netdata_send_charts_matching (idc03 filtered set); read-only stat/report by default; gated apply -e netdata_streaming_apply=true -e card_id=<id> — lineinfile change notifies netdata.service restart"
   mn01-base.yml: "codify mn01 base config (sudoers, modules-load, mn01-canary units, junk sweep, shell rc) + DRIFT-AUDIT line; read-only by default; gated apply -e mn01_base_apply=true --limit mn01 -e card_id=<id>"
   memory-prepare.yml: "prepare half of memory-recall benchmark on session_capture hosts (tony-dell,tony-omen,idc03): arm chaba-render-memory.timer + force fresh render-memory.py + assert artifacts/report clean; verify-only by default; gated apply -e memory_prepare_apply=true -e memory_prepare_card_id=<id> (card_id/card_ref aliases accepted)"
+  idc03-publish-outbox-drain.yml: "install pinned pub-outbox-drain.py + pub-outbox-rearm.py helpers into the idc03 served checkout (sha256 pins, timestamped backups, py_compile verify); unit files owned by ssot.jobs.yml render path — gated apply -e idc03_pub_outbox_approved=true -e card_id=<id>, ALWAYS --limit idc03"
+  install-runner-tools-converge.yml: "script-copy-only converge of scripts/devin/runner-tools-converge.sh into each host's chaba checkout with sha256 read-back verify (runner-tools-converge.{service,timer} units owned by ssot.jobs.yml render path — stale ansible/systemd copies removed 2026-12-30); gated apply -e runner_tools_converge_apply=true -e card_id=<id>"
+  immich-converge.yml: "converge Immich user units (immich-library/immich-import rclone mounts) + immich-server.service.d drop-in on con01 from ansible/files/con01/user-units — file copies inert/ungated, daemon-reload+enable gated; gated apply -e immich_converge_apply=true -e card_id=<id>"
 
 workflow:
   - step: 1

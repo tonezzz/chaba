@@ -1,17 +1,27 @@
 ---
 # idc03-publish-outbox-drain.yml — install the board-api publication outbox
-# drain helper and a 5-minute user timer, plus the operator re-arm helper.
+# drain helper scripts (pub-outbox-drain.py + pub-outbox-rearm.py) into the
+# idc03 served checkout.
 #
 # Why: publication retries only ran piggybacked on /publish calls. During the
 # 2026-11-29 AbuseFilter outage events sat overdue for hours and three
-# wiki-reports deliveries dead-lettered. This timer makes the existing
-# board-api {op:"drain"} path run on a schedule; board-api still owns every
-# sink and all retry state — this play never calls an upstream directly.
+# wiki-reports deliveries dead-lettered. The drain helper drives the existing
+# board-api {op:"drain"} path; board-api still owns every sink and all retry
+# state — this play never calls an upstream directly.
 #
-# Disruption: no board-api restart. `systemctl --user daemon-reload` and
-# `enable --now <timer>` are the only service mutations; an in-flight pass
-# is not killed. Rollback: restore the timestamped backups from backup_root
-# and run `systemctl --user disable --now chaba-pub-outbox-drain.timer`.
+# Unit ownership: chaba-pub-outbox-drain.{timer,service} are rendered from
+# ssot.jobs.yml into systemd/generated/idc03/ and installed/enabled by
+# jobs-units-converge.yml. This playbook MUST NOT write unit files —
+# conformance-drift-stale-unit-installers-20261221 found the old inline
+# units diverged from the rendered manifest (OnBootSec 2min vs 1min,
+# missing ExecStopPost job-emit) and re-running regressed the rendered
+# unit. Script files only; the scripts also reach the checkout via the
+# served-checkout git pull, this playbook is the pinned+verified path.
+#
+# Disruption: no board-api restart and NO systemd mutation — file copies
+# into the served checkout only. Rollback: restore the timestamped backups
+# from backup_root (or `git checkout -- scripts/board/pub-outbox-*.py` in
+# the served checkout).
 #
 # Usage (controller = tony-dell; ALWAYS --limit idc03):
 #   ansible-playbook playbooks/idc03-publish-outbox-drain.yml \
@@ -19,7 +29,7 @@
 #   ansible-playbook playbooks/idc03-publish-outbox-drain.yml --limit idc03 \
 #     -e idc03_pub_outbox_approved=true \
 #     -e card_id=<card>
-- name: Install board-api publication outbox drain timer on idc03
+- name: Install board-api publication outbox drain helper scripts on idc03
   hosts: idc03
   gather_facts: false
   become: false
@@ -87,8 +97,6 @@
       loop:
         - "{{ repo }}/scripts/board/pub-outbox-drain.py"
         - "{{ repo }}/scripts/board/pub-outbox-rearm.py"
-        - /home/tony/.config/systemd/user/chaba-pub-outbox-drain.timer
-        - /home/tony/.config/systemd/user/chaba-pub-outbox-drain.service
       loop_control:
         label: "{{ item | basename }}"
       when: not ansible_check_mode
@@ -145,71 +153,10 @@
       changed_when: false
       when: not ansible_check_mode
 
-    - name: Install the drain timer unit
-      ansible.builtin.copy:
-        dest: /home/tony/.config/systemd/user/chaba-pub-outbox-drain.timer
-        mode: "0644"
-        backup: true
-        content: |
-          [Unit]
-          Description=Board publication outbox drain (board-api owned sinks)
-
-          [Timer]
-          OnBootSec=2min
-          OnUnitActiveSec=5min
-          Persistent=true
-
-          [Install]
-          WantedBy=timers.target
-      when: not ansible_check_mode
-
-    - name: Install the oneshot drain service unit
-      ansible.builtin.copy:
-        dest: /home/tony/.config/systemd/user/chaba-pub-outbox-drain.service
-        mode: "0644"
-        backup: true
-        content: |
-          [Unit]
-          Description=Drain board-api publication outbox via /publish op=drain
-
-          [Service]
-          Type=oneshot
-          TimeoutStartSec=180
-          ExecStart=/usr/bin/python3 {{ repo }}/scripts/board/pub-outbox-drain.py
-          WorkingDirectory={{ repo }}
-      when: not ansible_check_mode
-
-    - name: Validate user units before enabling
-      ansible.builtin.command:
-        cmd: >-
-          /usr/bin/systemd-analyze --user verify
-          /home/tony/.config/systemd/user/chaba-pub-outbox-drain.timer
-          /home/tony/.config/systemd/user/chaba-pub-outbox-drain.service
-      changed_when: false
-      when: not ansible_check_mode
-
-    - name: Reload the user systemd manager
-      ansible.builtin.command: /usr/bin/systemctl --user daemon-reload
-      changed_when: false
-      when: not ansible_check_mode
-
-    - name: Enable and start the drain timer
-      ansible.builtin.command:
-        cmd: /usr/bin/systemctl --user enable --now chaba-pub-outbox-drain.timer
-      changed_when: false
-      when: not ansible_check_mode
-
-    - name: Verify the timer is active
-      ansible.builtin.command:
-        cmd: /usr/bin/systemctl --user is-active chaba-pub-outbox-drain.timer
-      register: timer_active
-      changed_when: false
-      failed_when: timer_active.stdout | trim != 'active'
-      when: not ansible_check_mode
-
     - name: Report convergence
       ansible.builtin.debug:
         msg: >-
           {{ 'CHECK MODE - no changes' if ansible_check_mode else
-             'chaba-pub-outbox-drain.timer active; backups in '
-             + backup_root + '/' + backup_tag }}
+             'pub-outbox helper scripts installed and hash-verified; unit '
+             'files owned by ssot.jobs.yml render path (jobs-units-converge); '
+             'backups in ' + backup_root + '/' + backup_tag }}
