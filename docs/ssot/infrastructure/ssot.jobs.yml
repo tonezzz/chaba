@@ -11900,6 +11900,38 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     that checkout first). Sunday 19:10 ICT is after the Friday close and
     clear of the weekday scan jobs; persistent=true catches missed weeks.
     Research data collection only — no alerts or trading action.'
+- id: set-cheap-basket-refresh
+  name: SET cheap-basket monthly refresh — bars + basket + overlays
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-01 20:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 60m
+  condition_path:
+  - '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/refresh_set_bars.py'
+  - '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/build_cheap_basket.py'
+  - '%h/CascadeProjects/chaba/scripts/set-cheap-basket-commit.sh'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/refresh_set_bars.py
+  - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/build_cheap_basket.py --report
+  - '%h/.venvs/settfex/bin/python %h/CascadeProjects/chaba/experiments/trading-strategy-eval/distress_screen.py'
+  - '%h/.venvs/settfex/bin/python %h/CascadeProjects/chaba/experiments/trading-strategy-eval/profit_screen.py'
+  - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/build_cheap_basket.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/set-cheap-basket-commit.sh
+  note: 'KNB-3124 round-5/6 follow-up — monthly refresh of the cheap
+    lottery basket (experiments/trading-strategy-eval/set_cheap_basket.csv,
+    ~90 sub-1THB names). Chain: (1) refresh_set_bars.py incrementally
+    merges 6mo of Yahoo daily bars into ~/tmp-stock-analysis/set_bars10y
+    (existing symbols only); (2) build_cheap_basket.py --report rebuilds
+    eligibility + explosion-density score + dated report; (3)+(4)
+    distress_screen.py + profit_screen.py pull latest SET balance sheet
+    (lev/cur_ratio/neg_equity) and income statement (net profit) via
+    settfex for the fresh basket names (~90 calls each, ~/.venvs/settfex
+    = editable ~/src/settfex with the Form59 patch); (5) second build
+    merges both overlays into the CSV; (6) commit script pushes the
+    CSVs + report. 1st of month 20:30 ICT — after market close, clear
+    of weekday scan jobs. Research catalog only — not a recommendation.'
 - id: trading-exploration-catalog
   name: Trading exploration catalog — weekly unified Idea->Theory rollup + CMS publish (Sun 08:15)
   host: idc03

@@ -24,6 +24,7 @@ Outputs:
   docs/reports/set-cheap-basket-<date>.md   (with --report)
 """
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -43,6 +44,8 @@ MANIP = (REPO / "experiments" / "trading-strategy-eval"
 CHEAP_PX = 1.0
 MIN_TURNOVER = 100_000      # THB/day median (20d)
 NOT_TOP_RUNUP = 1.5         # exclude if close > 2.5x 120d low
+CLIMAX_COOLDOWN_D = 120     # exclude if climax within this many days
+                            # (backtest: +17.5% vs +12.5% CAGR, 2017-26)
 WINDOW = 250
 SAMPLE_EVERY = 21
 CLIMAX_LOOKBACK = 10
@@ -96,6 +99,30 @@ def symbol_stats(sym, df, climax_dates):
     return out
 
 
+CLIMAX_STATE = (REPO / "experiments" / "gold-thb-usd-causality"
+                / "data" / "set_dist_climax" / "state.json")
+
+
+def climax_dates_all():
+    """Climax dates per symbol: signal_events.csv (through ~Dec-24)
+    UNION the live scanner state (recent events, gitignored — present
+    on the exec checkout where the monthly job runs)."""
+    ev = pd.read_csv(EV, usecols=["sym", "sig", "date"],
+                     parse_dates=["date"])
+    cd = {s: sorted(g.date.values)
+          for s, g in ev[ev.sig == "dist_climax"].groupby("sym")}
+    try:
+        st = json.loads(CLIMAX_STATE.read_text())
+        for e in st.get("events", []):
+            sym, d = e.get("symbol"), e.get("date")
+            if sym and d:
+                cd.setdefault(sym, []).append(pd.Timestamp(d).to_datetime64())
+        cd = {s: sorted(set(v)) for s, v in cd.items()}
+    except Exception:
+        pass
+    return cd
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(
@@ -106,10 +133,7 @@ def main():
                     default=str(REPO / "docs" / "reports"))
     args = ap.parse_args()
 
-    ev = pd.read_csv(EV, usecols=["sym", "sig", "date"],
-                     parse_dates=["date"])
-    climax_dates = {s: sorted(g.date.values)
-                    for s, g in ev[ev.sig == "dist_climax"].groupby("sym")}
+    climax_dates = climax_dates_all()
 
     rows = []
     files = sorted(BARS.glob("*.csv"))
@@ -147,10 +171,25 @@ def main():
                                | ((st.lev.fillna(0) > 0.85)
                                   & (st.cur_ratio.fillna(9) < 0.5)))
 
+    # profitability overlay (set_cheap_basket_profit.csv, profit_screen.py)
+    prof_path = (REPO / "experiments" / "trading-strategy-eval"
+                 / "set_cheap_basket_profit.csv")
+    if prof_path.exists():
+        pp = pd.read_csv(prof_path)
+        keep = [c for c in ["sym", "period", "net_profit"] if c in pp]
+        st = st.drop(columns=[c for c in keep if c != "sym"
+                              and c in st.columns], errors="ignore") \
+               .merge(pp[keep].rename(columns={"period":
+                                               "profit_period"}),
+                      on="sym", how="left")
+        st["profitable"] = st.net_profit.map(
+            lambda x: "" if pd.isna(x) else str(x > 0))
+
     st["in_manip_catalog"] = st.manip_score.notna()
     st["eligible"] = ((st.last_px < CHEAP_PX)
                       & (st.med_turnover_20d >= MIN_TURNOVER)
-                      & ~st.climax_10d.fillna(False)
+                      & (st.days_since_climax.fillna(9999)
+                         > CLIMAX_COOLDOWN_D)
                       & (st.runup120.fillna(9) <= NOT_TOP_RUNUP))
 
     # basket score: explosion density + liquidity, penalize distress flags
