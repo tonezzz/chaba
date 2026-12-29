@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-29 21:23
+updated: 2026-12-29 22:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,11 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-26 02:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
-    now green.'
-  req: jhs-tony_dell-opencode-models-verify-rec-e54
 - at: 2026-12-26 03:25
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: embed-pool-warm-bge-tony-dell (Embed-pool warm pin — keep
@@ -1081,6 +1076,12 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: set-universe-sweep — was failing (zero-successes:1 attempt(s),
     0 success(es) in journal window), now green.'
   req: jhs-tony_dell-set-universe-sweep-rec-e3
+- at: 2026-12-29 22:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: board-statics-sync (Pull rendered board statics from idc03)
+    — consecutive-failures:12 — journal: 1559 attempt(s), 1544 success(es), consec-fail=12 — last error: ''rsync
+    error: error in rsync protocol data stream (code 12) at io.c(303) [Receiver=3.5.2]'''
+  req: jhs-tony_dell-board-statics-sync-new-e14
 action:
   status: done
 spec_verified: '2026-12-29'
