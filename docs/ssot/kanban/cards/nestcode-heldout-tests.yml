@@ -1,7 +1,7 @@
 id: nestcode-heldout-tests
 title: 'nestcode: held-out tests derived from reference_diff'
-column: backlog
-updated: 2026-12-29 21:23
+column: review
+updated: 2026-12-29 21:24
 brief: Self-graded pytest flatters models (96% final, diff_f1 only 0.32). Derive verification tests from corpus
   reference_diff instead of trusting stage-1 self-tests; re-score stored stage2_raw rows.
 priority: medium
@@ -79,6 +79,16 @@ comms:
 - at: 2026-12-29 21:23
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 21:24
+  from: devin
+  text: 'shipped: evals/nestcode/heldout_tests.py on master. Synthesizes held-out pytest per task_key from prompt+reference_diff
+    (cached in heldout/, shared across arms), runs vs stage2_raw. First results: pct arm heldout 7/25 vs self-pytest
+    24/25; direct arm identical 7/25 (same pass set) vs self 22/25. Self-grading inflation ~3.4x confirmed; pct-vs-direct
+    pytest gap was self-test noise — arms equivalent on verifiable behavior. Caveat: strict lower bound, tests assume
+    reference API shape. Card -> review'
+- at: 2026-12-29 21:24
+  from: devin
+  text: moved backlog -> review
 action:
   type: dispatch
   status: queued
@@ -87,3 +97,4 @@ action:
   executor: claude
   executor_source: queue
 claim: {}
+review_kind: verify
