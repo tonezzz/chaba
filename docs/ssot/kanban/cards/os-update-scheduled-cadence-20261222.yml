@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: doing
-updated: 2026-12-30 02:15
+updated: 2026-12-30 02:31
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -260,6 +260,10 @@ comms:
   from: chaba
   text: 'needs input: Which os-update.yml cadence should be declared: manual-only, monthly auto-apply, or weekly
     report-only?'
+- at: 2026-12-30 02:31
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-021329-playbook-ansible-playbooks-os- no longer active on con01 but card
+    still says running — sweeping its branch'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
@@ -273,6 +277,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261230-021329-playbook-ansible-playbooks-os-
+  sweep:
+    stale_running: 2026-12-30 02:31
 claim:
   since: 2026-12-30 02:12
   session: 20261230-021329-playbook-ansible-playbooks-os-
@@ -304,4 +310,3 @@ requests:
     label: Hold — leave blocked
     action: hold
   suggested: answer
-awaiting_action: true
