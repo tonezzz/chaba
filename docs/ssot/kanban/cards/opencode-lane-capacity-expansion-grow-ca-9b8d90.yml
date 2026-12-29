@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
-column: doing
-updated: 2026-12-30 05:29
+column: backlog
+updated: 2026-12-30 05:37
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -47,7 +47,7 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: failed
   queued_at: 1798582001
   attempts: 2
   sweep:
@@ -831,6 +831,10 @@ comms:
   from: devin
   text: 'attempt 14 (mn01): verification pass starting — re-checking lane stages fleet-wide, pool env, queue envelopes,
     gemini keys, branch-code profile; idc02 S3->S4 fast-track was Tony-owned (answered 04:31+07)'
+- at: 2026-12-30 05:37
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
+    isn''t auto-merged; attempt limit reached, needs a human (column -> backlog)'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -966,6 +970,5 @@ requests:
   answer: tony-fasttrack — I run lane_gate fast-track S3->S4 on idc02 myself
 claim:
   since: 2026-12-30 05:28
-  session: 20261230-052850-phase-1-pool-expansion-no-code
 review_kind: verify
 awaiting_action: true
