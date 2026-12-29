@@ -1,7 +1,7 @@
 id: elapsed-timer-blind-spot-onunitactivesec-a847f9-spec-gap
 title: 'elapsed-timer-blind-spot-onunitactivesec-a847f9: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-29 13:55
+updated: 2026-12-29 13:59
 brief: 'Auto-carded by merge-sweep: dispatch 20261224-224720-verified-2026-12-24-ada-flood- covered only part of
   elapsed-timer-blind-spot-onunitactivesec-a847f9''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -65,11 +65,6 @@ action:
   runner: con01
   task_id: 20261229-135207-remainder-of-elapsed-timer-bli
 comms:
-- at: 2026-12-26 23:22
-  from: chaba
-  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
-    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
-    ansible: <playbook path> or `na: <reason>`'
 - at: 2026-12-26 23:22
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.85 > 0.7)'
@@ -841,6 +836,13 @@ comms:
   text: 'dispatch started on con01: uncovered item = every:-job redeploy-survival test. No dedicated scratch host
     in inventory; running scratch every: units through the real render-jobs.py --install path on con01 user systemd
     (ansible apply is dispatch-guard blocked; converge probe logic verified verbatim instead). Will clean up after.'
+- at: 2026-12-29 13:59
+  from: devin
+  text: 'DONE — redeploy-survival test executed live on con01 (no dedicated scratch host exists; used scratch every:
+    units zz-redeploy-scratch-a/b via real render-jobs.py --install path). Wedge REPRODUCED (bad-content->daemon-reload->restore->daemon-reload
+    => active(elapsed)/Trigger:n/a/enabled+active, systemd#44667 mechanism: OnUnitActiveSec loses .service activation
+    anchor). Routine redeploy preserves monotonic elapse byte-identical. Merged fix verified end-to-end: install
+    probe printed re-arm wedged t'
 ref: OPS-3247
 ansible: 'na: repo fix in render-jobs/timer-health code; rollout rides jobs-units-converge'
 claim:
