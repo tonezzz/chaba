@@ -1,7 +1,7 @@
 id: litellm-verify-probe-key-budget-ada-sec1286
 title: Litellm verify probe key ada-sec1286 budget exceeded (ocb-model-verify inconclusive)
-column: doing
-updated: 2026-12-29 17:42
+column: backlog
+updated: 2026-12-29 17:46
 brief: Probe key budget exceeded breaks litellm model verification signal.
 priority: medium
 tags:
@@ -140,23 +140,32 @@ comms:
     defer=4/5'' + embed_probe ok means degrad; "gemini-3.5-flash upstream 503 ''high demand'' is model-side capacity,
     not the per; "litellm os.environ refs to unset vars will fail deployments — verify env values; "open-jev model
     reload after unit restart is ~40-95s per serv'
+- at: 2026-12-29 17:46
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-174201-verify-opencode-models-py-dry-.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-29 17:46
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-29 18:16'
 spec_verified: '2026-12-29'
 ansible: 'na: litellm key/budget config + probe verification; use secrets/vault + verify playbook path as needed'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798539799
   task_class: repo_fix
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
-    slot'
-  last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
-    the slot'
+  result: 'exit=1 evin-task-20261229-174201-verify-opencode-models-py-dry-.service: Failed with result ''exit-code''.
+    | devin-task-20261229-174201-verify-opencode-models-py-dry-.service: Consumed 3.732s CPU time over 5.563s wall
+    clock time, 277.4M memory peak.'
+  last_failure: 'exit=1 evin-task-20261229-174201-verify-opencode-models-py-dry-.service: Failed with result ''exit-code''.
+    | devin-task-20261229-174201-verify-opencode-models-py-dry-.service: Consumed 3.732s CPU time over 5.563s wall
+    clock time, 277.4M memory peak.'
   runner: tony-omen
   task_id: 20261229-174201-verify-opencode-models-py-dry-
 claim:
   since: 2026-12-29 17:40
-  session: 20261229-174201-verify-opencode-models-py-dry-
