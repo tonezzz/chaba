@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-verify-docs
 title: Timer verify-docs on tony-omen failing
 column: doing
-updated: 2026-12-29 21:21
+updated: 2026-12-29 21:29
 priority: high
 auto_done_when:
 - job_green:verify-docs@tony_omen
@@ -167,6 +167,13 @@ comms:
     finished (failed): exit=1 17-goal-inves; [timer-alert-tony-omen-verify-docs] finished (failed): exit=1 evin-task-20261229;
     "Spec-gap ''verify via service logs'' items can be satisfied in-session when the d; [job-auto-health-con01]
     [job-health-sweep] NEW failure on con'
+- at: 2026-12-29 21:29
+  from: devin
+  text: 'Diagnosis complete (idc02 dispatch): verify-docs.service exits 1 because scripts/verify-docs.sh finds 2
+    zero-byte files under docs/ — docs/reports/lesson-audit/lesson-audit-2026-12-17.json + -12-18.json, committed
+    empty (blob e69de29) by kanban-bot sweep 87a91d59520 on 12-18 15:57. journalctl has no entries because tony-omen
+    rebooted 12-28 11:39 (user journal = current boot only); verify.log shows both 12-20 and 12-27 Sunday runs failing
+    at exactly this check. CMS timer-timeline-tony-omen leaf ('
 spec: 'Goal: Investigate the failing `verify-docs.service` timer on `tony-omen` by inspecting its systemd user journal
   via `journalctl --user -u verify-docs.service`. Target host: `tony-omen`. Target repo: `chaba` (fleet ops and
   host services domain). Constraints: Only investigate and diagnose the failure using the host journal and CMS `timer-timeline-tony-omen`.
