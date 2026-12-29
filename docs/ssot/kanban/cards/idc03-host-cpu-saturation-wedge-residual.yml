@@ -1,7 +1,7 @@
 id: idc03-host-cpu-saturation-wedge-residual
 title: idc03 host CPU saturation — residual mddb wedge driver after MEM-3515
 column: backlog
-updated: 2026-12-29 09:25
+updated: 2026-12-29 09:32
 brief: idc03 (4c/16G) runs at load 14-24 with mddb leader+cms, ollama LLM (qwen3:8b at ~94% CPU for 10h+), and 49
   user services. mddb-cms wedged again overnight 12-28/29 from host contention even with the embed-store-park fix
   live — write handlers hit 19m vs 2m timeout, search slots 4/4 rejecting. The embed amplifier is fixed; host capacity
@@ -135,5 +135,16 @@ comms:
     Companion changes in same PR: litellm ollama-nomic-embed leg1 -> embed-pool-shim :11436 (raced pool); llm-admission
     idc03-ollama gate :11450 -> enabled:false (zero consumers, would 503 anyway); shim base-unit self-upstream ->
     127.0.0.1:11434; all S'
+- at: 2026-12-29 09:32
+  from: devin
+  text: 'DEPLOYED + VERIFIED (2026-12-29 ~09:32). PR #488 merged (8d8e1ff), staged rollout executed:
+
+
+    1. idc02 litellm config synced (md5 match) + restarted — active, liveliness 200/4ms, zero errors
+
+    2. idc03 ollama.container OLLAMA_HOST=127.0.0.1:11434 + shim base unit synced, daemon-reload + restart
+
+    3. Verified live: tailnet :11434 -> connection refused; 127.0.0.1:11434 serves (qwen3:8b still local-only);
+    embed-pool-shim :11436 returned a real nomic-embed-text embedding; litellm embed leg now flows lite'
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/idc03-memory-guard.yml
