@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ssot-mddb-sync
 title: Timer ssot-mddb-sync on tony-omen failing
 column: backlog
-updated: 2026-12-29 16:19
+updated: 2026-12-29 16:58
 priority: high
 auto_done_when:
 - job_green:ssot-mddb-sync@tony_omen
@@ -38,9 +38,31 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
     is required by devin: bulk triage: stamp missing metadata'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-29 16:58
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 16:58
+  from: devin
+  text: queued for processing
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): restart-cadence-evidence-2026-12 (host:tony-omen);
+    ssot-audit-hosts-yml-declare-earlyoom-se-09d0af (host:tony-omen); timer-alert-tony-omen-ha-fabric-cms (host:tony-omen);
+    timer-alert-tony-omen-model-bench (host:tony-omen) — auto-extracted hints, verify before parallel dispatch'
 spec: Investigate the failure of `ssot-mddb-sync.service` on host `tony-omen`, which failed with exit-code on 12-27
   00:21 by inspecting the systemd journal via `journalctl --user -u ssot-mddb-sync.service`. Host is `tony-omen`
   and repo is `chaba`. The done-condition is a documented diagnosis of the exit-code failure in the journal and
   a verified fix or manually triggered successful run of the service.
 spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798538285
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+claim: {}
