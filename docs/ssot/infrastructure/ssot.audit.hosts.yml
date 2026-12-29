@@ -3422,6 +3422,8 @@ hosts:
       - {name: sidecar-collector.service, type: service, scope: user, note: "Sidecar Metrics Collector for Ansible Dispatch"}
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server on con01"}
       - {name: caddy-edge.service, type: service, scope: user, expected_state: active, note: "warm standby ACTIVATED — podman quadlet ~/.config/containers/systemd/caddy-edge.container running since 2026-12-02 ~13:00 +07 (verified active 2026-12-05); was declared inactive/stopped-2026-11-25 pending Tony gate (job 2026-11-26-con01-ada-lane-warm-standby.yml). Declared active per 2026-12-05 catch-up (card ssot-audit-hosts-yml-catch-up-expected-s)."}
+      - {name: fleet-restic-backup.timer, type: timer, scope: user, note: "playbook-managed: ansible/playbooks/fleet-restic.yml + roles/fleet-restic (staggered calendars in inventory/hosts.yml); con01 in inventory restic_backup group — declared 2026-12-29 parity-warn fix (timer verified enabled live)."}
+      - {name: fleet-restic-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job fleet-restic-backup"}
 
     expected_absent:
       # 2026-11-26: Cline fully retired (Tony approval). con01 app/proxy/
@@ -3466,6 +3468,26 @@ hosts:
         reason: "Weekly Devin bank distill on con01: 2026-11-29 run 0 weeks distilled / 4 failed; manual re-run 2026-11-30 19:09 also 0 / 5 failed. Journal shows repeated 'gemini 500' with 20-80s retries both times — upstream provider failure, not host drift. Keep whitelisted until a successful distill run is observed; owner should follow the Gemini API path."
         action: owner-decision-gemini-500-distill
     oom_kills_tolerance: 0
+  chaba-phone:
+    tailscale_ip: 100.92.65.6
+    description: HONOR NAA-LX2 (MagicOS 9) — Android/Termux node, NOT
+      systemd; canonical SSOT docs/ssot/apps/ssot.apps.android-node.yml
+      (OPS-2605/SYS-3170)
+    role: member-device
+    offline_ok: true   # unfrozen-only reachability — frozen UID is normal
+    tags:
+      - android
+      - termux
+      - phone
+      - member-device
+    expected_services: []
+    note: "Reachable via Termux sshd :8022 ONLY while unfrozen — Honor
+      CachedFreezerManager blackholes the com.termux UID when locked+asleep.
+      Liveness is owned by idc03 phone-watchdog + adb thaw path, not this
+      audit: chaba-phone is absent from audit-hosts.py HOSTS and inventory
+      sets ssh_enabled:false (ansible targets it only for unfrozen windows).
+      Block exists to satisfy ssot-inventory-parity inv-to-audit (added
+      2026-12-29)."
   kk-mac:
     tailscale_ip: 100.108.217.17
     description: KK's Mac Studio (Mac16,9 M4 Max 14-core, 36 GB unified, macOS
