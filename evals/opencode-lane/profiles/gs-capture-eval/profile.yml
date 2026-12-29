@@ -23,6 +23,12 @@ target_host:
 model:
   tier: cheap
   default: litellm/gemini-3.5-flash-lite
+  # free_lane's lane-table pick (litellm/agent-local) is not in
+  # allowed — per-lane override outranks the lane table in
+  # dispatch_repos._lane_envelope_plan + runner-agent's mirror
+  # (opencode-lane-profile-model-routing, same fix as doc-draft).
+  default_for_lane:
+    free_lane: litellm/gemini-3.5-flash-lite
   allowed:
   - litellm/gemini-3.5-flash-lite
   - litellm/gemini-3.5-flash

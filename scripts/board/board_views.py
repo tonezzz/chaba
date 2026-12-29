@@ -1072,13 +1072,23 @@ def preflight(card: dict[str, Any]) -> dict[str, Any]:
 
 # ------------------------------------------- staged dispatch envelopes
 
-# Mirrors runner-agent.S3_STAGED_PROFILES — the runner re-validates the
-# envelope at claim (prepare_profile_dispatch + lint_envelope +
-# check_envelope), so drift here fails closed, never misroutes. Profile
-# SPECS below are loaded from the canonical profile.yml files, not
-# mirrored.
-STAGED_PROFILES = ("ops-readonly", "ssot-research", "storage-dryrun")
+# Mirrors runner-agent.S3_STAGED_PROFILES minus paid-frontier-report
+# (the paid route needs action.paid_approved this door doesn't model —
+# an envelope it staged would refuse at claim) and ops-remote-read
+# (remote subject_host + mcp_debug bounds the door can't derive). The
+# runner re-validates the envelope at claim (prepare_profile_dispatch
+# + lint_envelope + check_envelope), so drift here fails closed, never
+# misroutes. Profile SPECS below are loaded from the canonical
+# profile.yml files, not mirrored.
+STAGED_PROFILES = ("ops-readonly", "ssot-research", "storage-dryrun",
+                   "doc-draft", "info-find", "mddb-sequence",
+                   "gs-capture-eval")
 STAGED_TARGET_HOST = "idc02"
+# lane_gate.STAGE_ORDER mirror — envelope stage is a FLOOR (OPS-2626):
+# the door pins STAGED_STAGE when the profile declares it, else falls
+# back to the profile's minimum declared stage so e.g. info-find
+# (stages:[S1]) still stages a claimable envelope.
+STAGED_STAGE_ORDER = ("S0", "S1", "S2", "S3", "S4", "S5")
 # Envelope stage — lane_gate.admit is an exact-match gate, so a pin
 # the lane has not promoted to makes the card wait (visibly, no
 # attempts burned) rather than run. S3 remains the target: it is the
@@ -1118,6 +1128,10 @@ def _profile_spec(profile: str) -> dict[str, Any] | None:
     art = prof.get("artifact") if isinstance(prof.get("artifact"), dict) else {}
     ver = prof.get("verifier") if isinstance(prof.get("verifier"), dict) else {}
     esc = prof.get("escalation") if isinstance(prof.get("escalation"), dict) else {}
+    th = prof.get("target_host") if isinstance(prof.get("target_host"), dict) else {}
+    mcp = prof.get("mcp") if isinstance(prof.get("mcp"), dict) else {}
+    stages = tuple(s for s in (prof.get("stages") or ())
+                   if s in STAGED_STAGE_ORDER)
     return {
         "id": profile,
         "task_classes": tuple(prof.get("task_classes") or ()),
@@ -1128,6 +1142,9 @@ def _profile_spec(profile: str) -> dict[str, Any] | None:
         "verifier": dict(ver),
         "max_retries": int(esc.get("max_retries") or 0),
         "default_model": str(model.get("default") or ""),
+        "stages": stages,
+        "mcp_allowed": tuple(mcp.get("allowed") or ()),
+        "target_host_allowed": tuple(th.get("allowed") or ()),
     }
 
 
@@ -1140,6 +1157,20 @@ def _artifact_dir_for(art: str, dirs: tuple) -> str | None:
         if art.startswith(d):
             return d
     return None
+
+
+def _staged_mcp_allowlist(spec: dict[str, Any], stage: str) -> list:
+    """prof.mcp.allowed narrowed to the tools the declared stage
+    permits — the same derivation dispatch_repos._lane_envelope_plan
+    writes at queue time (OPS-3530 ph.3). Empty when the stage permits
+    nothing or dispatch_repos can't be imported — a narrowing never
+    widens, so the safe floor is []."""
+    try:
+        import dispatch_repos as dr
+        permitted = set(dr._staged_stage_mcp_tools(stage))
+    except Exception:
+        permitted = set()
+    return [str(t) for t in spec["mcp_allowed"] if str(t) in permitted]
 
 
 def _staged_code_intent(card: dict[str, Any],
@@ -1249,6 +1280,19 @@ def build_staged_action(card: dict[str, Any],
                 problems.append(
                     f"target_host {th!r} is not admitted — staged S3 "
                     f"dispatch currently requires {STAGED_TARGET_HOST}")
+            if spec["target_host_allowed"] and th not in \
+                    spec["target_host_allowed"]:
+                problems.append(
+                    f"target_host {th!r} is outside profile "
+                    f"{profile}'s allowed hosts "
+                    f"{list(spec['target_host_allowed'])}")
+            stage = STAGED_STAGE if STAGED_STAGE in spec["stages"] \
+                else min(spec["stages"], key=STAGED_STAGE_ORDER.index,
+                         default="")
+            if not stage:
+                problems.append(
+                    f"profile {profile} declares no admitted stage")
+            mcp_allow = _staged_mcp_allowlist(spec, stage)
             art = str(merged.get("artifact")
                       or merged.get("output_artifact") or "").strip()
             if not art:
@@ -1279,14 +1323,14 @@ def build_staged_action(card: dict[str, Any],
                 "id": f"s3-{cid}-{profile}"[:80],
                 "card": cid,
                 "task_class": tc,
-                "stage": STAGED_STAGE,
+                "stage": stage,
                 "target_host": STAGED_TARGET_HOST,
                 "executor": "opencode",
                 "profile": profile,
                 "model": model,
                 "provider": provider,
                 "unattended": True,
-                "mcp_allowlist": [],
+                "mcp_allowlist": mcp_allow,
                 "allowed_paths": [art_dir],
                 "artifact": {"path": art,
                              "schema": spec["artifact_schema"]},

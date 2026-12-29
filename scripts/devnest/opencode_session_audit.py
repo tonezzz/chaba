@@ -70,7 +70,8 @@ DENY_SIGNATURE = "prevents you from using this"
 # safety flag, and an unattended run with no lane evidence is ungated.
 READONLY_AGENTS = {
     "ops-readonly", "ssot-research", "storage-dryrun", "ops-remote-read",
-    "mddb-sequence",
+    "mddb-sequence", "info-find", "gs-capture-eval", "doc-draft",
+    "paid-frontier-report",
 }
 # Profiles allowed bounded artifact writes — writes are expected, but
 # deletes/commits/pushes/protected-root writes still flag.
