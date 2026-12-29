@@ -1,15 +1,12 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: review
-updated: 2026-12-29 16:52
+updated: 2026-12-29 16:54
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
-- at: 2026-12-26 08:13
-  from: chaba
-  text: 'mn01 defers: staggered release window (~54s left)'
 - at: 2026-12-26 08:13
   from: chaba
   text: 'tony-omen defers: staggered release window (~167s left)'
@@ -765,6 +762,11 @@ comms:
   text: 'merge-sweep: verified — held in review (answered apply request the-ada-voice-fix-28ef5da-is-verified-bu-d6f176
     (answer: ''Add an ada-voice deploy key to idc03 — durable fix, merge-sw'') — approved apply has no observed
     execution (needs triage))'
+- at: 2026-12-29 16:54
+  from: chaba
+  text: 'merge-sweep: landed stranded verified-work branch — merged 3579cb55 (relay-20261229-embed-mocktransport)
+    -> origin/main on ada-voice; the card closed before the reconcile pass could map the ref, this completes the
+    merge'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
