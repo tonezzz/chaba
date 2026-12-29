@@ -15,7 +15,7 @@
   ],
   "drift_or_risk": [
     "MINOR: routing tables (DEVIN_LANE_MODELS, LITELLM_LANE_MODELS, LANE_PROFILES, PAID_RE) are hand-mirrored copies of runner-agent internals inside the playbook's embedded Python — they can silently drift when runner-agent routing changes; no shared import or drift check exists.",
-    "MINOR: cost_apply does not assert card_id/card_ref (var_contract gated_apply); cost_card_ref is optional and only used for the summary comment, so a gated re-route run is not traceability-bound to a card.",
+    "MINOR: cost_apply does not assert card_id/card_ref (var_contract gated_apply); cost_card_ref is optional and only used for the summary comment, so a gated re-route run is not traceability-bound to a card. PARTIALLY RESOLVED 2026-12-29 (card ansible-ledger-board-notify-blind-to-nam-6ab1c4): ansible-ledger.py now captures cost_card_ref into meta.card_id so ledger board_notify fires when it IS passed — the remaining gap is the playbook not requiring it.",
     "MINOR: board_api_base hardcoded to idc03 tailnet URL — correct today, but a second board-api endpoint would need a var; also /cards?limit=1000 assumes the board stays under one page (comment acknowledges the pagination-drift reason).",
     "MINOR: hosts: all:!macos:!disabled is broader than needed — all real work is delegate_to localhost run_once, so the play only needs to run once from the controller; harmless but wider than target_policy's spirit."
   ],

@@ -9,7 +9,11 @@ agent/ad-hoc ansible runs carry a dispatch-grade audit trail:
    extra_keys, rc, dur_s, git_rev}
 
 Sanitization contract: -e/--extra-vars VALUES are never recorded — only
-key names. card_id's value IS recorded (a card ref, not a secret). The
+key names. Traceability var VALUES are recorded (a card ref, not a
+secret): any extra-var key matching (^|_)card_(id|ref)$ — card_id,
+card_ref, *_card_id, *_card_ref (immich_upgrade_card_id, cost_card_ref,
+...) — populates meta.card_id, first match wins, per
+var_contract.gated_apply's "card_id or card_ref" alias. The
 `apply` flag is true when any extra var whose name ends in _apply or
 _approved is set truthy (secrets_apply, unit_lifecycle_apply,
 ocb_change_approved, ...).
@@ -55,6 +59,9 @@ BOARD_API = (os.environ.get("BOARD_API") or os.environ.get("RUNNER_API")
 
 TRUTHY = {"1", "true", "yes", "on"}
 APPLY_RE = re.compile(r"(_apply|_approved)$", re.IGNORECASE)
+# Traceability vars per var_contract.gated_apply: literal card_id/card_ref
+# plus playbook-namespaced aliases (*_card_id, *_card_ref). First match wins.
+CARD_TRACE_RE = re.compile(r"(^|_)card_(id|ref)$")
 
 
 def _git_rev() -> str:
@@ -101,8 +108,8 @@ def _parse_extra_vars(spec: str) -> tuple[dict, dict]:
 
 def _note_var(key: str, value, keys: dict, meta: dict) -> None:
     keys[key] = "<redacted>"
-    if key == "card_id" and value not in (True, None, ""):
-        meta["card_id"] = str(value)
+    if CARD_TRACE_RE.search(key) and value not in (True, None, ""):
+        meta.setdefault("card_id", str(value))
     if APPLY_RE.search(key):
         truthy = value is True or str(value).strip().lower() in TRUTHY
         if truthy:
