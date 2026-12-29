@@ -1,0 +1,94 @@
+title: 'set.or.th NVDR backfill run from a dispatch worktree (con01) — Incapsula bypass recipe'
+subtitle: Card set-investor-flow-direction-dig-072c65-spec-gap-spec-gap — gen-2 spec-gap remainder
+icon: flask
+
+card: set-investor-flow-direction-dig-072c65-spec-gap-spec-gap
+parent_card: set-investor-flow-direction-dig-072c65
+dispatch: 20261229-130305-remainder-of-set-investor-flow
+date: 2026-12-29
+ref: OPS-3588 (canonical backfill still owed on tony-dell)
+
+decision:
+  summary: >
+    The gen-2 spec-gap remainder's only uncovered item — per-stock
+    net buy-sell pressure vs fwd 1/5/10d returns on set_pit_stocks —
+    was data-blocked at 6 NVDR sessions. Instead of re-declaring
+    partial, this dispatch ran the EXISTING --backfill-nvdr path of
+    experiments/gold-thb-usd-causality/live/fetch_set_market_live.py
+    from the con01 dispatch worktree. set.or.th is Incapsula-walled
+    (every /api/* call 403s curl/urllib) and the script's documented
+    host requirement is "tony-dell gold-lab venv (playwright+chrome),
+    via xvfb-run" — but the wall is browser-fingerprint-based, not
+    IP-based, so playwright chromium works from con01 too. Result:
+    18 usable NVDR sessions 2026-11-30 -> 12-28 (8,661 symbol-days,
+    ~470-510 syms/day) merged with the tier's 6 sessions, then the
+    dig re-run with two new features (feat_z20 trailing-window z,
+    feat_mcap market-cap-normalized flow).
+  what_changed: >
+    experiments/trading-strategy-eval/set_investor_flow_dig.py:
+    per_stock_window('nvdr') gains feat_z20 (per-symbol z of
+    feat_int vs trailing 20 obs, min 10 — proxy for the specced
+    trailing-YEAR z which still needs ~12mo) and feat_mcap
+    (net_value / (paid_up_capital_shares x close) — flow as fraction
+    of market cap; kills feat_lvl's size proxy). verdict_summary
+    updated to the 18-session reality. Regenerated
+    docs/reports/trading-strategy-eval/set-investor-flow-2026-12-28.{md,json}
+    and refreshed the tier-mirror copy at
+    experiments/gold-thb-usd-causality/data/set-investor-flow-2026-12-28.json.
+    Worktree-local data/ (gitignored) holds the backfilled CSVs —
+    canonical durability remains OPS-3588's job on tony-dell.
+  new_finding: >
+    On 3x the window (16-18 daily ICs per cell): fwd1 IC still nil
+    (+0.00..+0.04 all features); fwd5 weakly positive (+0.02..+0.08);
+    fwd10 mixed/negative. feat_z20 +0.044/+0.078 rests on 6/2 daily
+    ICs — anecdote. feat_mcap ~0 confirms feat_lvl was a size proxy.
+    Jump conditioning on n=464 (was 145): the earlier "high-jump
+    contrarian" cell (IC -0.267) did NOT replicate — 6-session
+    artifact; flow still does not resolve jump direction
+    (sign-agree 0.40-0.55). Verdict unchanged: UNPROVEN,
+    data-insufficient; retest at >=~60 sessions (~2027-03) per
+    OPS-3588.
+
+technique:
+  name: set-or-th-api-from-a-dispatch-host-without-sudo
+  summary: >
+    fetch_set_market_live.py needs playwright + a chromium binary;
+    con01 has neither system chrome nor the GTK libs headless-shell
+    links. Working recipe (all inside the worktree/home, no sudo):
+      python3 -m venv tmp-venv && tmp-venv/bin/pip install \
+        pandas numpy scipy playwright
+      tmp-venv/bin/playwright install chromium        # ~340MB to
+                                                     # ~/.cache/ms-playwright
+      cd tmp-debs && for p in libxcomposite1 libxdamage1 libxfixes3 \
+        libxrandr2 libasound2t64 libatk1.0-0t64 \
+        libatk-bridge2.0-0t64 libatspi2.0-0t64 libgbm1 libxrender1 libxi6; \
+        do apt-get download $p; done
+      for d in *.deb; do dpkg -x "$d" root/; done
+      export LD_LIBRARY_PATH=$PWD/root/usr/lib/x86_64-linux-gnu
+      tmp-venv/bin/python live/fetch_set_market_live.py \
+        --chrome ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell \
+        --backfill-nvdr
+    The full chrome-linux64/chrome binary needs 3 more libs
+    (libcairo2 libcups2t64 libpango-1.0-0) — headless-shell needs
+    only the 11 above and works fine as --chrome executable_path.
+    Incapsula passed on first try from con01 (datacenter IP is fine —
+    the wall fingerprints the TLS/JS client, which real chromium
+    satisfies). API facts confirmed: nvdr-trade stock-trading +
+    outstanding-share accept ?date=DD/MM/YYYY back ~1 month then
+    http 400; 2026-11-30 was the boundary on 2026-12-29; a few
+    weekdays return 0 syms (holidays) — script skips them cleanly.
+    IMPORTANT: the script writes to experiments/gold-thb-usd-causality/
+    data/ relative to itself — in a dispatch worktree that is
+    gitignored worktree-local storage. Populate it first: cp the
+    tier's script-managed CSVs in (upsert merges by key — do NOT
+    symlink them, open(path,'w') would write through to the read-only
+    tier) and symlink everything else the consumer needs.
+  rejected_alternatives:
+    - playwright install --with-deps — needs sudo for apt; .deb+dpkg -x avoids it
+    - curl/urllib with browser UA — Incapsula 403s non-JS clients regardless
+    - running on tony-dell via ssh — outside dispatch worktree scope; also unnecessary, con01 works
+verification: >
+  fetch log: 'nvdr stock-trading 2026-11-30..12-28: ~470-510 syms'
+  then http 400 for <=2026-11-27; upsert totals set_nvdr_stock_daily
+  2936->8661 rows, set_nvdr_outstanding 5677->17026. Dig JSON
+  nvdr_per_stock.dates = 18 entries, cells include feat_z20/feat_mcap.

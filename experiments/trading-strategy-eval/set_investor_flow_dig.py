@@ -314,7 +314,26 @@ def per_stock_window(data: Path, px: pd.DataFrame, kind: str):
         df["feat_int"] = df.net_value / df.total_value.replace(0, np.nan)
         df["feat_lvl"] = df.net_value
         df["feat_chg"] = df.groupby("symbol")["feat_int"].diff()
-        feat_cols = ["feat_int", "feat_lvl", "feat_chg"]
+        # trailing-window z of intensity (20 obs, min 10) — NOT the
+        # specced trailing-YEAR z: only ~1mo of per-stock flow history
+        # exists even after the --backfill-nvdr run; documented proxy.
+        g_int = df.groupby("symbol")["feat_int"]
+        rmean = g_int.transform(
+            lambda s: s.shift(1).rolling(20, min_periods=10).mean())
+        rstd = g_int.transform(
+            lambda s: s.shift(1).rolling(20, min_periods=10).std(ddof=1))
+        df["feat_z20"] = ((df.feat_int - rmean) / rstd).replace(
+            [np.inf, -np.inf], np.nan)
+        # market-cap-normalized flow: NVDR net THB / (paid-up shares x
+        # close). paid_up_capital_shares comes from set_nvdr_outstanding;
+        # close is joined per signal date below -> feat_mcap post-hoc.
+        out = pd.read_csv(data / "set_nvdr_outstanding.csv",
+                          parse_dates=["date"])
+        out = out[["date", "symbol", "paid_up_capital_shares"]]
+        df = df.merge(out.drop_duplicates(["date", "symbol"]),
+                      on=["date", "symbol"], how="left")
+        feat_cols = ["feat_int", "feat_lvl", "feat_chg", "feat_z20"]
+        extra_num = ["net_value", "paid_up_capital_shares"]
     else:
         df = pd.read_csv(data / "set_short_sales_daily.csv", parse_dates=["trading_date"])
         df = df.rename(columns={"trading_date": "date"})
@@ -322,6 +341,7 @@ def per_stock_window(data: Path, px: pd.DataFrame, kind: str):
         df["feat_lvl"] = df.total_short_position
         df["feat_chg"] = df.groupby("symbol")["feat_int"].diff()
         feat_cols = ["feat_int", "feat_lvl", "feat_chg"]
+        extra_num = []
 
     dates = sorted(df.date.unique())
     cal_pos = {d: i for i, d in enumerate(px.index)}
@@ -349,17 +369,28 @@ def per_stock_window(data: Path, px: pd.DataFrame, kind: str):
                 y = fr.get(sym, np.nan)
                 if not np.isfinite(y):
                     continue
-                rec = {"date": pd.Timestamp(d), "symbol": sym, "h": k, "fwd": y}
+                rec = {"date": pd.Timestamp(d), "symbol": sym, "h": k, "fwd": y,
+                       "close": cur.get(sym, np.nan)}
                 for fc in feat_cols:
                     rec[fc] = r[fc]
+                for c in extra_num:
+                    rec[c] = r.get(c, np.nan)
                 recs.append(rec)
     R = pd.DataFrame(recs)
+
+    eval_feats = list(feat_cols)
+    if kind == "nvdr" and {"net_value", "paid_up_capital_shares",
+                           "close"}.issubset(R.columns):
+        R["feat_mcap"] = (R.net_value
+                          / (R.paid_up_capital_shares * R.close)
+                          ).replace([np.inf, -np.inf], np.nan)
+        eval_feats.append("feat_mcap")
 
     out = {"kind": kind, "n_symbol_days": int(len(df)),
            "dates": [str(pd.Timestamp(d).date()) for d in dates],
            "cells": {}, "per_day_ic": {}}
 
-    for fc in feat_cols:
+    for fc in eval_feats:
         for k in HORIZONS:
             sub = R[(R.h == k)].dropna(subset=[fc, "fwd"])
             # per-day ICs then mean
@@ -566,19 +597,25 @@ def main():
         "settrade_flow": settrade_flow(data, px),
         "verdict_summary": (
             "Specced per-stock daily investor-flow history does not exist "
-            "(NVDR/short-sales accrue forward-only from 2026-12-18; "
+            "beyond the ~1-month set.or.th API window (NVDR/short-sales "
+            "accrue forward-only from 2026-12-18; --backfill-nvdr reaches "
+            "~1mo — 18 sessions 2026-11-30..12-28 as of 2026-12-29; "
             "investor-type daily is market-level trailing-5d; wayback is "
             "27 scattered days 2022-23). Only powered series = monthly "
             "foreign trade 1995->2026-11: weak positive pooled IC at "
             "realistic publication lag (fz24 pub15 IC +0.10/+0.10/+0.09 "
             "at fwd1/5/10d) but per-year sign ~coin-flip and consistent "
             "with prior OPS-2625 finding that forward corr is return "
-            "autocorrelation, not flow information. 6-day NVDR "
-            "per-stock window: fwd1 IC ~0.00-0.05 nil, fwd5 negative; "
-            "flow does NOT resolve jump direction (sign-agree 0.28-0.40 "
-            "in high-jump subsets vs 0.5 null). Direction-signal "
-            "candidate: UNPROVEN — needs months of accrued per-stock "
-            "flow (backfills armed) before a real test."
+            "autocorrelation, not flow information. 18-session NVDR "
+            "per-stock window: fwd1 IC ~0.00-0.04 nil, fwd5 weak +0.02, "
+            "fwd10 mixed; feat_z20 (trailing-20obs proxy for the "
+            "specced trailing-year z) +0.04/+0.08 on 6/2 daily ICs = "
+            "anecdote; flow does NOT resolve jump direction "
+            "(sign-agree 0.40-0.55 in high-jump subsets vs 0.5 null; "
+            "earlier 6d high-jump contrarian cell did not replicate). "
+            "Direction-signal candidate: UNPROVEN — needs ~60+ "
+            "sessions of accrued per-stock flow (OPS-3588 backfill + "
+            "forward accrual) before a real test."
         ),
     }
 
