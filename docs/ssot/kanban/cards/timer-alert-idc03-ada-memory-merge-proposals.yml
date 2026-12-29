@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-memory-merge-proposals
 title: Timer ada-memory-merge-proposals on idc03 failing
 column: done
-updated: 2026-12-29 18:20
+updated: 2026-12-29 18:25
 priority: high
 auto_done_when:
 - job_green:ada-memory-merge-proposals@idc03
@@ -135,6 +135,28 @@ comms:
 - at: 2026-12-29 18:20
   from: tony
   text: closed by tony
+- at: 2026-12-29 18:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 18:25
+  from: chaba
+  text: pushed dispatch/20261229-175359-goal-investigate-the-timeout-f to origin
+- at: 2026-12-29 18:25
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 18:25
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 178.7s)
+- at: 2026-12-29 18:25
+  from: chaba
+  text: auto-merged 6f5b925b (dispatch/20261229-175359-goal-investigate-the-timeout-f) → origin/master
+- at: 2026-12-29 18:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-175359-goal-investigate-the-timeout-f,
+    branch dispatch/20261229-175359-goal-investigate-the-timeout-f'
 spec: 'Goal: Investigate the timeout failure of the `ada-memory-merge-proposals.service` user systemd timer on host
   `idc03`. Host: idc03. Repo: chaba. Constraints: Inspect the logs via `journalctl --user -u ada-memory-merge-proposals.service`
   on `idc03` and cross-reference CMS `timer-timeline-idc03` to diagnose the root cause of the timeout. Done-condition:
