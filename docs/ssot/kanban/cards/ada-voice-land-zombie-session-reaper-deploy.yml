@@ -1,7 +1,7 @@
 id: ada-voice-land-zombie-session-reaper-deploy
 title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
 column: review
-updated: 2026-12-29 23:46
+updated: 2026-12-29 23:51
 priority: medium
 spec_verified: '2026-12-25'
 ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
@@ -80,6 +80,22 @@ deploy:
   note: 'Carries the deploy: gate for the zombie-session-reaper landing (card ada-voice-zombie-session-reaper-kill-ws-f21998
     remainder). On approve deploy-preflight runs ~/.local/bin/deploy-ada.sh on idc03: ff-merge origin/main (reaper
     commit), mass-delete/tool-lint/pytest gates, /ws drain ADA_DRAIN_S=45, re'
+  status: preflight
+  preflight:
+    at: 2026-12-29 23:51
+    merge_sha: null
+    files: '?'
+    tests: see card comms (close-out gate)
+    comms_tail:
+    - pushed dispatch/25691229-233439-land-deploy-dispatch-carries-d to origin
+    - test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x -q,
+      257.8s)
+    - auto-merged f3088482 (dispatch/25691229-233439-land-deploy-dispatch-carries-d) → origin/main
+    - 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-233439-land-deploy-dispatch-carries-d,
+      bra'
+    - 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691229-233439-land-deploy-dispatch'
+    - 'merge-sweep: spec coverage gap on ada-voice-land-zombie-session-reaper-deploy — auto-card ada-voice-land-zombie-session-'
+  request_id: deploy-ada-voice-land-zombie-session-reaper-deploy
 ref: OPS-3372
 comms:
 - at: 2026-12-25 19:51
@@ -256,6 +272,40 @@ comms:
   from: chaba
   text: 'merge-sweep: spec coverage gap on ada-voice-land-zombie-session-reaper-deploy — auto-card ada-voice-land-zombie-session-reaper-deploy-spec-gap
     failed (TimeoutError: timed out); card the remainder by hand'
+- at: 2026-12-29 23:51
+  from: chaba
+  text: 'raised request deploy-ada-voice-land-zombie-session-reaper-deploy: Deploy ada-voice-land-zombie-session-reaper-deploy
+    to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/dep'
+- at: 2026-12-29 23:51
+  from: chaba
+  text: 'deploy gate: preflight done — approval request deploy-ada-voice-land-zombie-session-reaper-deploy raised
+    (default hold)'
 claim:
   since: 2026-12-29 23:33
 review_kind: verify
+requests:
+- id: deploy-ada-voice-land-zombie-session-reaper-deploy
+  ask: 'Deploy ada-voice-land-zombie-session-reaper-deploy to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/deploy-ada.sh
+
+    rollback: git revert the merge commit on ada-voice (see comms)
+
+    verify: GET http://127.0.0.1:8002/api/health must return ok
+
+
+    Preflight: merge=? files=? tests=see card comms (close-out gate)'
+  status: open
+  at: 2026-12-29 23:51
+  from: chaba
+  options:
+  - approve — run the deploy now
+  - hold — keep merged, do not deploy
+  - abort — do not deploy
+  suggested: hold — keep merged, do not deploy
