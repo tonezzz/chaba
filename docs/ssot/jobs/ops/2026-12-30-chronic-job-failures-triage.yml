@@ -1,0 +1,150 @@
+title: Chronic fleet job failures — per-job verdicts (attempt 2)
+date: 2026-12-30
+dispatch: 20261230-005652-goal-each-failed-job-gets-one-
+card: fleet-chronic-job-failures-triage
+source: ~/var/chaba/reports/job-runs.jsonl (7d recurrence) + job-runs
+  MDDB aggregation + board-api host-status + live journalctl/ssh probes
+
+problem: |
+  Card goal: every failed job gets exactly one verdict — fix root cause,
+  raise runtime cap, retire, or mark expected. Data: job-runs.jsonl
+  recurrence, host-status snapshots, last-run journals.
+
+fleet_root_cause: |
+  idc03 rebooted 2026-12-29 22:12; cloud-init regenerated ALL ssh host
+  keys. Fleet known_hosts pins were stale -> every ssh/rsync to idc03
+  failed with host-key verification errors. This single root cause
+  explained the whole idc03-side "high-rate" cluster (board-statics-sync,
+  web-srv-sync, audit-edge-upstreams ship step, and downstream
+  downstream consumers of those outputs).
+  Fix applied LIVE (not in this commit): new ed25519 fingerprint
+  SHA256:uy4OJnZtZFxoEEXGaxsbBEMvcM6C+GZcH0Hni5rCXG4 verified against
+  idc03's own /etc/ssh host pubkey over tailscale; known_hosts
+  refreshed on tony-dell, idc02, con01, tony-macbook.
+  Backups: ~/.ssh/known_hosts.bak-20261230-idc03rekey on each host.
+  Verdict for all idc03-key-affected jobs: FIX ROOT CAUSE (done) —
+  expect recovery on next scheduled runs; verify job-runs.jsonl
+  rc=0 within 24h.
+
+verdicts:
+
+  # --- already recovered / expected, no action ---
+  - job: log-shipper, log-shipper-severe, kanban-sync,
+        cam-wall-pull-vps, opencode-models-verify, devin-dispatch-watch
+    verdict: mark-expected
+    note: already recovered per job-auto-health cards + live state;
+      residual failures predated recovery window.
+
+  - job: wp-cam-snapshot (high failure-rate reading)
+    verdict: mark-expected
+    note: service exits 0; "failures" are per-camera empty frames in
+      its own status line, not unit failures. Rate is camera coverage,
+      not a job defect.
+
+  - job: aihub-credit-usage-sweep
+    verdict: mark-expected
+    note: expected_alert_exit already declared; journal shows
+      status:warn -> exit 1 by design (warn/crit contract).
+
+  # --- fixed in this dispatch (code committed on dispatch branch) ---
+  - job: or-credits-poll (idc03, 100% rc=2)
+    verdict: fix-root-cause
+    note: scripts/litellm/or-credits-poll.py existed ONLY as an
+      untracked file in idc03's served checkout; rendered unit execs
+      the exec checkout -> ENOENT every hour since 12-28 (13/13).
+      Committed the script verbatim (docstring env path corrected).
+      Follow-up card filed for spend-hook.py vs poll dedup decision.
+
+  - job: db-freshness-watchdog
+    verdict: fix-root-cause
+    note: post_inbox() KeyError 'ts_col' — the unreadable/no-rows
+      failure dicts lacked the key, crashing the alert path exactly
+      when it fired. All failure dicts now carry ts_col; alert lane
+      prints expected_alert_exit markers; expected_alert_exit:true
+      added in ssot.jobs.yml.
+
+  - job: mddb-cms-vector-reindex (con01, 14/14)
+    verdict: fix-root-cause
+    note: TypeError joining policy_skipped dicts in the summary line;
+      join collection names like the earlier detail print does.
+
+  # --- caps raised (timeout cluster) ---
+  - job: tony-dell-monitor
+    verdict: raise-runtime-cap
+    note: timeout 1m -> 3m. Observed kill duration exceeds 1m.
+
+  - job: chaba-standard-drift
+    verdict: raise-runtime-cap
+    note: timeout 5m -> 10m.
+
+  - job: set50-factsheet-collect
+    verdict: raise-runtime-cap
+    note: timeout 60m -> 2h (was in timeout cluster).
+
+  - job: model-bench (tony-omen)
+    verdict: raise-runtime-cap
+    note: timeout 30m -> 45m.
+
+  - job: ada-pi-orch-bench (tony-omen)
+    verdict: raise-runtime-cap
+    note: timeout 2h -> 3h.
+
+  - job: global-index-bars (tony-dell)
+    verdict: raise-runtime-cap
+    note: timeout 15m -> 45m.
+
+  - job: fleet-jobs-report (idc03)
+    verdict: raise-runtime-cap
+    note: "no explicit timeout -> shared RuntimeMaxSec default ~5m was
+      killing it; set timeout: 10m."
+
+  - job: mcp-fleet-report (idc03)
+    verdict: raise-runtime-cap
+    note: "same default-5m starvation; set timeout: 15m."
+
+  # --- config fix ---
+  - job: session-audit (tony-omen)
+    verdict: fix-root-cause
+    note: script default BOARD_API http://127.0.0.1:8787 is refused on
+      tony_omen (no local board-api); added
+      BOARD_API=https://idc03.taila0626a.ts.net:10000 to env in
+      ssot.jobs.yml.
+
+  # --- follow-up cards filed (out of this card's scope) ---
+  - job: mddb-follower (con01)
+    verdict: fix-root-cause (carded)
+    note: "dies on `listen tcp 100.72.146.39:11123: bind: cannot assign
+      requested address`, restart counter 11 — tailscale IP not bound
+      on the interface at unit start, or stale address after reconfig.
+      Needs its own card: unit ordering/ExecStartPre wait-for-tailscale
+      or bind to a stable address."
+
+  - job: embed-lane-news (idc03)
+    verdict: fix-root-cause (carded)
+    note: fails after 3 tries with HTTP 504 from the upstream embed
+      lane — service-side, not a job defect; card to investigate the
+      embed-lane backend behind idc03:1144x.
+
+  - job: chaba-pytest-suite (tony-omen)
+    verdict: fix-root-cause (carded)
+    note: 44 failed / 4692 passed — needs test-level triage, too large
+      for this card; follow-up card filed.
+
+rendered_outputs: |
+  python3 scripts/render-jobs.py --host {con01,idc02,idc03,macbook,mn01,
+  tony_dell,tony_omen} + render-jobs-catalog.py run; generated units
+  staged (idc03: chaba-standard-drift, fleet-jobs-report,
+  mcp-fleet-report; tony_dell: global-index-bars, set50-factsheet-collect,
+  tony-dell-monitor; tony_omen: ada-pi-orch-bench, model-bench,
+  session-audit). NOTE: dispatch close-out does not install units —
+  the card done-when needs install evidence (timer active on target
+  hosts) per the job-cards rule; flag if kanban-act holds in review.
+
+verification: |
+  - yaml.safe_load(ssot.jobs.yml) OK; py_compile all edited scripts OK.
+  - known_hosts fingerprints verified against idc03 /etc/ssh host keys
+    over tailscale before refresh.
+  - Post-merge check: job-runs.jsonl should show rc=0 for
+    board-statics-sync/web-srv-sync/or-credits-poll/db-freshness-watchdog/
+    vector-reindex within their next scheduled windows; jobs-render-
+    drift.py should stay green after units install.
