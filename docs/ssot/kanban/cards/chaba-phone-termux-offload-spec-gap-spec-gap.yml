@@ -1,7 +1,7 @@
 id: chaba-phone-termux-offload-spec-gap-spec-gap
 title: 'chaba-phone-termux-offload-spec-gap: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-29 07:18
+updated: 2026-12-29 07:19
 brief: 'Auto-carded by merge-sweep: dispatch 20261225-044857-remainder-of-chaba-phone-termu covered only part of
   chaba-phone-termux-offload-spec-gap''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -100,11 +100,6 @@ action:
     stale_running: 2026-12-29 07:08
     session_gone: 2026-12-29 07:08
 comms:
-- at: 2026-12-25 17:08
-  from: chaba
-  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
-    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
-    set ansible: <playbook path> or `na: <reason>`'
 - at: 2026-12-25 17:09
   from: chaba
   text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
@@ -933,8 +928,27 @@ comms:
     dispatch/25691223-134914-board-webview absent from chaba-phone origin (ls-remote today) despite Tony 12-25 pushed-it
     answer; origin/main@47a4aad has no board module (no BoardScreen.kt, no board entry in Modules.kt). Phone runs
     main-line builds => no kanban surface if Termux dies. Re-implemented on current main: patch docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-board-webview-module.'
+- at: 2026-12-29 07:19
+  from: devin
+  text: 'raised request ops-3127-item4-kanban-ui-off-termux-the-11f6eb: OPS-3127 item4 (kanban UI off Termux): the
+    2026-12-23 Board WebView module never landed — its branch is absent from chab'
 ref: OPS-3283
 ansible: 'na: phone app/Termux code migration; no repeatable host configuration'
 claim:
   since: 2026-12-29 07:06
   session: 20261229-070712-remainder-of-chaba-phone-termu
+requests:
+- id: ops-3127-item4-kanban-ui-off-termux-the-11f6eb
+  ask: 'OPS-3127 item4 (kanban UI off Termux): the 2026-12-23 Board WebView module never landed — its branch is
+    absent from chaba-phone origin and main@47a4aad has no board module, so the phone has no native kanban surface.
+    A re-implementation patch is committed in the chaba repo at docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-board-webview-module.patch
+    (git-am verified onto 47a4aad; BoardScreen.kt WebView->board2 + Modules.kt/ChabaHome.kt/ModulesTest). How should
+    it land on chaba-phone?'
+  status: open
+  at: 2026-12-29 07:19
+  from: devin
+  options:
+  - Apply patch on tony-dell chaba-phone, build on omen, install via idc03 adb
+  - First check tony-dell for the original dispatch/25691223-134914-board-webview branch and merge that instead
+  - Leave unmerged for now — kanban stays Termux-dependent
+  suggested: Apply patch on tony-dell chaba-phone, build on omen, install via idc03 adb
