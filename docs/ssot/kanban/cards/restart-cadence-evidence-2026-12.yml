@@ -1,7 +1,7 @@
 id: restart-cadence-evidence-2026-12
 title: Restart cadence from evidence — mddb memory ceilings + job timeout caps (2026-12-22)
-column: doing
-updated: 2026-12-29 19:43
+column: review
+updated: 2026-12-29 19:47
 brief: 'Measured restart cadences instead of guessing. mddb-ops sits ABOVE MemoryHigh ~12h after its daily restart
   and wedged at ~16:10 on 2026-12-22 (guarded restart fixed it in <60s); leader and cms have both hit their MemoryHigh
   peaks since boot. Job kills are start-timeouts (TimeoutStartSec), not RuntimeMaxSec: many jobs run right at their
@@ -292,11 +292,34 @@ comms:
     x3 samples, gated + 2/day budget + health-gate — declared, installs on next jobs converge); D3 cap raises x8
     (devnest-capacity-broker 10m, devnest-report-feed 6m, network-scan-tony 5m, bank-inspect 30m, chaba-kanban-brief
     10m, ansible-converge-check 2h, set-universe-sweep'
+- at: 2026-12-29 19:47
+  from: idc02
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261229-192536-method-lesson-d7fc08c0b3d0-evi/transcript.json
+    | devin-task-20'
+- at: 2026-12-29 19:47
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 19:47
+  from: chaba
+  text: pushed dispatch/20261229-192536-method-lesson-d7fc08c0b3d0-evi to origin
+- at: 2026-12-29 19:47
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 209.6s)
+- at: 2026-12-29 19:47
+  from: chaba
+  text: auto-merged c3e71a47 (dispatch/20261229-192536-method-lesson-d7fc08c0b3d0-evi) → origin/master
+- at: 2026-12-29 19:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-192536-method-lesson-d7fc08c0b3d0-evi,
+    branch dispatch/20261229-192536-method-lesson-d7fc08c0b3d0-evi'
 spec_verified: '2026-12-22'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798538217
   lane: free_lane
   lane_source: kw
@@ -305,6 +328,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261229-192536-method-lesson-d7fc08c0b3d0-evi
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261229-192536-method-lesson-d7fc08c0b3d0-evi/transcript.json
+    | devin-task-20261229-192536-method-lesson-d7fc08c0b3d0-evi.service: Consumed 10min 53.207s CPU time, 535.1M
+    memory peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-29 19:24
-  session: 20261229-192536-method-lesson-d7fc08c0b3d0-evi
+review_kind: verify
