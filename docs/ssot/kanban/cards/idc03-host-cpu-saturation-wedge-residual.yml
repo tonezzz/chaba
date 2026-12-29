@@ -1,7 +1,7 @@
 id: idc03-host-cpu-saturation-wedge-residual
 title: idc03 host CPU saturation — residual mddb wedge driver after MEM-3515
 column: backlog
-updated: 2026-12-29 08:18
+updated: 2026-12-29 08:52
 brief: idc03 (4c/16G) runs at load 14-24 with mddb leader+cms, ollama LLM (qwen3:8b at ~94% CPU for 10h+), and 49
   user services. mddb-cms wedged again overnight 12-28/29 from host contention even with the embed-store-park fix
   live — write handlers hit 19m vs 2m timeout, search slots 4/4 rejecting. The embed amplifier is fixed; host capacity
@@ -109,5 +109,14 @@ comms:
 
     Still open on this card: (b) CPUWeight for mddb units via idc03-memory-guard.yml, (c) whether qwen3:8b should
     stay pulled '
+- at: 2026-12-29 08:52
+  from: devin
+  text: 'Wave 2 (~08:52): SECOND caller hit idc03 ollama after the dell bench died.
+
+
+    - idc02 (100.123.163.11) sent POST /v1/chat/completions every ~90s from ~08:26-08:49 — qwen3:8b runner respawned
+    ~08:38 (25.5s load), requests took 1m20s-1m30s, mixed 200/500, then STOPPED on its own. Bounded burst, ~25min.
+    NOT litellm (config only routes nomic-embed to idc03:11434 — verified all api_base entries). NOT any idc02 systemd
+    unit found; likely the same class of interactive/dispatch eval as the dell leg, or a '
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/idc03-memory-guard.yml
