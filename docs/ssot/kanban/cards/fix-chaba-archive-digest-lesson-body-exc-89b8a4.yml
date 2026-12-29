@@ -1,0 +1,142 @@
+id: fix-chaba-archive-digest-lesson-body-exc-89b8a4
+title: 'Fix chaba-archive-digest: lesson body exceeds 200k cap (chunk/restructure digest)'
+column: backlog
+updated: 2026-12-29 20:54
+priority: high
+tags:
+- timer-alert
+- follow-up
+- archive-digest
+- board-api
+spec: 'Goal: Fix `chaba-archive-digest.service` (idc03, weekly Sun 05:12) which fails exit-code every run because
+  the rendered lesson body exceeds board-api''s 200,000-char cap for kind=lesson.
+
+
+  Root cause (verified 2026-12-29, card timer-alert-idc03-chaba-archive-digest, trail docs/ssot/jobs/ops/2026-12-29-chaba-archive-digest-idc03-exit-code.yml,
+  CMS rca-chaba-archive-digest-exit-code-idc03): scripts/board/archive-digest.py renders ALL cards archived in the
+  last 7d into ONE HTML body -> lesson-add.py -> board-api /lesson -> publication.validate_event raises PubError
+  past DOC_BODY_MAX=200000 -> HTTP 400 -> rc=1. After commit aecdabfaeae unblocked archive-done (2026-12-25), the
+  backlog flush put 718 cards in archive on 12-25 alone; the 12-27 run rendered 1,106 cards / 234,765 chars. Fails
+  every run while 7d volume >~950 cards; next timer 2027-01-03 05:13.
+
+
+  Host: idc03 (served checkout ~/CascadeProjects/chaba-tony-dell runs the unit). Repo: chaba. Edit scripts/board/archive-digest.py
+  (+ tests under tests/ if a pattern exists).
+
+
+  Fix requirements:
+
+  - The digest must succeed for any realistic 7d archive volume (target: >=2,000 cards / ~450k chars rendered) WITHOUT
+  weakening the 200k publication bound and WITHOUT silent truncation (commit 946b1be deliberately made oversize
+  loud, not cut).
+
+  - Preserve the rolling-weekly-digest intent (Tony''s Education ledger) and the kanban-shipped-digest topic discoverability.
+
+  - Clean up stale artifacts: whatever chunking scheme is chosen must not accumulate orphaned lesson topics/CMS
+  pages week over week.
+
+
+  Options (pick one, mark in spec before coding — default ★):
+
+  - ★ A) Size-aware chunking: pack rendered card groups into <=~190k bodies; upsert lesson ''kanban-shipped-digest''
+  for chunk 1 and ''kanban-shipped-digest-p2/-p3/...'' for the rest; delete or archive stale higher-numbered topics
+  from prior runs (needs a list+delete path through board-api /lesson or WP — verify what exists before assuming).
+
+  - B) Per-week bucketed topics: ''kanban-shipped-digest-YYYY-Www'' (+ ''-pN'' only if a single week still exceeds
+  cap); each week is a new immutable lesson — no stale-part cleanup, doubles as weekly history. Slight semantic
+  change: rolling -> archival.
+
+  - C) Bounded lesson + full list elsewhere: lesson keeps per-prefix counts + last-N titles (<100k); full card list
+  goes to an ada-cms-pages report or MDDB doc (still 200k-capped via board-api — would need direct MDDB write or
+  its own chunking; more moving parts).
+
+  - D) Per-ref-prefix topics ''kanban-shipped-digest-<prefix>'' — bounded topic count but a dominant prefix (OPS
+  backlog flush) can still exceed 200k alone; would still need size fallback. Not recommended alone.
+
+
+  Done-condition: `systemctl --user start chaba-archive-digest.service` on idc03 exits 0 with current archive volume
+  (~1,000 cards / ~215k chars), lesson(s) verifiably updated, and a second consecutive run stays green. unit file
+  is rendered from ssot.jobs.yml — do not edit the unit; fix the script. Deploy path: normal merge -> idc03 served
+  checkout sync (chaba-repo-sync/kanban-commit); verify on idc03 after sync before declaring done.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798552467
+  touched_paths:
+  - docs/ssot/jobs/ops/2026-12-29-chaba-archive-digest-idc03-exit-code.yml
+  - host:idc03
+  - host:tony-dell
+  - scripts/board/archive-digest.py
+  target_host: idc03
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-29 20:54
+  from: chaba
+  text: spec host pin — target_host=idc03
+- at: 2026-12-29 20:54
+  from: chaba
+  text: classified as codemod (kw:cap conf 1.00)
+- at: 2026-12-29 20:54
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 20:54
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:idc03, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares archived,
+    commit, exist, prior)'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares 106, exist, history,
+    week)'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/queued shares bounded, cap,
+    clean, max)'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (review/idle
+    shares cause, higher, root, weekly)'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares cap, condition,
+    raise)'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tfex-options-chain-collect'' (review/done shares accumulate, history,
+    rolling)'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares before,
+    mark, past)'
+note: follow-up to timer-alert-idc03-chaba-archive-digest — RCA verified, fix is producer-side
+ref: OPS-3659
+awaiting_action: true
