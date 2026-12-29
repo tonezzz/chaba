@@ -1,0 +1,60 @@
+job: caddy-inode-watch-idc02-fix-20261229
+title: caddy-inode-watch.service 203/EXEC on idc02 — fixed ExecStart path + repointed watch target
+card: timer-alert-idc02-caddy-inode-watch
+date: 2026-12-29
+domain: ops
+ref: dispatch 20261229-173256
+
+summary: >-
+  caddy-inode-watch.service (user oneshot triggered every 5min by
+  caddy-inode-watch.timer on idc02) failed 203/EXEC on EVERY run since
+  first fire 2026-12-26 21:14 (~570 fires). Two stacked defects, both
+  fixed live on-host 2026-12-29 ~17:33 +07:
+
+  1. ExecStart=/usr/local/bin/caddy-inode-watch — file never existed
+     there; script lives at ~/.local/bin/caddy-inode-watch (installed
+     21:16, two minutes after the first failure — wrong path baked into
+     the unit). Repointed to ExecStart=%h/.local/bin/caddy-inode-watch.
+  2. Latent: the script watched
+     ~/CascadeProjects/chaba-tony-dell/stacks/web (stale path from an
+     abandoned directory-bind-mount plan) while web.service actually
+     bind-mounts ~/web-srv/caddy/Caddyfile single-file ro. The watchdog
+     would have been a permanent no-op even after the ExecStart fix.
+     Repointed CA_FILE/CA_DIR to /home/tony/web-srv/caddy/.
+
+changes_on_idc02: >-
+  - ~/.config/systemd/user/caddy-inode-watch.service: ExecStart
+    /usr/local/bin/... -> %h/.local/bin/... (backup: .bak-20261229),
+    systemctl --user daemon-reload.
+  - ~/.local/bin/caddy-inode-watch: CA_FILE/CA_DIR ->
+    /home/tony/web-srv/caddy[/Caddyfile] (backup: .bak-20261229).
+  - Reset ~/.local/share/caddy-inode-watch/last_inode so first run
+    re-baselines.
+
+verified_live_2026-12-29: >-
+  - systemctl --user start caddy-inode-watch.service ->
+    ExecMainStatus=0; journal: "Caddyfile inode changed: -> 3974263"
+    (expected: empty prev inode -> restart of web.service, the
+    designed first-seen behavior; web.service stayed active,
+    ActiveEnterTimestamp 17:33:54).
+  - Second manual run: "Caddyfile inode unchanged: 3974263", rc=0.
+  - Timer-fired run 17:38:54: Result=success, ExecMainStatus=0.
+    `systemctl --user status` now reports a clean oneshot.
+
+caveats: >-
+  - Unit + script are host-local manual installs — NOT in repo,
+    ssot.jobs.yml, or ansible (flagged by runner-tooling-catalog-gaps
+    as uncataloged/broken-from-birth). Edits live only on idc02;
+    reinstall would resurrect the bug. Cataloging is tracked by
+    runner-tooling-catalog-gaps / timer-catalog-audit focus-inbox.
+  - web.service still uses the single-file ro bind mount of
+    ~/web-srv/caddy/Caddyfile — the inode-stale hazard itself is NOT
+    fixed; this watchdog is the mitigation (auto-restart on inode
+    change). The directory-bind-mount fix cards remain relevant:
+    web-srv-caddy-stale-bind-mount, caddy-dell-web-git-replace-stale-inode.
+  - Script fallback `sudo systemctl restart web` targets a system unit
+    that doesn't exist; harmless (|| chain) but sloppy — noted, not
+    changed.
+  - CMS `timer-timeline-idc02`: no stored page found via board-api
+    /report search; treated as the timer-sentinel timeline view. Live
+    journalctl evidence supersedes it.
