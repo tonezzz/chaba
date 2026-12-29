@@ -1,0 +1,111 @@
+id: chaba-phone-adaptive-heartbeat-cadence-d-316910
+title: 'chaba-phone: adaptive heartbeat cadence — drop to 15min when ws-control is healthy'
+column: backlog
+updated: 2026-12-29 09:37
+priority: medium
+tags:
+- chaba-phone
+- battery
+- networking
+spec: 'Repo: chaba-phone. HeartbeatAgent currently beats every 5min regardless. When the per-persona ControlAgent
+  (/ws-control push channel) is connected and healthy, the socket itself proves liveness — beats can relax to ~15min,
+  cutting radio wakeups and improving doze survival (the chronic phone-killer).
+
+
+  Design:
+
+  - HeartbeatAgent gets a cadence input: fast=5min (default/standalone), slow=15min. ControlAgent reports connection
+  state (already tracked for InboxAgent backoff — reuse that signal or add a shared ConnectivityBus/stateflow).
+
+  - Transition rules: on control-connect -> schedule next beat at slow cadence; on control-disconnect -> immediate
+  beat + revert to fast. Never skip a beat entirely — slow cadence still beats.
+
+  - First beat after service start stays fast (prove liveness early).
+
+  - Respect existing battery_exempt/doze logic unchanged.
+
+  - Server side needs no change: /phone-heartbeat ingest accepts any cadence; watchdog staleness threshold (10min
+  suppression noted earlier) — VERIFY the server watchdog tolerates 15min gaps before enabling slow cadence, or
+  raise its threshold. Check board-api phone-heartbeat consumer + watchdog suppression window on idc03 first; if
+  threshold <15min, either keep slow=12min or bump watchdog accordingly (note it in the card comms).
+
+
+  Done when: with control socket up, beats land ~15min apart (check ~/.local/state/phone-app-heartbeat.json timestamps
+  on idc03); with socket down, 5min cadence resumes; unit tests for cadence transition if the project has agent
+  tests.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798511826
+  touched_paths:
+  - host:idc03
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-29 09:37
+  from: chaba
+  text: classified as free_lane (kw:unit tests conf 1.00)
+- at: 2026-12-29 09:37
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 09:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 09:37
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-guest-lane-phone-reachability (host:idc03); ada-voice-land-memory-search-single-embed
+    (host:idc03); ada-voice-speaker-gate-ambient-audio-bef-e5a-spec-gap-ed7dd8 (host:idc03); conformance-sweep-20261228
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares before, land, prove,
+    reuse)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, liveness, side, window)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares connection,
+    control, immediate)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares change, logic, threshold)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares cadence,
+    healthy, raise)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares either, suppression)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares channel, default,
+    json, local, shared)'
+ref: OPS-3612
+awaiting_action: true

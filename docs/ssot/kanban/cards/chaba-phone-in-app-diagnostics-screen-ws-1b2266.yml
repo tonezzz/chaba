@@ -1,0 +1,122 @@
+id: chaba-phone-in-app-diagnostics-screen-ws-1b2266
+title: 'chaba-phone: in-app diagnostics screen — WS close codes, reconnects, gate/VAD stats, heartbeat ack'
+column: backlog
+updated: 2026-12-29 09:37
+priority: medium
+tags:
+- chaba-phone
+- observability
+- android
+spec: 'Repo: chaba-phone (Android, Kotlin). Add a Diagnostics section/screen (ToolsScreen or new DiagnosticsScreen)
+  showing live+recent state so field issues don''t need journald archaeology.
+
+
+  Data sources already in the app:
+
+  - VoiceSession: ws close codes/reasons, reconnect count + backoff history, last ready/live_reconnecting events
+
+  - ControlAgent: socket state, last push received (type + at), reconnect count
+
+  - HeartbeatAgent: last beat ack (HTTP status / ws send result), last beat payload summary
+
+  - InboxAgent/PhoneCmdAgent/UpdateAgent: last poll/push/check timestamps, last error
+
+  - MicVad: vad_enabled, stream duty cycle (already logged ''vad stream NN%''), TTS-echo mutes count
+
+  - UpdateAgent/AppUpdate: manifest version seen, staged APK present + sha match, last download result
+
+  - SpeakerGate is server-side — show only what client knows (nothing needed)
+
+
+  Implementation notes:
+
+  - Keep a bounded ring buffer (~50 entries) of connection events {ts, source(voice|control|hb|inbox|update), event,
+  detail} in a singleton DiagnosticsLog; emit from each agent''s existing log points.
+
+  - Screen: lazy Column of event rows (time + source + text), plus a status header per agent (last-seen age, state
+  chip). Auto-refresh while visible (LaunchedEffect + 2s tick) or on-resume.
+
+  - Survive process death? In-memory ring is fine for v1; optionally persist last 20 events to SharedPreferences
+  for post-restart forensics.
+
+  - No new permissions, no network calls — pure UI over existing state.
+
+
+  Done when: open app -> Diagnostics shows per-agent state + event feed; a forced reconnect appears in the feed
+  within seconds; build green (assembleDebug + unit tests if touched). Repo: ~/CascadeProjects/chaba-phone on tony-dell;
+  builds happen on tony-omen (JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2, sdk.dir=/home/tony/Android/Sdk).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798511825
+  touched_paths:
+  - host:tony-dell
+  - host:tony-omen
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-29 09:37
+  from: chaba
+  text: classified as devin (kw:diagnos* conf 1.00)
+- at: 2026-12-29 09:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 09:37
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): fix-data-size-and-connection-errors-caus-6c9d3c (host:tony-dell);
+    gold-thb-usd-lab-fresh-data-csvs-live-on-f89-spec-gap-e1044b (host:tony-dell); ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
+    (host:tony-dell); kk-music-public-edge-spec-gap-spec-gap (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    death, feed, refresh, row)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares match, poll, tick)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    already, reconnect, row)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares need, post,
+    pure)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    restart, side)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-parallel-session-collisions'' (backlog/idle shares
+    code, push, version)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares client, restart, result)'
+ref: MED-3611
+awaiting_action: true
