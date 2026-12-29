@@ -1,7 +1,7 @@
 id: ada-guest-lane-phone-reachability
 title: ada-guest lane unreachable from chaba-phone — path mount never applied + no fallback URL
-column: doing
-updated: 2026-12-29 09:44
+column: review
+updated: 2026-12-29 09:47
 brief: 'Found during chaba-phone-persona verify-r3 (2026-12-24): ada-guest backend live on idc03:8011 but the /apps/ha/ada-guest
   tailnet path mount is missing (404) and Personas.kt GUEST wsUrls is tailnet-only — Guest persona cannot connect
   even with ADA_API_KEY_GUEST baked.'
@@ -526,9 +526,33 @@ comms:
     (2) Personas.kt origin/main@47a4aad GUEST wsUrls=[LAN,tailnet], edge correctly absent (api.surf-thailand.com
     404); (3) APK 0.9.114+47a4aad published+installed per phone heartbeat, guest key verified in dex, DEVICE_ID=chaba-phone
     matches key binding, claimants={} intended. WS ready proven'
+- at: 2026-12-29 09:47
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261229-093713-context-ada-guest-service-prov/transcript.json
+    | devin-task-20261229-0'
+- at: 2026-12-29 09:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 09:47
+  from: chaba
+  text: pushed dispatch/20261229-093713-context-ada-guest-service-prov to origin
+- at: 2026-12-29 09:47
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_executor_capability_floor.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_claim_cycle_races.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 86.4s)
+- at: 2026-12-29 09:47
+  from: chaba
+  text: auto-merged 086e1abc (dispatch/20261229-093713-context-ada-guest-service-prov) → origin/master
+- at: 2026-12-29 09:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-093713-context-ada-guest-service-prov,
+    branch dispatch/20261229-093713-context-ada-guest-service-prov'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798466644
   lane: devin
   lane_source: fallback
@@ -536,9 +560,11 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261229-093713-context-ada-guest-service-prov
+  result: 'exit=0 share/devin-dispatch/tasks/20261229-093713-context-ada-guest-service-prov/transcript.json | devin-task-20261229-093713-context-ada-guest-service-prov.service:
+    Consumed 56.787s CPU time over 7min 41.099s wall clock time, 1013.3M memory peak.'
+  verified: true
 claim:
   since: 2026-12-29 09:36
-  session: 20261229-093713-context-ada-guest-service-prov
 ansible: 'na: operator-only tailnet serve-config mount (dispatch-guard blocks agents) + chaba-phone app fallback
   URL; no playbook covers the mount'
 requests:
@@ -554,3 +580,4 @@ requests:
   - Will do — tapped Guest, issue seen
   - Skip — server-side proof is enough
   suggested: Will do — tapped Guest, works
+review_kind: verify
