@@ -1,0 +1,93 @@
+title: 'set-investor-flow gen-3 spec-gap: accrued investor-type flow cells measured (last feasible gap closed)'
+subtitle: Card set-investor-flow-direction-dig-072c65-spec--spec-gap-707a87 — gen-3 remainder, sole uncovered item
+icon: chart
+
+card: set-investor-flow-direction-dig-072c65-spec--spec-gap-707a87
+parent_card: set-investor-flow-direction-dig-072c65-spec-gap-spec-gap
+root_card: set-investor-flow-direction-dig-072c65
+ref: OPS-3580 / residual owner OPS-3588
+date: 2026-12-29
+dispatch: 20261229-142911-remainder-of-set-investor-flow
+host: idc02
+
+decision:
+  summary: >
+    Gen-3 remainder of the investor-flow direction dig. The single
+    uncovered spec item (per-stock foreign/institutional/local buy-sell
+    pressure vs fwd 1/5/10d on set_pit_stocks) was already proven
+    data-blocked by gen-2 (~1.5h earlier same day): the set.or.th API
+    hard-caps NVDR history at ~1 month and only forward accrual builds
+    past it. Instead of re-declaring identical state, this dispatch
+    closed the LAST unmeasured feasible cells: the set-flow-daily
+    job's forward-accrual investor-type series (all 4 classes, net
+    THB) lived canonical-only on tony-dell — pulled via ssh/scp and
+    analyzed. Every investor-flow file in the fleet now has a measured
+    cell; the residual is purely time-blocked under OPS-3588.
+  what_changed: >
+    experiments/trading-strategy-eval/set_investor_flow_dig.py: new
+    accrued_investor_type(flow_dir, data, px) section + --flow-dir arg
+    (default resolves --data then experiments/fdi-sector-impact/data;
+    self-reports "not found" when absent so satellite runs don't crash).
+    Daily cells: share/chg1/z_full per type vs basket fwd1/5/10 (n=10
+    obs, only fwd1 populated — panel ends 2026-12-25). Monthly cells:
+    share/chg1/mom3/z_prior(prior-month expanding, no look-ahead) per
+    type vs basket fwd at pub15 timing (n=13 obs 2025-12..2026-12,
+    ~12 usable). Plus a validation cell: monthly-API foreign net vs
+    set-foreign-trade.csv foreign net Spearman over 12 overlapping
+    months = +0.24 — the two "foreign" series measure different things
+    and are NOT interchangeable.
+    Regenerated
+    docs/reports/trading-strategy-eval/set-investor-flow-2026-12-28.json
+    + the tracked tier-mirror copy
+    experiments/gold-thb-usd-causality/data/set-investor-flow-2026-12-28.json
+    by surgical section-merge (full-script rerun impossible on idc02:
+    set_jump_risk_scores* not in satellite tier, NVDR tier copy still
+    6 sessions — same constraint as gen-1). Report .md gained §3b +
+    updated inventory/verdict tables.
+  new_finding: >
+    Monthly investor-type share (n=13, anecdote): individual/local net
+    buying share -> fwd1 IC -0.545, chg1 -> -0.573, mom3 -> fwd10 -0.35
+    — retail-flow contrarian direction, the SECOND independent series
+    showing it (wayback daily mirror was -0.18/-0.45/-0.66). Proprietary
+    +0.58 fwd1 then sign-flips by fwd10; foreign mixed; institution
+    negative. Daily n=10: only fwd1 cells (~8 obs), all anecdote.
+    Verdict unchanged: UNPROVEN — data-insufficient; consistent with
+    OPS-2625 autocorrelation NULL on the powered monthly series.
+  data_loss_found: >
+    set-investor-type-monthly-trs.csv (OPS-2752 harvest, 88 rows,
+    22 months, 4 types) is GONE — absent from tony-dell exec checkout,
+    served mirror, and a full ~/CascadeProjects find on 2026-12-29.
+    It almost certainly lived in a dispatch/worktree data dir that was
+    GC'd (data/ is gitignored; only force-added files survive). Report
+    §1 updated; re-harvest via the OPS-2752 path if the dual-
+    classification monthly series is wanted.
+  still_blocked: >
+    Unchanged: powered per-stock flow study needs >=~60 NVDR sessions
+    (~2027-03) + ~12 months for true trailing-year z. OPS-3588 owns
+    canonical --backfill-nvdr/--backfill-short, tier mirroring of
+    set_flow_*/monthly-trs, and the retest trigger. Gen-2 outcome
+    already flagged: spec-gap re-dispatches before then find identical
+    state; SPEC_GAP_SAME_RUN=3 budget will raise a hold/close request —
+    recommend answering hold (park remainder until OPS-3588) or close
+    (accept delegation).
+
+technique:
+  name: pull-canonical-only-series-into-a-dispatch-analysis
+  summary: >
+    "Canonical-only, NOT in tier" does not mean unreachable: from
+    idc02 the dispatch guard allowed ssh+scp to tony-dell
+    (BatchMode, tailnet). Pull the CSVs into the worktree's gitignored
+    experiment data dir (experiments/fdi-sector-impact/data/), point
+    the analysis at them, and keep the tier mirror question with
+    OPS-3588 — do NOT try to write $DATA_DIR (read-only --delete).
+    Contrast with the gen-1 jobs doc's rejected-alternative note:
+    that was a different dispatch context; ssh worked fine here.
+  rejected_alternatives:
+    - re-running --backfill-nvdr — API wall is ~1 month and 12-29 data wasn't published yet (market open); would reproduce the identical 18 sessions already in the committed JSON
+    - full script rerun on idc02 — set_jump_risk_scores* absent from satellite tier and tier NVDR is still 6 sessions; would regress committed sections (surgical section-merge instead, same as gen-1)
+verification: >
+  tmp-venv (pandas/numpy/scipy) imported the module, ran
+  accrued_investor_type on the pulled CSVs + tier panel (12,666 days
+  x 295 syms through 2026-12-25): daily n=10 / monthly n=13, foreign
+  cross-check spearman +0.238. Section merged into both committed
+  JSONs; py_compile clean; report §3b numbers match JSON cells.

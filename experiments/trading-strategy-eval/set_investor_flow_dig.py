@@ -526,6 +526,150 @@ def per_stock_window(data: Path, px: pd.DataFrame, kind: str):
     return out
 
 
+# ------------------------------------- accrued investor-type flow ------
+def accrued_investor_type(flow_dir: Path, data: Path, px: pd.DataFrame):
+    """set_flow_daily.csv + set_flow_monthly_api.csv — forward-accrual
+    investor-type net flow (all 4 classes, net THB) written by
+    experiments/fdi-sector-impact/research/fetch_set_investor_type.py
+    (set-flow-daily job, armed ~2026-12-19). Daily rows are true daily
+    net (the chart endpoint's trailing-5d window upserts by date);
+    monthly rows are period=1Y monthly points. SET market only — MAI is
+    too thin and shares the same signal.
+
+    Coverage at 2026-12-29 pull: 10 daily obs (2026-12-14..12-28) and
+    13 monthly obs (2025-12..2026-12) — both POST the 2025-11-16
+    investor-type composition break, internally consistent. n this
+    small is anecdote grade; measured anyway because these were the
+    last unmeasured feasible cells (canonical-only until OPS-3588
+    mirrors them to the tier)."""
+    daily_path = flow_dir / "set_flow_daily.csv"
+    monthly_path = flow_dir / "set_flow_monthly_api.csv"
+    if not daily_path.exists() and not monthly_path.exists():
+        return {"note": "set_flow_*.csv not found — canonical-only on "
+                        "tony-dell until OPS-3588 tier-mirrors them"}
+    TYPES = ["institution", "proprietary", "foreign", "individual"]
+    fwd = {k: basket_fwd(px, k) for k in HORIZONS}
+    cal = px.index
+    out = {"source": "set_flow_daily.csv + set_flow_monthly_api.csv "
+                     "(fetch_set_investor_type.py, set-flow-daily job)",
+           "caveat": "n=10 daily / n=13 monthly obs — anecdote grade; "
+                     "series starts 2025-12, after the 2025-11-16 "
+                     "investor-type composition break"}
+
+    def share_feats(df):
+        """df: date x type net_thb -> per-type feature frames."""
+        gross = df[TYPES].abs().sum(axis=1).replace(0, np.nan)
+        share = df[TYPES].div(gross, axis=0)
+        return share
+
+    # ---- daily ----
+    if daily_path.exists():
+        d = pd.read_csv(daily_path, parse_dates=["date"])
+        d = d[d.market == "SET"]
+        piv = d.pivot_table(index="date", columns="investor_type",
+                            values="net_thb", aggfunc="sum").sort_index()
+        piv = piv.reindex(columns=TYPES)
+        sh = share_feats(piv)
+        cells = {}
+        for t in TYPES:
+            s = sh[t].dropna()
+            if len(s) < 8:
+                continue
+            feats = {
+                "share": s,
+                "chg1": s.diff(),
+                "z_full": (s - s.mean()) / s.std(ddof=1),
+            }
+            for fname, fv in feats.items():
+                for k in HORIZONS:
+                    xs, ys = [], []
+                    for dt, v in fv.items():
+                        if dt in fwd[k].index and np.isfinite(fwd[k].loc[dt]) \
+                                and np.isfinite(v):
+                            xs.append(v)
+                            ys.append(fwd[k].loc[dt])
+                    cells[f"{t}|{fname}|fwd{k}"] = eval_pairs(xs, ys)
+        out["daily"] = {
+            "n_days": int(len(piv)),
+            "first": str(piv.index.min().date()),
+            "last": str(piv.index.max().date()),
+            "note": "signal date = flow date (EOD-known); panel ends "
+                    "2026-12-25 so the 12-28 obs drops out of fwd cells",
+            "cells": cells,
+        }
+
+    # ---- monthly (pub15 timing, same convention as monthly_foreign_flow)
+    if monthly_path.exists():
+        m = pd.read_csv(monthly_path, parse_dates=["date"])
+        m = m[m.market == "SET"].copy()
+        m["month"] = m["date"].dt.to_period("M")
+        piv = m.pivot_table(index="month", columns="investor_type",
+                            values="net_thb", aggfunc="sum").sort_index()
+        piv = piv.reindex(columns=TYPES)
+        sh = share_feats(piv)
+        cells = {}
+        for t in TYPES:
+            s = sh[t].dropna()
+            if len(s) < 8:
+                continue
+            # z vs PRIOR months only (shift(1) expanding, no look-ahead)
+            sprior = s.shift(1)
+            mu = sprior.expanding(min_periods=5).mean()
+            sd = sprior.expanding(min_periods=5).std(ddof=1)
+            z_prior = ((s - mu) / sd).replace([np.inf, -np.inf], np.nan)
+            feats = {
+                "share": s,
+                "chg1": s.diff(),
+                "mom3": s.rolling(3, min_periods=1).sum(),
+                "z_prior": z_prior,
+            }
+            for fname, fv in feats.items():
+                for k in HORIZONS:
+                    xs, ys = [], []
+                    for per, v in fv.items():
+                        if not np.isfinite(v):
+                            continue
+                        p = per.to_timestamp()
+                        np_ = month_add(p, 1)
+                        pub = pd.Timestamp(np_.year, np_.month, 15)
+                        after = cal[cal >= pub]
+                        if not len(after):
+                            continue
+                        sd_ = after[0]
+                        if sd_ in fwd[k].index and np.isfinite(fwd[k].loc[sd_]):
+                            xs.append(v)
+                            ys.append(fwd[k].loc[sd_])
+                    cells[f"{t}|{fname}|pub15|fwd{k}"] = eval_pairs(xs, ys)
+        # cross-check vs set-foreign-trade.csv foreign net (different
+        # methodology — investor-type chart vs SET foreign buy/sell stat)
+        xval = None
+        try:
+            ft = pd.read_csv(data / "set-foreign-trade.csv",
+                             parse_dates=["date"])
+            ft["month"] = ft["date"].dt.to_period("M")
+            ft = ft.dropna(subset=["set_buy_mbath", "set_sell_mbath"])
+            ft["net"] = ft.set_buy_mbath - ft.set_sell_mbath
+            fnet = ft.groupby("month")["net"].sum()
+            fforeign = m[m.investor_type == "foreign"].groupby(
+                "month").net_thb.sum()
+            both = pd.concat([fforeign.rename("api"),
+                              fnet.rename("ft")], axis=1).dropna()
+            if len(both) >= 6:
+                xval = {"n_months": int(len(both)),
+                        "spearman": spearman(both.api, both.ft),
+                        "months": [str(x) for x in both.index]}
+        except Exception as e:  # noqa: BLE001
+            xval = {"error": str(e)}
+        out["monthly"] = {
+            "n_months": int(len(piv)),
+            "first": str(piv.index.min()),
+            "last": str(piv.index.max()),
+            "cells": cells,
+            "foreign_vs_set_foreign_trade_check": xval,
+        }
+    return out
+
+
 # ------------------------------------------------- settrade_flow jsonl ----
 def settrade_flow(data: Path, px: pd.DataFrame):
     fdir = data / "settrade_flow"
@@ -571,6 +715,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=os.environ.get(
         "DATA_DIR", "") + "/gold-thb-usd-causality/data")
+    ap.add_argument("--flow-dir", default=None,
+                    help="dir holding set_flow_daily.csv / "
+                         "set_flow_monthly_api.csv (default: --data, "
+                         "else experiments/fdi-sector-impact/data)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     data = Path(args.data)
@@ -578,6 +726,14 @@ def main():
         # fallback: canonical exec-checkout layout
         data = Path(__file__).resolve().parents[1] / "gold-thb-usd-causality" / "data"
     print(f"[dig] data={data}", file=sys.stderr)
+
+    flow_dir = Path(args.flow_dir) if args.flow_dir else data
+    if not (flow_dir / "set_flow_daily.csv").exists():
+        alt = (Path(__file__).resolve().parents[1]
+               / "fdi-sector-impact" / "data")
+        if (alt / "set_flow_daily.csv").exists():
+            flow_dir = alt
+    print(f"[dig] flow_dir={flow_dir}", file=sys.stderr)
 
     px, ret = load_panel(data)
     print(f"[dig] panel: {px.shape[0]} days x {px.shape[1]} syms "
@@ -594,6 +750,7 @@ def main():
         "wayback_daily_investor_type": wayback_daily(data, px),
         "nvdr_per_stock": per_stock_window(data, px, "nvdr"),
         "short_sales": per_stock_window(data, px, "shortsales"),
+        "accrued_investor_type_flow": accrued_investor_type(flow_dir, data, px),
         "settrade_flow": settrade_flow(data, px),
         "verdict_summary": (
             "Specced per-stock daily investor-flow history does not exist "

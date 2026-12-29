@@ -17,6 +17,7 @@ either market-level aggregates or forward-only accrual that started
 |---|---|
 | Monthly foreign flow → index fwd 1/5/10d (n=383, the only powered test) | Weak positive pooled IC at realistic publication lag, but per-year sign ~coin-flip; consistent with prior OPS-2625 NULL (forward corr = return autocorrelation) |
 | Wayback daily investor-type (n=27 days, ~5 clusters) | Large ICs (+0.5..+0.7) — anecdotal, cluster-confounded |
+| Accrued investor-type flow `set_flow_*` (n=10 daily / n=13 monthly, all 4 classes — pulled from canonical 2026-12-29, §3b) | Anecdote-grade; local/individual share consistently NEGATIVE vs fwd (monthly IC −0.55 fwd1), mirroring the wayback finding |
 | NVDR per-stock flow, **18 sessions** × ~490 syms (window extended via `--backfill-nvdr`, re-run 2026-12-29) | fwd1 IC ≈ 0.00–0.04 (nil); fwd5 weak +0.02; fwd10 mixed; **does not resolve jump direction** (sign-agree 0.40–0.55 ≈ coin-flip) |
 | Short-sales daily, same window | noise |
 | settrade biglot/shortsales jsonl | 2 sessions only — noise |
@@ -33,12 +34,12 @@ only validated directional signal family.
 |---|---|---|---|
 | `set-foreign-trade.csv` | monthly, market-level (SET buy/sell M฿; MAI recent) | 1995-01 → 2026-11, 383 obs | market-level only |
 | `set-investor-type-wayback-net.csv` + `-summary.csv` + `set-investor-type-wayback/*.json` | daily, market-level, 4 investor types | 27 SET days in 4 clusters (2022-05, 2022-12, 2023-02, 2023-03); chart5d rows lack turnover denominators | anecdote only |
-| `set-investor-type-monthly-trs.csv` (canonical checkout only, NOT in tier) | monthly, 4 types, dual classification | 22 months 2025-01 → 2026-11, 88 rows (OPS-2752 harvest) | too few obs |
+| `set-investor-type-monthly-trs.csv` | monthly, 4 types, dual classification | 22 months 2025-01 → 2026-11, 88 rows (OPS-2752 harvest) | **file no longer present on tony-dell canonical checkouts (verified 2026-12-29) — likely lived in a GC'd worktree; treat as lost unless re-harvested** |
 | `set_nvdr_stock_daily.csv` | **per-symbol** daily NVDR buy/sell vol+value | tier: 6 sessions 2026-12-18 → 12-25; **+worktree `--backfill-nvdr` run 2026-12-29: 18 sessions 2026-11-30 → 12-28** (API ~1-month wall hit at 11-27), ~470–510 syms/day, 8,661 symbol-days | window still short; canonical backfill pending OPS-3588 |
 | `set_nvdr_{overview,comparative,method,sector}_daily.csv`, `set_nvdr_outstanding.csv` | market/sector/symbol NVDR aggregates | same extended window after backfill (outstanding: 17,026 rows) | same |
 | `set_short_sales_daily.csv` | per-symbol short-sale vol/value/position | same 6 sessions, ~240 syms | window too short |
 | `settrade_flow/{biglot,shortsales}_*.jsonl` | per-symbol block-trade + short-sale | 2 sessions (12-24/25) | collector accruing daily 17:45 (`settrade-flow-collect`) |
-| `set_flow_daily.csv` / `set_flow_monthly_api.csv` (canonical `experiments/fdi-sector-impact/data/`, NOT in tier) | daily+monthly market-level investor-type | accruing since ~2026-12-19 via `set-flow-daily` job (trailing-5d API) | ~1 week accrued; not mirrored to tier |
+| `set_flow_daily.csv` / `set_flow_monthly_api.csv` (canonical `experiments/fdi-sector-impact/data/`, NOT in tier — **pulled to dispatch worktree + analyzed 2026-12-29, §3b**) | daily+monthly market-level investor-type, all 4 classes, net THB | daily: 10 obs 2026-12-14→12-28; monthly: 13 obs 2025-12→2026-12 (post-2025-11-16 composition break) | anecdote grade — measured anyway (last unmeasured feasible cells) |
 | `set_jump_risk_scores{,_up,_dn}.csv` | per-symbol daily jump-hazard scores | 2000-01 → 2026-12-25, ~29 classified names/day | covers NVDR window |
 | `set_pit_stocks/*.csv` | per-symbol daily OHLCV | 1975 → 2026-12-25, 295 names | the return panel |
 
@@ -110,6 +111,42 @@ same imbalance seen from the other side (locals sell what foreigners
 buy) — still n=27 anecdote, but now every named investor class
 (foreign/institutional/local/proprietary) has a measured cell in the
 JSON.
+
+### 3b. Accrued investor-type flow — `set_flow_*` (gen-3 addition, 2026-12-29)
+
+The `set-flow-daily` job's forward-accrual series
+(`fetch_set_investor_type.py` → `set_flow_daily.csv` /
+`set_flow_monthly_api.csv`, canonical `fdi-sector-impact/data/`, NOT in
+tier) was pulled from tony-dell and analyzed — the last unmeasured
+feasible cells. All 4 investor classes, net THB, post-2025-11-16
+composition break. Feature = share of gross type imbalance
+(`net_type / Σ|net_all|`), plus chg1 / mom3 / z variants; basket fwd
+1/5/10d; monthly at pub15 timing.
+
+- **Daily (n=10 obs 12-14→12-28):** panel ends 12-25 so only fwd1 cells
+  have ~8 obs — institution +0.29, proprietary +0.62, foreign +0.07,
+  individual −0.29 IC. Anecdote; fwd5/10 structurally empty until the
+  panel catches up.
+- **Monthly (n=13 obs 2025-12→2026-12, ~12 usable at pub15):** the
+  individual/local class is again the standout — `share→fwd1` IC
+  **−0.545**, `chg1→fwd1` **−0.573**, `mom3→fwd10` −0.35: retail net
+  buying share predicts *negative* near-term returns, same sign and
+  rough shape as the wayback daily mirror (−0.18/−0.45/−0.66). This is
+  now the **second independent series** showing local-flow contrarian
+  direction — still anecdote n, but coherent. Proprietary +0.58 fwd1 /
+  +0.46 fwd5(chg1) then sign-flips by fwd10; foreign mixed
+  (+0.27/−0.05/+0.33); institution negative (−0.24/−0.36/−0.05).
+  `z_prior` cells all null — expanding-z needs ≥5 prior months and the
+  last month has no pub15 signal date, leaving <8 obs.
+- **Cross-check:** monthly-API foreign net vs `set-foreign-trade.csv`
+  foreign net over 12 overlapping months: Spearman only **+0.24** —
+  the two "foreign" series measure different things (investor-type
+  chart classification vs SET foreign buy/sell stat) and should not be
+  treated as interchangeable.
+- Verdict contribution: nil-to-weak, consistent with everything else.
+  These series accrue daily — the monthly file's rolling 1Y window will
+  reach ~24 obs by mid-2027, still short of powered; they are
+  confirmatory context for OPS-3588's retest, not a standalone study.
 
 ## 4. Per-stock NVDR flow — window extended to ~1 month via `--backfill-nvdr`
 
@@ -209,9 +246,13 @@ sessions, no inference possible. Collectors (`set-market-expansion`
    accrual* builds history beyond ~1 month, so the daily
    `set-market-expansion` job remains the real clock.
 2. **Tier gap**: `set_flow_daily.csv` (investor-type daily, accruing
-   since ~12-19) and `set-investor-type-monthly-trs.csv` live only in
-   the canonical exec checkout — not mirrored to the shared tier.
-   Include in the same follow-up.
+   since ~12-14) and `set_flow_monthly_api.csv` live only in the
+   canonical exec checkout — not mirrored to the shared tier (pulled +
+   analyzed once on 2026-12-29, §3b; every dispatch re-pull is a
+   manual step until mirrored). `set-investor-type-monthly-trs.csv`
+   appears lost entirely — absent from both canonical checkouts at
+   2026-12-29 verification; re-harvest via OPS-2752 path if wanted.
+   Include the mirror in the same follow-up.
 3. **Retest trigger**: once NVDR stock daily ≥ ~3 months (~60
    sessions), rerun `set_investor_flow_dig.py` unchanged — the
    per-stock cells become powered and the jump-conditioned cuts get
@@ -236,4 +277,8 @@ mom_end shown for reference only). Satellite-host caveat (hit on
 idc02 2026-12-29): `set_jump_risk_scores*.csv` are not in the shared
 tier — the full script needs them for the NVDR/short-sales jump
 conditioning; `wayback_daily`, `monthly_foreign_flow` and
-`settrade_flow` run without them via module imports.
+`settrade_flow` run without them via module imports. The
+`accrued_investor_type_flow` section needs `set_flow_*.csv` — pass
+`--flow-dir` at a pulled copy (canonical:
+`tony-dell:~/CascadeProjects/chaba/experiments/fdi-sector-impact/data/`)
+or the section self-reports "not found".
