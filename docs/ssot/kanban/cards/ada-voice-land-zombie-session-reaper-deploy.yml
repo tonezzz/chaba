@@ -1,7 +1,7 @@
 id: ada-voice-land-zombie-session-reaper-deploy
 title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
-column: review
-updated: 2026-12-30 04:24
+column: backlog
+updated: 2026-12-30 04:28
 priority: medium
 spec_verified: '2026-12-25'
 ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
@@ -65,14 +65,11 @@ action:
   type: dispatch
   repo: ada-voice
   executor: devin
-  status: done
-  queued_at: 1798551497
-  runner: tony-dell
-  attempts: 1
-  task_id: 25691229-233439-land-deploy-dispatch-carries-d
+  status: queued
+  queued_at: 1798579717
+  attempts: 0
   result: 'exit=0 encontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691229-233439-land-deploy-dispatch-carries-d.service:
     Consumed 43.524s CPU time over 3min 34.988s wall clock time, 1.3G memory peak, 552.3M memory swap peak.'
-  verified: true
   sweep:
     close_held: 2026-12-29 23:45
     spec_cov_carded: ada-voice-land-zombie-session-reaper-deploy-spec-gap
@@ -298,6 +295,13 @@ comms:
 - at: 2026-12-30 04:24
   from: chaba
   text: 'deploy gate: approved — running ~/.local/bin/deploy-ada.sh on idc03'
+- at: 2026-12-30 04:28
+  from: chaba
+  text: 'answer-sweep: executed ''approve — run the deploy now'' -> queued for processing'
+- at: 2026-12-30 04:28
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 claim:
   since: 2026-12-29 23:33
 review_kind: verify
@@ -324,4 +328,4 @@ requests:
   - abort — do not deploy
   suggested: hold — keep merged, do not deploy
   answer: approve — run the deploy now
-awaiting_action: true
+  executed: 2026-12-30 queue
