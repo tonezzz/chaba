@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-archive-digest
 title: Timer chaba-archive-digest on idc03 failing
 column: doing
-updated: 2026-12-29 20:53
+updated: 2026-12-29 21:02
 priority: high
 auto_done_when:
 - job_green:chaba-archive-digest@idc03
@@ -178,6 +178,13 @@ comms:
     -> board-api /lesson -> publication.validate_event, which hard-rejects kind=lesson bodies >200,000 chars (DOC_BODY_MAX).
     The 12-27 05:12 run's window held 1,106 archived cards -> body 234,765 chars -> board-api 400 'body exceeds
     200000 chars for kind lesson' -> lesson-add rc=1 -> ser
+- at: 2026-12-29 21:02
+  from: devin
+  text: 'DONE — root cause identified + documented (dispatch 20261229-204254, idc02, branch dispatch/20261229-204254-goal-investigate-why-the-syste
+    @ 9b0e2845326). Cause: archive-digest.py packs ALL cards archived in 7d into ONE lesson body; board-api /lesson
+    rejects kind=lesson bodies >200,000 chars (publication.DOC_BODY_MAX). 12-27 window = 1,106 cards / 234,765 chars
+    -> 400 -> exit-code. Trigger: aecdabfaeae (12-25) unblocked archive-done -> 718-card backlog flush on 12-25
+    filled the window. Recurs we'
 spec: 'Goal: Investigate why the systemd user service `chaba-archive-digest.service` failed with an exit-code on
   host `idc03` during its last run on 12-27 05:12. Host: idc03. Repo: chaba. Constraints: Inspect the journal using
   `journalctl --user -u chaba-archive-digest.service` on idc03 and cross-reference CMS `timer-timeline-idc03`. Done-condition:
