@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-chaba-services-regen
 title: Timer chaba-services-regen on tony-dell failing
 column: doing
-updated: 2026-12-29 18:26
+updated: 2026-12-29 18:37
 priority: high
 auto_done_when:
 - job_green:chaba-services-regen@tony_dell
@@ -125,6 +125,12 @@ comms:
     the mddb-cms wedge incident (04:14-07:45 ICT, card mddb-cms-wedge-2026-12-29-backlog-full — resolved via compaction,
     closed done 15:32). 12-28 run hit timeouts too. MDDB /health now 200 healthy. Triggering a manual run of chaba-services-regen.service
     to verify green.'
+- at: 2026-12-29 18:37
+  from: devin
+  text: 'DONE — root cause: publish target mddb-cms on idc03 (:11027) was wedged during both failing runs (12-28
+    all-timeout, 12-29 503/refused mix) — same incident as cards mddb-cms-wedge-2026-12-29-backlog-full + mddb-cms-db-bloat-write-wedge-loop
+    (closed done after compaction). No script/unit defect. Verified: manual systemctl --user start at 18:27 ICT
+    → all 11 pages HTTP 200, service_result=success rc=0, unit Finished. Deliverables: dispatch-outcome-*.md + docs/ssot/jobs/ops/2026-12-29-chaba-services'
 spec: 'Goal: Investigate and fix the failing `chaba-services-regen.service` systemd timer alert on `tony-dell`.
   Host: tony-dell. Repo: chaba. Constraints: Inspect the systemd journal using `journalctl --user -u chaba-services-regen.service`
   on `tony-dell` and reference the CMS `timer-timeline-tony-dell` as noted in the card. Done-condition: The root
