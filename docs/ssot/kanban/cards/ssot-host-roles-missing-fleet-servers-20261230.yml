@@ -1,0 +1,83 @@
+id: ssot-host-roles-missing-fleet-servers-20261230
+title: ssot.host-roles.yml declares no role blocks for con01/idc02/idc03/mn01
+column: backlog
+updated: 2026-12-30 05:53
+brief: 'Conformance sweep follow-up: ssot.host-roles.yml only declares tony-omen, tony-dell, tony-macbook, kk-mac
+  — the four always-on infra hosts (con01, idc02, idc03, mn01) have no headless_browser/web_preview/offload role
+  data. ssot-inventory-parity.py only fails on STALE host-roles keys, so the gap is silent.'
+priority: medium
+tags:
+- ssot
+- conformance
+- inventory
+spec: 'Card conformance-drift-stale-unit-installers-20261221 note + verdict docs/reports/conformance/verdicts/ansible-playbooks-immich-converge-yml.json
+  flagged: ssot.host-roles.yml does not declare con01/idc02/idc03/mn01 at all.
+
+
+  Task: add hosts: blocks for con01, idc02, idc03, mn01 to docs/ssot/infrastructure/ssot.host-roles.yml with accurate
+  per-host data — description, tailnet name/IP (ssot.audit.hosts.yml has tailscale_ip for each), tags, and honest
+  headless_browser/web_preview/offload blocks (these are headless server/VPS nodes — headless_browser.enabled likely
+  false or n/a, offload.eligible likely false for the VPS pair; verify before writing rather than copying workstation
+  defaults). Then run python3 scripts/ansible/ssot-inventory-parity.py (must stay 0 fail) and yaml.safe_load the
+  file.
+
+
+  Done when: all four hosts have hosts: blocks, parity check clean, no invented capability claims (mark unknowns
+  explicitly).'
+ref: KNB-3702
+comms:
+- at: 2026-12-30 05:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'spec-refs: 8 refs — 8 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-opencode-approval-probe (host:idc02); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-drift-stale-unit-installers-20261221'' (doing/running
+    shares 20261221, installer)'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares converge, playbook,
+    safe, stay, task, verdict)'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares alway,
+    safe, yaml)'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/queued shares
+    default, task)'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares have, node)'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-mcp-board-tools'' (review/idle shares safe, server)'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares enabled, false)'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares enabled, false)'
+awaiting_action: true
