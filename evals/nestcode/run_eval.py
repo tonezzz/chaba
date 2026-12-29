@@ -11,6 +11,9 @@ Results append to a JSONL results file — one row per record per run.
 Usage:
   python3 run_eval.py --limit 5 \
       --stage1-model qwen3:0.6b --stage2-model qwen3:14b --lang python
+  python3 run_eval.py --backend litellm --limit 5 \
+      --stage1-model gemini-3.5-flash-lite-free \
+      --stage2-model or-free-nemotron-35 --lang python
 """
 from __future__ import annotations
 
@@ -78,6 +81,78 @@ including `#[cfg(test)] mod tests` with the tests as #[test] fns:
 ```"""
 
 
+def litellm_key() -> str:
+    """Fleet convention (opencode_profiles.litellm_key): env first, then
+    secrets files — BENCH/CHABA preferred, ADA last (SEC-0081)."""
+    for var in ("LITELLM_KEY", "LITELLM_KEY_BENCH", "LITELLM_KEY_CHABA",
+                "LITELLM_KEY_ADA"):
+        if os.environ.get(var):
+            return os.environ[var]
+    for name, vars_ in (
+            ("litellm-keys.env", ("LITELLM_KEY_BENCH", "LITELLM_KEY_CHABA",
+                                  "LITELLM_KEY", "LITELLM_KEY_ADA")),
+            ("litellm-chaba.env", ("LITELLM_KEY",))):
+        f = os.path.join(os.path.expanduser("~"), ".config", "secrets", name)
+        if os.path.isfile(f):
+            for line in open(f):
+                for var in vars_:
+                    if line.startswith(var + "="):
+                        return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
+
+
+def litellm_generate(base: str, model: str, prompt: str,
+                     max_tokens: int = 2048, timeout: int = 600,
+                     reasoning_effort: str | None = None) -> str:
+    key = litellm_key()
+    if not key:
+        raise RuntimeError("no litellm key (env LITELLM_KEY* or "
+                           "~/.config/secrets/litellm-*.env)")
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": max_tokens,
+        "temperature": 0.2,
+        "stream": False,
+    }
+    if reasoning_effort:
+        # reasoning models (e.g. or-free-nemotron-35) spend the whole
+        # max_tokens budget thinking and return content=null otherwise
+        payload["reasoning"] = {"effort": reasoning_effort}
+    body = json.dumps(payload).encode()
+    req = urllib.request.Request(
+        base.rstrip("/") + "/v1/chat/completions", data=body,
+        headers={"Authorization": f"Bearer {key}",
+                 "Content-Type": "application/json"},
+    )
+    last = None
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                msg = json.load(r)["choices"][0]["message"]
+                content = msg.get("content")
+                if content is None:
+                    raise RuntimeError(
+                        "empty content (reasoning model? try "
+                        "--reasoning-effort low)")
+                return content
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (429, 500, 502, 503, 504):
+                raise
+            wait = 20 * (attempt + 1)
+            print(f"[litellm] {e.code} busy — retry in {wait}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+        except (TimeoutError, urllib.error.URLError) as e:
+            last = e
+            wait = 20 * (attempt + 1)
+            print(f"[litellm] {type(e).__name__} — retry in {wait}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+    raise last
+
+
 def ollama_generate(base: str, model: str, prompt: str,
                     num_predict: int = 2048, timeout: int = 600) -> str:
     body = json.dumps(
@@ -116,14 +191,6 @@ def ollama_generate(base: str, model: str, prompt: str,
                   file=sys.stderr)
             time.sleep(wait)
     raise last
-
-
-def warmup(base: str, model: str) -> None:
-    """Pay the cold-load cost once; qwen3 loads take ~30s+ on CPU hosts."""
-    try:
-        ollama_generate(base, model, "ok", num_predict=4, timeout=900)
-    except Exception as e:  # noqa: BLE001
-        print(f"[warmup] {model}: {e}", file=sys.stderr)
 
 
 def extract_json(text: str) -> dict | None:
@@ -209,6 +276,16 @@ def main() -> None:
     ap.add_argument("--stage1-model", default="qwen3:0.6b")
     ap.add_argument("--stage2-model", default="qwen3:14b")
     ap.add_argument("--ollama", default="http://tony-omen:11434")
+    ap.add_argument("--backend", choices=["ollama", "litellm"],
+                    default="ollama")
+    ap.add_argument("--litellm",
+                    default=os.environ.get(
+                        "NESTCODE_LITELLM", "http://100.102.134.91:4000"),
+                    help="LiteLLM proxy base URL (backend=litellm)")
+    ap.add_argument("--reasoning-effort", default=None,
+                    choices=["low", "medium", "high"],
+                    help="litellm backend: cap reasoning-model thinking "
+                         "(else they may return content=null)")
     ap.add_argument("--max-files", type=int, default=15,
                     help="skip records touching more files (spec too broad)")
     ap.add_argument("--out", default=None)
@@ -221,8 +298,23 @@ def main() -> None:
 
     template = STAGE2_PY if args.lang == "python" else STAGE2_RS
     verifier = verify_python if args.lang == "python" else verify_rust
-    warmup(args.ollama, args.stage1_model)
-    warmup(args.ollama, args.stage2_model)
+    if args.backend == "litellm":
+        endpoint = args.litellm
+        gen = lambda model, prompt, num_predict: litellm_generate(
+            endpoint, model, prompt, max_tokens=num_predict,
+            reasoning_effort=args.reasoning_effort)  # noqa: E731
+        # reasoning models need headroom even for a warmup ping
+        warm = lambda model: gen(model, "ok", 64)  # noqa: E731
+    else:
+        gen = lambda model, prompt, num_predict: ollama_generate(
+            args.ollama, model, prompt, num_predict=num_predict)  # noqa: E731
+        warm = lambda model: ollama_generate(
+            args.ollama, model, "ok", num_predict=4, timeout=900)  # noqa: E731
+    for m in (args.stage1_model, args.stage2_model):
+        try:
+            warm(m)
+        except Exception as e:  # noqa: BLE001
+            print(f"[warmup] {m}: {e}", file=sys.stderr)
 
     seen = done_keys = 0
     seen_keys = set()
@@ -270,12 +362,12 @@ def main() -> None:
                 "lang": args.lang,
                 "stage1_model": args.stage1_model,
                 "stage2_model": args.stage2_model,
+                "backend": args.backend,
             }
             try:
-                s1 = ollama_generate(
-                    args.ollama, args.stage1_model,
-                    STAGE1_TEMPLATE.format(prompt=ctx),
-                    num_predict=1024)
+                s1 = gen(args.stage1_model,
+                         STAGE1_TEMPLATE.format(prompt=ctx),
+                         num_predict=1024)
                 row["stage1_latency_s"] = round(time.time() - t0, 1)
                 p1 = extract_json(s1)
                 row["stage1_parse_ok"] = p1 is not None
@@ -287,9 +379,8 @@ def main() -> None:
                         pc = "\n".join(str(x) for x in pc)
                     row["pseudocode"] = str(pc)[:4000]
                     row["n_tests"] = len(p1.get("tests") or [])
-                    s2 = ollama_generate(
-                        args.ollama, args.stage2_model,
-                        template.format(
+                    s2 = gen(args.stage2_model,
+                             template.format(
                             pseudocode=row["pseudocode"],
                             tests="\n".join(f"- {t}" for t in (p1.get("tests") or [])) or "(none)",
                             prompt=ctx),

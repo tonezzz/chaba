@@ -76,6 +76,29 @@ llama3.2:3b host is at load ~20 (mddb embed fallback). run_eval retries
 429/5xx/timeouts with backoff; sweeps are multi-hour background jobs,
 not interactive runs.
 
+## LiteLLM backend (OPS-3605)
+
+`--backend litellm` routes both stages through the fleet LiteLLM proxy
+(`$NESTCODE_LITELLM`, default `http://100.102.134.91:4000`) using
+OpenAI-compatible `/v1/chat/completions`. Auth resolves like the devnest
+lanes: `LITELLM_KEY*` env first, then `~/.config/secrets/litellm-keys.env`
+(BENCH/CHABA preferred) / `litellm-chaba.env`. Model args take proxy
+aliases (e.g. `gemini-3.5-flash-lite-free`, `or-free-nemotron-35`,
+`cf-gpt-oss-120b`), not ollama tags.
+
+```bash
+python3 evals/nestcode/run_eval.py --backend litellm \
+    --corpus evals/nestcode/corpus/subset-coding-20261228.jsonl \
+    --limit 25 --stage1-model gemini-3.5-flash-lite-free \
+    --stage2-model gemini-3.5-flash-lite --lang python
+```
+
+Verified live 2026-12-29: 3/3 records end-to-end in ~7-11s each (vs
+ollama timeouts), pytest executed. **Reasoning-model caveat**: aliases
+like `or-free-nemotron-35` spend `max_tokens` on thinking and return
+`content=null` — pass `--reasoning-effort low` and/or raise the stage-2
+budget; non-reasoning aliases (gemini-*-lite) need neither.
+
 ## Known biases (v1)
 
 - Survivorship: only merged dispatches appear → `column` is `done` for every
