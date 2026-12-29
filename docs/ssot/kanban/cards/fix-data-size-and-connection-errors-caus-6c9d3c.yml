@@ -1,18 +1,12 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
-column: review
-updated: 2026-12-29 14:28
+column: backlog
+updated: 2026-12-29 15:52
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
-- at: 2026-12-26 03:12
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-26 03:23
-  from: chaba
-  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-26 03:27
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
@@ -768,6 +762,14 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-140835-fix-the-tool-failures-within-t,
     branch dispatch/20261229-140835-fix-the-tool-failures-within-t'
+- at: 2026-12-29 15:52
+  from: tony
+  text: queued for processing
+- at: 2026-12-29 15:52
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
+    (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2266 (host:tony-dell); ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
+    (host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -810,22 +812,19 @@ spec: 'Fix the tool failures within the ada-voice repository where tool calls an
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798507899
+  status: queued
+  queued_at: 1798534372
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 1
+  attempts: 0
   sweep:
     stale_running: 2026-12-26 03:52
     merge_err: 2026-12-28 19:00
   result: 'exit=0 d: ~/.local/share/devin-dispatch/tasks/20261229-140835-fix-the-tool-failures-within-t/transcript.json
     | devin-task-20261229-140835-fix-the-tool-failures-within-t.service: Consumed 9min 9.902s CPU time, 1.3G memory
     peak, 0B memory swap peak.'
-  runner: idc02
-  task_id: 20261229-140835-fix-the-tool-failures-within-t
-  verified: true
 claim:
   since: 2026-12-29 14:07
 auto_close:
@@ -833,4 +832,3 @@ auto_close:
   at: 2026-12-26 03:52
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261226-033535-fix-the-tool-failures-within-t.md
 review_kind: verify
-awaiting_action: true
