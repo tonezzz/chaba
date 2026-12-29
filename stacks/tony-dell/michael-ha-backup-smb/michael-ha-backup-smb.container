@@ -1,0 +1,36 @@
+# Quadlet Container Unit - michael-ha-backup-smb
+# CIFS/SMB share serving michael-ha HA backups to tony-dell.
+# Consumer: HAOS supervisor backup mount on michael-ha
+#   (ha mounts: name=dell_backup, usage=backup, type=cifs,
+#    server=100.68.142.13, share=michael-ha-backups,
+#    default_backup_mount=dell_backup)
+# Card: michael-ha-offdevice-backup (2026-12-30)
+# Tailnet-only: publishes 445 on the tailscale IP, not LAN.
+#
+# REQUIRED host-side perm (rootless podman userns): the samba user inside
+# the container maps to a subuid on the host, so the share dir must be
+# world-writable or uploads get EACCES (supervisor "upload_failed"):
+#   chmod o+rwx /dell-backup/michael-ha   # applied 2026-12-30
+
+[Unit]
+Description=michael-ha backup SMB share (dockur/samba -> /dell-backup/michael-ha)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=docker.io/dockurr/samba:4.23
+ContainerName=michael-ha-backup-smb
+EnvironmentFile=/home/tony/.config/secrets/michael-ha-backup-smb.env
+Volume=/dell-backup/michael-ha:/shared:Z
+PublishPort=100.68.142.13:445:445
+AutoUpdate=local
+Pull=missing
+Label=project=chaba
+Label=host=tony-dell
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
