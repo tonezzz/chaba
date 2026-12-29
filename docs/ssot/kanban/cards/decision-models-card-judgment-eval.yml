@@ -1,7 +1,7 @@
 id: decision-models-card-judgment-eval
 title: 'Decision-plane eval: open-weight System-1 models (Laya / Joey-1 / Kev) on card-judgment'
 column: doing
-updated: 2026-12-30 01:11
+updated: 2026-12-30 01:13
 brief: Benchmark verified open-weight System-1 decision models (convaiinnovations/laya 421M, baselabs/joey-1 2B,
   Kev, Bespoke-Nimble-9B) in scripts/bench/card-judgment/score.py against live jevos/jev-student.
 priority: medium
@@ -366,6 +366,13 @@ comms:
     .340/.287 (correct-biased, needs domain temp refit). jevos corpus-v4 WEDGED: idc03 saturated (llama-server 168%/4c,
     load ~18) — inference not completing even trivial probes in 300s; partial 39/94 reconstructed into packet as
     jevos-partial + fair 39-case subset table (kev .692 v'
+- at: 2026-12-30 01:13
+  from: devin
+  text: 'DONE (zero-spend). Packet: scripts/bench/card-judgment/packet-decision-models-20261229/{manifest,results,report,verdict}.*
+    + arms/ raw data. Headline: kev-0.8b on GTX1650 CUDA acc .660 BOTH corpora (beats jevos .638 on corpus.jsonl),
+    p50 ~1s, ECE .188 vs jevos .113, corr_prec .60 vs 1.0. laya-en acc .372/.309 but best ECE .016 on corpus. jev-student
+    degenerate 94/94 parse-fail. KEY FINDING: jevos collapses .638->.325 on distilled corpus-v4 (act-bias) — corpus
+    format is first-order. jevos-v4 part'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — bench scorer only; any persistent serving unit lands as a separate ansible card'
 action:
