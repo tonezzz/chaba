@@ -1,7 +1,7 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
 column: backlog
-updated: 2026-12-29 12:46
+updated: 2026-12-29 15:48
 priority: low
 tags:
 - ada
@@ -84,7 +84,7 @@ action:
   max_wall_time_s: 420
   max_retries: 0
   status: failed
-  queued_at: 1798523186
+  queued_at: 1798534054
   attempts: 1
   last_failure: 'start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
     #contract.required_fields'
@@ -339,6 +339,21 @@ comms:
 - at: 2026-12-29 12:46
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-29 13:46'
+- at: 2026-12-29 15:47
+  from: chaba
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 15:48
+  from: idc02
+  text: claimed
+- at: 2026-12-29 15:48
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-29 15:48
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 claim:
-  since: 2026-12-29 12:46
+  since: 2026-12-29 15:48
+awaiting_action: true
