@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
 column: doing
-updated: 2026-12-30 06:29
+updated: 2026-12-30 06:30
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -57,9 +57,6 @@ spec: 'Goal: KK opens https://photos.surf-thailand.com on her phone browser anyw
   DONE WHEN: KK can open the URL on mobile data (no tailnet) and reach login -> music.'
 ref: SYS-2983
 comms:
-- at: 2026-12-25 21:07
-  from: chaba
-  text: 'idc02 defers: staggered release window (~204s left)'
 - at: 2026-12-25 21:07
   from: chaba
   text: 'tony-omen defers: staggered release window (~157s left)'
@@ -824,6 +821,13 @@ comms:
     (verify+diagnose). Outcome doc: dispatch-outcome-202; Post-auth upstream proof without credentials: curl the
     tailnet upstream root dir; oauth2-proxy + Immich pattern that works: `--skip-auth-route=^/api/` keeps the m;
     oauth2-proxy + Immich pattern that works: `--skip-auth-route='
+- at: 2026-12-30 06:30
+  from: devin
+  text: 'verify pass 10 (~06:30 +07): all gates 302->Google (musics /, /viz/, photos.*), /rest/* bypass alive (bad
+    creds->err40, kk viz token ping ok), backends :4533/:8322/:8321 all healthy, navidrome.db 0 missing of 60 files.
+    NOTE: idc02 rebooted 2026-12-29 22:18 — quadlets auto-recovered, no drift. Still ZERO kkgt* logins since reboot;
+    only scanner noise + browser 302s with no callback. Remainder unchanged: KK must complete her first Google sign-in
+    (consent-screen test users).'
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
