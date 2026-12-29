@@ -1,7 +1,7 @@
 id: auto-card-producer-rate-limiting-board-i-f6a539
 title: Auto-card producer rate-limiting — board inflow ~100/day vs ~2/day drain
 column: review
-updated: 2026-12-29 16:55
+updated: 2026-12-29 17:01
 priority: high
 tags:
 - kanban
@@ -122,6 +122,13 @@ comms:
 
     2. devin-lane semaphore: effective_cap=1 — provider rate-limit brakes decay it; ~30-90 completions/day ceiling
     while brakes recur. 39k lease grants v'
+- at: 2026-12-29 17:01
+  from: devin
+  text: 'SWEEP EXECUTED 2026-12-29 ~15:35: classified all 229 backlog cards via dispatch_repos.classify_lane + free_lane_blocked
+    veto; queued 64 free_lane/claude-eligible cards via /action do=queue (envelope staging automatic at queue time).
+    Result within ~2min: queue depth 45->42 falling, 8 active claims across 5 hosts (omen x3, dell x2, con01 x2,
+    mn01, idc03), first card already finished+reported. vs prior drain ~30-90/day devin-capped — the opencode/claude
+    pool is now actually working the backlog. Rec'
 ref: KNB-3367
 claim:
   since: 2026-12-25 19:41
