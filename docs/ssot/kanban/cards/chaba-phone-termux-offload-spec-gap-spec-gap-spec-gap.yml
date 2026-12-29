@@ -1,7 +1,7 @@
 id: chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap
 title: 'chaba-phone-termux-offload-spec-gap-spec-gap: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-29 16:58
+updated: 2026-12-29 17:05
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-070712-remainder-of-chaba-phone-termu covered only part of
   chaba-phone-termux-offload-spec-gap-spec-gap''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -432,9 +432,30 @@ comms:
     has NO board module (BoardScreen.kt absent, Modules.kt lacks board entry); phone runs vc118=8d22bc6 so no kanban
     surface on device. Patch from dispatch 070712 git-am verified clean onto 8d22bc6 in scratch clone. Executing:
     dispatch branch off origin/main in ~/CascadeProjects/chaba'
+- at: 2026-12-29 17:05
+  from: devin
+  text: 'raised request ops-3127-item4-board-module-is-now-lande-ee38b9: OPS-3127 item4 board module is now LANDED-as-branch
+    + COMPILED: chaba-phone branch dispatch/20261229-165006-board-webvie'
 ref: OPS-3597
 ansible: 'na: phone app/Termux code migration; no repeatable host configuration'
 spec_verified: '2026-12-29'
 claim:
   since: 2026-12-29 16:49
   session: 25691229-165006-remainder-of-chaba-phone-termu
+requests:
+- id: ops-3127-item4-board-module-is-now-lande-ee38b9
+  ask: 'OPS-3127 item4 board module is now LANDED-as-branch + COMPILED: chaba-phone branch dispatch/20261229-165006-board-webview
+    @bdd7c5d (off origin/main@8d22bc6, in tony-dell ~/CascadeProjects/chaba-phone worktree chaba-phone-board-wt-20261229;
+    also on omen as dell/dispatch/...). omen build BUILD SUCCESSFUL — vc119/0.9.119+bdd7c5db APK at omen:~/chaba-phone-board-wt2/app/build/outputs/apk/debug/app-debug.apk
+    (sha256 edaf5894...). Phone is OFF-NET right now (tailnet down, LAN+tailnet adb refused, phoneapp :8000 dead)
+    so adb install is impossible this session. How should it reach the device?'
+  status: open
+  at: 2026-12-29 17:05
+  from: devin
+  options:
+  - Merge branch to chaba-phone main, then publish-apk.sh on omen — phone self-updates via UpdateAgent when it wakes
+    (no adb needed)
+  - adb install -r the vc119 APK via idc03 when phone is reachable; keep branch unmerged
+  - Leave unmerged for now — kanban stays Termux-dependent
+  suggested: Merge branch to chaba-phone main, then publish-apk.sh on omen — phone self-updates via UpdateAgent
+    when it wakes (no adb needed)
