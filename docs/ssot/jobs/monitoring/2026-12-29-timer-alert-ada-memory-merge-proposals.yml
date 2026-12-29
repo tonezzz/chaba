@@ -1,0 +1,112 @@
+---
+title: "Timer alert: ada-memory-merge-proposals @ idc03 timeout/exit-code — mddb-cms :11027 wedge + restart race"
+subtitle: >
+  2026-12-29: card timer-alert-idc03-ada-memory-merge-proposals. The
+  12-27/12-28 runs hit TimeoutStartSec=1200 while _post_cms retried
+  timed-out CMS calls during an mddb-cms write-path wedge; the 12-29 run
+  finished its scan cleanly but exited 1 when the publish step raced an
+  mddb-cms restart (bare HTTP 404 from the commit-but-drop verify).
+  Manual run after CMS recovery: rc=0 in 684s.
+icon: timer-cog
+date: 2026-12-29
+card: timer-alert-idc03-ada-memory-merge-proposals
+status: fix-verified-manual-run
+owner: devin
+
+problem: >
+  `ada-memory-merge-proposals.service` (Sun 10:30 weekly + persistent,
+  idc03, TimeoutStartSec=1200) alerted as result=timeout on 12-27 10:53
+  and 12-28 07:53, then result=exit-code on 12-29 07:45. Job ledger:
+  healthy runs 708s (12-13) and 1025s (12-22); exit-code failures
+  12-20/12-21 (the earlier CMS-503 issue fixed by 7b987432290);
+  timeouts 12-27/12-28; exit-code 12-29.
+
+findings:
+  - "12-28 timeout: journal shows repeated `cms/get failed (timed out)
+    — retrying` from 07:40 through the SIGTERM at 07:53:03
+    (TimeoutStartSec=1200). Same window, mddb-cms :11027 journal (07:00-
+    09:20): 114 'response not delivered … writeTimeout=2m' warnings on
+    POST /v1/add with handler elapsed 17-42min, 11 'search rejected:
+    concurrency limit reached inUse=4 capacity=4', 48 'write admission
+    saturated: 16 writes in flight (limit 16)'. The wedge-watchdog's
+    /health + /v1/add canaries failed every ~2min through the morning;
+    mddb-cms was restarted 09:05 and still saturated afterwards."
+  - "12-29 exit-code: service started 07:33:52; publish phase hit
+    `cms/add HTTP 503 — retrying` (07:41-07:42) then `cms/add failed
+    (timed out) — retrying` (07:44:25). The proposal scan itself was
+    healthy — stdout (block-buffered, flushed at exit) shows
+    '0 open (0 new), pending=0 … search_errors=0' across 16 bank
+    collections. At 07:45:25 publish_report's commit-but-drop verify
+    `_post_cms('/get', …)` raised `urllib.error.HTTPError: HTTP Error
+    404: Not Found` → exit 1. mddb-cms had been SIGKILL-restarted at
+    07:44:45 (systemd auto-restart) and only reached 'Server
+    initialization complete' at 07:45:42 — the job exited 07:45:27,
+    inside the route-registration gap where /v1/* 404s while /health
+    already answers."
+  - "Retry-budget math: _post_cms does up to CMS_MAX_ATTEMPTS=10 with
+    per-attempt timeout 60s (/get) or 120s (/add) plus backoff capped
+    at 60s. A fully-timing-out /get can consume ~1200s by itself —
+    exactly the TimeoutStartSec budget — so a CMS wedge converts into
+    result=timeout rather than a legible exit-code."
+  - "Systemic context: mddb-cms-wedge-watchdog state showed
+    restarts_today=12 on 12-29 (cap-hit episode), embed queue depth
+    oscillating 0-400/4000 with Ollama bge-m3 '504 no upstream
+    answered in time' warnings; mddb-cms.service was restarted multiple
+    times 12-29 (watchdog budget + systemd auto-restart + manual stops)
+    before stabilizing at 10:31. Same wedge class already carded under
+    job-chronic-mddb-cms-wedge-watchdog-idc03 / MEM-2364 lineage."
+
+root_cause_chain:
+  - "mddb-cms :11027 write path saturated/wedged (write admission 16,
+    search concurrency 4/4, HTTP writeTimeout 2m vs handlers running
+    17-42min) → CMS calls from this job timed out or 503'd."
+  - "_post_cms retry loop (10 attempts, ≤60s backoff, 60-120s
+    timeouts) can exceed the unit's 1200s TimeoutStartSec → systemd
+    SIGTERM → result=timeout (12-27, 12-28)."
+  - "During mddb-cms restart windows, /v1/* routes 404 until init
+    completes; publish_report's verify /get surfaces a bare HTTPError
+    404 instead of the original /add failure → result=exit-code
+    (12-29). Job logic itself was healthy (scan_errors=0, 0 proposals)."
+
+recommended_next_steps:
+  - "Follow-up card MEM-3634 (ada-memory-merge-proposals-cms-publish-
+    hardening, queued): bound total CMS retry wall-time below
+    TimeoutStartSec and make the commit-but-drop verify raise the
+    original /add error on 404/missing instead of a bare HTTPError."
+  - "Systemic relief stays with the mddb-cms capacity/wedge cards —
+    this client should fail legibly fast, not absorb a multi-hour CMS
+    outage inside a 20m unit."
+  - "Embed upstream (Ollama bge-m3) still flaps with 504s; CMS embed
+    queue oscillates but /v1/add canaries are 200/0.0s — watch, no
+    action needed for this card."
+
+non_goals:
+  - "No code changes in this dispatch — investigation + verification
+    only; hardening is carded as MEM-3634."
+  - "No writes to Ada memory canonicals (job is recommend-mode by
+    design)."
+
+verification:
+  - "job-runs.jsonl: 12-29 17:58:45→18:10:09 +07 duration_s=684 rc=0
+    service_result=success emit.mddb='mddb 200'; systemctl --user show
+    → ActiveState=inactive Result=success ExecMainStatus=0."
+  - "Published ada-cms-pages/memory-merge-proposals updated
+    2026-12-29T11:10:06Z — '0 open, pending=0, search_errors=2'
+    (two dev-scratch vector-search 400s counted as lower-bound, not
+    fatal)."
+  - "Pre-run health: mddb-cms /health 200 ~1ms writeAdmission
+    inflight=0/16; wedge-watchdog /health+/v1/add ok since ~16:39."
+  - "CMS timer-timeline-idc03 leaf confirmed the alert row
+    'ada-memory-merge-proposals | enabled | 12-29 07:45 | exit-code | 1'
+    before the manual run."
+
+spec_coverage:
+  - item: "Inspect journalctl --user -u ada-memory-merge-proposals.service on idc03"
+    status: done
+    note: "12-28 timeout + 12-29 exit-code journals captured above"
+  - item: "Cross-reference CMS timer-timeline-idc03"
+    status: done
+    note: "ada-cms-pages/timer-timeline-idc03 row confirmed the exit-code alert"
+  - item: "Documented diagnosis of the timeout cause attached to the card or resolved service state"
+    status: done
+    note: "diagnosis here + card comms; service state resolved by manual run rc=0"
