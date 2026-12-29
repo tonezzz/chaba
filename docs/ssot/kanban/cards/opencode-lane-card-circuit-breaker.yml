@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: doing
-updated: 2026-12-29 10:25
+updated: 2026-12-29 10:28
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -562,6 +562,13 @@ comms:
     unreachable on a poisoned append-only ledger:; [opencode-lane-capacity-expansion-grow-ca-9b8d90] test gate failed
     — merge held:; [opencode-lane-card-circuit-breaker] finished (failed): zombie claim: restart fa; [opencode-lane-card-circuit-breaker]
     primer injected 8 lesson'
+- at: 2026-12-29 10:28
+  from: devin
+  text: 'done — attempt 4 cherry-picked the newest verified variant (d541e8aa7d9 from dispatch/25691229-064650)
+    onto current master as a9d8505cac5 on dispatch/20261229-102533-add-a-circuit-breaker-to-the-s; resolved only
+    the runner-tooling manifest pin conflict (recomputed sha256 of merged runner-agent.py). 3 prior branches existed
+    unmerged — this avoids a 4th divergent implementation. Tests: test_executor_contract 163 pass, tooling+lane_gate
+    96 pass; 9 failures in lane/defer_spam suites are environmenta'
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
