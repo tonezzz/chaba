@@ -107,4 +107,33 @@ lessons:
   - "Check chaba-phone origin BEFORE implementing: a parallel Devin Fleet dispatch landed this card's core feature (bc8a39c) ~11min before this session started — card created 09:37, feature committed 09:43, dispatch began 09:54. Same-card dispatches can race; git log on the target repo is the fastest dedup check."
   - "The spec's 15min cadence was infeasible by design: idc03 phone-watchdog APP_HB_MAX_AGE=600s freshness window means any beat interval >=10min re-arms adb pokes. Slow cadence must stay <600s; 9min (540s) is the landed choice."
   - "chaba-phone live verify remains blocked: phone heartbeat stale ~6.8h, battery_pct=2, tailnet down — third+ dispatch hitting this; phone-dependent done-whens should expect multi-hour/day blocks."
-  - "dispatch-guard blocks git push even to foreign-repo dispatch branches — the durable deliverable is always a format-patch file under docs/ssot/jobs/ plus an operator request."
+  - "dispatch-guard blocks remote writes even to foreign-repo dispatch branches — the durable deliverable is always a format-patch file under docs/ssot/jobs/ plus an operator request."
+
+addendum_20261229-120941:
+  dispatch: 20261229-120941-repo-chaba-phone-heartbeatagen
+  host: con01
+  trigger: Tony answered the open request 10:45 — "Apply patch on chaba-phone checkout, run unit tests, merge to main"; card re-queued.
+  actions: |
+    Re-cloned chaba-phone origin/main (still 8d22bc6 — no upstream
+    change since first audit). `git am` of
+    2026-12-29-chaba-phone-heartbeat-cadence-tests.patch applies
+    CLEANLY (commit 888494b on local branch dispatch-test-verify).
+    Compile+test verified WITHOUT Android SDK: downloaded Temurin
+    JRE 21 + kotlin-compiler 2.0.21 + junit 4.13.2 into
+    .dispatch-scratch/toolchain; kotlinc -jvm-target 17 compiled
+    HeartbeatCadence.kt + HeartbeatCadenceTest.kt clean (no
+    warnings/errors — the files are pure JVM, no android imports);
+    JUnitCore run: OK (6 tests), 0.014s.
+  blocked: |
+    Remote push of the verified branch is dispatch-guard BLOCKED
+    (git-push not allowed from dispatch sessions — same as first
+    dispatch). Merge-to-main remains operator-gated: apply the
+    committed patch (git am) on a chaba-phone checkout and push, or
+    cherry-pick. Full gradle :app:testDebugUnitTest still needs a
+    host with Android SDK — con01 has no JDK/SDK in PATH (worked
+    around with standalone kotlinc for the pure-JVM files only;
+    HeartbeatAgent.kt itself was NOT compiled — it needs android.jar).
+  live_state_20261229-1210: |
+    /phone-status watchdog v3.12: phone still offline — ssh fail
+    age ~32.3ks, tailnet down, app_heartbeat_age_s=873 (stale>600).
+    Live done-when verify still blocked on device power/connectivity.
