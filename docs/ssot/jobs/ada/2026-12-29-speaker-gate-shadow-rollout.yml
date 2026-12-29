@@ -1,24 +1,27 @@
 title: speaker-gate ambient-audio fix — shadow rollout state + enforce runbook
-subtitle: ADA_SPEAKER_GATE=shadow armed on 3/6 lanes by operator 2026-12-28/29;
-  day-soak then per-lane enforce remains
+subtitle: ADA_SPEAKER_GATE=shadow now armed on ALL 6 lanes (3 by operator
+  12-28/29, 3 by dispatch gen=2 12-29 ~13:37); soak then per-lane enforce remains
 icon: activity
 id: 2026-12-29-speaker-gate-shadow-rollout
-status: shadow-armed-soak-pending   # shadow live on 3 lanes; soak clock starts with first voice session; enforce per-lane after ~24h of clean shadow data
+status: shadow-armed-fleet-soak-pending   # shadow live fleet-wide; soak clock per-lane from arm time; enforce per-lane after ~24h clean shadow data
 owner: devin-dispatch
 project: chaba
 started: "2026-12-29"
 card: ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap
+card_gen2: ada-voice-speaker-gate-ambient-audio-bef-e5a-spec-gap-ed7dd8
 parent_card: ada-voice-speaker-gate-ambient-audio-bef-e5a1d0
 repo: ada-voice (github.com/tonezzz/ada-voice @ main)
 
 context: >
-  Parent card spec-gap remainder, attempt 2 (dispatch
-  20261229-084558-remainder-of-ada-voice-speaker, host tony-omen).
-  Two uncovered items were declared by the 2026-12-25 implementation
-  dispatch: (1) repo-AGENTS deploy with gates green, (2) shadow-first
-  rollout then per-lane enforce. Verified live on idc03 2026-12-29
-  ~08:50 +07 before touching anything — the operator had already
-  shipped and begun the rollout himself.
+  Parent card spec-gap remainder, attempt 3 (dispatch
+  20261229-132952-remainder-of-ada-voice-speaker, gen=2 card
+  ada-voice-speaker-gate-ambient-audio-bef-e5a-spec-gap-ed7dd8).
+  Attempt 2 (dispatch 20261229-084558, host tony-omen) verified the
+  deploy and found the operator mid-rollout. This attempt re-verified
+  live ~13:30-13:40 +07, proved the shadow pipeline end-to-end with
+  real audio smokes on :8006 and :8011, and armed the 3 remaining lanes
+  in shadow (all lanes were idle — zero live voice sessions at edit
+  time).
 
 verified_state:
   code: >
@@ -31,45 +34,153 @@ verified_state:
     provider.send_audio()).
   lanes_shadow: >
     ADA_SPEAKER_GATE=shadow confirmed in the LIVE process env
-    (/proc/<MainPID>/environ) on 2026-12-29 ~08:50 +07:
-      - ada-ha-tony  :8002  (env edited 12-29 08:10:44, restarted 08:31:43)
-      - ada-ha-ada   :8006  (env edited 12-28 20:03:25, restarted 20:05 then 08:33:33)
-      - ada-kk       :8007  (env edited 12-29 08:10:44, restarted 08:31:43)
-    Still unset (=off): ada-chaba :8008, ada-guest :8011,
-    ada-ai-kraut :8003 (michael-ha lane). Env files:
-    ~/.config/secrets/<lane>/backend.env (guest: ~/.config/secrets/ada-guest.env).
+    (/proc/<MainPID>/environ) on 2026-12-29 ~13:40 +07 — ALL SIX lanes:
+      - ada-ha-tony  :8002  (env edited 12-29 08:10, shadow since 08:31 restart)
+      - ada-ha-ada   :8006  (env edited 12-28 20:03, shadow since 20:05;
+                        fleet-restarted 08:33)
+      - ada-kk       :8007  (env edited 12-29 08:10, shadow since 08:32)
+      - ada-chaba    :8008  (armed by this dispatch ~13:36, restarted ~13:37;
+                        env ~/.config/secrets/ada-chaba.env, .bak-20261229-speaker-gate)
+      - ada-guest    :8011  (armed by this dispatch ~13:36, restarted 13:37:32;
+                        env ~/.config/secrets/ada-guest.env, .bak-20261229-speaker-gate)
+      - ada-ai-kraut :8003  (armed by this dispatch ~13:36, restarted ~13:37;
+                        env ~/.config/secrets/michael-ha/backend.env,
+                        .bak-20261229-speaker-gate)
+    /api/health ok=true on all six ports post-restart; units active.
   fleet_restart: >
-    All six lanes restarted 2026-12-29 08:31:43–08:33:33 +07
-    (ada-start-stagger offsets 0/20/35/50/65/110) after the 08:22
-    ff-pull of de6c5f2 — consistent with deploy-ada.sh or equivalent.
-    /api/health ok=true on all six ports.
+    08:31:43–08:33:33 +07 staggered fleet restart after the 08:22
+    ff-pull (ada-start-stagger offsets). Dispatch restart of the 3
+    newly-armed lanes at ~13:36-13:37 was safe: journal showed zero
+    live /ws voice sessions on any lane (guest lane's 21 connections
+    today were 9-25s reachability probes, last one closed 10:49).
   tests: >
     tests/test_speaker_gate.py 12/12 pass on the deployed idc03 tree
-    (.venv pytest, 7.2s). Full-suite gate (2292 tests) was green at the
-    2026-12-28 18:51 deploy per parent-card comms.
+    (.venv pytest, 7.2s) per attempt-2 verification. Full-suite gate
+    (2292 tests) green at the 2026-12-28 18:51 deploy per parent-card
+    comms.
   soak_data: >
-    ZERO voice sessions on any lane since shadow armed — journal shows
-    no 'speaker gate=' session lines and no speaker-gate transitions
-    fleet-wide since 2026-12-28 20:00. /api/health 'speaker_gate' is
-    null until a live /ws session exists (aggregates _live_sessions
-    only) — null is expected, not broken. The ~24h soak effectively
-    starts with the first real voice session.
+    FIRST REAL SHADOW DATA 2026-12-29 13:35 +07 — dispatch smoke on
+    ada-ha-ada :8006, session 93ea8b4df7 (caller=admin, fixture
+    tests/fixtures/voice-other.pcm streamed as 1600B/50ms frames ~40s):
+      - 'session=93ea8b4df7 speaker gate=shadow' armed 13:35:22
+      - 'speaker-gate shadow decision=hold' 13:35:24 (frames held)
+      - 'speaker-gate hold -> pass (hold_timeout)' + 'decision=
+        timeout_pass' 13:35:27 — exactly hold_s=3s, guest-safe path
+      - 'decision=pass' thereafter (guest_ok latch -> fast path)
+      - speaker_id ran in parallel: 'identify ambiguous ... unrecognized'
+        chunks (scores 0.05-0.30) — correctly produced NO person/media
+        verdict, gate stayed on timeout path
+      - speaker model lazy-loaded on first use 13:35:36-45 (ECAPA-TDNN)
+    SECOND SMOKE 13:39 +07 on ada-guest :8011 (session de8c3eaebc,
+    caller=admin, same fixture, 20s): 'speaker gate=shadow' armed
+    13:39:09, decision=hold 13:39:10 -> hold->pass (hold_timeout) +
+    timeout_pass 13:39:13 -> pass; speaker_unrecognized event emitted
+    to client (best_score 0.047); guest greeting + one assistant
+    response completed normally — shadow changed nothing audible.
+    Before these smokes, ZERO audio frames had ever flowed through the
+    gate in prod (5 sessions on :8002 at 10:42 armed but client sent no
+    PCM — frames_*=0 in /api/health aggregate). Pipeline now proven
+    end-to-end on two lanes: arm -> feed -> hold -> timeout_pass ->
+    pass + journal decision logs. /api/health .speaker_gate counters
+    are per-live-session only — they zero out when the session closes;
+    journal 'speaker-gate' lines are the durable record.
+    Organic speech soak still ~0h on all lanes — the ~24h watch clock
+    effectively starts with first real usage per lane.
 
 how_to_verify_soak:
-  - "journalctl --user -u <unit> --since today | grep -E 'speaker gate=|speaker-gate' — session arm line 'session=<id> speaker gate=shadow' plus 'speaker-gate hold -> pass|drop' transitions and 'speaker-gate shadow decision=...' rate-limited decision logs."
-  - "During a live session: curl -s http://127.0.0.1:<port>/api/health | jq .speaker_gate — per-lane aggregate counters (frames_pass/hold/drop, media_drops, guest_timeouts, person_passes, states)."
-  - "Expect: media-profile audio -> decision=drop; unresolved non-media -> hold then timeout_pass (guest_ok latches); enrolled person -> person hit flush+pass. Shadow forwards EVERYTHING — zero audio-path change."
+  - "journalctl --user -u <unit> --since today | grep -E 'speaker gate=|speaker-gate' — session arm line 'session=<id> speaker gate=shadow' plus 'speaker-gate <prev> -> <new> (<why>)' transitions and rate-limited 'speaker-gate shadow decision=...' logs (decision=hold|pass|drop|timeout_pass; drops and transitions always log, holds only on change)."
+  - "During a live session: curl -s http://127.0.0.1:<port>/api/health | jq .speaker_gate — per-lane aggregate counters (frames_pass/hold/drop, bytes_*, hold_flushes, media_drops, guest_timeouts, person_passes, states). NOTE: counters live only while sessions are open — snapshot during real usage, not after."
+  - "Expect: media-profile audio -> decision=drop + '-> drop (media|media_soft|media_label)'; unresolved non-media -> hold then timeout_pass (guest_ok latches, fast-path pass after); enrolled person -> '-> pass (person)' + hold flush; established matching voice -> pass without hold. Shadow forwards EVERYTHING — zero audio-path change."
+
+how_to_smoke_a_lane:
+  - "Reusable script: /tmp/gate_smoke.py on idc03 (ephemeral — recreate from this block if gone). Streams tests/fixtures/voice-other.pcm to ws://127.0.0.1:<port>/ws with the lane's ADA_API_KEY/ADA_API_KEYS from its backend.env, ~40s of 1600B/50ms frames + 1.5s silence tail."
+  - "python3 /tmp/gate_smoke.py <port> [env_file] [pcm] [seconds] — run with ~/CascadeProjects/ada-voice/.venv/bin/python on idc03."
+
+smoke_script: |
+  #!/usr/bin/env python3
+  # gate_smoke.py — stream fixture PCM to a live /ws lane; prints session id.
+  # usage: .venv/bin/python gate_smoke.py 8006 [env_file] [pcm] [stream_s]
+  import asyncio, json, os, sys, time
+  LANE_PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8006
+  ENV_FILE = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser("~/.config/secrets/ada-ha/backend.env")
+  PCM = sys.argv[3] if len(sys.argv) > 3 else os.path.expanduser("~/CascadeProjects/ada-voice/tests/fixtures/voice-other.pcm")
+  STREAM_S = float(sys.argv[4]) if len(sys.argv) > 4 else 40.0
+  def load_key(path):
+      env = {}
+      for line in open(path):
+          line = line.strip()
+          if line and not line.startswith("#") and "=" in line:
+              k, _, v = line.partition("=")
+              env[k.strip()] = v.strip().strip('"').strip("'")
+      if env.get("ADA_API_KEY"):
+          return env["ADA_API_KEY"]
+      for pair in env.get("ADA_API_KEYS", "").split(","):
+          if ":" in pair:
+              return pair.split(":", 1)[1].strip()
+      raise SystemExit("no ADA_API_KEY/ADA_API_KEYS in " + path)
+  async def main():
+      import websockets
+      key = load_key(ENV_FILE)
+      url = f"ws://127.0.0.1:{LANE_PORT}/ws"
+      major = int(str(websockets.__version__).split(".")[0])
+      kw = {"additional_headers" if major >= 14 else "extra_headers": {"x-api-key": key}}
+      audio = open(PCM, "rb").read()
+      async with websockets.connect(url, max_size=8*1024*1024, open_timeout=20, **kw) as ws:
+          session = ""
+          t0 = time.monotonic()
+          while time.monotonic() - t0 < 90:
+              raw = await asyncio.wait_for(ws.recv(), timeout=30)
+              if isinstance(raw, str):
+                  try: msg = json.loads(raw)
+                  except Exception: continue
+                  if msg.get("type") == "ready":
+                      session = str(msg.get("session") or "")
+                      print("ready session=" + session, flush=True); break
+          else:
+              raise SystemExit("no ready within 90s")
+          frame = 1600; n = 0
+          start = time.monotonic()
+          # recv concurrently so server audio/events don't stall the send side
+          async def drain():
+              try:
+                  while True:
+                      raw = await ws.recv()
+                      if isinstance(raw, str):
+                          try:
+                              m = json.loads(raw)
+                              if m.get("type") not in ("audio",):
+                                  print("evt", json.dumps(m)[:300], flush=True)
+                          except Exception: pass
+              except Exception:
+                  return
+          dt = asyncio.create_task(drain())
+          while time.monotonic() - start < STREAM_S:
+              off = (n * frame) % len(audio)
+              chunk = audio[off:off + frame]
+              if len(chunk) < frame: chunk += bytes(frame - len(chunk))
+              await ws.send(chunk); n += 1
+              await asyncio.sleep(0.05)
+          for _ in range(30):
+              await ws.send(bytes(frame)); await asyncio.sleep(0.05)
+          print(f"streamed {n} frames in {time.monotonic()-start:.1f}s", flush=True)
+          await asyncio.sleep(8)
+          dt.cancel()
+      print("closed session=" + session, flush=True)
+  asyncio.run(main())
 
 how_to_enforce_per_lane:
-  - "After ~24h of clean shadow data per lane: edit ~/.config/secrets/<lane>/backend.env on idc03, set ADA_SPEAKER_GATE=enforce, then systemctl --user restart <unit> (staggered — see ada-start-stagger.sh offsets; never restart all at once mid-conversation; deploy-ada.sh drains /ws sessions if used)."
-  - "Lane -> unit/port/env map: tony-ha=ada-ha-tony:8002 (~/.config/secrets/tony-ha/backend.env), ada=ada-ha-ada:8006 (~/.config/secrets/ada-ha/backend.env), kk=ada-kk:8007 (~/.config/secrets/kk-ha/backend.env), chaba=ada-chaba:8008 (~/.config/secrets/ada-chaba.env), guest=ada-guest:8011 (~/.config/secrets/ada-guest.env), kraut/michael=ada-ai-kraut:8003 (~/.config/secrets/michael-ha/backend.env)."
+  - "After ~24h of clean shadow data per lane: edit the lane's env file on idc03, set ADA_SPEAKER_GATE=enforce, then systemctl --user restart <unit> (staggered — see ada-start-stagger.sh offsets; never restart all at once mid-conversation; deploy-ada.sh drains /ws sessions if used)."
+  - "Lane -> unit/port/env map: tony-ha=ada-ha-tony:8002 (~/.config/secrets/tony-ha/backend.env), ada=ada-ha-ada:8006 (~/.config/secrets/ada-ha/backend.env), kk=ada-kk:8007 (~/.config/secrets/kk-ha/backend.env), chaba=ada-chaba:8008 (~/.config/secrets/ada-chaba.env), guest=ada-guest:8011 (~/.config/secrets/ada-guest.env), kraut/michael=ada-ai-kraut:8003 (~/.config/secrets/michael-ha/backend.env). NOTE: several env paths above are runbook shorthand — verify with 'systemctl --user cat <unit> | grep EnvironmentFile' before editing; the .bak-20261229-speaker-gate copies mark exactly which files this dispatch touched (ada-chaba.env, ada-guest.env, michael-ha/backend.env)."
   - "Rollback any lane: set ADA_SPEAKER_GATE=off (or remove line) + restart — instant, no code change. Enforce-mode bug reports -> flip that lane back to shadow/off first, investigate after."
-  - "Suggested order: ada-ha-ada :8006 first (lab lane, bug was verified there), then ada-ha-tony :8002 (main voice), then kk :8007; chaba/guest/kraut only after their shadow data (if enabled) looks clean — guest lane is the spec's must-not-break case."
+  - "Suggested order: ada-ha-ada :8006 first (lab lane, bug was verified there, already has first shadow data), then ada-ha-tony :8002 (main voice), then kk :8007; chaba/guest/kraut last — guest lane is the spec's must-not-break case and needs the most shadow evidence (unrecognized voices are the norm there)."
+  - "Enforce-readiness per lane: journal shows shadow decisions covering all expected classes (at least one timeout_pass for guests/unknown, ideally a person pass and — hardest to produce organically — a media drop); zero unexplained 'hold' lockups (a lane stuck in hold would mean hold_s mis-tuned — check ADA_SPEAKER_GATE_HOLD_MS, default 3000)."
 
 notes:
   - "Media verdicts come from enrolled profiles flagged media:true in the shared speaker-profiles store (speaker_id.is_media) — ADA_SPEAKER_SHADOW_MODEL is only an auxiliary agreement backend and is NOT required for the gate; guest/chaba/kraut envs lack it but media classification still works via the media profile pool."
   - "ada-ha-ada was previously skipped by deploy-ada.sh ADA_SERVICES; fixed by a5bf705 (restart ALL pwa_server lanes) — verified live: all six units carry the current code."
-  - "Operator was mid-rollout during this dispatch (env edits 08:10, fleet restart 08:31) — dispatch deliberately did NOT edit prod env or restart services; per-lane staging left to operator/next dispatch."
+  - "Attempt-2 dispatch (08:45) deliberately did not edit prod env — operator was mid-rollout (env edits 08:10, fleet restart 08:31). Attempt-3 (13:36) armed the remaining 3 lanes after verifying all lanes idle; backups at <env>.bak-20261229-speaker-gate."
+  - "Smoke-test caveat: fixture audio is synthetic harmonics, not speech — it exercises hold/timeout/pass plumbing but will never produce person or media verdicts. Media-drop and person-pass paths are covered by tests/test_speaker_gate.py (12 tests) but have no prod shadow evidence yet; first organic media/TV audio or enrolled-speaker session will provide it."
+  - "The 10:42 :8002 sessions show a client-side truth: chaba-phone only streams PCM when the mic produces voiced frames — connect-without-speech yields armed gates and zero counters. Soak 'a day' means a day of actual voice usage, not wall-clock."
 
 verification_method: >
   ssh idc03: git -C ~/CascadeProjects/ada-voice rev-parse HEAD origin/main
@@ -77,8 +188,12 @@ verification_method: >
   tr '\0' '\n' </proc/<pid>/environ | grep ADA_SPEAKER_GATE;
   journalctl --user -u <unit> | grep 'speaker';
   curl -s 127.0.0.1:<port>/api/health .speaker_gate during live session;
-  .venv/bin/python -m pytest tests/test_speaker_gate.py -x -q (12/12).
+  .venv/bin/python -m pytest tests/test_speaker_gate.py -x -q (12/12);
+  gate_smoke.py <port> for an on-demand shadow datapoint.
 
 lessons:
   - "Spec-gap deploy remainders go stale within hours — always check parent-card comms AND live /proc env + journal before re-doing; here the operator shipped+armed shadow himself the same morning."
-  - "/api/health speaker_gate=null is normal with zero live /ws sessions — it aggregates _live_sessions only; verify the env flag via /proc/<MainPID>/environ instead."
+  - "/api/health speaker_gate=null is normal with zero live /ws sessions — it aggregates _live_sessions only; verify the env flag via /proc/<MainPID>/environ instead. Counters also zero out when a session closes — journal 'speaker-gate' lines are the durable soak record."
+  - "Shadow mode still runs full speaker ID (on_chunk -> gate) — first use lazy-loads the ECAPA-TDNN model (~9s on :8006); expect a slow first identify chunk, not a hang."
+  - "scenario-live.py /ws audio turns stream 1600B frames every 50ms plus a 1.5s silence tail — the silence tail is REQUIRED or server VAD never closes the turn; reuse that cadence for gate smokes."
+  - "websockets.connect needs additional_headers (>=14) not extra_headers; drain recv() concurrently while streaming or the connection can stall on inbound audio/events."
