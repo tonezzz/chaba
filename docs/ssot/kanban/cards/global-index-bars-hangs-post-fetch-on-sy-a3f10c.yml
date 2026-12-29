@@ -1,7 +1,7 @@
 id: global-index-bars-hangs-post-fetch-on-sy-a3f10c
 title: global-index-bars hangs post-fetch on SYN-SENT socket (no timeout)
 column: backlog
-updated: 2026-12-29 10:01
+updated: 2026-12-29 16:56
 priority: medium
 tags:
 - ops
@@ -74,5 +74,22 @@ comms:
   text: 'Triage (2026-12-29): ready (code fix) — concrete hang: fetch completes then process stuck SYN-SENT to 159.69.202.225:443
     until timeout. spec_verified 2026-12-29. Next: add socket/request-level timeout around post-fetch/HTTP client
     path, reproduce, and verify job exits cleanly.'
+- at: 2026-12-29 16:56
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-29 16:56
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 16:56
+  from: devin
+  text: queued for processing
 spec_verified: '2026-12-29'
 ansible: 'na: code fix card — timeout bug in script, not provisioning'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798538198
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
