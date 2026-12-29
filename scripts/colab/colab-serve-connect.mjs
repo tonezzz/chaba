@@ -280,7 +280,7 @@ async function runAllCells(page) {
       window.colab.global.notebook.cells[i].manualExecute();
     }, i);
     const deadline = Date.now() + CELL_TIMEOUT_S * 1000;
-    let done = false, tail = '';
+    let done = false, tail = '', ephSeen = false;
     while (Date.now() < deadline && !done) {
       await sleep(10000);
       // Drive-access consent re-asks per runtime — clear it so drive.mount
@@ -295,13 +295,20 @@ async function runAllCells(page) {
         // source code and output (a print("...failed...") false-positives).
         const failed = c.lastExecutionFailed === true || !!c.lastExecutionError;
         const txt = (c.cellContentsDiv?.innerText || '').replace(/\s+/g, ' ');
-        return { running, failed, tail: txt.slice(-400) };
+        // ephemeral-key early bail: the keypair cell's fallback WARNING is
+        // line-anchored (source prints it inside print("...") so it can't
+        // match) — checked on the RAW innerText before whitespace collapse.
+        const eph = /(^|\n)\s*WARNING: colab-tun-key missing on Drive/
+          .test(c.cellContentsDiv?.innerText || '');
+        return { running, failed, eph, tail: txt.slice(-400) };
       }, i).catch(() => ({ running: true, failed: false, tail: '' }));
       tail = st.tail;
+      if (st.eph) ephSeen = true;
       if (st.failed) return { ok: false, error: `cell ${i} execution failed`, tail };
       if (!st.running) done = true;
     }
     if (!done) return { ok: false, error: `cell ${i} timeout`, tail };
+    if (ephSeen) return { ok: false, error: `cell ${i} ephemeral-key`, ephemeral: true, tail };
     log('cell-done', { idx: i, tail: tail.slice(-120) });
   }
   for (const { i } of keepalive) {
@@ -525,6 +532,10 @@ async function main() {
     const cells = await runAllCells(page);
     log('cells', { attempt, ...cells });
     if (!cells.ok) {
+      if (cells.ephemeral) {
+        log('ephemeral-key', { attempt, cell: cells.error });
+        laneHealth('fail', { error: 'ephemeral-key: Drive secrets unreachable' });
+      }
       // Cells partially ran on this kernel — tear the runtime down so the
       // next attempt provisions clean (re-running would double-bind the
       // ssh tunnel / duplicate ollama).

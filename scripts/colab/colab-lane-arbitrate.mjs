@@ -348,6 +348,26 @@ function authBackoff() {
   return false;
 }
 
+// Serve fail-streak backoff (2026-12-28): idle-fill serve is discretionary
+// spend — a persistently broken lane (deleted Drive secrets, consent-flow
+// change, Drive outage) would otherwise burn a fresh T4 allocation every
+// ~25min forever. lane-health/serve.json carries consecutive_failures; at
+// >=3 fresh fails, idle-fill pauses for FAIL_BACKOFF_MS. One probe attempt
+// is allowed after each window — a success resets the streak via
+// consecutive_failures=0. Demand-driven batch is never gated by this.
+const SERVE_FAIL_BACKOFF_MS = 60 * 60 * 1000;
+const SERVE_FAIL_STREAK = 3;
+function serveFailBackoff() {
+  const raw = rclone(['cat', `${NEST_REMOTE}/queue/lane-health/serve.json`]);
+  if (!raw) return false;
+  try {
+    const rec = JSON.parse(raw);
+    return rec.result === 'fail' &&
+      (rec.consecutive_failures || 0) >= SERVE_FAIL_STREAK &&
+      Date.now() - Date.parse(rec.ts) < SERVE_FAIL_BACKOFF_MS;
+  } catch (_) { return false; }
+}
+
 // --- serve preemption -----------------------------------------------------
 // Open the serve notebook in the CDP Chrome and disconnect its runtime so
 // the GPU backend frees for the batch lane. LiteLLM chains fall through
@@ -485,7 +505,12 @@ async function main() {
   }
   // Not verifiably serving. serve-connect's own fast paths handle the
   // degraded cases cheaply (fresh+alive record -> exit; fresh+dead ->
-  // disconnect+reprovision repair).
+  // disconnect+reprovision repair). A fresh fail-streak backs off idle-fill
+  // so a persistently broken lane can't burn T4 allocations every tick.
+  if (serveFailBackoff()) {
+    log('decision', { lane: 'none', reason: 'serve-backoff' });
+    process.exit(0);
+  }
   log('decision', { lane: 'serve', reason: 'idle-fill' });
   process.exit(runLane(SERVE_SCRIPT, 'serve'));
 }
