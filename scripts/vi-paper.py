@@ -813,14 +813,19 @@ def update_shadow(ledger: dict, variant_id: str, sel_syms: list[str],
         nav = prev_nav * (1.0 + period_ret)
     else:
         nav = nav0                        # baseline: start at nav0
-    # Selection turnover, same convention as vi-evaluate's mean_turnover
-    # (changed entrants / book size) so shadow turnover reads against
-    # the eval scoreboard column. None on the seed observation (no
-    # prior book to diff against).
+    # Selection turnover, same convention as the live book's
+    # turnover_frac (max(sells, buys) notional fraction): equal-weight
+    # shadow books make that max(exits/N_prev, entries/N_new), which
+    # also equals vi-evaluate's entrants/book-size mean_turnover when
+    # book size is stable. None on the seed observation (no prior
+    # book to diff against).
     turnover = None
-    if prev_names and sel_syms:
-        turnover = (len([s for s in sel_syms if s not in prev_names])
-                    / len(sel_syms))
+    if prev_names:
+        prev_set, sel_set = set(prev_names), set(sel_syms)
+        exits = sum(1 for s in prev_names if s not in sel_set)
+        entries = sum(1 for s in sel_syms if s not in prev_set)
+        turnover = max(exits / len(prev_names),
+                       entries / len(sel_syms) if sel_syms else 0.0)
     held_quarters = {
         s: (int(prev_held[s]) + 1 if s in prev_held else 1)
         for s in sel_syms
