@@ -1,7 +1,7 @@
 id: lane-reclass-sweep-nestbot-skill
 title: Lane re-classification sweep — promote to scheduled job + NestBot skill
-column: doing
-updated: 2026-12-29 20:44
+column: review
+updated: 2026-12-29 20:55
 brief: Recurring lane re-classification sweep — route eligible backlog cards to free_lane/claude/opencode executors
   so they drain on pool hosts instead of queuing behind the devin-lane cap=1.
 priority: medium
@@ -98,4 +98,15 @@ comms:
   from: devin
   text: 'implementing inline (PR #504): lane-reclass-sweep.py + hourly idc03 job + RECLASS TG verb. Dry-run vs live
     board: 28 pool-eligible (17 claude/8 script/3 opencode), 70 devin-lane correctly preserved.'
+- at: 2026-12-29 20:55
+  from: devin
+  text: 'SHIPPED+DEPLOYED (PR #504 merged 20:49 +07): (1) scripts/board/lane-reclass-sweep.py — selects backlog
+    cards resolving to non-devin executors, POSTs /action queue, wave=20/budget=240s/classify-cap=400, 24h attempt
+    ledger, /brake family breakers honored, skips open-requests/R3-R4/awaiting_action/author-pins/devin-manual.
+    (2) ssot.jobs.yml hourly *:17 on idc03, units converged via jobs-units-converge (191 timers, 0 problems). (3)
+    NestBot: RECLASS verb in devnest-tg-relay — bare=dry-run, GO|RUN|SWE'
+- at: 2026-12-29 20:55
+  from: devin
+  text: moved doing -> review
 spec_verified: '2026-12-29'
+review_kind: verify
