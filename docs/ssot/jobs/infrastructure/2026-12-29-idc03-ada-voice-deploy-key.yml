@@ -1,0 +1,93 @@
+title: idc03 ada-voice deploy key — merge-sweep push credential gap closed
+subtitle: Tony-approved fix (board request on card
+  fix-data-size-and-connection-errors-caus-6c9d3c) — idc03 can now push
+  ada-voice; pending 28ef5da bundle lands on next merge-sweep pass
+icon: key
+id: 2026-12-29-idc03-ada-voice-deploy-key
+status: done-pending-first-landed-push   # creds verified; first real push happens when merge-sweep consumes the 28ef5da bundle
+owner: devin-dispatch
+project: chaba
+started: "2026-12-29"
+card: fix-data-size-and-connection-errors-caus-6c9d3c
+followup_card: idc03-ada-voice-push-cred-gap   # ADA-3568 — this change IS its fix; comment posted, column move left to sweep/human
+repo: ada-voice (github.com/tonezzz/ada-voice)
+
+context: >
+  Every ada-voice dispatch stranded at merge-sweep push since at least
+  2026-12-28: idc03's ~/CascadeProjects/ada-voice had origin=https with
+  no credential helper, no gh, and none of its ssh keys were ada-voice
+  deploy keys (its id_chaba_deploy is a chaba-repo key; public-repo
+  reads masked the gap). strand-err:28ef5da842ca seen twice. Tony
+  answered the board request 2026-12-28 19:18 choosing option A:
+  "Add an ada-voice deploy key to idc03 — durable fix, merge-sweep
+  auto-lands the relayed bundle next pass".
+
+changes:
+  - host: idc03
+    what: >
+      ssh-keygen -t ed25519 -f ~/.ssh/id_ada_voice_deploy -N ''
+      -C idc03-merge-sweep-ada-voice (no passphrase, dedicated key —
+      not reused from chaba/host keys)
+  - github: >
+      POST /repos/tonezzz/ada-voice/keys — title
+      idc03-merge-sweep-ada-voice, read_only=false, key id 174840748,
+      verified:true (added via gh on tony-dell, account tonezzz)
+  - host: idc03
+    what: >
+      ~/.ssh/config appended:
+        Host gh-ada / HostName github.com / User git /
+        IdentityFile ~/.ssh/id_ada_voice_deploy / IdentitiesOnly yes
+  - host: idc03
+    what: >
+      git -C ~/CascadeProjects/ada-voice remote set-url --push origin
+      gh-ada:tonezzz/ada-voice.git  (fetch stays https — public read;
+      push now goes over the deploy key). Repo config is shared by all
+      worktrees, so merge-sweep's throwaway merge worktrees inherit it.
+
+verification:
+  auth: 'ssh -T git@gh-ada on idc03 -> "Hi tonezzz/ada-voice!" (deploy-key scoped)'
+  bundle: >
+    ~/.local/share/devin-dispatch/patch-inbox/
+    fix-data-size-and-connection-errors-caus-6c9d3c-28ef5da842.bundle
+    still present; git bundle verify OK (head 28ef5da, requires c5b6c39
+    — confirmed ancestor of origin/main de6c5f2); fetched into idc03
+    clone as refs/remotes/bundle/28ef5da
+  merge: >
+    git merge-tree --write-tree origin/main bundle/28ef5da ->
+    95fc4117e86202a7f4757baecac2a3681e1c0776, zero conflicts
+    (only overlap backend/realtime_provider.py, auto-merged)
+  tests: >
+    merged tree 95fc4117 built+tested on tony-dell .venv
+    (/tmp/ada-land-test, since removed): test_transient_retry 13/13,
+    full suite `pytest tests -k 'not slow' -x -q` = 2297 passed,
+    8 skipped, 0 failed (232s)
+  preserved: >
+    prepared merge kept as branch relay-20261229-28ef5da-merge
+    (commit 444e50f, tree 95fc4117) on idc03 ~/CascadeProjects/ada-voice
+    for forensics; /tmp worktrees cleaned both sides
+
+landing_path: >
+  Direct `git push` is dispatch-guard-blocked even over ssh (guard scans
+  remote commands). The designed lane now works: when this dispatch
+  closes, the card leaves queued/running and merge-sweep's
+  _reconcile_relay_bundle consumes the patch-inbox bundle (sidecar
+  repo=ada-voice matches merge candidate), merge_strict merges onto
+  origin/main and pushes via the new gh-ada pushurl. Expected within
+  one 15-min sweep pass. Watch card comms for absence of
+  strand-err:28ef5da842ca; verify with
+  `git -C ~/CascadeProjects/ada-voice log --oneline origin/main -3`
+  on idc03.
+
+rollback: >
+  Remove deploy key: gh api -X DELETE
+  repos/tonezzz/ada-voice/keys/174840748; on idc03
+  `git remote set-url --push origin https://github.com/tonezzz/ada-voice.git`
+  (or delete the pushurl) and drop the gh-ada Host block +
+  ~/.ssh/id_ada_voice_deploy{,.pub}. Bundle remains in patch-inbox
+  regardless.
+
+followups:
+  - ADA-3568 (idc03-ada-voice-push-cred-gap) can close once the first
+    post-fix merge-sweep push succeeds — its done-when is exactly that.
+  - Other ada-voice dispatches no longer need patch-relay gymnastics;
+    runner push-cred-gap is closed for this repo.
