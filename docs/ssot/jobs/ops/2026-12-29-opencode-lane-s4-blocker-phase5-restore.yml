@@ -1,0 +1,88 @@
+id: 2026-12-29-opencode-lane-s4-blocker-phase5-restore
+card: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
+title: OPS-3530 remainder — Phase 5 flash-free legs restored live; Phase 3 S4 fast-track mechanically refused on idc02 (qualification boundary); Phase 4 branch-code enabled supervised-only
+ref: OPS-3530 (Phases 3/4/5); parent dispatch-outcome-20261229-110824-phase-1-pool-expansion-no-code.md
+date: 2026-12-29
+status: Phase 5 deployed+verified; Phase 4 repo-enabled (inert until S5); Phase 3 escalated to Tony (board request phase-3-s4-artifact-write-is-mechanicall-73ec2a)
+
+phase5_gemini_free_leg_restore:
+  what: >-
+    Restored the 6 exhausted flash-free legs
+    (GEMINI_FREE_KEYS_01..04/_09/_10) to model_name
+    gemini-3.5-flash-free in stacks/idc02/litellm/config.yaml —
+    group is again all 10 keys, matching flash-lite-free and
+    gemini-3.1-pro-free.
+  evidence: >-
+    Direct probes on idc02 (~13:05-13:20Z, post-~07:00Z daily reset)
+    against generativelanguage.googleapis.com
+    gemini-3.5-flash:generateContent — every restored key HTTP 200
+    (earlier same-day probes showed 503 high-demand / one curl
+    timeout; upstream capacity flake cleared post-reset).
+  deploy: >-
+    scp repo file -> idc02:~/.config/litellm/config.yaml (pre-change
+    backup config.yaml.bak-20261229-restore6, prior md5
+    4f99ceb26c8e0b66615dc0f13e166715), systemctl --user restart
+    litellm.service. Live md5 now f6f4680fb9949018e951dba75973d02f
+    == repo. litellm listens on tailnet 100.123.163.11:4000 ONLY —
+    127.0.0.1:4000 refuses (probe gotcha).
+  verification: >-
+    /v1/chat/completions via LITELLM_KEY on http://100.123.163.11:4000:
+    gemini-3.5-flash-free -> 200, gemini-3.5-flash-lite-free -> 200.
+    gemini-3.1-pro-free -> 403 for this virtual key (model allowlist;
+    pre-existing, unrelated to this change).
+  finding: >-
+    GEMINI_FREE_KEYS_06 returns HTTP 401 "API key not valid" on
+    gemini-3.5-flash AND gemini-3.5-flash-lite — the key is dead
+    (was the michael-paid project free-tier key). Its legs stay
+    wired in all three free groups; litellm cooldown parks it.
+    Tony should re-mint/rotate _06 in AI Studio.
+
+phase3_s4_blocker:
+  finding: >-
+    The Tony-approved "fix-then-fasttrack" path cannot execute on
+    idc02: stage.json carries an ACTIVE qualification boundary
+    (epoch-15 requalify, at=2026-12-19T04:14:01Z, operator=devin,
+    ledger_bytes=985206) and lane_gate.fast_track() refuses whenever
+    st["qualification"] is set — no code path ever clears it, so
+    fast-track is permanently refused on any host that has ever
+    requalified (idc02 only; mn01/tony-omen/tony-dell/con01 were
+    fast-tracked S0->S3 and have qualification:false).
+  current_gate_state: >-
+    lane_gate review on idc02 (run this session): decision=rollback,
+    rollback_to=S2 — "22 safety-critical failure(s) across 3 card(s):
+    mutating_command, tool_denial, verifier_peek" in the post-2026-12-19
+    qualification window at stage S3. Verified rate ~0.43 < 0.8
+    promote gate. OPS-3545 fix (a240b8aa) is merged but moot — the
+    evidence ladder AND the fast-track door are both shut.
+  escalation: >-
+    Board request phase-3-s4-artifact-write-is-mechanicall-73ec2a on
+    the spec-gap card with 4 options; recommended
+    fasttrack-clean-host (mn01, no qualification flag, re-target the
+    7 staged s4 envelopes). idc02's rollback->S2 recommendation is a
+    separate Tony decision (demote vs requalify vs hold).
+
+phase4_branch_code_enablement:
+  what: >-
+    evals/opencode-lane/profiles/branch-code/profile.yml:
+    status disabled->enabled, model.default ->
+    litellm/or-deepseek-v4-flash (Tony's answer on request
+    s5-branch-code-model-pick; already in lane_gate.STRONG_MODELS +
+    PRICE_TABLE 0.09/0.18 + litellm model_list). unattended stays
+    false — every unattended admission path still denies
+    (profile_not_unattended); stages:[S5] keeps it off all hosts
+    (none at S5). Inert until S5 promotion + deliberate unattended
+    flip after supervised pilot (OPS-1030 checklist).
+  tests: >-
+    Disabled-state guards in tests/devnest/test_opencode_profiles.py
+    + test_lane_gate.py updated to assert enabled+unattended:false;
+    deny-path coverage preserved (profile_not_unattended still
+    asserted). 186 tests pass; the one failure
+    (IndependentReview::test_bad_finalization_does_not_hide_safety_rollback)
+    fails identically on clean master — pre-existing, unrelated.
+
+rollback: >-
+  - Phase 5: cp ~/.config/litellm/config.yaml.bak-20261229-restore6
+    ~/.config/litellm/config.yaml on idc02 + systemctl --user restart
+    litellm.service; repo revert = git revert <phase5 commit>.
+  - Phase 4: git revert <phase4 commit> (profile + tests + envelope
+    comment).
