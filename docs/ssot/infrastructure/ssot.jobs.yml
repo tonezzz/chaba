@@ -7074,7 +7074,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Runs 07:55 after thai-assets-lab (06:50, mai.csv) and
     set-factor-paper (07:30, set_pit_stocks refresh).'
 - id: set-stock-screen
-  name: SET50 stock daily screen — CSV refresh + buy-zone TG card
+  name: SET50 stock daily screen — CSV refresh + buy-zone card (absorbed into 08:45 market brief)
   host: tony_dell
   dispatch: systemd
   emit_run: true
@@ -7087,11 +7087,12 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     depositary receipts (siamchart
     current-year EOD zip, ~8MB, self-healing within the year) then a
     trend screen: BUY ZONE = close>SMA200 & r5<=0, ABOVE, BELOW.
-    Posts/edits a card in DevNestHA ''SET stocks'' topic (thread 393,
-    project set-stocks) via devnest-tg-relay :8919 — signature-gated
-    edit-in-place (new card only when buy-zone membership or index
-    regime flips). Screen JSON: data/set50_stock_screen.json; state
-    ~/set-eval/screen_state.json; log ~/set-eval/screen.log. Screen is
+    NO standalone TG post since card
+    tg-market-brief-consolidation (2026-12-30): the buy-zone card is
+    absorbed into the 08:45 trading-daily-brief market message —
+    card_text persists in SCREEN_JSON for daily_loop to embed. Screen
+    JSON: data/set50_stock_screen.json; log ~/set-eval/screen.log.
+    Screen is
     a screen, not a signal — in-sample trend edge is regime-dependent
     (see set50_stock_analysis.json); stock-level factor selection has
     NO point-in-time edge per the 2026-12-13 bake-off (card
@@ -7433,10 +7434,17 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     inputs: SET mom6_126d + trailing-6m month-end regime (sector-mom12
     gate; authoritative state = last set-sector-paper ledger row),
     MAI dual-momentum conditioners via score_wave1.load_mai. Output:
-    board-api /publish kind=milestone (SET stocks TG topic + board
-    comms + json ledger, idempotent key daily-brief:<date>:<hash>) +
-    ChabaGold Telegram via tg_send.send_gold_bot (Tony routing
-    directive 2026-12-16; relay fallback :8919 thread 287
+    board-api /publish kind=milestone (board comms + DevNestHA project
+    topic + json ledger, idempotent key daily-brief:<date>:<hash>) +
+    ONE consolidated ChabaGold market message via
+    tg_send.send_gold_bot_photo — market_chart.py PNG
+    (NW/XAU-THB/SET50 sparklines + zone bar, system python3) as
+    photo-with-caption carrying the brief card + the absorbed
+    set-stock-screen buy-zone digest + a news section from the
+    wiki-market-news-digest leaf (card tg-market-brief-consolidation;
+    the message is the day''s market-thread anchor — track +
+    reconcile reply-chain under it, ''market'' forum topic once
+    ChabaGold Topics are enabled; relay fallback :8919 thread 287
     project=gold-trade) + Reports:Trading-Strategy-Evaluation-Program/
     Journal wiki refresh (dedupe hash in loop_state.json — state.json
     stays shadow-alerts-owned). v2 (card daily-trading-loop-v2-shadow-
@@ -7479,6 +7487,9 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     /publish milestone ONLY on material deviation (closures or plan
     deviations — noise policy: quiet days stay journal+wiki+ChabaGold
     only); ChabaGold TG + journal wiki refresh run daily regardless.
+    Since card tg-market-brief-consolidation the ChabaGold post
+    reply-chains under the day''s 08:45 brief anchor (market thread;
+    /publish carries parent=daily-brief-<date> + meta.market_anchor).
     v2 (card daily-trading-loop-v2-shadow-book-for-ga-2518e8): after
     marking, fills pending plan-bridge entries at today''s first
     set_intraday 1h-bar open (cancels pendings whose latest plan went
@@ -11107,7 +11118,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     |fill-vs-assumed|>=2%, any invalidation hit) AND only when the
     material set changes — episode-scoped throttle in
     loop_state.json["track"]["alert"], never a heartbeat. Stale marks
-    (no bars for today) never alert. The exec guards on
+    (no bars for today) never alert. Since card
+    tg-market-brief-consolidation the ChabaGold TG post reply-chains
+    under the day''s 08:45 brief anchor (market thread) and /publish
+    carries parent=daily-brief-<date>. The exec guards on
     ''track --help'' so pre-merge fires skip rc=0 (condition_path only
     checks daily_loop.py exists — it does, without the track mode).
     State/log shared with

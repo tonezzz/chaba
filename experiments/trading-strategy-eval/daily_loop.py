@@ -19,12 +19,17 @@ which stays the single writer of signal-transition journal records
              structured 'plan' record {what, when, why (which
              conditioners fired), method, invalidation} into the shared
              opportunity journal, publish the consolidated brief via
-             board-api /publish (kind=milestone -> 'SET stocks' TG topic
-             + board comms + json ledger), post the same summary to the
-             ChabaGold Telegram group (Tony routing directive
-             2026-12-16, card comms), and refresh the Reports journal
-             wiki page. NO-OP days are explicit plans ('flat — regime
-             gate'), never silence.
+             board-api /publish (kind=milestone -> board comms +
+             DevNestHA project topic + json ledger), and post ONE
+             consolidated market message to the ChabaGold Telegram
+             group — market_chart PNG photo-with-caption carrying the
+             brief card + the 07:20 buy-zone screen digest + a news
+             section from the wiki-market-news-digest leaf (card
+             tg-market-brief-consolidation). The message is the day's
+             market-thread anchor: track + reconcile replies chain
+             under it (reply_parameters; the 'market' forum topic once
+             ChabaGold Topics are enabled). NO-OP days are explicit
+             plans ('flat — regime gate'), never silence.
 
              Two-tier brief (V2, card
              trading-tg-report-trendline-integration): the TG + /publish
@@ -123,9 +128,13 @@ import csv
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
+import time
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -2202,19 +2211,27 @@ def _regime_sentence(regime: dict) -> str:
 
 def brief_card_text(day: str, plans: list[dict], regime: dict,
                     n_open: int, errors: list[str],
-                    sector: dict | None = None) -> str:
+                    sector: dict | None = None,
+                    extra_lines: list | None = None,
+                    max_actionable: int = BRIEF_CARD_MAX_ACTIONABLE
+                    ) -> str:
     """The <=9-line TG card. Worst case: 1 regime + 5 actionable +
-    1 flats/link + 1 radar + 1 data-warning = 9 lines."""
+    1 flats/link + 1 radar + 1 data-warning = 9 lines. extra_lines
+    (market consolidation: screen + news sections) insert before the
+    footer; max_actionable shrinks the plan list for the caption
+    budget."""
     actionable = sorted((p for p in plans if not _plan_is_passive(p)),
                         key=lambda p: p["god"])
     passive = [p for p in plans if _plan_is_passive(p)]
     lines = [f"SET brief {day} — {_regime_sentence(regime)}"]
-    shown = actionable[:BRIEF_CARD_MAX_ACTIONABLE]
+    shown = actionable[:max_actionable]
     for p in shown:
         tail = f" | when: {p['when']}" \
             if p.get("when") not in (None, "", "n/a") else ""
         lines.append(f"• {p['god']} — {p['what']}{tail}")
     extra = len(actionable) - len(shown)
+    if extra_lines:
+        lines.extend(extra_lines)
     note = f"{len(passive)} flat/passive plans, {n_open} open positions"
     if extra:
         note += f", +{extra} actionable in journal"
@@ -2304,13 +2321,16 @@ def reconcile_text(day: str, marks_summary: dict, plan_checks: list,
 
 # --- publish + telegram ---------------------------------------------------------------
 
-def _tg_send(text: str) -> dict:
-    """ChabaGold Telegram via tg_send.py — gold bot direct, ssh-idc03
-    relay fallback. Never raises (Tony routing directive 2026-12-16:
-    every loop output posts to ChabaGold)."""
+def _tg_send(text: str, reply_to: int | None = None,
+             thread_id: int | None = None) -> dict:
+    """ChabaGold Telegram via tg_send.py — gold bot direct (market
+    topic + reply-chain under the day's brief anchor), ssh-idc03 relay
+    fallback. Never raises (Tony routing directive 2026-12-16: every
+    loop output posts to ChabaGold)."""
     try:
         tg = _load("tg_send", LIVE / "tg_send.py")
-        resp = tg.send_gold_bot(text)
+        resp = tg.send_gold_bot(text, thread_id=thread_id,
+                                reply_to=reply_to)
         if resp is not None:
             return resp
         return tg.send_relay(8919, text, thread_id=287,
@@ -2318,6 +2338,249 @@ def _tg_send(text: str) -> dict:
     except Exception as e:  # noqa: BLE001
         print(f"[daily-loop] chabagold tg failed: {e}", file=sys.stderr)
         return {"ok": False, "error": str(e)}
+
+
+def _tg_send_photo(path, caption: str = "", thread_id=None,
+                   reply_to=None):
+    """ChabaGold photo via tg_send.send_gold_bot_photo — the market
+    chart rides the 08:45 brief as a photo-with-caption. None when the
+    gold-bot creds are absent (caller falls back to a text send);
+    {ok, message_id} otherwise."""
+    try:
+        tg = _load("tg_send", LIVE / "tg_send.py")
+        return tg.send_gold_bot_photo(path, caption=caption,
+                                      thread_id=thread_id,
+                                      reply_to=reply_to)
+    except Exception as e:  # noqa: BLE001
+        print(f"[daily-loop] chabagold photo failed: {e}",
+              file=sys.stderr)
+        return None
+
+
+# --- market surface consolidation (card tg-market-brief-consolidation,
+# parent tg-report-system-consolidation phase 3) -------------------------
+#
+# One ChabaGold 'market' surface carries the whole trading day as a
+# thread: the 08:45 brief photo (market_chart PNG + consolidated
+# caption = brief card + buy-zone screen + news digest) is the anchor;
+# track-midday/close and the reconcile post as reply_parameters
+# replies under it — reply-chaining works WITHOUT forum Topics, and
+# once Tony enables Topics on ChabaGold market_topic_id() additionally
+# routes the anchor into the literal 'market' topic. The 07:20
+# set-stock-screen no longer posts standalone — its card_text is
+# persisted in SCREEN_JSON and absorbed into the brief; the news
+# section reads the wiki-market-news-digest leaf
+# News/Desks/Markets/<day>.
+
+MARKET_NEWS_API = os.environ.get(
+    "WIKI_API_URL", "https://wiki.h3.gizmo-thailand.com/api.php")
+MARKET_NEWS_LEAF = "News/Desks/Markets"
+SCREEN_JSON_NAME = "set50_stock_screen.json"
+SCREEN_STALE_S = 26 * 3600   # screen job runs 07:20 ICT daily
+TG_CAPTION_CAP = 1000        # sendPhoto caption hard limit
+MARKET_BRIEF_MAX_ACTIONABLE = 4
+
+
+def market_topic_id() -> int | None:
+    """ChabaGold 'market' forum topic id, or None — Topics not enabled
+    on the group yet (board request pending); callers then reply-chain
+    in the main chat instead."""
+    try:
+        tg = _load("tg_send", LIVE / "tg_send.py")
+        return tg.market_thread_id()
+    except Exception:
+        return None
+
+
+def ensure_market_topic_id() -> int | None:
+    """market_topic_id() plus createForumTopic self-heal — the 08:45
+    brief (the day's anchor) owns topic creation; once Tony enables
+    Topics on ChabaGold the first brief run creates + binds 'market'.
+    None while the group is a plain chat (reply-chain covers it)."""
+    tid = market_topic_id()
+    if tid is not None:
+        return tid
+    try:
+        tg = _load("tg_send", LIVE / "tg_send.py")
+        return tg.ensure_market_topic()
+    except Exception:
+        return None
+
+
+def _market_anchor(loop: dict, day: str) -> dict:
+    """Today's market-thread anchor — the 08:45 brief message
+    {message_id, topic, at} that tracks + reconcile reply under."""
+    return ((loop.get("market") or {}).get(day) or {})
+
+
+def _market_anchor_set(loop: dict, day: str, resp: dict,
+                       topic: int | None) -> None:
+    mid = (resp or {}).get("message_id")
+    if mid is None:
+        return
+    loop.setdefault("market", {})[day] = {
+        "message_id": int(mid), "topic": topic, "at": _now_iso()}
+
+
+def screen_summary(data_dir: Path) -> dict | None:
+    """Buy-zone screen snapshot absorbed from set_stock_screen's json —
+    None on missing/stale/unparseable. Freshness is file mtime (the
+    job runs 07:20 ICT daily; its `date` field is the last TRADING
+    day, which legitimately lags over weekends)."""
+    p = Path(data_dir) / SCREEN_JSON_NAME
+    try:
+        if time.time() - p.stat().st_mtime > SCREEN_STALE_S:
+            return None
+        j = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return None
+    stocks = [s for s in (j.get("stocks") or [])
+              if isinstance(s, dict)]
+    if not stocks:
+        return None
+    bz = sorted((s for s in stocks if s.get("zone") == "BUY_ZONE"),
+                key=lambda s: -(s.get("mom6") or -9))
+    return {"date": j.get("date"), "index": j.get("index") or {},
+            "buy_zone": bz, "card_text": j.get("card_text")}
+
+
+def screen_brief_line(scr: dict) -> str:
+    """One-line screen digest for the consolidated caption."""
+    idx = scr.get("index") or {}
+    bz = scr.get("buy_zone") or []
+    names = ", ".join(s["t"] for s in bz[:4])
+    if len(bz) > 4:
+        names += f" +{len(bz) - 4}"
+    reg = ("above" if idx.get("above") else "BELOW") + " sma200"
+    return (f"Screen {scr.get('date')}: {len(bz)} BUY ZONE"
+            + (f" ({names})" if names else "")
+            + f" · SET50 {reg}")
+
+
+def _shift_day(day: str, delta: int) -> str:
+    return (datetime.strptime(day, "%Y-%m-%d").date()
+            + timedelta(days=delta)).isoformat()
+
+
+def _news_leaf_items(day: str) -> list[dict]:
+    """Parse the wiki-market-news-digest leaf News/Desks/Markets/<day>
+    wikitext into [{section,title,source,link}] in page order."""
+    q = urllib.parse.urlencode({
+        "action": "query", "prop": "revisions",
+        "titles": f"{MARKET_NEWS_LEAF}/{day}",
+        "rvprop": "content", "rvslots": "main", "format": "json"})
+    with urllib.request.urlopen(MARKET_NEWS_API + "?" + q,
+                                timeout=20) as r:
+        d = json.loads(r.read())
+    pages = (d.get("query") or {}).get("pages") or {}
+    page = next(iter(pages.values()), {})
+    if "missing" in page:
+        return []
+    text = str((((page.get("revisions") or [{}])[0])
+                .get("slots") or {}).get("main", {}).get("*", ""))
+    items, section = [], None
+    for ln in text.splitlines():
+        ln = ln.strip()
+        if ln.startswith("==="):
+            section = ln.strip("= ").strip() or section
+            continue
+        m = re.match(r"^\*\s+\[([^\]]+)\](.*)$", ln)
+        if not m:
+            continue
+        link_title, tail = m.groups()
+        url, _, title = link_title.partition(" ")
+        src = ""
+        sm = re.search(r"—\s*([^·—]+?)\s*(?:·|$)", tail)
+        if sm:
+            src = sm.group(1).strip()
+        items.append({"section": section or "News", "title": title,
+                      "source": src, "link": url})
+    return items
+
+
+def news_items(day: str, limit: int = 3) -> list[dict]:
+    """Top market-news items for the brief — today's digest leaf,
+    falling back to the previous day (the digest runs 07:30 ICT; a
+    missing/empty leaf on a holiday weekend carries Friday's). At most
+    one item per section so the caption spans Gold/FX-THB/SET rather
+    than three gold headlines."""
+    for d in (day, _shift_day(day, -1)):
+        try:
+            items = _news_leaf_items(d)
+        except Exception as e:  # noqa: BLE001 — news is additive
+            print(f"[daily-loop] news leaf {d} fetch failed: {e}",
+                  file=sys.stderr)
+            items = []
+        if not items:
+            continue
+        seen, picked = set(), []
+        for it in items:
+            if it["section"] in seen:
+                continue
+            seen.add(it["section"])
+            picked.append(it)
+            if len(picked) >= limit:
+                break
+        return picked
+    return []
+
+
+def _news_caption_line(items: list[dict]) -> str | None:
+    if not items:
+        return None
+    def _t(it):
+        title = it["title"]
+        return title if len(title) <= 60 else title[:57].rstrip() + "…"
+    return "News: " + " · ".join(
+        f"{_t(it)} — {it.get('source') or it['section']}"
+        for it in items)
+
+
+def market_brief_text(day: str, plans: list[dict], regime: dict,
+                      n_open: int, errors: list[str],
+                      sector: dict | None = None,
+                      screen: dict | None = None,
+                      news: list | None = None) -> str:
+    """The consolidated 08:45 message — brief card + buy-zone screen +
+    news digest, trimmed to the TG photo-caption budget. News items
+    drop first (3 -> 0), then actionable plans shrink; hard-truncate
+    only as a last resort."""
+    scr_line = screen_brief_line(screen) if screen else None
+    news = news or []
+    txt = ""
+    for n_news in range(min(len(news), 3), -1, -1):
+        for n_act in (MARKET_BRIEF_MAX_ACTIONABLE, 3, 2):
+            extra = [x for x in (scr_line,
+                                 _news_caption_line(news[:n_news]))
+                     if x]
+            txt = brief_card_text(day, plans, regime, n_open, errors,
+                                  sector=sector, extra_lines=extra,
+                                  max_actionable=n_act)
+            if len(txt) <= TG_CAPTION_CAP:
+                return txt
+    return txt[:TG_CAPTION_CAP - 1].rstrip() + "…"
+
+
+def _market_chart_png(data_dir: Path, day: str) -> str | None:
+    """Render market_chart.py (NW/XAU-THB/SET50 sparklines + zone bar)
+    via SYSTEM python3 — the lab .venv has no matplotlib (the
+    portfolio_digest precedent: system python carries it). Returns the
+    PNG path, or None on any failure — the text card always delivers."""
+    try:
+        out = Path(data_dir) / f"market_chart-{day}.png"
+        r = subprocess.run(
+            ["python3", str(LIVE / "market_chart.py"),
+             "--data", str(data_dir), "--out", str(out)],
+            capture_output=True, text=True, timeout=120)
+        if r.returncode != 0 or not out.exists():
+            print(f"[daily-loop] market chart failed: "
+                  f"{(r.stderr or r.stdout or '')[-300:]}",
+                  file=sys.stderr)
+            return None
+        return str(out)
+    except Exception as e:  # noqa: BLE001
+        print(f"[daily-loop] market chart failed: {e}", file=sys.stderr)
+        return None
 
 
 def _trendlines_photo(regime: dict, data_dir: Path, day: str,
@@ -2371,7 +2634,8 @@ def _trendlines_photo(regime: dict, data_dir: Path, day: str,
 
 
 def publish_event(title: str, body: str, idem: str, dry_run: bool,
-                  meta_extra: dict | None = None) -> dict:
+                  meta_extra: dict | None = None,
+                  parent: str | None = None) -> dict:
     meta = {"summary": title[:80], "daily_loop": True,
             "advisory_only": True}
     meta.update(meta_extra or {})
@@ -2391,6 +2655,8 @@ def publish_event(title: str, body: str, idem: str, dry_run: bool,
         "occurred_at": _now_iso(),
         "meta": meta,
     }
+    if parent:
+        payload["parent"] = parent
     if dry_run:
         return {"dry_run": True, "would_post": title}
     return sa.post_json(f"{sa.board_api_base()}/publish", payload)
@@ -2929,7 +3195,12 @@ def run_track(a, log) -> int:
         sa.marks_append(state_dir, fresh_marks)
         if fire:
             if not a.no_tg:
-                results["chabagold"] = _tg_send(body)
+                # market consolidation: reply under the day's 08:45
+                # brief anchor (reply-chain; market topic when enabled)
+                anch = _market_anchor(loop, day)
+                results["chabagold"] = _tg_send(
+                    body, reply_to=anch.get("message_id"),
+                    thread_id=market_topic_id())
                 log(f"chabagold: {results['chabagold']}")
             if not a.no_publish:
                 try:
@@ -2937,7 +3208,11 @@ def run_track(a, log) -> int:
                         title, body[:3500], idem, dry_run=False,
                         meta_extra={"deviations": [
                             d["detail"] for d in deviations[:10]],
-                            "slot": slot})
+                            "slot": slot,
+                            "market_anchor":
+                                (_market_anchor(loop, day)
+                                 .get("message_id"))},
+                        parent=f"daily-brief-{day}")
                 except Exception as e:
                     results["publish_error"] = str(e)
                     log(f"publish FAILED: {e}")
@@ -3043,11 +3318,27 @@ def run_brief(a, log) -> int:
                            regime.get("errors"),
                            shadow_lines=sh_lines, trigger_lines_=trig_lines,
                            sector=radar)
-    # V2 two-tier brief: TG + /publish carry the <=9-line card; the
-    # full detail body is kept in loop_state for audit (the wiki
-    # journal plan table + reconcile body carry it durably).
-    body = brief_card_text(day, plans, regime, n_open,
-                           regime.get("errors"), sector=radar)
+    # market consolidation (tg-market-brief-consolidation): the one
+    # 08:45 message absorbs the 07:20 buy-zone screen card + the
+    # wiki-market-news-digest items — screen card_text + sectioned
+    # news links ride the long-form /publish body.
+    screen = screen_summary(data_dir)
+    news = news_items(day)
+    if screen and screen.get("card_text"):
+        body_full += "\n\n" + str(screen["card_text"])
+    if news:
+        body_full += "\n\nMarket news (wiki desk):\n" + "\n".join(
+            f"- [{it['title']}]({it.get('link') or ''}) — "
+            f"{it.get('source') or it.get('section')}"
+            for it in news)
+    body_full = body_full[:3400]
+    # V2 two-tier brief: TG + /publish carry the consolidated market
+    # card (brief + screen + news, photo-caption budget); the full
+    # detail body is kept in loop_state for audit (the wiki journal
+    # plan table + reconcile body carry it durably).
+    body = market_brief_text(day, plans, regime, n_open,
+                             regime.get("errors"), sector=radar,
+                             screen=screen, news=news)
     title = f"SET daily brief {day} — pre-open"
     idem = "daily-brief:" + day + ":" + hashlib.sha256(
         body.encode()).hexdigest()[:8]
@@ -3082,17 +3373,31 @@ def run_brief(a, log) -> int:
             log(f"bridge: {n_pending_new} pending hypothetical "
                 f"entr{'y' if n_pending_new == 1 else 'ies'} registered")
             results["bridge_pending_new"] = n_pending_new
+        topic = ensure_market_topic_id()
         if not a.no_tg:
-            results["chabagold"] = _tg_send(body)
+            # ONE market message: market_chart PNG as a
+            # photo-with-caption; text-only fallback keeps the day's
+            # thread anchor alive when the chart/photo path fails.
+            chart = _market_chart_png(data_dir, day)
+            resp = _tg_send_photo(chart, caption=body,
+                                  thread_id=topic) if chart else None
+            if not (resp and resp.get("ok")):
+                resp = _tg_send(body, thread_id=topic)
+            results["chabagold"] = resp
+            _market_anchor_set(loop, day, resp, topic)
             log(f"chabagold: {results['chabagold']}")
         if not a.no_publish:
             try:
                 photo = _trendlines_photo(regime, data_dir, day,
                                           state_dir)
                 results["publish"] = publish_event(
-                    title, body[:3500], idem, dry_run=False,
-                    meta_extra=({"tg_photo_path": photo}
-                                if photo else None))
+                    title, body_full, idem, dry_run=False,
+                    meta_extra=({"tg_photo_path": photo,
+                                 "market_topic": topic,
+                                 "market_anchor": True}
+                                if photo else
+                                {"market_topic": topic,
+                                 "market_anchor": True}))
             except Exception as e:
                 results["publish_error"] = str(e)
                 log(f"publish FAILED: {e}")
@@ -3118,6 +3423,9 @@ def run_brief(a, log) -> int:
                                         radar.get("counter_regime")}
                                    if radar else None),
                                "full_body": body_full,
+                               "market": {"topic": topic,
+                                          "screen": bool(screen),
+                                          "news_items": len(news)},
                                "shadow_books": list(
                                    (loop.get("shadow_book") or {}).keys())}
         save_loop_state(state_dir, loop)
@@ -3397,7 +3705,12 @@ def run_reconcile(a, log) -> int:
                               deviations, scoreboard, shadow=shadow,
                               bridge_activity=bridge_activity)
         if not a.no_tg:
-            results["chabagold"] = _tg_send(body)
+            # market consolidation: post-close update replies under
+            # the day's 08:45 brief anchor in the market thread.
+            anch = _market_anchor(loop, day)
+            results["chabagold"] = _tg_send(
+                body, reply_to=anch.get("message_id"),
+                thread_id=market_topic_id())
             log(f"chabagold: {results['chabagold']}")
         material = bool(closures or deviations)
         if material and not a.no_publish:
@@ -3408,7 +3721,11 @@ def run_reconcile(a, log) -> int:
             try:
                 results["publish"] = publish_event(
                     title, body[:3500], idem, dry_run=False,
-                    meta_extra={"deviations": deviations[:10]})
+                    meta_extra={"deviations": deviations[:10],
+                                "market_anchor":
+                                    (_market_anchor(loop, day)
+                                     .get("message_id"))},
+                    parent=f"daily-brief-{day}")
             except Exception as e:
                 results["publish_error"] = str(e)
                 log(f"publish FAILED: {e}")

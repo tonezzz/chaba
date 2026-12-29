@@ -211,6 +211,22 @@ def send_gold_bot_photo(path, caption="", thread_id=None, reply_to=None):
         return None
 
 
+def delete_gold_bot_message(message_id):
+    """Best-effort deleteMessage for a card this bot posted (topic
+    migration cleanup — a card re-posted into the 'market' topic must
+    not leave a frozen duplicate in the main chat). True on API ok."""
+    creds = gold_bot_creds()
+    if creds is None or message_id is None:
+        return False
+    token, chat, _thread = creds
+    try:
+        res = _tg_api(token, "deleteMessage",
+                      {"chat_id": chat, "message_id": int(message_id)})
+        return bool(res.get("ok"))
+    except Exception:
+        return False
+
+
 def send_relay(port, text, thread_id=None, project_id=None,
                edit_message_id=None):
     """Legacy path: ssh idc03 -> curl 127.0.0.1:<port>/send.
