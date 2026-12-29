@@ -313,7 +313,8 @@ def entity_from_args(a):
         if not a.base_url:
             raise SystemExit("--entity systemone requires --base-url")
         return systemone_entity_factory(
-            a.base_url, model=a.model or "jev-latest", briefs=briefs)
+            a.base_url, model=a.model or "jev-latest", briefs=briefs,
+            timeout=getattr(a, "timeout", 180) or 180)
     if a.entity == "laya":
         return laya_entity_factory(
             checkpoint=getattr(a, "laya_checkpoint", "english"),
@@ -469,6 +470,9 @@ def main():
     ap.add_argument("--delay", type=float, default=0.0,
                     help="sleep seconds between cases — stay under free-lane "
                     "RPM windows (429 bursts show as parse-fail otherwise)")
+    ap.add_argument("--timeout", type=int, default=180,
+                    help="per-attempt HTTP timeout seconds (systemone/laya "
+                    "entities; raise for saturated remote backends)")
     ap.add_argument("--briefs", default="",
                     help="per-case job briefs json from brief_builder.py "
                     "--corpus-briefs (leave-one-out); injects job_brief "
