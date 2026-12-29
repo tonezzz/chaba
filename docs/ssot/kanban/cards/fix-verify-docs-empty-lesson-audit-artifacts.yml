@@ -1,7 +1,7 @@
 id: fix-verify-docs-empty-lesson-audit-artifacts
 title: 'verify-docs fails weekly: remove 0-byte lesson-audit JSONs + harden writers'
 column: doing
-updated: 2026-12-29 23:24
+updated: 2026-12-29 23:31
 priority: high
 tags:
 - timer-alert
@@ -167,6 +167,10 @@ comms:
     via tmp+fsync+os.replace (atomic_write_json). 3) Chose verify-docs.sh exemption scoped to the two kanban-commit-swept
     generated dirs (lesson-audit/, education-maintenance/) — kanban-commit cant filter by size and skipping would
     leave files permanently dirty/conflicting. Also .gitig
+- at: 2026-12-29 23:31
+  from: chaba
+  text: 'merge-sweep: devin-task-20261229-231921-follow-up-to-timer-alert-tony- no longer active on mn01 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-29'
 ansible: 'na: repo-only change — git rm of 2 generated artifacts + lessons-audit.py/verify-docs.sh hardening in
   chaba; no host mutation beyond normal repo-sync + one manual systemctl --user start verify-docs.service on tony-omen
@@ -181,6 +185,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261229-231921-follow-up-to-timer-alert-tony-
+  sweep:
+    stale_running: 2026-12-29 23:31
 claim:
   since: 2026-12-29 23:18
   session: 20261229-231921-follow-up-to-timer-alert-tony-
