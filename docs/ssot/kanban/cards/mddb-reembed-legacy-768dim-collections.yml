@@ -1,0 +1,53 @@
+id: mddb-reembed-legacy-768dim-collections
+title: Re-embed 7 legacy 768-dim mddb collections to bge-m3
+column: backlog
+updated: 2026-12-29 23:09
+priority: medium
+spec: 'Found during MEM-3645 vector-algo eval (report docs/reports/2026-12-29-mddb-vector-algorithm-eval.md). 7
+  collections hold vectors from a legacy embedder (768-dim, majority per sq sameDimension probe): ada-ha-bank-devin-tony
+  (112,988 chunks — #2 bank, genuinely MIXED dim: 768 majority + 1024 minority), ada-ha-bank-home, ada-ha-bank-ideas-tony,
+  ada-ha-bank-personal-nhong, ada-ha-nlm-answers-michael, code-patterns, scratch-replication-probe. Impact TODAY
+  under flat: text queries embed at 1024-dim and flat/bq skip mismatched vectors per-vector, so the 768 majority
+  is already invisible to vector search on those banks (fts/hybrid still cover; hybrid=1.0 on devin-tony eval).
+  Impact if sq/sq4 ever enabled: those collections return total=0 for ALL text queries (index-level dim gate). Also:
+  sq/sq4 drop minority-dim vectors at Train even for matching queries. Task: re-embed the affected collections with
+  bge-m3 (1024-dim) — check mddb reindex/embedding-worker path or collection config; verify with queryVector@768
+  vs @1024 probes per collection afterward. Side note: mddb logged embedding-provenance warnings for code-patterns
+  + scratch-replication-probe on follower restart — the other 5 presumably lack per-doc provenance metadata.'
+ref: MEM-3674
+comms:
+- at: 2026-12-29 23:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 23:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares genuinely,
+    total, warning)'
+- at: 2026-12-29 23:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares already,
+    chunk, embedding, mem, skip)'
+- at: 2026-12-29 23:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-plane-sq4-bq-vector-algorithm-e-f8ba5b'' (doing/running
+    shares algorithm, restart, sq4, vector)'
+- at: 2026-12-29 23:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/queued shares cover,
+    invisible, mem)'
+- at: 2026-12-29 23:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares config, during, michael, still)'
+- at: 2026-12-29 23:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares config, hold, invisible, pattern)'
+- at: 2026-12-29 23:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares during, home, presumably, still)'
+- at: 2026-12-29 23:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-bank-all-embed-query-o-bf4b39'' (review/done
+    shares query, search, vector)'
