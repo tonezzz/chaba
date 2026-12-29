@@ -352,10 +352,11 @@ class Admit(unittest.TestCase):
         self.assertTrue(any(r.startswith("unknown_profile")
                             for r in d["reasons"]))
 
-    def test_disabled_profile_denied(self):
-        # the committed branch-code profile is disabled — admitting
-        # its envelope must fail on profile_disabled /
-        # profile_not_unattended even at the right stage
+    def test_branch_code_unattended_denied(self):
+        # branch-code enabled 2026-12-29 (OPS-3530 ph.4) but
+        # unattended:false — its unattended envelope must still fail on
+        # profile_not_unattended even at the right stage; only
+        # profile_disabled is gone.
         env = mk_env(task_class="branch_code", stage="S5",
                      profile="branch-code",
                      model="litellm/claude-fable-5.1",
@@ -368,7 +369,7 @@ class Admit(unittest.TestCase):
                       env_get=lambda k, d=None:
                       "1" if k == "OPENCODE_LANES" else d)
         self.assertFalse(d["admit"])
-        self.assertIn("profile_disabled:branch-code", d["reasons"])
+        self.assertNotIn("profile_disabled:branch-code", d["reasons"])
         self.assertIn("profile_not_unattended:branch-code",
                       d["reasons"])
 
