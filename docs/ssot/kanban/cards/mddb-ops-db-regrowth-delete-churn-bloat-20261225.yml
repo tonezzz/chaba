@@ -1,7 +1,7 @@
 id: mddb-ops-db-regrowth-delete-churn-bloat-20261225
 title: mddb-ops DB regrows ~20-30G/day under delete churn — weekly compact can't keep up (+52G/wk fleet warn)
 column: backlog
-updated: 2026-12-29 15:31
+updated: 2026-12-29 16:00
 brief: 'Post-compaction regrowth measured: 8.6G->38G in ~46h (pre-fix), 8.6G->28.6G in ~46h (post-fix, needed 2nd
   manual compact 12-24 18:41), now 12G and climbing again within hours. Delete-batch churn + metaIndexCount ~4.6M
   on host-logs scatters bbolt freelist pages; file never shrinks between compactions. Fleet growth warn: ops +52G/wk.
@@ -111,6 +111,13 @@ comms:
   text: 'Triage (2026-12-29): partially mitigated / needs decision — third compaction done 2026-12-29 (28.5G->4.3G)
     but regrowth/churn root cause remains. Next: Tony picks retention/fork/maintenance cadence option; split execution
     card.'
+- at: 2026-12-29 16:00
+  from: devin
+  text: 'Fork-level delete-path root cause found (mddb-fork services/mddbd): HTTP /v1/delete-batch does NOT use
+    BatchDeleter — http_handlers_delete.go handleDeleteBatch loops s.deleteDocumentInternal per doc. Each doc =
+    1 bbolt write tx (fsync: doc+bykey+~9 meta-idx+revisions) + afterDelete -> FTSIndex.Remove = a SECOND bbolt
+    write tx, plus TTL/geo/cache/webhook/SSE per doc. A 500-doc batch = ~1000 sequential fsync txs -> observed ~193s.
+    Meanwhile gRPC DeleteBatch and MCP already use BatchDeleter.Process'
 spec_verified: '2026-12-25'
 ansible: 'na: decision card — options span fork code change (mddb-fork), ansible cadence change (mddb-ops-maintenance.yml),
   and retention policy (ssot.mddb-retention.yml); needs Tony''s pick before any playbook applies'
