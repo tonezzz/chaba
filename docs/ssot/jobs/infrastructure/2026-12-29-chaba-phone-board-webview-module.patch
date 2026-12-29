@@ -1,0 +1,210 @@
+From 8f0d35679560b50376a23ba7ed4c11b524501ee5 Mon Sep 17 00:00:00 2001
+From: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 07:10:44 +0700
+Subject: [PATCH] =?UTF-8?q?feat(board):=20Board=20module=20=E2=80=94=20Web?=
+ =?UTF-8?q?View=20to=20hosted=20board2=20kanban=20(OPS-3127=20item=204)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Replaces the Termux-only phoneapp.py :8000 /kanban surface: with Termux
+dead the Board tile still renders the live board and card actions hit
+the same board-api. Mirrors TradingScreen's WebView-hub pattern
+(tailnet primary, one-shot LAN fallback, non-http scheme handoff,
+back-navigation). Re-implementation on current main — the original
+dispatch/25691223-134914-board-webview branch never landed and is absent
+from origin.
+
+Card: chaba-phone-board-webview-module / chaba-phone-termux-offload
+---
+ .../java/dev/chaba/phone/modules/Modules.kt   |   2 +
+ .../java/dev/chaba/phone/ui/BoardScreen.kt    | 115 ++++++++++++++++++
+ .../main/java/dev/chaba/phone/ui/ChabaHome.kt |   1 +
+ .../dev/chaba/phone/modules/ModulesTest.kt    |  12 ++
+ 4 files changed, 130 insertions(+)
+ create mode 100644 app/src/main/java/dev/chaba/phone/ui/BoardScreen.kt
+
+diff --git a/app/src/main/java/dev/chaba/phone/modules/Modules.kt b/app/src/main/java/dev/chaba/phone/modules/Modules.kt
+index 8554e80..a9a32fe 100644
+--- a/app/src/main/java/dev/chaba/phone/modules/Modules.kt
++++ b/app/src/main/java/dev/chaba/phone/modules/Modules.kt
+@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Mic
+ import androidx.compose.material.icons.filled.Person
+ import androidx.compose.material.icons.filled.MusicNote
+ import androidx.compose.material.icons.filled.Place
++import androidx.compose.material.icons.filled.ViewKanban
+ import androidx.compose.material.icons.filled.Settings
+ import androidx.compose.material.icons.filled.Monitor
+ import androidx.compose.ui.graphics.vector.ImageVector
+@@ -52,6 +53,7 @@ object Modules {
+         ChabaModule("voice-kaewta", "Kaewta", "kk-ha household", Icons.Filled.Face, "live", "kaewta"),
+         // voice-ada-lab (:8006 triage) removed 2026-12-28 — see Personas.kt.
+         ChabaModule("inbox", "Needs You", "decisions, waits & failures", Icons.Filled.Inbox, "live"),
++        ChabaModule("board", "Board", "kanban board", Icons.Filled.ViewKanban, "live"),
+         ChabaModule("record", "Record", "wav capture + format", Icons.Filled.GraphicEq, "live"),
+         ChabaModule("music", "Music", "KK library · navidrome", Icons.Filled.MusicNote, "live"),
+         ChabaModule("trading", "Trading", "reports & books", Icons.Filled.CandlestickChart, "live"),
+diff --git a/app/src/main/java/dev/chaba/phone/ui/BoardScreen.kt b/app/src/main/java/dev/chaba/phone/ui/BoardScreen.kt
+new file mode 100644
+index 0000000..7d736ed
+--- /dev/null
++++ b/app/src/main/java/dev/chaba/phone/ui/BoardScreen.kt
+@@ -0,0 +1,115 @@
++package dev.chaba.phone.ui
++
++import android.annotation.SuppressLint
++import android.content.ActivityNotFoundException
++import android.content.Intent
++import android.net.Uri
++import android.webkit.WebResourceError
++import android.webkit.WebResourceRequest
++import android.webkit.WebView
++import android.webkit.WebViewClient
++import androidx.activity.compose.BackHandler
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.viewinterop.AndroidView
++import dev.chaba.phone.BuildConfig
++
++/**
++ * Board module — hosted board2 kanban in a WebView
++ * (card chaba-phone-board-webview-module, OPS-3127 item 4). Replaces
++ * the Termux-only phoneapp.py :8000 /kanban surface: with Termux dead
++ * the Board tile still renders the live board and card actions hit the
++ * same board-api the PWA used. Zero secrets in the app — board2 is a
++ * static no-store view; mutations go through /apps/board-api.
++ */
++private const val BOARD_URL_TAILNET = "https://tony-dell.taila0626a.ts.net/apps/board2/"
++private const val BOARD_URL_LAN = "http://192.168.2.67/apps/board2/"
++
++@SuppressLint("SetJavaScriptEnabled")
++@Composable
++fun BoardScreen(modifier: Modifier = Modifier) {
++    val context = LocalContext.current
++    var webViewRef by remember { mutableStateOf<WebView?>(null) }
++    var canGoBack by remember { mutableStateOf(false) }
++    var triedLanFallback by remember { mutableStateOf(false) }
++
++    BackHandler(enabled = canGoBack) {
++        webViewRef?.goBack()
++    }
++
++    AndroidView(
++        modifier = modifier.fillMaxSize(),
++        factory = { ctx ->
++            WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
++            WebView(ctx).apply {
++                settings.javaScriptEnabled = true
++                settings.domStorageEnabled = true
++                settings.mediaPlaybackRequiresUserGesture = true
++                webViewClient = object : WebViewClient() {
++                    override fun shouldOverrideUrlLoading(
++                        view: WebView,
++                        request: WebResourceRequest,
++                    ): Boolean {
++                        val url = request.url ?: return false
++                        // http(s) stays inside the WebView; non-web
++                        // schemes hand off to the system so links never
++                        // dead-end.
++                        if (url.scheme == "http" || url.scheme == "https") {
++                            return false
++                        }
++                        return try {
++                            context.startActivity(
++                                Intent(Intent.ACTION_VIEW, Uri.parse(url.toString()))
++                            )
++                            true
++                        } catch (_: ActivityNotFoundException) {
++                            true
++                        }
++                    }
++
++                    override fun onReceivedError(
++                        view: WebView,
++                        request: WebResourceRequest,
++                        error: WebResourceError,
++                    ) {
++                        super.onReceivedError(view, request, error)
++                        // On home Wi-Fi without Tailscale, fall back once
++                        // from the tailnet URL to the tony-dell LAN relay.
++                        if (request.isForMainFrame &&
++                            !triedLanFallback &&
++                            request.url?.toString()?.startsWith(BOARD_URL_TAILNET) == true
++                        ) {
++                            triedLanFallback = true
++                            view.loadUrl(BOARD_URL_LAN)
++                        }
++                    }
++
++                    override fun onPageFinished(view: WebView, url: String?) {
++                        super.onPageFinished(view, url)
++                        canGoBack = view.canGoBack()
++                    }
++
++                    override fun doUpdateVisitedHistory(
++                        view: WebView,
++                        url: String?,
++                        isReload: Boolean,
++                    ) {
++                        super.doUpdateVisitedHistory(view, url, isReload)
++                        canGoBack = view.canGoBack()
++                    }
++                }
++                webViewRef = this
++                loadUrl(BOARD_URL_TAILNET)
++            }
++        },
++        update = { view ->
++            canGoBack = view.canGoBack()
++        },
++    )
++}
+diff --git a/app/src/main/java/dev/chaba/phone/ui/ChabaHome.kt b/app/src/main/java/dev/chaba/phone/ui/ChabaHome.kt
+index e06b57c..cdf3d0b 100644
+--- a/app/src/main/java/dev/chaba/phone/ui/ChabaHome.kt
++++ b/app/src/main/java/dev/chaba/phone/ui/ChabaHome.kt
+@@ -285,6 +285,7 @@ fun ChabaHome(
+                     modifier = Modifier.padding(pad),
+                 )
+                 module.id == "inbox" -> InboxScreen(Modifier.padding(pad))
++                module.id == "board" -> BoardScreen(Modifier.padding(pad))
+                 module.id == "record" -> RecorderScreen(Modifier.padding(pad))
+                 module.id == "music" -> MusicScreen(Modifier.padding(pad))
+                 module.id == "trading" -> TradingScreen(Modifier.padding(pad))
+diff --git a/app/src/test/java/dev/chaba/phone/modules/ModulesTest.kt b/app/src/test/java/dev/chaba/phone/modules/ModulesTest.kt
+index ac6e7f1..9bac70a 100644
+--- a/app/src/test/java/dev/chaba/phone/modules/ModulesTest.kt
++++ b/app/src/test/java/dev/chaba/phone/modules/ModulesTest.kt
+@@ -2,6 +2,7 @@ package dev.chaba.phone.modules
+ 
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.CandlestickChart
++import androidx.compose.material.icons.filled.ViewKanban
+ import dev.chaba.phone.Persona
+ import org.junit.Assert.assertEquals
+ import org.junit.Assert.assertNotNull
+@@ -68,4 +69,15 @@ class ModulesTest {
+         assertEquals(null, m.personaId)
+         assertEquals(Icons.Filled.CandlestickChart, m.icon)
+     }
++
++    @Test
++    fun `board module is registered as live hub`() {
++        val m = Modules.byId("board")
++        assertNotNull("board module missing", m)
++        assertEquals("Board", m!!.title)
++        assertEquals("kanban board", m.subtitle)
++        assertEquals("live", m.phase)
++        assertEquals(null, m.personaId)
++        assertEquals(Icons.Filled.ViewKanban, m.icon)
++    }
+ }
+-- 
+2.43.0
+
