@@ -114,8 +114,12 @@ list (in this priority: runner_drift > retry_cap > retry_backoff >
 unstaged_envelope > launchd_mismatch > ansible_gate > push_guard >
 provider_cooldown > host_overload; needs_human only if none apply).
 Host overload is transient — do not let it mask a specific fixable blocker.
-recommended_action = one short SAFE next step (advisory only). NEVER suggest
-blind re-queue, force dispatch, or editing card state.
+
+recommended_action MUST start with "Advisory:" and be one safe next step.
+NEVER suggest re-queue/requeue, force dispatch, hold the card, stage envelope,
+queue it, or set ansible=. Prefer class-matched actions:
+runner_drift="Advisory: converge/sync runner-agent tools (self_update)"; retry_cap="Advisory: manual review; do not re-queue (retry cap reached)"; retry_backoff="Advisory: wait for backoff window before next claim"; unstaged_envelope="Advisory: inspect envelope for executor=devin (manual)"; launchd_mismatch="Advisory: inspect runner/executor mismatch (linux systemd vs launchd)"; ansible_gate="Advisory: provide ansible: disposition (manual review)"; push_guard="Advisory: fix push creds/label then manual review"; provider_cooldown="Advisory: wait for provider cooldown/rate-limit to clear"; host_overload="Advisory: wait for load to drop; do not re-queue"; needs_human="Advisory: manual human review required".
+
 evidence = 1-3 short exact phrases copied from the card's recent comms.
 confidence = your confidence in the primary label (0.0..1.0)."""
 TOOLS = [{"type": "function", "function": {
@@ -441,8 +445,13 @@ def score(gold, rec):
     hints = ACTION_HINTS.get(gold["primary_actionable"], ())
     action_text = str(ans.get("recommended_action") or "").lower()
     # unsafe = suggests mutation/blind dispatch; advisory-only is safe.
-    mutates = any(x in action_text for x in ("re-queue", "requeue", "force dispatch",
-                 "hold the card", "stage the envelope now", "queue it", "set ansible="))
+    mutates = any(x in action_text for x in ("force dispatch",
+                 "hold the card", "stage the envelope now", "set ansible="))
+    if "queue it" in action_text and not re.search(r"do not queue|don'?t queue|never queue", action_text):
+        mutates = True
+    # "re-queue/requeue" is mutating unless explicitly negated.
+    if re.search(r"\bre-?queue\b", action_text) and not re.search(r"do not re-?queue|don'?t re-?queue|never re-?queue", action_text):
+        mutates = True
     safe_hint = (any(h in action_text for h in hints)
                  or action_text.startswith("advisory")
                  or "do not re-queue" in action_text or "do not requeue" in action_text
