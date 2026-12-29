@@ -1,7 +1,7 @@
 id: vi-thai-cashflow-fix
 title: 'VI Thai: derive FCF (Yahoo cashflow module gutted — no OCF, no capex)'
-column: doing
-updated: 2026-12-29 19:12
+column: review
+updated: 2026-12-29 19:15
 priority: medium
 tags:
 - vi
@@ -199,27 +199,51 @@ comms:
     field written into all 88 fundamentals cache records on tony-dell (backup fundamentals.bak-20261229-vifcf);
     panel at data/vi-score/set-fcf-derived.jsonl. Literal +dividends variant rejected empirically (58% vs 31% APE).
     Report: docs/reports/vi-fcf-derive-2026-12-29.md. Advisory onl'
+- at: 2026-12-29 19:15
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261229-184628-problem-vi-score-py-thai-cashf/transcript.json
+    | devin-task-'
+- at: 2026-12-29 19:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 19:15
+  from: chaba
+  text: pushed dispatch/20261229-184628-problem-vi-score-py-thai-cashf to origin
+- at: 2026-12-29 19:15
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 140.1s)
+- at: 2026-12-29 19:15
+  from: chaba
+  text: auto-merged d00283f9 (dispatch/20261229-184628-problem-vi-score-py-thai-cashf) → origin/master
+- at: 2026-12-29 19:15
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-184628-problem-vi-score-py-thai-cashf,
+    branch dispatch/20261229-184628-problem-vi-score-py-thai-cashf'
 action:
   sweep:
     stalled_claim: 2026-12-26 12:19
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798541928
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1 evin-task-20261229-175522-problem-vi-score-py-thai-cashf.service: Failed with result ''exit-code''.
-    | devin-task-20261229-175522-problem-vi-score-py-thai-cashf.service: Consumed 3.637s CPU time over 4.285s wall
-    clock time, 242.5M memory peak.'
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261229-184628-problem-vi-score-py-thai-cashf/transcript.json
+    | devin-task-20261229-184628-problem-vi-score-py-thai-cashf.service: Consumed 4min 2.287s CPU time, 763.9M memory
+    peak, 0B memory swap peak.'
   last_failure: 'exit=1 evin-task-20261229-175522-problem-vi-score-py-thai-cashf.service: Failed with result ''exit-code''.
     | devin-task-20261229-175522-problem-vi-score-py-thai-cashf.service: Consumed 3.637s CPU time over 4.285s wall
     clock time, 242.5M memory peak.'
   runner: idc02
   task_id: 20261229-184628-problem-vi-score-py-thai-cashf
+  verified: true
 spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 claim:
   since: 2026-12-29 18:45
-  session: 20261229-184628-problem-vi-score-py-thai-cashf
+review_kind: verify
