@@ -1,0 +1,68 @@
+id: 2026-12-29-opencode-lane-capacity-live-verify
+title: OPS-3530 live re-verification — 4-host S3 pool env confirmed, OPS-3545 fix merged, remaining gates are Tony-side
+card: opencode-lane-capacity-expansion-grow-ca-9b8d90
+ref: OPS-3530 (attempt 6, dispatch 20261229-083731 on mn01)
+date: 2026-12-29
+status: phases 1/2/6 done and merged (6f402834); phase 3 awaiting Tony fast-track; phase 4 model picked, profile enable gated on S5; phase 5 awaiting Tony key mint + ~07:00Z quota reset
+
+live_state_verified: |
+  - mn01 + tony-omen stage.json current_stage=S3 (operator fast-track
+    attestations cda6a589/9dcd1ef8 in stage history, by=tony).
+  - OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen present in
+    runner-agent.service Environment on mn01 (local systemctl show),
+    con01 and tony-omen (ssh systemctl show); host_vars codified for
+    all four in ansible/inventory/host_vars/*/vars.yml (merged).
+  - idc02 installed ~/.local/bin/runner-agent == repo master bytes
+    (md5 4d07baa3, S3_STAGED_PROFILES = 8 profiles incl. info-find /
+    mddb-sequence / gs-capture-eval).
+  - mn01/con01/tony-omen installed snapshot is one merge behind
+    (md5 8a4426f0, 5-profile set, mtime 2026-12-29 06:04 — predates the
+    08:19 merge 6f402834). Self-heals: chaba-repo-sync pulls master
+    (~hourly), then runner-agent._self_update installs the pinned repo
+    copy on the next 60s poll once manifest pin matches. No manual
+    step needed; until then those hosts deny the 3 newest profiles at
+    claim admission (fail-closed, falls back per contract).
+  - Phase 1 done-condition already proven 2026-12-28: pool-proof card
+    envelopes claimed on mn01/idc02/con01 (3 hosts), idc02+con01 runs
+    verdict=pass artifact_landed=true.
+
+phase3_s4: |
+  OPS-3545 fix (doc-draft tool_denial scoring) merged a240b8aa at
+  05:25 — the poison-card root cause is landed. Tony's board answer
+  (08:32): "fix-then-fasttrack — land the OPS-3545 fix first, then I
+  run lane_gate fast-track S3->S4 on idc02 with attestation". As of
+  ~08:45 idc02 stage.json still reads S3 — the fast-track is Tony's
+  pending action, not blocked on code. The stale-ledger review would
+  still print rollback (old failures stay in the S3 ledger); that is
+  exactly the case fast-track exists for.
+
+phase4_s5: |
+  litellm/or-deepseek-v4-flash registered in lane_gate.STRONG_MODELS +
+  PRICE_TABLE ($0.09/$0.18 per 1M) per Tony's model pick. branch-code
+  profile stays status:disabled/unattended:false — enabling is inert
+  below S5 anyway and the spec gates it on independent_devin verifier
+  (already encoded: require_tests + require_review + worktree-drop
+  floor) plus promote evidence that cannot exist before S4 lands.
+
+phase5_quota: |
+  stacks/idc02/litellm/config.yaml keeps _07/_08 slots reserved in
+  comments; flash-free group runs _05+_06 only. idc02
+  ~/.config/secrets/mddb-gemini.env still holds keys 01-06,09,10 —
+  _07/_08 not yet minted (Tony: "I'll mint the 4 keys", 08:35).
+  Restoring exhausted _01.._04/_09/_10 legs waits for the ~07:00Z
+  daily reset health proof — reset has not occurred yet at verify
+  time (~01:45Z).
+
+phase6_producers: |
+  Audit concluded in the merged trail
+  (2026-12-28-opencode-staged-profile-widening.yml): exactly three
+  producers pin executor=devin and all three are legitimate
+  (conformance-frontier writes outside S3 roots + mutating record
+  path; trl_stage foreign target_host; lessons-audit POLISH_CARD is
+  strong-model mutation). timer-alert cards carry no pin and already
+  route free_lane. No change needed — unsetting pins would only add
+  classifier->staging-refuse->devin-fallback noise.
+
+rollback: |
+  Nothing new deployed this attempt — verification only. Prior phase
+  rollback notes stand in the two 2026-12-28 trail files.
