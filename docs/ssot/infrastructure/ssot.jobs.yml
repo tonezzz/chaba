@@ -12101,6 +12101,19 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     merges both overlays into the CSV; (6) commit script pushes the
     CSVs + report. 1st of month 20:30 ICT — after market close, clear
     of weekday scan jobs. Research catalog only — not a recommendation.'
+- id: lane-reclass-sweep
+  name: Lane re-class sweep — non-devin pool drain (hourly)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:17:00'
+  persistent: true
+  timeout: 6m
+  exec: /usr/bin/python3 /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/lane-reclass-sweep.py
+  note: OPS-3632 (2026-12-29) — recurring version of the manual lane re-class sweep that drained the backlog
+    onto opencode/claude pool hosts. Selects backlog cards whose queue-time routing resolves to a non-devin
+    executor and POSTs /action do=queue for a bounded wave (LANE_RECLASS_WAVE=20, 240s budget, 24h retry
+    ledger); devin/manual/pinned cards are never touched — the devin cap belongs to auto-dispatch.
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
