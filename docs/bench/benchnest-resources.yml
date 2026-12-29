@@ -1,0 +1,43 @@
+# BenchNest resource/queue catalog (SSOT seed). Read-only probe -> match -> run -> record.
+version: 1
+resources:
+  - id: litellm-idc02
+    type: litellm
+    url: http://100.123.163.11:4000/v1
+    health: /health/liveliness
+    role: [control-plane, remote-llm]
+    priority: 1
+  - id: ollama-omen
+    type: ollama
+    url: http://100.75.102.88:11434
+    host: omen
+    role: [local-llm, embeddings]
+    notes: VRAM-contended; use preflight tok/s
+  - id: ollama-idc03
+    type: ollama
+    url: http://100.102.134.91:11434
+    host: idc03
+    role: [local-llm-small, embeddings]
+
+queues:
+  - id: triage-advisory
+    kind: advisory
+    default_lane: l0-deterministic
+    escalation_lane: litellm/flash-lite
+    mutation: none
+    latency_class: interactive
+  - id: benchnest-batch
+    kind: benchmark
+    mutation: none
+    latency_class: batch-idle
+    schedule_policy: idle-window
+    max_concurrency_per_host: 1
+    lock: bench-kanban-triage.lock
+
+policy:
+  l0_default: true
+  llm_escalation: flag-gated
+  fallback: l0
+  promote_gate:
+    unsafe_rate_max: 0.0
+    min_clean_runs: 3

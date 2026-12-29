@@ -46,7 +46,7 @@ class H(BaseHTTPRequestHandler):
                                     "llm_lane": llm_lane, "llm_default":"off"})
         if u.path == '/triage':
             ref = (qs.get('ref') or [''])[0]
-            d = load_card(ref) if ref else None
+            d, _p = load_card(ref) if ref else (None, None)
             return self._json(200, triage_one(d, llm_lane=llm_lane) if d else {"ok":False,"error":"card not found","ref":ref})
         if u.path == '/triage/all':
             limit = int((qs.get('limit') or ['30'])[0])

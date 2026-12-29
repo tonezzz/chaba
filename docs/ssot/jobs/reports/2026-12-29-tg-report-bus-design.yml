@@ -1,0 +1,74 @@
+title: TG report bus — consolidated surfaces, ReportEvent schema extension, image pipeline
+id: 2026-12-29-tg-report-bus-design
+status: proposed
+owner: devin
+project: chaba
+started: "2026-12-29"
+card: tg-report-system-consolidation
+
+summary: |
+  Assessment of all ~30 TG-producing jobs (card
+  tg-report-system-consolidation / KNB-3143) plus the target design.
+  Full write-up: docs/reports/tg-report-system-assessment-2026-12-29.md.
+  Prior channel decisions: tg-channels-control-surface
+  (ada-cms-pages + wiki Infrastructure:TG-Channels-Control-Surface).
+
+verified_findings:
+  - "Image pipeline is ~60% built already: portfolio_chart.py
+    (matplotlib) merged via PR #427 and sends PNG via
+    tg_send.send_gold_bot_photo; tg_card_render.py (HTML->Chrome PNG)
+    feeds /publish meta.tg_photo_path; devnest relay :8919 /send
+    supports photo_path; TelegramSink falls back to text on photo
+    failure. The spec's 'relay needs photo extension' is stale."
+  - "4 transports confirmed: @ChabaGoldBot direct (tg_send.py ->
+    ChabaGold -5509945331, GOLD_TG_THREAD_ID topics), devnest-tg-relay
+    :8919 (DevNest forum, topic-routed), ada-tg-relay :8911 (Tony DM +
+    ada-ha -5410424865 + ChabaGold mention-gated), board_notify
+    ha/yomi/ntfy/file/tg. /publish TelegramSink -> :8919."
+  - "News overlap is 6 jobs / 3 Tony-facing digests (wp-news-digest
+    hourly, wiki-market-news-digest 07:30, wp-news-morning-brief 08:00)
+    over one feed registry."
+  - "Portfolio data has 5 surfaces (TG digest, morning-advice page,
+    my-page, portfolio-pulse report, calls-scorecard)."
+  - "Freshness labeling exists only as portfolio_digest '·live' mark
+    tag; gold card mixes live+EOD unlabeled; stmt/NAV data unlabeled."
+  - "kanban-notify/nest-queue-watch/devin-dispatch-tg-watch already
+    batch to comms-digest (decision 2, 2026-12-19) after a merge
+    regression revert (tg-watcher-batch-flip-reverted, fixed
+    2026-12-25) — verify rendered idc03 units still carry
+    BOARD_NOTIFY_CHANNEL=file."
+
+decisions:
+  - "Do NOT build a new report bus — extend /publish PublicationEvent
+    additively: sections[], artifacts[{type:text|png|html,ref|path}],
+    sources[], freshness{as_of,kind:live|eod|stmt|nav|weekly|quarterly},
+    actions[]. media/artifacts/meta.tg_photo_path already exist."
+  - "3 TG surfaces: Market brief + Portfolio = forum topics inside
+    ChabaGold group (GOLD_TG_THREAD_ID / message_thread_id); Ops/alerts
+    = existing ada-ha group -5410424865 (control-surface designated
+    ops lane) + Tony DM for persona briefs. Keeps the 2026-12-15/19
+    noise decisions intact."
+  - "Producer merge map: 08:45 market brief absorbs set-stock-screen +
+    trading-daily-brief + news-digest section; track-midday/close +
+    reconcile post as thread replies; gold-tg-report stays the pinned
+    edit-in-place live tile; portfolio digest keeps 07:00 + chart;
+    wiki-market-news-digest drops its TG leg (kind=news sinks minus
+    telegram)."
+  - "Image rules: >=1 chart per daily report (not per 30-min card);
+    matplotlib for charts (portfolio_chart.py pattern), tg_card_render
+    HTML->PNG for styled cards; extend docs/kb/tg-card-catalog.md."
+  - "Freshness badge suffix on every number: ·live / ·EOD / ·stmt
+    <month> / ·NAV <date> / ·wk / ·qtr — linted in validate_event."
+
+migration_order:
+  - "1. portfolio digest chart — merged, verify live send (this card)"
+  - "2. freshness badges: schema fields + portfolio digest, gold card, daily brief"
+  - "3. market brief consolidation + market_chart.py sparkline PNG"
+  - "4. news dedupe: wiki-market-news-digest TG leg removed, content -> brief section"
+  - "5. ops consolidation: 08:30 ops block + watcher unit env audit"
+  - "6. portfolio surfaces 5->1 TG (pages cross-link, no dupes)"
+
+open_questions:
+  - "Forum topics in ChabaGold vs separate groups (recommend topics)."
+  - "News digest TG presence: section-only recommended."
+  - "ada-morning-brief stays Tony DM (recommend confirm)."

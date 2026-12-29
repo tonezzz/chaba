@@ -1,0 +1,46 @@
+job: ssot-mddb-sync-tony-omen-exit-code-20261229
+title: ssot-mddb-sync.service exit-code on tony-omen — upstream mddb-cms wedge, self-healed
+date: 2026-12-29
+domain: ops
+card: timer-alert-tony-omen-ssot-mddb-sync
+ref: dispatch 25691229-171311
+summary: >-
+  ssot-mddb-sync.service (user unit on tony-omen, scripts/
+  sync-ssot-to-mddb.py -> MDDB_BASE http://100.102.134.91:11027) failed
+  exit-code 2 via its circuit breaker (10 consecutive /v1/add failures).
+  Root cause was upstream, not the job: mddb-cms.service on idc03 was
+  wedged — writes returned 503 (write-admission saturated: 16 in flight)
+  then 404 while the container was dead/restarting. idc03 journal shows
+  mddb-cms SIGKILL-restarted 2026-12-28 09:05 and active since
+  2026-12-29 10:31. Same chronic wedge family as the
+  mddb-cms-wedge-watchdog job.
+
+journal_caveat: >-
+  tony-omen user journal retains only the current boot (first entry
+  2026-12-28 08:44), so the literal 12-27 00:21 run named in the alert
+  is no longer on-host. Two identical failures ARE retained from
+  2026-12-29: timer run 00:03->00:21 aborted after 297/7235 files;
+  07:44 run aborted after 0/7020. Both exit 2, same 503->404 pattern.
+
+verified_live_2026-12-29_17_17_ict: >-
+  - Probe: GET :11027/v1/health -> 200; POST /v1/add {} -> 400
+    "missing fields" (endpoint alive).
+  - Manual `systemctl --user start ssot-mddb-sync.service` on tony-omen
+    at 17:13 +07 -> Result=success, ExecMainStatus=0, finished 17:17:32,
+    "Files synced: 7153/7152", job-emit "service_result": "success",
+    "mddb": "mddb 200".
+  - Timer armed; next elapse 2026-12-30 00:04 +07. No code/unit change
+    needed on omen.
+
+diagnosis: >-
+  Transient upstream outage. The script's circuit breaker behaved as
+  designed (abort + exit 2, md5 dedup resumes next run). The recurring
+  problem is the mddb-cms wedge/restart loop on idc03 — tracked by
+  mddb-cms-wedge-watchdog@idc03 (chronic, consec=95 at 12-29 fleet
+  sweep). This card is a downstream symptom.
+
+followups:
+  - mddb-cms wedge loop on idc03 remains the real incident (separate
+    chronic card/job).
+  - "Optional: sync script could name the upstream service in the
+    circuit-breaker abort message."

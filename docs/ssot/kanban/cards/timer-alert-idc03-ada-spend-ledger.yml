@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-spend-ledger
 title: Timer ada-spend-ledger on idc03 failing
-column: backlog
-updated: 2026-12-29 16:13
+column: done
+updated: 2026-12-29 17:38
 priority: high
 auto_done_when:
 - job_green:ada-spend-ledger@idc03
@@ -35,9 +35,129 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: timer/service investigation; fix via ansible/systemd
     as needed by devin: triage: stamp obvious missing metadata'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-29 16:57
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 16:57
+  from: devin
+  text: queued for processing
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03);
+    conformance-netdata-mn01-gated-apply-gaps (host:idc03); fleet-status-phone-vitals-lane (host:idc03); ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.91 > 0.7)'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:03
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.18 > 0.8)'
+- at: 2026-12-29 17:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-29 17:12
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:25
+  from: idc02
+  text: claimed
+- at: 2026-12-29 17:26
+  from: chaba
+  text: started devin-task-20261229-172618-investigate-the-failure-of-ada on idc02 (dispatch executor=devin)
+- at: 2026-12-29 17:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-prune-old-docs] finished (failed): exit=1 ate-the-failure-of-;
+    [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [timer-alert-tony-omen-chaba-pytest-suite]
+    primer injected 8 lesson(s): [timer-a; [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper
+    (Lo; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: ansible-repo-sy; [timer-alert-idc02-ada-ocb-smoke]
+    primer injected 8 lesson(s)'
+- at: 2026-12-29 17:27
+  from: devin
+  text: 'ROOT CAUSE (verified 2026-12-29 ~17:30 ICT): not a spend-ledger bug — the unit fails only in publish()
+    when POSTing to mddb-cms (http://100.102.134.91:11027/v1/add, collection ada-cms-pages). job-runs.jsonl shows
+    clean run history through 12-26 23:53 (rc=0, ~2-34s), then 4 consecutive exit-code failures: 12-27 23:51 (122s
+    -> TimeoutError on socket recv), 12-28 07:54 (122s timeout), 12-28 23:54 (17s -> HTTP 503), 12-29 07:37 (143s
+    timeout — inside the mddb-cms wedge window 04:14-07:45 ICT carded '
+- at: 2026-12-29 17:28
+  from: devin
+  text: 'DONE — root cause = mddb-cms bank wedge (card mddb-cms-wedge-2026-12-29-backlog-full-s-dce1de), not a spend-ledger
+    defect. All 4 exit-code runs (12-27 23:51, 12-28 07:54, 12-28 23:54, 12-29 07:37) failed in publish() POST /v1/add
+    to :11027 with TimeoutError/HTTP 503 while the 104GB bbolt DB saturated writeAdmission. Fix already applied
+    upstream (compaction 104.5->4.9GB + memory envelope PR #489). Verified: manual service start 17:27 ICT -> success
+    rc=0, page + daily report published. Outcome doc'
+- at: 2026-12-29 17:31
+  from: idc02
+  text: 'finished (ok): exit=0 -failure-of-ada.md`. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-172618-investigate-the'
+- at: 2026-12-29 17:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 17:31
+  from: chaba
+  text: pushed dispatch/20261229-172618-investigate-the-failure-of-ada to origin
+- at: 2026-12-29 17:31
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 153.7s)
+- at: 2026-12-29 17:31
+  from: chaba
+  text: auto-merged fbca7251 (dispatch/20261229-172618-investigate-the-failure-of-ada) → origin/master
+- at: 2026-12-29 17:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-172618-investigate-the-failure-of-ada,
+    branch dispatch/20261229-172618-investigate-the-failure-of-ada'
+- at: 2026-12-29 17:38
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 spec: Investigate the failure of `ada-spend-ledger.service` on host `idc03` which failed with exit-code on 12-27
   23:53. The target host is idc03 and the target repo is chaba. Inspect the systemd journal via `journalctl --user
   -u ada-spend-ledger.service` on idc03 and cross-reference CMS `timer-timeline-idc03`. The done-condition is a
   root-cause diagnosis of the exit-code failure posted to the card comments along with any corrective fix applied.
 spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible/systemd as needed'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798538258
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261229-172618-investigate-the-failure-of-ada
+  result: 'exit=0 -failure-of-ada.md`. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-172618-investigate-the-failure-of-ada/transcript.json
+    | devin-task-20261229-172618-investigate-the-failure-of-ada.service: Consumed 10.857s CPU time.'
+  verified: true
+claim:
+  since: 2026-12-29 17:25
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-29 17:38
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,215 @@
+id: nestcode-pseudocode-rust-eval-spec-gap
+title: 'nestcode-pseudocode-rust-eval: spec-gap remainder (5 item(s))'
+column: backlog
+updated: 2026-12-29 19:07
+brief: 'Auto-carded by merge-sweep: dispatch 20261229-165802-hypothesis-from-gemini-researc covered only part of
+  nestcode-pseudocode-rust-eval''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of nestcode-pseudocode-rust-eval — spec_coverage gap declared by dispatch 20261229-165802-hypothesis-from-gemini-researc
+  (outcome doc dispatch-outcome-20261229-165802-hypothesis-from-gemini-researc.md).
+
+  Parent card: docs/ssot/kanban/cards/nestcode-pseudocode-rust-eval.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=nestcode-pseudocode-rust-eval sig=bdfac5bf7cddad0c run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Corpus: kanban spec→code pairs + Rust-flavored subset, golden/hard/adversarial split
+
+  - Stage-1 candidates: Qwen3-Coder 8B, BitNet b1.58 2B, NCM block-denoiser
+
+  - Stage-2: same candidates + frontier baseline
+
+  - New model serving via ansible playbooks
+
+  - Eval jobs as ssot.jobs.yml entries for timers + job-emit health
+
+
+  --- parent spec (context) ---
+
+  Hypothesis (from Gemini research 2026-12-27): stage-1 small model emits pseudocode + unit tests; stage-2 converts
+  to target language. Measure whether the intermediate artifact reduces stage-2 compile-fix cycles vs direct generation.
+
+
+  Corpus (already in-repo, no new data needed):
+
+  - Kanban dispatch cards are spec->code pairs: card spec/brief -> dispatch worktree diff -> merged outcome. ~300+
+  candidates in docs/ssot/kanban/cards/ + git history.
+
+  - Rust-flavored subset: the rust/board-scan ports and recent Rust-adjacent dispatches give known-good targets.
+
+  - Extract: spec text -> ''gold'' diff. Split golden (frozen regression) / hard (spec-gap remainders) / adversarial
+  (borrow-checker-failure cases from the board-invariants-rs port).
+
+
+  Candidates:
+
+  - Stage-1: Qwen3-Coder 8B (ollama, tony-omen), BitNet b1.58 2B (CPU ~1.3GB — fits mn01/idc03 via bitnet.cpp),
+  NCM block-denoiser (ncm-code-blocks/ harness, OPS-1325 learnings).
+
+  - Stage-2: same candidates + frontier baseline (current dispatch lane) for comparison.
+
+  - Baseline: direct spec->code with the current dispatch executor.
+
+
+  Metrics (the ones that matter):
+
+  - cargo check / pytest first-pass compile rate
+
+  - compile-fix iterations to green
+
+  - test pass rate of generated unit tests
+
+  - wall-time + token cost per accepted artifact
+
+
+  Infrastructure reuse:
+
+  - Register ''nestcode'' domain in ssot.nest-bench.yml (golden/hard/adversarial suites).
+
+  - Reuse scripts/ada/nest-train-loop.py stage pattern; gate output = board request only.
+
+  - Any new model serving (bitnet.cpp unit, ollama pulls) via ansible playbooks — ansible-first rule.
+
+  - Eval jobs as ssot.jobs.yml entries for timers + job-emit health.
+
+
+  Executor fit: NOT free-opencode (multi-step research). devin lane or local ollama lanes; stage-2 frontier comparisons
+  may use paid_frontier sparingly.
+
+
+  Depends on: nestcode-research-corpus (OPS-3521) for sourced idea inventory — can start corpus extraction in parallel.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards
+  - docs/ssot/kanban/cards/nestcode-pseudocode-rust-eval.yml
+  - host:idc03
+  - host:mn01
+  - host:tony-omen
+  - rust/board-scan
+  - scripts/ada/nest-train-loop.py
+  status: queued
+  queued_at: 1798544316
+  task_class: repo_fix
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-29 18:38
+  from: chaba
+  text: auto-routed to executor=claude (task_class=repo_fix)
+- at: 2026-12-29 18:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-omen); fleet-status-phone-vitals-lane (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (backlog/idle shares artifact,
+    bitnet, coder, cpp, direct, intermediate)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares artifact, baseline,
+    bench, case, corpu, golden)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-research-corpus'' (review/done shares bitnet, corpu, entry,
+    gemini, idea, inventory)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares artifact, cost,
+    harness, idea, iteration, loop)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-host-cpu-saturation-wedge-residual'' (backlog/idle shares
+    cpu, ollama, qwen3)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-pseudocode-rust-eval'' (review/done shares compile, convert,
+    cycle, direct, nestcode, pseudocode)'
+- at: 2026-12-29 18:38
+  from: chaba
+  text: auto-carded from nestcode-pseudocode-rust-eval's spec_coverage gap — dispatch 20261229-165802-hypothesis-from-gemini-researc
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261229-165802-hypothesis-from-gemini-researc.md)
+    carry the context
+- at: 2026-12-29 18:38
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 18:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.84 > 0.7)'
+- at: 2026-12-29 18:39
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 18:39
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 18:39
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 18:39
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-29 18:39
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.80 > 0.7)'
+- at: 2026-12-29 18:39
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 18:39
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 18:40
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 19:07
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+ref: OPS-3637

@@ -1,7 +1,7 @@
 id: chaba-phone-adaptive-heartbeat-cadence-d-316910
 title: 'chaba-phone: adaptive heartbeat cadence — drop to 15min when ws-control is healthy'
-column: review
-updated: 2026-12-29 16:32
+column: doing
+updated: 2026-12-29 19:21
 priority: medium
 tags:
 - chaba-phone
@@ -35,8 +35,8 @@ spec: 'Repo: chaba-phone. HeartbeatAgent currently beats every 5min regardless. 
   tests.'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798535197
+  status: running
+  queued_at: 1798545335
   touched_paths:
   - host:idc03
   lane: free_lane
@@ -52,9 +52,8 @@ action:
     close_held: 2026-12-29 10:22
     spec_cov_carded: chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap
     apply_hold: 2026-12-29 15:53
-  runner: idc02
-  task_id: 20261229-161647-repo-chaba-phone-heartbeatagen
-  verified: true
+  runner: con01
+  task_id: 20261229-190912-repo-chaba-phone-heartbeatagen
 comms:
 - at: 2026-12-29 09:37
   from: chaba
@@ -441,11 +440,68 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-161647-repo-chaba-phone-heartbeatagen,
     branch dispatch/20261229-161647-repo-chaba-phone-heartbeatagen'
+- at: 2026-12-29 18:54
+  from: tony
+  text: 'answered everything-is-staged-verified-the-only-r-4996c4: I ran the push — origin/main now at 39287fe'
+- at: 2026-12-29 18:54
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-29 18:55
+  from: tony
+  text: queued for processing
+- at: 2026-12-29 18:55
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); fleet-status-phone-vitals-lane (host:idc03);
+    hotmail-old-mail-triage (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 18:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 18:56
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 18:56
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 18:59
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 19:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-29 19:07
+  from: con01
+  text: claimed
+- at: 2026-12-29 19:10
+  from: chaba
+  text: started devin-task-20261229-190912-repo-chaba-phone-heartbeatagen on con01 (dispatch executor=devin)
+- at: 2026-12-29 19:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): chaba-phone verify without adb: heartbeat lands in idc03 ~/.local/state/phone-ap;
+    [chaba-phone-adaptive-heartbeat-cadence-d-316910] primer injected 8 lesson(s): "; [chaba-phone-adaptive-heartbeat-cadence-d-316910]
+    primer injected 8 lesson(s): c; "chaba-phone heartbeat slow cadence is hard-capped by idc03 watchdog APP_HB_MAX_;
+    "phone-app-heartbeat.json is last-write-wins, but idc03 chaba-board-api journal ; "chaba-phone remains tailnet-down/dead
+    (battery 2%, heartbeat'
+- at: 2026-12-29 19:13
+  from: devin
+  text: 'dispatch 20261229-190912 re-check: no new work needed — feature landed (bc8a39c), tests applied+gradle-verified
+    on dell main@39287fe, live cadence proven (~9min spacing w/ control up 11:24, 5min fast path all morning). Sole
+    remaining step unchanged: operator push of chaba-phone main->origin (dispatch-guard blocks; open request everything-is-staged-verified-the-only-r-4996c4).
+    Fresh evidence: phone recovered (battery 89%, was 2%), beats today show doze-dominated ~60min gaps this evening
+    — OS doze'
+- at: 2026-12-29 19:13
+  from: devin
+  text: 'dispatch 20261229-190912 done: no-op re-verification. All spec items done (feature bc8a39c landed, slow=9min
+    per watchdog APP_HB_MAX_AGE=600s, tests 39287fe gradle-verified 6/6, live cadence proven ~9min/~5min on 0.9.118).
+    Sole remainder: operator push chaba-phone main->origin (open request everything-is-staged-verified-the-only-r-4996c4).
+    Deliverables: addendum_20261229-190912 in docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-heartbeat-cadence-verify.yml
+    + dispatch-outcome-20261229-190912'
 ref: OPS-3612
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
 claim:
-  since: 2026-12-29 16:16
+  since: 2026-12-29 19:07
+  session: 20261229-190912-repo-chaba-phone-heartbeatagen
 requests:
 - id: adaptive-heartbeat-cadence-already-lande-ebf5a9
   ask: 'Adaptive heartbeat cadence already landed on chaba-phone main (bc8a39c, 09:43 today — parallel dispatch).
@@ -482,7 +538,7 @@ requests:
   ask: 'Everything is staged+verified; the ONLY remaining step is a fast-forward update of chaba-phone origin/main
     (8d22bc6 -> 39287fe) which dispatch-guard blocks from dispatch sessions. Operator action: on tony-dell, cd ~/CascadeProjects/chaba-phone
     and push branch main to origin (fast-forward, no force). Confirm when pushed or pick an option.'
-  status: open
+  status: answered
   at: 2026-12-29 16:26
   from: devin
   options:
@@ -490,5 +546,6 @@ requests:
   - Leave it staged on dell main — I will push manually later
   - Close card without merging the test patch to origin
   suggested: I ran the push — origin/main now at 39287fe
+  answer: I ran the push — origin/main now at 39287fe
 review_kind: verify
 awaiting_action: true

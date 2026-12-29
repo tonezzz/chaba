@@ -1,0 +1,55 @@
+---
+title: "mddb-cms int8 recall tradeoff — decision record (already answered)"
+subtitle: >
+  2026-12-29 dispatch mddb-cms-int8-recall-tradeoff-decision found the
+  card's open decision was already resolved: Tony answered board request
+  choose-the-retrieval-quality-tradeoff-fo-623390 on 2026-12-22 with
+  "accept — keep oversample=10 fleet-wide (recommended)". This run
+  re-verified the accepted state live and records the trail so the card
+  can close without re-asking.
+icon: scale
+card: mddb-cms-int8-recall-tradeoff-decision
+ref: MEM-2971, MEM-2962
+status: decision-recorded
+owner: devin
+
+summary: |
+  Decision (resolved 2026-12-22, re-verified 2026-12-29):
+
+    ACCEPT fleet-wide int8 + diskOnlyVectors with retrieval.oversample=10.
+    Trade accepted: ~3pt residual r@5 loss vs the float32 pre-pilot
+    baseline (0.6135 measured live vs 0.6473 baseline; oversample=10
+    recovered ~+9.7pt of the ~14pt int8 regression) in exchange for
+    checkpoint persistence (vectorIndexCheckpoints fromDisk=19,
+    partial=0, rebuilt=0), lower RAM, and faster restarts.
+    job-runs stays skipped/float32 (ALWAYS_SKIP honored).
+
+  Live re-verification 2026-12-29 ~18:4x +07 (http://100.102.134.91:11027):
+
+    /health: status=healthy, mode=wr, v2.19.14
+      (v2.19.15 available, not yet applied)
+      vectorIndexCheckpoints: fromDisk=19 partial=0 rebuilt=0
+      writeAdmission: inflight=0 limit=16 refused=0
+
+    /v1/collection-config spot-check (int8 + diskOnlyVectors +
+    retrieval.oversample=10 on all three):
+      infrastructure-ssot: int8, diskOnlyVectors=true, oversample=10
+      ada-cms-pages:       int8, diskOnlyVectors=true, oversample=10
+      chaba-docs:          int8, diskOnlyVectors=true, oversample=10
+    (full 21-collection sweep verified 2026-12-22 in
+    docs/ssot/jobs/mddb/2026-12-22-11027-vector-search-latency-oversample.yml)
+
+  Options considered (card spec):
+    1. ACCEPT fleet-wide residual loss — CHOSEN by Tony 2026-12-22.
+    2. PARTIAL-REVERT high-value collections to float32 — rejected;
+       would lose checkpoint persistence on those collections.
+    3. FULL-REVERT fleet to float32 — rejected.
+    4. DEFER for more evidence — moot; decision already made and the
+       oversample=10 mitigation verified holding.
+
+  Residual risks / follow-ups (not this card):
+    - Embed-pool degradation is the dominant vector-search latency
+      factor (p50 ~3.5s via shim vs ~0.3s server-side) — tracked by
+      MEM-2965, not by quantization.
+    - If recall complaints surface, per-request `oversample` overrides
+      already work (verified: 0->profile, 3->30, 10->100 candidates).

@@ -1,0 +1,65 @@
+id: nestcode-diff-similarity-scorer
+title: 'nestcode: reference_diff similarity scorer for eval ranking'
+column: review
+updated: 2026-12-29 19:12
+priority: medium
+tags:
+- nestcode
+spec: 'BEN-3570 4-arm sweep showed pytest-pass is a weak proxy (self-tests vs self-code; haiku scored lower partly
+  by writing pickier tests). Subset records carry reference_diff (the merged per-file diff). Add a scorer to evals/nestcode/:
+  extract generated solution code + reference diff -> similarity metric (e.g. normalized token/AST overlap or pytest
+  against tests extracted from reference). Re-score existing results-*.jsonl offline (no new model calls needed
+  if scorer works on stored outputs — note: raw stage-2 text is NOT stored, only verify detail tail, so may need
+  a re-run arm or store raw outputs going forward; decide: add --store-raw flag + rescore pass). Done when: per-record
+  similarity score lands in results rows and BEN-3570 gets a re-ranked table.'
+ref: OPS-3631
+comms:
+- at: 2026-12-29 16:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-sector-source-switch-from-stale-le-dc4de7'' (review/idle
+    shares ranking, row, tail)'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares metric, pass, text)'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares scored, weak)'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-coding-subset-bench'' (backlog/idle shares nestcode, record,
+    result, subset)'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares jsonl, merged,
+    store)'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares against, flag, row)'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares jsonl, merged, record)'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares proxy,
+    store, stored)'
+- at: 2026-12-29 16:57
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: eval tooling only, no host changes by devin: OPS-3605-created
+    follow-up: diff scorer for nestcode eval ranking'
+- at: 2026-12-29 19:12
+  from: devin
+  text: 'shipped on master: score_diff.py token-F1 scorer + run_eval --store-raw. First scored run (flash-lite-free->flash-lite,
+    n=23): mean diff_f1=0.302, pytest 16/25. Note: upstream landed multi-arm refactor (--fix-iters, run_arm_record)
+    mid-flight; --store-raw re-applied inside run_arm_record storing last fix-loop attempt. Rebased + pushed.'
+- at: 2026-12-29 19:12
+  from: devin
+  text: moved backlog -> review
+spec_verified: '2026-12-29'
+ansible: 'na: eval tooling only, no host changes'
+review_kind: verify

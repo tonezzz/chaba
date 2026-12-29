@@ -29,15 +29,21 @@
 # the hand edit it codifies.
 #
 # A change notifies a netdata.service restart — stream.conf is read at
-# startup; netdatacli has no stream-config reload. Apply is per-host
-# --check first; restart only fires on hosts whose line actually
-# changes (today: none — live already matches desired).
+# startup; netdatacli has no stream-config reload. Default run (and
+# --check --diff) is a read-only report; the lineinfile + restart are
+# gated on -e netdata_streaming_apply=true plus card traceability
+# (card_id or card_ref) — a service restart requires explicit approval
+# per ssot.ansible-change-procedure. Apply is per-host --check first;
+# restart only fires on hosts whose line actually changes (today:
+# none — live already matches desired).
 #
 # Usage (from ansible/):
 #   ansible-playbook playbooks/netdata-streaming.yml --check --diff
-#   ansible-playbook playbooks/netdata-streaming.yml --check --diff --limit idc03
-#   ansible-playbook playbooks/netdata-streaming.yml --limit idc03
-#   ansible-playbook playbooks/netdata-streaming.yml --limit 'idc02,idc03,con01,mn01,tony-dell'
+#   ansible-playbook playbooks/netdata-streaming.yml --check --diff --limit idc03 -e netdata_streaming_apply=true
+#   ansible-playbook playbooks/netdata-streaming.yml --limit idc03 \
+#     -e netdata_streaming_apply=true -e card_id=<card>
+#   ansible-playbook playbooks/netdata-streaming.yml --limit 'idc02,idc03,con01,mn01,tony-dell' \
+#     -e netdata_streaming_apply=true -e card_ref=<ref>
 #
 # Rollback: restore the timestamped stream.conf.<ts>~ sibling (or set
 # the host_var back to the previous value and re-run) — netdata
@@ -49,9 +55,24 @@
   become: false
 
   vars:
+    netdata_streaming_apply: false
     netdata_stream_conf: /etc/netdata/stream.conf
 
   tasks:
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e netdata_streaming_apply=true) requires
+          traceability: re-run with -e card_id=<card> or
+          -e card_ref=<ref> (ssot.ansible-change-procedure gated_apply
+          var contract).
+      when:
+        - netdata_streaming_apply | bool
+        - not ansible_check_mode
+      tags: [always]
+
     - name: Stat /etc/netdata/stream.conf (read-only report)
       ansible.builtin.stat:
         path: "{{ netdata_stream_conf }}"
@@ -76,7 +97,9 @@
         mode: "0644"
         backup: true
       become: true
-      when: netdata_stream_stat.stat.exists
+      when:
+        - netdata_stream_stat.stat.exists
+        - netdata_streaming_apply | bool
       notify: Restart netdata
 
   handlers:
@@ -85,3 +108,4 @@
         name: netdata
         state: restarted
       become: true
+      when: netdata_streaming_apply | bool

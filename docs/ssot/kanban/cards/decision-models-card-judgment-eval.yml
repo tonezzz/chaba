@@ -1,7 +1,7 @@
 id: decision-models-card-judgment-eval
 title: 'Decision-plane eval: open-weight System-1 models (Laya / Joey-1 / Kev) on card-judgment'
-column: backlog
-updated: 2026-12-29 10:01
+column: review
+updated: 2026-12-29 17:07
 brief: Benchmark verified open-weight System-1 decision models (convaiinnovations/laya 421M, baselabs/joey-1 2B,
   Kev, Bespoke-Nimble-9B) in scripts/bench/card-judgment/score.py against live jevos/jev-student.
 priority: medium
@@ -119,5 +119,110 @@ comms:
   text: 'Triage (2026-12-29): ready (research/eval) — clear spec (bench Laya/Joey-1/Kev/Bespoke-Nimble-9B in card-judgment,
     produce markdown+JSON evidence). spec_verified 2026-12-29. Next: run source-existence/API checks and record
     go/no-go per model; keep serving out of scope.'
+- at: 2026-12-29 16:56
+  from: chaba
+  text: classified as free_lane (kw:plan* conf 1.00)
+- at: 2026-12-29 16:56
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 lane_pool=con01/idc02/mn01/tony-dell/tony-omen
+    executor=opencode)
+- at: 2026-12-29 16:56
+  from: devin
+  text: queued for processing
+- at: 2026-12-29 16:56
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03);
+    conformance-netdata-mn01-gated-apply-gaps (host:idc03); ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b (host:idc03)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 16:56
+  from: mn01
+  text: claimed
+- at: 2026-12-29 16:56
+  from: chaba
+  text: started devin-task-decision-models-card-judgment-eval-1798538201 on mn01 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-29 16:57
+  from: mn01
+  text: 'finished (ok): exit=0 ='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-task-de'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/decision-models-card-judgment-eval-1798538201/artifact.out
+    sha256=f279c789c49b47842ab915ef207da6e4a603ffb0fd56a51a8130d4795237b218; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/decision-models-card-judgment-eval-1798538201/artifact.out
+    sha256=f279c789c49b47842ab915ef207da6e4a603ffb0fd56a51a8130d4795237b218; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-decision-models-card-judgment-eval-1798538201'',
+    ''commit'', ''-q'', ''-m'', ''artifact: decision-models-card-judgment-eval verified opencode profile-run output'',
+    ''--'', ''eva'
+- at: 2026-12-29 17:07
+  from: chaba
+  text: 'merge-sweep: verified — held in review (multi-item spec but no dispatch-outcome doc for decision-models-card-judgment-eval-1798538201
+    on origin — coverage unverifiable: "Verified HF repos & candidates", "Pre-pull check", "Execution order (zero-spend
+    local-first)", "Harness & corpus", "Done when")'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — bench scorer only; any persistent serving unit lands as a separate ansible card'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798538194
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/decision-models-card-judgment-eval.json
+  lane_envelope:
+    id: decision-models-card-judgment-eval
+    card: decision-models-card-judgment-eval
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_debug
+    - mcp_health
+    - mcp_get_file
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/decision-models-card-judgment-eval.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: decision-models-card-judgment-eval-1798538201
+  result: 'exit=0 ='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-task-decision-models-card-judgment-eval-1798538201.service: Consumed 6.673s CPU time over 11.851s wall
+    clock time, 600.4M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-29 17:07
+claim:
+  since: 2026-12-29 16:56
+review_kind: verify

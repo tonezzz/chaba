@@ -64,6 +64,12 @@ REMOVED_MARKERS = {
         'id="control"', "renderControl(", "cpFetchLive", "cp-head",
         "cpPane", "cpSection",
     ),
+    # board3 is emitted from the same PAGE template — same regression
+    # gate applies to its generated copy
+    "stacks/web/public/apps/board3/index.html": (
+        'id="control"', "renderControl(", "cpFetchLive", "cp-head",
+        "cpPane", "cpSection",
+    ),
 }
 
 

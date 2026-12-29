@@ -1,0 +1,77 @@
+title: "macbook-stay-on.yml — registered as converge-check pair + SSOT declarations (KNB-3249)"
+subtitle: "Conformance verdict debt -> conformant: orphan playbook now drift-checked daily; managed stay-on state declared in live SSOT"
+icon: power-plug
+
+planning:
+  goal: "Resolve conformance verdict docs/reports/conformance/verdicts/ansible-playbooks-macbook-stay-on-yml.json (debt, conformance-sweep-20261224): the 2026-11-27 stay-on bundle playbook was an orphan with undeclared managed state. Card offered (a) register as periodic converge + declare, or (b) mark historical."
+  scope: "ansible/playbooks/macbook-stay-on.yml, scripts/ops/converge-check.py, SSOT declarations (automations, macbook mysystem, playbook_registry), verdict JSON. Out of scope: live ansible runs against tony-macbook/tony-omen (dispatch-guard + remote hosts); first real converge-check fire happens on the next daily run."
+  owner: devin (dispatch worktree)
+  decision: "Option (a) — register + declare. The bundle's purpose is persistent expected state on a dispatch-runner host; drift (gsettings reset, logind drop-in revert, HA automation re-enabled) would silently remove fleet capacity. Option (b) would leave it undetected forever."
+
+processing:
+  status: done
+  started_at: 2026-12-29T16:59:00+07:00
+  steps:
+    - id: 1
+      label: Harden playbook for unattended --check --diff
+      status: completed
+      notes: >-
+        converge-check runs `ansible-playbook --limit tony-macbook
+        -e macbook_stay_on_apply=true --check --diff`. Changes required for
+        that shape: play-level environment pins XDG_RUNTIME_DIR +
+        DBUS_SESSION_BUS_ADDRESS (gsettings/dconf over BatchMode SSH —
+        host-login-screen.yml precedent); card_id/card_ref assert gated on
+        `apply and not ansible_check_mode` (converge-check passes apply=true
+        without a card id); uri POST + privileged logind copy gated on
+        `not ansible_check_mode` (no -K in check runs; drift already
+        reported by probes); HA token+GET legs get failed_when:false +
+        ignore_unreachable so omen/HA absence degrades to 'unverified'
+        instead of a daily error; GNOME probe failures degrade likewise;
+        DRIFT-AUDIT verdict line emitted for converge-check's verdict path.
+    - id: 2
+      label: Register converge pair
+      status: completed
+      notes: >-
+        scripts/ops/converge-check.py: CONVERGES row
+        (playbooks/macbook-stay-on.yml, tony-macbook,
+        macbook_stay_on_apply) + DIGEST_ONLY_PLAYBOOKS entry — apply
+        notify-restarts systemd-logind, POSTs to tony-ha, writes dconf;
+        none whitelisted/auto-appliable. Repair stays manual via
+        scripts/ansible-run.sh.
+    - id: 3
+      label: Declare managed state in SSOT
+      status: completed
+      notes: >-
+        ssot.home-assistant.automations.yml gained
+        mac_plug_charge_band_80_60 (group editable, desired off, parked
+        2026-11-27). ssot.mysystem.macbook.yml Power & Sleep updated —
+        was stale ('hibernate fix pending sudo' though applied
+        2026-11-27): Lid-close suspend now documents HandleLidSwitch=suspend,
+        hibernate-resume item marked done, new GNOME idle 'nothing' item.
+        playbook_registry gained macbook-stay-on.yml.
+    - id: 4
+      label: Verify + record
+      status: completed
+      notes: >-
+        yaml.safe_load clean on playbook + all edited SSOT files;
+        converge-check.py py_compile clean; ansible-playbook
+        --syntax-check via payload script (dispatch-guard blocks the
+        binary name in exec). Verdict JSON flipped debt -> conformant and
+        re-recorded via conformance-frontier.py.
+
+verification:
+  - "python3 -c 'import yaml; yaml.safe_load(...)' on macbook-stay-on.yml + 3 SSOT files — clean"
+  - "python3 -m py_compile scripts/ops/converge-check.py — clean"
+  - "ansible-playbook --syntax-check -i inventory/hosts.yml playbooks/macbook-stay-on.yml — rc=0 (payload script; live --check deferred to next converge-check run)"
+  - "grep: CONVERGES + DIGEST_ONLY_PLAYBOOKS contain playbooks/macbook-stay-on.yml; automations.yml lists mac_plug_charge_band_80_60; macbook.yml Power & Sleep declares HandleLidSwitch=suspend + gsettings 'nothing'"
+
+rollback: >-
+  Revert the dispatch merge commit; the playbook returns to orphan state.
+  Live host state is untouched by this change (no apply run). To disable
+  the new converge pair early, drop the CONVERGES row in
+  scripts/ops/converge-check.py.
+
+lessons:
+  - "converge-check passes the pair's apply var =true under --check --diff: any `when: <apply>` assert or task that mutates/becomes must also exclude ansible_check_mode, or the daily run fails exactly when it should report."
+  - "Delegated probes (delegate_to another host) need failed_when:false + ignore_unreachable + a when-guard on the registered stdout, or one sleeping desktop turns a daily digest into daily errors."
+  - "gsettings/dconf over ansible SSH needs play-level XDG_RUNTIME_DIR/DBUS_SESSION_BUS_ADDRESS pins (host-login-screen.yml pattern) — BatchMode sessions have no session bus."

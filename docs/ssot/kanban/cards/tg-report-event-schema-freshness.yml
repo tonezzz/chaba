@@ -1,0 +1,63 @@
+id: tg-report-event-schema-freshness
+title: ReportEvent schema v2 — freshness/artifacts/sections on /publish + badge backfill
+column: backlog
+updated: 2026-12-29 19:10
+priority: medium
+tags:
+- reports
+- telegram
+- publication
+spec: 'Parent: tg-report-system-consolidation (assessment docs/reports/tg-report-system-assessment-2026-12-29.md,
+  decision record docs/ssot/jobs/reports/2026-12-29-tg-report-bus-design.yml). PHASE 2 of the TG consolidation.
+  Extend scripts/board/publication.py validate_event additively: sections[{heading,body,freshness?}], artifacts[{type:text|png|html,ref|path,caption?}]
+  (media/artifacts alias already exists — unify), sources[], freshness{as_of,kind:live|eod|stmt|nav|weekly|quarterly},
+  actions[{label,url}]. Add freshness lint: warn (not reject) when kind in (report,news,milestone) lacks freshness.kind.
+  Renderer: freshness badge suffix on every number line (·live / ·EOD / ·stmt <month> / ·NAV <date> / ·wk / ·qtr)
+  in TelegramSink.render + the markdown body path. Backfill emitters: experiments/portfolio-snapshot/live/portfolio_digest.py
+  (already has ·live mark tag — promote to schema field), experiments/gold-thb-usd-causality/live/gold_tg_report.py
+  (label live-overlay vs EOD medians), experiments/trading-strategy-eval/daily_loop.py brief (mark_src already tracked
+  internally — surface it). Tests in tests/ for validate_event new fields. DONE WHEN: /publish accepts the new fields
+  (schema test green), the 3 named emitters tag freshness, badge visible in rendered TG text.'
+ref: KNB-3644
+comms:
+- at: 2026-12-29 18:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 18:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-29 18:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (doing/running shares bus, consolidation,
+    portfolio, rendered, surface, system)'
+- at: 2026-12-29 18:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares artifact, label,
+    text)'
+- at: 2026-12-29 18:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/idle shares rendered,
+    schema, source)'
+- at: 2026-12-29 18:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares causality,
+    exist, experiment, thb, usd)'
+- at: 2026-12-29 18:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares field, line,
+    promote)'
+- at: 2026-12-29 18:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares backfill, thb, usd)'
+- at: 2026-12-29 18:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares exist, overlay, thb)'
+- at: 2026-12-29 19:08
+  from: devin
+  text: 'card stamped: ref KNB-3143 -> KNB-3631 by devin: dedupe KNB-3143 — CI ssot-validate burn-in error, parent
+    keeps 3143'
+- at: 2026-12-29 19:10
+  from: devin
+  text: 'card stamped: ref KNB-3631 -> KNB-3644 by devin: dup ref KNB-3143 burndown — ci-gate ref_unique error blocking
+    all PRs (5 live cards shared it); keeping KNB-3143 on tg-report-system-consolidation (review column, original)'

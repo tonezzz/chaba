@@ -26,19 +26,52 @@ truncated`
 - `truncated` = diff exceeded `--max-diff-bytes` (default 200 KB).
 - `dispatch-outcome-*.md` files are excluded from `files` (process noise).
 
-## Eval harness (OPS-3566)
+## Eval harness (OPS-3566, extended OPS-3522)
 
-`run_eval.py` runs the two-stage pipeline per record: stage-1 model emits
-`{pseudocode, tests[]}` JSON, stage-2 model emits implementation + tests,
-verified by real toolchain runs (`pytest` for `--lang python`,
-`cargo test` for `--lang rust`) in `scratch/` (gitignored).
+`run_eval.py` runs the pipeline per record × arm. Arms:
+
+- `direct` — stage-2 model on spec → code+tests (baseline)
+- `pc` — stage-1 → `{pseudocode}` only → stage-2
+- `pct` — stage-1 → `{pseudocode, tests[]}` → stage-2 (full hypothesis)
+
+`--fix-iters N` (default 3) adds the compile-fix loop: on verify failure
+the stage-2 model gets the compiler/test tail and re-emits the full
+artifact; rows record `first_pass_ok`, `fix_iters`, `final_ok`,
+`stage2_calls`, token usage (`s1_*`/`s2_*`, `tokens_in/out`), latencies.
+
+Rust verification needs a cargo host — idc03/mn01 have none. Pass
+`--rust-host tony-dell` (cargo 1.99.1, warm registry): the crate is
+rsync'd to `--rust-dir` (default `~/nestcode-eval/crate`) and
+`cargo test` runs with shared `--rust-target` CARGO_TARGET_DIR so deps
+compile once per host, not per record.
 
 ```bash
-python3 evals/nestcode/run_eval.py --limit 20 \
-    --stage1-model qwen3:0.6b --stage2-model qwen3:14b --lang python
+python3 evals/nestcode/run_eval.py --lang rust \
+    --arms direct,pc,pct \
+    --corpus evals/nestcode/rust-tasks.jsonl --limit 11 \
+    --backend ollama --stage1-backend ollama --stage2-backend litellm \
+    --stage1-model llama3.2:3b --ollama http://tony-omen:11434 \
+    --stage2-model gemini-3.5-flash-lite-free \
+    --rust-host tony-dell --fix-iters 3 \
+    --out evals/nestcode/results-rust-p0-a.jsonl
+
+python3 evals/nestcode/summarize.py evals/nestcode/results-rust-*.jsonl
 ```
 
-Verified live 2026-12-28 (llama3.2:1b→3b smoke): end-to-end works;
+## Rust task suite (OPS-3522)
+
+`make_rust_tasks.py` emits `rust-tasks.jsonl` (committed) — 11
+function-level spec→code tasks mined from the real `rust/board-scan`
+ports (the v1 dispatch corpus has zero `.rs` records: the ports landed
+as direct commits, not dispatch merges). Tiers: 4 golden / 3 hard /
+4 adversarial (borrow-checker traps: owned-vs-borrowed returns,
+recursive `&mut` walks, zero-copy lifetimes). `gold` field records the
+source file:symbol for provenance; verification is `cargo test` on the
+model's own lib.rs + `#[cfg(test)]` tests — NOTE the model writes its
+own tests, so `final_ok` is self-consistency, not gold-diff equality
+(fair across arms; a hidden reference-test suite is future work).
+
+Verified live 2026-12-29 (llama3.2:1b→3b smoke): end-to-end works;
 pytest executes generated tests. Results land in
 `results-<lang>-<ts>.jsonl` (gitignored).
 

@@ -1,7 +1,7 @@
 id: kanban-mcp-board-tools
 title: 'Kanban MCP: structured board tools (list/get/comment/set/batch) wrapping board-cli'
-column: backlog
-updated: 2026-12-29 16:37
+column: review
+updated: 2026-12-29 17:13
 brief: Scaffold a kanban MCP server wrapping board-cli/board-api for structured, batch-safe board operations (read
   + guarded mutations).
 priority: medium
@@ -58,3 +58,27 @@ comms:
     Tools: kanban_list/get/next_untriaged/close_candidates (read-only), kanban_comment/set_fields (dry_run), kanban_move
     (confirm+reopen guard). Wraps board-cli.py (inherits auth). Next: add batch endpoint, wire into MCP config,
     add tests, consider FastMCP/SDK packaging.'
+- at: 2026-12-29 17:05
+  from: devin
+  text: 'Handoff (2026-12-29): bulk backlog+review+doing triage completed (308 cards commented, metadata stamped;
+    no closes). Reopen-aware scorer added (scripts/board/triage_close_candidates.py). kanban-mcp stdio scaffold
+    + allowlists added (read-only smoke-tested). Not wired/SSOT-registered/committed. Next (Devin): pick server
+    name/scope, apply SSOT catalog entries (ssot.mcp.yml + ssot.mcp-tools.yml), wire read-only on idc02 via mcp.json+allowlist,
+    add mutation-guard tests, then enable mutations.'
+- at: 2026-12-29 17:05
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-29 17:06
+  from: devin
+  text: moved review -> doing
+- at: 2026-12-29 17:13
+  from: devin
+  text: 'Completed read-only phase inline (2026-12-29, tony-dell session; OpenChamber session closed). Fixed scaffold
+    bug: kanban_move verbs (reopen/ready/review/block/wip) never existed in board-cli — now mirrors action verbs
+    close|queue|move+column|release|claim|retry, confirm/dry_run/reopen-guard intact, confirm checked before guard
+    fetch. Added scripts/kanban_mcp/test_tools.py (14 mutation-guard tests, all pass). SSOT: ssot.mcp.yml kanban
+    server decl (scope [idc02], pilot, allowlist filter) + ssot.mc'
+- at: 2026-12-29 17:13
+  from: devin
+  text: moved doing -> review
+review_kind: verify

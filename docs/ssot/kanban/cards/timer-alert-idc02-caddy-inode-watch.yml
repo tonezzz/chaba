@@ -1,7 +1,7 @@
 id: timer-alert-idc02-caddy-inode-watch
 title: Timer caddy-inode-watch on idc02 failing
-column: backlog
-updated: 2026-12-29 16:13
+column: done
+updated: 2026-12-29 17:53
 priority: high
 tags:
 - timer-alert
@@ -54,6 +54,87 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: timer/service investigation; fix via ansible unit-lifecycle
     as needed by devin: triage: stamp obvious missing metadata'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: spec host pin — target_host=idc02
+- at: 2026-12-29 16:57
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-29 16:57
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 16:57
+  from: devin
+  text: queued for processing
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-netdata-mn01-gated-apply-gaps (host:idc02);
+    hotmail-old-mail-triage (host:idc02); opencode-free-lane-default-model-dead (host:idc02); opencode-lane-promote-con01-lane-stage-s-f4f0d3
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:31
+  from: idc02
+  text: claimed
+- at: 2026-12-29 17:33
+  from: chaba
+  text: started devin-task-20261229-173256-investigate-the-failure-of-the on idc02 (dispatch executor=devin)
+- at: 2026-12-29 17:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc02-caddy-inode-watch] root cause found (runner-tooling-catalog-g;
+    [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [timer-alert-idc03-prune-old-docs]
+    finished (failed): exit=1 ate-the-failure-of-; "Spec-gap ''verify via service logs'' items can be satisfied
+    in-session when the d; [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper (Lo; [timer-alert-idc03-prune-old-docs]
+    finished (failed): exit=1 '
+- at: 2026-12-29 17:34
+  from: devin
+  text: 'Fixed live on idc02: ExecStart repointed /usr/local/bin -> %h/.local/bin (203/EXEC cause), daemon-reload,
+    manual run status=0/SUCCESS. Found second latent bug: watchdog watched ~/CascadeProjects/chaba-tony-dell/stacks/web
+    but web.service actually bind-mounts ~/web-srv/caddy/Caddyfile — repointed CA_FILE/CA_DIR; first run detected
+    inode 3974263 and restarted web.service (designed behavior). Awaiting next timer fire to confirm Result=success.'
+- at: 2026-12-29 17:48
+  from: devin
+  text: 'DONE — fixed live on idc02 and verified. Root cause: unit ExecStart=/usr/local/bin/caddy-inode-watch never
+    existed (script at ~/.local/bin) → 203/EXEC every 5min since 2026-12-26 21:14. Second latent bug: script watched
+    abandoned ~/CascadeProjects/chaba-tony-dell/stacks/web while web.service mounts ~/web-srv/caddy/Caddyfile —
+    repointed CA_FILE/CA_DIR too. Verified: timer-fired run 17:38:54 Result=success, ExecMainStatus=0; web.service
+    active. Backups .bak-20261229 on-host. Caveat: unit+script ar'
+- at: 2026-12-29 17:50
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-29 17:44 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-29 17:50
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261229-173256-investigate-the-failure-of-the — nothing to
+    verify'
+- at: 2026-12-29 17:50
+  from: tony
+  text: closed by tony
+- at: 2026-12-29 17:50
+  from: chaba
+  text: session distinct-dar… hidden on idc02
+- at: 2026-12-29 17:53
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 17:53
+  from: chaba
+  text: pushed dispatch/20261229-173256-investigate-the-failure-of-the to origin
+- at: 2026-12-29 17:53
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 17:53
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 164.3s)
+- at: 2026-12-29 17:53
+  from: chaba
+  text: auto-merged 29e80dad (dispatch/20261229-173256-investigate-the-failure-of-the) → origin/master
+- at: 2026-12-29 17:53
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-173256-investigate-the-failure-of-the,
+    branch dispatch/20261229-173256-investigate-the-failure-of-the'
 spec: 'Investigate the failure of the user systemd timer `caddy-inode-watch.service` on host idc02, which exited
   with a non-zero code on 2026-12-26 21:14. Target host: idc02. Target repo: chaba (fleet ops domain covering host
   services, systemd, and journal logs). Constraints: inspect the journal using `journalctl --user -u caddy-inode-watch.service`
@@ -63,3 +144,18 @@ spec: 'Investigate the failure of the user systemd timer `caddy-inode-watch.serv
   the failure cause is fully diagnosed.'
 spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible unit-lifecycle as needed'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798538236
+  target_host: idc02
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261229-173256-investigate-the-failure-of-the
+claim:
+  since: 2026-12-29 17:31
+  session: 20261229-173256-investigate-the-failure-of-the

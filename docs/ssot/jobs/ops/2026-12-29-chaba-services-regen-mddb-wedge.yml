@@ -1,0 +1,47 @@
+title: chaba-services-regen exit-code — mddb-cms write wedge on idc03, not a script defect
+date: 2026-12-29
+dispatch: 20261229-182613-goal-investigate-and-fix-the-f
+card: timer-alert-tony-dell-chaba-services-regen
+ref: OPS-3476
+
+verified: |
+  - journalctl --user -u chaba-services-regen.service on tony-dell
+    (run locally — dispatch host IS tony-dell).
+  - Unit ExecStart (rendered from ssot.jobs.yml job
+    chaba-services-regen, weekly Sun 05:30, persistent): runs
+    scripts/ada/host-services-cms.py from the exec checkout
+    ~/CascadeProjects/chaba, then fails the unit if any line
+    contains "PUBLISH FAIL".
+  - Publish path: host-services-cms.py POSTs each generated page to
+    MDDB_BASE_URL (default http://100.102.134.91:11027/v1) /v1/add,
+    collection ada-cms-pages, urlopen timeout=60s.
+  - 12-28 07:39 run: all 11 pages PUBLISH FAIL "timed out" after
+    ~18min wall; rc=1. 12-29 07:37 run: mix of HTTP 503,
+    timeouts, conn reset/refused across all 11 pages; rc=1.
+  - Both windows coincide with the mddb-cms write-wedge incident on
+    idc03 (card mddb-cms-wedge-2026-12-29-backlog-full-s-dce1de /
+    mddb-cms-db-bloat-write-wedge-loop, both closed done 2026-12-29
+    after emergency compaction 104.5GB->4.9GB; wedge window
+    ~04:14-07:45 ICT 12-29, backlog-full socket on :11027).
+  - The 12-28 failure is the same signature (all publishes timing
+    out) — consistent with the recurring bloat/wedge loop that the
+    compaction card addressed; residual CPU-saturation driver is
+    tracked on card idc03-host-cpu-saturation-wedge-residual
+    (backlog).
+  - Post-fix verification: manual `systemctl --user start
+    chaba-services-regen.service` at 18:27 ICT 2026-12-29 — all 11
+    pages HTTP 200, "done in 297.5s", emit_run
+    {"service_result":"success","rc":0,"mddb":"mddb 200"},
+    unit Finished cleanly. auto_done_when job_green satisfied.
+
+root_cause: |
+  Downstream dependency failure, not a code defect: the job's only
+  failure mode is publish-to-MDDB, and MDDB (mddb-cms on idc03) was
+  wedged by DB bloat / saturated accept queue during both failing
+  runs. No change to host-services-cms.py or ssot.jobs.yml needed.
+
+followups: |
+  - If wedge recurs, this job will flap again — it has no retry/backoff
+    around the 60s publish timeout; acceptable for a weekly job, but
+    the real fix lives in the mddb wedge cards (watchdog probe gap,
+    CPU saturation residual).

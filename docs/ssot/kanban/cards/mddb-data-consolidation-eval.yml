@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
-column: backlog
-updated: 2026-12-29 15:31
+column: doing
+updated: 2026-12-29 18:57
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -83,5 +83,97 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: research/eval card; any runtime change lands via separate
     ansible/SSOT card by devin: triage: stamp obvious missing metadata'
+- at: 2026-12-29 16:56
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-29 16:56
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 16:56
+  from: devin
+  text: queued for processing
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.91 > 0.7)'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:03
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.18 > 0.8)'
+- at: 2026-12-29 17:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-29 17:13
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:37
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 17:42
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 18:09
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.34 > 1.6)'
+- at: 2026-12-29 18:28
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 18:54
+  from: tony-dell
+  text: claimed
+- at: 2026-12-29 18:55
+  from: chaba
+  text: started devin-task-25691229-185544-research-done-2026-12-22-githu on tony-dell (dispatch executor=devin)
+- at: 2026-12-29 18:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-cms-int8-recall-tradeoff-decision] primer injected 8 lesson(s): "mddb
+    end-; flat,quantized banks can still have an EMPTY quantized index — the pin keeps the; "chaba-phone fix landing
+    can happen via sibling merges: always `git fetch` + che; Benchmark windows must share the same `--to` clip:
+    bench data extends past panel; [ada-voice-land-memory-search-single-embed] test gate failed — merge held: tools;
+    [lesson-polish-run] card stamped: ansible=na: lesson content '
+- at: 2026-12-29 18:57
+  from: devin
+  text: 'dispatch picked up: live recon done — :11023 ops plane runs only auto/flat/quantized algos (MDDB_VECTOR_ALGORITHMS
+    restricted); quantized index EMPTY (all collections float32). :11027 cms has 21 int8 + 4 float32 collections
+    = live quantization A/B possible. Running read-only /v1/eval baselines next.'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
+action:
+  type: dispatch
+  status: running
+  queued_at: 1798538208
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691229-185544-research-done-2026-12-22-githu
+claim:
+  since: 2026-12-29 18:54
+  session: 25691229-185544-research-done-2026-12-22-githu

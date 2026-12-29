@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-memory-merge-proposals
 title: Timer ada-memory-merge-proposals on idc03 failing
-column: backlog
-updated: 2026-12-29 16:13
+column: done
+updated: 2026-12-29 18:25
 priority: high
 auto_done_when:
 - job_green:ada-memory-merge-proposals@idc03
@@ -42,9 +42,138 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: timer/service investigation; fix via ansible/systemd
     as needed by devin: triage: stamp obvious missing metadata'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-29 16:57
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 16:57
+  from: devin
+  text: queued for processing
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03);
+    conformance-netdata-mn01-gated-apply-gaps (host:idc03); fleet-status-phone-vitals-lane (host:idc03); ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.91 > 0.7)'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:03
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.18 > 0.8)'
+- at: 2026-12-29 17:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-29 17:12
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:31
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 17:37
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 17:53
+  from: idc02
+  text: claimed
+- at: 2026-12-29 17:54
+  from: chaba
+  text: started devin-task-20261229-175359-goal-investigate-the-timeout-f on idc02 (dispatch executor=devin)
+- at: 2026-12-29 17:54
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper
+    (Lo; [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper (Lo; [timer-alert-idc03-prune-old-docs]
+    finished (failed): exit=1 ate-the-failure-of-; [timer-alert-tony-omen-chaba-pytest-suite] primer injected 8
+    lesson(s): [timer-a; "Spec-gap ''verify via service logs'' items can be satisfied in-session when the d; [job-auto-health-con01]
+    [job-health-sweep] NEW failure on con'
+- at: 2026-12-29 17:54
+  from: devin
+  text: 'Investigating: card history shows 12-27 timeout and 12-29 exit-code; collecting idc03 journal + timer timeline
+    now.'
+- at: 2026-12-29 17:58
+  from: devin
+  text: 'Diagnosis: failures were downstream of mddb-cms (:11027) wedge/restart churn, not the merge-proposals logic.
+    12-27/12-28 runs hit TimeoutStartSec=1200 while _post_cms retried timed-out CMS calls; 12-29 exited 1 when /add
+    404/503 raced a watchdog restart. CMS is green now (watchdog ok since ~16:39); starting one manual run to verify
+    recovery.'
+- at: 2026-12-29 18:20
+  from: devin
+  text: 'RESOLVED + diagnosed. Root cause: mddb-cms :11027 wedge/restart churn, not the job. 12-27/12-28 timeouts
+    = _post_cms retry budget (10 attempts, 60-120s timeouts, <=60s backoff) exceeding TimeoutStartSec=1200 while
+    CMS /get+/add timed out/503''d (write admission 16/16, search 4/4, writeTimeout 2m vs 17-42min handlers). 12-29
+    exit-code = publish raced an mddb-cms restart: /add 503/timeout then verify /get hit bare HTTP 404 during route-registration
+    gap. Manual `systemctl --user start` at 17:58 +07 '
+- at: 2026-12-29 18:20
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-29 18:10 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-29 18:20
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261229-175359-goal-investigate-the-timeout-f — nothing to
+    verify'
+- at: 2026-12-29 18:20
+  from: tony
+  text: closed by tony
+- at: 2026-12-29 18:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 18:25
+  from: chaba
+  text: pushed dispatch/20261229-175359-goal-investigate-the-timeout-f to origin
+- at: 2026-12-29 18:25
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 18:25
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 178.7s)
+- at: 2026-12-29 18:25
+  from: chaba
+  text: auto-merged 6f5b925b (dispatch/20261229-175359-goal-investigate-the-timeout-f) → origin/master
+- at: 2026-12-29 18:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-175359-goal-investigate-the-timeout-f,
+    branch dispatch/20261229-175359-goal-investigate-the-timeout-f'
 spec: 'Goal: Investigate the timeout failure of the `ada-memory-merge-proposals.service` user systemd timer on host
   `idc03`. Host: idc03. Repo: chaba. Constraints: Inspect the logs via `journalctl --user -u ada-memory-merge-proposals.service`
   on `idc03` and cross-reference CMS `timer-timeline-idc03` to diagnose the root cause of the timeout. Done-condition:
   A documented diagnosis of the timeout cause attached to the card or resolved service state.'
 spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible/systemd as needed'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798538258
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261229-175359-goal-investigate-the-timeout-f
+claim:
+  since: 2026-12-29 17:53
+  session: 20261229-175359-goal-investigate-the-timeout-f
