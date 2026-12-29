@@ -1,7 +1,7 @@
 id: ada-guest-lane-phone-reachability
 title: ada-guest lane unreachable from chaba-phone — path mount never applied + no fallback URL
-column: backlog
-updated: 2026-12-29 09:35
+column: doing
+updated: 2026-12-29 09:36
 brief: 'Found during chaba-phone-persona verify-r3 (2026-12-24): ada-guest backend live on idc03:8011 but the /apps/ha/ada-guest
   tailnet path mount is missing (404) and Personas.kt GUEST wsUrls is tailnet-only — Guest persona cannot connect
   even with ADA_API_KEY_GUEST baked.'
@@ -495,12 +495,19 @@ comms:
 - at: 2026-12-29 09:35
   from: chaba
   text: 'tony-omen defers: staggered release window (~173s left)'
+- at: 2026-12-29 09:36
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798466644
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-29 09:36
 ansible: 'na: operator-only tailnet serve-config mount (dispatch-guard blocks agents) + chaba-phone app fallback
   URL; no playbook covers the mount'
