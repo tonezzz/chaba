@@ -1,7 +1,7 @@
 id: opencode-doc-draft-pool-proof-20261228
 title: 'doc-draft staged-lane proof: pool host table (OPS-3530)'
 column: backlog
-updated: 2026-12-29 11:17
+updated: 2026-12-29 14:17
 brief: Live proof that doc-draft admission + 4-host pool work end-to-end. Draft a short markdown note listing the
   opencode staged-lane pool hosts and their stage.
 priority: low
@@ -24,8 +24,8 @@ action:
   - idc02
   - con01
   - S3
-  status: failed
-  queued_at: 1798517832
+  status: queued
+  queued_at: 1798528639
   executor: opencode
   task_class: report
   lane_envelope:
@@ -59,13 +59,12 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 2
+  attempts: 1
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
   sweep:
     stale_running: 2026-12-28 16:13
     session_gone: 2026-12-28 16:13
   result: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
-  runner: tony-dell
 ref: OPS-3540
 comms:
 - at: 2026-12-28 15:38
@@ -589,7 +588,21 @@ comms:
   from: chaba
   text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
     card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-29 14:17
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 14:17
+  from: tony-dell
+  text: claimed
+- at: 2026-12-29 14:17
+  from: tony-dell
+  text: 'finished (failed): start failed: staged profile admission contract: lane envelope differs from the declared
+    executor/card/host/model/class — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 14:17
+  from: chaba
+  text: 'tony-dell retry backoff: fail 2/3 — next claim not before 12-29 15:17'
 spec_verified: '2026-12-28'
 ansible: 'na: read-only opencode lane proof artifact under evals/opencode-lane/out/; no host configuration'
 claim:
-  since: 2026-12-29 11:17
+  since: 2026-12-29 14:17
