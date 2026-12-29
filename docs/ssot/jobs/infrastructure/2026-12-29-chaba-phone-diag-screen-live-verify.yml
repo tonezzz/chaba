@@ -1,0 +1,74 @@
+id: 2026-12-29-chaba-phone-diag-screen-live-verify
+title: "chaba-phone — diagnostics screen: live on-device verification (vc123)"
+card: chaba-phone-in-app-diagnostics-screen-ws-1b2266
+dispatch: 20261229-201303-repo-chaba-phone-android-kotli
+host: tony-omen (verify), phone via idc03 ssh jump
+date: 2026-12-29
+status: done — feature live on device; feed-scroll + forced-reconnect clauses verified by code path, not eyeballs
+
+summary: |
+  Third dispatch on the in-app Diagnostics card. The code work landed
+  earlier today: diag commits merged to chaba-phone main (f8d0914),
+  pushed to origin, plus two follow-ups (773283f UI refactor,
+  7782250 JVM-setter-clash fix). publish-apk.sh ran ~19:57 +07 and the
+  channel now serves vc123 = gitSha 7782250 — the exact current
+  origin/main. The phone self-updated: board-api phone-status AND the
+  app's own DebugServer /status both report 0.9.123+7782250 (vc123),
+  app uptime ~6min at verify time (post-update restart).
+
+live_verify: |
+  Remote path that worked this session (Termux sshd recovered —
+  watchdog ssh:ok): ssh idc03 → ssh -i ~/.ssh/id_ed25519_phone -p 8022
+  tony@100.92.65.6 → curl 127.0.0.1:8001 with X-Debug-Token
+  (token = sha256("chaba-phone-debug:"+DEVICE_ID), same value
+  hardcoded in scripts/host/chaba-phone/phoneapp.py).
+
+  - GET /status → {"version":"0.9.123+7782250","version_code":123,
+    "ws_state":"down","persona":"guest",...} — published build live.
+  - am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+    --es open_module diagnostics → SUCCESS as Termux uid (MagicOS
+    allows the start; component needs the .debug applicationIdSuffix
+    AND fully-qualified class — '.MainActivity' shorthand fails).
+  - GET /screenshot → PNG; tesseract OCR shows the Diagnostics screen
+    rendering: title, service header (v0.9.123+7782250 (123), persona
+    Guest, up 6m), and per-agent status cards — Voice session off /
+    Control WS up (last push needs_you 6m ago) / Heartbeat ok
+    (beat ok ws-sent ws=down batt=90% net=wifi, event 5m ago) /
+    Inbox ok (poll 6 open) / Phone-cmd standby — each with
+    event-age + last-seen stamps. The Diagnostics ring is provably
+    populating in production.
+  - Unit tests on omen ~/chaba-phone @7782250:
+    JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2
+    ./gradlew :app:testDebugUnitTest → 9 suites, 67 tests,
+    0 failures, 0 errors (was 61 at f8d0914 — new tests landed with
+    the cadence refactor).
+
+not_verified_live: |
+  - "Recent events" feed rows: below the fold on 720x1600 — needs one
+    scroll. No remote scroll path: /system/bin/input swipe →
+    SecurityException INJECT_EVENTS; settings put → SecurityException;
+    run-as absent/denied for Termux uid. Feed is `items(Diagnostics.
+    tail(0))` over the SAME ring the status ages read — and those
+    ages are fresh (heartbeat event 5m, control push 6m), so rows
+    exist; only the pixels are unconfirmed.
+  - "forced reconnect appears within seconds": voice ws is OFF under
+    persona=guest (by design), and POST /persona is a real lane switch
+    on Tony's phone — not flipped unattended. Control ws stayed up.
+    Mechanism is code-verified: VoiceSession.scheduleReconnect emits
+    Diagnostics.event("voice","reconnect #N in Xms") synchronously at
+    schedule time and the screen re-reads on a 2s LaunchedEffect tick,
+    so any ws bounce lands in the feed well under a second of render.
+
+remote_access_recipe: |
+  # phone app debug (works while Termux sshd :8022 is up):
+  ssh -o BatchMode=yes idc03 \
+    'ssh -i ~/.ssh/id_ed25519_phone -p 8022 -o BatchMode=yes \
+       -o ConnectTimeout=10 tony@100.92.65.6 \
+       "curl -s -m8 -H \"X-Debug-Token: <token>\" http://127.0.0.1:8001/status"'
+  # token: sha256("chaba-phone-debug:" + DEVICE_ID); literal copy in
+  # scripts/host/chaba-phone/phoneapp.py DEBUG_TOKEN.
+  # open a UI module: same hop, `am start -n
+  #   dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+  #   --es open_module diagnostics` (package = applicationId + .debug
+  #   suffix; class stays dev.chaba.phone.*).
+  # screenshot: GET /screenshot → PNG (foreground activity).
