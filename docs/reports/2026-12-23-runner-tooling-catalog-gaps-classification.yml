@@ -2209,3 +2209,121 @@ reaudit_delta_2026-12-29-01xx:
     registry drift clean, all pin rotations converged fleet-wide
     within ~3h. kk-mac unreachable this wave (coverage gap, not a
     finding). Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-30-03xx:
+  context: >-
+    Twenty-third dispatch on the card — claimed on tony-dell at 03:25,
+    ~26h after the 01xx wave merged verified (the longest gap yet —
+    repeated host-cap/rate-limit defers). Card re-spawned from the
+    report page; spec fp=9f6b961eaaa2eec7 is still con01's stable
+    single-host fingerprint — REPRODUCED EXACTLY this wave by local
+    recompute over con01's current 10-name finding set (byte-identical
+    to the 20:17 fleet JSON and to verbatim re-run). First
+    dell-hosted wave in the recent chain (prior waves ran on
+    tony-omen). Coverage: 7 verbatim-audited hosts; kk-mac
+    UNREACHABLE for the SECOND consecutive wave (ssh connect timeout
+    both attempts — member device flakiness worsening) and
+    chaba-phone unreachable this wave (honor-phone :8022 banner
+    timeout — it was verified EMPTY via the same hop last wave).
+  method: >-
+    Fresh --audit-context catalog generated from this worktree (12
+    tools / 67 deploys / 5 external — counts identical to 01xx).
+    Playbook python block re-verified unchanged; verbatim audit-block
+    re-runs ~03:3x-03:4x on all 7 reachable hosts (first direct-from-
+    dell wave: con01/mn01 ssh fine here — the 12-23 omen->con01 relay
+    note does not apply on dell). CROSS-CHECK: tony-dell's 20:17
+    fleet JSON (5 hosts: con01/idc02/idc03/tony-macbook/tony-omen)
+    name-sets BYTE-IDENTICAL to verbatim re-runs on all 5; mn01 was
+    absent from that fleet pass (ansible ping/busy exclusion at
+    20:17) so its verbatim run is the only current source, same for
+    tony-dell itself (the shared JSON holds only the last writer —
+    the fleet converge pass overwrites the local pass's tony-dell-only
+    report). Spec fp recomputed locally = 9f6b961eaaa2eec7.
+  catalog_delta: >-
+    runner-agent pin rotated dead76c43939->1b3fc5540e39 (commit
+    a9d8505cac5 10:27, per-card circuit breaker on staged-lane
+    claims; manifest also touched by 080b870eeee 19:54 quota pacing)
+    — installed==pin on ALL 7 reachable hosts already (self-update/
+    repo-sync converged within ~17h). devin-dispatch pin unchanged
+    00eb0595f2c0. Zero deploy want_sha256 changes; deploys still 67.
+  totals: >-
+    241 host-findings / 161 unique names across 7 audited surfaces
+    (kk-mac + chaba-phone unreachable). Per-host report-class sets:
+    tony-omen 85, tony-dell 68, idc02 37, tony-macbook 17, idc03 16,
+    con01 10, mn01 8 — +1 vs the 01xx baseline (idc02 36->37, the new
+    .bak stray below). Token histogram: 233 UNCATALOGED + 8
+    MISSING-INFO; 0 DRIFT-INFO, 0 UNJUDGED, 0 MISSING-DEST, 0
+    actionable DRIFT fleet-wide. All 12 pinned tools OK on all 7
+    hosts; 93 host-scoped deploy checks clean.
+  delta:
+    - 'NEW NAME idc02: UNCATALOGED caddy-inode-watch.bak-20261229
+      (2381B bash, installed 12-29 17:33) — VERDICT:
+      remove_candidates. Same-day backup stray left by the OPS-3465
+      repair: the live caddy-inode-watch (2323B, same mtime) replaced
+      it and the unit was fixed — ExecStart repointed from the
+      never-existent /usr/local/bin/caddy-inode-watch to
+      ~/.local/bin/caddy-inode-watch; caddy-inode-watch.service last
+      fire 03:29:47 Result=success status=0 (was 203/EXEC ~570
+      failures). The .bak is pure stray — joins the
+      runner-tooling-bin-remove-candidates queue (OPS-3187); NEVER
+      auto-delete.'
+    - 'caddy-inode-watch@idc02 STATUS CHANGE: broken-from-birth
+      203/EXEC for ~2.3 days is RESOLVED — unit now succeeds every
+      5min. The script itself keeps its needs_decision verdict
+      (promote to ansible/files/idc02/local-bin/ + ssot.jobs
+      declaration if still needed once the inode-stale fix cards
+      resolve, else remove script+unit) — OPS-3465 owns the
+      remaining decision; only the ExecStart/unit repair landed.'
+    - 'CRD pair repo homes CONFIRMED LANDED: ansible/files/crd/
+      crd-host-overlay.py committed 12-23 (520694dedd6) + apply-
+      script fixes through 12-24 (3aa490b100b); crd-apply-wallpaper.sh
+      c855db6c736b + crd-host-overlay.py 0ce4e4220333 installed==repo
+      sha256 re-verified this wave on all 4 CRD hosts
+      (omen/dell/macbook/mn01). declare_leaf deploys entries still
+      pending — manifest still at 67 deploys, no crd entries yet —
+      ready for the OPS-3185 apply pass.'
+    - 'ollama-l7-proxy.py@idc03 declare_leaf re-verified:
+      installed 5cd1f518fe69 == repo
+      ansible/files/idc03/local-bin/ollama-l7-proxy.py — expect OK on
+      declaration.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO on all 7 POSIX hosts —
+      by-design digest-only absence, no_action verdict holds.'
+    - 'kk-mac UNREACHABLE second consecutive wave (ssh timeout both
+      attempts — was reachable 12-28 19:51, down since ~12-29 01:2x);
+      its 14 report-class findings + 2 DRIFT-watch items age
+      unverifiable — last wave verdicts stand. chaba-phone also
+      unreachable this wave (banner timeout on :8022); ~/.local/bin
+      was verified EMPTY last wave.'
+  infra_note: >-
+    Fleet-JSON coverage is opportunistic, not scheduled: the
+    drift-gated converge (runner-tools-converge.sh) only runs the
+    audit when deploy-check finds drift — the 20:17 JSON exists
+    because the runner-agent pin rotation forced an apply pass, and
+    its host set is whatever ansible ping returned minus busy
+    dispatch hosts (mn01 dropped out this run). On clean waves the
+    JSONs go stale by design; verbatim re-runs remain the only
+    trustworthy current source — this wave's 7-host verbatim set is
+    the freshest fleet-wide picture. Spec fp=9f6b961eaaa2eec7 ==
+    con01-only subset (verified by recompute); the 7-host verbatim
+    fleet fp is 25577f088fd18c8a — host-subset effect, not new
+    findings. The 20:17 fleet-JSON fp b276b1dc1e2f9d7f reproduces
+    exactly from the JSON.
+  coverage: >-
+    0 unclassified report-class findings across all 7 audited
+    surfaces this wave — every current UNCATALOGED / MISSING-INFO /
+    DRIFT-INFO / UNJUDGED carries a verdict in this document (the
+    single new name judged above). kk-mac + chaba-phone are the only
+    coverage gaps (unreachable; verdicts stand). Apply phase
+    (OPS-3185) remains unblocked — the byte-verified declare_leaf
+    backlog is now fully repo-homed: crd-apply-wallpaper.sh,
+    crd-host-overlay.py, ollama-l7-proxy.py all have committed
+    sources and installed==repo bytes.
+  verdict: >-
+    Classification queue remains COMPLETE — 1 new name judged
+    (caddy-inode-watch.bak-20261229 -> remove_candidates, routed to
+    OPS-3187), 0 unresolved, deploy-registry drift clean, runner-
+    agent pin rotation converged fleet-wide within ~17h, idc02
+    caddy-inode-watch unit repair verified live. Report-only: no
+    manifest or host mutations.
