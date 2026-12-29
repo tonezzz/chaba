@@ -208,32 +208,43 @@ async function chunkText(content, chunkSize = 512, chunkOverlap = 50) {
   }
 }
 
-// Upsert one chunk object (PUT = create-or-update on deterministic UUID)
+// Upsert one chunk object. POST /objects with a deterministic `id` creates;
+// on conflict (422 already-exists) PATCH merges the same full property set,
+// which is equivalent to a replace here. (PUT /objects/{class}/{id} rejects
+// with "field 'id' is immutable" on this Weaviate version.)
 async function upsertChunk(filePath, chunkIndex, totalChunks, chunkContent, embedding, meta) {
   const id = chunkUuid(filePath, chunkIndex);
-  const response = await weaviateFetch(`/objects/${CLASS_NAME}/${id}`, {
-    method: "PUT",
+  const properties = {
+    title: meta.title,
+    content: chunkContent,
+    path: filePath,
+    type: meta.type,
+    category: meta.category,
+    tags: meta.tags,
+    language: meta.language,
+    lastModified: meta.mtimeIso,
+    size: meta.size,
+    chunkIndex,
+    totalChunks,
+  };
+
+  let response = await weaviateFetch(`/objects`, {
+    method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      properties: {
-        title: meta.title,
-        content: chunkContent,
-        path: filePath,
-        type: meta.type,
-        category: meta.category,
-        tags: meta.tags,
-        language: meta.language,
-        lastModified: meta.mtimeIso,
-        size: meta.size,
-        chunkIndex,
-        totalChunks,
-      },
-      vector: embedding,
-    }),
+    body: JSON.stringify({ class: CLASS_NAME, id, properties, vector: embedding }),
   });
 
+  if (response.status === 422) {
+    response = await weaviateFetch(`/objects/${CLASS_NAME}/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ properties, vector: embedding }),
+    });
+  }
+
   if (!response.ok) {
-    throw new Error(`Failed to upsert chunk ${chunkIndex}: ${response.status}`);
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Failed to upsert chunk ${chunkIndex}: ${response.status} ${detail.slice(0, 200)}`);
   }
 }
 
@@ -425,7 +436,7 @@ async function main() {
   await runPool(toIndex, async (doc) => {
     const prev = prevDocs[doc.path];
     try {
-      // indexDocument PUT-upserts chunks 0..n-1 and deletes the tail when
+      // indexDocument upserts chunks 0..n-1 and deletes the tail when
       // the doc shrinks, so a mid-run failure leaves a retryable state:
       // the prior state entry is kept below and the file still classifies
       // as changed next run.
@@ -443,7 +454,7 @@ async function main() {
       console.error(`Error indexing ${doc.path}:`, error.message);
       // Keep any prior state entry so the next run retries as changed
       // (correctly deleting the old chunk range). For brand-new docs there
-      // is no entry — PUT upserts heal partial writes on retry.
+      // is no entry — POST+PATCH upserts heal partial writes on retry.
       if (prev) newState[doc.path] = prev;
       return { ok: false };
     }
