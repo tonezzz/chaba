@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
-column: review
-updated: 2026-12-29 21:37
+column: backlog
+updated: 2026-12-30 04:23
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -57,14 +57,6 @@ spec: 'Goal: KK opens https://photos.surf-thailand.com on her phone browser anyw
   DONE WHEN: KK can open the URL on mobile data (no tailnet) and reach login -> music.'
 ref: SYS-2983
 comms:
-- at: 2026-12-25 20:06
-  from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-25 20:09
-  from: chaba
-  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-25 20:32
   from: chaba
   text: 'tony-dell defers: staggered release window (~146s left)'
@@ -820,6 +812,14 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-212637-goal-kk-opens-https-photos-sur,
     branch dispatch/20261229-212637-goal-kk-opens-https-photos-sur'
+- at: 2026-12-30 04:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-30 04:23
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-opencode-approval-probe (host:idc02); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:tony-dell); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell); ada-voice-land-zombie-session-reaper-deploy-spec-gap
+    (host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
@@ -855,24 +855,20 @@ requests:
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798551756
+  status: queued
+  queued_at: 1798579383
   lane: free_lane
   lane_source: jevos
   executor: devin
   repo: chaba
-  attempts: 1
+  attempts: 0
   sweep:
     stale_running: 2026-12-26 03:22
     close_held: 2026-12-26 03:37
     spec_cov_carded: kk-music-public-edge-spec-gap
   result: 'exit=0 hare/devin-dispatch/tasks/20261229-212637-goal-kk-opens-https-photos-sur/transcript.json | devin-task-20261229-212637-goal-kk-opens-https-photos-sur.service:
     Consumed 1min 2.979s CPU time over 1min 32.569s wall clock time, 1.2G memory peak.'
-  runner: tony-omen
-  task_id: 20261229-212637-goal-kk-opens-https-photos-sur
-  verified: true
 claim:
   since: 2026-12-29 21:25
 spec_verified: '2026-12-26'
 review_kind: verify
-awaiting_action: true
