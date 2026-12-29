@@ -1,0 +1,92 @@
+---
+title: "mddb-embed verify — 16th pass: trailing-24h still FAIL (window contains today's pre-compaction wedge) but system is CLEAN since 10:31 — DB compacted 104.5GB->4.9GB, 4.3h zero probe failures, queue drained"
+subtitle: >
+  2026-12-29 ~14:46-14:55 +07: dispatch
+  20261229-144537-remainder-of-mddb-embed-throug (idc02). Re-queue source:
+  answer-sweep consumed 3 dead-letter answers at 00:06 (incl. Tony's
+  2026-12-28 21:02 standing decision: keep gated verify running —
+  capacity is the blocker; daily 10:00 job self-reports PASS on
+  recovery). Ran scripts/mddb/verify-add-bar.py --host idc03 --since
+  "24 hours ago" --json plus live idc03 probes. Result: FAIL on all
+  three axes for the trailing window — but the failure is now entirely
+  historical: today's incident card
+  mddb-cms-wedge-2026-12-29-backlog-full-s-dce1de documents the root
+  cause (mddb.db grown to ~104.5GB -> write demand ~166-177/min vs
+  bbolt ~94-108/min ceiling -> restart-catch-up death spiral) and the
+  structural fix stack deployed ~10:40 ICT: emergency compaction
+  cms 104.5GB->4.9GB (95.3% reclaim) + ops 28.5->4.3GB (MEM-3610),
+  memory envelope GOMEMLIMIT 1500->2600MiB / cgroup 2048->3072M
+  (PR #489), plus the 12-28 embed-shim hot-requeue fix
+  (mddb-embed-timeout-vs-shim-budget-gap, in review). Since the
+  10:31:07 post-compact service start: 89/89 canary probes OK at
+  0.0s, writeAdmission{inflight:0,limit:16,refused:0} — zero refusals
+  in 4.3h; host load 2.39 (was ~17 at 00:30), swap recovering.
+  Queue axis broke PASS today for the first time since OPS-3224:
+  36 samples >=100 (peak 191 at 12:09-12:11) during 11:30-12:29 —
+  post-compaction embed catch-up, dropped=0 throughout, drained to
+  depth<=19 by 13:27. Item (3) reconfirmed done; verify item stays
+  not-done — the trailing window still contains pre-fix chaos; earliest
+  plausible PASS is the 12-31 10:00 gated run (window 12-30 10:00 ->
+  12-31 10:00 fully post-fix) if the host holds clean.
+icon: database-check
+status: verify-fail-window-historical-system-clean-since-1031
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window_measured: "2026-12-28 ~14:50 -> 2026-12-29 ~14:50 +07 (trailing 24h) — FAIL (all 3 axes; failures all pre-12:29 today)"
+
+method: |
+  python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+  "24 hours ago" --json; ssh idc03: curl
+  http://100.102.134.91:11027/v1/health (writeAdmission), systemctl
+  --user show mddb-cms.service (start ts), journalctl
+  -u mddb-cms-wedge-watchdog.service probe/queue/restart lines,
+  ~/.local/state/mddb-cms-wedge-watchdog/state.json,
+  systemctl --user list-timers mddb-embed-verify-gated.timer,
+  uptime/free. Board-api /card reads for
+  mddb-cms-wedge-2026-12-29-backlog-full-s-dce1de,
+  embed-pool-overflow-tier-redundancy-repair (OPS-3224, done),
+  mddb-embed-timeout-vs-shim-budget-gap (review).
+
+results:
+  verdict:
+    overall: FAIL
+    p95_add_under_5s: "fail — all-probe p95=10.0s; 582/709 probes FAIL (fail_fraction=0.8209); ok probes p50=0.0 p95=0.0 max=0.4 — bimodal: either instant or wedged"
+    queue_depth_under_100: "fail — n=654 p50=0 p95=106 max=191 violations=36; ALL violations inside 11:30-12:29 today (post-compact embed catch-up); last >=100 sample 12:29:10, clean since"
+    zero_watchdog_restarts: "fail — 12 watchdog restarts (= daily cap MDDB_CMS_MAX_RESTARTS_PER_DAY), all before ~10:31; cms_starts=17 (incl. 08:57/09:35/10:31 wedge+compact restarts); write_timeout_warnings=3446"
+  clean_since_markers:
+    canary_probes: "last FAIL 10:30:27 (conn refused during compaction outage); 89/89 OK 0.0s since 10:31:07 service start (~4.3h)"
+    embed_queue: "last >=100 sample 12:29:10 (depth=121); <=19 since 13:27; live depth 7/4000 at 14:46, dropped=0 always"
+    watchdog_restarts: "restarts_today=12, last_restart_at 04:14 — none since; state last_status=ok consecutive_failures=0 last_ok_at 14:46"
+    host: "load 2.39/2.31/2.48 on 4C (was ~17 at 00:30); mem 6G/15G used, swap 2G/3G (was 4G/4G exhausted)"
+  live_state:
+    mddb_cms_health: "status=healthy, version 2.19.14, writeAdmission{inflight:0,limit:16,refused:0} — 4.3h post-restart with ZERO admission refusals (was refused=7414 at 12-28 measurement)"
+    gated_job: "mddb-embed-verify-gated.timer NEXT Wed 2026-12-30 10:01:04 +07 (persistent, ssot.jobs.yml); fired today 10:00:31 -> posted FAIL verdict + re-queued card"
+  diagnosis: >
+    The verify bar FAILs only because the trailing-24h window still
+    contains today's pre-fix incident: overnight wedge on the 104.5GB
+    DB (restart-catch-up death spiral, 12 watchdog restarts = daily
+    cap), the ~20min compaction outage (conn-refused probe FAILs
+    10:11-10:30), and the 11:30-12:29 post-compact embed catch-up
+    queue spike (peak 191, dropped=0 — spill absorbed it). Every
+    failure marker stopped by ~12:29 and the system has now had 4.3h
+    of perfect probes. The fix stack that produced this is documented
+    on mddb-cms-wedge-2026-12-29-backlog-full-s-dce1de: compaction
+    104.5->4.9GB + memory envelope raise + producer-pause-then-resume
+    + the 12-28 embed-shim hot-requeue fix. If the host holds clean,
+    the 12-31 10:00 gated measurement (window 12-30 10:00 -> 12-31
+    10:00, fully post-fix) is the first plausible PASS; tomorrow's
+    12-30 10:00 run will still FAIL on today's residue.
+
+followups:
+  - "mddb-embed-verify-gated.timer armed daily 10:00 +07 on idc03 (NEXT 2026-12-30 10:01:04) — self-reports; expected FAIL tomorrow (window contains today's incident), first plausible PASS 12-31 10:00 if clean."
+  - "Watch: whether the 11:30-12:29 queue spike was one-time post-compact embed catch-up (likely — depth 0-19 since, dropped=0) or a recurring pool thin-out; if it recurs daily the queue axis will keep failing even post-fix."
+  - "Capacity cards remain the systemic hedge: ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937, restart-cadence-evidence-2026-12, mddb-cms-db-bloat-write-wedge-loop (the 104GB growth loop — weekly compact skipped 12-28 because wedged; check whether post-compact cadence prevents regrowth)."
+
+risks:
+  - "The DB regrowth loop is the real long-term threat: mddb.db went 5.93GB (12-22 compact) -> ~104.5GB in 7 days (~14GB/day inflow, job-runs collection 29-32k docs/day). If weekly compaction doesn't keep pace, the wedge recurs — verify the compact schedule/cadence card covers post-compact regrowth."
+  - "12 watchdog restarts hit the daily cap again today — during sustained saturation the watchdog can do nothing for the rest of the day; the compaction fix removes the root cause but a different saturation source would re-expose this."
