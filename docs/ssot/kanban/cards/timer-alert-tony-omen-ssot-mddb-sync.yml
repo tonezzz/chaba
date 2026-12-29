@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ssot-mddb-sync
 title: Timer ssot-mddb-sync on tony-omen failing
-column: doing
-updated: 2026-12-29 17:23
+column: review
+updated: 2026-12-29 17:26
 priority: high
 auto_done_when:
 - job_green:ssot-mddb-sync@tony_omen
@@ -107,6 +107,29 @@ comms:
     17:13+07 -> Result=success rc=0, 7153 files, mddb 200. Diagnosis: docs/ssot/jobs/ops/2026-12-29-ssot-mddb-sync-tony-omen-exit-code.yml
     + dispatch-outcome doc. Note: omen journal only retains current boot so the literal 12-27 run is gone; two identical
     12-29 failures document the same path.'
+- at: 2026-12-29 17:26
+  from: tony-dell
+  text: 'finished (ok): exit=0 ub-mcp-server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server)
+    | devin-task-25691229-1713'
+- at: 2026-12-29 17:26
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 17:26
+  from: chaba
+  text: pushed dispatch/25691229-171311-investigate-the-failure-of-sso to origin
+- at: 2026-12-29 17:26
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 99.0s)
+- at: 2026-12-29 17:26
+  from: chaba
+  text: auto-merged d5fb8224 (dispatch/25691229-171311-investigate-the-failure-of-sso) → origin/master
+- at: 2026-12-29 17:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-171311-investigate-the-failure-of-sso,
+    branch dispatch/25691229-171311-investigate-the-failure-of-sso'
 spec: Investigate the failure of `ssot-mddb-sync.service` on host `tony-omen`, which failed with exit-code on 12-27
   00:21 by inspecting the systemd journal via `journalctl --user -u ssot-mddb-sync.service`. Host is `tony-omen`
   and repo is `chaba`. The done-condition is a documented diagnosis of the exit-code failure in the journal and
@@ -115,7 +138,7 @@ spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798538285
   lane: free_lane
   lane_source: timer-alert
@@ -124,6 +147,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691229-171311-investigate-the-failure-of-sso
+  result: 'exit=0 ub-mcp-server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691229-171311-investigate-the-failure-of-sso.service:
+    Consumed 3min 46.588s CPU time over 10min 25.361s wall clock time, 1.1G memory peak.'
+  verified: true
 claim:
   since: 2026-12-29 17:12
-  session: 25691229-171311-investigate-the-failure-of-sso
+review_kind: verify
