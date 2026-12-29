@@ -1285,6 +1285,21 @@ jobs:
     so an emptied serve config was invisible until a scenario probe caught
     it 2026-10-20. --alert drops one deduped focus-inbox file
     (serve-config-<host>.yml); self-heals the alert file on recovery.'
+- id: check-serve-config-idc03
+  name: tailscale-serve watchdog — idc03 edge (hourly)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:37:00'
+  persistent: true
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/check-serve-config.py --alert --probe
+  note: 'card ada-persona-split-leftovers — idc03-serve mounts
+    (/apps/ha/ada-guest :8011, /apps/roster-shim :8796) silently dropped once
+    already (restored 2026-12-25); the tony_dell job only checks the local
+    hostname so idc03 was unwatched. Same script, --host defaults to
+    local hostname -> checks the idc03-serve edge. Install via
+    jobs-units-converge post-merge (jobs_units_apply).'
 - id: audit-edge-upstreams
   name: Edge upstream audit — serve mounts + caddy reverse_proxy dead-port sweep (hourly)
   host: con01

@@ -1,0 +1,93 @@
+title: "ada-tg-relay-chaba — household Chaba (:8008) Telegram lane runbook"
+id: 2026-12-29-chaba-tg-relay
+status: pending-decision
+owner: devin-dispatch
+project: chaba
+card: ada-persona-split-leftovers
+ref: ADA-3323
+started: "2026-12-29"
+
+context: >-
+  Persona split leftovers (card ada-persona-split-leftovers, spec item 3):
+  every Ada lane has a Telegram relay except household Chaba :8008 —
+  ada-tg-relay->:8002 (Ada/tony), ada-tg-relay-kk->:8007, ada-tg-relay-mn->:8003.
+  LINE already covers Chaba (@chaba -> :8008 via ada-line-relay) and the PWA
+  mounts /apps/ha/ada-chaba. tg_relay.py is single-backend (one ADA_WS_URL
+  per process) — a :8008 lane needs its own bot token; no spare bot exists
+  (@ChabaGoldBot is the outbound-only gold surface, do not reuse).
+
+blocker: >-
+  TELEGRAM_BOT_TOKEN requires a BotFather bot — Tony manual step. Board
+  request raised 2026-12-29 on ada-persona-split-leftovers
+  (household-chaba-8008-has-no-telegram-rel-49175a). If declined, mark this
+  doc status: retired and record ":8008 TG-excluded" in
+  docs/kb/ada-persona-map.md channel table instead.
+
+recipe_once_token_lands:
+  manual_tony:
+    - "BotFather /newbot — e.g. name 'Chaba', username @chaba_ha_bot (check
+      availability); /mybots -> Bot Settings -> Group Privacy -> Disable"
+    - "Create private TG group (e.g. 'chaba-ha' household), add the bot +
+      members; post once so the relay can read chat_id/user_ids"
+    - "Drop token via Ada secret-drop UI or write
+      ~/.config/secrets/telegram-chaba-bot.env on idc03 (mode 0600)"
+  agent:
+    - "getUpdates once to capture group chat_id + member tg user_ids"
+    - "Mint tg-* caller keys into ~/.config/secrets/ada-ha-chaba-keys.json
+      (lane keys pool already exists: user-tonezzzz/user-kk/user-nhong)"
+    - "Write ~/.config/secrets/telegram-chaba-bot.env (skeleton below)"
+    - "Add ADA_TG_SEND_URL=http://127.0.0.1:8915/send to
+      ~/.config/secrets/ada-chaba.env (else chat_send telegram posts to the
+      :8911 ada default — silent cross-lane miss; see tg-lane-setup)"
+    - "Write ~/.config/systemd/user/ada-tg-relay-chaba.service (clone
+      ada-tg-relay-kk.service; EnvironmentFile ada-chaba.env +
+      telegram-chaba-bot.env)"
+    - "systemctl --user daemon-reload && enable --now ada-tg-relay-chaba"
+    - "Update: stacks/idc03/ada-tg-relay-chaba/stack.yml (status: deployed),
+      ansible/inventory/host_vars/idc03/{vars,secrets-config}.yml consumer
+      entries, ssot.system-map.yml relay list, docs/kb/ada-persona-map.md
+      Telegram channel row"
+    - "Consumer test: member message -> Chaba :8008 answers; verify
+      /send push from the lane lands in the group"
+
+env_skeleton_telegram-chaba-bot.env: |
+  TELEGRAM_BOT_TOKEN=<botfather token>
+  TELEGRAM_MODE=poll
+  TELEGRAM_STATE_FILE=/home/tony/.local/state/ada-tg-relay-chaba.json
+  TELEGRAM_ALLOWED_CHAT_IDS=<group chat_id e.g. -54xxxxxxxxx>
+  TELEGRAM_USER_CALLERS=<tg_user_id>:tg-tony,<tg_user_id>:tg-kk,...
+  TG_PERSONA_NAME=Chaba
+  TG_SPEAKER_TAG=chaba
+  TG_REPLY_TAG=[chaba] Chaba
+  TG_WEBHOOK_LISTEN=127.0.0.1:8915
+  ADA_WS_URL=ws://127.0.0.1:8008/ws
+  ADA_KEYS_FILE=/home/tony/.config/secrets/ada-ha-chaba-keys.json
+  TG_WHISPER_URL=http://100.72.146.39:8914   # ada-stt on con01 (tailnet)
+  TG_VOICE_TRANSCRIBE=1
+  TG_WHISPER_MODEL=medium
+  TG_GROUP_MENTION_ONLY_CHATS=<group chat_id>   # if group should be mention-gated
+
+port_allocation: "8915 next free (taken: 8911 ada, 8912 line, 8913 kk, 8914 ada-stt, 8917 mn)"
+
+unit_skeleton_ada-tg-relay-chaba.service: |
+  [Unit]
+  Description=Ada Telegram two-way relay — chaba household lane (:8008)
+  After=network.target ada-chaba.service
+  [Service]
+  Type=simple
+  WorkingDirectory=%h/CascadeProjects/ada-voice
+  EnvironmentFile=%h/.config/secrets/ada-chaba.env
+  EnvironmentFile=%h/.config/secrets/notebooklm-rest-api.env
+  EnvironmentFile=%h/.config/secrets/telegram-chaba-bot.env
+  ExecStart=%h/CascadeProjects/ada-voice/.venv/bin/python -m backend.tg_relay
+  Restart=on-failure
+  RestartSec=10
+  [Install]
+  WantedBy=default.target
+  # + isolation.conf drop-in (MemoryMax=2G CPUQuota=150% LogRateLimit*)
+  #   same as ada-tg-relay-kk
+
+verify_commands:
+  - "ssh idc03 'systemctl --user is-active ada-tg-relay-chaba'"
+  - "ssh idc03 'ss -tlnp | grep 8915'"
+  - "ssh idc03 'journalctl --user -u ada-tg-relay-chaba -n 20 --no-pager'"
