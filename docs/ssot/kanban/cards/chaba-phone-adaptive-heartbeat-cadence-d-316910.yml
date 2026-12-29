@@ -1,7 +1,7 @@
 id: chaba-phone-adaptive-heartbeat-cadence-d-316910
 title: 'chaba-phone: adaptive heartbeat cadence — drop to 15min when ws-control is healthy'
-column: backlog
-updated: 2026-12-29 19:02
+column: doing
+updated: 2026-12-29 19:07
 priority: medium
 tags:
 - chaba-phone
@@ -35,7 +35,7 @@ spec: 'Repo: chaba-phone. HeartbeatAgent currently beats every 5min regardless. 
   tests.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798545335
   touched_paths:
   - host:idc03
@@ -43,7 +43,7 @@ action:
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 0
+  attempts: 1
   result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261229-161647-repo-chaba-phone-heartbeatagen/transcript.json
     | devin-task-20261229-161647-repo-chaba-phone-heartbeatagen.service: Consumed 7min 4.409s CPU time, 340.3M memory
     peak, 0B memory swap peak.'
@@ -52,6 +52,7 @@ action:
     close_held: 2026-12-29 10:22
     spec_cov_carded: chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap
     apply_hold: 2026-12-29 15:53
+  runner: con01
 comms:
 - at: 2026-12-29 09:37
   from: chaba
@@ -467,11 +468,14 @@ comms:
 - at: 2026-12-29 19:02
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-29 19:07
+  from: con01
+  text: claimed
 ref: OPS-3612
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
 claim:
-  since: 2026-12-29 16:16
+  since: 2026-12-29 19:07
 requests:
 - id: adaptive-heartbeat-cadence-already-lande-ebf5a9
   ask: 'Adaptive heartbeat cadence already landed on chaba-phone main (bc8a39c, 09:43 today — parallel dispatch).

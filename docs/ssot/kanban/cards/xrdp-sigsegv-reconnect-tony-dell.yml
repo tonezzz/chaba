@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell
 title: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
-column: doing
-updated: 2026-12-29 18:59
+column: review
+updated: 2026-12-29 19:07
 priority: medium
 tags:
 - xrdp
@@ -207,28 +207,54 @@ comms:
     matches upstream bug fixed in xrdp 0.10.5 (resize_queue/drdynvc, PR #3680 / issue #3672); Ubuntu resolute still
     ships 0.10.1-4.1ubuntu0.1, upstream at 0.10.8. Evaluated workaround enable_dynamic_resizing=false vs drdynvc=false
     vs source upgrade — board request raised with recommendati'
+- at: 2026-12-29 19:07
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261229-184734-intermittent-xrdp-0-10-1-4-1ub/transcript.json
+    | devin-task-2'
+- at: 2026-12-29 19:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 19:07
+  from: chaba
+  text: pushed dispatch/20261229-184734-intermittent-xrdp-0-10-1-4-1ub to origin
+- at: 2026-12-29 19:07
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 19:07
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 189.3s)
+- at: 2026-12-29 19:07
+  from: chaba
+  text: auto-merged 397d85fb (dispatch/20261229-184734-intermittent-xrdp-0-10-1-4-1ub) → origin/master
+- at: 2026-12-29 19:07
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-184734-intermittent-xrdp-0-10-1-4-1ub,
+    branch dispatch/20261229-184734-intermittent-xrdp-0-10-1-4-1ub'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798541929
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1  devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
-    | devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 3.948s CPU time over 5.554s wall
-    clock time, 254M memory peak.'
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261229-184734-intermittent-xrdp-0-10-1-4-1ub/transcript.json
+    | devin-task-20261229-184734-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 7min 29.081s CPU time, 494.9M
+    memory peak, 0B memory swap peak.'
   last_failure: 'exit=1  devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
     | devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 3.948s CPU time over 5.554s wall
     clock time, 254M memory peak.'
   runner: idc02
   task_id: 20261229-184734-intermittent-xrdp-0-10-1-4-1ub
+  verified: true
 claim:
   since: 2026-12-29 18:46
-  session: 20261229-184734-intermittent-xrdp-0-10-1-4-1ub
 requests:
 - id: xrdp-sigsegv-eval-done-job-doc-docs-ssot-56e190
   ask: 'xrdp SIGSEGV eval done (job doc docs/ssot/jobs/infrastructure/2026-12-29-xrdp-sigsegv-reconnect-eval.yml):
@@ -245,3 +271,4 @@ requests:
   - Close as stale — no recurrence in 7d and reboot cleared the reconnect precondition
   suggested: Apply enable_dynamic_resizing=false to [Xorg] in /etc/xrdp/xrdp.ini + restart xrdp.service only (recommended
     — surgical, reversible, kills crash class, keeps egfx)
+review_kind: verify
