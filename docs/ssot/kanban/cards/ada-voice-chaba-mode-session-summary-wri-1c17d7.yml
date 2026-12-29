@@ -1,7 +1,7 @@
 id: ada-voice-chaba-mode-session-summary-wri-1c17d7
 title: 'ada-voice: CHABA_MODE session summary writes hit missing personal bank (KeyError spam)'
-column: doing
-updated: 2026-12-29 20:38
+column: review
+updated: 2026-12-29 20:41
 spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary()
   (backend/conversation_memory.py ~line 961) still tries to write the session summary to bank personal and raises
   KeyError unknown-or-unassigned memory bank as an unretrieved task exception at every session end. Non-fatal but
@@ -180,11 +180,33 @@ comms:
 - at: 2026-12-29 20:38
   from: chaba
   text: answer delivered to running session 20261229-203200-found-2026-12-24-provisioning- on tony-omen
+- at: 2026-12-29 20:41
+  from: tony-omen
+  text: 'finished (ok): exit=0 20261229-203200-found-2026-12-24-provisioning-/transcript.json | devin-task-20261229-203200-found-2026-12-24-prov'
+- at: 2026-12-29 20:41
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 20:41
+  from: chaba
+  text: pushed dispatch/20261229-203200-found-2026-12-24-provisioning- to origin
+- at: 2026-12-29 20:41
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 108.7s)
+- at: 2026-12-29 20:41
+  from: chaba
+  text: auto-merged a033ed04 (dispatch/20261229-203200-found-2026-12-24-provisioning-) → origin/master
+- at: 2026-12-29 20:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-203200-found-2026-12-24-provisioning-,
+    branch dispatch/20261229-203200-found-2026-12-24-provisioning-'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798538191
   lane: free_lane
   lane_source: kw
@@ -193,9 +215,11 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261229-203200-found-2026-12-24-provisioning-
+  result: 'exit=0 20261229-203200-found-2026-12-24-provisioning-/transcript.json | devin-task-20261229-203200-found-2026-12-24-provisioning-.service:
+    Consumed 1min 4.545s CPU time over 6min 15.364s wall clock time, 989.2M memory peak, 34.3M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-29 20:30
-  session: 20261229-203200-found-2026-12-24-provisioning-
 requests:
 - id: fix-is-committed-on-tony-dell-ada-voice-a6593c
   ask: Fix is committed on tony-dell ada-voice branch dispatch/20261229-203200-chaba-mode-session-summary (bfe62e5b,
@@ -209,3 +233,4 @@ requests:
   - leave local branch, I will handle manually
   suggested: push branch, merge to main, run canonical ada deploy on idc03 (restart ada-guest)
   answer: push branch, merge to main, run canonical ada deploy on idc03 (restart ada-guest)
+review_kind: verify
