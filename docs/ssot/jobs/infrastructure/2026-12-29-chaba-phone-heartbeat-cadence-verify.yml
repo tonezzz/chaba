@@ -1,0 +1,110 @@
+id: 2026-12-29-chaba-phone-heartbeat-cadence-verify
+title: "chaba-phone — adaptive heartbeat cadence: landed-state audit + cadence unit-test patch"
+card: chaba-phone-adaptive-heartbeat-cadence-d-316910
+ref: OPS-3612
+parent_ref: MED-3611
+dispatch: 20261229-095448-repo-chaba-phone-heartbeatagen
+host: con01 (read-only audit of chaba-phone origin + idc03 watchdog; patch authoring only)
+date: 2026-12-29
+status: feature-verified-landed — cadence logic + tests patch delivered, awaiting operator apply; live device verify blocked (phone offline, battery 2%)
+
+summary: |
+  Card spec asked for adaptive heartbeat cadence (5min fast / ~15min
+  slow while /ws-control is healthy). Audit of chaba-phone origin
+  (blobless clone, HEAD 8d22bc6) found the feature ALREADY LANDED
+  ~11min before this dispatch started: commit bc8a39c
+  "feat(diag): in-app diagnostics screen + adaptive heartbeat
+  cadence" (Devin Fleet, 2026-12-29 09:43 +0700, parent 47a4aad) —
+  a parallel dispatch beat this session to it.
+
+  Landed implementation vs spec:
+  - fast=5min default/standalone: BEAT_MS=300_000 ✓
+  - slow cadence while control socket healthy: SLOW_BEAT_MS=540_000
+    (9min, NOT the spec's ~15min) — deliberate: server watchdog
+    freshness window APP_HB_MAX_AGE=600s (verified
+    scripts/host/idc03/phone-watchdog.sh default + live
+    GET /phone-status watchdog block v3.12). A 15min cadence would
+    leave beats stale >600s and resume adb pokes — exactly the
+    doze-killer the card wants to avoid. 9min is the max safe slow
+    cadence; spec's fallback clause ("threshold <15min -> keep slow
+    smaller or bump watchdog") applies; bumping the watchdog was NOT
+    done because it would weaken liveness proof for marginal extra
+    wakeup savings (9 vs 15min).
+  - control-connect -> next beat relaxes to slow (30s tick slices
+    re-evaluate cadenceMs) ✓
+  - control-disconnect -> immediate beat() over WS-or-HTTP fallback +
+    fast cadence resume via cadenceMs()<interval break ✓
+  - first beat after service start stays fast: FIRST_BEAT_MS=45s +
+    initial controlConnected=false ✓
+  - never skips a beat: loop always beats then sleeps ✓
+  - battery_exempt/doze logic untouched ✓
+  - server side unchanged: /phone-heartbeat ingest cadence-agnostic ✓
+
+  Gap found: bc8a39c shipped NO unit tests although the project has
+  app/src/test (MicVadGateTest precedent, JUnit4 pure-JVM style).
+  Delivered a behavior-preserving refactor + tests as patch
+  docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-heartbeat-
+  cadence-tests.patch (commit a328971 on local branch
+  dispatch/20261229-heartbeat-cadence-tests, parent 8d22bc6 =
+  current origin/main):
+  - new agent/HeartbeatCadence.kt — pure state machine (FAST_MS/
+    SLOW_MS/WATCHDOG_MAX_AGE_MS consts, controlConnected, intervalMs,
+    onControlStateChanged returning the disconnect edge)
+  - HeartbeatAgent delegates; public API (controlConnected val,
+    onControlStateChanged) unchanged so ControlAgent +
+    DiagnosticsScreen are untouched
+  - new HeartbeatCadenceTest.kt — 6 tests: fast default, connect->
+    slow, disconnect->immediate+fast, edge idempotency, SLOW_MS <
+    watchdog 600s invariant, slow>fast
+
+  NOT verified: Kotlin compile/test run — con01 has no JDK/Android
+  SDK; patch is syntax-reviewed only. Live done-when (beats ~9min
+  apart with socket up, 5min with down, checked via
+  ~/.local/state/phone-app-heartbeat.json on idc03) is BLOCKED: live
+  /phone-status shows app heartbeat age ~24.7ks stale, ws_state=down,
+  battery_pct=2 discharging, tailnet down, watchdog ssh_fail_age
+  ~24ks — the phone is offline/dead, matching the known chaba-phone
+  tailnet-down pitfall. Live verify must wait for the device to
+  charge/return; the cadence constants are compile-time so the next
+  installed build will exercise them.
+
+remaining: |
+  Operator/Tony-gated (chaba-phone is a foreign repo; dispatch-guard
+  blocks git push — confirmed this session):
+  1. On a host with chaba-phone checkout (tony-dell/omen):
+     git fetch origin && git checkout main && git am
+     <this patch>  (or cherry-pick a328971 content) && ./gradlew
+     :app:testDebugUnitTest --tests '*HeartbeatCadenceTest*'
+  2. Merge to main per repo convention; next app build carries it.
+  3. When the phone is back online: verify /phone-status app block
+     shows beat spacing ~540s while ws-control connected, ~300s
+     after a control drop; then this card's done-when is met.
+
+spec_coverage:
+  - item: "HeartbeatAgent cadence input fast=5min / slow=~15min with ControlAgent connection signal"
+    status: done
+    note: "landed bc8a39c; slow=9min not 15min — watchdog APP_HB_MAX_AGE=600s verified on idc03 (repo script + live /phone-status); spec fallback clause applies"
+  - item: "transition rules: connect->slow, disconnect->immediate beat + fast; never skip a beat"
+    status: done
+    note: "landed bc8a39c (30s tick slices + immediate beat on down edge); now also unit-tested by delivered patch"
+  - item: "first beat after service start stays fast"
+    status: done
+    note: "FIRST_BEAT_MS=45s delay + initial controlConnected=false in landed code"
+  - item: "respect existing battery_exempt/doze logic unchanged"
+    status: done
+    note: "bc8a39c touches only cadence/sleep loop + Diagnostics events; battery fields unchanged"
+  - item: "server side no change; VERIFY watchdog tolerates slow cadence or adjust"
+    status: done
+    note: "verified: APP_HB_MAX_AGE=600s default in scripts/host/idc03/phone-watchdog.sh and live watchdog block; 9min<10min so no server change needed; 15min would have failed — documented in card comms"
+  - item: "done-when: beats ~15min apart with socket up / 5min down (live timestamps)"
+    status: partial
+    note: "live verify blocked — phone offline (heartbeat stale ~6.8h, battery 2%, tailnet down); effective cadence will be ~9min/~5min once a build with bc8a39c installs; spec's 15min target superseded by watchdog constraint"
+  - item: "unit tests for cadence transition if project has agent tests"
+    status: partial
+    note: "tests authored (HeartbeatCadenceTest, 6 cases) but NOT in landed code — delivered as git-am patch 2026-12-29-chaba-phone-heartbeat-cadence-tests.patch awaiting operator apply; compile unverified (no JDK/SDK on con01)"
+
+lessons:
+  - "Check chaba-phone origin BEFORE implementing: a parallel Devin Fleet dispatch landed this card's core feature (bc8a39c) ~11min before this session started — card created 09:37, feature committed 09:43, dispatch began 09:54. Same-card dispatches can race; git log on the target repo is the fastest dedup check."
+  - "The spec's 15min cadence was infeasible by design: idc03 phone-watchdog APP_HB_MAX_AGE=600s freshness window means any beat interval >=10min re-arms adb pokes. Slow cadence must stay <600s; 9min (540s) is the landed choice."
+  - "chaba-phone live verify remains blocked: phone heartbeat stale ~6.8h, battery_pct=2, tailnet down — third+ dispatch hitting this; phone-dependent done-whens should expect multi-hour/day blocks."
+  - "dispatch-guard blocks git push even to foreign-repo dispatch branches — the durable deliverable is always a format-patch file under docs/ssot/jobs/ plus an operator request."
