@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
-column: doing
-updated: 2026-12-29 08:57
+column: review
+updated: 2026-12-29 09:00
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -703,6 +703,29 @@ comms:
     /rest/* -> navidrome 0.65.0 auth errors (Tempo path alive), tailnet backends :4533/:8322/:8321 all good, idc02
     proxies Up 3d. Logs: last real auth = tonezzzz 12-28 (real playback); NO kkgt* login ever — KK still has not
     completed Google sign-in. Two /oauth2/callback 500s today are scan'
+- at: 2026-12-29 09:00
+  from: tony-omen
+  text: 'finished (ok): exit=0 ocal/share/devin-dispatch/tasks/20261229-085601-goal-kk-opens-https-photos-sur/transcript.json
+    | devin-task-20261'
+- at: 2026-12-29 09:00
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 09:00
+  from: chaba
+  text: pushed dispatch/20261229-085601-goal-kk-opens-https-photos-sur to origin
+- at: 2026-12-29 09:00
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 110.9s)
+- at: 2026-12-29 09:00
+  from: chaba
+  text: auto-merged dff71c6c (dispatch/20261229-085601-goal-kk-opens-https-photos-sur) → origin/master
+- at: 2026-12-29 09:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-085601-goal-kk-opens-https-photos-sur,
+    branch dispatch/20261229-085601-goal-kk-opens-https-photos-sur'
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
@@ -738,7 +761,7 @@ requests:
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798507918
   lane: free_lane
   lane_source: jevos
@@ -751,8 +774,11 @@ action:
     spec_cov_carded: kk-music-public-edge-spec-gap
   runner: tony-omen
   task_id: 20261229-085601-goal-kk-opens-https-photos-sur
+  result: 'exit=0 ocal/share/devin-dispatch/tasks/20261229-085601-goal-kk-opens-https-photos-sur/transcript.json
+    | devin-task-20261229-085601-goal-kk-opens-https-photos-sur.service: Consumed 39.257s CPU time over 1min 18.105s
+    wall clock time, 1G memory peak.'
+  verified: true
 claim:
   since: 2026-12-29 08:54
-  session: 20261229-085601-goal-kk-opens-https-photos-sur
 spec_verified: '2026-12-26'
 review_kind: verify
