@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-2026-12-29-backlog-full-s-dce1de
 title: mddb-cms wedge 2026-12-29 — backlog-full socket + watchdog probe gap
 column: backlog
-updated: 2026-12-29 09:35
+updated: 2026-12-29 10:32
 priority: high
 tags:
 - ops
@@ -109,5 +109,17 @@ comms:
 
     2. ACCELERANT (fixed): memory envelope sized for a small DB — GOMEMLIMIT=1500MiB + cgroup MemoryHigh=2048M while
     working se'
+- at: 2026-12-29 10:32
+  from: devin
+  text: 'RESOLVED structurally 2026-12-29 ~10:40 ICT.
+
+
+    Compaction executed via governed lane: cms mddb.db 104.5GB -> 4.9GB (95.3% reclaim, ~20min outage), ops 28.5GB
+    -> 4.3GB in parallel. Post-compact: write probe 0.023s, admission_saturated=0, write tx ~3.9/s (vs ~1.8/s ceiling
+    pre-fix).
+
+
+    Full fix stack: (1) memory envelope raise GOMEMLIMIT 1500->2600MiB / cgroup 2048->3072M — PR #489 merged, live
+    on idc03; (2) emergency compaction — MEM-3610 done; (3) producer pause was temporary, resumed; (4) watchdog'
 spec_verified: '2026-12-29'
 ansible: 'na: incident-response card — diagnosis + watchdog design fix, not a repeatable provision'
