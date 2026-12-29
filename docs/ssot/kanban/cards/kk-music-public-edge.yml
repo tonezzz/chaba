@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
-column: doing
-updated: 2026-12-29 21:28
+column: review
+updated: 2026-12-29 21:32
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -57,26 +57,6 @@ spec: 'Goal: KK opens https://photos.surf-thailand.com on her phone browser anyw
   DONE WHEN: KK can open the URL on mobile data (no tailnet) and reach login -> music.'
 ref: SYS-2983
 comms:
-- at: 2026-12-25 19:55
-  from: chaba
-  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-12-25 20:01
-  from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-25T13:31:23Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-25 20:01
-  from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-25 20:01
-  from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-25 20:02
-  from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-25 20:02
   from: chaba
   text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
@@ -821,6 +801,25 @@ comms:
   text: verify pass 9 complete — outcome doc dispatch-outcome-20261229-212637-goal-kk-opens-https-photos-sur.md
     (commit 2aeac00c76f on dispatch branch). No changes needed; infra verified end-to-end again. DONE WHEN remains
     KK first Google login — human step pending her gmails as consent-screen test users.
+- at: 2026-12-29 21:32
+  from: tony-omen
+  text: 'finished (ok): exit=0 hare/devin-dispatch/tasks/20261229-212637-goal-kk-opens-https-photos-sur/transcript.json
+    | devin-task-20261229-21'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 21:32
+  from: chaba
+  text: pushed dispatch/20261229-212637-goal-kk-opens-https-photos-sur to origin
+- at: 2026-12-29 21:32
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 112.0s)
+- at: 2026-12-29 21:32
+  from: chaba
+  text: auto-merged 4be44a33 (dispatch/20261229-212637-goal-kk-opens-https-photos-sur) → origin/master
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
@@ -856,7 +855,7 @@ requests:
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798551756
   lane: free_lane
   lane_source: jevos
@@ -867,13 +866,12 @@ action:
     stale_running: 2026-12-26 03:22
     close_held: 2026-12-26 03:37
     spec_cov_carded: kk-music-public-edge-spec-gap
-  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261229-114858-goal-kk-opens-https-photos-sur/transcript.json
-    | devin-task-20261229-114858-goal-kk-opens-https-photos-sur.service: Consumed 43.269s CPU time, 178.2M memory
-    peak, 0B memory swap peak.'
+  result: 'exit=0 hare/devin-dispatch/tasks/20261229-212637-goal-kk-opens-https-photos-sur/transcript.json | devin-task-20261229-212637-goal-kk-opens-https-photos-sur.service:
+    Consumed 1min 2.979s CPU time over 1min 32.569s wall clock time, 1.2G memory peak.'
   runner: tony-omen
   task_id: 20261229-212637-goal-kk-opens-https-photos-sur
+  verified: true
 claim:
   since: 2026-12-29 21:25
-  session: 20261229-212637-goal-kk-opens-https-photos-sur
 spec_verified: '2026-12-26'
 review_kind: verify
