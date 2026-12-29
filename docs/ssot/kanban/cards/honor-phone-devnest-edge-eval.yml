@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-29 11:14
+updated: 2026-12-29 11:55
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,11 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-25 08:47
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec echo ZGYgLWggL2hvbWV8dGFpbCAtMTtkdSAtc2ggfi8ubnBtL19ucHggfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHViL2Jsb2JzIH4vLmNhY2hlL3V2ID`:\n/dev/nvme0n1p3
-    \ 418G  289G  111G  73% /home\n1.7G\t/home/tony/.npm/_npx\n5.6G\t/home/tony/.cache/huggingface/hub/blobs\n7.8G\t/home/tony/.cache/uv\nRC:0"
-  req: c2bb6b9d762946ed9060002ef3968a06
 - at: 2026-12-25 08:47
   from: chaba
   text: '[honor-x5d] phone-cmd `exec echo ZWNobyBVVjokKGNvbW1hbmQgLXYgdXYpO2Z1c2VyIH4vLmNhY2hlL3V2Ly5sb2NrIDI+L2Rldi9udWxsO2VjaG8gRlJDOiQ/O3BzIC1lbyBwaW`:
@@ -1175,6 +1170,14 @@ comms:
     __ERR__ Command ''echo c3lzdGVtY3RsIC0tdXNlciBpcy1hY3RpdmUgbWRkYi1jbXMuc2VydmljZQpscyB+Ly5sb2NhbC9zdGF0ZS9tZGRiLW9wcy1tYWludGVuYW5jZS9hY3RpdmUgPi9kZXYvbnVsbCAyPiYxJiZlY2hvIE1BSU5UOllFU3x8ZWNobyBNQUlOVDpOTwpzeXN0ZW1jdGwgLS11c2VyIGlzLWFjdGl2ZSBtZGRiLWJhY2t1cC5zZXJ2aWNlIDI+L2Rldi9udWxsCg==|ssh
     -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes -'
   req: a52e63ac52e2452388eabd21a96c8501
+- at: 2026-12-29 11:55
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo am91cm5hbGN0bCAtLXVzZXIgLXUgbWRkYi1jbXMuc2VydmljZSAtbiAxMjAgLS1uby1wYWdlciAyPi9kZXYvbnVsbHxncmVwIC1FaSAnZXJyb3`:
+
+    __ERR__ Command ''echo am91cm5hbGN0bCAtLXVzZXIgLXUgbWRkYi1jbXMuc2VydmljZSAtbiAxMjAgLS1uby1wYWdlciAyPi9kZXYvbnVsbHxncmVwIC1FaSAnZXJyb3J8ZmFpbHx0aW1lb3V0fGVtYmVkfHdyaXRlfHBhbmljJ3x0YWlsIC0xMgo=|ssh
+    -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes -oConnectTimeout=8 tony@100.102.134.91 ''base64
+    -d|bash''" 2>&1; echo RC:$?; true'' timed out after '
+  req: 8a4c980c5b0e4a5e83dac6dc7239270c
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
