@@ -1456,6 +1456,12 @@ def sector_shadow_step(loop: dict, data_dir: Path, day: str, cal,
             del sb["member_marks"][t]
     sb["last_day_ret"] = port_ret
     sb["as_of"] = day
+    # persisted on the book (not just journal detail) so the TG
+    # scoreboard/brief lines can surface which mark fed the NAV
+    # (card tg-report-event-schema-freshness — mark_src was tracked
+    # internally but never reached the text)
+    sb["mark_src"] = ("set_intraday_1h -> set_pit_stocks EOD -> "
+                      f"carry<={SHADOW_CARRY_DAYS}d")
     detail.update({
         "nav": round(float(sb["nav"]), 6),
         "day_ret_pct": round(port_ret * 100, 4),
@@ -1470,8 +1476,7 @@ def sector_shadow_step(loop: dict, data_dir: Path, day: str, cal,
                    for g, gs in (sb.get("groups") or {}).items()},
         "n_rebalances": sb.get("n_rebalances"),
         "cost_model": "0.15% x |dw| at monthly rebalance (sf.COST)",
-        "mark_src": "set_intraday_1h -> set_pit_stocks EOD -> "
-                    f"carry<={SHADOW_CARRY_DAYS}d",
+        "mark_src": sb["mark_src"],
     })
     return sb, detail
 
@@ -1514,12 +1519,16 @@ def mai_shadow_step(loop: dict, day: str, px) -> tuple[dict, dict]:
         sb["last_date"] = day
         sb["as_of"] = day
     sb["last_day_ret"] = day_ret
+    # px arrives post-close intraday-overlaid when the 1h archive has
+    # today's MAI bar, else the last mai.csv EOD close — name the mix
+    sb["mark_src"] = "set_intraday_1h -> mai.csv EOD"
     detail.update({
         "nav": round(float(sb["nav"]), 6),
         "day_ret_pct": round(day_ret * 100, 4),
         "total_ret_pct": round((float(sb["nav"]) - 1) * 100, 3),
         "inception": sb.get("inception"),
         "last_px": sb.get("last_px"), "last_date": sb.get("last_date"),
+        "mark_src": sb["mark_src"],
     })
     return sb, detail
 
@@ -1852,6 +1861,7 @@ def shadow_scoreboard(folded: list, loop: dict,
             if nav is not None else None,
             "day_ret_pct": round(float(sb.get("last_day_ret") or 0)
                                  * 100, 3),
+            "mark_src": sb.get("mark_src"),
         }
         if sb.get("strategy_id") == "sector-mom12":
             books[key]["n_groups"] = len(sb.get("groups") or {})
@@ -1916,7 +1926,9 @@ def shadow_book_lines(loop: dict, folded: list) -> list:
         lines.append(
             f"{sb.get('strategy_id')} [{sb.get('variant')}] — nav "
             f"{nav_s} ({tot} since {sb.get('inception') or '?'}, "
-            f"day {day_s}{extra})")
+            f"day {day_s}{extra})"
+            + (f" | marks {sb['mark_src']}"
+               if sb.get("mark_src") else ""))
     n_open = sum(1 for r in folded if _is_open_bridge(r))
     if n_open:
         lines.append(f"plan-bridge positions open: {n_open} "
@@ -2236,9 +2248,12 @@ def reconcile_text(day: str, marks_summary: dict, plan_checks: list,
                    closures: list, deviations: list,
                    scoreboard: dict, shadow: dict | None = None,
                    bridge_activity: dict | None = None) -> str:
+    src_s = ", ".join(f"{k}×{v}" for k, v in sorted(
+        (marks_summary.get("src") or {}).items()))
     lines = [f"SET daily reconcile — {day} (post-close)",
              f"Marks: {marks_summary.get('marked', 0)} positions marked "
-             f"({marks_summary.get('stale', 0)} stale/unmarked)"]
+             f"({marks_summary.get('stale', 0)} stale/unmarked"
+             + (f"; src {src_s}" if src_s else "") + ")"]
     for c in closures:
         net = c.get("net_pct")
         lines.append(
@@ -2276,7 +2291,9 @@ def reconcile_text(day: str, marks_summary: dict, plan_checks: list,
                 f"({_pct(tot / 100) if tot is not None else '—'} "
                 f"since {b.get('inception') or '?'}, day "
                 f"{_pct(day_ret / 100) if day_ret is not None else '—'}"
-                f"{extra})")
+                f"{extra})"
+                + (f" [marks {b['mark_src']}]"
+                   if b.get("mark_src") else ""))
         for sid, br in (sh.get("bridges") or {}).items():
             unrl = br.get("unrealized_pct") or []
             unrl_s = f", unrealized {unrl[-1]:+.2f}%" \
@@ -2371,7 +2388,9 @@ def _trendlines_photo(regime: dict, data_dir: Path, day: str,
 
 
 def publish_event(title: str, body: str, idem: str, dry_run: bool,
-                  meta_extra: dict | None = None) -> dict:
+                  meta_extra: dict | None = None,
+                  freshness: dict | None = None,
+                  sources: list | None = None) -> dict:
     meta = {"summary": title[:80], "daily_loop": True,
             "advisory_only": True}
     meta.update(meta_extra or {})
@@ -2391,6 +2410,14 @@ def publish_event(title: str, body: str, idem: str, dry_run: bool,
         "occurred_at": _now_iso(),
         "meta": meta,
     }
+    # ReportEvent schema v2 (card tg-report-event-schema-freshness):
+    # freshness{as_of,kind} drives the ·live/·EOD badge suffix the
+    # TelegramSink renderer puts on every number line; sources names
+    # the data provenance.
+    if freshness:
+        payload["freshness"] = freshness
+    if sources:
+        payload["sources"] = sources
     if dry_run:
         return {"dry_run": True, "would_post": title}
     return sa.post_json(f"{sa.board_api_base()}/publish", payload)
@@ -2937,7 +2964,9 @@ def run_track(a, log) -> int:
                         title, body[:3500], idem, dry_run=False,
                         meta_extra={"deviations": [
                             d["detail"] for d in deviations[:10]],
-                            "slot": slot})
+                            "slot": slot},
+                        freshness={"kind": "live", "as_of": day},
+                        sources=["set_intraday_1h", "yahoo-1h"])
                 except Exception as e:
                     results["publish_error"] = str(e)
                     log(f"publish FAILED: {e}")
@@ -3092,7 +3121,13 @@ def run_brief(a, log) -> int:
                 results["publish"] = publish_event(
                     title, body[:3500], idem, dry_run=False,
                     meta_extra=({"tg_photo_path": photo}
-                                if photo else None))
+                                if photo else None),
+                    # pre-open brief: regime conditioners are the last
+                    # completed daily rows — prior-session EOD marks
+                    freshness={"kind": "eod",
+                               "as_of": regime.get("as_of")},
+                    sources=["set.csv", "mai.csv", "donchian-index",
+                             "sector-ledger", "journal"])
             except Exception as e:
                 results["publish_error"] = str(e)
                 log(f"publish FAILED: {e}")
@@ -3145,10 +3180,14 @@ def run_reconcile(a, log) -> int:
     regime = regime_postclose(data_dir, day)
 
     marks, mark_records = collect_marks(state_dir, records, data_dir, day)
+    src_counts: dict[str, int] = {}
+    for m in mark_records:
+        s = str(m.get("source") or "unmarked")
+        src_counts[s] = src_counts.get(s, 0) + 1
     marks_summary = {
         "marked": sum(1 for m in mark_records if m.get("close") is not None),
         "stale": sum(1 for m in mark_records if m.get("close") is None),
-        "as_of": day,
+        "as_of": day, "src": src_counts,
     }
 
     # plan checks: re-evaluate each of today's plan conditioners with
@@ -3408,7 +3447,13 @@ def run_reconcile(a, log) -> int:
             try:
                 results["publish"] = publish_event(
                     title, body[:3500], idem, dry_run=False,
-                    meta_extra={"deviations": deviations[:10]})
+                    meta_extra={"deviations": deviations[:10]},
+                    # post-close marks prefer today's set_intraday 1h
+                    # bars (EOD/stored carry fallback — mark_src line
+                    # in the body names the mix)
+                    freshness={"kind": "live", "as_of": day},
+                    sources=["set_intraday_1h", "set_pit_stocks",
+                             "journal-marks"])
             except Exception as e:
                 results["publish_error"] = str(e)
                 log(f"publish FAILED: {e}")

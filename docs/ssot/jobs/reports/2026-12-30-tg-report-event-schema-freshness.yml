@@ -1,0 +1,79 @@
+title: TG report event schema v2 — freshness fields, badges, emitter backfill
+id: 2026-12-30-tg-report-event-schema-freshness
+status: implemented-pending-deploy
+owner: devin
+project: chaba
+started: "2026-12-30"
+card: tg-report-event-schema-freshness
+parent: tg-report-system-consolidation
+parent_design: docs/ssot/jobs/reports/2026-12-29-tg-report-bus-design.yml
+assessment: docs/reports/tg-report-system-assessment-2026-12-29.md
+
+summary: |
+  Phase 2 of the TG report consolidation. PublicationEvent gains the
+  additive schema-v2 fields from the bus design (sections, unified
+  artifacts, sources, freshness, actions), a warn-only freshness lint,
+  and freshness badge rendering on every number line in both the
+  TelegramSink text path and the new render_markdown body path. The
+  three named emitters backfill freshness tagging.
+
+implementation:
+  - "scripts/board/publication.py — validate_event normalizes
+    sections[{heading,body,freshness?}], artifacts[{type:text|png|html,
+    ref|path,caption?}] (media+artifacts are ONE field — bare string
+    refs and dicts both normalize, `media` stays the flat ref list for
+    existing consumers), sources[], freshness{as_of,kind:
+    live|eod|stmt|nav|weekly|quarterly}, actions[{label,url|command}].
+    Freshness lint appends ev['warnings'] (never rejects) when
+    kind in report|news|milestone lacks freshness.kind;
+    publish_event surfaces warnings in its result."
+  - "Badge vocabulary per assessment §3d: freshness_badge() renders
+    ·live / ·EOD / ·stmt <Mon> / ·NAV <date> / ·wk / ·qtr;
+    badge_number_lines() suffixes every digit-carrying line, idempotent
+    (already-badged lines untouched). TelegramSink.render badged-body
+    (220c) + up to 3 sections with per-section freshness falling back
+    to the event badge; render_markdown() is the canonical markdown
+    body path (title, meta line, badged body/sections, artifacts,
+    sources, actions)."
+  - "experiments/portfolio-snapshot/live/portfolio_digest.py — imports
+    publication.py for the canonical badge vocabulary; every number
+    line tagged (gold ·live, funds ·NAV <date>/·stmt <Mon>, SET ·live/
+    ·EOD, cash ·stmt, realized ·stmt; mixed-freshness roll-ups left
+    untagged rather than lie); history jsonl gains a structured
+    freshness map via freshness_summary()."
+  - "experiments/gold-thb-usd-causality/live/gold_tg_report.py — the
+    30-min card now labels the live-overlay vs EOD split it always had:
+    px/usd_bg/thb_bg/r5/thb_st ·live vs gates/med20/SMA200/hz/lab ·EOD,
+    plus a src: provenance line; ladders/PnL tagged by their inputs."
+  - "experiments/trading-strategy-eval/daily_loop.py — publish_event()
+    accepts freshness+sources and puts them on the /publish payload
+    (brief kind=eod as_of=regime.as_of; track+reconcile kind=live
+    as_of=day). mark_src — previously journal-internal only — is now
+    persisted on the shadow book state and surfaces in
+    shadow_scoreboard/shadow_book_lines/reconcile_text; reconcile
+    Marks line carries a per-source breakdown (src eod×N,
+    set_intraday_1h×N)."
+
+verified:
+  - "tests/board/test_publication.py — new SchemaV2Test (12 tests):
+    field acceptance, media/artifacts unify+dedupe, type inference,
+    section/action/freshness validation, lint warn-not-reject,
+    badge vocabulary, badge_number_lines idempotence, TG render
+    badges, section fallback badges, render_markdown, warnings in
+    publish_event result. 121/121 pass; board_api mutations/main/reads
+    suites green."
+  - "portfolio_digest.build() smoke-tested with synthetic snapshot —
+    all lines carry correct per-kind badges."
+  - "daily_loop-shaped /publish payload through validate_event +
+    TelegramSink.render + render_markdown — ·live badges on every
+    number line, sources/meta render."
+  - "/publish live acceptance is post-merge: board-api passes the body
+    straight to pub.publish_event (no field whitelist), so the new
+    fields flow on deploy; schema tests are the pre-merge gate."
+
+notes:
+  - "Additive only — no sink signatures changed; old events validate
+    identically (new keys default empty/None; warnings empty for
+    progress/lesson/alert)."
+  - "badge_number_lines keys on any digit — header/meta lines without
+    numbers stay clean; lines already carrying a ·badge are skipped."
