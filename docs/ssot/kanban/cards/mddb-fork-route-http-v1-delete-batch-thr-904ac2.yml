@@ -1,0 +1,91 @@
+id: mddb-fork-route-http-v1-delete-batch-thr-904ac2
+title: 'mddb-fork: route HTTP /v1/delete-batch through BatchDeleter + batched afterDelete'
+column: backlog
+updated: 2026-12-29 19:06
+priority: high
+spec: 'Root cause of mddb-ops delete collapse + bbolt regrowth (MEM-3288). In services/mddbd/http_handlers_delete.go,
+  handleDeleteBatch loops s.deleteDocumentInternal per doc = 2 bbolt fsync txs/doc (KV tx + FTSIndex.Remove tx)
+  + per-doc TTL/geo/cache/webhook/SSE -> ~193s per 500-doc batch on a 25G DB. gRPC DeleteBatch (grpc_search.go)
+  and MCP (mcp_direct_client.go) already use BatchDeleter.ProcessBatchDelete: parallel lookup (8 workers) + ONE
+  bolt tx for all KV deletes (batchdelete.go commitDelete). TASK: (1) point handleDeleteBatch at BatchDeleter; (2)
+  add batched afterDelete — FTSIndex.RemoveDocs(collection, allIDs) (already 1000-doc tx batches in internal/fts/fts.go),
+  plus per-doc TTL Remove / geo drop / cache invalidate / search-cache invalidate once per batch; keep webhook+SSE
+  semantics per doc or batch-event, match existing deleteDocumentIf behavior; (3) preserve response shape {deleted,
+  notFound, failed, errors} and not-found semantics; (4) ALSO fix the latent bug: BatchDeleter.commitDelete currently
+  skips afterDelete entirely, so gRPC/MCP batch deletes orphan FTS postings/TTL/geo — the new shared path must cover
+  them. VERIFY: bench delete-batch 500 docs before/after on idc03 ops bank; expect 10-100x; run existing batchdelete/document_delete
+  tests + add a regression test asserting FTS entries are removed after batch delete. Context: card mddb-ops-db-regrowth-delete-churn-bloat-20261225
+  (MEM-3288) has full evidence trail.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798546008
+  touched_paths:
+  - host:idc03
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-29 19:06
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 19:06
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 19:06
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); chaba-phone-adaptive-heartbeat-cadence-d-316910
+    (host:idc03); fleet-status-phone-vitals-lane (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (backlog/idle
+    shares 20261225, batch, bbolt, bloat, cause, churn)'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares cause, internal, lookup, root)'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares before,
+    document, entry, orphan, remove)'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares bug,
+    currently, latent)'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares them, trail)'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares match, shared, ttl)'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cms-auto-health-batch-staleness-cards-pe-ffbd50'' (backlog/idle
+    shares batch, cause, root)'
+- at: 2026-12-29 19:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares document,
+    entry, fork)'
+ref: MEM-3639
+awaiting_action: true
