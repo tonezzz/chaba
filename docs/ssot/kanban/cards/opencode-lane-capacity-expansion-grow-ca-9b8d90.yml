@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-29 15:57
+updated: 2026-12-29 16:00
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -63,13 +63,6 @@ action:
     | devin-task-20261229-110824-phase-1-pool-expansion-no-code.service: Consumed 57.221s CPU time.'
 ref: OPS-3530
 comms:
-- at: 2026-12-28 16:17
-  from: devin
-  text: 'Phase 1 DONE: OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen live in runner-agent env on all 4 hosts
-    (staged-lane-pool.conf drop-in, verified via systemctl show; host_vars codified in ansible/inventory/host_vars/*/vars.yml
-    on dispatch branch). Pool proof card opencode-doc-draft-pool-proof-20261228 staged with lane_pool=4 hosts; claims
-    landed on mn01, idc02, con01 (3 hosts = done-condition). idc02+con01 runs reached verdict=pass + artifact_landed=true.
-    Caveats filed: OPS-3545 (agent-local '
 - at: 2026-12-28 16:23
   from: tony-dell
   text: 'finished (ok): exit=0 e=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691228-155220-phase-1-pool-expansion'
@@ -818,6 +811,9 @@ comms:
 - at: 2026-12-29 15:57
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.98 > 1.5)'
+- at: 2026-12-29 16:00
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
