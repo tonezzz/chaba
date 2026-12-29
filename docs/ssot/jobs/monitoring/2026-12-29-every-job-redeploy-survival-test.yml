@@ -1,0 +1,92 @@
+title: every:-job unit-file redeploy survival test — PASS on con01 scratch units
+subtitle: card elapsed-timer-blind-spot-onunitactivesec-a847f9-spec-gap (2026-12-29) — closes the parent's last open DONE-WHEN
+icon: timer
+
+decision:
+  summary: >
+    Ran the deferred scratch-host redeploy test for the
+    elapsed-timer-blind-spot fix (commit c5cdc7c3803, merged
+    2026-12-24). No dedicated scratch host exists in the ansible
+    inventory, so the test ran on con01's user systemd with two
+    uniquely-named scratch every: jobs (zz-redeploy-scratch-a/b,
+    OnUnitActiveSec=45s/90s) rendered by the REAL render-jobs.py path
+    from a scratch manifest and installed via the REAL
+    `render-jobs.py --install` path (which carries the merged wedge
+    probe + restart re-arm). ansible apply was dispatch-guard blocked,
+    so the jobs-units-converge wedge probe was verified by extracting
+    its embedded python VERBATIM from the playbook and running it
+    against the live wedged timer.
+
+    RESULTS:
+
+    1. WEDGE REPRODUCED (incident signature, systemd 255.4): writing
+       invalid content to the .timer + daemon-reload, then restoring
+       the good file + daemon-reload (systemd/systemd#44667 sequence)
+       leaves the timer ActiveState=active / SubState=elapsed,
+       NextElapseUSecMonotonic=infinity, list-timers NEXT='-', while
+       is-enabled=enabled and is-active=active — identical to the
+       ada-flood-news 2-day blind spot. Mechanism (per systemd docs +
+       upstream reports): OnUnitActiveSec's monotonic elapse is
+       anchored to the paired .service's activation timestamp; for an
+       inactive oneshot that timestamp is empty, OnBootSec=1min is
+       already past, so systemd computes no next elapse and the timer
+       sits Trigger:n/a forever.
+
+    2. ROUTINE REDEPLOY SURVIVES: plain unit-file rewrite +
+       `systemctl --user daemon-reload` + `enable --now` (the
+       pre-fix converge sequence) preserved the monotonic elapse
+       byte-identical (NextElapseUSecMonotonic unchanged to the
+       usec) — healthy every: timers ride through ordinary redeploys.
+
+    3. FIXED INSTALL PATH RE-ARMS: with timer A wedged, a v3 re-render
+       + `render-jobs.py --install` printed `re-arm wedged timer
+       zz-redeploy-scratch-a.timer`, restarted it, and the timer came
+       back active/waiting with a fresh future monotonic elapse and
+       fired immediately (correct catch-up). rc=0, byte-identity
+       read-back verified.
+
+    4. CONVERGE PROBE VERIFIED: the playbook's embedded wedge-probe
+       python, run verbatim against the re-wedged timer, returned
+       exactly ["zz-redeploy-scratch-a.timer"] (timer B correctly
+       absent); `systemctl --user restart` (the playbook's
+       state:restarted verb) re-armed it.
+
+    5. No currently-wedged timers on con01 post-test (the two
+       NextElapseUSecMonotonic=infinity hits — runner-agent.timer,
+       takeout-nest-pack-worker.timer — are SubState=running with
+       seconds-old LastTriggerUSec: the service-running guard case,
+       not wedges).
+
+    All scratch units, wants-symlinks and files were removed and
+    daemon-reloaded afterwards; `systemctl --user list-units
+    'zz-redeploy*'` is empty.
+  changes:
+    - id: redeploy-survival-test
+      detail: >
+        No repo code changed — this dispatch is verification-only.
+        Evidence trail: this doc + dispatch-outcome
+        20261229-135207-remainder-of-elapsed-timer-bli.md.
+
+verification:
+  - "wedge repro: echo test > <timer> && daemon-reload && restore && daemon-reload -> ActiveState=active SubState=elapsed NextElapseUSecMonotonic=infinity NEXT=- (enabled+active) — matches ada-flood-news incident"
+  - "pre-fix sequence (copy+daemon-reload+enable --now) on healthy timer: NextElapseUSecMonotonic identical before/after — survives"
+  - "render-jobs.py --install on wedged timer: 're-arm wedged timer zz-redeploy-scratch-a.timer' -> active/waiting, fresh elapse, immediate catch-up fire"
+  - "jobs-units-converge.yml embedded wedge probe (verbatim extract) on wedged timer -> [\"zz-redeploy-scratch-a.timer\"]; restart re-arms"
+  - "cleanup: disable --now + rm units + rm wants symlinks + daemon-reload; zero zz-redeploy* units remain"
+
+notes:
+  - >
+    The wedge needs the bad-content-then-restore reload cycle (or an
+    equivalent unit unload) — a clean identical-content redeploy does
+    NOT drop the elapse on systemd 255. That explains why the incident
+    was rare: it took a specific reload sequence, not every converge.
+  - >
+    'infinity' NextElapseUSecMonotonic is treated as wedged by both
+    probes (show_mono_us/mono_us map it to 0 -> no future elapse) —
+    correct, since a recurring enabled+active timer should never
+    report infinity.
+  - >
+    ansible-playbook apply is blocked in dispatch sessions
+    (dispatch-guard ansible-unchecked); the converge re-arm task is
+    `state: restarted` = `systemctl --user restart`, verified live.
+    The playbook probe was executed verbatim, not paraphrased.
