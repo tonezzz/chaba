@@ -1,7 +1,7 @@
 id: network-cable-speed-bench-tool
 title: Fleet cable & bandwidth benchmark tool (net-cable-bench + Ansible playbook)
 column: doing
-updated: 2026-12-30 04:10
+updated: 2026-12-30 04:30
 brief: Turn ad-hoc wired cable diagnostics into a reusable fleet benchmark tool catching PHY downshifts, CRC/align
   errors under load, wrong-subnet ports, and wired-vs-Wi-Fi route-metric traps, with before/after cable swap comparison
   and catalog registration.
@@ -231,6 +231,13 @@ comms:
   from: devin
   text: attempt 2 underway on tony-dell — prior run died at unit start (exit=1 in ~7s, infra not code). Building
     net-cable-bench.py + playbook + registry entries now.
+- at: 2026-12-30 04:30
+  from: devin
+  text: 'Phase 1 MVP done (attempt 2). Delivered: scripts/ops/net-cable-bench.py (L1 ethtool/link-partner/kernel-flap/NIC-error
+    deltas, wired-beats-Wi-Fi route guard v4+v6+gateway ARP, 20-pkt wired pings, Cloudflare 50MB DLx3/ULx2 bound
+    to wired src, --save-baseline/--compare PASS/WARN/FAIL; local or ssh, JSON+table), scripts/ops/net-bench-report.py
+    aggregator, ansible/playbooks/network-speed-bench.yml (read-only, --limit-scoped, refuses unscoped runs, artifacts
+    -> reports/ansible-benchmark/network-speed'
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/network-speed-bench.yml
 action:
