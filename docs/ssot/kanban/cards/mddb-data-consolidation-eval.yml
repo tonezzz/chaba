@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: doing
-updated: 2026-12-30 02:06
+updated: 2026-12-30 02:13
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -287,6 +287,13 @@ comms:
     have an EMPTY quantized index — the pin keeps the; [mddb-ops-plane-sq4-bq-vector-algorithm-e-f8ba5b] primer
     injected 8 lesson(s): [; "chaba-phone fix landing can happen via sibling merges: always `git fetch` + che; Benchmark
     windows must share the same `--to` clip: bench data'
+- at: 2026-12-30 02:13
+  from: devin
+  text: 'dispatch 25691230 picked up. MEM-3645 already answered the sq4 half (verdict: do NOT enable sq/sq4 — 768-dim
+    legacy collections silently return 0; bq only safe add, buys nothing). Executing the remaining approved bundle:
+    int8 flip on devin-handoff+devin-tony. Source dive on deployed 2.19.14 found the flat→quantized auto-remap (planSearch
+    QuantizedDefault) — quantization alone would route ALL vector search to un-rescored int8 with flat unreachable,
+    so I am applying the cms-proven pattern instead:'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
