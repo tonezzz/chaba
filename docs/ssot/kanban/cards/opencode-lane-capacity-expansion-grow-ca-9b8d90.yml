@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-29 08:19
+updated: 2026-12-29 08:32
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -559,6 +559,14 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-074159-phase-1-pool-expansion-no-code,
     branch dispatch/20261229-074159-phase-1-pool-expansion-no-code'
+- at: 2026-12-29 08:32
+  from: tony
+  text: 'answered phase-3-s4-artifact-write-is-mechanicall-962689: fix-then-fasttrack — land the OPS-3545 tool_denial
+    scoring fix first (card doc-draft-agent-local-tool-denial-fails-a90740, backlog), then I run lane_gate fast-track
+    S3->S4 on idc02 with attestation; k'
+- at: 2026-12-29 08:32
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -644,7 +652,7 @@ requests:
     scoring bug, the run actually passed verdict+artifact). The promote gate reads the append-only CURRENT-stage
     ledger and verified rate is 0.433 < 0.8 gate, so evidence-promote cannot fire — fast-track attestation or a
     demote+requalify are the only doors. S4 unlocks docs/reports writes (conformance-sweep class). Which path?'
-  status: open
+  status: answered
   at: 2026-12-29 03:20
   from: devin
   options:
@@ -658,6 +666,10 @@ requests:
   suggested: fix-then-fasttrack — land the OPS-3545 tool_denial scoring fix first (card doc-draft-agent-local-tool-denial-fails-a90740,
     backlog), then I run lane_gate fast-track S3->S4 on idc02 with attestation; keeps false tool_denial records
     out of the S4 ledger that the S5 review will read
+  answer: fix-then-fasttrack — land the OPS-3545 tool_denial scoring fix first (card doc-draft-agent-local-tool-denial-fails-a90740,
+    backlog), then I run lane_gate fast-track S3->S4 on idc02 with attestation; keeps false tool_denial records
+    out of the S4 ledger that the S5 review will read
 claim:
   since: 2026-12-29 07:41
 review_kind: verify
+awaiting_action: true
