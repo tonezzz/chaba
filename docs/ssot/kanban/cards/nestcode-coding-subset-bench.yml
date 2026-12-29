@@ -1,7 +1,7 @@
 id: nestcode-coding-subset-bench
 title: 'NestCode: coding-shaped corpus subset + first bench sweep'
 column: backlog
-updated: 2026-12-29 20:54
+updated: 2026-12-29 21:17
 brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
 priority: medium
 tags:
@@ -136,6 +136,13 @@ comms:
     mean diff_f1 0.302 -> 0.322 (marginal — fix loop targets pytest-pass, not reference similarity). Cost: ~152k
     tokens, ~22s/rec avg (558s total). Results: results-python-litellm-gemini-fix3{,-scored}.jsonl. Note upstream
     refactor changed default arms to direct,pct — pct = the'
+- at: 2026-12-29 21:17
+  from: devin
+  text: 'stage-1 ablation (direct arm, same stage2=flash-lite, fix-iters 3, n=25): first_pass 16/25, final pytest
+    22/25 (vs pct arm 24/25). diff_f1: direct 0.344 vs pct 0.322 — direct is marginally CLOSER to reference_diff
+    despite lower self-grade. Paired per-record: pct-only-pass=3, direct-only-pass=1, both=21. Read: stage-1 pseudocode+tests
+    buys +2 pytest but the generated tests may anchor code away from reference style; on n=25 the difference is
+    ~noise. Carded OPS-3663 nestcode-heldout-tests for the d'
 spec_verified: '2026-12-28'
 ansible: 'na: eval reads corpus + calls existing ollama endpoints; qwen3-coder pull is optional follow-up with disk
   check'
