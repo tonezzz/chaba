@@ -1,0 +1,33 @@
+id: timer-alert-idc03-litellm-liveliness-watchdog
+title: Timer litellm-liveliness-watchdog on idc03 unarmed — no next elapse
+column: backlog
+updated: 2026-12-30 01:36
+priority: high
+auto_done_when:
+- job_green:litellm-liveliness-watchdog@idc03
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`litellm-liveliness-watchdog.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-30 01:23. Fix: `systemctl --user restart litellm-liveliness-watchdog.timer` on
+  the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+ref: OPS-3687
+comms:
+- at: 2026-12-30 01:36
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 01:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap (host:idc03) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-30 01:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-liveliness-alert'' (review/done shares liveliness)'
+- at: 2026-12-30 01:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-litellm-liveliness-guard'' (backlog/done shares
+    liveliness)'
