@@ -1,0 +1,64 @@
+id: 2026-12-29-chaba-phone-store-forward-spec-gap-spec-gap
+title: "chaba-phone — spec-gap gen-2 resolution: airplane-mode VERIFY already satisfied by attempt 6 (done-with-delegation)"
+card: chaba-phone-store-forward-spec-gap-spec-gap
+parent_card: chaba-phone-store-forward-spec-gap
+root_card: chaba-phone-store-forward
+ref: OPS-3264
+date: 2026-12-29
+dispatch: 20261229-100900-remainder-of-chaba-phone-store
+host: con01 (dispatch), idc03 (board-api)
+status: done — no new device work; item closed on prior merged evidence
+
+what_this_dispatch_did: |
+  Gen-2 spec-gap remainder auto-carded by merge-sweep on 2026-12-25
+  02:18 from attempt 3's "partial" spec_coverage declaration
+  (dispatch 25691225-020523). By the time this card queued (2026-12-29
+  09:06), attempts 4-6 on the parent card had already completed the
+  verification — classic stale-remainder case (see KNOWN_PITFALLS:
+  "spec-gap remainder cards can be fully satisfied by later sibling
+  dispatches on the parent").
+
+  Verified before closing:
+  - Merge 9f480a58 (dispatch/20261225-143613, attempt 6 = r6) IS an
+    ancestor of this worktree HEAD / origin/master.
+  - Parent card chaba-phone-store-forward-spec-gap is column:done,
+    verified:true (merge-sweep 2026-12-25 16:34).
+  - Trail docs present: jobs/infrastructure/
+    2026-12-25-chaba-phone-store-forward-spec-gap-r6.yml and
+    docs/kb/chaba-phone-nest-outbox.md.
+  - Attempt-6 evidence (r6 trail + card comms): ordered multi-kind
+    flush proven (4 injected spool items drained in file order, card
+    comms carry matching request_id idem keys P1A/P1B); kill-mid-queue
+    proven (force-stop at 35/40 pending -> spool retained all ->
+    relaunch flushed in order, markers K1/K2 on card); real ~9-min
+    full radio cut via termux-wifi-enable (harder than airplane-mode
+    on MagicOS — `cmd connectivity airplane-mode enable` leaves WiFi
+    associated; documented in KB) queued a mid-outage beat that
+    flushed <30s post-restore; phone-cmd status+location triggered
+    15:03, answered 15:04 by nest-agent (app-side phone-cmd is
+    takeover-gated while Termux lives — by design).
+  - Literal airplane-mode leg: real ~1h airplane outage on 2026-12-24
+    queued a Termux-side heartbeat in ~/outbox.jsonl (attempt 2);
+    Termux outbox re-confirmed live in r6.
+
+  Live state check 2026-12-29 ~10:07 +07 (board-api /phone-status):
+  app 0.9.114+47a4aad heartbeat age ~7.1h stale, battery 2%
+  discharging, ws_state down, tailnet down — phone is dark/dying.
+  Re-running the physical airplane test now is impossible (no adb,
+  phone nearly dead) and would be redundant anyway: the spec item is
+  a one-time behavioral verification, already demonstrated on-device
+  and merged.
+
+decision: |
+  Close gen-2 card as done-with-delegation. The uncovered item is
+  satisfied by merged evidence from dispatch 20261225-143613; this
+  dispatch adds no code. Declaring not-done would auto-card a gen-3
+  duplicate of already-merged work every sweep.
+
+board_state: |
+  - Progress + outcome comments posted to
+    chaba-phone-store-forward-spec-gap-spec-gap.
+  - No requests raised; no open asks.
+  - Follow-up worth noting (NOT this card): phone currently at 2%
+    battery with ~7h stale heartbeat — likely needs physical
+    attention/charge; separate concern from outbox verify.
