@@ -2,7 +2,7 @@ id: caddy-dell-web-git-replace-stale-inode
 title: 'tony-dell web container: git checkout replaces bind-mounted Caddyfile inode — same stale-config hazard as
   caddy-converge bug'
 column: backlog
-updated: 2026-12-28 06:33
+updated: 2026-12-29 08:53
 brief: 'Found during caddy-converge-file-bind-mount-inode-stale audit (2026-12-22): tony-dell quadlet web.container
   single-file bind-mounts ~/CascadeProjects/chaba-tony-dell/stacks/web/Caddyfile. Every git pull/checkout that touches
   the file replaces it atomically -> new inode -> container keeps serving the OLD inode until manual restart (caddy
@@ -82,4 +82,10 @@ comms:
 
     card caddy-dell-web-git-replace-stale-inode (backlog, SYS-3069) — judge, then stamp spec_verified via /card-set
     {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-29 08:53
+  from: devin
+  text: 'Triage (2026-12-29): ready/needs-spec-verification — concrete medium bug (tony-dell web Caddyfile bind-mount
+    inode stale after git replace; camwall-edge audit). spec-refs 2026-12-28 flagged stale host idc01 ref; spec_verified
+    missing. Next: verify/update stale ref, pick fix (dir mount/inode-check restart), implement via ansible/caddy-converge
+    path.'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
