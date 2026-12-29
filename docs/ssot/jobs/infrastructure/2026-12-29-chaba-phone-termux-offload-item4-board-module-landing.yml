@@ -1,0 +1,90 @@
+id: 2026-12-29-chaba-phone-termux-offload-item4-board-module-landing
+title: "chaba-phone — OPS-3127 item 4 (kanban UI) landing executed: branch + omen build, install pending phone reachability"
+card: chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap
+parent_card: chaba-phone-termux-offload-spec-gap-spec-gap
+root_card: chaba-phone-termux-offload
+ref: OPS-3127
+spec_item: "4. phoneapp.py kanban UI :8000 -> native screens or WebView"
+dispatch: 20261229-165006-remainder-of-chaba-phone-termu
+host: tony-dell (branch+checkout) -> omen (build) ; no phone/host service mutation
+date: 2026-12-29
+status: branch-built — code landed on dispatch branch + compiled APK on omen; merge-to-main is Tony's call, adb install blocked by phone being off-net
+
+summary: |
+  Gen-3 spec-gap remainder for item 4 only. Prior dispatches produced the
+  patch artifact (20261229-070712) and re-verified it (20261229-163315);
+  this run executed Tony's answered request
+  (ops-3127-item4-kanban-ui-off-termux-the-11f6eb, answered 2026-12-29
+  07:19: "Apply patch on tony-dell chaba-phone, build on omen, install via
+  idc03 adb") as far as dispatch scope allows:
+
+  1. tony-dell ~/CascadeProjects/chaba-phone: new worktree
+     ~/CascadeProjects/chaba-phone-board-wt-20261229, branch
+     dispatch/20261229-165006-board-webview off origin/main@8d22bc6,
+     `git am` of docs/ssot/jobs/infrastructure/
+     2026-12-29-chaba-phone-board-webview-module.patch -> commit bdd7c5d
+     (4 files, +130: BoardScreen.kt WebView->board2, Modules.kt board
+     tile, ChabaHome route, ModulesTest pin). Clean apply — main's
+     diag-screen commits did not collide.
+  2. omen: fetched branch via `dell` remote into ~/chaba-phone, worktree
+     ~/chaba-phone-board-wt2 @bdd7c5d, `JAVA_HOME=~/jdk-17.0.21.1+2
+     ANDROID_HOME=~/Android/Sdk ./gradlew :app:assembleDebug` ->
+     BUILD SUCCESSFUL in 3m24s. Retires the standing "no Kotlin compile"
+     caveat — Icons.Filled.ViewKanban resolved (material-icons-extended).
+     APK: ~/chaba-phone-board-wt2/app/build/outputs/apk/debug/app-debug.apk
+     55,406,134 bytes, sha256
+     edaf589423a5c60d4c16b5c0b0d48745b190543a4b7bcb17d803fdee3f931563,
+     versionCode 119 / versionName 0.9.119+bdd7c5db (git-derived; > installed vc118).
+
+verified: |
+  - chaba-phone origin/main@8d22bc6 tree audit (blobless clone): no
+    BoardScreen.kt, no 'board' ChabaModule, no board route — module still
+    absent from canonical main AND from the device (phone heartbeats
+    version_code 118 = 8d22bc6 via board-api /phone-status).
+  - Patch `git am` onto real checkout origin/main: rc=0 -> bdd7c5d.
+  - omen assembleDebug on bdd7c5d: BUILD SUCCESSFUL (warnings only,
+    all pre-existing deprecations).
+  - Update channel + phone both at vc118/8d22bc6 (version.json +
+    /phone-status agree) — nothing board-related published or installed.
+  - Phone reachability probed 2026-12-29 ~17:05 ICT: tailnet adb
+    100.92.65.6:5555 timeout, LAN adb 192.168.2.78:5555 refused from BOTH
+    tony-dell and omen (same /24), phoneapp :8000 refused, adb mdns
+    empty, watchdog reports tailnet_up=no + ssh fail ~13.7h + app
+    heartbeat stale ~20min. Phone is off-net/doze — not installable now.
+
+remaining: |
+  Operator/Tony-gated (in order of least friction):
+  1. MERGE PATH (recommended): Tony merges
+     dispatch/20261229-165006-board-webview into chaba-phone main
+     (branch lives in tony-dell ~/CascadeProjects/chaba-phone, also
+     fetchable on omen as dell/dispatch/20261229-165006-board-webview),
+     then on omen run scripts/publish-apk.sh — phone self-updates via
+     UpdateAgent next time it wakes; no adb needed. Channel main-guard
+     requires HEAD==origin/main so publish must happen post-merge.
+  2. ADB PATH: when phone is reachable — scp
+     omen:~/chaba-phone-board-wt2/app/build/outputs/apk/debug/app-debug.apk
+     to idc03, `~/platform-tools/adb install -r` (vc119 > installed vc118,
+     no -d needed). Branch stays unmerged until Tony decides.
+  3. Termux-dead verify after install: Board tile -> board2 renders +
+     a card action POSTs 200 with Termux force-stopped; update MDDB
+     chaba-phone/device-state offload row to DONE.
+  4. phoneapp.py :8000 stays for /compose /viz /files /status.json
+     residual — out of scope per parent card.
+
+not_verified: |
+  - On-device render/action — phone unreachable this session; BoardScreen
+    mirrors TradingScreen's proven WebView-hub pattern and compiled
+    clean, but no runtime verify yet.
+  - Whether Tony prefers the original device-verified branch commit
+    3e254d0 (dispatch/25691223-134914-board-webview, still local on
+    tony-dell + omen worktree ~/chaba-phone-verify-board) over the new
+    patch — his answered request picked the patch; both implement the
+    same design, patch is rebased on current main.
+
+coordination: |
+  In-flight sibling dispatch 20261229-163315 (gen-2 card, idc02) re-
+  verified the same item at 16:40 and updated MDDB device-state; this
+  dispatch (165006, tony-dell) is the one that executed the landing —
+  device-state updated again with branch/commit/APK facts. No code race:
+  163315 is verify-only on idc02 and cannot reach the tony-dell/omen
+  checkouts.
