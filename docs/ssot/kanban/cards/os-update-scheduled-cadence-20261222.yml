@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2026-12-29 15:55
+updated: 2026-12-29 16:56
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -92,5 +92,26 @@ comms:
 - at: 2026-12-29 15:55
   from: devin
   text: 'card stamped: spec_verified=2026-12-29 by devin: triage: stamp obvious missing metadata'
+- at: 2026-12-29 16:56
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-29 16:56
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 16:56
+  from: devin
+  text: queued for processing
+- at: 2026-12-29 16:56
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-netdata-mn01-gated-apply-gaps (host:mn01);
+    nestcode-pseudocode-rust-eval (host:mn01) — auto-extracted hints, verify before parallel dispatch'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798538214
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
