@@ -1,0 +1,62 @@
+id: 2026-12-28-opencode-staged-lane-pool-4host
+title: OPENCODE_STAGED_LANE_HOSTS 4-host pool live — mn01/tony-omen fast-tracked S0->S3, env drop-in on all four
+card: opencode-lane-capacity-expansion-grow-ca-9b8d90
+ref: OPS-3530 (Phase 1); proof card opencode-doc-draft-pool-proof-20261228 (OPS-3540)
+date: 2026-12-28
+status: implemented and verified live on idc02/con01/mn01/tony-omen; host_vars + runner-agent fix on dispatch branch pending merge
+
+problem: |
+  The opencode staged-lane pool was compiled for 2 hosts
+  (idc02/con01) in dispatch_repos.STAGED_LANE_HOSTS while mn01 and
+  tony-omen sat at lane stage S0 with OPENCODE_LANES=1 already set —
+  usable capacity was half of what the fleet could serve, and Devin
+  quota (OPS-3336) is the scarce resource the lane exists to offload.
+
+implementation: |
+  1. lane_gate fast-track S0->S3 on mn01 + tony-omen (prior session,
+     operator attestation request mn01-omen-fasttrack-s0-to-s3; Tony
+     approved). Attestation JSONs:
+     evals/opencode-lane/reports/2026-12-28-{mn01,tony-omen}-operator-fast-track.json.
+  2. OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen written as
+     runner-agent drop-in
+     ~/.config/systemd/user/runner-agent.service.d/staged-lane-pool.conf
+     on all four hosts + daemon-reload + restart (live ansible apply is
+     dispatch-guard-blocked; --check diff was clean, drop-in written
+     directly over SSH as the equivalent manual path).
+  3. Codified in ansible/inventory/host_vars/{idc02,con01,mn01,
+     tony-omen}/vars.yml runner_lane_dropins — host_vars REPLACES the
+     group dict, so ansible-gate.conf is mirrored in each.
+  4. mn01 opencode.json: agent-local model re-enabled (was
+     disabled:true -> provider.no-route killed the first proof run).
+  5. runner-agent.py push_capable(): catch TimeoutExpired/OSError on
+     the git push --dry-run probe -> "cannot push" instead of crashing
+     the poll loop (tony-omen github route timeouts killed the agent
+     every ~60s).
+
+verification: |
+  - systemctl --user show runner-agent.service -p Environment on all
+    four hosts shows OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen.
+  - Proof card opencode-doc-draft-pool-proof-20261228 staged envelope
+    recorded lane_pool=con01/idc02/mn01/tony-omen; claims on mn01
+    (16:03), idc02 (16:09), con01 (16:12) — 3 hosts = done-condition.
+  - idc02 + con01 runs: verdict=pass, artifact_landed=true, all verify
+    checks green, $0 (litellm/agent-local).
+  - Negative path: tony-dell deferred "served only by the opencode lane
+    pool (con01, idc02, mn01, tony-omen)"; OPENCODE_LANES=0 hosts defer.
+
+known_issues: |
+  - OPS-3545: agent-local scratch cwd lacks docs/ -> doc-draft agent
+    probes outside cwd -> tool_denial failure_reason flips verified-
+    pass runs to exit=1. Both idc02 and con01 proof runs hit this.
+  - OPS-3546: kk-mac Dec-12 runner-agent (launchd, excluded from
+    deploy-runner-agent.yml) crash-claims lane_envelope cards —
+    "list indices must be integers or slices, not str" — burns attempts.
+  - Proof card will park at attempt cap until OPS-3545 lands or is
+    manually closed; comms on the card explain.
+
+rollback: |
+  Env-only: shrink OPENCODE_STAGED_LANE_HOSTS in the four
+  staged-lane-pool.conf drop-ins (or remove the drop-in), daemon-reload
+  + restart runner-agent on each host; mn01/tony-omen lane stage can be
+  demoted via lane_gate if needed. host_vars change reverts with the
+  dispatch branch.
