@@ -154,16 +154,34 @@ domains:
       base..head diffs — corpus/pairs-20261228.jsonl = 1005 pairs (255
       card-matched, 399 with prompt). Caveats in evals/nestcode/README.md:
       merged-only survivorship (all done), ops-task-heavy prompts, zero
-      .rs records in v1. Rust-flavored subset still needs a code-shaped
-      source; golden/hard/adversarial split not yet applied.
-    status: harness       # corpus + scorer skeleton landed; suite split
-                           # and first full bench sweep pending (OPS-3566)
+      .rs records in v1. Coding subset: subset_coding.py ->
+      subset-coding-*.jsonl (67 records, 59 python). RUST SUITE LANDED
+      2026-12-29 (OPS-3522): evals/nestcode/rust-tasks.jsonl — 11
+      function-level spec->code tasks mined from rust/board-scan ports
+      (4 golden / 3 hard / 4 adversarial borrow-checker traps), via
+      make_rust_tasks.py.
+    status: pilot-done    # P0 ablation DONE 2026-12-29 (OPS-3522):
+                           # direct|pc|pct x rust-tasks (11) x
+                           # {llama3.2:3b, gemini-flash-lite-free} stage-1,
+                           # stage-2 gemini-3.5-flash-lite-free constant.
+                           # VERDICT: intermediate artifact does NOT beat
+                           # direct (1st-pass 55-64% all arms; strong
+                           # stage-1 pc/pct fix_mean 0.82 vs direct 0.64);
+                           # small stage-1 gated by JSON parse rate
+                           # (llama3.2:3b 2/11). P0 gate FAILED ->
+                           # bitnet.cpp/Qwen3-Coder pulls stay deferred.
+                           # Report: evals/nestcode/reports/
+                           # 2026-12-29-p0-rust-ablation.md
     scorer: >-
       LANDED 2026-12-28 (OPS-3566): evals/nestcode/run_eval.py — stage-1
       {pseudocode,tests[]} JSON -> stage-2 impl+tests -> pytest / cargo
-      test in scratch/. Smoke-verified llama3.2:1b->3b. Planned next:
-      compile-fix iteration loop, token-cost capture, golden/hard/
-      adversarial split per OPS-3522 metrics.
+      test in scratch/. EXTENDED 2026-12-29 (OPS-3522): arms
+      direct|pc|pct, --fix-iters compile-fix loop (first_pass_ok /
+      fix_iters / final_ok / stage2_calls / token usage per row),
+      --rust-host remote cargo verify (rsync + shared CARGO_TARGET_DIR —
+      idc03/mn01 have no toolchain, tony-dell cargo 1.99.1 warm),
+      summarize.py per-arm rollup. Smoke-verified llama3.2:1b->3b and
+      gemini-3.5-flash-lite-free->cargo_test green.
     eval_home: >-
       evals/nestcode/ for arm packets (manifest/results/report/verdict
       per docs/kb/ncm-jev-nest-exploration-procedure.md packet
