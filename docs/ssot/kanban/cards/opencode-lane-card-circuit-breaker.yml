@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
-column: doing
-updated: 2026-12-29 11:27
+column: review
+updated: 2026-12-29 11:37
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -23,7 +23,7 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798515585
   executor: devin
   attempts: 2
@@ -32,9 +32,9 @@ action:
     stale_running: 2026-12-29 10:37
     zero_commit_streak: 0
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
-  result: 'exit=0 ed to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-102533-add-a-circuit-breaker-to-the-s/transcript.json
-    | devin-task-20261229-102533-add-a-circuit-breaker-to-the-s.service: Consumed 1min 54.252s CPU time.'
-  verified: false
+  result: 'exit=0 ed to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-112336-add-a-circuit-breaker-to-the-s/transcript.json
+    | devin-task-20261229-112336-add-a-circuit-breaker-to-the-s.service: Consumed 1min 38.146s CPU time.'
+  verified: true
   runner: con01
   task_id: 20261229-112336-add-a-circuit-breaker-to-the-s
 comms:
@@ -658,12 +658,17 @@ comms:
     LIVE CHECK done via real-ledger replay — idc02 production metrics.jsonl (1410 recs) through merged _lane_breaker_streak:
     video-render-dispatcher-plan 75x, video-dispatcher-manifest-plan 69x, opencode-pilot-20261220-probe 4x missing_artifact
     all yield the held-for-review defer; wrong_st'
+- at: 2026-12-29 11:37
+  from: con01
+  text: 'finished (ok): exit=0 ed to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-112336-add-a-circuit-breake'
+- at: 2026-12-29 11:37
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
 claim:
   since: 2026-12-29 11:22
-  session: 20261229-112336-add-a-circuit-breaker-to-the-s
 review_kind: verify
 requests:
 - id: merge-conflict
