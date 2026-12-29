@@ -1,7 +1,7 @@
 id: mddb-cms-int8-recall-tradeoff-decision
 title: 'Decision: mddb-cms int8 recall residual vs checkpoint persistence'
-column: doing
-updated: 2026-12-29 18:36
+column: review
+updated: 2026-12-29 18:37
 priority: medium
 tags:
 - mddb
@@ -178,6 +178,28 @@ comms:
     = accept, keep oversample=10 fleet-wide). Re-verified live on :11027 — /health vectorIndexCheckpoints fromDisk=19/partial=0/rebuilt=0;
     infrastructure-ssot, ada-cms-pages, chaba-docs all int8+diskOnlyVectors+oversample=10. Decision trail committed
     at docs/ssot/jobs/mddb/2026-12-29-int8-recall-tradeoff-decision.yml; outcome doc in dispatch worktree. Car'
+- at: 2026-12-29 18:37
+  from: tony-dell
+  text: 'finished (ok): exit=0 ainers.image.version=1.11.0, org.opencontainers.image.created=2026-08-25T14:04:43.052Z)
+    | devin-task-25691229-182'
+- at: 2026-12-29 18:37
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 18:37
+  from: chaba
+  text: pushed dispatch/25691229-182913-decision-needed-from-tony-non- to origin
+- at: 2026-12-29 18:37
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 18:37
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 139.0s)
+- at: 2026-12-29 18:37
+  from: chaba
+  text: auto-merged 4b8d2952 (dispatch/25691229-182913-decision-needed-from-tony-non-) → origin/master
 requests:
 - id: choose-the-retrieval-quality-tradeoff-fo-623390
   ask: Choose the retrieval-quality tradeoff for mddb-cms int8 quantization.
@@ -195,7 +217,7 @@ spec_verified: '2026-12-29'
 ansible: 'na: decision card; implementation depends on chosen option'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798538208
   lane: free_lane
   lane_source: kw
@@ -204,7 +226,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691229-182913-decision-needed-from-tony-non-
+  result: 'exit=0 ainers.image.version=1.11.0, org.opencontainers.image.created=2026-08-25T14:04:43.052Z) | devin-task-25691229-182913-decision-needed-from-tony-non-.service:
+    Consumed 3min 58.177s CPU time over 4min 45.368s wall clock time, 1.2G memory peak.'
+  verified: true
 claim:
   since: 2026-12-29 18:28
-  session: 25691229-182913-decision-needed-from-tony-non-
 awaiting_action: true
+review_kind: verify
