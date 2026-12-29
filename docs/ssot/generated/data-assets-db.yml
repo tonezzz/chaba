@@ -3,8 +3,8 @@ generator: scripts/data-asset-catalog-db.py
 card: lab-database-catalog
 summary:
   databases: 32
-  reachable: 27
-  unreachable_or_missing: 5
+  reachable: 28
+  unreachable_or_missing: 4
   canonical: 20
   collections_or_tables: 306
 conventions:
@@ -803,19 +803,20 @@ databases:
     degraded to MDDB embeddings'
 - id: postgres-mcp-profile
   engine: postgres
-  status: unreachable
+  status: ok
   location:
     host: tony-dell
-    path: postgres MCP @ 127.0.1.1:5432
+    path: postgres MCP @ 127.0.0.1:5432 + tailnet 100.68.142.13:5432
   canonical_flag: null
   canonical_of: null
   collections_or_tables: []
   write_jobs: []
   consumers:
   - postgres MCP tools
-  notes: ' | postgres MCP pg_connect ECONNREFUSED — DATABASE_URL resolves localhost->127.0.1.1 but the quadlet binds
-    127.0.0.1/100.68.142.13 only. Direct podman-exec psql works (see chaba-postgres). Fix = point env at 127.0.0.1
-    or the tailscale IP'
+  notes: ' | FIXED 2026-12-30 (lab-data-assets-db-ops): env DATABASE_URL host ''tony-dell'' resolved to 127.0.1.1
+    in tony-dell''s own /etc/hosts while the quadlet binds only 127.0.0.1/100.68.142.13 — pg_connect ECONNREFUSED.
+    postgres-mcp-{ro,}.env repointed: tony-dell -> 127.0.0.1, tony-omen/tony-macbook -> 100.68.142.13; verified
+    via run-postgres-mcp.sh MCP handshake pg_connection_status connected=true on tony-dell + tony-omen'
 - id: bank-harvest-jsonl
   engine: jsonl
   status: ok

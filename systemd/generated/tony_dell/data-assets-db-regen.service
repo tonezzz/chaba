@@ -1,0 +1,12 @@
+[Unit]
+Description=DB-tier data-assets catalog regen -> docs/ssot/generated/data-assets-db.yml (weekly) (job:data-assets-db-regen, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/data-asset-catalog-db.py
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/data-assets-db-commit.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1200
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/data-asset-catalog-db.py
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/data-assets-db-commit.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job data-assets-db-regen --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

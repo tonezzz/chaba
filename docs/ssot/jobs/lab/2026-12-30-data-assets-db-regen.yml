@@ -1,0 +1,70 @@
+title: DB-tier data-assets catalog weekly regen (data-assets-db-regen)
+date: 2026-12-30
+dispatch: 20261230-050456-follow-ups-from-lab-database-c
+card: lab-data-assets-db-ops
+ref: lab-database-catalog (OPS-1731 sibling), docs/kb/data-assets-db-catalog.md
+
+problem: |
+  docs/ssot/generated/data-assets-db.yml (schema-level index of Chaba's
+  database estate, served at board-api GET /data-assets-db) was
+  regenerated manually only — the runbook said "no timer wired yet".
+  Collection counts, row estimates and reachability status drifted stale
+  between hand runs.
+
+change: |
+  - ssot.jobs.yml job data-assets-db-regen — host tony_dell, dispatch
+    systemd, on_calendar 'Tue *-*-* 06:20:00 Asia/Bangkok', Persistent,
+    TimeoutStartSec=20m, emit_run, condition_path on both scripts until
+    chaba-repo-sync lands them post-merge.
+  - ExecStart[0] scripts/data-asset-catalog-db.py — live probes (mddb
+    /v1/stats x5 planes over HTTP; postgres via LOCAL podman exec
+    chaba-postgres-16 psql; sqlite/jsonl local + one ssh python3 call
+    per remote host). Read-only everywhere.
+  - ExecStart[1] scripts/data-assets-db-commit.sh — NEW, twin of
+    set-anomaly-scan-commit.sh / vi-paper-commit.sh: pathspec-scoped
+    commit of ONLY docs/ssot/generated/data-assets-db.yml with
+    CHABA_ROLE_COMMIT_OK=1 exec-role escape, push via git-safe-push.sh.
+    Exits 0 on no-change.
+  - systemd/generated/tony_dell/data-assets-db-regen.{service,timer}
+    rendered via scripts/render-jobs.py; jobs.tony_dell.yml catalog
+    regenerated via scripts/render-jobs-catalog.py.
+
+why_tony_dell: |
+  probe_postgres() runs `podman exec chaba-postgres-16 psql` locally —
+  the pgvector quadlet exists only on tony-dell (binds 127.0.0.1:5432 +
+  100.68.142.13:5432). Running the job on the idc03 served checkout
+  (where kanban-commit auto-commits) would mark the postgres section
+  permanently unreachable. The tony_dell exec checkout is the only place
+  a job-side commit+push is precedented, so ExecStart[1] does the
+  commit+push itself — kanban-commit does NOT sweep this path.
+
+schedule_rationale: |
+  Tue 06:20 Asia/Bangkok — the only other Tuesday job fires 05:55;
+  day after the Mon 06:45 data-census so the two catalog refreshes
+  never overlap. persistent=true catches host-down weeks.
+
+deployment: |
+  NOT installed by the dispatch (merge + chaba-repo-sync must land the
+  scripts first; condition_path keeps the unit inert until then).
+  Post-merge on tony-dell:
+    cd ~/CascadeProjects/chaba
+    python3 scripts/render-jobs.py --host tony_dell --ids data-assets-db-regen --install
+  (or let jobs-units-converge pick it up). First fire: next Tuesday
+  06:20 +07, or `systemctl --user start data-assets-db-regen.service`
+  for a manual first run — verify with
+  `journalctl --user -u data-assets-db-regen` and a fresh
+  generated_at in docs/ssot/generated/data-assets-db.yml.
+
+verify: |
+  - systemctl --user list-timers data-assets-db-regen.timer -> active
+  - systemctl --user start data-assets-db-regen.service -> rc=0,
+    journal shows "wrote .../data-assets-db.yml — N databases"
+  - git log on tony-dell exec checkout shows the
+    "data-assets-db-regen: weekly DB-tier catalog" commit pushed via
+    git-safe-push
+  - GET /data-assets-db on board-api reflects the new generated_at
+
+rollback: |
+  systemctl --user disable --now data-assets-db-regen.timer on
+  tony-dell + remove the ssot.jobs.yml entry and re-render. The
+  generated file is read-only output — deleting the job loses nothing.

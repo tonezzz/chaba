@@ -63,10 +63,16 @@ Schema-level index of Chaba's database estate — the layer below
   open-notebook-retention, archived); host itself unreachable.
 - weaviate :8084 — unit `.parked`; vector search degraded to MDDB
   embeddings.
-- postgres MCP `pg_connect` fails: `DATABASE_URL` resolves
-  localhost→127.0.1.1 but the quadlet binds 127.0.0.1/100.68.142.13
-  only. Direct `podman exec chaba-postgres-16 psql` works. Fix = point
-  the env at 127.0.0.1 or the tailnet IP (follow-up).
+- postgres MCP `pg_connect` — **FIXED 2026-12-30** (card
+  lab-data-assets-db-ops): `postgres-mcp-{ro,}.env` DATABASE_URL used
+  host `tony-dell`, which resolves to 127.0.1.1 in tony-dell's own
+  /etc/hosts while the quadlet binds only 127.0.0.1/100.68.142.13.
+  Repointed: tony-dell envs → `127.0.0.1`, tony-omen/tony-macbook envs
+  → tailnet IP `100.68.142.13` (name already resolved correctly there,
+  IP removes the DNS dependency). idc03/idc02 reach postgres via the
+  ssh-relay allowlists that exec the wrapper on tony-dell — fixed by
+  the same tony-dell env edit. Verified pg_connection_status
+  connected=true via the real run-postgres-mcp.sh MCP handshake.
 - mddb `/v1/stats` exposes no per-collection last_write — collection
   rows carry `last_write: null`; plane-level `stats_computed_at` is
   recorded instead.
@@ -76,5 +82,9 @@ Schema-level index of Chaba's database estate — the layer below
 `python3 scripts/data-asset-catalog-db.py` — probes MDDB planes over
 HTTP, postgres via `podman exec … psql`, sqlite/jsonl locally and via
 one ssh python3 call per remote host. `--no-probe` for offline shape.
-No timer wired yet — regen is manual/on-demand (candidate for a
-weekly job card).
+Weekly regen wired 2026-12-30 (card lab-data-assets-db-ops): job
+`data-assets-db-regen` on tony_dell, Tue 06:20 +07 — ExecStart[0]
+regenerates, ExecStart[1] `scripts/data-assets-db-commit.sh`
+pathspec-commits + git-safe-push (exec-checkout precedent; kanban-commit
+does not sweep this path). Runbook:
+`docs/ssot/jobs/lab/2026-12-30-data-assets-db-regen.yml`.
