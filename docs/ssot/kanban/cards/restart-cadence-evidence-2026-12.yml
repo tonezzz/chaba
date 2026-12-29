@@ -1,7 +1,7 @@
 id: restart-cadence-evidence-2026-12
 title: Restart cadence from evidence — mddb memory ceilings + job timeout caps (2026-12-22)
 column: doing
-updated: 2026-12-29 19:29
+updated: 2026-12-29 19:43
 brief: 'Measured restart cadences instead of guessing. mddb-ops sits ABOVE MemoryHigh ~12h after its daily restart
   and wedged at ~16:10 on 2026-12-22 (guarded restart fixed it in <60s); leader and cms have both hit their MemoryHigh
   peaks since boot. Job kills are start-timeouts (TimeoutStartSec), not RuntimeMaxSec: many jobs run right at their
@@ -285,6 +285,13 @@ comms:
     15m->30m, chaba-kanban-brief 5m->10m, ansible-converge-check 90m->2h, set-universe-sweep 3h->4h, devin-dispatch-watch
     +timeout 10m x2 hosts) + regenerated systemd units. D2 implemented: new scripts/mddb/memory-guard.py + mddb-memory-guard
     job (idc03, 10min) — restarts a service '
+- at: 2026-12-29 19:43
+  from: devin
+  text: 'Done — dispatch outcome committed (c86212b5129 + outcome doc 5310134fdd6 on dispatch branch). Applied remaining
+    spec items: D2 memory-guard (new scripts/mddb/memory-guard.py + mddb-memory-guard job, idc03 10min, >90% MemoryHigh
+    x3 samples, gated + 2/day budget + health-gate — declared, installs on next jobs converge); D3 cap raises x8
+    (devnest-capacity-broker 10m, devnest-report-feed 6m, network-scan-tony 5m, bank-inspect 30m, chaba-kanban-brief
+    10m, ansible-converge-check 2h, set-universe-sweep'
 spec_verified: '2026-12-22'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
