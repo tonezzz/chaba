@@ -1,7 +1,7 @@
 id: litellm-verify-probe-key-budget-ada-sec1286
 title: Litellm verify probe key ada-sec1286 budget exceeded (ocb-model-verify inconclusive)
 column: doing
-updated: 2026-12-30 02:01
+updated: 2026-12-30 02:06
 brief: Probe key budget exceeded breaks litellm model verification signal.
 priority: medium
 tags:
@@ -260,6 +260,13 @@ comms:
   from: devin
   text: 'dispatch attempt 2 on tony-dell: P1 (164cdc2bea7) already centralized probing on idc02 + minted litellm-probe
     key. Verifying live state on idc02 now — probe key resolution, recent run output, MDDB statuses.'
+- at: 2026-12-30 02:06
+  from: devin
+  text: 'VERIFIED FIXED (upstream 164cdc2bea7 + live check 2026-12-30). Root cause: 3 env slots on idc02 share ONE
+    key value = alias ada-sec1286 ($30/30d shared ADA role): opencode-serve.env:LITELLM_KEY, litellm-ada.env:LITELLM_KEY,
+    litellm-keys.env:LITELLM_KEY_ADA (sha256-matched, no secrets). Old KEY_FILES fallback authenticated probes as
+    that capped product key -> universal HTTP 422. Fix live: idc02 hourly run uses file:litellm-probe.env (dedicated
+    $2/30d key, hash differs), gateway_ok, rc=0, mddb 200'
 spec_verified: '2026-12-29'
 ansible: 'na: litellm key/budget config + probe verification; use secrets/vault + verify playbook path as needed'
 action:
