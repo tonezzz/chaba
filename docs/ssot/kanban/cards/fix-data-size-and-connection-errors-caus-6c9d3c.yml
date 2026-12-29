@@ -1,15 +1,12 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: doing
-updated: 2026-12-29 14:09
+updated: 2026-12-29 14:17
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
-- at: 2026-12-25 21:10
-  from: chaba
-  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-25 21:11
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -750,6 +747,13 @@ comms:
   text: 're-run 5 (tony-dell): fix still not on ada-voice origin/main (de6c5f2 lacks urlopen_retry/_retry/drive
     paging). Tony answered request: add ada-voice deploy key to idc03. Executing that now — bundle still in idc03
     patch-inbox, merge-sweep will auto-land once push cred exists.'
+- at: 2026-12-29 14:17
+  from: devin
+  text: 're-run 5 DONE ( blocker removed ): added ada-voice deploy key idc03-merge-sweep-ada-voice (write) to tonezzz/ada-voice,
+    wired idc03 ssh alias gh-ada + origin pushurl on ~/CascadeProjects/ada-voice — auth verified. Bundle still in
+    patch-inbox; merge onto current main de6c5f2 is clean (tree 95fc4117) and suite-verified on tony-dell: test_transient_retry
+    13/13, full suite 2297 passed/0 failed. Prepared merge kept as branch relay-20261229-28ef5da-merge on idc03.
+    Direct push is dispatch-guard-blocked'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
