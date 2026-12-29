@@ -1,7 +1,7 @@
 id: ada-voice-land-zombie-session-reaper-deploy
 title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
-column: doing
-updated: 2026-12-30 05:38
+column: review
+updated: 2026-12-30 05:43
 priority: medium
 spec_verified: '2026-12-25'
 ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
@@ -65,16 +65,17 @@ action:
   type: dispatch
   repo: ada-voice
   executor: devin
-  status: running
+  status: done
   queued_at: 1798579717
   attempts: 1
-  result: 'exit=0 encontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691229-233439-land-deploy-dispatch-carries-d.service:
-    Consumed 43.524s CPU time over 3min 34.988s wall clock time, 1.3G memory peak, 552.3M memory swap peak.'
+  result: 'exit=0 587395b3e1a04b5386b2611252cd1, org.opencontainers.image.licenses=MIT) | devin-task-25691230-053639-land-deploy-dispatch-carries-d.service:
+    Consumed 39.150s CPU time over 1min 37.340s wall clock time, 1.8G memory peak, 468M memory swap peak.'
   sweep:
     close_held: 2026-12-29 23:45
     spec_cov_carded: ada-voice-land-zombie-session-reaper-deploy-spec-gap
   runner: tony-dell
   task_id: 25691230-053639-land-deploy-dispatch-carries-d
+  verified: true
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for the zombie-session-reaper landing (card ada-voice-zombie-session-reaper-kill-ws-f21998
@@ -391,9 +392,28 @@ comms:
     of main). Job-trail yml on main is a superset — am not attempted. Gates on HEAD: tool-lint clean (68 warn/0
     err), pytest tests/test_session_idle_reaper.py 16/16 in 11.8s. Outcome doc committed as 1451757a on dispatch/25691230-053639-land-deploy-dispatch-carries-d.
     Deploy stays'
+- at: 2026-12-30 05:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 587395b3e1a04b5386b2611252cd1, org.opencontainers.image.licenses=MIT) | devin-task-25691230-053639-land-deploy-di'
+- at: 2026-12-30 05:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 05:43
+  from: chaba
+  text: pushed dispatch/25691230-053639-land-deploy-dispatch-carries-d to origin
+- at: 2026-12-30 05:43
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 248.4s)
+- at: 2026-12-30 05:43
+  from: chaba
+  text: auto-merged e4f36c60 (dispatch/25691230-053639-land-deploy-dispatch-carries-d) → origin/main
+- at: 2026-12-30 05:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691230-053639-land-deploy-dispatch-carries-d,
+    branch dispatch/25691230-053639-land-deploy-dispatch-carries-d'
 claim:
   since: 2026-12-30 05:35
-  session: 25691230-053639-land-deploy-dispatch-carries-d
 review_kind: verify
 requests:
 - id: deploy-ada-voice-land-zombie-session-reaper-deploy
