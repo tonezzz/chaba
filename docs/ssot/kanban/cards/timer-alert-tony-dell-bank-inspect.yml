@@ -1,6 +1,6 @@
 id: timer-alert-tony-dell-bank-inspect
 title: Timer bank-inspect on tony-dell failing
-column: doing
+column: review
 updated: 2026-12-29 18:09
 priority: high
 auto_done_when:
@@ -127,6 +127,31 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691229-180143-investigate-why-the-user-level no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-29 18:09
+  from: tony-dell
+  text: 'finished (ok): exit=0 6b2611252cd1, org.opencontainers.image.title=github-mcp-server) | devin-task-25691229-180143-investigate-why-the-'
+- at: 2026-12-29 18:09
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 18:09
+  from: chaba
+  text: pushed dispatch/25691229-180143-investigate-why-the-user-level to origin
+- at: 2026-12-29 18:09
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 18:09
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 100.9s)
+- at: 2026-12-29 18:09
+  from: chaba
+  text: auto-merged f36f1bc5 (dispatch/25691229-180143-investigate-why-the-user-level) → origin/master
+- at: 2026-12-29 18:09
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-180143-investigate-why-the-user-level,
+    branch dispatch/25691229-180143-investigate-why-the-user-level'
 spec: 'Investigate why the user-level systemd timer/service `bank-inspect.service` on host `tony-dell` timed out
   during its run on 12-27 at 05:57 by querying the host journal via `journalctl --user -u bank-inspect.service`,
   and cross-reference the CMS `timer-timeline-tony-dell`. Target repo: chaba (fleet ops covering host services,
@@ -137,7 +162,7 @@ spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible/systemd as needed'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798538264
   lane: free_lane
   lane_source: timer-alert
@@ -148,6 +173,9 @@ action:
   task_id: 25691229-180143-investigate-why-the-user-level
   sweep:
     stale_running: 2026-12-29 18:09
+  result: 'exit=0 6b2611252cd1, org.opencontainers.image.title=github-mcp-server) | devin-task-25691229-180143-investigate-why-the-user-level.service:
+    Consumed 1min 1.242s CPU time over 4min 39.964s wall clock time, 1.3G memory peak, 434.8M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-29 18:00
-  session: 25691229-180143-investigate-why-the-user-level
+review_kind: verify
