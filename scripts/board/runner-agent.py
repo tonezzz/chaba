@@ -4697,11 +4697,13 @@ def launch_profile_dispatch(card, env, taskdir, worktree, tid):
     meta.update(executor="opencode:profile-run", lane_envelope=env, opencode_binary=oc_bin,
                 verifier_sha256=hashlib.sha256(verifier.read_bytes()).hexdigest())
     meta_path.write_text(json.dumps(meta, indent=1))
-    alias = str((_act(card)).get("llm_key_alias") or "ada").strip().upper()
+    raw_alias = str((_act(card)).get("llm_key_alias") or "").strip()
+    alias = (raw_alias or "devnest").upper()
     if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE",
                      "DEVNEST", "OCB"):
         return "", "", "unknown profile credential alias"
-    key_expr = "${LITELLM_KEY_" + alias + ":-}"
+    key_expr = ("${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-}}"
+                if not raw_alias else "${LITELLM_KEY_" + alias + ":-}")
     shell = (
         "set -a; if [ -f $$HOME/.config/secrets/litellm-keys.env ]; then "
         f". $$HOME/.config/secrets/litellm-keys.env; export LITELLM_KEY={key_expr}; "

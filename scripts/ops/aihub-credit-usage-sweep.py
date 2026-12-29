@@ -53,6 +53,10 @@ SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
 # job-health-sweep.py.
 BOARD_API = os.environ.get(
     "BOARD_API", "https://idc03.taila0626a.ts.net:10000").rstrip("/")
+DEVIN_PACE_DAILY_CAP_PCT = int(os.environ.get(
+    "DEVIN_PACE_DAILY_CAP_PCT", "25"))
+DEVIN_PACE_WEEKLY_RESERVE_PCT = int(os.environ.get(
+    "DEVIN_PACE_WEEKLY_RESERVE_PCT", "80"))
 ALERT_REPEAT_S = 12 * 3600
 ALERT_LABEL = "aihub-credit-usage-sweep"
 # Graphical-session env keys borrowed for a chrome relaunch (the sweep
@@ -611,8 +615,10 @@ SEVERITY = {"ok": 0, "warn": 1, "crit": 2, "error": 3}
 
 def _sync_devin_brake(tgt: Target, report: Dict[str, Any]) -> None:
     """Arm a quota-scoped fleet brake via board-api /brake when Devin's
-    included weekly or daily quota is 100% used and no on-demand balance
-    remains. Fail-open: errors log to stderr and never alter sweep exit."""
+    included weekly or daily quota hits hard exhaustion (100%) or soft
+    pacing thresholds (DEVIN_PACE_WEEKLY_RESERVE_PCT /
+    DEVIN_PACE_DAILY_CAP_PCT) with no on-demand balance remaining.
+    Fail-open: errors log to stderr and never alter sweep exit."""
     check = next((c for c in report.get("checks", [])
                   if c.get("slug") == "devin_usage"), None)
     if not check:
@@ -628,10 +634,22 @@ def _sync_devin_brake(tgt: Target, report: Dict[str, Any]) -> None:
         reason = "weekly_quota_100"
         ttl_s = max(1800, int(findings.get("weekly_reset_s") or 86400))
         sig = f"weekly quota {wq}% (bal {bal}, ttl {ttl_s}s)"
+    elif (DEVIN_PACE_WEEKLY_RESERVE_PCT > 0 and wq is not None
+          and wq >= DEVIN_PACE_WEEKLY_RESERVE_PCT and no_bal):
+        reason = "weekly_reserve_pace"
+        ttl_s = max(1800, int(findings.get("weekly_reset_s") or 86400))
+        sig = (f"weekly quota {wq}% >= reserve "
+               f"{DEVIN_PACE_WEEKLY_RESERVE_PCT}% (bal {bal}, ttl {ttl_s}s)")
     elif dq is not None and dq >= 100 and no_bal:
         reason = "daily_quota_100"
         ttl_s = max(1800, int(findings.get("daily_reset_s") or 3600))
         sig = f"daily quota {dq}% (bal {bal}, ttl {ttl_s}s)"
+    elif (DEVIN_PACE_DAILY_CAP_PCT > 0 and dq is not None
+          and dq >= DEVIN_PACE_DAILY_CAP_PCT and no_bal):
+        reason = "daily_pace"
+        ttl_s = max(1800, int(findings.get("daily_reset_s") or 3600))
+        sig = (f"daily quota {dq}% >= pace "
+               f"{DEVIN_PACE_DAILY_CAP_PCT}% (bal {bal}, ttl {ttl_s}s)")
     if not reason:
         return
     body = {

@@ -53,6 +53,7 @@ class BoardApiDevinLaneTest(unittest.TestCase):
         self._saved = {k: getattr(self.api, k) for k in (
             "DEVIN_LANE_FILE", "BRAKE_FILE", "READY_STATE_DIR",
             "DEVIN_LANE_GATE", "DEVIN_LANE_CAP",
+            "DEVIN_LANE_DAILY_COMPLETED_CAP",
             "DEVIN_LANE_STAGGER_MIN_S", "DEVIN_LANE_STAGGER_MAX_S",
             "DEVIN_LANE_LEASE_TTL_S", "DEVIN_LANE_LEASE_TTL_MAX_S",
             "DEVIN_LANE_STATS_DAYS", "FLEET_BRAKE_DEFAULT_TTL_S",
@@ -63,6 +64,7 @@ class BoardApiDevinLaneTest(unittest.TestCase):
         self.api.BRAKE_FILE = self.api.READY_STATE_DIR / "fleet-brake.json"
         self.api.DEVIN_LANE_GATE = True
         self.api.DEVIN_LANE_CAP = 1
+        self.api.DEVIN_LANE_DAILY_COMPLETED_CAP = 0
         self.api.DEVIN_LANE_STAGGER_MIN_S = 60
         self.api.DEVIN_LANE_STAGGER_MAX_S = 300
         self.api.DEVIN_LANE_LEASE_TTL_S = 900
@@ -397,6 +399,38 @@ class BoardApiDevinLaneTest(unittest.TestCase):
         self._write_state(st)
         res = self.api.do_devin_lane({"op": "status", "host": "idc02"})
         self.assertEqual(res["effective_cap"], 3)
+
+    def test_daily_completed_cap_blocks_and_reports_status(self):
+        self.api.DEVIN_LANE_CAP = 5
+        self.api.DEVIN_LANE_DAILY_COMPLETED_CAP = 2
+        for key in ("card-1", "card-2"):
+            r = self._acquire(host="idc02", key=key)
+            self.assertTrue(r["granted"], r)
+            rel = self.api.do_devin_lane(
+                {"op": "release", "host": "idc02", "owner": "runner-agent",
+                 "key": key, "ok": True})
+            self.assertTrue(rel["released"])
+        r3 = self._acquire(host="idc03", key="card-3")
+        self.assertFalse(r3["granted"])
+        self.assertEqual(r3["reason"], "daily_cap")
+        self.assertGreater(r3["retry_after_s"], 0)
+        day = self._state()["stats"][self.api._ict_day()]
+        self.assertEqual(day["denied_daily_cap"], 1)
+        st = self.api.do_devin_lane({"op": "status", "host": "idc03"})
+        self.assertEqual(st["daily_completed_cap"], 2)
+        self.assertEqual(st["today_completed"], 2)
+        self.assertEqual(st["would_deny"], "daily_cap")
+        chk = self.api.do_devin_lane(
+            {"op": "check", "host": "idc03", "owner": "runner-agent",
+             "key": "card-3"})
+        self.assertFalse(chk["granted"])
+        self.assertEqual(chk["reason"], "daily_cap")
+        self.assertEqual(chk["daily_completed_cap"], 2)
+        self.assertEqual(chk["today_completed"], 2)
+        # 0 disables daily cap
+        self.api.DEVIN_LANE_DAILY_COMPLETED_CAP = 0
+        r3_ok = self._acquire(host="idc03", key="card-3")
+        self.assertTrue(r3_ok["granted"], r3_ok)
 
     def test_unknown_op_and_bad_host_rejected(self):
         with self.assertRaises(ValueError):

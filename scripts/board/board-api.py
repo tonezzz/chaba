@@ -9212,6 +9212,8 @@ def do_brake(body: dict) -> dict:
 DEVIN_LANE_FILE = READY_STATE_DIR / "devin-lane.json"
 DEVIN_LANE_GATE = os.environ.get("BOARD_API_DEVIN_GATE", "1") != "0"
 DEVIN_LANE_CAP = int(os.environ.get("BOARD_API_DEVIN_CAP", "1"))
+DEVIN_LANE_DAILY_COMPLETED_CAP = int(os.environ.get(
+    "BOARD_API_DEVIN_DAILY_COMPLETED_CAP", "0"))
 DEVIN_LANE_STAGGER_MIN_S = int(os.environ.get(
     "BOARD_API_DEVIN_STAGGER_MIN_S", "60"))
 DEVIN_LANE_STAGGER_MAX_S = int(os.environ.get(
@@ -9257,6 +9259,14 @@ def _ict_day(ts: float | None = None) -> str:
         timezone(timedelta(hours=7))).strftime("%Y-%m-%d")
 
 
+def _seconds_until_ict_midnight(now_ts: float) -> int:
+    """Seconds until the next 00:00 ICT (+07), at least 1."""
+    tz = timezone(timedelta(hours=7))
+    dt = datetime.fromtimestamp(now_ts, tz)
+    nxt = datetime(dt.year, dt.month, dt.day, tzinfo=tz) + timedelta(days=1)
+    return max(1, int((nxt - dt).total_seconds()))
+
+
 def _devin_lane_day(state: dict, day: str | None = None) -> dict:
     stats = state.setdefault("stats", {})
     if not isinstance(stats, dict):
@@ -9266,8 +9276,8 @@ def _devin_lane_day(state: dict, day: str | None = None) -> dict:
     if not isinstance(d, dict):
         d = stats[day] = {}
     for k in ("claims", "adopted", "denied_hold", "denied_stagger",
-              "denied_cap", "completed", "failed", "ended",
-              "rate_limits"):
+              "denied_cap", "denied_daily_cap", "completed", "failed",
+              "ended", "rate_limits"):
         d.setdefault(k, 0)
     d.setdefault("hold_s", 0)
     return d
@@ -9409,7 +9419,7 @@ def _devin_lane_gate(state: dict, host: str, now_ts: float,
                      live: int) -> tuple:
     """('', retry_after) when a NEW devin claim may be issued on `host`,
     else (reason, retry_after_s). Mirrors the acquire order: brake hold
-    -> staggered release -> global cap."""
+    -> staggered release -> daily completed cap -> global cap."""
     brake = state.get("brake") if isinstance(state.get("brake"), dict) \
         else {}
     try:
@@ -9422,6 +9432,10 @@ def _devin_lane_gate(state: dict, host: str, now_ts: float,
         eligible = until + _devin_lane_stagger_offset(host)
         if now_ts < eligible:
             return ("stagger", max(1, int(eligible - now_ts)))
+    if DEVIN_LANE_DAILY_COMPLETED_CAP > 0:
+        day = _devin_lane_day(state, _ict_day(now_ts))
+        if int(day.get("completed") or 0) >= DEVIN_LANE_DAILY_COMPLETED_CAP:
+            return ("daily_cap", _seconds_until_ict_midnight(now_ts))
     cap = _devin_lane_cap(state)
     if cap > 0 and live >= cap:
         return ("cap", 0)
@@ -9557,6 +9571,8 @@ def do_devin_lane(body: dict) -> dict:
         return {"op": "status", "gate": DEVIN_LANE_GATE,
                 "cap": DEVIN_LANE_CAP,
                 "effective_cap": _devin_lane_cap(state),
+                "daily_completed_cap": DEVIN_LANE_DAILY_COMPLETED_CAP,
+                "today_completed": int(day.get("completed") or 0),
                 "cap_decay_until": state.get("cap_decay_until") or 0,
                 "inflight": live,
                 "would_deny": reason, "retry_after_s": retry,
@@ -9576,7 +9592,9 @@ def do_devin_lane(body: dict) -> dict:
         return {"op": "check", "granted": not reason,
                 "reason": reason, "retry_after_s": retry,
                 "inflight": live, "cap": DEVIN_LANE_CAP,
-                "effective_cap": _devin_lane_cap(state)}
+                "effective_cap": _devin_lane_cap(state),
+                "daily_completed_cap": DEVIN_LANE_DAILY_COMPLETED_CAP,
+                "today_completed": int(day.get("completed") or 0)}
 
     if op == "acquire":
         key = str(body.get("key") or "").strip()[:160]
@@ -9606,6 +9624,7 @@ def do_devin_lane(body: dict) -> dict:
         if reason:
             stat = {"rate_limit_hold": "denied_hold",
                     "stagger": "denied_stagger",
+                    "daily_cap": "denied_daily_cap",
                     "cap": "denied_cap"}.get(reason, "denied_cap")
             day[stat] = int(day.get(stat) or 0) + 1
             _devin_lane_save(state)

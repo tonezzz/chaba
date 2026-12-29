@@ -86,6 +86,78 @@ class DevinUsageBrakeTest(unittest.TestCase):
         }]})
         self.assertEqual(tgt.posts, [])
 
+    def test_sync_devin_brake_daily_pace_and_weekly_reserve(self):
+        orig_d = mod.DEVIN_PACE_DAILY_CAP_PCT
+        orig_w = mod.DEVIN_PACE_WEEKLY_RESERVE_PCT
+        try:
+            mod.DEVIN_PACE_DAILY_CAP_PCT = 25
+            mod.DEVIN_PACE_WEEKLY_RESERVE_PCT = 80
+            # daily pace fires when dq >= 25 and wq < 80, no balance
+            tgt = _FakeTarget()
+            report = {"checks": [{
+                "slug": "devin_usage",
+                "findings": {
+                    "daily_quota_pct": 25,
+                    "daily_reset_s": 7200,
+                    "weekly_quota_pct": 40,
+                    "weekly_reset_s": 3 * 86400,
+                    "remaining_balance_usd": -0.28,
+                },
+            }]}
+            mod._sync_devin_brake(tgt, report)
+            self.assertEqual(len(tgt.posts), 1)
+            self.assertEqual(tgt.posts[0][1]["source"], "quota")
+            self.assertEqual(tgt.posts[0][1]["ttl_s"], 7200)
+            self.assertEqual(report["devin_brake"]["reason"], "daily_pace")
+
+            # weekly reserve takes priority over daily_quota_100 and daily_pace
+            tgt = _FakeTarget()
+            report = {"checks": [{
+                "slug": "devin_usage",
+                "findings": {
+                    "daily_quota_pct": 100,
+                    "daily_reset_s": 3600,
+                    "weekly_quota_pct": 82,
+                    "weekly_reset_s": 4 * 86400,
+                    "remaining_balance_usd": 0.0,
+                },
+            }]}
+            mod._sync_devin_brake(tgt, report)
+            self.assertEqual(len(tgt.posts), 1)
+            self.assertEqual(tgt.posts[0][1]["source"], "quota")
+            self.assertEqual(tgt.posts[0][1]["ttl_s"], 4 * 86400)
+            self.assertEqual(report["devin_brake"]["reason"],
+                             "weekly_reserve_pace")
+
+            # positive balance skips soft pacing
+            tgt = _FakeTarget()
+            mod._sync_devin_brake(tgt, {"checks": [{
+                "slug": "devin_usage",
+                "findings": {
+                    "daily_quota_pct": 50,
+                    "weekly_quota_pct": 90,
+                    "remaining_balance_usd": 2.5,
+                },
+            }]})
+            self.assertEqual(tgt.posts, [])
+
+            # threshold=0 disables soft pacing
+            mod.DEVIN_PACE_DAILY_CAP_PCT = 0
+            mod.DEVIN_PACE_WEEKLY_RESERVE_PCT = 0
+            tgt = _FakeTarget()
+            mod._sync_devin_brake(tgt, {"checks": [{
+                "slug": "devin_usage",
+                "findings": {
+                    "daily_quota_pct": 80,
+                    "weekly_quota_pct": 90,
+                    "remaining_balance_usd": -0.28,
+                },
+            }]})
+            self.assertEqual(tgt.posts, [])
+        finally:
+            mod.DEVIN_PACE_DAILY_CAP_PCT = orig_d
+            mod.DEVIN_PACE_WEEKLY_RESERVE_PCT = orig_w
+
 
 if __name__ == "__main__":
     unittest.main()

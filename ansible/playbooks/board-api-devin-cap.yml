@@ -68,13 +68,18 @@
 
     - name: Reload user systemd when the drop-in changed
       ansible.builtin.command: systemctl --user daemon-reload
+      environment:
+        XDG_RUNTIME_DIR: /run/user/1000
       changed_when: devin_cap_copy is changed
       tags: [dropin]
 
     - name: Report effective devin cap (read-only)
       ansible.builtin.shell: |
         systemctl --user show {{ board_api_unit }} -p Environment --value 2>/dev/null \
-          | tr ' ' '\n' | grep '^BOARD_API_DEVIN_CAP=' || echo 'BOARD_API_DEVIN_CAP not set'
+          | tr ' ' '\n' | grep -E '^BOARD_API_DEVIN_(CAP|DAILY_COMPLETED_CAP)=' \
+          || echo 'BOARD_API_DEVIN_CAP not set'
+      environment:
+        XDG_RUNTIME_DIR: /run/user/1000
       register: devin_cap_state
       changed_when: false
       failed_when: false
@@ -83,5 +88,5 @@
 
     - name: Show effective devin cap
       ansible.builtin.debug:
-        msg: "{{ devin_cap_state.stdout_lines | default([]) | join('') }}"
+        msg: "{{ devin_cap_state.stdout_lines | default([]) | join(' ') }}"
       tags: [report]
