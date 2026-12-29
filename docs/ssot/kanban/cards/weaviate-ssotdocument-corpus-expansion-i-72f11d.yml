@@ -1,7 +1,7 @@
 id: weaviate-ssotdocument-corpus-expansion-i-72f11d
 title: weaviate SSOTDocument corpus expansion + incremental indexer (kanban/jobs/focus-inbox/dispatch-outcomes/reports)
 column: doing
-updated: 2026-12-29 21:22
+updated: 2026-12-29 21:38
 brief: Expand Weaviate SSOTDocument coverage to kanban cards, focus-inbox, job defs, dispatch outcomes and reports
   — and make the indexer incremental (deterministic UUIDs + state file) because the delete-all rebuild cannot absorb
   ~18k docs inside the 3h timer cap.
@@ -92,6 +92,13 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: node script change in chaba repo (scripts/weaviate/index-ssot.mjs),
     verified by devin: schema stamps'
+- at: 2026-12-29 21:38
+  from: devin
+  text: 'SHIPPED + RUNNING. PR #508 (incremental indexer + corpus expansion) and #511 (POST+PATCH upsert fix — Weaviate
+    1.40 PUT rejects id-immutable; also re-rendered drifted llm-usage-digest.service that was failing master tooling-contracts)
+    merged. On tony-omen: legacy snapshot saved (15,320 UUIDs -> /tmp/ssotdoc-legacy-uuids.json), weaviate-index.timer
+    STOPPED for the first run, incremental indexer launched pid 785682 — 14,362 docs, ETA hours (embeds ~100k+ chunks).
+    REMAINING: (1) when run finishes -'
 spec_verified: '2026-12-29'
 ansible: 'na: node script change in chaba repo (scripts/weaviate/index-ssot.mjs), verified by dry-run + live index
   run on tony-omen — no ansible surface'
