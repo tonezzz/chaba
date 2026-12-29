@@ -1,0 +1,92 @@
+id: nestcode-eval-litellm-backend
+title: 'run_eval: LiteLLM backend option for saturated ollama queues'
+column: backlog
+updated: 2026-12-29 08:41
+brief: Add a --backend litellm mode to evals/nestcode/run_eval.py so evals ride the fleet's LiteLLM proxy (free_lane/opencode
+  models) instead of raw ollama — all fleet ollama endpoints saturated 2026-12-29.
+priority: medium
+tags:
+- nestcode
+- eval
+spec: 'Problem: every ollama endpoint saturated (omen queue full, idc03 load~20, dell embed-lane busy) — BEN-3570
+  sweeps can''t get inference slots. The fleet already has a sanctioned cheap-model path: LiteLLM proxy powering
+  free_lane/opencode lanes.
+
+
+  Work:
+
+  1. Find the LiteLLM endpoint + auth convention (ssot.devnest-lanes.yml / litellm config / existing callers — check
+  scripts/devnest/ or ada-voice for /v1/chat/completions usage).
+
+  2. run_eval.py: --backend {ollama,litellm} (default ollama). litellm mode posts OpenAI-style chat completions;
+  map stage prompts to messages; parse response identically. Model names become LiteLLM aliases (e.g. free_lane
+  models from ssot.devnest-lanes.yml).
+
+  3. Keep-alive/warmup/retry logic stays ollama-only; litellm gets its own timeout/retry.
+
+  4. Smoke: 2 records end-to-end on a free_lane model, record results.
+
+
+  Done when: litellm backend verified on >=2 records, results JSONL written, BEN-3570 sweep can run against it.
+
+
+  Executor fit: devin lane.'
+ref: OPS-3605
+comms:
+- at: 2026-12-29 08:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-guest-lane-phone-reachability (host:idc03); ada-voice-land-memory-search-single-embed
+    (host:idc03); ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap (host:idc03); conformance-sweep-20261228
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-host-cpu-saturation-wedge-residual'' (backlog/idle shares
+    load, ollama, slot, timeout)'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares cheap,
+    instead, mode)'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares instead,
+    post, warmup)'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares jsonl, post, record)'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares ben, name)'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (review/idle
+    shares convention, devnest)'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-adb-ansible-connection-plugin'' (backlog/idle shares against,
+    raw)'
+- at: 2026-12-29 08:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-fleet-python-tooling-standard'' (backlog/idle shares become,
+    usage)'
+awaiting_action: true

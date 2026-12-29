@@ -1,7 +1,7 @@
 id: nestcode-coding-subset-bench
 title: 'NestCode: coding-shaped corpus subset + first bench sweep'
 column: backlog
-updated: 2026-12-29 08:02
+updated: 2026-12-29 08:41
 brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
 priority: medium
 tags:
@@ -97,6 +97,13 @@ comms:
     backoff). FIRST SWEEP BLOCKED ON INFERENCE CAPACITY, not code: tony-omen ollama queue saturated by production
     lanes (''server busy, max pending''), idc03 llama3.2:3b host at load ~20 (13/13 records timed out at 600s —
     killed); tony-dell CPU-only too slow for 3b cold loads.'
+- at: 2026-12-29 08:41
+  from: devin
+  text: 'Sweep attempt 2 FAILED on capacity, sweep killed + error rows cleaned. Evidence: tony-omen ollama queue
+    saturated continuously (''server busy, maximum pending requests exceeded'' on EVERY call incl. warmup — production
+    lanes never yield a slot); idc03 llama3.2:3b host load ~20 (13/13 timeouts, killed); tony-dell localhost ollama
+    ALSO returns ''server busy'' (bge-m3 embed lane saturated — pulled qwen3:0.6b but can''t get a generate slot).
+    Every ollama endpoint on the fleet is at capacity — this is a f'
 spec_verified: '2026-12-28'
 ansible: 'na: eval reads corpus + calls existing ollama endpoints; qwen3-coder pull is optional follow-up with disk
   check'
