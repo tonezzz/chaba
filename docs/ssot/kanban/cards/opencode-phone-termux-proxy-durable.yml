@@ -1,7 +1,7 @@
 id: opencode-phone-termux-proxy-durable
 title: Make OpenCode phone proxy durable on chaba-phone
 column: doing
-updated: 2026-12-30 03:31
+updated: 2026-12-30 03:46
 brief: 'OpenCode Android pairing proof 2026-12-21: Termux socat listens on 127.0.0.1:4096 and proxies through ssh
   con01 -> ssh idc02 -> nc 100.123.163.11 4096; /global/health returned 200. Helper $HOME/opencode-proxy.sh exists
   but must currently be rerun after Termux/reboot/process loss. No phone key remains authorized on idc02. Password
@@ -228,6 +228,13 @@ comms:
     split: the APP heartbeat (tailnet→idc03) can be fresh ; "chaba-phone remote-UI recipe that works while Termux
     sshd is up: ssh idc03 → ss; "mn01 has no github auth for private tonezzz/chaba-phone and no Android toolchai;
     [opencode-lane-promote-con01-lane-stage-s-f4f0d3] primer inje'
+- at: 2026-12-30 03:46
+  from: devin
+  text: 'attempt-2 progress: prior fail was infra (5s exit), not work. Recon done: phone rebooted ~20:10, Termux
+    now CachedFreezer-frozen ~6h (sshd:8022 accepts TCP but banner stalls; adb ep=none; app heartbeat fresh but
+    takeover-gated so phone-cmd revive unanswered). Found tailnet ACL carve-out: ONLY idc02 (100.123.163.11) may
+    originate tcp/4096 — that is WHY the proxy chains ssh con01->idc02->nc (final hop originates on idc02). Building
+    repo-side integration now (nest-agent proxy watch + start-all stan'
 ansible: 'na: Termux/phone bootstrap/watchdog config; no fleet ansible host provisioning'
 spec_verified: '2026-12-29'
 action:
