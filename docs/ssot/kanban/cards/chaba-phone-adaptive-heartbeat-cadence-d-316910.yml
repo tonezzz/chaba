@@ -1,7 +1,7 @@
 id: chaba-phone-adaptive-heartbeat-cadence-d-316910
 title: 'chaba-phone: adaptive heartbeat cadence — drop to 15min when ws-control is healthy'
-column: doing
-updated: 2026-12-29 16:26
+column: review
+updated: 2026-12-29 16:32
 priority: medium
 tags:
 - chaba-phone
@@ -35,7 +35,7 @@ spec: 'Repo: chaba-phone. HeartbeatAgent currently beats every 5min regardless. 
   tests.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798535197
   touched_paths:
   - host:idc03
@@ -44,8 +44,9 @@ action:
   executor: devin
   repo: chaba
   attempts: 1
-  result: 'exit=0 d) and lessons. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-120941-repo-chaba-phone-heartbeatagen/transcript.json
-    | devin-task-20261229-120941-repo-chaba-phone-heartbeatagen.service: Consumed 1min 37.232s CPU time.'
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261229-161647-repo-chaba-phone-heartbeatagen/transcript.json
+    | devin-task-20261229-161647-repo-chaba-phone-heartbeatagen.service: Consumed 7min 4.409s CPU time, 340.3M memory
+    peak, 0B memory swap peak.'
   sweep:
     stale_running: 2026-12-29 10:07
     close_held: 2026-12-29 10:22
@@ -53,6 +54,7 @@ action:
     apply_hold: 2026-12-29 15:53
   runner: idc02
   task_id: 20261229-161647-repo-chaba-phone-heartbeatagen
+  verified: true
 comms:
 - at: 2026-12-29 09:37
   from: chaba
@@ -416,12 +418,34 @@ comms:
   from: devin
   text: 'raised request everything-is-staged-verified-the-only-r-4996c4: Everything is staged+verified; the ONLY
     remaining step is a fast-forward update of chaba-phone origin/main (8d22bc6 -> 3'
+- at: 2026-12-29 16:32
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261229-161647-repo-chaba-phone-heartbeatagen/transcript.json
+    | devin-task-'
+- at: 2026-12-29 16:32
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 16:32
+  from: chaba
+  text: pushed dispatch/20261229-161647-repo-chaba-phone-heartbeatagen to origin
+- at: 2026-12-29 16:32
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 135.4s)
+- at: 2026-12-29 16:32
+  from: chaba
+  text: auto-merged f3bc5426 (dispatch/20261229-161647-repo-chaba-phone-heartbeatagen) → origin/master
+- at: 2026-12-29 16:32
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-161647-repo-chaba-phone-heartbeatagen,
+    branch dispatch/20261229-161647-repo-chaba-phone-heartbeatagen'
 ref: OPS-3612
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
 claim:
   since: 2026-12-29 16:16
-  session: 20261229-161647-repo-chaba-phone-heartbeatagen
 requests:
 - id: adaptive-heartbeat-cadence-already-lande-ebf5a9
   ask: 'Adaptive heartbeat cadence already landed on chaba-phone main (bc8a39c, 09:43 today — parallel dispatch).
