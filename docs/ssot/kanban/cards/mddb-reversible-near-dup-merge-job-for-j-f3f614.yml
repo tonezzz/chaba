@@ -1,7 +1,7 @@
 id: mddb-reversible-near-dup-merge-job-for-j-f3f614
 title: mddb reversible near-dup merge job for job/* banks — devin-handoff/devin-tony
-column: doing
-updated: 2026-12-29 20:38
+column: review
+updated: 2026-12-29 20:47
 priority: medium
 tags:
 - mddb
@@ -20,7 +20,7 @@ spec: 'Follow-up from mddb-data-consolidation-eval (MEM-3012, report docs/report
   batch through the recall eval golden set before/after.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798547922
   touched_paths:
   - docs/call
@@ -29,8 +29,8 @@ action:
   lane_source: fallback
   repo: chaba
   attempts: 2
-  result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
-    slot'
+  result: 'exit=0 0261229-202606-follow-up-from-mddb-data-conso/transcript.json | devin-task-20261229-202606-follow-up-from-mddb-data-conso.service:
+    Consumed 3min 33.221s CPU time over 19min 27.776s wall clock time, 3.3G memory peak, 151.5M memory swap peak.'
   last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
     the slot'
   runner: tony-omen
@@ -161,9 +161,23 @@ comms:
     REST works for devin-tony (similar@0.95 = 86k pairs/389 groups in 8s via gRPC :11024, 7s REST). status=superseded
     stamps DO drop docs from Ada recall (memory_ops post-filter + writable-bank filterMeta). Building scripts/mddb/dedup-merge.py
     next.'
+- at: 2026-12-29 20:47
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261229-202606-follow-up-from-mddb-data-conso/transcript.json | devin-task-20261229-202606-follow-up-from-mddb-da'
+- at: 2026-12-29 20:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 20:47
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-29 20:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-202606-follow-up-from-mddb-data-conso,
+    branch dispatch/20261229-202606-follow-up-from-mddb-data-conso'
 ref: MEM-3646
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval follow-up — job script + mddb meta writes, no host/service changes'
 claim:
   since: 2026-12-29 20:24
-  session: 20261229-202606-follow-up-from-mddb-data-conso
+review_kind: verify
