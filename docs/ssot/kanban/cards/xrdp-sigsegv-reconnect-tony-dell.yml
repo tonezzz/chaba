@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell
 title: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
-column: doing
-updated: 2026-12-29 17:57
+column: backlog
+updated: 2026-12-29 17:58
 priority: medium
 tags:
 - xrdp
@@ -157,19 +157,29 @@ comms:
     Post-hardening state update 2026-12-22 07:31; [phone-remote-access-tailscale-rdp] answered approve-tony-dell-xrdp-tailnet-appl;
     [timer-alert-tony-omen-chaba-pytest-suite] investigating: pulled journal on tony; "The update channel (idc03:8447/chaba-phone/version.json)
     is '
+- at: 2026-12-29 17:58
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 17:58
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-29 18:28'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798538328
+  status: queued
+  queued_at: 1798541929
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: tony-omen
   repo: chaba
   attempts: 1
-  task_id: 20261229-175653-intermittent-xrdp-0-10-1-4-1ub
+  result: 'exit=1  devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
+    | devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 3.948s CPU time over 5.554s wall
+    clock time, 254M memory peak.'
+  last_failure: 'exit=1  devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
+    | devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 3.948s CPU time over 5.554s wall
+    clock time, 254M memory peak.'
 claim:
   since: 2026-12-29 17:55
-  session: 20261229-175653-intermittent-xrdp-0-10-1-4-1ub
