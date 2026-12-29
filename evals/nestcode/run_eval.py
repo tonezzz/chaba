@@ -144,7 +144,8 @@ def litellm_generate(base: str, model: str, prompt: str,
             print(f"[litellm] {e.code} busy — retry in {wait}s",
                   file=sys.stderr)
             time.sleep(wait)
-        except (TimeoutError, urllib.error.URLError) as e:
+        except (TimeoutError, urllib.error.URLError,
+                ConnectionResetError) as e:
             last = e
             wait = 20 * (attempt + 1)
             print(f"[litellm] {type(e).__name__} — retry in {wait}s",
@@ -288,6 +289,10 @@ def main() -> None:
                          "(else they may return content=null)")
     ap.add_argument("--allow-weak-host", action="store_true",
                     help="override the weak-host model-size gate")
+    ap.add_argument("--stage1-tokens", type=int, default=1024)
+    ap.add_argument("--stage2-tokens", type=int, default=3072,
+                    help="raise for reasoning models — thinking tokens "
+                         "count against this budget")
     ap.add_argument("--max-files", type=int, default=15,
                     help="skip records touching more files (spec too broad)")
     ap.add_argument("--out", default=None)
@@ -389,7 +394,7 @@ def main() -> None:
             try:
                 s1 = gen(args.stage1_model,
                          STAGE1_TEMPLATE.format(prompt=ctx),
-                         num_predict=1024)
+                         num_predict=args.stage1_tokens)
                 row["stage1_latency_s"] = round(time.time() - t0, 1)
                 p1 = extract_json(s1)
                 row["stage1_parse_ok"] = p1 is not None
@@ -406,7 +411,7 @@ def main() -> None:
                             pseudocode=row["pseudocode"],
                             tests="\n".join(f"- {t}" for t in (p1.get("tests") or [])) or "(none)",
                             prompt=ctx),
-                        num_predict=3072)
+                        num_predict=args.stage2_tokens)
                     blocks = code_blocks(s2, "python" if args.lang == "python" else "rust")
                     row["stage2_parse_ok"] = bool(blocks)
                     if blocks:
