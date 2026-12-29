@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-spend-ledger
 title: Timer ada-spend-ledger on idc03 failing
-column: backlog
-updated: 2026-12-29 17:12
+column: doing
+updated: 2026-12-29 17:25
 priority: high
 auto_done_when:
 - job_green:ada-spend-ledger@idc03
@@ -82,6 +82,9 @@ comms:
 - at: 2026-12-29 17:12
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:25
+  from: idc02
+  text: claimed
 spec: Investigate the failure of `ada-spend-ledger.service` on host `idc03` which failed with exit-code on 12-27
   23:53. The target host is idc03 and the target repo is chaba. Inspect the systemd journal via `journalctl --user
   -u ada-spend-ledger.service` on idc03 and cross-reference CMS `timer-timeline-idc03`. The done-condition is a
@@ -90,9 +93,13 @@ spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible/systemd as needed'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798538258
   lane: free_lane
   lane_source: timer-alert
   executor: devin
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-29 17:25
