@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-29 08:02
+updated: 2026-12-29 08:04
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -516,6 +516,13 @@ comms:
     Gemini keys. Verified LITELLM_KEY /v1/models 200 + flash-lite-free 200 + direct Google 200. Repaired idc02 mddb-gemini.env
     to match live container (pool 01-06,09,10; 07/08 empty); gemini-keys.env now lane keys only. Tony: mint FREE_KEYS_07/_08
     in fresh AI Studio projects; I wire blocks after.'
+- at: 2026-12-29 08:04
+  from: devin
+  text: 'attempt 5 (idc02): merged stranded dispatch/20261229-031402 branch onto master 8ea8a6f — single merge commit
+    9fedd50; only conflict was runner-tooling.manifest.json pins (recomputed vs merged runner-agent.py+dispatch_repos.py).
+    Also fixed a stale master test: test_control_pane_projection asserted the card-cycle pane that 384d1db deliberately
+    removed Dec-23 — rewrote the two stale tests as removal guards + skipif for gitignored cards.json. Merge-gate
+    suite re-running; full pytest in background.'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
