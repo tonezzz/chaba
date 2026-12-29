@@ -1,7 +1,7 @@
 id: opencode-doc-draft-pool-proof-20261228
 title: 'doc-draft staged-lane proof: pool host table (OPS-3530)'
 column: backlog
-updated: 2026-12-29 23:50
+updated: 2026-12-30 02:50
 brief: Live proof that doc-draft admission + 4-host pool work end-to-end. Draft a short markdown note listing the
   opencode staged-lane pool hosts and their stage.
 priority: low
@@ -24,8 +24,8 @@ action:
   - idc02
   - con01
   - S3
-  status: failed
-  queued_at: 1798562786
+  status: queued
+  queued_at: 1798573827
   executor: opencode
   task_class: report
   lane_envelope:
@@ -59,26 +59,14 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 2
+  attempts: 1
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
   sweep:
     stale_running: 2026-12-28 16:13
     session_gone: 2026-12-28 16:13
   result: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
-  runner: con01
 ref: OPS-3540
 comms:
-- at: 2026-12-28 15:38
-  from: devin
-  text: proof card for OPS-3530 Phase 1+2 — first doc-draft staged dispatch
-- at: 2026-12-28 15:38
-  from: chaba
-  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
-    queue:false to file unarmed
-- at: 2026-12-28 15:38
-  from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-28 15:38
   from: chaba
   text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
@@ -775,7 +763,21 @@ comms:
 - at: 2026-12-29 23:50
   from: chaba
   text: 'con01 retry backoff: fail 2/3 — next claim not before 12-30 00:50'
+- at: 2026-12-30 02:50
+  from: chaba
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-30 02:50
+  from: tony-dell
+  text: claimed
+- at: 2026-12-30 02:50
+  from: tony-dell
+  text: 'finished (failed): start failed: staged profile admission contract: lane envelope differs from the declared
+    executor/card/host/model/class — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-30 02:50
+  from: chaba
+  text: 'tony-dell retry backoff: fail 2/3 — next claim not before 12-30 03:50'
 spec_verified: '2026-12-28'
 ansible: 'na: read-only opencode lane proof artifact under evals/opencode-lane/out/; no host configuration'
 claim:
-  since: 2026-12-29 23:50
+  since: 2026-12-30 02:50
