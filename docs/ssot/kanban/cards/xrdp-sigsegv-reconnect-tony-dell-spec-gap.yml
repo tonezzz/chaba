@@ -1,0 +1,119 @@
+id: xrdp-sigsegv-reconnect-tony-dell-spec-gap
+title: 'xrdp-sigsegv-reconnect-tony-dell: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-29 19:09
+brief: 'Auto-carded by merge-sweep: dispatch 20261229-184734-intermittent-xrdp-0-10-1-4-1ub covered only part of
+  xrdp-sigsegv-reconnect-tony-dell''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of xrdp-sigsegv-reconnect-tony-dell — spec_coverage gap declared by dispatch 20261229-184734-intermittent-xrdp-0-10-1-4-1ub
+  (outcome doc dispatch-outcome-20261229-184734-intermittent-xrdp-0-10-1-4-1ub.md).
+
+  Parent card: docs/ssot/kanban/cards/xrdp-sigsegv-reconnect-tony-dell.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=xrdp-sigsegv-reconnect-tony-dell sig=8c510b9ce74c1f41 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (1) have Tony retry RDP from phone
+
+  - (2) if reproducible, restart xrdp+xrdp-sesman in approved window
+
+
+  --- parent spec (context) ---
+
+  Intermittent xrdp 0.10.1-4.1ubuntu0.1 child SIGSEGV on RDP reconnect to existing session :10 (user tony, client
+  100.92.65.6 chaba-phone aFreeRDP). Signature: `dynamic_monitor_open_response: error` + `xrdp_channel_process failed`
+  then `Child <pid> terminated unexpectedly with signal SIGSEGV` in journal -u xrdp.service; identical ERROR lines
+  also precede SUCCESSFUL reconnects (17:37, 17:53 on 2026-12-21), so it is a flaky DRDYNVC/dynamic-monitor race,
+  not deterministic. Occurrences: 2026-12-21 17:34 (apport /var/crash/_usr_sbin_xrdp.0.crash) and 2026-12-22 07:08.
+  Predates OPS-2947 UFW hardening (21:43) — firewall exonerated. Session :10 desktop itself is healthy (Xorg/lxqt/chansrv
+  up 17h+). Work: (1) have Tony retry RDP from phone; (2) if reproducible, restart xrdp+xrdp-sesman in an approved
+  window (note: sesman restart orphans the :10 X session processes — verify reconnectwm.sh path still works after);
+  (3) if persistent, evaluate xrdp upgrade past 0.10.1 or disable egfx/gfx channel in client config as workaround.
+  Evidence: dispatch-outcome-20261222-071612-run-on-tony-dell-read-only-dia.md'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/xrdp-sigsegv-reconnect-tony-dell.yml
+  - host:tony-dell
+  - host:tony-dell-read-only-dia
+  status: queued
+  queued_at: 1798546178
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-29 19:09
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-29 19:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265 (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
+    (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2266 (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-sigsegv-reconnect-tony-dell'' (review/done shares child, intermittent,
+    reconnect, sigsegv, xrdp)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares channel, config, evaluate,
+    hardening)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    already, reconnect, successful)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''disk-orphan-data-audit-20261222'' (backlog/idle shares 20261222,
+    orphan)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, gen)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-golden-miss-watch'' (backlog/idle shares persistent, signature)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares hardening, healthy, restart, retry, still)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, signal, them)'
+- at: 2026-12-29 19:09
+  from: chaba
+  text: auto-carded from xrdp-sigsegv-reconnect-tony-dell's spec_coverage gap — dispatch 20261229-184734-intermittent-xrdp-0-10-1-4-1ub
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261229-184734-intermittent-xrdp-0-10-1-4-1ub.md)
+    carry the context
+- at: 2026-12-29 19:09
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.12 > 0.7)'
+ref: OPS-3640
+awaiting_action: true
