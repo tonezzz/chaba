@@ -2,7 +2,7 @@ id: fleet-status-data-quality
 title: 'Fleet status data quality: mcp-health stale checks + Postgres false-FAIL + backup freshness + idc01 inventory
   drift'
 column: doing
-updated: 2026-12-30 00:18
+updated: 2026-12-30 00:28
 brief: '2026-12-18 assessment findings: get_health_status served checks stamped 2026-11-15 as current; Postgres
   check FAILs while chaba-postgres-16 container is healthy (config drift after podman move); chaba-backup failed
   02:14 and surfaced ~6h later; idc01 retired in SSOT but still counted unreachable in audits.'
@@ -176,6 +176,13 @@ comms:
     honors disabled in quick_health/batch_check. Postgres health entry repointed container->systemd chaba-postgres.service@idc03
     in both health ymls. fleet-status.py gained a backups section (board-api /backup-heartbeat via backup-freshness-watch
     evaluator + chaba-backup state on omen). Worki'
+- at: 2026-12-30 00:28
+  from: devin
+  text: 'DONE — all four fixes landed on dispatch branch (commits 488c19be7c4 + ff1dd7b223f, worktree only, not
+    pushed). D: mcp-health stored rows >24h now report unknown/stale in get_health_status/analyze_dependencies/get_troubleshooting_info;
+    check_health stamps last_checked; disabled honored everywhere. E: postgres health repointed to systemd chaba-postgres.service@idc03
+    — verified active/running live. F: fleet-status digest has a backups section (board-api heartbeat via shared
+    backup-freshness-watch '
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
