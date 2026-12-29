@@ -1,7 +1,7 @@
 id: nestcode-coding-subset-bench
 title: 'NestCode: coding-shaped corpus subset + first bench sweep'
 column: backlog
-updated: 2026-12-29 19:12
+updated: 2026-12-29 20:54
 brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
 priority: medium
 tags:
@@ -129,6 +129,13 @@ comms:
     pytest are weakly correlated — self-graded tests flatter whichever model writes looser tests. diff_f1 distribution:
     top 0.52, bottom 0.12; ref token counts vary 500-8000 (reference diffs include whole-file context). Next levers
     for score: fix-iters already landed upstream (compile-fix l'
+- at: 2026-12-29 20:54
+  from: devin
+  text: 'fix-iters quantified (flash-lite-free -> flash-lite, pct arm, n=25, --store-raw): first_pass pytest 16/25
+    (64%) -> final 24/25 (96%) after compile-fix loop; 12 fix iterations rescued 8/9 first-pass failures (1 unrecoverable).
+    mean diff_f1 0.302 -> 0.322 (marginal — fix loop targets pytest-pass, not reference similarity). Cost: ~152k
+    tokens, ~22s/rec avg (558s total). Results: results-python-litellm-gemini-fix3{,-scored}.jsonl. Note upstream
+    refactor changed default arms to direct,pct — pct = the'
 spec_verified: '2026-12-28'
 ansible: 'na: eval reads corpus + calls existing ollama endpoints; qwen3-coder pull is optional follow-up with disk
   check'
