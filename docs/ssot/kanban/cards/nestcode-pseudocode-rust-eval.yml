@@ -1,7 +1,7 @@
 id: nestcode-pseudocode-rust-eval
 title: 'NestCode eval: two-stage pseudocode+tests -> Rust pilot'
 column: review
-updated: 2026-12-29 18:38
+updated: 2026-12-29 18:51
 brief: 'First NestCode experiment: can a small model produce pseudocode + unit tests (stage 1) that a second stage
   converts to working Rust with fewer compile-fix cycles than direct spec->code?'
 priority: high
@@ -219,6 +219,13 @@ comms:
     (5 item(s): Corpus: kanban spec→code pairs + Rust-flavored subset, golden/hard/adversarial split; Stage-1 candidates:
     Qwen3-Coder 8B, BitNet b1.58 2B, NCM block-denoiser; Stage-2: same candidates + frontier baseline; New model
     serving via ansible playbooks…)'
+- at: 2026-12-29 18:51
+  from: devin
+  text: 'close-out: run-C hermes3:8b pc arm harvested + folded into report/ssot/outcome (commit b646add, on top
+    of merged dba6f8d). Final numbers: direct 64%/73%/0.64; pc+ pct w/ gemini stage-1 55%/82%/0.82; pc w/ hermes3:8b
+    45%/73%/1.18 (worst). Stage-1 JSON parse is the gate: llama3.2:3b ~8%, hermes3:8b 64%, gemini-flash-lite-free
+    100%. VERDICT: P0 gate FAILED — intermediate artifact does not reduce compile-fix cycles; bitnet.cpp/Qwen3-Coder
+    pulls stay deferred. Follow-ups: OPS-3636 (reps=3, ref-test s'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — repo + bench work only; any bitnet.cpp/ollama serving changes land as separate
   cards carrying playbook paths'
