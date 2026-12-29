@@ -3423,6 +3423,14 @@ hosts:
       - {name: sidecar-collector.service, type: service, scope: user, note: "Sidecar Metrics Collector for Ansible Dispatch"}
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server on con01"}
       - {name: caddy-edge.service, type: service, scope: user, expected_state: active, note: "warm standby ACTIVATED — podman quadlet ~/.config/containers/systemd/caddy-edge.container running since 2026-12-02 ~13:00 +07 (verified active 2026-12-05); was declared inactive/stopped-2026-11-25 pending Tony gate (job 2026-11-26-con01-ada-lane-warm-standby.yml). Declared active per 2026-12-05 catch-up (card ssot-audit-hosts-yml-catch-up-expected-s)."}
+      # Immich stack user units — installed by ansible/playbooks/
+      # immich-converge.yml from ansible/files/con01/user-units/ (card
+      # iphone-slip-ingest-immich OPS-1786). Declared 2026-12-30
+      # (conformance-drift-stale-unit-installers-20261221): they were
+      # installed but declared nowhere — invisible to drift audits.
+      - {name: immich-library.service, type: service, scope: user, expected_state: active, critical: true, note: "rclone mount gdrive:immich-library -> ~/immich-library — IS the Immich media location /data/library (IMMICH_MEDIA_LOCATION); immich-server must not start without it. verified enabled+active 2026-12-30"}
+      - {name: immich-import.service, type: service, scope: user, expected_state: active, critical: false, note: "rclone mount gdrive:iphone-dcim-import -> ~/immich-import staging, bound into immich-server at /import (external library scan path); verified enabled+active 2026-12-30"}
+      - {name: immich-server.service, type: service, scope: user, expected_state: active, critical: true, note: "Immich app — podman quadlet stacks/con01/immich-server/immich-server.container (is-enabled=generated, container-quadlet-converge owns the .container); drop-in immich-server.service.d/10-import-ordering.conf orders immich-import before server, managed by ansible/playbooks/immich-converge.yml; verified active 2026-12-30"}
       - {name: fleet-restic-backup.timer, type: timer, scope: user, note: "playbook-managed: ansible/playbooks/fleet-restic.yml + roles/fleet-restic (staggered calendars in inventory/hosts.yml); con01 in inventory restic_backup group — declared 2026-12-29 parity-warn fix (timer verified enabled live)."}
       - {name: fleet-restic-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job fleet-restic-backup"}
 
