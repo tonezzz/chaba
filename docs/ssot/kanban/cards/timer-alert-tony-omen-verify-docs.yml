@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-verify-docs
 title: Timer verify-docs on tony-omen failing
 column: backlog
-updated: 2026-12-29 18:20
+updated: 2026-12-29 21:20
 priority: high
 auto_done_when:
 - job_green:verify-docs@tony_omen
@@ -137,6 +137,15 @@ comms:
 - at: 2026-12-29 18:20
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-29 19:20'
+- at: 2026-12-29 21:20
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 21:20
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec: 'Goal: Investigate the failing `verify-docs.service` timer on `tony-omen` by inspecting its systemd user journal
   via `journalctl --user -u verify-docs.service`. Target host: `tony-omen`. Target repo: `chaba` (fleet ops and
   host services domain). Constraints: Only investigate and diagnose the failure using the host journal and CMS `timer-timeline-tony-omen`.
@@ -146,20 +155,15 @@ spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798540760
+  status: queued
+  queued_at: 1798554011
   task_class: repo_fix
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'exit=1 evin-task-20261229-181557-goal-investigate-the-failing-v.service: Failed with result ''exit-code''.
-    | devin-task-20261229-181557-goal-investigate-the-failing-v.service: Consumed 3.936s CPU time over 7.224s wall
-    clock time, 254.1M memory peak.'
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261229-181557-goal-investigate-the-failing-v.service: Failed with result ''exit-code''.
     | devin-task-20261229-181557-goal-investigate-the-failing-v.service: Consumed 3.936s CPU time over 7.224s wall
     clock time, 254.1M memory peak.'
-  runner: tony-omen
-  task_id: 20261229-181557-goal-investigate-the-failing-v
 claim:
   since: 2026-12-29 18:14
