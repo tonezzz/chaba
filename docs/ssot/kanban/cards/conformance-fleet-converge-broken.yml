@@ -1,7 +1,7 @@
 id: conformance-fleet-converge-broken
 title: 'converge-fleet-services.yml is broken: missing fleet-converge.sh.j2 template + dropped mcp_health vars'
-column: backlog
-updated: 2026-12-29 09:29
+column: done
+updated: 2026-12-29 09:43
 tags:
 - conformance
 - ansible
@@ -82,4 +82,17 @@ comms:
   text: 'Triage (2026-12-29): ready/needs-fix — spec_verified 2026-12-22: converge-fleet-services.yml broken (missing
     fleet-converge.sh.j2 template + dropped mcp_health vars). CI failure noise mapped to OPS-3078. Next: restore
     template/vars or retire playbook per conformance verdict; add minimal verification.'
+- at: 2026-12-29 09:43
+  from: devin
+  text: 'RESOLVED via retire (PR #490 merged). Chose deletion over restore: converge-ocb-services.yml is the maintained
+    port — registered in playbook_registry, referenced by all *-base.yml playbooks, and is what every doc points
+    at. converge-fleet-services had zero live consumers; its only unique feature (templated mcp-health wrapper via
+    mcp_health_* vars) targeted vars dropped in the group_vars move and an artifact absent on hosts — deploy-mcp-scripts.yml
+    owns the live mcp-health-ssh.sh path. Deleted pl'
+- at: 2026-12-29 09:43
+  from: tony
+  text: moved backlog -> done
 spec_verified: '2026-12-22'
+action:
+  status: done
+claim: {}
