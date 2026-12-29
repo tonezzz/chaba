@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: done
-updated: 2026-12-29 11:38
+updated: 2026-12-29 11:53
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -688,6 +688,12 @@ comms:
   text: 'pub milestone: card verified: opencode-lane-card-circuit-breaker on idc03 — dispatch/20261229-112336-add-a-circuit-breaker-to-the-s
     already in origin/master — verified — auto-closed — dispatch/20261229-112336-add-a-circuit-breaker-to-the-s
     already in origin/master — verified — auto-closed [evt-1a7427d832b5f3b9]'
+- at: 2026-12-29 11:53
+  from: chaba
+  text: '[strand-conflict:ea0224a03496|scripts/board/runner-agent.py, scripts/devin/runner-tooling.manifest.json,
+    scripts/devnest/lane_gate.py] merge-sweep: dispatch/20261228-172737-add-a-circuit-breaker-to-the-s conflicts
+    with origin/master: scripts/board/runner-agent.py, scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py
+    — merge aborted. The card is already done+verified; resolve by hand or re-dispatch'
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
