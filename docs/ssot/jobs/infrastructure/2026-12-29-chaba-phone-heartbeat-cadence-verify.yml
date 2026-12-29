@@ -137,3 +137,39 @@ addendum_20261229-120941:
     /phone-status watchdog v3.12: phone still offline — ssh fail
     age ~32.3ks, tailnet down, app_heartbeat_age_s=873 (stale>600).
     Live done-when verify still blocked on device power/connectivity.
+
+addendum_20261229-161647:
+  dispatch: 20261229-161647-repo-chaba-phone-heartbeatagen
+  host: idc02 (operating on tony-dell + tony-omen over ssh)
+  trigger: Tony answered cadence-test-patch-now-compile-test-veri-e721f9
+    at 15:52 — "Dispatch an operator-host session to apply+merge";
+    answer-sweep re-queued the card.
+  findings: |
+    Patch already applied: tony-dell ~/CascadeProjects/chaba-phone
+    main carries commit 39287fe "test(agent): extract HeartbeatCadence
+    state machine + JVM tests" — exactly the committed
+    2026-12-29-chaba-phone-heartbeat-cadence-tests.patch content
+    (HeartbeatAgent.kt refactor + HeartbeatCadence.kt +
+    HeartbeatCadenceTest.kt, 6 cases). main is ahead 1 of
+    origin/main@8d22bc6, working tree clean, fast-forward push.
+    tony-omen ~/chaba-phone (build checkout) is on a different
+    branch state (main ahead 79 of dell/merge/multipath) and does
+    NOT have 39287fe — do not merge from omen.
+  test_evidence: |
+    omen worktree /tmp/cp-cadence-test @39287fe (detached) with
+    local.properties sdk.dir=/home/tony/Android/Sdk. System java is
+    OpenJDK 25 which Gradle 8.9 rejects ("25.0.5.1" failure) —
+    must run with JAVA_HOME=/home/tony/jdk-17.0.21.1+2.
+    ./gradlew :app:testDebugUnitTest --tests
+    "dev.chaba.phone.agent.HeartbeatCadenceTest" --console=plain
+    -> BUILD SUCCESSFUL; app/build/test-results/testDebugUnitTest/
+    TEST-dev.chaba.phone.agent.HeartbeatCadenceTest.xml: tests=6
+    failures=0 errors=0 (timestamp 2026-12-29T09:18:38Z, file mtime
+    16:18 +07 — full Android-toolchain run, not the standalone
+    kotlinc workaround). Re-run this session confirmed UP-TO-DATE.
+  blocked: |
+    Remote push of main on tony-dell is dispatch-guard BLOCKED even
+    over ssh (guard scans command text, not just the local repo).
+    Merge-to-origin remains the single operator step:
+      ssh tony-dell 'cd ~/CascadeProjects/chaba-phone && git push origin main'
+    Fast-forward 8d22bc6 -> 39287fe; no force needed.
