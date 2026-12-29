@@ -2080,6 +2080,14 @@ jobs:
   name: Flood Hub gauge status poll -> MDDB (idc01, key IP-locked)
   host: idc01
   dispatch: systemd
+  enabled: false      # RETIRED 2026-12-29 — idc01 permanently retired
+                      # 2026-11-14 (docs/ssot/infrastructure/ssot.idc01.yml);
+                      # the FLOODS_API_KEY is IP-locked to idc01 egress so
+                      # the poller can never run again. Consumers
+                      # (flood-hub:auto CMS block, flood-alert severities,
+                      # mn-ha-dev flood_hub_* sensors) read a doc that will
+                      # now go stale — a Flood Hub successor needs a new
+                      # declared producer + key before this slot revives.
   emit_run: true
   every: 1h
   persistent: true
@@ -2091,9 +2099,9 @@ jobs:
     lives in ~/.config/secrets/flood-forecasting.env on idc01 and the key is IP-restricted to idc01 egress, so this
     poller is the ONLY Flood Hub API caller; every consumer (flood-hub:auto CMS block, flood-alert hub severities,
     mn-ha-dev flood_hub_* sensors) reads the ada-cms-automation/flood-hub-status doc it publishes. Script exits 0
-    quietly while the key is absent. idc01 was offline ~33d at declaration — install with
-    render-jobs.py --host idc01 --install once the host is back AND the key file exists. exec checkout for idc01 is
-    chaba-vault per config.repo.'
+    quietly while the key is absent. DISABLED 2026-12-29 (card fleet-status-data-quality): idc01 retired
+    2026-11-14 — host will not return, key IP-lock makes relocation impossible without a new key. Kept declared
+    (enabled:false) so the slot documents the dead producer; generated units removed.'
 - id: chaba-kb-audit
   name: KB audit chain (weekly)
   host: con01

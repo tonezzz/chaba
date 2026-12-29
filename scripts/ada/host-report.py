@@ -21,7 +21,9 @@ from collections import Counter
 from pathlib import Path
 
 DEFAULT_OUT = Path.home() / ".local/share/ada-review"
-DEFAULT_HOSTS = ["idc03", "idc01", "mn01", "tony-dell", "tony-omen"]
+# idc01 dropped 2026-12-29 — permanently retired 2026-11-14; every
+# default sweep burned an ssh ConnectTimeout on a dead host.
+DEFAULT_HOSTS = ["idc03", "mn01", "tony-dell", "tony-omen"]
 LOCAL_NAMES = {"tony-omen", "localhost", ""}
 
 RX_STARTED = re.compile(r"Started ([\w@.-]+\.service)")

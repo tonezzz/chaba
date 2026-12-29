@@ -16,7 +16,7 @@ if [[ -z "$TONY_OMEN_IP" ]]; then
     TONY_OMEN_IP="100.75.102.88"
 fi
 
-# MDDB leader lives on idc03 since the 2026-10-05/06 cutover (idc01 is warm-DR follower)
+# MDDB leader lives on idc03 since the 2026-10-05/06 cutover (idc01 retired 2026-11-14)
 MDDB_IP=$(tailscale ip -4 idc03 2>/dev/null || true)
 if [[ -z "$MDDB_IP" ]]; then
     MDDB_IP="100.102.134.91"
@@ -121,7 +121,7 @@ results = []
 # tony-omen / idc03 / mn01 HTTP endpoints — post-idc03-migration set (2026-10-07).
 # Retired: caddy-omen :8080 (unit disabled 2026-09-12), gpu-queue/llama/imagen2
 # (GPU stack units disabled — VRAM reserved for WallDance/YOLO-TRT),
-# weaviate-embedding moved to mn01, idc01 mddb leader (masked — warm-DR only).
+# weaviate-embedding moved to mn01, idc01 mddb leader (host retired 2026-11-14).
 remote_endpoints = {
     "playlived": (f"http://{TONY_OMEN_IP}:9230/sessions", 200),
     "weaviate-search": (f"http://{TONY_OMEN_IP}:3002/health", 200),

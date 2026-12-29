@@ -104,6 +104,13 @@ sections:
       - file: docs/ssot/infrastructure/ssot.values.yml
         key: hosts
         format: "- {name} — {tailscale} ({tailscale_ip})"
+      # retired-host tombstone (card fleet-status-data-quality): the
+      # hosts map can't be status-filtered, so retired entries keep
+      # their inventory line AND get an explicit do-not-target marker.
+      # If the entry is ever removed this query warns, not errors.
+      - file: docs/ssot/infrastructure/ssot.values.yml
+        key: hosts.idc01
+        format: "- {name} [{status}] — RETIRED; unreachable by design, do not target ({tailscale} {tailscale_ip}) — docs/ssot/infrastructure/ssot.idc01.yml"
       - {file: docs/ssot/ssot.mysystem.home.yml,           key: context.agent}
     guest_include:
       - {file: docs/ssot/ssot.mysystem.home.yml,           key: context.guest}

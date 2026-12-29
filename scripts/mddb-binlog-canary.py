@@ -248,7 +248,7 @@ def make_inbox_item(reasons, metrics, breach_secs, now, escalation=None):
             "tags": ["health", "inbox", "mddb", "binlog"],
             "missing_info": [
                 "Is the retention janitor still running on idc03 (journalctl --user -u mddb.service)?",
-                "Are the idc02 (idc02:11023) and idc01 (idc01:11123) followers still connected and caught up?",
+                "Are the idc02 (idc02:11023) and con01 followers still connected and caught up? (idc01 follower retired with the host 2026-11-14)",
                 "If apply-stalled: is confirmed_lsn advancing after a follower restart (watchdog logs/journal)?",
             ],
         },

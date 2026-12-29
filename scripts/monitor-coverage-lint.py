@@ -15,7 +15,9 @@ import yaml
 
 SERVICES = "docs/ssot/infrastructure/ssot.services.yml"
 HEALTH_GLOB = "docs/ssot/infrastructure/ssot.health*.yml"
-HOSTS = ("tony-dell", "tony-omen", "michael", "mn01", "idc01", "idc03",
+# idc01 dropped 2026-12-29 — host retired 2026-11-14 (ssot.idc01.yml);
+# no live services remain to lint.
+HOSTS = ("tony-dell", "tony-omen", "michael", "mn01", "idc03",
          "tony-ha", "michael-ha")
 LIVE = re.compile(r"^(implemented|active|running)", re.I)
 # non-service config blocks that appear under host sections

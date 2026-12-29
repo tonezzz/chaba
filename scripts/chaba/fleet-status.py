@@ -67,6 +67,7 @@ import re
 import socket
 import subprocess
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -218,6 +219,9 @@ MAX_NEW_LINES = 4          # fresh failures listed individually
 MAX_AGING_LINES = 2        # mid-tier worst-first tail
 MAX_DRIFT_LINES = 5        # individual drift/error verdicts shown
 MAX_FINDING_LINES = 3      # open mcp-fleet findings shown
+MAX_BACKUP_FINDING_LINES = 4  # flagged backup repos shown
+BACKUP_OMEN_STALE_H = 26.0    # chaba-backup is a daily job; heartbeat
+                              # registry uses 26h for daily cadence too
 MAX_CHARS = 3400           # producer-side cap; section soft budget ~2400
                            # + vitals table/heartbeat headroom
 
@@ -344,6 +348,56 @@ def collect_nest():
         return {"doc": yaml.safe_load(yml) or {}}
     except Exception as e:  # noqa: BLE001
         return {"err": f"bad summary.yml: {e}"}
+
+
+def _bfw_module():
+    """Import scripts/ops/backup-freshness-watch.py (dash-named path) so
+    the digest judges repos with the SAME evaluator + registry the
+    dedicated watcher uses — one freshness contract, two surfaces."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "backup_freshness_watch",
+        REPO / "scripts" / "ops" / "backup-freshness-watch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def collect_backup() -> dict:
+    """Backup freshness (card fleet-status-data-quality, 2026-12-18
+    assessment): per-repo last-success age from board-api
+    /backup-heartbeat evaluated against ssot.backup-repos.yml cadence
+    limits, plus chaba-backup's local state file on tony-omen — the one
+    backup producer not wired into the heartbeat registry."""
+    out = {"repos": {}, "omen": None, "err": ""}
+    try:
+        bfw = _bfw_module()
+        repos, _excluded = bfw.load_repos(bfw.REPOS_YML)
+        st, payload, err = bfw.api_get("/backup-heartbeat", timeout=20)
+        if st == 200 and isinstance(payload, dict):
+            out["repos"] = bfw.evaluate(
+                repos, payload.get("repos") or {}, time.time())
+        else:
+            out["err"] = f"board-api http {st}: {err or 'no payload'}"[:140]
+    except Exception as e:  # noqa: BLE001 - collector errors are data
+        out["err"] = f"{type(e).__name__}: {e}"[:140]
+    text, serr = read_source(
+        "tony_omen", "cat ~/var/chaba/backup-state.json 2>/dev/null")
+    if serr or not text.strip():
+        if serr:
+            out["err"] = (out["err"] + f"; omen: {serr}").strip("; ")[:160]
+    else:
+        try:
+            st_j = json.loads(text)
+            out["omen"] = {
+                "status": str(st_j.get("status") or "?"),
+                "backup_id": str(st_j.get("backup_id") or ""),
+                "age_h": age_h(str(st_j.get("timestamp") or "")),
+            }
+        except Exception as e:  # noqa: BLE001
+            out["err"] = (out["err"]
+                          + f"; omen state bad json: {e}")[:160]
+    return out
 
 
 # ------------------------------------------------------- host-vitals
@@ -888,7 +942,7 @@ def stale_mark(ts_str: str, kind: str) -> str:
 
 
 def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
-           hb=None, mddb=None, mddb_growth=None) -> str:
+           hb=None, mddb=None, mddb_growth=None, backups=None) -> str:
     vitals = vitals or []
     forecast = forecast or {}
     hb = hb or {}
@@ -994,6 +1048,68 @@ def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
         if hb.get("store_errs"):
             line += f" (write fail: {'; '.join(hb['store_errs'])[:80]})"
         lines.append(line)
+
+    # ---- backups (card fleet-status-data-quality): 'last success Xh
+    # ago' per declared repo + chaba-backup@omen; findings carry the
+    # evaluator's reason (reported-failure / stale / no-heartbeat /
+    # data-stale). >stale_after_h (26h daily, 190h weekly) = finding.
+    if backups is not None:
+        verdicts = backups.get("repos") or {}
+        omen = backups.get("omen")
+        if not verdicts and not omen:
+            lines.append(f"- backups: unavailable "
+                         f"({backups.get('err') or 'no data'})")
+        else:
+            flagged, fresh = [], []
+            for rid, v in verdicts.items():
+                (flagged if v.get("reasons") else fresh).append((rid, v))
+            ages = []
+            for rid, v in fresh:
+                short = (rid[len("restic-"):]
+                         if rid.startswith("restic-") else rid)
+                age = v.get("age_h")
+                ages.append(((age is None, -(age or 0)),
+                             f"{short}:{'sb' if age is None else f'{age:.0f}h'}"))
+            ages.sort()
+            omen_cell = None
+            omen_flag = None
+            if omen:
+                o_status = omen.get("status") or "?"
+                o_age = omen.get("age_h")
+                o_age_s = (f"{o_age:.0f}h" if o_age is not None else "--")
+                if o_status != "success":
+                    omen_flag = (f"chaba-backup@omen: status={o_status} "
+                                 f"({o_age_s} ago)")
+                elif o_age is not None and o_age > BACKUP_OMEN_STALE_H:
+                    omen_flag = (f"chaba-backup@omen: stale {o_age:.0f}h "
+                                 f"> {BACKUP_OMEN_STALE_H:.0f}h")
+                else:
+                    omen_cell = f"chaba-backup@omen:{o_age_s}"
+            n_flag = len(flagged) + (1 if omen_flag else 0)
+            total = len(verdicts) + (1 if omen else 0)
+            head = f"- backups: {total - n_flag}/{total} fresh"
+            if backups.get("err"):
+                head += f" ({backups['err'][:80]})"
+            lines.append(head)
+            cells = [c for _, c in ages]
+            if omen_cell:
+                cells.append(omen_cell)
+            if cells:
+                lines.append("  last ok: " + ", ".join(cells))
+            shown = 0
+            for rid, v in flagged:
+                if shown >= MAX_BACKUP_FINDING_LINES:
+                    break
+                reason = (v.get("reasons") or ["?"])[0]
+                lines.append(f"  ! {rid}: {reason[:110]}")
+                shown += 1
+            if omen_flag and shown < MAX_BACKUP_FINDING_LINES:
+                lines.append(f"  ! {omen_flag}")
+                shown += 1
+            extra = len(flagged) + (1 if omen_flag else 0) - shown
+            if extra > 0:
+                lines.append(f"  …+{extra} more (backup-freshness-watch "
+                             f"card backup-auto-freshness)")
 
     # ---- jobs (job-health-sweep) — worst-first individual failures
     live = [r for r in jhs if "failing" in r]
@@ -1181,6 +1297,7 @@ def main() -> int:
     nest = collect_nest()
     vitals = collect_vitals()
     mddb = collect_mddb()
+    backups = collect_backup()
     forecast = disk_forecast()
     mddb_g = mddb_growth()
     hb_merged, hb_errs, hb_nread = update_heartbeat(
@@ -1196,12 +1313,13 @@ def main() -> int:
            + (0 if "err" in mcp else 1)
            + (1 if isinstance(nest, dict) and "doc" in nest else 0)
            + sum(1 for r in vitals if r.get("ok"))
-           + (1 if any(r.get("bytes") for r in mddb) else 0))
+           + (1 if any(r.get("bytes") for r in mddb) else 0)
+           + (1 if backups.get("repos") or backups.get("omen") else 0))
     text = render(jhs, drift, mcp, nest, vitals=vitals,
                   forecast=forecast,
                   hb={"summary": hb_summary, "stale": hb_stale,
                       "store_errs": hb_errs},
-                  mddb=mddb, mddb_growth=mddb_g)
+                  mddb=mddb, mddb_growth=mddb_g, backups=backups)
 
     if args.check:
         sys.stdout.write(text)

@@ -1,0 +1,119 @@
+icon: heart-pulse
+title: Fleet status data-quality fixes (mcp-health freshness, postgres check, backup freshness, idc01 retirement)
+date: 2026-12-30
+card: fleet-status-data-quality
+context: >-
+  Four small fixes from the 2026-12-18 status assessment, dispatched
+  2026-12-29 (worktree dispatch, no deploy). D: mcp-health stored
+  health_checks rows were presented as current regardless of age.
+  E: the Postgres health entry was a disabled container check that
+  false-FAILed ~2.1s while chaba-postgres-16 was healthy on idc03.
+  F: the fleet-status digest had no backup-freshness signal.
+  G: idc01 (retired 2026-11-14) still generated unreachable-audit
+  noise and a warm-DR description in chaba memory.
+changes:
+  d_mcp_health_freshness: >-
+    mcp-servers/mcp-health/server.js — new HEALTH_STALE_MS (24h) +
+    effectiveHealthStatus(lastCheck): rows older than 24h (or
+    unparseable/missing timestamp) report status 'unknown' with
+    stale:true and stored_status carrying the real last verdict.
+    Applied in get_health_status, analyze_dependencies and
+    get_troubleshooting_info; check_health results now carry
+    last_checked (ISO) alongside timestamp. Disabled services report
+    'intentional' in get_health_status/analyze_dependencies/
+    get_troubleshooting_info (matching check_health), quick_health
+    emits SKIP + a skipped count instead of probing, batch_check
+    returns 'intentional'. Live check_health still re-probes — only
+    the stored-row readers changed.
+  e_postgres_check: >-
+    docs/ssot/infrastructure/ssot.health.home.datastore.yml +
+    ssot.health.mobile.yml — postgres entry changed type container->
+    systemd, service chaba-postgres.service, host idc03,
+    expected_state active, disabled removed. The quadlet unit is the
+    health signal (fails/inactives when the container dies);
+    verification/recovery notes still cover podman ps + port 5432.
+    public/docs/overview/ssot.health.yml left alone — stale published
+    mirror, not the loaded config (HEALTH_CONFIG points at
+    docs/ssot/infrastructure/ssot.health.yml).
+  f_backup_freshness: >-
+    scripts/chaba/fleet-status.py — new collect_backup() imports
+    scripts/ops/backup-freshness-watch.py (importlib, dash-named
+    path) so the digest judges repos with the SAME evaluate() +
+    ssot.backup-repos.yml registry the dedicated watcher uses; pulls
+    GET /backup-heartbeat from board-api. Plus chaba-backup on
+    tony-omen via ssh cat ~/var/chaba/backup-state.json — the one
+    producer not heartbeat-wired (verified live: success 22h ago).
+    render() gained a backups section after heartbeat: 'N/M fresh',
+    a 'last ok: id:Xh' ages line (restic- prefix stripped, stalest
+    first, standby-silent shows :sb), and '! repo: reason' finding
+    lines capped at 4. >stale_after_h (26h daily / 190h weekly) or
+    reported-failure/no-heartbeat/data-stale = finding; omen flags
+    on status!=success or age>26h.
+  g_idc01_retirement: >-
+    Noise sources removed: chaba-audit.py check_units_failed dropped
+    idc01; key-watch.py dropped the cf-idc01 cloudflare slot;
+    monitor-coverage-lint.py + audit-security.py HOSTS dropped idc01;
+    host-report.py DEFAULT_HOSTS dropped idc01; pull-report-metas.sh
+    dropped the idc01 rsync source; mddb-binlog-canary.py follower
+    question now names idc02+con01. flood-hub-poll (ssot.jobs.yml,
+    host idc01, FLOODS_API_KEY IP-locked to idc01 egress) set
+    enabled:false with retirement note — generated units deleted,
+    render-jobs-catalog.py re-run (catalog still lists the disabled
+    job, matching embed-lane-banks precedent). Stale descriptions
+    refreshed: ssot.values.yml idc01 note + status:retired;
+    ssot.chaba.memory.yml home section gained a hosts.idc01 tombstone
+    query ('[retired] — do not target'); ssot.mysystem.home.yml
+    context.agent warm-DR text rewritten to RETIRED; ssot.idc01.yml
+    gained status:retired; tony-dell-monitor.sh comments updated.
+    Already-clean consumers verified: audit-hosts.py audited_hosts,
+    host-services-cms.py retired stub, jobs-render-drift WARN path,
+    backlog-audit RETIRED tuple, lesson_primer RETIRED_RE,
+    claw-publish STATIC_HOSTS (idc01 never listed).
+verification:
+  - "fleet-status.py --check live run: backups section renders
+    '24/26 fresh' with real ages (tony-dell-home:70h worst) and two
+    true findings — mddb-backup-idc03 reported-failure (heartbeat
+    2026-12-29T03:10) and monitor-backup-heartbeat-watchdog
+    no-heartbeat. chaba-backup@omen:22h fresh."
+  - "collect_backup() unit probe: 25 registry repos evaluated, omen
+    state parsed (status=success, age 22.3h)."
+  - "postgres unit live-verified via tony-omen->idc03 ssh:
+    chaba-postgres.service ActiveState=active SubState=running;
+    podman ps shows chaba-postgres-16; listening 100.102.134.91:5432 —
+    the new systemd check will report healthy."
+  - "chaba-backup.service + chaba-backup-monitor.service on tony-omen:
+    Result=success ExecMainStatus=0, not in --failed — the 2026-12-18
+    failed-units observation already self-healed; last backup
+    chaba-20261229_020000 success."
+  - "render-memory.py --check exit 0; hosts.idc01 tombstone query
+    renders '- idc01 [retired] — RETIRED; unreachable by design,
+    do not target (...)'."
+  - "jobs-render-drift.py --repo-only: 7 ok, 0 warn, 0 fail after
+    flood-hub-poll enabled:false + generated unit removal."
+  - "py_compile all edited .py; bash -n edited .sh; yaml.safe_load
+    all edited .yml. node unavailable on con01 — server.js verified
+    by diff review only (syntax uses ES2020 features already
+    present: optional chaining, object spread)."
+residual: >-
+  idc03's ssh host key changed recently — con01 AND tony-dell
+  known_hosts reject it ('REMOTE HOST IDENTIFICATION HAS CHANGED',
+  fp SHA256:uy4OJnZtZFxoEEXGaxsbBEMvcM6C+GZcH0Hni5rCXG4) while
+  tony-omen still connects. This made idc03 show 'down' in a
+  con01-run fleet-status --check and will false-down it in digests
+  produced on tony-dell until known_hosts is refreshed fleet-wide —
+  separate ops issue, not fixed here (needs operator confirmation
+  the key change is legit before accepting).
+  flood-hub-poll consumers (flood-hub:auto CMS block, flood-alert
+  severities, mn-ha-dev flood_hub_* sensors) now read a stale
+  flood-hub-status doc — a Flood Hub successor needs a new declared
+  producer + non-IP-locked key; card-worthy if the feed still matters.
+  public/docs/overview/ssot.health.yml remains a stale published
+  mirror (container: postgres, no disabled) — republish or retire it.
+lesson: >-
+  Stored-status readers must carry their own freshness contract —
+  'last check passed' is only true at write time; stamp last_checked
+  on writes and degrade to unknown past a TTL rather than letting
+  consumers imply freshness they don't have. And when a backup
+  producer can't join the heartbeat registry, reading its local
+  state file over ssh is a fine stopgap — but the registry +
+  evaluate() reuse keeps one freshness contract across surfaces.

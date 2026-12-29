@@ -182,8 +182,8 @@ WATCHLIST = [
      "file": "~/.config/secrets/ha-michael-live.env", "var": "HASS_TOKEN",
      "url": "http://michael-ha.taila0626a.ts.net:8123"},
     # cloudflare — cfat_ (idc*, DNS-capable) + cfut_ (dell/omen, workers).
-    {"id": "cf-idc01", "kind": "cf", "host": "idc01",
-     "file": "~/.config/secrets/cloudflare.env", "var": "CF_API_TOKEN"},
+    # idc01 slot dropped 2026-12-29 — host retired; its token file is
+    # gone with the host and probing it just emits unreachable noise.
     {"id": "cf-idc02", "kind": "cf", "host": "idc02",
      "file": "~/.config/secrets/cloudflare.env", "var": "CF_API_TOKEN"},
     {"id": "cf-idc03", "kind": "cf", "host": "idc03",

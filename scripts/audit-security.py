@@ -23,7 +23,8 @@ HOSTS = {
     "tony-dell": {"tailnet": "tony-dell", "os": "linux", "user": "tony"},
     "tony-omen": {"tailnet": "tony-omen", "os": "linux", "user": "tony"},
     "mn01": {"tailnet": "mn01", "os": "linux", "user": "tony"},
-    "idc01": {"tailnet": "idc01", "os": "linux", "user": "tony"},
+    # idc01 dropped 2026-12-29 — permanently retired 2026-11-14
+    # (ssot.idc01.yml); --host all no longer burns an ssh timeout on it.
     "idc02": {"tailnet": "idc02", "os": "linux", "user": "tony"},
     "kk-macbook": {"tailnet": "macbook", "os": "macos", "user": "kkkakk"},
 }

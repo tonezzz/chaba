@@ -171,6 +171,24 @@ const db = {
   }),
 };
 
+// Stored health_checks rows are only a snapshot of the last check_health
+// run — readers must not present a month-old pass/fail as current
+// (card fleet-status-data-quality, 2026-12-18 assessment). Rows older
+// than this report 'unknown' with stale:true; last_checked still carries
+// the real timestamp so consumers can see how old the data is.
+const HEALTH_STALE_MS = 24 * 60 * 60 * 1000;
+
+function effectiveHealthStatus(lastCheck) {
+  const stored = lastCheck?.status || "unknown";
+  const ts = lastCheck?.timestamp;
+  const t = ts instanceof Date ? ts.getTime() : Date.parse(ts);
+  const ageMs = Number.isFinite(t) ? Date.now() - t : null;
+  if (ageMs === null || ageMs > HEALTH_STALE_MS) {
+    return { status: "unknown", stale: true, stored_status: stored };
+  }
+  return { status: stored, stale: false };
+}
+
 // Read health configuration
 async function loadHealthConfig() {
   const configPath =
@@ -1573,12 +1591,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             checkResult.error
           );
 
+          const checkedAt = new Date().toISOString();
           results.push({
             service: serviceName,
             category: service.category || "uncategorized",
             type: service.type,
             ...checkResult,
-            timestamp: new Date().toISOString(),
+            timestamp: checkedAt,
+            last_checked: checkedAt,
           });
         }
 
@@ -1668,13 +1688,21 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             LIMIT 1
           `);
               const lastCheck = await stmt.get(serviceName);
+              const eff = effectiveHealthStatus(lastCheck);
 
               return {
                 service: serviceName,
                 category: service.category || "uncategorized",
                 type: service.type,
-                status: lastCheck?.status || "unknown",
+                // Disabled services are intentionally unprobed — report
+                // 'intentional' like check_health does, never a stale
+                // pass/fail leftover.
+                status: service.disabled ? "intentional" : eff.status,
                 last_checked: lastCheck?.timestamp || null,
+                stale: eff.stale,
+                ...(eff.stale && eff.stored_status !== "unknown"
+                  ? { stored_status: eff.stored_status }
+                  : {}),
                 response_time: lastCheck?.response_time || null,
                 error: lastCheck?.error || null,
               };
@@ -1848,10 +1876,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             LIMIT 1
           `);
           const lastCheck = await stmt.get(serviceName);
+          const eff = effectiveHealthStatus(lastCheck);
 
           statusResults.push({
             service: serviceName,
-            status: lastCheck?.status || "unknown",
+            status: service.disabled ? "intentional" : eff.status,
+            stale: eff.stale,
             category: service.category || "uncategorized",
             type: service.type || "unknown",
             deployment_method:
@@ -2298,6 +2328,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           LIMIT 1
         `);
         const lastCheck = await stmt.get(service.name || service.id);
+        const eff = effectiveHealthStatus(lastCheck);
+        const currentStatus = service.disabled ? "intentional" : eff.status;
 
         // Use the resolved URL from config (after profile substitution)
         // The service.url should already be resolved by loadHealthConfig
@@ -2311,7 +2343,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
         const troubleshootingInfo = getEnhancedErrorContext(
           args.service_name, // serviceName
-          lastCheck?.status || "unknown", // status
+          currentStatus, // status
           lastCheck?.error || null, // error
           service.type || "unknown", // serviceType
           serviceUrl, // serviceUrl
@@ -2325,7 +2357,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               text: JSON.stringify(
                 {
                   service: args.service_name,
-                  current_status: lastCheck?.status || "unknown",
+                  current_status: currentStatus,
+                  stale: eff.stale,
                   service_type: service.type || "unknown",
                   service_url: serviceUrl,
                   last_checked: lastCheck?.timestamp || null,
@@ -2360,6 +2393,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
           // Profile filtering
           if (service.profiles && !service.profiles.includes(detectedProfile)) {
+            continue;
+          }
+
+          // Disabled services are intentionally unprobed — never let a
+          // dead probe path turn them into FAILs (postgres@idc03 case).
+          if (service.disabled) {
+            results.push({
+              service: serviceName,
+              status: "SKIP",
+              reason: "disabled in ssot.health",
+            });
             continue;
           }
 
@@ -2408,6 +2452,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                   services_checked: results.length,
                   passed: results.filter((r) => r.status === "PASS").length,
                   failed: results.filter((r) => r.status === "FAIL").length,
+                  skipped: results.filter((r) => r.status === "SKIP").length,
                   results,
                 },
                 null,
@@ -2752,6 +2797,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 service: serviceName,
                 status: "error",
                 error: "Service not found in configuration",
+              };
+            }
+
+            if (service.disabled) {
+              return {
+                service: serviceName,
+                status: "intentional",
+                response_time: 0,
               };
             }
 

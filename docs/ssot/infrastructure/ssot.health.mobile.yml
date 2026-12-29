@@ -146,20 +146,19 @@ services:
       - "Verify networking on tony_dell: ssh tony-dell podman network inspect bridge"
   - id: postgres
     name: Postgres
-    type: container
-    container: chaba-postgres-16
+    type: systemd
+    service: chaba-postgres.service
     host: idc03
-    expected_state: running
+    expected_state: active
     timeout: 5
     category: datastore
     profiles:
       - home
       - mobile
-    disabled: true
     note:
-      Postgres now runs in a rootless Podman container on idc03 (migrated off tony-dell in OPS-0725). Health is best inferred from yomi-api and the pg tailscale
-      endpoint. If both Postgres and Yomi are down, use the failover plan in docs/ssot/infrastructure/ssot.yomi-failover.yml.
+      Postgres runs in rootless Podman container chaba-postgres-16 on idc03 (migrated off tony-dell in OPS-0725), driven by user quadlet chaba-postgres.service; exposed over tailnet TCP 100.102.134.91:5432. Checked via the unit over ssh (repointed from a disabled container check 2026-12-29, card fleet-status-data-quality). Health is also best inferred from yomi-api; if both Postgres and Yomi are down, use the failover plan in docs/ssot/infrastructure/ssot.yomi-failover.yml.
     verification:
+      - "Test unit on idc03: ssh idc03 systemctl --user is-active chaba-postgres.service"
       - "Test container on idc03: ssh idc03 podman ps | grep chaba-postgres-16"
       - "Test port: nc -zv 100.102.134.91 5432"
       - "Check logs: ssh idc03 journalctl --user -u chaba-postgres.service --tail 20"

@@ -25,23 +25,23 @@ services:
       - "Verify networking on tony_dell: ssh tony-dell podman network inspect bridge"
   - id: postgres
     name: Postgres
-    type: container
-    container: chaba-postgres-16
+    type: systemd
+    service: chaba-postgres.service
     host: idc03
-    expected_state: running
+    expected_state: active
     timeout: 5
     category: datastore
-    disabled: true
     profiles:
       - home
       - mobile
-    note: "Postgres runs in a rootless Podman container on idc03 (migrated off tony-dell in OPS-0725), exposed over tailnet TCP 100.102.134.91:5432. mcp-health has no remote podman/database check — its database template is local-container only — so its quick check failed at ~1.3s and is disabled. Health is inferred from yomi-api (in the quick profile) and verified manually via ssh idc03 podman ps / nc -zv 100.102.134.91 5432."
+    note: "Postgres runs in rootless Podman container chaba-postgres-16 on idc03 (migrated off tony-dell in OPS-0725), driven by user quadlet chaba-postgres.service; exposed over tailnet TCP 100.102.134.91:5432. Checked via the unit over ssh — the quadlet fails/inactives when the container dies. Deeper verification: ssh idc03 podman ps | grep chaba-postgres-16; health is also inferred from yomi-api. Repointed from a disabled container check 2026-12-29 (card fleet-status-data-quality — the container probe false-FAILed at ~2.1s while the container was healthy)."
     verification:
+      - "Test unit on idc03: ssh idc03 systemctl --user is-active chaba-postgres.service"
       - "Test container on idc03: ssh idc03 podman ps | grep chaba-postgres-16"
       - "Test port: nc -zv 100.102.134.91 5432"
       - "Check logs: ssh idc03 journalctl --user -u chaba-postgres.service --tail 20"
     recovery_actions:
-      - "Restart container on idc03: ssh idc03 systemctl --user restart chaba-postgres.service"
+      - "Restart unit on idc03: ssh idc03 systemctl --user restart chaba-postgres.service"
       - "Check data volume: /home/tony/.local/share/containers/storage/volumes on idc03"
       - "If idc03 cannot be recovered, run the failover script: /home/tony/.local/bin/yomi-failover-to-omen.sh"
   - id: weaviate

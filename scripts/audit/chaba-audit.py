@@ -13,7 +13,9 @@ Checks:
   services_live  — key endpoints answer (vcast api, camwall, gev, mddb)
   mddb_sync      — mddb stats endpoint healthy (collection count > 0)
   timers         — ada-* timers on idc03 have a recent LAST fire
-  units_failed   — no failed user units on idc03 / idc01 / tony-dell
+  units_failed   — no failed user units on idc03 / tony-dell
+                   (idc01 dropped 2026-12-29 — host retired, unreachable
+                   is its permanent state, not drift)
 """
 import argparse
 import json
@@ -110,7 +112,7 @@ def check_timers() -> tuple[str, str]:
 
 def check_units_failed() -> tuple[str, str]:
     bad = []
-    for h in ("idc03", "idc01", "tony-dell"):
+    for h in ("idc03", "tony-dell"):
         rc, out = _sh(
             f'ssh -o BatchMode=yes -o ConnectTimeout=8 {h} '
             '"systemctl --user --failed --no-legend 2>/dev/null"', 30)

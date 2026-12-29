@@ -54,8 +54,8 @@ SOURCES=(
   # mn01 — no known producers today; cheap to include
   "mn01:CascadeProjects/chaba/reports"
   "mn01:CascadeProjects/chaba-tony-dell/reports"
-  # idc01 warm-DR (usually unreachable — bounded cost, self-heals)
-  "idc01:CascadeProjects/chaba-vault/reports"
+  # idc01 source dropped 2026-12-29 — host permanently retired
+  # 2026-11-14; every pull was a guaranteed ssh timeout.
 )
 
 mkdir -p "$REPORTS"
