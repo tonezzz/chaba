@@ -1,0 +1,25 @@
+id: timer-alert-idc02-ada-ocb-bridge-sync
+title: Timer ada-ocb-bridge-sync on idc02 unarmed — no next elapse
+column: backlog
+updated: 2026-12-29 09:31
+priority: high
+auto_done_when:
+- job_green:ada-ocb-bridge-sync@idc02
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`ada-ocb-bridge-sync.timer` on `idc02` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-29 09:15. Fix: `systemctl --user restart ada-ocb-bridge-sync.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc02`.'
+ref: ADA-3608
+comms:
+- at: 2026-12-29 09:31
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 09:31
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): devjev-colab-t4-sweep (host:idc02); kk-music-public-edge-spec-gap-spec-gap
+    (host:idc02); opencode-lane-capacity-expansion-grow-ca-9b8d90 (host:idc02) — auto-extracted hints, verify before
+    parallel dispatch'
