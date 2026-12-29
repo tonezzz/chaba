@@ -32,6 +32,11 @@ Provider handling:
                     ~/.config/secrets/litellm-probe.env (override via
                     VERIFY_LITELLM_KEY_FILE) -> legacy KEY_FILES order
                     (serve.env first, then the secrets litellm-*.env).
+                    The probe env file is provisioned only on idc02 —
+                    the sole active prober. Run --dry-run there; on
+                    consumer hosts the legacy fallback resolves a
+                    product key (e.g. ada-sec1286, budget-capped) and
+                    litellm/* probes are not sent anyway (--from-mddb).
                     403 model-access-denied is classed key_denied, not
                     down: virtual keys have per-key route views.
   other provider blocks with options/settings.baseURL (omen-llamacpp,
