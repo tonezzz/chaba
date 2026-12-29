@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
-column: review
-updated: 2026-12-29 10:38
+column: backlog
+updated: 2026-12-29 10:39
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -23,20 +23,18 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: done
-  queued_at: 1798508143
+  status: queued
+  queued_at: 1798515579
   executor: devin
   attempts: 1
   sweep:
     conflict_sig: ea0224a03496|scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py
     stale_running: 2026-12-29 10:37
-  last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
-    session holds the slot'
-  runner: con01
-  task_id: 20261229-102533-add-a-circuit-breaker-to-the-s
+    zero_commit_streak: 0
+  last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
   result: 'exit=0 ed to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-102533-add-a-circuit-breaker-to-the-s/transcript.json
     | devin-task-20261229-102533-add-a-circuit-breaker-to-the-s.service: Consumed 1min 54.252s CPU time.'
-  verified: true
+  verified: false
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -610,6 +608,10 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-102533-add-a-circuit-breaker-to-the-s,
     branch dispatch/20261229-102533-add-a-circuit-breaker-to-the-s on con01'
+- at: 2026-12-29 10:39
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
+    isn''t auto-merged; auto-retry queued (attempt 2/2) (column -> backlog)'
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
