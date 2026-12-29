@@ -1,7 +1,7 @@
 id: news-feed-health-complement-pipeline-pro-926e0c
 title: 'news-feed-health complement: pipeline production counts (WP meta.source_feed + lab JSONL records)'
 column: backlog
-updated: 2026-12-29 15:49
+updated: 2026-12-29 16:56
 brief: 'Follow-up to news-feed-health-monitor (attempt-2 variant, deferred). The merged feed-health check probes
   feed liveness live (RSS items in window, usable-after-require) — it cannot see pipeline-side production failures:
   news-fetch.py import breakage, WP write failures, or news_sentiment.py scoring/write stalls all leave feeds looking
@@ -32,5 +32,27 @@ comms:
   from: devin
   text: 'Triage (2026-12-29): needs-spec/decision — optional complement (7d production counts per feed/pool). Next:
     confirm value vs existing feed-liveness probe and define minimal output surface.'
+- at: 2026-12-29 16:56
+  from: chaba
+  text: classified as free_lane (kw:probe* conf 1.00)
+- at: 2026-12-29 16:56
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 16:56
+  from: devin
+  text: queued for processing
+- at: 2026-12-29 16:56
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03);
+    conformance-netdata-mn01-gated-apply-gaps (host:idc03); decision-models-card-judgment-eval (host:idc03); fleet-status-phone-vitals-lane
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798538210
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
