@@ -71,6 +71,7 @@ import json
 import logging
 import os
 import re
+import subprocess
 import threading
 import time
 import hashlib
@@ -129,11 +130,11 @@ APPROVER_IDS = {
     if label.strip().lower().endswith("tony")
 }
 COMMAND_RE = re.compile(
-    r"^\s*(explain|status|approve|reject|run|queue|dispatch|kill|cancel)"
-    r"\s+(.+?)\s*$", re.IGNORECASE)
+    r"^\s*(explain|status|approve|reject|run|queue|dispatch|kill|cancel|"
+    r"reclass)\s+(.+?)\s*$", re.IGNORECASE)
 BARE_VERB_RE = re.compile(
     r"^\s*(explain|status|approve|reject|run|queue|dispatches|dispatch|"
-    r"kill|cancel)\s*$", re.IGNORECASE)
+    r"kill|cancel|reclass)\s*$", re.IGNORECASE)
 # Canonical verbs — 'queue'/'dispatch' alias to 'run' (RUN OPS-3000 ==
 # QUEUE OPS-3000 == DISPATCH OPS-3000); 'cancel' aliases to 'kill'.
 _VERB_ALIASES = {"queue": "run", "dispatch": "run", "cancel": "kill"}
@@ -1741,6 +1742,46 @@ def handle_command(update: dict, msg: dict, chat_id: int, sender: dict,
             )
         else:
             refuse(f"{outcome} (action.status={fst or '?'})", verb)
+        return True
+
+    if parsed and parsed[0] == "reclass":
+        # RECLASS — lane re-class sweep (OPS-3632). Bare/DRY operand is
+        # read-only (reports what a wave WOULD queue); RECLASS GO|RUN|
+        # SWEEP|LIVE queues a real bounded wave — approver-gated like
+        # RUN since it mutates card action.status in bulk.
+        verb, operand_raw = parsed
+        event["command"] = verb
+        event["operand"] = operand_raw
+        live = operand_raw.strip().lower() in ("go", "run", "sweep", "live")
+        script = (Path.home() / "CascadeProjects" / "chaba-tony-dell"
+                  / "scripts" / "board" / "lane-reclass-sweep.py")
+        if live and sender_id not in APPROVER_IDS:
+            refuse("sender not in approver allowlist", verb)
+            return True
+        if not script.exists():
+            refuse(f"sweep script missing: {script}", verb)
+            return True
+        cmd = ["/usr/bin/python3", str(script)]
+        if not live:
+            cmd += ["--dry-run", "--wave", "50"]
+        event["result"] = "reclass-live" if live else "reclass-dry"
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True,
+                               timeout=330)
+            out = (p.stdout or "").strip().splitlines()
+            tail = "\n".join(out[-12:]) or "(no output)"
+            if p.returncode != 0:
+                tail += f"\nrc={p.returncode} stderr={(p.stderr or '')[-200:]}"
+        except subprocess.TimeoutExpired:
+            tail = "sweep timed out (>330s) — check lane-reclass-sweep.timer"
+        except OSError as exc:
+            tail = f"sweep spawn failed: {exc}"
+        _audit(event)
+        LOG.info("RECLASS %s sender=%s: %s", "live" if live else "dry",
+                 sender_id, tail[:200])
+        _send_text(chat_id,
+                   f"[{SPEAKER}] RECLASS {'GO' if live else 'dry-run'}:\n"
+                   f"{tail}", thread_id)
         return True
 
     if parsed and parsed[0] == "dispatches":

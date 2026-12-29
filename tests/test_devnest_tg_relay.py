@@ -198,6 +198,11 @@ def test_parse_command_anchored():
         ("explain", "0905 thanks")
     assert relay.parse_command("explain") == ("explain", "")
     assert relay.parse_command("list projects") is None
+    # OPS-3632: reclass sweep verb — bare = dry-run, GO/RUN = live wave
+    assert relay.parse_command("reclass") == ("reclass", "")
+    assert relay.parse_command("RECLASS GO") == ("reclass", "GO")
+    assert relay.parse_command("reclass sweep") == ("reclass", "sweep")
+    assert relay.parse_command("please reclass the board") is None
 
 
 # --- explain (read-only) ----------------------------------------------------
