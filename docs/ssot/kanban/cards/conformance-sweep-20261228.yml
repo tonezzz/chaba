@@ -1,7 +1,7 @@
 id: conformance-sweep-20261228
 title: 'conformance-sweep 20261228: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2026-12-29 09:02
+column: backlog
+updated: 2026-12-29 09:05
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -54,11 +54,15 @@ action:
   - host:idc03
   - host:mn01
   - scripts/ops/conformance-frontier.py
-  status: running
-  queued_at: 1798468300
-  runner: con01
+  status: queued
+  queued_at: 1798509907
   attempts: 1
-  task_id: 20261229-090158-ssot-conformance-sweep-analyze
+  result: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261229-090158-ssot-conformance-sweep-analyze.service:
+    Failed with result ''exit-code''. | devin-task-20261229-090158-ssot-conformance-sweep-analyze.service: Consumed
+    28.477s CPU time.'
+  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261229-090158-ssot-conformance-sweep-analyze.service:
+    Failed with result ''exit-code''. | devin-task-20261229-090158-ssot-conformance-sweep-analyze.service: Consumed
+    28.477s CPU time.'
 ref: AUD-3583
 comms:
 - at: 2026-12-28 21:31
@@ -416,8 +420,15 @@ comms:
     re-queue the same units nightly; before re-auditing; Mutating ansible playbooks in this repo converge on a gated-apply
     pattern (`*_ap; [conformance-sweep-20261225] primer injected 8 lesson(s): [conformance-sweep-202; [conformance-sweep-20261227]
     primer injected 8 lesson(s): [co'
+- at: 2026-12-29 09:05
+  from: con01
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261229-090158-ssot-conformance-sweep-analyze.service:  —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261229-090158-ssot-conformance-sweep-analyze (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
 ansible: 'na: read-only SSOT-vs-code analysis; verdicts via board-api conformance-frontier, drift carded — no host/service
   config'
 claim:
   since: 2026-12-29 09:00
-  session: 20261229-090158-ssot-conformance-sweep-analyze
