@@ -518,12 +518,13 @@ jobs:
     are untrusted input. Write-back stamps last_run/status/duration. Added 2026-10-10.
 - id: chaba-standard-drift
   name: Standard-drift digest -> CMS standard-drift
+
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* *:07:00'
   persistent: true
-  timeout: 5m
+  timeout: 10m  # 2026-12-30 triage: digest exceeded 5m cap (kill at 300s)
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   env:
     REPO: '%h/CascadeProjects/chaba-tony-dell'
@@ -540,7 +541,7 @@ jobs:
   emit_run: true
   on_calendar: Mon *-*-* 04:30
   persistent: true
-  timeout: 2h
+  timeout: 3h  # 2026-12-30 triage: weekly orch-bench killed at the 2h cap (7200s) twice running
   cwd: '%h/CascadeProjects/ada-voice'
   exec:
   - '%h/.venvs/ada-voice-bench/bin/python tests/bench/orch-bench.py --student http://100.75.102.88:8778
@@ -1724,6 +1725,7 @@ jobs:
     MDDB_BASE_URL: http://100.123.163.11:11025/v1
     MDDB_CMS_URL: http://100.102.134.91:11027/v1
     AUDIT_HOSTS: idc03
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
   note: 'card ada-session-audit-daily. Repointed 2026-11-16
     (ops-event-plane-split-brain-fix): the script reads
     ada-ha-events-tony ops-events and reads+writes
@@ -2430,7 +2432,7 @@ jobs:
   emit_run: true
   on_calendar: Sun *-*-* 05:15
   persistent: true
-  timeout: 30m
+  timeout: 45m  # 2026-12-30 triage: weekly bench killed at the 30m cap (1800s) twice running
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/bench/model-speed.py --targets %h/CascadeProjects/chaba/scripts/bench/targets.weekly.yml --runs 3 --push-meta idc02:/home/tony/CascadeProjects/chaba/reports/model-bench/
   note: 'card model-fleet-benchmark — weekly refresh of the micro/tiny cells in
     reports/model-bench/ (node model-bench in ssot.reports.yml). Cheap tiers
@@ -4329,6 +4331,7 @@ jobs:
   dispatch: systemd
   emit_run: true
   every: 4h
+  timeout: 10m  # 2026-12-30 triage: default 5m cap killed runs (301s+ fleet probes)
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/fleet-jobs-report.py
   note: 'deterministic — no LLM. Reads timer-timeline CMS rollup (MDDB),
     board-api /queue + /cards, LiteLLM ledger, lane-savings, generated
@@ -4342,6 +4345,7 @@ jobs:
   dispatch: systemd
   emit_run: true
   every: 24h
+  timeout: 15m  # 2026-12-30 triage: default 5m cap killed the --all fleet probe at ~301s
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-inventory.py --all
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-inventory.py --consolidate --publish
@@ -6727,7 +6731,7 @@ jobs:
   dispatch: systemd
   emit_run: true
   every: 2m
-  timeout: 1m
+  timeout: 3m  # 2026-12-30 triage: 1m cap killed slow probe rounds at ~60s (19 kills/7d)
   exec: '%h/CascadeProjects/chaba/scripts/tony-dell-monitor.sh'
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     OnBootSec=2min collapses to rendered 1min; redundant Unit= line
@@ -7672,7 +7676,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   emit_run: true
   on_calendar: '*-*-* 18:30:00'
   persistent: true
-  timeout: 60m
+  timeout: 2h  # 2026-12-30 triage: 60m cap killed the daily collect at 1h1m; mostly API wait, low CPU
   exec: /usr/bin/bash -c '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set50_collect_daily.sh >> %h/set-eval/set50-collect.log 2>&1'
   note: 'OPS-2250 / card set50-factsheet-forward-collect (parent
     vi-value-investor Phase 0) — prospective leg of the SET fundamentals
@@ -9683,6 +9687,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   emit_run: true
   every: 30min
   timeout: 2m
+  expected_alert_exit: true  # exit 1 on stale-table findings is the alert contract (markers in db-freshness-watchdog.py)
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/db-freshness-watchdog.py
   env:
     DBFW_PG_SSH: idc03
@@ -10726,7 +10731,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   emit_run: true
   on_calendar: '*-*-* 06:40:00'
   persistent: true
-  timeout: 15m
+  timeout: 45m  # 2026-12-30 triage: 16y index fetches routinely exceed the 15m cap (~16min kills)
   exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes.py --years 16 >> %h/gold-eval/global-index-fetch.log 2>&1 || true; .venv/bin/python live/fetch_global_indexes_wave2.py --only bovespa,msci_em,ftse >> %h/gold-eval/global-index-fetch.log 2>&1 || true"
   note: 'card OPS-2426 (global-index-macro-bars-ingest-regime-le-dbcdb1)
     — daily bars for us_spx/us_dji/us_ixic/us_rut/us_vix/dxy/us10y

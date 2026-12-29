@@ -532,7 +532,7 @@ def main() -> int:
            if unattempted else "")
         + (f" | deferred(still running server-side): {', '.join(deferred)[:400]}"
            if deferred else "")
-        + (f" | policy-skipped: {', '.join(sorted(policy_skipped))[:300]}"
+        + (f" | policy-skipped: {', '.join(sorted(c.get('name') for c in policy_skipped))[:300]}"
            if policy_skipped else "")
         + (f" | failures: {', '.join(bad)[:400]}" if bad else "")
         + "\n" + "\n".join(lines))
