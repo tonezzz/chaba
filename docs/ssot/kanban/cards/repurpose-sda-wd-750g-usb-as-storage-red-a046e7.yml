@@ -63,6 +63,10 @@ comms:
     was empty). CAVEAT: ~973 files failed mid-copy with I/O errors (bulk is .Trash-1000/$RECYCLE.BIN/GRsync fs-dumps;
     some real loss in _PHOTOS/_Camera Uploads jpgs) and the rclone process never exited cleanly — no ''done'' marker
     in ~/logs/disk-offload-wd750g.log. SOURCE NOW'
+- at: 2026-12-29 08:51
+  from: tony
+  text: 'raised request sda-wd-750g-usb-is-failing-offload-verif-82a15e: sda (WD 750G USB) is failing — offload
+    verified ~99% on gdrive but ~973 files errored and the disk now fails all reads. '
 action:
   sweep:
     stalled_claim: 2026-12-25 14:28
@@ -71,3 +75,16 @@ spec: 'Goal: Repurpose sda (WD 750G USB) on tony-dell as storage plus redundant 
   Must respect the Phase 1 offload progress and wait for the Tony gate before performing Phase 3 destructive operations.
   Done-condition: Phase 1 offload complete, Phase 2 rclone check/size verification successful, and Phase 3 wipe/partition
   scheme applied on sda with fstab configured on tony-dell.'
+requests:
+- id: sda-wd-750g-usb-is-failing-offload-verif-82a15e
+  ask: sda (WD 750G USB) is failing — offload verified ~99% on gdrive but ~973 files errored and the disk now fails
+    all reads. How to proceed?
+  status: open
+  at: 2026-12-29 08:51
+  from: tony
+  options:
+  - Retire it — data is on gdrive, pull the drive (recommended)
+  - Attempt ddrescue image first to recover the ~973 failed files (needs ~640G scratch — /dell-backup has 595G,
+    tight; likely needs another disk)
+  - Keep it attached dormant as cold spare
+  suggested: Retire it — data is on gdrive, pull the drive (recommended)
