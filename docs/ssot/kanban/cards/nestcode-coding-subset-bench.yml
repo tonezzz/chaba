@@ -1,7 +1,7 @@
 id: nestcode-coding-subset-bench
 title: 'NestCode: coding-shaped corpus subset + first bench sweep'
 column: backlog
-updated: 2026-12-29 15:51
+updated: 2026-12-29 19:12
 brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
 priority: medium
 tags:
@@ -122,6 +122,13 @@ comms:
     or-claude-haiku-5.5 12/25 (48%, ~29s/rec) | or-free-nemotron-35 4/25 (16%, 15 conn-reset errs — free tier too
     flaky). Surprise: smallest/cheapest stage-2 won; bigger models did not help on this metric. Caveats: pytest-pass
     = self-generated tests vs self-generated code (weak proxy); n'
+- at: 2026-12-29 19:12
+  from: devin
+  text: 'OPS-3631 scorer landed. Scored the gemini arm (store-raw resweep, n=23): mean token-F1 vs reference_diff
+    = 0.302 (median 0.307); pytest 16/25 this run (was 19/25 — nondeterminism ± noise at temp 0.2). diff_f1 and
+    pytest are weakly correlated — self-graded tests flatter whichever model writes looser tests. diff_f1 distribution:
+    top 0.52, bottom 0.12; ref token counts vary 500-8000 (reference diffs include whole-file context). Next levers
+    for score: fix-iters already landed upstream (compile-fix l'
 spec_verified: '2026-12-28'
 ansible: 'na: eval reads corpus + calls existing ollama endpoints; qwen3-coder pull is optional follow-up with disk
   check'
