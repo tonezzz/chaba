@@ -1,5 +1,5 @@
 title: Registry — Script Core
-subtitle: Catalog of 35 script-core assets
+subtitle: Catalog of 37 script-core assets
 icon: 🗃️
 version: 1
 source: ssot.registry.script.yml
@@ -199,6 +199,47 @@ assets:
     project: chaba
     purpose: script asset at scripts/migrate-chaba-docs.py; purpose to be documented.
     status: draft
+  - id: net-cable-bench
+    name: net-cable-bench.py
+    type: script
+    path: scripts/ops/net-cable-bench.py
+    project: chaba
+    purpose: >-
+      Fleet cable & bandwidth benchmark (card network-cable-speed-bench-tool,
+      SYS-3649): L1 ethtool speed/duplex + link-partner modes + kernel
+      link-event count + pre/post NIC error deltas, wired-beats-Wi-Fi route
+      guard (ip -4/-6 route get + gateway ARP in 192.168.2.0/24), wired-bound
+      pings, Cloudflare 50MB WAN throughput (--mode wan), baseline
+      save/compare with PASS/WARN/FAIL verdicts. Local or --host <ssh>.
+      Driven fleet-wide by ansible/playbooks/network-speed-bench.yml.
+    status: active
+    tags:
+      - network
+      - benchmark
+      - ops
+      - ansible
+    related:
+      - network-drift-audit
+      - net-bench-report
+    added: "2026-12-30"
+  - id: net-bench-report
+    name: net-bench-report.py
+    type: script
+    path: scripts/ops/net-bench-report.py
+    project: chaba
+    purpose: >-
+      Aggregate per-host net-cable-bench JSON artifacts into summary.json +
+      SUMMARY.md for a reports/ansible-benchmark/network-speed/<ts>/ run dir
+      (controller-side step of ansible/playbooks/network-speed-bench.yml;
+      also runnable standalone).
+    status: active
+    tags:
+      - network
+      - benchmark
+      - reporting
+    related:
+      - net-cable-bench
+    added: "2026-12-30"
   - id: overnight-focus-review
     name: overnight-focus-review.py
     type: script

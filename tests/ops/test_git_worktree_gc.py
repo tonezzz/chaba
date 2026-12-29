@@ -89,10 +89,20 @@ def run_gc(env, **overrides):
                           timeout=120)
 
 
+def age_files(path: Path, days: int = 3) -> None:
+    """Backdate every file under path so worktree_active's LIVE_HOURS
+    guard sees an idle tree (git worktree add stamps current mtimes)."""
+    old = 946684800  # 2000-01-01, comfortably past any LIVE_HOURS window
+    for p in path.rglob("*"):
+        if p.is_file() or p.is_symlink():
+            os.utime(p, (old, old))
+
+
 def add_worktree(env, name, branch, base="master"):
     wt = env["projects"] / name
     r = git(env["repo"], "worktree", "add", str(wt), "-b", branch, base)
     assert r.returncode == 0, r.stderr
+    age_files(wt)
     return wt
 
 
@@ -120,6 +130,7 @@ def test_pushed_dispatch_card_done_removed(env):
 
     wt = add_worktree(env, f"dispatch-wt-{tid}", f"dispatch/{tid}")
     commit(wt, "work.txt", "unmerged work\n", "wip")  # NOT in master
+    age_files(wt)  # commit() restamps mtimes — re-age for the live guard
     git(wt, "push", "-q", "origin", f"HEAD:refs/heads/dispatch/{tid}")
     git(env["repo"], "fetch", "-q", "origin")
 
@@ -177,5 +188,6 @@ def test_repo_discovery_via_dispatch_wt_dirs(env):
     r = git(repo2, "worktree", "add", str(wt), "-b", "dispatch/mddb1",
             "master")
     assert r.returncode == 0, r.stderr
+    age_files(wt)
     r = run_gc(env, WT_GC_REPOS="")
     assert f"WOULD-RM merged-clean: {wt}" in r.stdout, r.stdout
