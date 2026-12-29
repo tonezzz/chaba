@@ -1,0 +1,23 @@
+{
+  "unit": "ansible/playbooks/nesttools-audit.yml",
+  "purpose": "Read-only per-host NestTools efficiency probe (AUD-1944): collects agent client config server NAMES (never bodies — token-safe), lane-surface facts (ada-voice tools.d count, realtime_provider size, opencode @mcp.tool count, voice ports), utilization signals (call-logs/sessions.db presence+size+age), and tool-backend reachability (board-api /board/next, mddb :11023/health, HA). Renders reports/ansible-benchmark/nesttools/<ts>/<host>.yml + summary.yml controller-side.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Fully read-only: probe task uses changed_when:false / failed_when:false / ignore_unreachable:true / check_mode:no; controller render play only writes report artifacts — no host mutation anywhere, so no apply gate is required by the contract.",
+    "Secret-safe design: extracts server-name lists only from MCP configs, explicitly never config bodies that can carry tokens; verified in probe code (server_names() returns names/disabled only).",
+    "Artifact layout matches artifact_contract exactly: reports/ansible-benchmark/<playbook>/<ts>/ with per-host <host>.yml + summary.yml; two-play layout pins one run timestamp (same pattern as ada-ocb-preflight.yml).",
+    "Complements-don't-duplicates discipline documented: mcp-inventory.py owns declared-vs-observed MCP surface, parity-scorecard.py owns census, audit-runner-tools.yml owns tool pins.",
+    "Header documents scripts/ansible-run.sh usage — consistent with run_ledger mandate for gated runs (this one is read-only so bare ansible-playbook --check is acceptable per scope_note).",
+    "Honest failure model: unreachable hosts and probe errors are captured into the snapshot JSON and rendered as report entries, not silently dropped; summary computes probed/unreachable/error host lists.",
+    "Target scope `all:!disabled:!phones` respects the disabled/phones exclusions in target_policy; python3 probe is within every audited host's declared ssot.host-software capabilities."
+  ],
+  "drift_or_risk": [],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read playbook end-to-end (350 lines) + confirmed referenced templates exist; verified zero mutating tasks (all copy/template/file/uri absent on remote hosts); YAML safe_load OK (2 plays); artifact path matches artifact_contract; no card_id needed — no gated apply exists"
+}
