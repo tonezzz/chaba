@@ -1,7 +1,7 @@
 id: decision-models-card-judgment-eval
 title: 'Decision-plane eval: open-weight System-1 models (Laya / Joey-1 / Kev) on card-judgment'
 column: doing
-updated: 2026-12-29 23:40
+updated: 2026-12-30 01:11
 brief: Benchmark verified open-weight System-1 decision models (convaiinnovations/laya 421M, baselabs/joey-1 2B,
   Kev, Bespoke-Nimble-9B) in scripts/bench/card-judgment/score.py against live jevos/jev-student.
 priority: medium
@@ -359,6 +359,13 @@ comms:
     compare.py, 5 completed arm JSONs (jevos-corpus, jevstudent x2, kev-0.8b x2) harvested into this worktree. Prior
     session still alive on tony-omen finishing laya-en-corpus (~84/94) + jevos-corpus-v4 (restarted w/ timeout 500).
     Setting up laya env on mn01 to run corpus-v4 arm locally instead of waiting ~2h on contended host.'
+- at: 2026-12-30 01:11
+  from: devin
+  text: 'progress: packet assembling on mn01. Coverage so far — jevos corpus.jsonl acc .638 (contended), jev-student
+    degenerate 0/94 both corpora, kev-0.8b acc .660 both corpora p50 <1.1s (beats jevos), laya-en .372/.309 + laya-ml
+    .340/.287 (correct-biased, needs domain temp refit). jevos corpus-v4 WEDGED: idc03 saturated (llama-server 168%/4c,
+    load ~18) — inference not completing even trivial probes in 300s; partial 39/94 reconstructed into packet as
+    jevos-partial + fair 39-case subset table (kev .692 v'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — bench scorer only; any persistent serving unit lands as a separate ansible card'
 action:
