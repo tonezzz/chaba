@@ -37,6 +37,8 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,6 +57,26 @@ CMS_MDDB = os.environ.get(
 INDEX_SLUG = "memory-inspect"
 MAX_VALUE_CHARS = 240
 DOC_LIMIT = 5000
+
+# The unit's TimeoutStartSec is 900s; keep the whole run well under it so a
+# degraded MDDB plane fails fast (exit 1) instead of dying as 'timeout'.
+RUN_BUDGET_S = 720
+# Abort the run after this many consecutive publish failures — when the CMS
+# write plane is saturated every remaining page fails anyway, and each
+# attempt can burn up to `timeout` seconds.
+CONSEC_FAIL_BREAKER = 4
+TRANSIENT_HTTP = {408, 425, 429, 500, 502, 503, 504}
+
+
+class _AbortRun(Exception):
+    """Abort the run early — budget exhausted or plane saturated."""
+
+
+_T0 = 0.0
+
+
+def _elapsed() -> float:
+    return time.monotonic() - _T0 if _T0 else 0.0
 
 # Entries whose join key suggests a credential — redact the value but keep
 # the row so drift/growth is still visible.
@@ -75,12 +97,29 @@ SECRET_VALUE_RE = re.compile(
 REDACTED = "*(redacted)*"
 
 
-def _post(base: str, path: str, payload: dict, timeout: int = 60):
+def _post(base: str, path: str, payload: dict, timeout: int = 60,
+          attempts: int = 3):
     body = json.dumps(payload).encode()
-    req = urllib.request.Request(f"{base}{path}", data=body,
-                                 headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read() or b"null")
+    for i in range(attempts):
+        req = urllib.request.Request(f"{base}{path}", data=body,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read() or b"null")
+        except urllib.error.HTTPError as e:
+            if e.code not in TRANSIENT_HTTP or i == attempts - 1:
+                raise
+            try:
+                wait = float(e.headers.get("Retry-After") or 0)
+            except (TypeError, ValueError):
+                wait = 0.0
+            time.sleep(max(5 * (i + 1), min(wait, 60.0)))
+            continue
+        except (TimeoutError, urllib.error.URLError):
+            if i == attempts - 1:
+                raise
+        time.sleep(5 * (i + 1))
+    raise AssertionError("unreachable")
 
 
 def meta1(meta: dict, name: str, default: str = "") -> str:
@@ -258,6 +297,9 @@ def run_lane(lane: str, cms_collection: str, banks: dict[str, dict],
              args, now: str) -> int:
     summaries, pages = [], {}
     for bank in lane_banks(lane, banks):
+        if _elapsed() > RUN_BUDGET_S:
+            raise _AbortRun(
+                f"run budget {RUN_BUDGET_S}s exhausted during bank scan")
         if args.bank and bank["bank"] != args.bank \
                 and bank["collection"] != f"ada-ha-bank-{args.bank}":
             continue
@@ -280,7 +322,11 @@ def run_lane(lane: str, cms_collection: str, banks: dict[str, dict],
                               index_page(lane, summaries, now)),
                  **pages}
     failed = 0
+    consec_fail = 0
     for slug, (title, content) in pages.items():
+        if _elapsed() > RUN_BUDGET_S:
+            raise _AbortRun(
+                f"run budget {RUN_BUDGET_S}s exhausted before {slug}")
         extra = {"report_role": ["index" if slug == INDEX_SLUG else "leaf"]}
         if slug != INDEX_SLUG:
             extra["parent"] = [INDEX_SLUG]
@@ -293,11 +339,17 @@ def run_lane(lane: str, cms_collection: str, banks: dict[str, dict],
         try:
             publish(cms_collection, slug, title, content, lane, extra,
                     now, args.cms_mddb)
+            consec_fail = 0
             print(f"  {cms_collection}/{slug}: ok ({len(content)} chars)")
         except Exception as e:
+            consec_fail += 1
+            failed += 1
             print(f"  {cms_collection}/{slug}: PUBLISH FAIL {e}",
                   file=sys.stderr)
-            failed += 1
+            if consec_fail >= CONSEC_FAIL_BREAKER:
+                raise _AbortRun(
+                    f"{consec_fail} consecutive publish failures — "
+                    "CMS write plane saturated, aborting early")
     return failed
 
 
@@ -311,20 +363,27 @@ def main() -> int:
     ap.add_argument("--cms-mddb", default=CMS_MDDB)
     args = ap.parse_args()
 
+    global _T0
+    _T0 = time.monotonic()
+
     lanes = load_lanes()
     banks = load_banks()
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     failed = 0
-    for lane in ([args.lane] if args.lane else sorted(lanes)):
-        cms_collection = lanes.get(lane)
-        if not cms_collection:
-            print(f"! lane {lane}: no cms_collection — skipped",
-                  file=sys.stderr)
-            failed += 1
-            continue
-        print(f"lane {lane} -> {cms_collection}")
-        failed += run_lane(lane, cms_collection, banks, args, now)
+    try:
+        for lane in ([args.lane] if args.lane else sorted(lanes)):
+            cms_collection = lanes.get(lane)
+            if not cms_collection:
+                print(f"! lane {lane}: no cms_collection — skipped",
+                      file=sys.stderr)
+                failed += 1
+                continue
+            print(f"lane {lane} -> {cms_collection}")
+            failed += run_lane(lane, cms_collection, banks, args, now)
+    except _AbortRun as e:
+        print(f"! aborting run: {e}", file=sys.stderr)
+        return 1
     return 1 if failed else 0
 
 
