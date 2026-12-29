@@ -1,0 +1,75 @@
+title: tony-dell xrdp reconnect SIGSEGV — state re-verification + fix evaluation (read-only)
+date: 2026-12-29
+dispatch: 20261229-184734-intermittent-xrdp-0-10-1-4-1ub
+card: xrdp-sigsegv-reconnect-tony-dell
+ref: OPS-2968
+parent_evidence: docs/dispatch-outcomes/2026-12/dispatch-outcome-20261222-071612-run-on-tony-dell-read-only-dia.md
+scope: |
+  Attempt-2 dispatch (attempt 1 on tony-omen died in ~6s on infra, not task).
+  Re-verified live state on tony-dell via SSH as user tony (adm group,
+  NOPASSWD journalctl) and evaluated the spec's three work branches:
+  (1) Tony retry, (2) approved xrdp+sesman restart, (3) upgrade/workaround.
+  No mutations performed.
+
+live_state_2026-12-29: |
+  - Packages unchanged: xrdp 0.10.1-4.1ubuntu0.1, xorgxrdp 1:0.10.2-1build1
+    (Ubuntu 26.04.1 resolute; apt candidate == installed, no newer package).
+  - ZERO RDP connections since 2026-12-22 07:08 — xrdp.log current file empty
+    since 12-26, xrdp.log.1.gz (through 12-25 19:32 rotation) shows no
+    connection events after the 07:08 SIGSEGV; journal -u xrdp.service has no
+    entries at all since the 12-27 journal floor (older entries vacuumed).
+  - Host rebooted 2026-12-25 ~19:30. RDP session :10 (the reconnect target)
+    NO LONGER EXISTS — /tmp/.X11-unix has X0/X20/X99/X100 only; no
+    xrdp-sesexec, xrdp-chansrv, or Xorg :10. Console desktop on vt2/X0 healthy.
+    loginctl shows an active chrome-remote-desktop session (c1) — CRD is a
+    live alternate remote path.
+  - xrdp.service + xrdp-sesman.service already restarted 4x since the crashes
+    (12-22 09:49, 12-22 11:40, 12-24 13:14, 12-25 19:32 boot). Spec item (2)'s
+    restart has effectively already happened; nothing to orphan now.
+  - /var/crash/_usr_sbin_xrdp.0.crash (12-21 17:34) still present, root:whoopsie
+    640 — unreadable as tony, no NOPASSWD apport path; no backtrace available.
+  - /etc/xrdp/reconnectwm.sh is the stock no-op stub — sesman reconnect path
+    intact, nothing custom to re-verify.
+  - xrdp listening *:3389; UFW tailnet-only posture from OPS-2947 unchanged.
+
+root_cause_assessment: |
+  Signature matches upstream bug class fixed in xrdp v0.10.5 (2026-01-27):
+  neutrinolabs/xrdp PR #3680 "[V0.10] resize_queue: Create before drdynvc is
+  available" (issue #3672). Mechanism: aFreeRDP rejects the DRDYNVC
+  "Microsoft::Windows::RDS::DisplayControl" channel -> client answers
+  creation_status != 0 -> `dynamic_monitor_open_response: error` +
+  `xrdp_channel_process failed` (benign-looking, appears on successful
+  reconnects too) -> drdynvc/resize-queue left unavailable -> SIGSEGV when the
+  display server requests a resize during reconnect negotiation. Explains
+  intermittency (needs a resize in the vulnerable window) and why identical
+  ERROR lines precede successes. UNCONFIRMED without a backtrace — alternate
+  candidates in the egfx path cannot be excluded. Ubuntu resolute ships only
+  0.10.1-4.1ubuntu0.1; upstream is at v0.10.8 (2026-12-25) which also carries
+  multiple post-0.10.1 CVE fixes (v0.10.6/0.10.7/0.10.8 security batches).
+
+options_evaluated: |
+  A) Surgical workaround (recommended): add `enable_dynamic_resizing=false`
+     to the [Xorg] stanza of /etc/xrdp/xrdp.ini on tony-dell. xrdp then skips
+     the DisplayControl channel and client-driven resize entirely — removes
+     both the ERROR noise and the crash path. Keeps egfx/GFX. Cost: phone can
+     no longer dynamically resize the session (irrelevant on a phone).
+     Reversible (delete line). Per maintainer matt335672 this knob is the
+     supported way to silence the DisplayControl open (discussion #3237).
+     Apply needs xrdp.service restart only — NOT sesman (no xrdp sessions
+     exist to orphan; console session unaffected either way).
+  B) `drdynvc=false` in [Channels] — blunter; also kills egfx (rides drdynvc
+     in 0.10.x) -> loses GPU-accelerated graphics. Not preferred over A.
+  C) Upgrade xrdp to >=0.10.5 (real fix + security backlog) — no Ubuntu
+     package; would mean building 0.10.8 from source on the prod host or
+     waiting for Debian/Ubuntu to ship it. Bigger job, separate card.
+  D) Client-side: disable dynamic resolution/GFX in the aFreeRDP app on the
+     phone — app settings not reachable from fleet; aFreeRDP rejecting
+     DisplayControl is normal client behavior, not a misconfiguration.
+  E) Do nothing: crash is latent — needs an existing disconnected session +
+     resize race; zero attempts in 7 days and the :10 session is gone.
+
+recommendation: |
+  Option A now (cheap, reversible, kills the whole crash class), then let
+  Tony use RDP normally. Defer C to a dedicated upgrade card if/when wanted —
+  note the security-fix backlog makes it worthwhile independently.
+  Spec-literal alternative: Tony retries first; apply A only on recurrence.
