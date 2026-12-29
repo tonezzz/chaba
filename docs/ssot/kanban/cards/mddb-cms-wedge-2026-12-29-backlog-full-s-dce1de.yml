@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-2026-12-29-backlog-full-s-dce1de
 title: mddb-cms wedge 2026-12-29 — backlog-full socket + watchdog probe gap
 column: backlog
-updated: 2026-12-29 08:55
+updated: 2026-12-29 09:18
 priority: high
 tags:
 - ops
@@ -87,5 +87,12 @@ comms:
     (69.37GB->5.93GB); the 2026-12-28 weekly compact skipped at 88.31GB because the bank was already wedged/unreachable.
     WriteAdmission is still pinned 16/16 even for skipEmbeddings probes; embedding queue is low, so this is now
     core bbolt write/memory/storage contention, not primarily e'
+- at: 2026-12-29 09:18
+  from: devin
+  text: 'UPDATE 09:20 ICT — wedge RECURRED ~70min after manual restart: probes timed out again 08:56, container
+    auto-restarted 08:57 (watchdog gated restart or restart-policy; exitcode=0 clean). Pattern identified: RESTART-CATCH-UP
+    DEATH SPIRAL — each restart leaves mddbd at ~90-95% CPU for 30-60min doing catch-up (vector index rebuild +
+    refused-write replay) on a 102GB bbolt DB while disk does ~300-500MB/s writes (sda ~57% util); writes slow to
+    ~30-60s each → writeAdmission 16/16 saturated → probes time'
 spec_verified: '2026-12-29'
 ansible: 'na: incident-response card — diagnosis + watchdog design fix, not a repeatable provision'
