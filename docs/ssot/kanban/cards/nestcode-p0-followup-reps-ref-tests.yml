@@ -1,7 +1,7 @@
 id: nestcode-p0-followup-reps-ref-tests
 title: 'NestCode P0 follow-up: reps=3, weaker stage-2, reference tests, stage-1 screen'
 column: doing
-updated: 2026-12-30 03:14
+updated: 2026-12-30 03:17
 brief: 'P0 pilot (OPS-3522, 2026-12-29) showed the pseudocode+tests intermediate artifact does NOT beat direct spec->code
   at n=11 (strong stage-1: 1st-pass 55% vs 64%, fix_mean 0.82 vs 0.64). Before any infra spend (bitnet.cpp, Qwen3-Coder-8B)
   this follow-up hardens the measurement.'
@@ -267,6 +267,13 @@ comms:
     — pilot pct-adversarial 4/4 was luck. Held-out rust suite landed+scored (self 76-82% vs heldout 67-70%). gemma31b
     stage-1 screen 86% parse_ok. Weak stage-2 (gemma31b/llama3.2:3b) + omen screen still running on congested lanes
     — will report partial + resume cmds.'
+- at: 2026-12-30 03:17
+  from: devin
+  text: 'DONE (commit bdf9526 on dispatch branch). reps=3 gemini sweep complete: pc BEATS direct (1st 64% vs 48%,
+    final 82% vs 76%, fix_mean 0.73 vs 1.06 = -31%, fewer tokens) — pilot verdict was small-n luck; pct neutral.
+    Held-out rust suite landed (heldout_rust.py + 11 gold-validated modules): self-final 76-82% vs heldout 67-70%.
+    Stage-1 screen: gemma31b 86% parse_ok via litellm. PARTIAL: omen stage-1 screen + weak stage-2 (gemma31b/llama3.2:3b)
+    still running on congested lanes — tails carded OPS-3692;'
 spec_verified: '2026-12-29'
 ansible: 'na: eval/bench card — repo + litellm/ollama lanes only; any bitnet.cpp/ollama serving changes land as
   separate cards carrying playbook paths'
