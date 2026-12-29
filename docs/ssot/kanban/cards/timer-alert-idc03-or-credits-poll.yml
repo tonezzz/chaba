@@ -1,7 +1,7 @@
 id: timer-alert-idc03-or-credits-poll
 title: Timer or-credits-poll on idc03 failing
 column: backlog
-updated: 2026-12-28 17:31
+updated: 2026-12-29 16:15
 priority: high
 auto_done_when:
 - job_green:or-credits-poll@idc03
@@ -10,8 +10,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-28 17:01) of `or-credits-poll.service` on `idc03` result=exit-code — investigate journal:
-  `journalctl --user -u or-credits-poll.service` on the host. See CMS `timer-timeline-idc03`.'
+note: 'Last run (12-28 17:01) of `or-credits-poll.service` on `idc03` result=exit-code — investigate journal: `journalctl
+  --user -u or-credits-poll.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: OPS-3555
 comms:
 - at: 2026-12-28 17:21
@@ -26,17 +26,19 @@ comms:
     shares credit)'
 - at: 2026-12-28 17:21
   from: chaba
-  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares
-    credit)'
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares credit)'
 - at: 2026-12-28 17:31
   from: devin
-  text: '[still suspicious] Last run (12-28 17:01) of `or-credits-poll.service` on `idc03` result=exit-code
-    — investigate journal: `journalctl --user -u or-credits-poll.service` on the host. See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] Last run (12-28 17:01) of `or-credits-poll.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u or-credits-poll.service` on the host. See CMS `timer-timeline-idc03`.'
 - at: 2026-12-28 19:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: Investigate the failure of `or-credits-poll.service` on host `idc03` by checking the systemd user
-  journal via `journalctl --user -u or-credits-poll.service` and referencing the CMS `timer-timeline-idc03`.
-  The target host is `idc03` and the matching repo is `chaba`. The done-condition is verified when the
-  root cause of the exit-code failure is identified, documented in the CMS, and the service run succeeds
-  or is mitigated.
+- at: 2026-12-29 16:15
+  from: devin
+  text: 'Triage (2026-12-29): active (still suspicious) — last run 12-28 17:01 exit-code; spec drafted. Next: inspect
+    journal on idc03, fix cause, confirm next run green.'
+spec: Investigate the failure of `or-credits-poll.service` on host `idc03` by checking the systemd user journal
+  via `journalctl --user -u or-credits-poll.service` and referencing the CMS `timer-timeline-idc03`. The target
+  host is `idc03` and the matching repo is `chaba`. The done-condition is verified when the root cause of the exit-code
+  failure is identified, documented in the CMS, and the service run succeeds or is mitigated.
