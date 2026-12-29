@@ -1,7 +1,7 @@
 id: ssot-jobs-yml-register-ada-memory-digest-e5873b
 title: 'ssot.jobs.yml: register ada-memory-digest + ada-memory-search-ledger timers (ADA-3052)'
 column: doing
-updated: 2026-12-29 12:04
+updated: 2026-12-29 12:06
 brief: Codify the two ADA-3052 memory timers (digest + ledger rollup) in ssot.jobs.yml; hand units already live
   on idc03, rendered units supersede on converge.
 priority: medium
@@ -374,6 +374,13 @@ comms:
     env but live digest unit pins MDDB_BASE_URL=100.102.134.91:11023 + PYTHONUNBUFFERED (ada-voice f120475 — without
     it digests write degraded; canonical unit scripts/ada-memory-digest.service carries same pin). Registering with
     env preserved.'
+- at: 2026-12-29 12:06
+  from: devin
+  text: 'DONE — commit 26dc91494c4 on dispatch branch (+81c2053 outcome doc). ssot.jobs.yml: both ADA-3052 entries
+    registered (emit_run:true, condition_path, cwd ada-voice); digest carries env MDDB_BASE_URL+PYTHONUNBUFFERED
+    per live unit/ada-voice f120475 — spec omitted env, would have written degraded digests. Rendered+committed
+    systemd/generated/idc03 4 units + jobs.idc03.yml catalog. Installed on idc03 via render-jobs --install --ids
+    (ansible converge unavailable from idc03 — controller is tony-dell, '
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/jobs-units-converge.yml
 claim:
