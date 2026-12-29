@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-weekly-digest
 title: Timer weekly-digest on tony-omen failing
-column: backlog
-updated: 2026-12-29 20:05
+column: doing
+updated: 2026-12-29 23:06
 priority: high
 tags:
 - timer-alert
@@ -101,6 +101,16 @@ comms:
 - at: 2026-12-29 20:05
   from: chaba
   text: 'idc03 retry backoff: fail 2/3 — next claim not before 12-29 21:05'
+- at: 2026-12-29 23:05
+  from: chaba
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 23:06
+  from: idc03
+  text: claimed
+- at: 2026-12-29 23:06
+  from: chaba
+  text: 'kk_mac_local declined (ineligible: heartbeat_stale) — running the next lane'
 spec: 'Goal: Investigate why the last run of weekly-digest.service on tony-omen failed with an exit code on 2026-12-14
   07:03. Host: tony-omen. Repo: chaba. Constraints: Only use the journal command provided in the card (journalctl
   --user -u weekly-digest.service on tony-omen) and reference CMS timer-timeline-tony-omen as instructed; do not
@@ -111,16 +121,14 @@ spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798549427
+  status: running
+  queued_at: 1798560341
   task_class: summary
   executor: kk_mac_local
   repo: chaba
-  attempts: 2
+  attempts: 1
   last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
     the slot'
-  result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
-    slot'
   runner: idc03
 claim:
-  since: 2026-12-29 20:04
+  since: 2026-12-29 23:06
