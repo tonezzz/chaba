@@ -1,6 +1,6 @@
 id: timer-alert-idc03-llm-usage-digest
 title: Timer llm-usage-digest on idc03 failing
-column: backlog
+column: doing
 updated: 2026-12-29 20:47
 priority: high
 auto_done_when:
@@ -179,6 +179,9 @@ comms:
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:47
+  from: con01
+  text: claimed
 spec: 'Investigate the failure of the user systemd service `llm-usage-digest.service` on host `idc03` which resulted
   in an exit-code failure on 12-23 07:22. The runner will inspect the host journal using `journalctl --user -u llm-usage-digest.service`
   on `idc03` and cross-reference the CMS `timer-timeline-idc03` as noted in the card. Target repo: chaba. Done-condition:
@@ -188,13 +191,13 @@ ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798552021
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 vin-task-20261229-204601-investigate-the-failure-of-the.service: Failed with result ''exit-code''.
     | devin-task-20261229-204601-investigate-the-failure-of-the.service: Consumed 4.366s CPU time over 14.972s wall
     clock time, 262.2M memory peak.'
@@ -205,6 +208,6 @@ action:
   result: 'exit=1 vin-task-20261229-204601-investigate-the-failure-of-the.service: Failed with result ''exit-code''.
     | devin-task-20261229-204601-investigate-the-failure-of-the.service: Consumed 4.366s CPU time over 14.972s wall
     clock time, 262.2M memory peak.'
+  runner: con01
 claim:
-  since: 2026-12-29 20:41
-awaiting_action: true
+  since: 2026-12-29 20:47
