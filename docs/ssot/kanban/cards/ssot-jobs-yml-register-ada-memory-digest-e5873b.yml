@@ -1,7 +1,7 @@
 id: ssot-jobs-yml-register-ada-memory-digest-e5873b
 title: 'ssot.jobs.yml: register ada-memory-digest + ada-memory-search-ledger timers (ADA-3052)'
 column: doing
-updated: 2026-12-29 12:03
+updated: 2026-12-29 12:04
 brief: Codify the two ADA-3052 memory timers (digest + ledger rollup) in ssot.jobs.yml; hand units already live
   on idc03, rendered units supersede on converge.
 priority: medium
@@ -367,6 +367,13 @@ comms:
     worked: scp scripts/render-jobs.py + ssot.jobs.yml to /; Rendered units (ssot.jobs.yml -> systemd user) need
     BOTH the SSOT job removed an; "For card-state sweeps on idc03, run against %h/CascadeProjects/chaba-tony-dell
     ; `render-jobs.py --install` is scoped by `--ids` and safe for '
+- at: 2026-12-29 12:04
+  from: devin
+  text: 'started — verified live state on idc03: both hand units already enabled+active (digest ran rc=0 today 05:50,
+    ledger ran Mon 06:10 rc=0); ada-voice checkout already has both scripts. One spec deviation needed: card omits
+    env but live digest unit pins MDDB_BASE_URL=100.102.134.91:11023 + PYTHONUNBUFFERED (ada-voice f120475 — without
+    it digests write degraded; canonical unit scripts/ada-memory-digest.service carries same pin). Registering with
+    env preserved.'
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/jobs-units-converge.yml
 claim:
