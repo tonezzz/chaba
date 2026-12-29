@@ -1,7 +1,7 @@
 id: mddb-fork-route-http-v1-delete-batch-thr-904ac2
 title: 'mddb-fork: route HTTP /v1/delete-batch through BatchDeleter + batched afterDelete'
 column: review
-updated: 2026-12-29 20:24
+updated: 2026-12-29 20:45
 priority: high
 spec: 'Root cause of mddb-ops delete collapse + bbolt regrowth (MEM-3288). In services/mddbd/http_handlers_delete.go,
   handleDeleteBatch loops s.deleteDocumentInternal per doc = 2 bbolt fsync txs/doc (KV tx + FTSIndex.Remove tx)
@@ -222,6 +222,13 @@ comms:
   from: chaba
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-fork-route-http-v1-delete-batch-thr-904ac2-spec-gap
     (1 item(s): VERIFY: bench delete-batch 500 docs before/after on idc03 ops bank; expect 10-100x)'
+- at: 2026-12-29 20:45
+  from: devin
+  text: 'DEPLOYED + VERIFIED. Patch applied to mddb-fork fix/delete-batch-benchmem3288 (base feat/vector-skip-embed-skip-collections
+    @d06757e9, pushed to fork remote). Image localhost/mddb:2.19.16-deletebatch built on tony-dell via Dockerfile.release,
+    podman save|load to idc03. Deployed to mddb-ops (:11026) + mddb-cms (:11027); leader stays on 2.19.14-quantpersist
+    pending its own fleet-rollout pass (vectorskip-line jump incl. write-admission). Live bench on ops bank: add-batch
+    500 + delete-batch 500 x2 ='
 ref: MEM-3639
 spec_verified: '2026-12-29'
 ansible: 'na: code change in mddb-fork repo (services/mddbd Go), verified by go test + live delete-batch bench —
