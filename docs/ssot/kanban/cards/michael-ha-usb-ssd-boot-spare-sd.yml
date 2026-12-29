@@ -1,0 +1,88 @@
+id: michael-ha-usb-ssd-boot-spare-sd
+title: 'michael-ha: migrate HAOS to USB SSD boot + flash spare SD (needs site visit)'
+column: backlog
+updated: 2026-12-30 02:40
+priority: medium
+tags:
+- home-assistant
+- hardware
+- site-visit
+- michael-ha
+spec: 'Physical-access card — cannot be done remotely. Context: michael-ha (Pi5, HAOS 18.5) runs off a 32G SD manufactured
+  09/2023; see docs/ssot/jobs/home-assistant/2026-12-30-michael-ha-offdevice-backup.yml sd_wear_decision.
+
+
+  Do at next visit to Michael''s house:
+
+  1. USB SSD boot: buy SATA-USB or NVMe-USB enclosure + SSD (~$20-40), flash HAOS 18.5 image with rpi-imager, set
+  USB boot order in HAOS bootloader (BOOT_ORDER via rpi-eeprom or boot menu), move config via the now-working weekly
+  backups on tony-dell CIFS share (restore recipe in the job doc). Keep the SD inserted as fallback.
+
+  2. Spare flashed SD: flash a second 32G+ card with the same HAOS image during the same visit; store on-site.
+
+  3. UPS: NOT indicated (49d+ uptime, no undervoltage in logs) — revisit only if reboot events appear in HA history.
+
+
+  Done-when: michael-ha boots from USB SSD (verify: lsblk root on usb-storage, ha host info disk_*), spare SD verified
+  bootable or stored, card closed with photos/notes.'
+ref: HOM-3690
+comms:
+- at: 2026-12-30 02:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:tony-dell); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell); ada-voice-land-zombie-session-reaper-deploy-spec-gap
+    (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265 (host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (doing/running shares 2023, 32g,
+    assistant, backup, config, hao)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares home,
+    reboot, store, stored)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares config, during, michael)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stale-quantized-ann-checkpoint-db70e3'' (backlog/idle
+    shares config, during, restore)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares fallback, reboot, root)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''home-assistant-2026-11-1-flagged-insecur-1ee8a7'' (backlog/idle
+    shares assistant, home)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares hardware, physical)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/queued shares
+    during, flash)'
+awaiting_action: true
