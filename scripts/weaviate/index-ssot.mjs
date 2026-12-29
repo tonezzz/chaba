@@ -77,12 +77,35 @@ function chunkUuid(filePath, chunkIndex) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
+// Retry transient failures (network resets, 5xx, timeouts) — the embed
+// service and weaviate both hiccup under load; writes are idempotent by
+// deterministic UUID so a retry after a server-side success is safe.
+async function withRetry(fn, attempts = 3) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      lastErr = e;
+      if (i < attempts - 1) {
+        await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+      }
+    }
+  }
+  throw lastErr;
+}
+
 async function weaviateFetch(path, options = {}) {
-  const response = await fetch(`${WEAVIATE_API}${path}`, {
-    ...options,
-    signal: AbortSignal.timeout(60000),
+  return withRetry(async () => {
+    const response = await fetch(`${WEAVIATE_API}${path}`, {
+      ...options,
+      signal: AbortSignal.timeout(90000),
+    });
+    if (response.status >= 500) {
+      throw new Error(`weaviate ${response.status} on ${options.method || "GET"} ${path}`);
+    }
+    return response;
   });
-  return response;
 }
 
 async function connectToWeaviate() {
@@ -128,19 +151,21 @@ async function ensureCollection() {
 
 // Generate embedding using GPU service
 async function generateEmbedding(text) {
-  const response = await fetch("http://localhost:5000/embed-single", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, use_gpu: true }),
-    signal: AbortSignal.timeout(120000),
+  return withRetry(async () => {
+    const response = await fetch("http://localhost:5000/embed-single", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, use_gpu: true }),
+      signal: AbortSignal.timeout(180000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Embedding service error: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.embedding;
   });
-
-  if (!response.ok) {
-    throw new Error(`Embedding service error: ${response.status} ${response.statusText}`);
-  }
-
-  const data = await response.json();
-  return data.embedding;
 }
 
 // Detect language (simple heuristic)
@@ -424,50 +449,57 @@ async function main() {
     return;
   }
 
-  const newState = {};
-  // Unchanged docs carry their state forward.
-  for (const doc of unchanged) {
-    newState[doc.path] = prevDocs[doc.path];
-  }
-
+  // State is a conservative superset of what we believe is in Weaviate:
+  // it starts as a copy of the previous state, successes overwrite their
+  // entries, and removed-doc entries are only dropped after their chunks
+  // are actually deleted. Checkpointing every slice means a killed run
+  // resumes as a normal incremental pass instead of restarting from zero.
+  const newState = { ...prevDocs };
   const toIndex = [...changed, ...isNew];
   let failures = 0;
+  let indexed = 0;
 
-  await runPool(toIndex, async (doc) => {
-    const prev = prevDocs[doc.path];
-    try {
-      // indexDocument upserts chunks 0..n-1 and deletes the tail when
-      // the doc shrinks, so a mid-run failure leaves a retryable state:
-      // the prior state entry is kept below and the file still classifies
-      // as changed next run.
-      const chunkCount = await indexDocument(doc, prev?.chunkCount || 0);
-      newState[doc.path] = {
-        mtimeMs: doc.mtimeMs,
-        size: doc.size,
-        chunkCount,
-        type: doc.type,
-        category: doc.category,
-      };
-      return { ok: true };
-    } catch (error) {
-      failures++;
-      console.error(`Error indexing ${doc.path}:`, error.message);
-      // Keep any prior state entry so the next run retries as changed
-      // (correctly deleting the old chunk range). For brand-new docs there
-      // is no entry — POST+PATCH upserts heal partial writes on retry.
-      if (prev) newState[doc.path] = prev;
-      return { ok: false };
-    }
-  }, CONCURRENCY);
+  const SLICE = 250;
+  for (let s = 0; s < toIndex.length; s += SLICE) {
+    const slice = toIndex.slice(s, s + SLICE);
+    await runPool(slice, async (doc) => {
+      const prev = prevDocs[doc.path];
+      try {
+        // indexDocument upserts chunks 0..n-1 and deletes the tail when
+        // the doc shrinks, so a mid-run failure leaves a retryable state:
+        // the prior state entry is kept below and the file still classifies
+        // as changed next run.
+        const chunkCount = await indexDocument(doc, prev?.chunkCount || 0);
+        newState[doc.path] = {
+          mtimeMs: doc.mtimeMs,
+          size: doc.size,
+          chunkCount,
+          type: doc.type,
+          category: doc.category,
+        };
+        return { ok: true };
+      } catch (error) {
+        failures++;
+        console.error(`Error indexing ${doc.path}:`, error.message);
+        // newState already carries any prior entry (or none for new docs)
+        // — the file classifies as changed/new again next run.
+        return { ok: false };
+      }
+    }, CONCURRENCY);
+    indexed += slice.length;
+    await saveState(newState);
+    console.log(`checkpoint: ${indexed}/${toIndex.length} docs processed, state saved`);
+  }
 
   // Delete chunks for docs that vanished from the corpus.
   for (const path of removed) {
     try {
       await deleteDocChunks(path, prevDocs[path].chunkCount);
+      delete newState[path];
     } catch (error) {
       failures++;
       console.error(`Error deleting chunks for ${path}:`, error.message);
-      newState[path] = prevDocs[path]; // retry next run
+      // entry stays in newState -> retried next run
     }
   }
 
