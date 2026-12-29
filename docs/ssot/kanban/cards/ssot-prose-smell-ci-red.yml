@@ -1,7 +1,7 @@
 id: ssot-prose-smell-ci-red
 title: SSOT CI 'validate' (ssot-prose-smell) red on master — 25 flagged prose values
 column: doing
-updated: 2026-12-29 18:10
+updated: 2026-12-29 18:15
 brief: 'CI validate job fails on master and every PR: scripts/ssot-prose-smell.py flags 25 values >40 lines/40%+
   prose across docs/ssot/jobs/** and ssot.apps.mail-triage.yml. Pre-existing drift, unrelated to PR #416 (verified:
   same files flagged on master HEAD, ci-gate unaffected). Either trim/move the prose into job report docs or add
@@ -113,6 +113,13 @@ comms:
     must be re-run after ANY ssot.jobs.yml edit — jobs-rende; Merge-sweep/manual merges of dispatch branches based
     on older master can silentl; `scripts/render-jobs.py --host <h>` re-renders ALL units for that host and surfa;
     jobs-render-drift FAILs split cleanly into repo-side (committ'
+- at: 2026-12-29 18:15
+  from: devin
+  text: 'no-op: already resolved upstream. Fix be81e2db74e (2026-12-23 17:39) exempted docs/ssot/jobs/** job records
+    + trimmed ssot.apps.mail-triage.yml notes — merged to master ~6h after this card was filed. Verified at origin/master
+    HEAD f36f1bc55: ssot-prose-smell.py reports 0 flagged (exit 0); GitHub SSOT CI validate job green on all completed
+    master runs incl. HEAD, prose-smell step explicitly success. Note: the separate red streak 12-28→12-29 was step-4
+    ssot-validate-all.mjs (intermittent, now gree'
 spec: 'Goal: Resolve the red SSOT CI ''validate'' (ssot-prose-smell) status on master by addressing the 25 flagged
   prose values. Host/repo: chaba (domain matches SSOT docs, CI validate, and fleet ops). Constraints: Follow the
   existing SSOT prose validation rules in the repository without inventing new ones. Testable done-condition: The
