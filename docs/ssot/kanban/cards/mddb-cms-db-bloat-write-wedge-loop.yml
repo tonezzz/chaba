@@ -1,7 +1,7 @@
 id: mddb-cms-db-bloat-write-wedge-loop
 title: mddb-cms DB high-water bloat/write wedge loop — emergency compaction + job-runs offload decision
 column: backlog
-updated: 2026-12-29 08:55
+updated: 2026-12-29 08:56
 brief: 'mddb-cms write wedge is now primarily a 96GiB high-water bbolt/memory-capacity incident: compaction skipped
   because the bank was wedged, creating a self-reinforcing loop. Needs an emergency compact path plus structural
   job-runs/chat-offload decisions.'
@@ -147,3 +147,39 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares alone, demand,
     land, low, post, stat)'
+- at: 2026-12-29 08:56
+  from: tony
+  text: 'raised request emergency-mddb-cms-remediation-path-the-c911d5: Emergency mddb-cms remediation path? The
+    write plane is already degraded; compaction means a planned full write outage a'
+- at: 2026-12-29 08:56
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=ansible/playbooks/mddb-ops-maintenance.yml by devin: live
+    evidence verified during read-only idc03 dig; compaction path is the existing governed maintenance lane'
+requests:
+- id: emergency-mddb-cms-remediation-path-the-c911d5
+  ask: Emergency mddb-cms remediation path? The write plane is already degraded; compaction means a planned full
+    write outage and may need disk-space surgery.
+  status: open
+  at: 2026-12-29 08:56
+  from: tony
+  options:
+  - id: compact-after-prep
+    label: ★ compact after prep
+    description: 'Recommended: first measure/validate live-size + disk headroom, shed/stop conflicting writers,
+      relocate or explicitly approve removal of the 24.7GB ops rollback only if needed, then run the existing ansible
+      cms compact lane in a quiet window.'
+  - id: fix-gate-then-compact
+    label: fix gate then compact
+    description: First patch the ansible compact gate/live-size estimator so the 40%-of-bloated-file heuristic does
+      not block a clearly bloated DB, then run the same compaction.
+  - id: shed-writers-only
+    label: shed writers only
+    description: 'No compaction now: pause/reduce job-runs mirroring and chat fallback pressure, accept continued
+      CMS write degradation, reassess later.'
+  - id: migrate-split-first
+    label: migrate/split first
+    description: Prioritize per-collection storage/job-runs offload or moving mddb-cms off idc03 before another
+      compact; slower but structural.
+  suggested: compact-after-prep — ★ compact after prep
+spec_verified: '2026-12-29'
+ansible: ansible/playbooks/mddb-ops-maintenance.yml

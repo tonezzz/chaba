@@ -1,7 +1,7 @@
 id: idc03-host-cpu-saturation-wedge-residual
 title: idc03 host CPU saturation — residual mddb wedge driver after MEM-3515
 column: backlog
-updated: 2026-12-29 08:52
+updated: 2026-12-29 08:56
 brief: idc03 (4c/16G) runs at load 14-24 with mddb leader+cms, ollama LLM (qwen3:8b at ~94% CPU for 10h+), and 49
   user services. mddb-cms wedged again overnight 12-28/29 from host contention even with the embed-store-park fix
   live — write handlers hit 19m vs 2m timeout, search slots 4/4 rejecting. The embed amplifier is fixed; host capacity
@@ -118,5 +118,12 @@ comms:
     ~08:38 (25.5s load), requests took 1m20s-1m30s, mixed 200/500, then STOPPED on its own. Bounded burst, ~25min.
     NOT litellm (config only routes nomic-embed to idc03:11434 — verified all api_base entries). NOT any idc02 systemd
     unit found; likely the same class of interactive/dispatch eval as the dell leg, or a '
+- at: 2026-12-29 08:56
+  from: devin
+  text: '2026-12-29 09:00 ICT additional evidence: host saturation is not just mddb. ollama cgroup is uncapped at
+    ~4.27GB and currently holds 3 llama-server runners: active llama3.2:3b chat (~2.75GB RSS, ~70% CPU), bge-m3
+    embed (~1.24GB RSS), nomic embed (~0.13GB). At the same time mddb-cms is exactly at MemoryHigh (2.156GB/2.147GB)
+    with ~1.49m memory.events.high throttles, mddb-ops is near its high, and load is ~17/4 cores. This makes llama3.2
+    terminal-fallback traffic a concrete co-factor in the mddb-c'
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/idc03-memory-guard.yml
