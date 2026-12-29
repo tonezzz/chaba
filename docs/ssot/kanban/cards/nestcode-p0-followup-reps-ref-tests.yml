@@ -1,7 +1,7 @@
 id: nestcode-p0-followup-reps-ref-tests
 title: 'NestCode P0 follow-up: reps=3, weaker stage-2, reference tests, stage-1 screen'
 column: backlog
-updated: 2026-12-29 21:26
+updated: 2026-12-30 00:27
 brief: 'P0 pilot (OPS-3522, 2026-12-29) showed the pseudocode+tests intermediate artifact does NOT beat direct spec->code
   at n=11 (strong stage-1: 1st-pass 55% vs 64%, fix_mean 0.82 vs 0.64). Before any infra spend (bitnet.cpp, Qwen3-Coder-8B)
   this follow-up hardens the measurement.'
@@ -211,29 +211,31 @@ comms:
 - at: 2026-12-29 21:26
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-29 22:26'
+- at: 2026-12-30 00:27
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-30 00:27
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.91 > 0.75)'
 spec_verified: '2026-12-29'
 ansible: 'na: eval/bench card — repo + litellm/ollama lanes only; any bitnet.cpp/ollama serving changes land as
   separate cards carrying playbook paths'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798551033
+  status: queued
+  queued_at: 1798565268
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'exit=1 evin-task-20261229-203015-follow-up-to-nestcode-pseudoco.service: Failed with result ''exit-code''.
+  attempts: 0
+  last_failure: 'exit=1 evin-task-20261229-203015-follow-up-to-nestcode-pseudoco.service: Failed with result ''exit-code''.
     | devin-task-20261229-203015-follow-up-to-nestcode-pseudoco.service: Consumed 4.575s CPU time over 4.761s wall
     clock time, 249.6M memory peak.'
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  runner: tony-omen
-  task_id: 20261229-212332-follow-up-to-nestcode-pseudoco
   sweep:
     stale_running: 2026-12-29 21:24
     zero_commit: 2026-12-29 21:24
     zero_commit_streak: 1
-  verified: false
 claim:
   since: 2026-12-29 21:22
