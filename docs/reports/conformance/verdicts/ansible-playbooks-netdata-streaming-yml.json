@@ -9,19 +9,16 @@
   "strengths": [
     "Desired state is declared per-host in ansible/inventory/host_vars/*/vars.yml (verified: idc03 filtered set, con01/idc02/mn01/tony-dell '*') — converge-to-declared-SSOT pattern, matches declare-verify symmetry.",
     "Surgical scope: only the send-charts-matching line managed; api key/destination deliberately not templated (per-host credential stays host-local — secret-safe).",
-    "backup:true writes timestamped sibling before change; restart only fires on actual line change (handler on lineinfile); tony-omen receiver + tony-macbook excluded naturally via file-presence check + !macos.",
-    "Clear header: sibling playbook boundary documented (alarm-tuning owns health.d, this owns stream.conf), rollback path stated, usage shows --check --diff first.",
-    "YAML parses clean (1 play)."
+    "backup:true writes timestamped sibling before change; restart only fires on actual line change; tony-omen receiver + tony-macbook excluded naturally via file-presence check + !macos.",
+    "Gated apply added 2026-12-29 (card conformance-netdata-mn01-gated-apply-gaps): netdata_streaming_apply bool (default false) gates the lineinfile task and the Restart netdata handler carries the same when; card_id/card_ref assert fires on real apply runs (excluded under --check). The service-restart risk flagged in the prior verdict is now behind explicit approval + traceability.",
+    "Registered in playbook_registry (ssot.ansible-change-procedure.yml) 2026-12-29.",
+    "YAML parses clean; ansible-playbook --syntax-check rc=0 on tony-omen (2026-12-29)."
   ],
   "drift_or_risk": [
-    "Mutates hosts with NO apply/approved gate and no card_id: lineinfile + netdata.service restart run on any non-check invocation wherever /etc/netdata/stream.conf exists. A service restart is explicitly called out in the procedure as requiring approval ('play restarts a service ... get explicit approval'), and var_contract.gated_apply expects card_id traceability — neither exists. Worst case: unplanned netdata.service restart fleet-wide on a plain run.",
-    "Not registered in playbook_registry — minor discoverability gap.",
     "Restart handler has no pre-check that the unit exists/is-managed; on a host with stream.conf but no systemd netdata unit the handler would fail (mitigated today: all stream.conf hosts run native netdata)."
   ],
-  "verdict": "drift",
-  "followups": [
-    {"kind": "card", "ref": "conformance-netdata-mn01-gated-apply-gaps", "note": "New card filed this sweep — add netdata_streaming_apply + card_id assert gating lineinfile + restart handler (service restart makes the gate more important here than for file-only converge)."}
-  ],
+  "verdict": "conformant",
+  "followups": [],
   "children": [],
-  "evidence": "read playbook end-to-end (87 lines); confirmed lineinfile/handler tasks gated only by `netdata_stream_stat.stat.exists`, no *_apply var or card_id; verified host_vars netdata_send_charts_matching declared for idc02/idc03/con01/mn01/tony-dell; ansible-playbook --syntax-check rc=0 (run 2026-12-29 on con01 via payload script — dispatch-guard blocks the literal string in exec commands); yaml.safe_load OK; compared vs var_contract.gated_apply and approval-gate step 5"
+  "evidence": "re-verified 2026-12-29 post-fix: vars carry netdata_streaming_apply:false; assert 'Require card traceability for a gated apply run' gated on apply AND not ansible_check_mode; lineinfile when now [stat.exists, apply]; handler when apply; stat/debug report tasks stay ungated (read-only); ansible-playbook --syntax-check --check rc=0; yaml.safe_load OK"
 }
