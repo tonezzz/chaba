@@ -74,10 +74,13 @@ class TestViPaperMinHold(unittest.TestCase):
 
         mk1 = vp.update_shadow(ledger, "v1-minhold2q", ["A", "B"], bars_map, "2026-06-30")
         self.assertEqual(mk1["held_quarters"], {"A": 1, "B": 1})
+        self.assertIsNone(mk1["turnover"])  # seed obs: no prior book
 
         mk2 = vp.update_shadow(ledger, "v1-minhold2q", ["A", "C"], bars_map, "2026-09-30")
         self.assertEqual(mk2["held_quarters"], {"A": 2, "C": 1})
         self.assertEqual(ledger["shadow"]["v1-minhold2q"]["held_quarters"], {"A": 2, "C": 1})
+        # max(sells, buys): B exits (1/2) and C enters (1/2) -> 0.5
+        self.assertAlmostEqual(mk2["turnover"], 0.5)
 
     def test_update_shadow_backcompat_missing_held_quarters(self) -> None:
         ledger = {
@@ -87,6 +90,7 @@ class TestViPaperMinHold(unittest.TestCase):
         bars_map = {"A": _bars(10.0), "B": _bars(10.0)}
         mk = vp.update_shadow(ledger, "v1-minhold2q", ["A", "B"], bars_map, "2026-09-30")
         self.assertEqual(mk["held_quarters"], {"A": 2, "B": 1})
+        self.assertAlmostEqual(mk["turnover"], 0.5)  # B enters: 1/2 buys
 
 
 if __name__ == "__main__":

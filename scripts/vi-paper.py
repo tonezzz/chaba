@@ -813,6 +813,19 @@ def update_shadow(ledger: dict, variant_id: str, sel_syms: list[str],
         nav = prev_nav * (1.0 + period_ret)
     else:
         nav = nav0                        # baseline: start at nav0
+    # Selection turnover, same convention as the live book's
+    # turnover_frac (max(sells, buys) notional fraction): equal-weight
+    # shadow books make that max(exits/N_prev, entries/N_new), which
+    # also equals vi-evaluate's entrants/book-size mean_turnover when
+    # book size is stable. None on the seed observation (no prior
+    # book to diff against).
+    turnover = None
+    if prev_names:
+        prev_set, sel_set = set(prev_names), set(sel_syms)
+        exits = sum(1 for s in prev_names if s not in sel_set)
+        entries = sum(1 for s in sel_syms if s not in prev_set)
+        turnover = max(exits / len(prev_names),
+                       entries / len(sel_syms) if sel_syms else 0.0)
     held_quarters = {
         s: (int(prev_held[s]) + 1 if s in prev_held else 1)
         for s in sel_syms
@@ -823,6 +836,7 @@ def update_shadow(ledger: dict, variant_id: str, sel_syms: list[str],
     return {"nav": sh["nav"], "period_ret": period_ret,
             "cum_ret": (nav / nav0 - 1.0) if nav0 else None,
             "n_prev": len(prev_names),
+            "turnover": turnover,
             "held_quarters": held_quarters}
 
 
@@ -1662,7 +1676,9 @@ def build_narrative(period: dict, ledger: dict, rows: list,
             lines.append(
                 f"- **{vid}**: period {_pct(sv.get('period_ret'))} vs "
                 f"live {_pct(p.get('port_ret'))}; cum "
-                f"{_pct(sv.get('cum_ret'))}; {diff}.")
+                f"{_pct(sv.get('cum_ret'))}; turnover "
+                f"{_pct(sv.get('turnover'))} vs live "
+                f"{_pct(p.get('turnover_frac'))}; {diff}.")
 
     # ---- promotion review (OPS-2409: the scheduled decision point) --
     promo = p.get("promotion_review") or {}
@@ -2107,12 +2123,14 @@ def main() -> int:
             "sector_exclude": v.get("sector_exclude"),
             "projection": v.get("projection"),
             "pct_gate": v.get("pct_gate"),
-            "top_n": v.get("top_n"), "rule": s_rule,
+            "top_n": v.get("top_n"),
+            "min_hold_q": v.get("min_hold_q"),
+            "rule": s_rule,
             "notes": s_notes, "n": len(s_syms),
             "names": s_syms,
             "weight": (1.0 / len(s_syms)) if s_syms else None,
             "nav": mk["nav"], "period_ret": mk["period_ret"],
-            "cum_ret": mk["cum_ret"],
+            "cum_ret": mk["cum_ret"], "turnover": mk["turnover"],
             "vs_live": {"same": not only_sh and not only_lv,
                         "only_shadow": only_sh, "only_live": only_lv},
         }
