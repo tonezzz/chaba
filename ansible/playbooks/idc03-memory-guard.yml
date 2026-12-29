@@ -78,7 +78,7 @@
     # set-property cannot target a masked unit.
     guard_units:
       - {name: mddb.service, high_mib: 3800, max_mib: 4500, swap_max_mib: 2048, oom: -500, min_mib: 2048}
-      - {name: mddb-cms.service, high_mib: 2048, max_mib: 2500, swap_max_mib: 1024, oom: -400, min_mib: 512}
+      - {name: mddb-cms.service, high_mib: 3072, max_mib: 4096, swap_max_mib: 1024, oom: -400, min_mib: 512}
       - {name: mddb-ops.service, high_mib: 1536, max_mib: 2048, swap_max_mib: 512, oom: -400, min_mib: 256}
       - {name: jevos.service, high_mib: 1200, max_mib: 1600, swap_max_mib: 2048, oom: 500}
       - {name: runner-agent.service, high_mib: 400, max_mib: 600, swap_max_mib: 512, oom: 500}
@@ -175,13 +175,17 @@
         mode: "0644"
         content: |
           # Managed by chaba/ansible (idc03-memory-guard.yml). Do not edit on host.
-          # Aligns the cgroup cap with the quadlet's GOMEMLIMIT=1500MiB
+          # Aligns the cgroup cap with the quadlet's GOMEMLIMIT=2600MiB
           # (stacks/idc03/mddb-cms/mddb-cms.container — env lives there,
           # not in this drop-in; see MEM-2207 note in the play header).
+          # Raised 2048/2500 -> 3072/4096 on 2026-12-29 (OPS-3599): the cms
+          # bbolt DB grew to ~97G and the 1.5-2G envelope forced constant GC
+          # + cgroup reclaim -> writes slowed to ~30-60s -> writeAdmission
+          # saturated -> wedge loop. Host has headroom (16G total).
           [Service]
           MemoryMin=512M
-          MemoryHigh=2048M
-          MemoryMax=2500M
+          MemoryHigh=3072M
+          MemoryMax=4096M
           MemorySwapMax=1024M
           OOMScoreAdjust=-400
       tags: [guard]
