@@ -1,0 +1,75 @@
+---
+title: "bank-inspect.service timeouts — mddb-cms write-admission 503s vs no-retry client"
+subtitle: >
+  2026-12-29: card timer-alert-tony-dell-bank-inspect (OPS-3478). The
+  12-27 05:57 run's journal had rotated out (boot 12-27 06:34), but
+  identical timeouts recurred 12-28 05:42, 12-29 05:44 and a manual
+  12-29 08:01 run — same signature every time. Root cause is server-side
+  write-admission saturation on mddb-cms :11027 (idc03), amplified by a
+  client with zero retry/backoff and a 900s unit timeout.
+icon: database-check
+date: 2026-12-29
+card: timer-alert-tony-dell-bank-inspect
+ref: OPS-3478
+host: tony-dell (bank-inspect.service), idc03 (mddb-cms :11027)
+status: diagnosed-fix-committed-awaiting-merge-and-next-run
+owner: devin
+
+problem: >
+  bank-inspect.service (daily 05:40 + RandomizedDelaySec=5min,
+  TimeoutStartSec=900) intermittently dies 'timeout' since ~12-14 —
+  job-runs.jsonl shows 8 timeouts vs ~12 successes in the last 3 weeks;
+  successes take 9-215s, failures burn the full 900s then SIGTERM.
+
+findings:
+  - "Journal signature (identical on 12-28/12-29 runs): every CMS publish
+    logs 'PUBLISH FAIL HTTP Error 503: Service Unavailable' or 'timed
+    out' against http://100.102.134.91:11027/v1/add — ~40 pages across
+    lanes ada-cms-pages{,-kk,-kk-dev,-mn}. Inter-line gaps of 5s (fast
+    503) to ~60s (client-side urlopen timeout=60) accumulate past 900s."
+  - "Server side (idc03 journalctl --user -u mddb-cms.service): the 503s
+    are the write-admission backpressure shipped in mddb-fork
+    (card mddb-fork-cms-write-path-backpressure, branch
+    feat/write-admission-backpressure): 'write admission saturated: 16
+    writes in flight (limit 16), none finished within 5s — retry later
+    (503)'. Saturation persisted through the whole 05:41-06:04 window on
+    12-29 — writes from the whole fleet (bank-inspect burst + nest-*,
+    cms-h3-publish, board-api) while embed queue sat at ~350 deep and
+    idc03 load was ~24. Earlier 12-28 entries show /v1/add handlers
+    finishing after the 2m HTTP write timeout (elapsed up to 17m)."
+  - "bank-inspect.py had no retry: _post() was a single urlopen, so every
+    page hitting a saturated window failed permanently, and hung
+    requests each burned the full 60s client timeout. The job exits 1 on
+    any publish failure anyway — the timeout only made it look hung and
+    held the unit for 15min."
+  - "CMS cross-ref: timer-timeline-tony-dell (ada-cms-pages) shows
+    bank-inspect 'timeout' exit=15 at 12-29 08:16; global-index-bars
+    also timed out in the same 08:01 window — consistent with a shared
+    degraded-MDDB period, not a bank-inspect bug."
+  - "MDDB :11027 /v1/health and /v1/add are healthy NOW (200 in ~15-100ms,
+    probe add+delete verified) — the saturation is windowed, matching the
+    intermittent success/timeout pattern in job-runs.jsonl."
+
+fix:
+  - "scripts/ada/bank-inspect.py (this dispatch's branch): _post() now
+    retries transient failures — HTTP 429/5xx and timeouts/URLError —
+    up to 3 attempts with 5s/10s backoff, honoring the server's
+    Retry-After header (capped 60s). run_lane() gained a run budget
+    (RUN_BUDGET_S=720 < TimeoutStartSec=900) checked before each bank
+    scan and each publish, plus a consecutive-failure breaker
+    (CONSEC_FAIL_BREAKER=4) that raises _AbortRun -> exit 1. Degraded
+    windows now fail fast and honest instead of timing out."
+  - "Verified: py_compile clean; --dry-run --lane tony renders all pages
+    against live MDDB; _post retry path exercised (404 raises
+    immediately, conn-refused retries then raises, healthy /add 200)."
+
+followups:
+  - "Server-side saturation is the real fix surface and is already
+    tracked: mddb-cms write admission + embed spill (MEM-2768,
+    docs/ssot/jobs/mddb/2026-12-20-mddb-write-backpressure-spill-
+    checkpoints.yml), embed queue depth ~350 on idc03, idc03 load ~24 —
+    covered by existing mddb/embed-lane chronic job cards; no new card
+    filed from this dispatch."
+  - "auto_done_when job_green:bank-inspect@tony_dell closes when the next
+    scheduled run (2026-12-30 ~05:40) is green; if MDDB is saturated
+    again the run now exits 1 quickly rather than timing out."
