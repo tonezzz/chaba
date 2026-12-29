@@ -1,0 +1,97 @@
+id: nestcode-p0-followup-reps-ref-tests
+title: 'NestCode P0 follow-up: reps=3, weaker stage-2, reference tests, stage-1 screen'
+column: backlog
+updated: 2026-12-29 18:16
+brief: 'P0 pilot (OPS-3522, 2026-12-29) showed the pseudocode+tests intermediate artifact does NOT beat direct spec->code
+  at n=11 (strong stage-1: 1st-pass 55% vs 64%, fix_mean 0.82 vs 0.64). Before any infra spend (bitnet.cpp, Qwen3-Coder-8B)
+  this follow-up hardens the measurement.'
+priority: medium
+tags:
+- nestcode
+- eval
+spec: 'Follow-up to nestcode-pseudocode-rust-eval P0 pilot (report: evals/nestcode/reports/2026-12-29-p0-rust-ablation.md;
+  harness: evals/nestcode/run_eval.py arms direct|pc|pct + --fix-iters + --rust-host tony-dell verify; corpus: evals/nestcode/rust-tasks.jsonl
+  11 tasks 4g/3h/4a).
+
+
+  DO:
+
+  1. Reps=3 on the same 11 rust tasks, arms direct|pc|pct, stage-2 gemini-3.5-flash-lite-free constant — tighten
+  the n=11 single-rep noise (pct adversarial went 4/4 vs direct 3/4; needs reps to tell signal from luck).
+
+  2. Stage-1 screen: hermes3:8b and qwen3:14b on tony-omen ollama (run C with hermes3:8b was in flight at dispatch
+  close — results-rust-p0-c.jsonl is worktree-local/gitignored, rerun ~30min if lost). Record stage1_parse_ok rate
+  per model — llama3.2:3b was 2/11, the format-adherence gate.
+
+  3. Weaker stage-2 arm: qwen3:14b @ omen (or another sub-frontier model) direct vs pct — the artifact may matter
+  MORE when stage-2 is weaker; current stage-2 may be too strong to show the effect.
+
+  4. Hidden reference-test suite for rust-tasks: model-written #[cfg(test)] is self-consistency only (rust-h-file-id-ref
+  broke on YAML-in-Rust-string escapes on ALL arms). Add a per-task reference test module appended at verify time,
+  or a gold-similarity check vs rust/board-scan sources.
+
+  5. If any arm shows >=15-20% fewer fix-iters or higher first-pass at <= cost/wall-time vs direct, THEN revisit
+  deferred infra (bitnet.cpp unit via ansible, Qwen3-Coder-8B pull) as separate cards.
+
+
+  DONE WHEN: results-rust-*.jsonl with reps>=3 summarized in an updated report + ssot.nest-bench.yml nestcode status;
+  reference-test mechanism landed or carded.'
+ref: OPS-3636
+comms:
+- at: 2026-12-29 18:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265 (host:tony-dell, host:tony-omen); fleet-status-phone-vitals-lane
+    (host:tony-dell); restart-cadence-evidence-2026-12 (host:tony-dell, host:tony-omen) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares gitignored,
+    jsonl, lost, show, worktree)'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-pseudocode-rust-eval'' (review/done shares code, direct,
+    fewer, nestcode, pilot, pseudocode)'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-research-corpus'' (review/done shares bitnet, code, corpu,
+    gemini, nestcode, pseudocode)'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares deferred, jsonl, record, source, worktree)'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-diff-similarity-scorer'' (backlog/idle shares nestcode,
+    reference, similarity)'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares mean, went)'
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-host-cpu-saturation-wedge-residual'' (backlog/idle shares
+    ollama, qwen3)'
+awaiting_action: true
