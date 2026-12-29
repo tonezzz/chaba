@@ -171,7 +171,36 @@ comms:
     (14/24yrs); dn mixed — ambiguous vs spec gate. Data verified local on con01: 29 syms/10 sectors (TRANS+FIN singletons
     = no peers), 41.7k |ret|>2% events, prices in set_pit_stocks_tr. Raising board request for run/close/hold —
     open request blocks re-dispatch.'
+- at: 2026-12-30 03:01
+  from: devin
+  text: 'raised request sympathy-gate-decision: You held this card 2026-12-29 20:59 (premise weakened by OPS-3660
+    yearly-stability null) but the auto-queue re-dispatche'
 ref: OPS-3661
 claim:
   since: 2026-12-30 02:55
   session: 20261230-025611-after-name-x-realizes-ret-2-me
+requests:
+- id: sympathy-gate-decision
+  ask: 'You held this card 2026-12-29 20:59 (premise weakened by OPS-3660 yearly-stability null) but the auto-queue
+    re-dispatched it overnight. Gate vs spec (run only if impulse-response shows post-jump drift rather than reversion):
+    OPS-3660 verdict = UP-jumps DRIFT not revert (h21 +55bp, h63 +140bp pooled) BUT yearly-unstable (14/24yrs positive);
+    DN-jumps mixed — ambiguous gate. Feasibility verified on con01: set_jump_risk_scores.csv local (29 symbols,
+    10 sectors — BANK/ENERG have 6 names each, TRANS/FIN are singletons with zero peers, 41.7k |ret|>2% events 2000-2026),
+    prices in set_pit_stocks_tr (290 syms). Peer-sympathy is a different mechanism than own-name drift — the study
+    would measure same-sector peer forward returns h=1,2,3,5 vs non-event baseline WITH a yearly-stability split
+    (directly tests your concern). Run it, close it, or keep it held?'
+  status: open
+  at: 2026-12-30 03:01
+  from: devin
+  options:
+  - id: run-study
+    label: Run the peer-drift study — gate marginal-pass, cheap/local, tests different mechanism incl. yearly stability
+    action: queue
+    recommended: true
+  - id: close-not-worth-it
+    label: Close — OPS-3660 instability likely generalizes to peers; sympathy premise dead
+    action: close
+  - id: keep-held
+    label: Keep held — park until you revisit
+    action: hold
+  suggested: run-study
