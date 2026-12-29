@@ -211,3 +211,86 @@ Evidence supports a 3-tier map:
 - Scratch collections `eval-int8-ab-*`/`eval-int4-ab-handoff` deleted
   after the run; config stubs remain (harmless). Recreate procedure is in
   §Arm 1 if a bigger sample is needed.
+
+---
+
+## Addendum 2026-12-30 — full-corpus int8+diskOnlyVectors flip: FAILED recall gate, rolled back
+
+Dispatch 25691230-020651 executed Tony's approved bundle (board request
+`ops-plane-quantization-flip-needs-an-mdd-67bb56`, answer: "Bundle: one
+restart sets quantization=int8 on devin-handoff+devin-tony AND extends
+MDDB_VECTOR_ALGORITHMS for sq4 eval"). The sq4 half was already resolved
+by MEM-3645 (verdict: do NOT enable sq/sq4 — 768-dim legacy collections
+silently return total=0; env left at `flat,quantized`).
+
+### Source-verified mechanics (mddb-fork `persist-quantized@906cea45` = deployed `2.19.14-quantpersist`)
+
+- `planSearch(QuantizedDefault:true)` remaps algorithm `""`/`"flat"` →
+  `"quantized"` whenever `QuantizedVecIndex.HasCollection()` — i.e. once
+  the quantized index is populated, **flat becomes unreachable** for that
+  collection via every search path (HTTP, gRPC, MCP, /v1/eval).
+- Without `diskOnlyVectors` there is **no float32 rescore** — callers
+  would get raw int8 scores. With `diskOnlyVectors=true` the search runs
+  quantized-scan → exact rescore from the BoltDB vectors bucket
+  (`rescoreFromDisk`), the cms-proven pattern.
+- Oversample is hard-capped at **10.0** (`MaxOversample`, SEC-005) →
+  topK=10 yields only ~100 rescored candidates.
+
+### What was done (all reversible, verified end-to-end)
+
+1. Baseline: 8 probe queries × both whale collections via `queryVector`
+   (embed pool too flaky for text-query embeds; bge-m3 has no task
+   prefix so external `/api/embed` vectors are bit-identical) + the 5
+   stored devin-handoff golden queries. Artifacts:
+   `docs/reports/mddb-eval-2026-12-30/{qv-baseline,qv-after,handoff-golden-before,...}.json`.
+   Flat baseline on real corpus: golden r@10 = **0.0** (dedup pollution,
+   as previously diagnosed — not a quantization problem).
+2. Applied `quantization=int8 + diskOnlyVectors=true +
+   retrieval.oversample=10` to `ada-ha-bank-devin-handoff` (137k chunks)
+   and `ada-ha-bank-devin-tony` (113k chunks) via merge-PUT
+   `/v1/collection-config`; one `systemctl --user restart mddb.service`
+   on idc03 (index load 26s; RSS 3.87GB → 2.07GB; quantized .ann
+   checkpoints 156MB+109MB vs ~977MB float32).
+3. Post-flip probe comparison (same queryVectors, algorithm resolves
+   `quantized`): **top-10 Jaccard vs flat baseline ≈ 0.0–0.33** on both
+   collections. Exact-rescored scores dropped ~0.05 (e.g. 0.673→0.620) —
+   the flat top-10 docs fell outside the quantized top-100 candidate set.
+   Mechanism: int8 global-min/max calibration over 137k near-duplicate
+   job/*/session-dump vectors is too coarse; quantization noise exceeds
+   the score gaps inside dup clusters, so the ~100-candidate rescored set
+   misses true neighbours. Oversample cannot be raised past 10.
+   The 607-doc scratch A/B could not predict this — scale + dup density
+   is the variable.
+4. **Rolled back**: configs restored (verified: no quantization/
+   diskOnly/retrieval; evalSet+maxRevisions preserved), second restart.
+   Stale quantized .ann checkpoints resurrected the index anyway
+   (`indexes:{quantized:disk}`) — deleted
+   `mddb.db.ann/ada-ha-bank-devin-{handoff,tony}.ann` under
+   `podman unshare` + third restart. Final verify: algorithm=`flat`,
+   **Jaccard = 1.0 on all probes** (byte-identical top-10), vector-stats
+   shows `quantization: float32`, no diskOnly, queue empty.
+
+### Verdict
+
+- **int8/int4 + diskOnly on the two whale banks: NO-GO at current
+  oversample cap.** Recall-stability gate failed at full corpus; the RAM
+  win (~1.8GB observed) is not worth silent candidate-set churn on the
+  banks Ada actually searches.
+- The scratch-replica A/B method is insufficient for quantization arms —
+  future arms need either (a) full-corpus shadow collections, or
+  (b) candidate-set overlap metrics (e.g. rescored-candidate recall vs
+  flat top-N) rather than only top-10 Jaccard.
+- mddb-fork bug worth carding: quantized .ann checkpoint reloads even
+  after `quantization` is removed from collection config — silently
+  serves stale int8 with no rescore until the checkpoint is deleted.
+
+### State left behind
+
+- Prod :11023: fully restored — both collections float32/flat, verified
+  Jaccard 1.0 vs pre-flip baseline. Env untouched (`flat,quantized`).
+- con01 follower: was already snapshot-resyncing before this session
+  (leader log divergence from idc03 rebuild, MEM-3645); my restarts
+  reset its attempt twice — it retries automatically, 8.4GB snapshot
+  takes a while. Not caused by, but delayed by, this work.
+- `/v1/eval` on ada-ha-bank-devin-handoff dies with empty reply
+  (curl 52) — endpoint issue on the 137k-chunk collection, separate bug.
