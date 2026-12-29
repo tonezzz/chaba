@@ -1,0 +1,131 @@
+id: chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap
+title: 'chaba-phone-adaptive-heartbeat-cadence-d-316910: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-29 10:22
+brief: 'Auto-carded by merge-sweep: dispatch 20261229-095448-repo-chaba-phone-heartbeatagen covered only part of
+  chaba-phone-adaptive-heartbeat-cadence-d-316910''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-phone-adaptive-heartbeat-cadence-d-316910 — spec_coverage gap declared by dispatch 20261229-095448-repo-chaba-phone-heartbeatagen
+  (outcome doc dispatch-outcome-20261229-095448-repo-chaba-phone-heartbeatagen.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-adaptive-heartbeat-cadence-d-316910.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=chaba-phone-adaptive-heartbeat-cadence-d-316910 sig=01c4f04c43d8bf5a run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - done-when: beats ~15min apart with socket up / 5min down via phone-app-heartbeat.json timestamps on idc03
+
+  - unit tests for cadence transition if the project has agent tests
+
+
+  --- parent spec (context) ---
+
+  Repo: chaba-phone. HeartbeatAgent currently beats every 5min regardless. When the per-persona ControlAgent (/ws-control
+  push channel) is connected and healthy, the socket itself proves liveness — beats can relax to ~15min, cutting
+  radio wakeups and improving doze survival (the chronic phone-killer).
+
+
+  Design:
+
+  - HeartbeatAgent gets a cadence input: fast=5min (default/standalone), slow=15min. ControlAgent reports connection
+  state (already tracked for InboxAgent backoff — reuse that signal or add a shared ConnectivityBus/stateflow).
+
+  - Transition rules: on control-connect -> schedule next beat at slow cadence; on control-disconnect -> immediate
+  beat + revert to fast. Never skip a beat entirely — slow cadence still beats.
+
+  - First beat after service start stays fast (prove liveness early).
+
+  - Respect existing battery_exempt/doze logic unchanged.
+
+  - Server side needs no change: /phone-heartbeat ingest accepts any cadence; watchdog staleness threshold (10min
+  suppression noted earlier) — VERIFY the server watchdog tolerates 15min gaps before enabling slow cadence, or
+  raise its threshold. Check board-api phone-heartbeat consumer + watchdog suppression window on idc03 first; if
+  threshold <15min, either keep slow=12min or bump watchdog accordingly (note it in the card comms).
+
+
+  Done when: with control socket up, beats land ~15min apart (check ~/.local/state/phone-app-heartbeat.json timestamps
+  on idc03); with socket down, 5min cadence resumes; unit tests for cadence transition if the project has agent
+  tests.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/chaba-phone-adaptive-heartbeat-cadence-d-316910.yml
+  - host:idc03
+  status: queued
+  queued_at: 1798514566
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-29 10:22
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 10:22
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-land-memory-search-single-embed (host:idc03);
+    ada-voice-speaker-gate-ambient-audio-bef-e5a-spec-gap-ed7dd8 (host:idc03); conformance-sweep-20261228 (host:idc03);
+    gold-thb-usd-lab-fresh-data-csvs-live-on-f89-spec-gap-e1044b (host:idc03) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-adaptive-heartbeat-cadence-d-316910'' (review/done
+    shares 15min, 316910, adaptive, cadence, control, healthy)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares before, land, prove,
+    reuse)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares connection,
+    control, immediate)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares change, logic, threshold)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares either, suppression)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares channel, default,
+    json, local, shared)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, liveness, merged, side, window)'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: auto-carded from chaba-phone-adaptive-heartbeat-cadence-d-316910's spec_coverage gap — dispatch 20261229-095448-repo-chaba-phone-heartbeatagen
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261229-095448-repo-chaba-phone-heartbeatagen.md)
+    carry the context
+ref: OPS-3617
+awaiting_action: true
