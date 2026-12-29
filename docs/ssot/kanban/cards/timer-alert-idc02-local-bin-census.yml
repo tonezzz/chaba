@@ -1,6 +1,6 @@
 id: timer-alert-idc02-local-bin-census
 title: Timer local-bin-census on idc02 failing
-column: backlog
+column: doing
 updated: 2026-12-29 16:57
 priority: high
 auto_done_when:
@@ -63,6 +63,12 @@ comms:
   text: 'NOTE: possible file/host overlap with active card(s): conformance-netdata-mn01-gated-apply-gaps (host:idc02);
     hotmail-old-mail-triage (host:idc02); opencode-free-lane-default-model-dead (host:idc02); opencode-lane-promote-con01-lane-stage-s-f4f0d3
     (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 16:57
+  from: mn01
+  text: claimed
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'tony-omen defers: {"error": "not claimable (status=running)"}'
 spec: 'Goal: Investigate the failure of local-bin-census.service on idc02 by examining its systemd journal. Host/Repo:
   idc02 / chaba. Constraints: Only use the provided journal inspection command (journalctl --user -u local-bin-census.service)
   and consult the CMS timer-timeline-idc02 as referenced in the card. Testable done-condition: The runner successfully
@@ -72,7 +78,7 @@ spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible/systemd as needed'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798538248
   lane: free_lane
   lane_source: timer-alert
@@ -120,4 +126,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-29 16:57
