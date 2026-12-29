@@ -1,16 +1,12 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: review
-updated: 2026-12-29 16:39
+updated: 2026-12-29 16:41
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
-- at: 2026-12-26 06:57
-  from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-26T00:47:24Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-26 06:57
   from: chaba
   text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-26T00:47:24Z)
@@ -758,6 +754,12 @@ comms:
   text: 'pub milestone: card verified: fix-data-size-and-connection-errors-caus-6c9d3c on idc03 — dispatch/20261226-033535-fix-data-size-connection-errors
     already in origin/main — via patch-relay fix-data-size-and-conn — dispatch/20261226-033535-fix-data-size-connection-errors
     already in origin/main — via patch-relay fix-data-size-and-connection-errors-caus-6c9d3c-28ef5da842.bun [evt-7f50226d4331233a]'
+- at: 2026-12-29 16:41
+  from: devin
+  text: 're-run 6: 28ef5da LANDED on ada-voice origin/main via merge eef1d1a (deploy-key fix from re-run 5 worked
+    — merge-sweep auto-landed). Verified on main: test_transient_retry 13/13. Found+fixing a NEW unrelated regression:
+    Drop-34 single-embed (d8c9bb89) made bank=all hit live embed-pool-shim under MockTransport tests — test_cms_plane_circuit
+    2 fails ~10s stalls; fix in _single_embed_client, suite re-running now.'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
