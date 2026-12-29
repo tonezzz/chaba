@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
-column: doing
-updated: 2026-12-30 02:30
+column: review
+updated: 2026-12-30 02:40
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -301,27 +301,42 @@ comms:
     flat auto-remaps to quantized once populated, so diskOnly rescore was required). RESULT: recall gate FAILED
     at full corpus — top-10 Jaccard vs flat ~0.0-0.33 on both whales (int8 calibration too coarse inside near-dup
     clusters; oversample hard-capped at 10). Rolled back full'
+- at: 2026-12-30 02:40
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691230-020651-research-done-2026-12-22-githu/transcript.json | devin-task-25691230-020651-research-done-2026-12-'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-30 02:40
+  from: chaba
+  text: pushed dispatch/25691230-020651-research-done-2026-12-22-githu to origin
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798551760
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
   attempts: 1
-  result: 'exit=0 691229-185544-research-done-2026-12-22-githu/transcript.json | devin-task-25691229-185544-research-done-2026-12-22-githu.service:
-    Consumed 2min 6.526s CPU time over 1h 15min 4.095s wall clock time, 1.6G memory peak, 725.4M memory swap peak.'
+  result: 'exit=0 5691230-020651-research-done-2026-12-22-githu/transcript.json | devin-task-25691230-020651-research-done-2026-12-22-githu.service:
+    Consumed 1min 18.571s CPU time over 23min 49.598s wall clock time, 1.3G memory peak, 550.6M memory swap peak.'
   sweep:
     close_held: 2026-12-29 20:24
     spec_cov_carded: mddb-data-consolidation-eval-spec-gap
   runner: tony-dell
   task_id: 25691230-020651-research-done-2026-12-22-githu
+  verified: false
 claim:
   since: 2026-12-30 02:05
-  session: 25691230-020651-research-done-2026-12-22-githu
 requests:
 - id: ops-plane-quantization-flip-needs-an-mdd-67bb56
   ask: Ops-plane quantization flip needs an mddb restart (quantized index only populates at startup for existing
