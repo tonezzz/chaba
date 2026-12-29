@@ -364,14 +364,13 @@ def _staged_lane_hosts() -> set:
     mirrors dispatch_repos.staged_lane_hosts (KNB-2727 /
     opencode-lane-generalize-staged-dispatch): the queue-time staging
     window is a POOL, not a single host — idc02 + con01 serving at S3,
-    mn01 + tony-omen added 2026-12-28 (OPS-3530) ahead of their S0->S3
-    fast-track (inert until promoted: _staged_lane_defer treats the
-    S0 wrong_stage probe as transient, no attempt burned).
+    mn01 + tony-omen added 2026-12-28 (OPS-3530), tony-dell added
+    2026-12-29 (operator fast-track S0->S3).
     OPENCODE_STAGED_LANE_HOSTS (comma-separated) overrides the
     compiled pool so rollback to idc02-only is env-only."""
     raw = os.environ.get("OPENCODE_STAGED_LANE_HOSTS", "")
     hosts = {_canon_host(h) for h in raw.split(",") if str(h).strip()}
-    return hosts or {"idc02", "con01", "mn01", "tony-omen"}
+    return hosts or {"idc02", "con01", "mn01", "tony-omen", "tony-dell"}
 
 
 # claude executor gate (claude-dispatch lane, 2026-11-18 eval):

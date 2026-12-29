@@ -876,13 +876,14 @@ LANE_PROFILES = {
 # card carries an explicit pool pin — which runner-agent rebinds to
 # the serving host at start.
 # Pool members: idc02 + con01 serving at S3; mn01 + tony-omen joined
-# and fast-tracked to S3 on 2026-12-28 (OPS-3530, operator attestation)
-# — all four carry OPENCODE_LANES=1 + OPENCODE_BIN + litellm-chaba.env
-# and OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen in the
+# and fast-tracked to S3 on 2026-12-28 (OPS-3530, operator attestation);
+# tony-dell joined and fast-tracked to S3 on 2026-12-29 — all five carry
+# OPENCODE_LANES=1 + OPENCODE_BIN + litellm-chaba.env and
+# OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen,tony-dell in the
 # runner-agent env (staged-lane-pool.conf drop-in, codified in
 # ansible/inventory/host_vars/*/vars.yml).
 STAGED_LANE_HOST = "idc02"          # pool primary / envelope default
-STAGED_LANE_HOSTS = frozenset({"idc02", "con01", "mn01", "tony-omen"})
+STAGED_LANE_HOSTS = frozenset({"idc02", "con01", "mn01", "tony-omen", "tony-dell"})
 # OPENCODE_STAGED_LANE_HOSTS override: comma-separated host ids replace
 # the compiled pool — rollback to idc02-only is env-only, no code push.
 # runner-agent carries a lockstep mirror (_staged_lane_hosts).
