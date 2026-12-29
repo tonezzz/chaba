@@ -1,7 +1,7 @@
 id: jobrun-regress-audit-edge-upstreams-con01
 title: Job-run regression — audit-edge-upstreams on con01
 column: review
-updated: 2026-12-23 06:29
+updated: 2026-12-29 16:22
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -193,6 +193,14 @@ comms:
 
     - rc-streak: 14 consecutive failing runs (latest rc=1, result=exit-code, ts=2026-12-23T05:44:17+07:00)'
   req: jrd-jobrun-regress-audit-edge-upstreams-con01-e5
+- at: 2026-12-29 16:22
+  from: devin
+  text: 'Triage (2026-12-29): reopened/not-safe-close — Reopened by owner/sentinel after close; not safe to auto-close.
+    Next: confirm current health/evidence on target; keep open until owner confirms resolved.'
+- at: 2026-12-29 16:22
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
+    is required by devin: bulk triage: stamp missing metadata'
 action:
   type: dispatch
   status: done
@@ -251,3 +259,5 @@ claim:
 auto_done_when:
 - job_green:audit-edge-upstreams@con01
 autonomy: t2
+spec_verified: '2026-12-29'
+ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
