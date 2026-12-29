@@ -1,0 +1,114 @@
+id: network-cable-speed-bench-tool-spec-gap
+title: 'network-cable-speed-bench-tool: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-30 05:01
+brief: 'Auto-carded by merge-sweep: dispatch 25691230-040405-phase-1-mvp-1-build-scripts-op covered only part of
+  network-cable-speed-bench-tool''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: "REMAINDER of network-cable-speed-bench-tool — spec_coverage gap declared by dispatch 25691230-040405-phase-1-mvp-1-build-scripts-op
+  (outcome doc dispatch-outcome-25691230-040405-phase-1-mvp-1-build-scripts-op.md).\nParent card: docs/ssot/kanban/cards/network-cable-speed-bench-tool.yml
+  — read its spec and comms for full context; deliver ONLY the uncovered items below (earlier phases already merged
+  — do not redo them).\nspec-gap-chain: gen=1 root=network-cable-speed-bench-tool sig=01ed79ef8690b2ec run=1\n\nUNCOVERED
+  SPEC ITEMS:\n- Phase 2 follow-up (UFW iperf3 rule) / Phase 3 follow-up (fold into network-drift-audit + sysdiag)\n\n---
+  parent spec (context) ---\nPhase 1 (MVP):\n1. Build scripts/ops/net-cable-bench.py (local or SSH, JSON + table
+  output):\n   - L1 health: ethtool negotiated speed/duplex, link-partner advertised modes (100M vs 1G), recent
+  kernel downshift/carrier-flap count, pre/post NIC error deltas (rx_crc_errors, rx_errors, tx_errors, align_errors,
+  rx_missed, tx_dropped, collisions).\n   - L2/L3 routing guard: verify wired NIC wins both ip -4 route get and
+  ip -6 route get over Wi-Fi (catch metric 30000 / ipv6 disabled traps) and gateway ARP matches home 192.168.2.0/24.\n
+  \  - Latency & throughput: 20-pkt wired-bound ping to gateway + peer, Cloudflare 50MB DL x3 / UL x2 (--mode wan).\n
+  \  - Swap comparison: --save-baseline <tag> and --compare <file> printing side-by-side Before vs After + PASS/WARN/FAIL
+  verdict.\n2. Add read-only Ansible playbook ansible/playbooks/network-speed-bench.yml (--limit scoped, respects
+  portable/macos/disabled) writing timestamped artifacts to reports/ansible-benchmark/network-speed/<ts>/.\n3. Register
+  in NestTools (docs/ssot/infrastructure/ssot.tools.yml) and script registry (docs/ssot/ssot.registry.script.yml).\n\nFollow-ups
+  (separate cards/phases):\n- Phase 2: Ansible-managed LAN-only (192.168.2.0/24) UFW rule for iperf3 TCP 5201 so
+  --mode lan tests true ~940 Mbps cable throughput without ISP variance.\n- Phase 3: Fold lightweight zero-bandwidth
+  L1 speed + error delta + wired-beats-Wi-Fi metric check into ansible/playbooks/network-drift-audit.yml and surface
+  latest JSON in sysdiag."
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - ansible/playbooks/network-drift-audit.yml
+  - ansible/playbooks/network-speed-bench.yml
+  - docs/ssot/infrastructure/ssot.tools.yml
+  - docs/ssot/kanban/cards/network-cable-speed-bench-tool.yml
+  - docs/ssot/ssot.registry.script.yml
+  - scripts/ops/net-cable-bench.py
+  status: queued
+  queued_at: 1798581689
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-30 05:01
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-30 05:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'spec-refs: 1 refs — 0 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares align, bandwidth,
+    before, bench, benchmark, cable)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 168, 192, network, root, routing)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares artifact, benchmark,
+    registry, table, verdict)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares latency, local, match,
+    ups)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, count, net, parent)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares build, coverage, them,
+    zero)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (review/idle
+    shares post, pre, root, warn)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: auto-carded from network-cable-speed-bench-tool's spec_coverage gap — dispatch 25691230-040405-phase-1-mvp-1-build-scripts-op
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691230-040405-phase-1-mvp-1-build-scripts-op.md)
+    carry the context
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.64 > 0.7)'
+- at: 2026-12-30 05:01
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+ref: OPS-3700
+awaiting_action: true
