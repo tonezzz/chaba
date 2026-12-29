@@ -610,6 +610,30 @@ servers:
       - "Artifacts land under $GS_EVAL_ARTIFACT_ROOT (default ~/.local/share/gs-eval-artifacts/<tool>/<dataset>-<ts>/result.json)"
     note: "OPS-1055. Read-only; never trains, deletes, uploads, or publishes. Registered 2026-11-08."
 
+  - name: kanban
+    status: pilot
+    category: kanban
+    hosts: [idc02]
+    use_cases:
+      - Compact board listing/filtering for triage sweeps
+      - Single-card reads with bounded comms tail
+      - Next-untriaged card discovery (marker-based)
+      - Read-only close-candidate scoring (never mutates)
+      - "Guarded mutations — comment, set_fields (ansible/spec_verified), move/close with confirm + reopen guard (allowlist-gated)"
+    example_tools:
+      - kanban_list
+      - kanban_get
+      - kanban_next_untriaged
+      - kanban_close_candidates
+      - kanban_comment
+      - kanban_set_fields
+      - kanban_move
+    failure_procedure:
+      - "Server wraps scripts/board/board-cli.py — board-api outages surface as BoardError; retry after board-api recovers"
+      - "kanban_get takes the card id slug, not the OPS-/KNB- ref"
+      - "Mutations filtered out by mcp-allowlist until the allowlist is widened; MCP_ALLOWLIST_OFF=1 bypasses (escape hatch)"
+    note: "OPS-3630. Stdio JSON-RPC, zero deps, repo scripts/kanban-mcp-server.py. Registered 2026-12-29; read-only on idc02 opencode first."
+
 # Credentials and runtime configuration
 secrets:
   location: "~/.config/devin/mcp_config.json"

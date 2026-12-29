@@ -1088,6 +1088,45 @@ servers:
       for clawbot (OpenClaw on tony-omen) `openclaw mcp add
       vi-skill-eval` stdio command python3 + server.py path, cwd
       ~/CascadeProjects/chaba.
+  kanban:
+    name: Kanban Board Tools
+    description: Structured kanban board ops (list/get/next_untriaged/
+      close_candidates reads; comment/set_fields/move guarded mutations)
+      wrapping scripts/board/board-cli.py — single-writer safe, auth
+      inherited. Card OPS-3630.
+    implementation: python3 scripts/kanban-mcp-server.py (cwd repo root;
+      stdio JSON-RPC, zero deps)
+    wrapper: >-
+      mcp-allowlist.py --allowfile allowlist.kanban.json (read-only
+      phase allows kanban_list|kanban_get|kanban_next_untriaged|
+      kanban_close_candidates; mutations filtered until enabled)
+    filter: allowlist
+    allowlist: allowlist.kanban.json
+    filtered_tools:
+    - kanban_list
+    - kanban_get
+    - kanban_next_untriaged
+    - kanban_close_candidates
+    - kanban_comment
+    - kanban_set_fields
+    - kanban_move
+    single_instance: true
+    status: pilot
+    scope: [idc02]
+    config_files:
+    - devin: false
+    - windsurf: false
+    notes: 'Declared 2026-12-29 (OPS-3630, scaffolded by OpenChamber Devin
+      session, finished inline on tony-dell). Hand-rolled stdio JSON-RPC —
+      no FastMCP dep. kanban_move verbs mirror board-cli action verbs
+      (close|queue|move+column|release|claim|retry); close is refused when
+      recent comms show reopen/moved-back unless force=true; all mutations
+      require confirm=true and support dry_run. Wired read-only on idc02
+      opencode via ~/.config/opencode/opencode.json mcp.kanban ->
+      mcp-allowlist.py proxy (idc02 is a job host — opencode.json is its
+      agent surface, not a devin/windsurf lane). Mutation enablement is a
+      follow-up: widen allowlist.kanban.json allow[] after guard tests
+      prove out.'
 scripts:
   base_dir: ~/.config/devin/mcp-scripts
   wrappers:
