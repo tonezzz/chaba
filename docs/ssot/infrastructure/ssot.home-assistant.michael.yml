@@ -180,6 +180,35 @@ live_features:
       - michael-live2
     endpoint: /apps/michael-live/
 
+backup:
+  status: active since 2026-12-30 (card michael-ha-offdevice-backup)
+  pipeline: >-
+    HA backup integration (agent hassio.local, protected/encrypted) ->
+    supervisor default_backup_mount "dell_backup" -> CIFS share
+    "michael-ha-backups" on tony-dell (100.68.142.13:445, tailnet-only)
+    -> /dell-backup/michael-ha/. Weekly automatic Sunday 04:30
+    Asia/Bangkok, retention 4 copies, include_all_addons + database + ssl.
+    Encryption password: ~/.config/secrets/ha-michael-backup-password.env
+    on tony-dell (HA_BACKUP_PASSWORD) — REQUIRED for restore; keep an
+    offline copy. SMB creds: ~/.config/secrets/michael-ha-backup-smb.env.
+  share_server: >-
+    podman quadlet michael-ha-backup-smb.service on tony-dell
+    (stacks/tony-dell/michael-ha-backup-smb/, dockurr/samba:4.23,
+    publishes 100.68.142.13:445 only). Declared in
+    ssot.audit.hosts.yml tony-dell expected_services.
+  history: >-
+    A dell_backup mount + off-device backups existed 2026-11-10
+    (backup 60b67032, agent hassio.dell_backup, 982MB tar copied to
+    tony-dell:~/backups/michael-ha/) but the mount/share was removed and
+    /backup emptied by 2026-12-20 — this card rebuilt the same design.
+    cloud.cloud agent (Nabu Casa) exists but is NOT enabled — optional
+    second off-site copy, needs Tony's call (privacy).
+  pre_upgrade: >-
+    Before HAOS/HA upgrades run a manual backup:
+    WS backup/generate_with_automatic_settings (or `ha backups new` over
+    ssh root@michael-ha). The weekly schedule caps staleness at 7d.
+  restore_recipe: docs/ssot/jobs/home-assistant/2026-12-30-michael-ha-offdevice-backup.yml
+
 sync_rules:
   - "git -C chaba-michael fetch chaba ha"
   - "git -C chaba-michael rebase chaba/ha michael-ha"

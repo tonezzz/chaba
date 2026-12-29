@@ -386,6 +386,7 @@ hosts:
         expected_state: active
         critical: false
         note: "Reinstated on dell 2026-12-22 by Tony's converge decision (card playlive-chrome-dell-unit-retire-or-converge) — ansible-managed via deploy-playlive-browser.yml lane tony-dell: headless CDP :9224 on the existing Google-login profile ~/.config/playlive-chrome. Moved out of expected_absent (OPS-0725 drain entry was stale — the broken hand-written unit was disabled, not removed)."
+      - {name: michael-ha-backup-smb.service, type: service, scope: user, expected_state: active, critical: false, note: "dockur/samba quadlet stacks/tony-dell/michael-ha-backup-smb/ — CIFS share michael-ha-backups -> /dell-backup/michael-ha, published tailnet-only 100.68.142.13:445; consumed by HAOS supervisor mount dell_backup (usage=backup, default) on michael-ha (card michael-ha-offdevice-backup, 2026-12-30)"}
     expected_absent:   # migrated/retired in OPS-0725 drain — must NOT run on dell
       # 2026-11-08 move to tony-omen (ssot.jobs.yml): collector + sentinel
       # were ad-hoc units here reading a stale local state.json; removed
