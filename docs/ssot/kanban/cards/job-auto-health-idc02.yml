@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-29 22:23
+updated: 2026-12-29 23:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,21 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-24 02:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
-    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 44 attempt(s), 44 success(es), consec-fail=0'
-  req: jhs-idc02-opencode-models-verify-new-e47
-- at: 2026-12-24 02:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-cam-wall-pull-vps-rec-e51
-- at: 2026-12-24 04:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: ansible-audit-board (Daily ansible read-only audits -> board-api)
-    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
-    — last error: ''=== ansible-audit-board: one or more playbooks failed ==='''
-  req: jhs-idc02-ansible-audit-board-new-e3
 - at: 2026-12-24 04:24
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-recover-ff (Daily clean-behind ff-only checkout
@@ -1034,6 +1019,21 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
     maps, auto-toggle dead models) — timer-no-next-elapse — journal: 32 attempt(s), 32 success(es), consec-fail=0'
   req: jhs-idc02-opencode-models-verify-new-e72
+- at: 2026-12-29 23:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: web-srv-sync (Hourly web-srv content sync from idc03) — consecutive-failures:5
+    — journal: 136 attempt(s), 129 success(es), consec-fail=5 — last error: ''rsync error: unexplained error (code
+    255) at io.c(262) [Receiver=3.2.8]'''
+  req: jhs-idc02-web-srv-sync-new-e0
+- at: 2026-12-29 23:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e76
+- at: 2026-12-29 23:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e73
 action:
   status: done
 spec_verified: '2026-12-29'
