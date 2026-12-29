@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: doing
-updated: 2026-12-29 10:28
+updated: 2026-12-29 10:37
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -30,6 +30,7 @@ action:
   sweep:
     conflict_sig: ea0224a03496|scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py
     zero_commit_streak: 0
+    stale_running: 2026-12-29 10:37
   last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
     session holds the slot'
   runner: con01
@@ -573,6 +574,10 @@ comms:
   from: devin
   text: 'correction: outcome doc is dispatch-outcome-20261229-102533-add-a-circuit-breaker-to-the-s.md (typo in
     prior comms)'
+- at: 2026-12-29 10:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261229-102533-add-a-circuit-breaker-to-the-s no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
