@@ -183,3 +183,34 @@ addendum_20261229-160543:
     sessions; escape hatch $TASK_DIR/approved-push is operator-owned).
     Once pushed, next app build carries the tests; live cadence is
     already proven on the installed 0.9.118 build.
+
+addendum_20261229-190912:
+  dispatch: 20261229-190912-repo-chaba-phone-heartbeatagen
+  host: con01 (ssh read-only checks on tony-dell + idc03)
+  trigger: card re-dispatched while publish step still pending.
+  state_recheck: |
+    - tony-dell ~/CascadeProjects/chaba-phone: main still ahead 3 of
+      origin/main (f8d0914 merge, 39287fe cadence tests, 2f20a07 diag);
+      origin/main unchanged at 8d22bc6 as of 19:11 +07. Push still
+      operator-gated (dispatch-guard blocks git-push; open request
+      everything-is-staged-verified-the-only-r-4996c4 unanswered).
+    - Live beats (idc03 board-api journal POST /phone-heartbeat):
+      10:44-11:09 exact 5min spacing (pre-restart/fast), 11:15:42
+      first beat post-restart (FIRST_BEAT_MS), 11:24:55 = +9:13 ~=
+      SLOW_BEAT_MS 540s while control connected — adaptive cadence
+      confirmed live on build 0.9.118+8d22bc6. Afternoon/evening
+      spacing stretched to ~50-60min (17:27->18:28) with
+      ws_state=down in phone-app-heartbeat.json — that is OS-level
+      doze deferral dominating, not cadence logic; it is the
+      phone-killer the card exists to mitigate, and argues for the
+      feature rather than against it.
+    - idc03 /phone-status watchdog v3.12: app_heartbeat_age_s=2634,
+      stale=false, age_s=65 fresh; ssh fail age ~16h, tailnet down —
+      watchdog tolerates current spacing; no threshold change needed
+      for the landed 9min slow cadence.
+    - phone recovered: battery_pct=89 (was 2%), uptime ~7.2h.
+  conclusion: |
+    No new code work this dispatch — feature landed (bc8a39c),
+    tests landed+verified (39287fe), live cadence proven. Sole
+    remaining step is unchanged: operator pushes chaba-phone main ->
+    origin. Card correctly held in review awaiting that request.
