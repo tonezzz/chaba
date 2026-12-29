@@ -1,7 +1,7 @@
 id: repurpose-sda-wd-750g-usb-as-storage-red-a046e7
 title: Repurpose sda (WD 750G USB) as storage + redundant backup
 column: backlog
-updated: 2026-12-28 06:33
+updated: 2026-12-29 08:51
 brief: 'Tony 2026-12-24: offload sda (WD7500BPVT 698G USB, NTFS EXT_OS 28G + EXT_DATA2 559G media archive) to gdrive,
   then reuse the disk for storage + redundant backup. gdrive has 3.37TiB free; folder convention gdrive:Disk-Archive/<label>/
   for this kind of disk (more disks to follow).'
@@ -56,6 +56,13 @@ comms:
 
     card repurpose-sda-wd-750g-usb-as-storage-red-a046e7 (backlog, OPS-3210) — judge, then stamp spec_verified via
     /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-29 08:51
+  from: devin
+  text: 'ASSESSED 2026-12-29 (tony-dell session): Phase 1 offload is effectively COMPLETE — gdrive:Disk-Archive/wd-750gb/EXT_DATA2
+    holds 489.008 GiB / 150,758 objects vs rclone-discovered total 488.8 GiB. EXT_OS uploaded 0 objects (source
+    was empty). CAVEAT: ~973 files failed mid-copy with I/O errors (bulk is .Trash-1000/$RECYCLE.BIN/GRsync fs-dumps;
+    some real loss in _PHOTOS/_Camera Uploads jpgs) and the rclone process never exited cleanly — no ''done'' marker
+    in ~/logs/disk-offload-wd750g.log. SOURCE NOW'
 action:
   sweep:
     stalled_claim: 2026-12-25 14:28
