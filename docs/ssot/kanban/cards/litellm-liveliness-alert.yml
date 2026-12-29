@@ -1,7 +1,7 @@
 id: litellm-liveliness-alert
 title: litellm liveliness watchdog — wedge alert log
-column: done
-updated: 2026-12-24 09:03
+column: review
+updated: 2026-12-29 22:18
 brief: 'Auto card from scripts/litellm/liveliness-watchdog.py (card litellm-liveliness-watchdog, incident OPS-1808
   2026-12-05: :4000 accepted TCP but served zero requests for ~65min). Each comment is one wedge episode: consecutive
   probe failures, recovery result. The watchdog does NOT restart litellm — auto-remediation is gated behind a card
@@ -51,5 +51,18 @@ comms:
 - at: 2026-12-24 09:03
   from: tony
   text: closed by tony
+- at: 2026-12-29 22:18
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-29 22:18
+  from: chaba
+  text: '[litellm-liveliness-watchdog] wedge reappeared — card reopened.'
+- at: 2026-12-29 22:18
+  from: chaba
+  text: '[2026-12-29 22:18] WEDGE SUSPECTED — /health/liveliness failing 2 consecutive probes (curl rc=28 curl:
+    (28) Operation timed out after 10002 milliseconds with 0 bytes received, ~10min). LiteLLM may be accepting TCP
+    but serving nothing (OPS-1808 signature). Verify: ssh idc03 ''systemctl --user status litellm.service; curl
+    -m10 http://100.102.134.91:4000/health/liveliness''. Auto-restart NOT enabled — pending card decision; consecutive_failures
+    counter is tracked for it.'
 action:
   status: done
