@@ -1,6 +1,6 @@
 id: timer-alert-idc03-chaba-archive-digest
 title: Timer chaba-archive-digest on idc03 failing
-column: backlog
+column: doing
 updated: 2026-12-29 20:42
 priority: high
 auto_done_when:
@@ -147,6 +147,17 @@ comms:
 - at: 2026-12-29 20:42
   from: chaba
   text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 20:42
+  from: idc02
+  text: claimed
+- at: 2026-12-29 20:42
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec: 'Goal: Investigate why the systemd user service `chaba-archive-digest.service` failed with an exit-code on
   host `idc03` during its last run on 12-27 05:12. Host: idc03. Repo: chaba. Constraints: Inspect the journal using
   `journalctl --user -u chaba-archive-digest.service` on idc03 and cross-reference CMS `timer-timeline-idc03`. Done-condition:
@@ -156,18 +167,19 @@ spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible/systemd as needed'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798551571
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261229-173523-goal-investigate-why-the-syste.service: Failed with result ''exit-code''.
     | devin-task-20261229-173523-goal-investigate-why-the-syste.service: Consumed 4.550s CPU time over 5.706s wall
     clock time, 283.7M memory peak.'
   sweep:
     stale_running: 2026-12-29 17:38
     verify_deferred: 2026-12-29 17:39
+  runner: idc02
 claim:
-  since: 2026-12-29 17:33
+  since: 2026-12-29 20:42
