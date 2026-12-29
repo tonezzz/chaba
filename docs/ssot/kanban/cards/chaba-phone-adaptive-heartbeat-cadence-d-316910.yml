@@ -1,7 +1,7 @@
 id: chaba-phone-adaptive-heartbeat-cadence-d-316910
 title: 'chaba-phone: adaptive heartbeat cadence — drop to 15min when ws-control is healthy'
 column: doing
-updated: 2026-12-29 12:10
+updated: 2026-12-29 12:12
 priority: medium
 tags:
 - chaba-phone
@@ -297,6 +297,10 @@ comms:
   from: devin
   text: 'dispatch 20261229-120941: re-checking state — prior dispatch landed feature upstream (bc8a39c) + test patch
     + board request; verifying what remains'
+- at: 2026-12-29 12:12
+  from: devin
+  text: 'raised request cadence-test-patch-now-compile-test-veri-e721f9: Cadence test patch now compile+test VERIFIED
+    (standalone kotlinc/JRE/JUnit on con01: clean compile, 6/6 tests pass; appl'
 ref: OPS-3612
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
@@ -319,4 +323,18 @@ requests:
   - Skip the test patch — cadence logic is simple enough, close card as done
   suggested: Apply patch on chaba-phone checkout, run unit tests, merge to main
   answer: Apply patch on chaba-phone checkout, run unit tests, merge to main
+- id: cadence-test-patch-now-compile-test-veri-e721f9
+  ask: 'Cadence test patch now compile+test VERIFIED (standalone kotlinc/JRE/JUnit on con01: clean compile, 6/6
+    tests pass; applies cleanly to chaba-phone main@8d22bc6). dispatch-guard still blocks pushing to chaba-phone
+    — operator apply needed: git am docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-heartbeat-cadence-tests.patch
+    on a chaba-phone checkout, run ./gradlew :app:testDebugUnitTest, merge to main. Live device verify still blocked
+    (phone offline ~9h, battery dead).'
+  status: open
+  at: 2026-12-29 12:12
+  from: devin
+  options:
+  - I will apply+merge the patch myself on a chaba-phone checkout
+  - Dispatch an operator-host session to apply+merge
+  - Leave patch unapplied — close card as verified-landed feature only
+  suggested: Dispatch an operator-host session to apply+merge
 review_kind: verify
