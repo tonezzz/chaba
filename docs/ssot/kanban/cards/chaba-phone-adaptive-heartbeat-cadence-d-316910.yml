@@ -1,7 +1,7 @@
 id: chaba-phone-adaptive-heartbeat-cadence-d-316910
 title: 'chaba-phone: adaptive heartbeat cadence — drop to 15min when ws-control is healthy'
-column: review
-updated: 2026-12-29 18:54
+column: backlog
+updated: 2026-12-29 18:55
 priority: medium
 tags:
 - chaba-phone
@@ -35,15 +35,15 @@ spec: 'Repo: chaba-phone. HeartbeatAgent currently beats every 5min regardless. 
   tests.'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798535197
+  status: queued
+  queued_at: 1798545335
   touched_paths:
   - host:idc03
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 1
+  attempts: 0
   result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261229-161647-repo-chaba-phone-heartbeatagen/transcript.json
     | devin-task-20261229-161647-repo-chaba-phone-heartbeatagen.service: Consumed 7min 4.409s CPU time, 340.3M memory
     peak, 0B memory swap peak.'
@@ -52,9 +52,6 @@ action:
     close_held: 2026-12-29 10:22
     spec_cov_carded: chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap
     apply_hold: 2026-12-29 15:53
-  runner: idc02
-  task_id: 20261229-161647-repo-chaba-phone-heartbeatagen
-  verified: true
 comms:
 - at: 2026-12-29 09:37
   from: chaba
@@ -447,6 +444,14 @@ comms:
 - at: 2026-12-29 18:54
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-29 18:55
+  from: tony
+  text: queued for processing
+- at: 2026-12-29 18:55
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); fleet-status-phone-vitals-lane (host:idc03);
+    hotmail-old-mail-triage (host:idc03) — auto-extracted hints, verify before parallel dispatch'
 ref: OPS-3612
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
@@ -498,4 +503,3 @@ requests:
   suggested: I ran the push — origin/main now at 39287fe
   answer: I ran the push — origin/main now at 39287fe
 review_kind: verify
-awaiting_action: true
