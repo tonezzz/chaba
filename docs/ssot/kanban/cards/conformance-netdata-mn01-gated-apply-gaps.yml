@@ -1,7 +1,7 @@
 id: conformance-netdata-mn01-gated-apply-gaps
 title: 'conformance: gated-apply/card_id gaps on netdata-alarm-tuning, netdata-streaming, mn01-base playbooks'
-column: backlog
-updated: 2026-12-29 18:08
+column: doing
+updated: 2026-12-29 18:18
 brief: Conformance sweep 2026-12-29 (card conformance-sweep-20261228) found three mutating playbooks diverging from
   docs/ssot/infrastructure/ssot.ansible-change-procedure.yml (read-only by default; var_contract.gated_apply = card_id/card_ref
   + <playbook>_approved; apply stage requires card_id or card_ref).
@@ -42,7 +42,7 @@ spec: 'Fix gated-apply conformance on three playbooks (verdicts in docs/reports/
   syntax-check clean; registry entries added; re-run conformance-frontier record to flip verdicts.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798519302
   touched_paths:
   - ansible/playbooks/mn01-base.yml
@@ -56,6 +56,9 @@ action:
   lane: free_lane
   lane_source: kw
   executor: devin
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-29 11:41
   from: chaba
@@ -247,6 +250,11 @@ comms:
 - at: 2026-12-29 18:08
   from: chaba
   text: 'con01 defers: host overloaded (5m load/core 2.34 > 1.6)'
+- at: 2026-12-29 18:18
+  from: tony-omen
+  text: claimed
 ref: AUD-3621
 spec_verified: '2026-12-29'
 ansible: 'na: ansible playbook conformance fixes in repo; gated applies require explicit card_id at run time'
+claim:
+  since: 2026-12-29 18:18
