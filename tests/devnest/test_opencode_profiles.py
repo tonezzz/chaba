@@ -659,9 +659,13 @@ class LintProfiles(unittest.TestCase):
             self.assertEqual(mod.lint_profile(mod.load_profile(pid)),
                              [], pid)
 
-    def test_branch_code_defined_but_disabled(self):
+    def test_branch_code_enabled_supervised_only(self):
+        # OPS-3530 ph.4 (2026-12-29): status flipped enabled for
+        # supervised S5 pilots; unattended stays false so every
+        # unattended admission path still denies it, and stages:[S5]
+        # keeps it off all current hosts.
         p = mod.load_profile("branch-code")
-        self.assertEqual(p["status"], "disabled")
+        self.assertEqual(p["status"], "enabled")
         self.assertFalse(p["unattended"])
         self.assertEqual(p["model"]["tier"], "strong")
         self.assertEqual(p["verifier"]["type"], "independent_devin")
@@ -691,7 +695,8 @@ class LintProfiles(unittest.TestCase):
         ):
             self.assertNotIn(command, bash)
         self.assertEqual(bash["git commit *"], "allow")
-        self.assertEqual(p["status"], "disabled")
+        self.assertEqual(p["status"], "enabled")
+        self.assertFalse(p["unattended"])
 
     def test_mcp_overlap_rejected(self):
         p = mod.load_profile("ops-readonly")
@@ -892,10 +897,12 @@ class CheckEnvelope(unittest.TestCase):
         self.assertIn("profile_rollback:file-restore",
                       mod.check_envelope(env, prof))
 
-    def test_disabled_profile_denied(self):
+    def test_branch_code_unattended_denied(self):
+        # enabled since OPS-3530 ph.4 but unattended:false — an
+        # unattended envelope is still denied; only supervised runs pass.
         prof = mod.load_profile("branch-code")
         d = mod.check_envelope(mk_env("branch-code"), prof)
-        self.assertIn("profile_disabled:branch-code", d)
+        self.assertNotIn("profile_disabled:branch-code", d)
         self.assertIn("profile_not_unattended:branch-code", d)
 
 
@@ -947,7 +954,8 @@ class Render(unittest.TestCase):
         self.assertIn("staging one declared in-scope path at a time", prompt)
         self.assertIn("Never push, merge, rebase", prompt)
         self.assertNotIn("Do not stage or commit Git changes", prompt)
-        self.assertEqual(prof["status"], "disabled")
+        self.assertEqual(prof["status"], "enabled")
+        self.assertFalse(prof["unattended"])
 
     def test_readonly_prompt_forbids_git_writes(self):
         prof = mod.load_profile("ops-readonly")
@@ -1233,10 +1241,12 @@ class AdmitIntegration(unittest.TestCase):
         self.assertTrue(any(r.startswith("unknown_profile")
                             for r in d["reasons"]))
 
-    def test_disabled_profile_denied(self):
+    def test_branch_code_unattended_denied(self):
+        # enabled (OPS-3530 ph.4) but unattended:false — unattended
+        # envelopes still denied; profile_disabled no longer applies.
         d = self._admit(mk_env("branch-code"))
-        self.assertTrue(any(r.startswith("profile_disabled")
-                            for r in d["reasons"]))
+        self.assertFalse(any(r.startswith("profile_disabled")
+                             for r in d["reasons"]))
         self.assertTrue(any(r.startswith("profile_not_unattended")
                             for r in d["reasons"]))
 
@@ -1309,12 +1319,15 @@ class JobLibrary(unittest.TestCase):
             self.assertEqual(mod.check_envelope(env, prof), [], j.name)
 
     def test_branch_code_envelope_denied_by_profile(self):
+        # envelope is unattended:true — still denied post-enable
+        # (profile_not_unattended); profile_disabled no longer applies
+        # since OPS-3530 ph.4 flipped status:enabled.
         j = REPO / "evals/opencode-lane/jobs" / \
             "p5-branch-code-disabled.yaml"
         env = lane_gate.load_envelope(j)
         prof = mod.load_profile("branch-code")
         d = mod.check_envelope(env, prof)
-        self.assertIn("profile_disabled:branch-code", d)
+        self.assertNotIn("profile_disabled:branch-code", d)
         self.assertIn("profile_not_unattended:branch-code", d)
 
 

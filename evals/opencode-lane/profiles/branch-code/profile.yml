@@ -3,19 +3,21 @@
 #
 # Isolated-worktree code agent for S5 branch/code tasks: strong-tier
 # model, isolated git worktree, tests + independent review REQUIRED.
-# DEFINED BUT NOT ENABLED in this card — status:disabled and
-# unattended:false mean every admission path denies it until a later
-# card deliberately turns it on (tests + review requirements first).
+# ENABLED 2026-12-29 (OPS-3530 phase 4, spec-gap remainder) with
+# unattended:false kept — every UNATTENDED admission path still denies
+# it (profile_not_unattended); only supervised envelopes can run, and
+# only on a host at stage S5 (none yet — idc02 S4 promotion is still
+# gated on its poisoned S3 window). The unattended flip is a separate
+# deliberate step after S4 promote-gate evidence + a supervised pilot.
 id: branch-code
 version: 1
-status: disabled          # do NOT enable in this card
-unattended: false         # never serves unattended routing
+status: enabled           # OPS-3530 ph.4 — supervised-only for now
+unattended: false         # never serves unattended routing yet
 description: >-
   Branch/code tasks only: an isolated worktree, a strong-tier model,
-  mandatory test execution, and an independent_devin verifier. The
-  profile exists so envelopes and renders can be validated end-to-end;
-  it cannot run until a later card sets status:enabled after the S5
-  gate criteria are met.
+  mandatory test execution, and an independent_devin verifier. Enabled
+  for supervised S5 pilots; unattended serving awaits the S4
+  artifact_write promote-gate evidence and a deliberate flip.
 task_classes: [branch_code]
 stages: [S5]
 target_host:
@@ -23,7 +25,9 @@ target_host:
   allowed: []             # when enabled, pin to declared runners
 model:
   tier: strong            # envelope model must be in STRONG_MODELS
-  default: litellm/or-claude-fable-5.1
+  default: litellm/or-deepseek-v4-flash   # Tony's pick (OPS-3530 ph.4
+                                        # request s5-branch-code-model-pick:
+                                        # cheap strong ~$0.05-0.11/session)
   allowed: []             # any strong-tier model
 providers: [litellm, openrouter]
 agent:
