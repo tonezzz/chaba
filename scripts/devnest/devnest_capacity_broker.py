@@ -13,6 +13,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 if __package__:
@@ -26,6 +27,14 @@ SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,60}$")
 KK_CLASSES = {"summary", "structured_extract"}
 DEVNEST_REMOTE = "gdrive:ada-nest/devnest"
 KK_LLM_REMOTE = "gdrive:ada-nest/kk-llm"
+HELD_STATE = (
+    Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+    / "devnest-capacity-broker-held.json"
+)
+# Held specs are re-evaluated at most this often — while the KK gate is
+# closed they would otherwise eat the whole spec-read budget every pass
+# and starve colab-lane specs behind them (OPS-1712).
+HOLD_RETRY_SECS = int(os.environ.get("DEVNEST_HOLD_RETRY_SECS", "21600"))
 
 
 def rc(*args: str, input_text: str | None = None) -> str:
@@ -78,6 +87,13 @@ def mark_routed(remote: str, filename: str, destination: str) -> None:
     )
 
 
+def mark_rejected(remote: str, filename: str, reason: str) -> None:
+    rc(
+        "rcat", f"{remote}/inbox/{filename}.rejected",
+        input_text=json.dumps({"reason": reason[:200]}) + "\n",
+    )
+
+
 def route_kk(
     spec: dict, source: str, filename: str, destination: str
 ) -> str:
@@ -113,26 +129,40 @@ def produce(
     result = {"source": source, "routed": [], "held": [], "rejected": []}
     gate = snapshot()
     kk_enabled = os.environ.get("DEVNEST_KK_MAC_ENABLED", "true").lower() == "true"
-    # The KK producer owns the execution queue watermark. The broker only
-    # routes a bounded number of new specs per pass.
-    source_entries = set(rc(
-        "lsf", f"{source}/inbox", "--files-only"
-    ).splitlines())
-    for filename in inbox(source):
+    # One listing serves both the candidate set and the routed/rejected
+    # marker checks — a second lsf of the same dir costs ~20s on gdrive.
+    entries = rc("lsf", f"{source}/inbox", "--files-only").splitlines()
+    entry_set = set(entries)
+    max_routes = int(os.environ.get("DEVNEST_MAX_ROUTES", "5"))
+    max_spec_reads = int(os.environ.get("DEVNEST_MAX_SPEC_READS", "20"))
+    held_until = _load_held()
+    now = time.time()
+    spec_reads = 0
+    for filename in entries:
+        if not filename.endswith(".json"):
+            continue
         try:
-            if len(result["routed"]) >= 10:
+            if len(result["routed"]) >= max_routes:
                 break
-            if f"{filename}.routed" in source_entries:
+            if spec_reads >= max_spec_reads:
+                break
+            if (f"{filename}.routed" in entry_set
+                    or f"{filename}.rejected" in entry_set):
                 continue
+            if held_until.get(filename, 0) > now:
+                continue
+            spec_reads += 1
             spec = read_spec(source, filename)
-            if f"{spec['task_id']}.routed" in source_entries:
+            if f"{spec['task_id']}.routed" in entry_set:
                 continue
             if spec["lane"] == "kk_mac_local":
                 if not kk_enabled:
                     result["held"].append(f"{filename}:kk_disabled")
+                    held_until[filename] = now + HOLD_RETRY_SECS
                     continue
                 if not gate.get("eligible"):
                     result["held"].append(f"{filename}:kk_admission")
+                    held_until[filename] = now + HOLD_RETRY_SECS
                     continue
                 destination = route_kk(
                     spec, source, filename, kk_remote
@@ -140,15 +170,44 @@ def produce(
             else:
                 destination = route_colab(spec, source, colab_remote)
             mark_routed(source, filename, destination)
+            held_until.pop(filename, None)
             result["routed"].append({
                 "task_id": spec["task_id"],
                 "lane": spec["lane"],
                 "destination": destination,
             })
-        except Exception as exc:
+        except ValueError as exc:
+            # Permanent spec rejection — mark it so later passes skip the
+            # remote cat instead of re-paying ~15s every run (OPS-1712).
+            try:
+                mark_rejected(source, filename, str(exc))
+            except Exception:
+                pass
             result["rejected"].append(f"{filename}:{type(exc).__name__}")
+        except Exception as exc:
+            # Transient (rclone/network) — leave unmarked, retry next pass.
+            result["rejected"].append(f"{filename}:{type(exc).__name__}")
+    _save_held(held_until)
     result["kk_gate"] = gate
     return result
+
+
+def _load_held() -> dict:
+    try:
+        data = json.loads(HELD_STATE.read_text())
+        return {k: float(v) for k, v in data.items()}
+    except Exception:
+        return {}
+
+
+def _save_held(held_until: dict) -> None:
+    try:
+        cutoff = time.time() - 7 * 86400
+        kept = {k: v for k, v in held_until.items() if v > cutoff}
+        HELD_STATE.parent.mkdir(parents=True, exist_ok=True)
+        HELD_STATE.write_text(json.dumps(kept))
+    except Exception:
+        pass
 
 
 def main() -> int:
