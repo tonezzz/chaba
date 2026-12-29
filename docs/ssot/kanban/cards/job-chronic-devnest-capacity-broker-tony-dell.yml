@@ -1,7 +1,7 @@
 id: job-chronic-devnest-capacity-broker-tony-dell
 title: Chronic job failure — devnest-capacity-broker on tony_dell
 column: review
-updated: 2026-12-29 16:22
+updated: 2026-12-29 19:25
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -158,6 +158,15 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
     is required by devin: bulk triage: stamp missing metadata'
+- at: 2026-12-29 19:25
+  from: devin
+  text: 'ROOT-CAUSED 2026-12-29: oneshot job every:5m timeout:5m, but a pass could never finish - gdrive ops run
+    ~15-20s each and the pass did 2 lsf listings (~40s) then cat''d EVERY unrouted spec in a 7,859-file inbox (~350+
+    unrouted, no .rejected marking) -> always exceeded 300s -> SIGTERM -> ''timeout'' -> 559 consecutive ''failures''.
+    Timer stopped during fix.
+
+    FIX (branch fix/capacity-broker-timeout): single lsf reused; per-pass caps DEVNEST_MAX_ROUTES=5 / DEVNEST_MAX_SPEC_READS=20;
+    permanent spec rejects'
 action:
   status: done
 auto_done_when:

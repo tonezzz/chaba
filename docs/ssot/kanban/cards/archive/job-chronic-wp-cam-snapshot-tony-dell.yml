@@ -1,7 +1,7 @@
 id: job-chronic-wp-cam-snapshot-tony-dell
 title: Chronic job failure — wp-cam-snapshot on tony_dell
 column: done
-updated: 2026-12-29 19:23
+updated: 2026-12-29 19:25
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -75,6 +75,14 @@ comms:
 - at: 2026-12-29 19:23
   from: chaba
   text: '[job-health-sweep] chronic pin closed — wp-cam-snapshot on tony_dell recovered / no longer chronic.'
+- at: 2026-12-29 19:25
+  from: devin
+  text: 'ROOT-CAUSED + FIXED 2026-12-29. go2rtc moved dell->omen (system unit go2rtc-omen.service); omen''s ffmpeg
+    producer for omen_cam (/dev/video0) was wedged - go2rtc returned 200/0B for every stream. POST /api/restart
+    cleared it; omen_cam now returns real 28KB frames. Manual wp-cam-snapshot run: ''1 ok, 7 fail'' -> service_result=success
+    rc=0 (job green again; partial camera failure is non-fatal by design).
+
+    REMAINING (physical/token, not chaba): ip_cam_65 @192.168.2.71 no route to host (camera offline)'
 auto_done_when:
 - job_green:wp-cam-snapshot@tony_dell
 autonomy: t2
