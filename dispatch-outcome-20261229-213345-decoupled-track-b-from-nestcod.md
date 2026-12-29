@@ -39,10 +39,12 @@ research corpus Track B). Session: devin-dispatch
   corpus.jsonl: acc 0.638, deference 0.787, corr_prec 1.0, corr_rec 0.70,
   ECE 0.113 — but p50 latency 16.7s / p95 78s because idc03 was saturated
   during the window (contended numbers, not clean).
-- **laya (english, 421M ModernBERT)** runs fine in-process on CPU; biased
-  toward `correct` (36/43 early cases) — consistent with vendor honest-limits
-  (base checkpoint near-chance zero-shot; needs per-domain temperature
-  refit). Final numbers in packet.
+- **laya-en final**: corpus.jsonl acc 0.372 / ECE 0.016 (best calibration
+  of any arm); corpus-v4 acc 0.309 / ECE 0.136. Correct-biased
+  (corr_rec ~0.95, corr_prec ~0.33) and slow under host contention
+  (p50 ~40-51s). Matches vendor honest-limits: zero-shot base checkpoint
+  is near-chance on typed card-judgment; needs per-domain temperature
+  refit before it can score.
 - **kev-0.8b RAN on GTX 1650 CUDA** (`KEV_CUDA_GRAPHS=0` +
   `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` — cuda-graphs OOM'd
   against Ada's bge-reranker holding 1.13GB of the 4GB card; CPU path
@@ -53,8 +55,20 @@ research corpus Track B). Session: devin-dispatch
   model is genuinely competitive with production jevos on this task.
 - **joey-1/elephant-1/mammoth-1**: OneJev/qev engine is CUDA-only; host GPU
   cannot fit even joey-1 (~4.2GB needed vs ~2.5GB free). Local = infeasible.
+- **Corpus formulation is a first-order variable**: jevos scores 0.638 on
+  corpus.jsonl (full prose snapshots) but collapses to ~0.33 on
+  corpus-v4 (distilled {state,open_asks,gates,evidence_present}) —
+  near-total `act` bias (32/40 early cases). kev-0.8b is corpus-robust
+  (0.660 on both). Any production scorer wired to distilled card state
+  needs re-validation — this is the packet's most actionable finding.
 - **Bespoke-Nimble-9B**: ~18GB bf16 / ~9GB int8-ov vs ~2-3GB avail RAM on a
   host at load ~90 with swap nearly full — infeasible this session.
+- **jevos-v4 caveat**: idc03 rebooted ~22:13 +07 mid-eval; jevos
+  auto-restarted but stayed saturated (post-reboot fleet catch-up +
+  ollama embeddings ~170% CPU). v4 run reached 40/94 before degrading to
+  ~5-25min/case — packet carries it as `partial` (synthesized from run
+  log via partial_from_log.py); background run left alive in case it
+  completes.
 - Hosted Baseten/OpenRouter arms: spend-gated per spec; board request
   raised (`hosted-arms-baseten-joey-1-elephant-1-ma-3c8427`), no approval
   received in-session → marked not-run.
@@ -82,13 +96,16 @@ wall_ms/backend_ms/confidence/probs). Logs: `arms/*.log`.
 ## Infra notes for the board
 
 - `jevos.service` on idc03 was dead ~14h (clean TERM, Result=success) before
-  this session restarted it — worth checking what stopped it (timer? OOM?
-  manual?).
-- tony-omen was severely contended (load 70-146, swap ~37-40/41GB) — all
+  this session restarted it at ~21:40 — then idc03 REBOOTED ~22:13 +07
+  (uptime confirmed; ssh host key changed — known_hosts entry refreshed).
+  jevos auto-started on boot but stayed saturated by post-reboot fleet
+  catch-up (ollama embeddings ~170% CPU steady) — a second clean stop at
+  22:01 preceded the reboot. Two unexplained clean stops in one day —
+  worth a look at idc03's shutdown/reboot cause.
+- tony-omen was severely contended (load 70-256, swap ~37-40/41GB) — all
   local-arm latencies are contended-host numbers.
-- board-api on idc03 was unreachable ~22:00-22:30 +07 (health 000 timeouts)
-  then recovered; idc03 host key changed for ssh (possible reboot?) —
-  StrictHostKeyChecking failed on next ssh.
+- board-api on idc03 was unreachable ~22:00-22:30 +07 during the reboot
+  window, recovered after.
 
 spec_coverage:
   - item: "Pre-pull check: exact license & quantization on baselabs/*, Bespoke-Nimble-9B, Kev"
@@ -99,7 +116,7 @@ spec_coverage:
     note: "systemone + laya entities added; latency/ECE captured"
   - item: "Run on corpus.jsonl / corpus-v4.jsonl"
     status: partial
-    note: "94 cases per file (spec said 115 — corpus rebuilt smaller). Baselines + laya-en + kev-0.8b covered where feasible; per-arm coverage in results.json"
+    note: "94 cases per file (spec said 115 — corpus rebuilt smaller). Complete: jev-student, kev-0.8b, laya-en (both corpora), jevos corpus.jsonl. Partial: jevos corpus-v4 40/94 (post-reboot idc03 saturation; synthesized partial JSON, run left alive)"
   - item: "Compare accuracy, calibration, latency vs live jevos + jev-student"
     status: done
     note: "packet report.md table + verdict.json"
@@ -118,4 +135,6 @@ lessons:
   - "kev-0.8b on CUDA OOMs with cuda-graphs on a 4GB card shared with Ada's bge-reranker (1.13GB); KEV_CUDA_GRAPHS=0 + PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True is required."
   - "Qwen3.5-hybrid backbones without flash-linear-attention/causal-conv1d (CUDA-only) fall back to pathologically slow reference kernels on CPU — kev-0.8b ~44s+/request."
   - "jev-student-distilmulti's choice head is degenerate (always 'answer'@0.0) — never use it as a /v1/systemone choice scorer; jevos is the only live baseline."
-  - "idc03 board-api + jevos can both be down while the host is saturated — check `systemctl --user status jevos` on idc03 before assuming the baseline is alive; ssh host key changed 2026-12-29 (possible reboot)."
+  - "idc03 board-api + jevos can both be down while the host is saturated — check `systemctl --user status jevos` on idc03 before assuming the baseline is alive; ssh host key changed 2026-12-29 (idc03 actually rebooted ~22:13 +07)."
+  - "score.py writes --out-json only at run end — a killed/timed-out run loses all per-case data; partial_from_log.py synthesizes metrics from the stderr log for partial coverage."
+  - "Corpus snapshot format is a first-order variable for System-1 scorers: jevos 0.638 acc on full-prose corpus.jsonl vs ~0.33 on distilled corpus-v4 (act-collapse); kev-0.8b invariant at 0.660."

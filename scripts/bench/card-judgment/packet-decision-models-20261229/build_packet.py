@@ -72,9 +72,11 @@ def load_arms():
         arms.setdefault(arm, {})[corpus] = {
             "file": f.name,
             "metrics": {k: m.get(k) for k in (
-                "n_cases", "action_accuracy", "appropriate_deference",
-                "correction_precision", "correction_recall",
-                "parse_failures", "latency", "calibration")},
+                "n_cases", "corpus_total", "action_accuracy",
+                "appropriate_deference", "correction_precision",
+                "correction_recall", "parse_failures", "latency",
+                "calibration")},
+            "partial": bool(d.get("partial")),
             "n_details": len(d.get("details") or []),
         }
     return arms
@@ -152,8 +154,9 @@ def main():
             def f(k, nd=3):
                 v = m.get(k)
                 return f"{v:.{nd}f}" if isinstance(v, (int, float)) else "-"
+            tag = " ⚠partial" if r.get("partial") else ""
             lines.append(
-                f"| {a} | {cname} | {f('action_accuracy')} | "
+                f"| {a} | {cname}{tag} | {f('action_accuracy')} | "
                 f"{f('appropriate_deference')} | {f('correction_precision')} | "
                 f"{f('correction_recall')} | {cal.get('ece', '-')} | "
                 f"{lat.get('p50', '-')} | {lat.get('p95', '-')} | "
@@ -176,6 +179,8 @@ def main():
         "notes": [
             "jev-student-distilmulti choice head is degenerate "
             "(returns 'answer'@0.0) — cannot serve card-judgment choice",
+            "jevos corpus-v4 run degraded by post-reboot idc03 saturation "
+            "— see report.md partial marker",
             "see report.md for full table",
         ],
     }
