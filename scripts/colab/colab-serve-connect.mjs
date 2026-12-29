@@ -533,6 +533,28 @@ async function main() {
       continue;
     }
 
+    // Ephemeral-key early fail (2026-12-28 incident): when the keypair cell
+    // can't reach the Drive secrets file it generates a throwaway key that
+    // idc03 sshd rejects — the verify window would burn the full VERIFY_S
+    // for a guaranteed failure. The WARNING print is line-anchored so the
+    // cell's own source can't false-positive. Retry gets a fresh runtime
+    // and re-runs the consent+mount path.
+    const eph = await page.evaluate(() => {
+      const cells = window.colab?.global?.notebook?.cells || [];
+      for (const c of cells) {
+        const t = c.cellContentsDiv?.innerText || '';
+        if (/(^|\n)\s*WARNING: colab-tun-key missing on Drive/.test(t)) return true;
+      }
+      return false;
+    }).catch(() => false);
+    if (eph) {
+      log('ephemeral-key', { attempt });
+      laneHealth('fail', { error: 'ephemeral-key: Drive secrets unreachable' });
+      await disconnect(page);
+      await sleep(RETRY_S * 1000);
+      continue;
+    }
+
     // verify window: ollama pull + tunnel bring-up can take a while
     const vdeadline = Date.now() + VERIFY_S * 1000;
     while (Date.now() < vdeadline) {
