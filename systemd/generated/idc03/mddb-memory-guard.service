@@ -1,0 +1,9 @@
+[Unit]
+Description=MDDB memory guard — restart service pinned >90% of MemoryHigh (job:mddb-memory-guard, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/memory-guard.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-memory-guard --host idc03 --unit %n
+Environment="GUARD_HOST=http://100.102.134.91"

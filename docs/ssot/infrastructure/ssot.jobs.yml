@@ -235,7 +235,7 @@ jobs:
   emit_run: true
   on_calendar: '*-*-* 05:40:00'
   persistent: true
-  timeout: 15m
+  timeout: 30m  # OPS-3039: 15m cap killed 5/14 runs (14d to 2026-12-22)
   condition_path: '%h/CascadeProjects/chaba/scripts/ada/bank-inspect.py'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/bank-inspect.py
   note: 'card memory-inspect-pages (MEM-0745) — dumps each lane-visible
@@ -443,7 +443,7 @@ jobs:
   emit_run: true
   on_calendar: '*-*-* *:09/30:00'
   persistent: true
-  timeout: 5m
+  timeout: 10m  # OPS-3039: 5m cap killed 108/606 runs (14d to 2026-12-22)
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   env_file: '%h/.config/secrets/litellm-chaba.env'
   env:
@@ -768,6 +768,35 @@ jobs:
     series gives slope r and headroom H -> max safe age H/r_p95 and
     T* = argmin_T (c_r/T + E[incident cost | T]). Prunes >30d lines once
     a day.
+- id: mddb-memory-guard
+  name: MDDB memory guard — restart service pinned >90% of MemoryHigh
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 10min
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/memory-guard.py
+  env:
+    GUARD_HOST: 'http://100.102.134.91'
+  note: >-
+    Card restart-cadence-evidence-2026-12 (OPS-3039), recommendation D2.
+    mddb-ops sat ABOVE MemoryHigh ~12h after restart and wedged
+    2026-12-22; leader and cms have both touched their MemoryHigh peaks
+    since boot. memory.peak is since-boot only, so this is the
+    condition-based complement to the fixed cadences: when a service's
+    memory.current stays >90% of memory.high for 3 consecutive 10min
+    samples (~30min sustained), restart THAT service only, then
+    health-gate its port (:11023/:11026/:11027, 120s). Gates mirror
+    ops-daily-restart.sh / cms-wedge-watchdog.py: skip all while
+    mddb-backup is active/activating/reloading, skip a unit that is
+    activating/reloading, skip mddb-ops during the compaction
+    maintenance flag (<6h) or standalone prune/drain, and cap restarts
+    at 2/service/24h so a real leak cannot restart-loop. mddb-panel is
+    deliberately excluded — the live panel is the idc02 node dashboard
+    and no idc03 health port is declared for it. State:
+    ~/var/chaba/state/mddb-memory-guard.json. Env overrides:
+    GUARD_FRAC/GUARD_SAMPLES/GUARD_MAX_PER_DAY/GUARD_STATE/
+    GUARD_HEALTH_WAIT_S/GUARD_SERVICES/GUARD_DRY_RUN.
 - id: mddb-restart
   name: MDDB weekly restart — all banks, bbolt freelist/RSS hygiene
   host: idc03
@@ -1965,7 +1994,7 @@ jobs:
   - host_count
   emit_metrics_from: '%h/CascadeProjects/chaba/data/network-scan/tony-ha-scan.json'
   every: 15m
-  timeout: 120s
+  timeout: 5m  # OPS-3039: 120s cap killed runs at the cap (80/1331, 14d to 2026-12-22)
   exec:
   - '%h/CascadeProjects/chaba/venv/bin/python3 scripts/network-scan.py --push'
   - /bin/bash %h/CascadeProjects/chaba/scripts/ha-ui-commit.sh
@@ -3324,6 +3353,7 @@ jobs:
   emit_run: true
   on_calendar: '*:0/5'
   persistent: true
+  timeout: 10m  # OPS-3039: default 5m cap, p95 235s/max 302s — near cap
   exec: '%h/CascadeProjects/chaba/scripts/devin/devin-dispatch-watch.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared).'
 - id: devin-dispatch-watch
@@ -3333,6 +3363,7 @@ jobs:
   emit_run: true
   on_calendar: '*:0/5'
   persistent: true
+  timeout: 10m  # OPS-3039: default 5m cap, p95 235s/max 302s — near cap
   env:
     HA_URL: 'https://tony-omen.taila0626a.ts.net:8123'
     EVENT_SSH: 'tony-dell-lan'
@@ -4026,7 +4057,7 @@ jobs:
   dispatch: systemd
   emit_run: true
   every: 5m
-  timeout: 5m
+  timeout: 10m  # OPS-3039: 5m cap killed 42% of runs (1637/3881, 14d to 2026-12-22)
   persistent: false
   env:
     DEVNEST_KK_MAC_ENABLED: 'true'
@@ -4149,7 +4180,7 @@ jobs:
   dispatch: systemd
   emit_run: true
   every: 15m
-  timeout: 3m
+  timeout: 6m  # OPS-3039: was at cap (p95 180s/180s, 376 kills/1331 runs)
   persistent: false
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/devnest_report_feed.py --max-age-hours 168 --max-new 10
   note: 'OPS-1002 — converts recent allowlisted durable reports into
@@ -4744,7 +4775,7 @@ jobs:
   dispatch: systemd
   on_calendar: '*-*-* 07:17:00'
   persistent: true
-  timeout: 90m
+  timeout: 2h  # OPS-3039: 90m cap killed 4/15 runs at exactly 3600s
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/converge-check.py --emit-fixtures
   emit_run: true
@@ -10949,7 +10980,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   emit_run: true
   on_calendar: Sun *-*-* 11:00:00
   persistent: true
-  timeout: 3h
+  timeout: 4h  # OPS-3039: hit the 3h cap once (10801s); resumable, weekly
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python live/set_universe_sweep.py >> %h/set-eval/universe-sweep.log 2>&1 && .venv/bin/python live/parse_set_factsheets.py >> %h/set-eval/universe-sweep.log 2>&1'
   note: 'Card set-all-universe-expand / parent vi-value-investor — weekly
     coverage for the FULL SET+MAI universe per Tony scope decision
