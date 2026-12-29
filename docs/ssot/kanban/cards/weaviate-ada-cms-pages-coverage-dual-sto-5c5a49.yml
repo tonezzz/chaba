@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
 column: review
-updated: 2026-12-30 03:51
+updated: 2026-12-30 04:28
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -251,6 +251,13 @@ comms:
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap
     (2 item(s): DECISION NEEDED: confirm (c) ordering or pick (a)/(b) now; After KNB-3664 ships, extend fixtures/bench-retrieval
     with a cms-pages weaviate arm → bench → build sync job (a) or close (b))'
+- at: 2026-12-30 04:28
+  from: tony
+  text: 'answered dual-store-decision-for-weaviate-ada-cms-5f6034: (c) confirm bench-first — MEM-3691 runs the cms-pages
+    bench arm, a/b decided on numbers'
+- at: 2026-12-30 04:28
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 ref: MEM-3665
 claim:
   since: 2026-12-30 03:04
@@ -261,7 +268,7 @@ requests:
     ordering — I filed MEM-3691 (weaviate-cms-pages-bench-arm-mddb-export, queued, gated on indexer completion)
     which exports the mddb banks into a weaviate CMSPage class and re-runs the bench; weaviate-hybrid vs mddb-semantic
     numbers then decide build-sync-job (a) vs stay-mddb (b). Decision doc: docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml'
-  status: open
+  status: answered
   at: 2026-12-30 03:11
   from: devin
   options:
@@ -269,4 +276,6 @@ requests:
   - (a) skip bench — build the CMSPage mddb->weaviate sync job now
   - (b) close as stay-mddb — no weaviate cms coverage, drop MEM-3691
   suggested: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
+  answer: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
 review_kind: verify
+awaiting_action: true
