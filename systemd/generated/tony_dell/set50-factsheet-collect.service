@@ -3,6 +3,6 @@ Description=SET50 factsheet collector — daily live-API refresh + filing sync +
 
 [Service]
 Type=oneshot
-TimeoutStartSec=3600
+TimeoutStartSec=7200
 ExecStart=/usr/bin/bash -c '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set50_collect_daily.sh >> %h/set-eval/set50-collect.log 2>&1'
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set50-factsheet-collect --host tony_dell --unit %n

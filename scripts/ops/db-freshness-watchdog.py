@@ -145,7 +145,7 @@ def post_inbox(stale):
     if env("DBFW_NO_ALERT", "") == "1":
         return
     if time.time() - last_alert_at() < ALERT_REPEAT_S:
-        print("db-freshness-watchdog: inbox alert suppressed (<6h)")
+        print("alert muted: db-freshness-watchdog inbox alert suppressed (<6h)")
         return
     api = env("BOARD_API", "https://idc03.taila0626a.ts.net:10000")
     lines = "\n".join(
@@ -179,7 +179,8 @@ def post_inbox(stale):
         with urllib.request.urlopen(req, timeout=20) as res:
             if res.status == 200:
                 mark_alerted()
-                print("db-freshness-watchdog: inbox alert posted")
+                print(f"alert filed: db-freshness-watchdog inbox alert posted "
+                      f"({len(stale)} stale table(s))")
             else:
                 print(f"db-freshness-watchdog: inbox post HTTP {res.status}",
                       file=sys.stderr)
@@ -200,12 +201,14 @@ def main():
         except Exception as e:
             failures.append({
                 "name": name, "table": check["table"],
+                "ts_col": check["ts_col"],
                 "max_age_min": max_age, "detail": f"unreadable: {e}",
             })
             continue
         if age_s is None:
             failures.append({
                 "name": name, "table": check["table"],
+                "ts_col": check["ts_col"],
                 "max_age_min": max_age, "detail": "table has no rows",
             })
             continue
