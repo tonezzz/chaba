@@ -63,18 +63,6 @@ action:
   verified: true
 ref: OPS-3530
 comms:
-- at: 2026-12-29 07:57
-  from: devin
-  text: 'attempt 072853: recovered stranded OPS-3530 ph.1/2/4/6 diff onto current master (4-host staged pool env
-    codified in host_vars, S3 profile widening to info-find/mddb-sequence/gs-capture-eval, deepseek strong-model
-    pin, push_capable crash fix). Focused board tests green (220+154); broad suite failures are unrelated live-state
-    drift (devin rate-limit hold, board2 pane). Committing now; ph.3 S4 + ph.5 keys remain Tony-gated.'
-- at: 2026-12-29 08:02
-  from: devin
-  text: 'Phase5 fix: sk- blocker was wrong — :4000=LiteLLM (clients use LITELLM_KEY sk- virtual); AQ. are upstream
-    Gemini keys. Verified LITELLM_KEY /v1/models 200 + flash-lite-free 200 + direct Google 200. Repaired idc02 mddb-gemini.env
-    to match live container (pool 01-06,09,10; 07/08 empty); gemini-keys.env now lane keys only. Tony: mint FREE_KEYS_07/_08
-    in fresh AI Studio projects; I wire blocks after.'
 - at: 2026-12-29 08:04
   from: devin
   text: 'attempt 5 (idc02): merged stranded dispatch/20261229-031402 branch onto master 8ea8a6f — single merge commit
@@ -839,6 +827,19 @@ comms:
     Re-verified live ~21:50Z: all 5 pool hosts stage.json=S3 (idc02=52 S3-jobs, con01/mn01/omen=6, dell=0), OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen,tony-dell
     live in runner-agent env fleet-wide, 18 claimable backlog lane_envelopes (ops-readonly/doc-draft, read_only/report).
     Phase 6 re-audit: 3 executor=devin pins all correct (conformance-frontier needs S4; lessons-audit+trl_sta'
+- at: 2026-12-30 05:02
+  from: chaba
+  text: 'merge-sweep: merged 1fc76f82 (dispatch/20261230-045035-phase-1-pool-expansion-no-code from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-045035-phase-1-pool-expansion-no-code.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261230-045035-phase-1-pool-expansion-no-code.md
+    declares not-done/partial: "Phase 3 — S4 artifact_write: lane_gate promote evidence (5 v", "Phase 4 — S5 branch_code:
+    enable profile, pick strong-tier m", "Phase'
+- at: 2026-12-30 05:02
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-capacity-expansion-grow-ca-9b8d90 on idc03 — merged 1fc76f82
+    (dispatch/20261230-045035-phase-1-pool-expansion-no-code from con01) -> origin/master — verified — held — merged
+    1fc76f82 (dispatch/20261230-045035-phase-1-pool-expansion-no-code from con01) -> origin/master — verified —
+    held in review (spec coverage incomplete — di [evt-11beec8974f075a0]'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
