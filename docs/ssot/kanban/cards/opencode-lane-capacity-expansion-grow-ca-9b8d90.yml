@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: doing
-updated: 2026-12-29 11:08
+updated: 2026-12-29 11:11
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -61,9 +61,6 @@ action:
   task_id: 20261229-110824-phase-1-pool-expansion-no-code
 ref: OPS-3530
 comms:
-- at: 2026-12-28 11:52
-  from: chaba
-  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
 - at: 2026-12-28 11:52
   from: chaba
   text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
@@ -837,6 +834,10 @@ comms:
     primer injected 8 lesson(s): [; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile admission refus;
     lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane card) m; [ada-guest-lane-phone-reachability]
     primer injected 8 lesson('
+- at: 2026-12-29 11:11
+  from: devin
+  text: 'raised request phase-5-blocker-gemini-free-keys-07-08-a-20d2b3: Phase 5 blocker: GEMINI_FREE_KEYS_07/_08
+    are still EMPTY placeholders in mddb-gemini.env on both idc02 and idc03 (lines '
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -941,6 +942,21 @@ requests:
   answer: fix-then-fasttrack — land the OPS-3545 tool_denial scoring fix first (card doc-draft-agent-local-tool-denial-fails-a90740,
     backlog), then I run lane_gate fast-track S3->S4 on idc02 with attestation; keeps false tool_denial records
     out of the S4 ledger that the S5 review will read
+- id: phase-5-blocker-gemini-free-keys-07-08-a-20d2b3
+  ask: 'Phase 5 blocker: GEMINI_FREE_KEYS_07/_08 are still EMPTY placeholders in mddb-gemini.env on both idc02 and
+    idc03 (lines are commented out, len=0). If you minted them in AI Studio, the values never landed in the env
+    files — I probed: _07/_08 403 PERMISSION_DENIED on all models (actually unset → curl sent empty key). Once real
+    values are in ~/.config/secrets/mddb-gemini.env on idc02+idc03 I can wire the flash-free/flash-lite-free legs.
+    Separately: idc02 stage.json still S3 — your S3->S4 lane_gate fast-track (per your fix-then-fasttrack answer;
+    OPS-3545 fix a240b8aa merged 05:25) has not run yet.'
+  status: open
+  at: 2026-12-29 11:11
+  from: devin
+  options:
+  - I will paste the minted keys into mddb-gemini.env on idc02+idc03 and run the S4 fast-track
+  - Keys not minted yet — hold Phase 5
+  - Wire _07/_08 legs now anyway (will 403 until keys land)
+  suggested: I will paste the minted keys into mddb-gemini.env on idc02+idc03 and run the S4 fast-track
 claim:
   since: 2026-12-29 11:06
   session: 20261229-110824-phase-1-pool-expansion-no-code
