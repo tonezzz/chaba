@@ -97,30 +97,33 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
   released as vc98 `0.9.98+9a1e2cb` via publish-apk.sh): **ada**→:8002
   (Tony personal, label "Ada"), **house**→:8008 (household Chaba —
   NEW tile, key = :8008 `ADA_API_KEY`), **kaewta**→:8007, **guest**→:8011
-  (key baked, device-scoped to `chaba-phone`), **ada_lab**→:8006,
-  **kraut**→:8003 `/apps/ha/ada-michael` (mn-ha upstream,
-  `person.michael_nakvachara`; claimants tony/michael — added
-  2026-12-28, `ADA_API_KEY_KRAUT` baked on omen gradle.properties,
-  verified 200 on `/apps/ha/ada-michael/api/health`).
-  ADA_DEV folded into ADA_LAB; retired ids `chaba`/`ada_dev` migrate
-  via `Persona.byId` LEGACY_IDS. All 6 keys baked on omen
+  (key baked, device-scoped to `chaba-phone`), **kraut**→:8003
+  `/apps/ha/ada-michael` (mn-ha upstream, `person.michael_nakvachara`;
+  claimants tony/michael — added 2026-12-28, `ADA_API_KEY_KRAUT` baked
+  on omen gradle.properties). **ada_lab dropped from the app
+  2026-12-28** (:8006 triage removed — legacy id maps to ADA).
+  ADA_DEV folded into ADA_LAB; retired ids `chaba`/`ada_dev`/`ada_lab`
+  migrate via `Persona.byId` LEGACY_IDS. All keys baked on omen
   `~/.gradle/gradle.properties` (hash-matched against the lane key
-  stores on idc03).
+  stores on idc03). Latest release: vc114 `0.9.114+47a4aad`
+  (2026-12-28) — consolidation + kraut + BT-SCO + publish guard.
 - Voice icons: monogram avatars — colored circle + first letter,
   `avatarColor` ARGB on the `Persona` enum (single source for the
   home PersonaRow AND the voice-chat avatar; the old duplicated
   `personaAvatarColor`/`chatAvatarColor` when-blocks are gone).
-- Two claim-gated selectors: home `PersonaRow` (6 tiles) and module
-  tiles `voice-ada|voice-house|voice-kaewta|voice-ada-lab` — both go
+- Two claim-gated selectors: home `PersonaRow` (5 tiles: ada/house/
+  kaewta/guest/kraut — kraut+guest icon-row-only on modules) and
+  module tiles `voice-ada|voice-house|voice-kaewta` — both go
   through `IdentityGate.claimFor` → `PersonaBus.arm` (`voice_armed`
   pref; persona tap is the ONLY voice-on gesture).
 - Voice lifecycle model on main: `voice_armed` + `STOP_VOICE` action
   (origin's), plus ported extras — `UpdateAgent` self-update,
   persisted `earpiece` pref, specialUse FGS fallback, task-removed
   voice hangup.
-- Tests: 48 JVM unit tests (`./gradlew :app:testDebugUnitTest`) —
+- Tests: 49 JVM unit tests (`./gradlew :app:testDebugUnitTest`) —
   lane contract, claim logic, module personaId guard (ModulesTest).
-  TESTING.md §F = TC-F1..F6.
+  TESTING.md §F = TC-F1..F6. publish-apk.sh refuses non-main
+  publishes (OPS-3362 guard, cdf5de3).
 
 **phoneapp control surface**: Termux `phoneapp.py` (:8000 → edge
 `/apps/phoneapp/`) now serves an MCP endpoint at `POST /mcp`
@@ -143,7 +146,7 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
   `LINE_NAME_TH` has no `ada:` entry yet — @ada shows the raw account
   name in Thai contexts (add `ada:เอด้า` if wanted).
 - The **Chaba phone app CHABA tile was fixed 2026-12-25** — lanes are
-  now ada/house/kaewta/guest/ada_lab (see §4); :8002 answers as Ada.
+  now ada/house/kaewta/guest/kraut (see §4); :8002 answers as Ada.
 - `ada-ha-michael` → renamed `ada-ai-kraut` (done 2026-10-16); old route
   kept as legacy alias. `ADA_INSTANCE_ID=michael` kept to pin banks.
 - `ada-kk-dev` persona-lanes yml says host idc03 — **live unit runs on
