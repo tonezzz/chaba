@@ -2,15 +2,30 @@ id: logs-auto-coverage
 title: Log coverage gaps
 brief: 'The log digest flagged something worth a look: Log coverage gaps. Read the note, then fix it or close the
   card.'
-column: done
+column: review
 review_kind: triage
 generated: logs-kanban
 program: logs-digest
 priority: medium
-note: 'Coverage clean 2026-12-29: all 7 expected hosts ship both journals.'
+note: 'Expected log sources vs what actually ships:
+
+
+  - `idc02` — ok [local]; shipped 657/657 matched
+
+  - `idc03` — ok [local]; shipped 770/1129 matched
+
+  - `con01` — ok [local]; shipped 35/35 matched
+
+  - `mn01` — ok [local]; shipped 100/100 matched
+
+  - `tony-dell` — ok [local]; shipped 227/227 matched
+
+  - `tony-omen` — ADD FAILED (severe,full) [local]; shipped 240/1449 matched
+
+  - `michael-ha` — ok [ha-cli-ssh]; shipped 0/0 matched'
 help: Fix each gap or remove the host from log-shipper DEFAULT_HOSTS. Journal gaps usually mean `journalctl --user`
   isn't permitted for the ssh login.
-updated: '2026-12-29'
+updated: '2026-12-30'
 comms:
 - at: 2026-11-24 00:00
   from: chaba
