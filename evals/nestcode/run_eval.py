@@ -500,8 +500,8 @@ def usage_add(row: dict, usage: dict, prefix: str) -> None:
 
 
 def run_arm_record(rec: dict, arm: str, args, gen_s1, gen_s2,
-                   verifier, remote) -> dict:
-    """One (record, arm) evaluation with compile-fix loop."""
+                   verifier, remote, rep: int = 0) -> dict:
+    """One (record, arm, rep) evaluation with compile-fix loop."""
     prompt = (rec.get("prompt") or "").strip()
     tk = rec["task_key"]
     hint = rec.get("lang_hint")
@@ -515,7 +515,7 @@ def run_arm_record(rec: dict, arm: str, args, gen_s1, gen_s2,
         "task_key": tk, "tier": rec.get("tier"),
         "card_id": rec.get("card_id"),
         "target_file": rec.get("target_file"),
-        "lang": lang, "arm": arm,
+        "lang": lang, "arm": arm, "rep": rep,
         "stage1_model": args.stage1_model if arm != "direct" else None,
         "stage2_model": args.stage2_model,
         "stage2_backend": args.stage2_backend,
@@ -685,6 +685,9 @@ def main() -> None:
     ap.add_argument("--fix-iters", type=int, default=3,
                     help="compile-fix iterations after first failure "
                          "(0 = single-shot, legacy behavior)")
+    ap.add_argument("--reps", type=int, default=1,
+                    help="repeat each (record, arm) N times — rows carry "
+                         "a 'rep' index; dedup key includes it")
     ap.add_argument("--store-raw", action="store_true",
                     help="store raw stage-2 model output in results rows "
                          "(needed by score_diff.py for reference_diff "
@@ -821,31 +824,38 @@ def main() -> None:
                     r = json.loads(l)
                     existing.add((r.get("task_key"), r.get("arm"),
                                   r.get("stage1_model"),
-                                  r.get("stage2_model")))
+                                  r.get("stage2_model"),
+                                  r.get("rep", 0)))
                 except Exception:
                     pass
 
     with open(out_path, "a") as out:
         for arm in arms:
             done = 0
+            total = len(selected) * args.reps
             for rec in selected:
-                key = (rec["task_key"], arm, args.stage1_model,
-                       args.stage2_model)
-                if key in existing:
-                    continue
-                row = run_arm_record(rec, arm, args, gen_s1, gen_s2,
-                                     verifier, remote)
-                out.write(json.dumps(row, ensure_ascii=False) + "\n")
-                out.flush()
-                done += 1
-                print(f"[{arm} {done}/{len(selected)}] {rec['task_key']}: "
-                      f"s1={row.get('stage1_parse_ok')} "
-                      f"s2={row.get('stage2_parse_ok')} "
-                      f"first={row.get('first_pass_ok')} "
-                      f"final={row.get('final_ok')} "
-                      f"fix={row.get('fix_iters')} "
-                      f"check={row.get('verify', {}).get('check')} "
-                      f"({row.get('total_latency_s')}s)", flush=True)
+                for rep in range(args.reps):
+                    # mirror row["stage1_model"]: None on the direct arm
+                    # (else dedup never matches resumed direct rows)
+                    s1_key = args.stage1_model if arm != "direct" else None
+                    key = (rec["task_key"], arm, s1_key,
+                           args.stage2_model, rep)
+                    if key in existing:
+                        continue
+                    row = run_arm_record(rec, arm, args, gen_s1, gen_s2,
+                                         verifier, remote, rep=rep)
+                    out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    out.flush()
+                    done += 1
+                    print(f"[{arm} rep{rep} {done}/{total}] "
+                          f"{rec['task_key']}: "
+                          f"s1={row.get('stage1_parse_ok')} "
+                          f"s2={row.get('stage2_parse_ok')} "
+                          f"first={row.get('first_pass_ok')} "
+                          f"final={row.get('final_ok')} "
+                          f"fix={row.get('fix_iters')} "
+                          f"check={row.get('verify', {}).get('check')} "
+                          f"({row.get('total_latency_s')}s)", flush=True)
     print(f"[+] results -> {out_path}", file=sys.stderr)
 
 

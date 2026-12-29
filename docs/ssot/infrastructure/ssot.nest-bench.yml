@@ -160,22 +160,44 @@ domains:
       function-level spec->code tasks mined from rust/board-scan ports
       (4 golden / 3 hard / 4 adversarial borrow-checker traps), via
       make_rust_tasks.py.
-    status: pilot-done    # P0 ablation DONE 2026-12-29 (OPS-3522):
-                           # direct|pc|pct x rust-tasks (11) x
-                           # {llama3.2:3b, hermes3:8b, gemini-flash-lite-free}
-                           # stage-1, stage-2 gemini-3.5-flash-lite-free
-                           # constant.
-                           # VERDICT: intermediate artifact does NOT beat
-                           # direct (1st-pass 45-64% all arms; strong
-                           # stage-1 pc/pct fix_mean 0.82 vs direct 0.64,
-                           # hermes3:8b stage-1 worst at 1.18);
-                           # stage-1 gated by JSON parse rate
-                           # (llama3.2:3b ~8%, hermes3:8b 64%,
-                           # gemini-flash-lite-free 100%). P0 gate FAILED
-                           # -> bitnet.cpp/Qwen3-Coder pulls stay
-                           # deferred. Follow-up: OPS-3636.
-                           # Report: evals/nestcode/reports/
-                           # 2026-12-29-p0-rust-ablation.md
+    status: followup-done   # P0 ablation DONE 2026-12-29 (OPS-3522);
+                           # FOLLOW-UP DONE 2026-12-30 (OPS-3636,
+                           # nestcode-p0-followup-reps-ref-tests):
+                           # reps=3 x 11 rust tasks, stage-1=stage-2=
+                           # gemini-3.5-flash-lite-free, n=33/arm.
+                           # REVISED VERDICT: pilot's "artifact does
+                           # not beat direct" was small-n luck — pc
+                           # (pseudocode-only) BEATS direct: 1st-pass
+                           # 64% vs 48%, final 82% vs 76%, fix_mean
+                           # 0.73 vs 1.06 (-31%), fewer tokens, +4s
+                           # wall. pct (pseudocode+tests) is neutral —
+                           # the generated-tests artifact is
+                           # net-negative; the ALGORITHM artifact is
+                           # what helps. pct adversarial 4/4 pilot
+                           # hint did NOT replicate (8/12 vs direct
+                           # 9/12 final). HELD-OUT SUITE LANDED:
+                           # heldout_rust.py + heldout-rust/ gold-
+                           # validated hidden tests strip model
+                           # #[cfg(test)] before cargo test — catches
+                           # real spec violations self-tests miss
+                           # (self-final 76-82% vs heldout 67-70%;
+                           # worst: rust-h-open-req-issues 8/9 self
+                           # vs 2/9 heldout). STAGE-1 SCREEN:
+                           # or-free-gemma31b parse_ok 19/22 (86%) —
+                           # small open models CAN clear the JSON
+                           # gate; omen ollama screen partial
+                           # (host overloaded, qwen3:14b pending).
+                           # WEAK STAGE-2 (gemma31b/llama3.2:3b
+                           # direct-vs-pct): partial at dispatch
+                           # close — resume via same run_eval.py
+                           # command (dedup makes it idempotent).
+                           # Infra revisit (bitnet.cpp,
+                           # Qwen3-Coder-8B) now motivated but should
+                           # target a code-tuned SMALL STAGE-1
+                           # (pc needs JSON-emitting stage-1).
+                           # Reports: evals/nestcode/reports/
+                           # 2026-12-29-p0-rust-ablation.md,
+                           # 2026-12-30-p0-followup-reps-ref-tests.md
     scorer: >-
       LANDED 2026-12-28 (OPS-3566): evals/nestcode/run_eval.py — stage-1
       {pseudocode,tests[]} JSON -> stage-2 impl+tests -> pytest / cargo
@@ -185,7 +207,14 @@ domains:
       --rust-host remote cargo verify (rsync + shared CARGO_TARGET_DIR —
       idc03/mn01 have no toolchain, tony-dell cargo 1.99.1 warm),
       summarize.py per-arm rollup. Smoke-verified llama3.2:1b->3b and
-      gemini-3.5-flash-lite-free->cargo_test green.
+      gemini-3.5-flash-lite-free->cargo_test green. EXTENDED
+      2026-12-30 (OPS-3636): --reps N (per-row rep field, dedup key
+      includes rep + stage1_model=None for direct — fixed a resume-
+      dedup bug), stage1_screen.py stage-1 parse-rate screener
+      (ollama+litellm backends), heldout_rust.py + heldout-rust/
+      hidden reference-test suite (model #[cfg(test)] stripped,
+      gold-validated heldout_ref module appended before cargo test —
+      self-consistency no longer the only signal).
     eval_home: >-
       evals/nestcode/ for arm packets (manifest/results/report/verdict
       per docs/kb/ncm-jev-nest-exploration-procedure.md packet
