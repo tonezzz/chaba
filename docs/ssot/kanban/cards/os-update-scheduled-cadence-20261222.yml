@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: doing
-updated: 2026-12-30 02:13
+updated: 2026-12-30 02:14
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -235,6 +235,12 @@ comms:
     that worked: scp scripts/render-jobs.py + ssot.jobs.yml to /; render-jobs `--install` writes to the RUNNING
     host''s ~/.config/systemd/user — fo; runbook docs/kb/hardware-census.md: Hardware Census — fleet drive health
     & hardw; "Job docs under docs/ssot/jobs/infrastructure/ are the fastes'
+- at: 2026-12-30 02:14
+  from: devin
+  text: 'Dispatch triage: cadence is still undecided (no request/answer on card). Auto-apply fleet dist-upgrade
+    on a timer is a prod policy gate, so raising a board request with options rather than picking silently. Facts
+    gathered: controller=tony_dell (/usr/bin ansible-core 2.20, ansible-run.sh canonical), playbook already self-verifies
+    (dpkg --audit, apt-get check, reboot report-only).'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
