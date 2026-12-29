@@ -1,7 +1,7 @@
 id: decision-models-card-judgment-eval
 title: 'Decision-plane eval: open-weight System-1 models (Laya / Joey-1 / Kev) on card-judgment'
 column: doing
-updated: 2026-12-30 06:05
+updated: 2026-12-30 06:11
 brief: Benchmark verified open-weight System-1 decision models (convaiinnovations/laya 421M, baselabs/joey-1 2B,
   Kev, Bespoke-Nimble-9B) in scripts/bench/card-judgment/score.py against live jevos/jev-student.
 priority: medium
@@ -497,6 +497,10 @@ comms:
   text: 'attempt-3 (con01): prior packet merged (kev-0.8b .660 both corpora, laya-en .37/.31, jev-student degenerate,
     jevos-v4 partial). Tony approved hosted arms 04:22. Now: checking Baseten creds + idc03 jevos health, then running
     joey-1/elephant-1/mammoth-1 hosted arms + finishing jevos corpus-v4 + laya-ml/td.'
+- at: 2026-12-30 06:11
+  from: devin
+  text: 'raised request hosted-arms-approved-but-no-baseten-cred-d73703: Hosted arms approved, but NO Baseten credential
+    exists anywhere in the fleet (checked con01/idc03/tony-dell/mn01/tony-om'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — bench scorer only; any persistent serving unit lands as a separate ansible card'
 action:
@@ -532,3 +536,14 @@ requests:
   suggested: No — ship zero-spend packet with hosted arms marked not-run
   answer: Yes — approve hosted arms (Baseten Model API ~$0.01/1M tok, est <$1 total)
   executed: 2026-12-30 queue
+- id: hosted-arms-approved-but-no-baseten-cred-d73703
+  ask: 'Hosted arms approved, but NO Baseten credential exists anywhere in the fleet (checked con01/idc03/tony-dell/mn01/tony-omen
+    ~/.config/secrets + repo). Baseten Model API needs an account API key (Authorization: Api-Key). How to proceed?'
+  status: open
+  at: 2026-12-30 06:11
+  from: devin
+  options:
+  - Provide BASETEN_API_KEY — add to ~/.config/secrets/ on a runner host or paste here
+  - Descope hosted arms — mark joey-1/elephant-1/mammoth-1 not-run (credential-blocked), close card on local coverage
+  - Try HF Inference Providers instead — needs HF token with billing (also absent)
+  suggested: Provide BASETEN_API_KEY — add to ~/.config/secrets/ on a runner host or paste here
