@@ -241,6 +241,10 @@ comms:
     on a timer is a prod policy gate, so raising a board request with options rather than picking silently. Facts
     gathered: controller=tony_dell (/usr/bin ansible-core 2.20, ansible-run.sh canonical), playbook already self-verifies
     (dpkg --audit, apt-get check, reboot report-only).'
+- at: 2026-12-30 02:14
+  from: devin
+  text: 'raised request os-update-yml-cadence-pick-the-declared-635100: os-update.yml cadence: pick the declared-job
+    shape. (a) monthly auto-apply timer on tony_dell running ansible-run.sh pla'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
@@ -257,3 +261,17 @@ action:
 claim:
   since: 2026-12-30 02:12
   session: 20261230-021329-playbook-ansible-playbooks-os-
+requests:
+- id: os-update-yml-cadence-pick-the-declared-635100
+  ask: 'os-update.yml cadence: pick the declared-job shape. (a) monthly auto-apply timer on tony_dell running ansible-run.sh
+    playbooks/os-update.yml (reboot stays gated); (b) weekly report-only job that files a card when fleet backlog
+    >N — largely redundant now that OPS-2974 fleet-status vitals already surface backlog+reboot continuously; (c)
+    keep manual-only — vitals warnings + maintenance windows, no timer.'
+  status: open
+  at: 2026-12-30 02:14
+  from: devin
+  options:
+  - Keep manual-only (no job; rely on OPS-2974 vitals + maintenance windows)
+  - Monthly auto-apply job on tony_dell (first Sunday 03:00, reboot report-only)
+  - Weekly report-only job filing a card when backlog >N
+  suggested: Keep manual-only (no job; rely on OPS-2974 vitals + maintenance windows)
