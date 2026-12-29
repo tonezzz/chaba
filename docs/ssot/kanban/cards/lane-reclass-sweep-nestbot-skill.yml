@@ -1,0 +1,89 @@
+id: lane-reclass-sweep-nestbot-skill
+title: Lane re-classification sweep — promote to scheduled job + NestBot skill
+column: backlog
+updated: 2026-12-29 17:01
+brief: Recurring lane re-classification sweep — route eligible backlog cards to free_lane/claude/opencode executors
+  so they drain on pool hosts instead of queuing behind the devin-lane cap=1.
+priority: medium
+program: chaba-ci
+ansible: 'na: repo script + ssot.jobs.yml registry edit; rides existing render-jobs/converge path'
+tags:
+- dispatch
+- lanes
+- efficiency
+- nestbot
+spec: 'Tony 2026-12-29: "what if we add the re-classification sweep skill to our NestBots?"
+
+
+  Context: manual sweep run this session queued 64 free_lane/claude-eligible backlog cards in one pass — queue drained
+  45->42 with 8 claims across 5 hosts within 2min, vs the devin-lane cap=1 trickle. The classification logic already
+  exists (dispatch_repos.classify_lane + free_lane_blocked + lane_envelope staging at queue time) — what was missing
+  is a recurring driver.
+
+
+  WORK:
+
+  1. Extract the sweep into a script (scripts/board/lane-reclass-sweep.py or extend auto_dispatch_batch.py): fetch
+  backlog cards, classify, apply free_lane_blocked veto, POST /action do=queue for eligible — bounded wave size,
+  idempotent (skip already-queued).
+
+  2. Register as ssot.jobs.yml job on idc03 (served checkout) at low cadence (e.g. hourly or on queue-shallow).
+
+  3. NestBot skill: package the same flow as a skill NestBots can invoke on demand ("reclass sweep" command) — the
+  bot equivalent of what was run manually here.
+
+  4. Guardrails: never queue cards with open requests, executor pins, or R3/R4 recoverability; respect lane circuit
+  breakers; report queued/skipped counts to card comms or job-runs.
+
+
+  Done-when: sweep runs on schedule (or via skill), measurably increases non-devin lane claim rate, and card comms
+  show the wave accounting.'
+ref: OPS-3632
+comms:
+- at: 2026-12-29 17:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03);
+    conformance-netdata-mn01-gated-apply-gaps (host:idc03); fleet-status-phone-vitals-lane (host:idc03); ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/queued shares across,
+    bot, cadence, cap, our)'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-catalog-apply-declare-leaf'' (backlog/idle shares
+    apply, classification, package)'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares blocked, package)'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mail-tidy-ai-triage-junk'' (backlog/idle shares classification,
+    our)'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares checkout, low,
+    promote, respect, served)'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares demand,
+    instead, low, post, schedule)'
