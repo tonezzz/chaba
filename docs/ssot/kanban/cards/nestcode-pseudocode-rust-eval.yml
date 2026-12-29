@@ -1,7 +1,7 @@
 id: nestcode-pseudocode-rust-eval
 title: 'NestCode eval: two-stage pseudocode+tests -> Rust pilot'
 column: review
-updated: 2026-12-29 17:08
+updated: 2026-12-29 17:13
 brief: 'First NestCode experiment: can a small model produce pseudocode + unit tests (stage 1) that a second stage
   converts to working Rust with fewer compile-fix cycles than direct spec->code?'
 priority: high
@@ -181,6 +181,13 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261229-165802-hypothesis-from-gemini-researc on idc03 still dirty —
     1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-29 17:13
+  from: devin
+  text: 'harness extended + pilot launched: run_eval.py now has arms direct|pc|pct, compile-fix loop (--fix-iters),
+    token capture, remote cargo verify via tony-dell (idc03 has no toolchain). New corpus evals/nestcode/rust-tasks.jsonl
+    = 11 function-level spec->code tasks mined from rust/board-scan ports (4 golden/3 hard/4 adversarial). Pilot:
+    11 tasks x 3 arms, stage1=llama3.2:3b@omen, stage2=gemini-3.5-flash-lite-free held constant, fix-iters=3. kk-mac
+    qwen3:8b lane is DOWN (heartbeat stale 18h) and idc0'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — repo + bench work only; any bitnet.cpp/ollama serving changes land as separate
   cards carrying playbook paths'
