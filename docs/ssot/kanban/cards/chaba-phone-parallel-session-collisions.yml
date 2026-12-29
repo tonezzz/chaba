@@ -1,7 +1,7 @@
 id: chaba-phone-parallel-session-collisions
 title: 'chaba-phone: parallel sessions collide — version codes, pushes, installs'
-column: review
-updated: 2026-12-30 04:21
+column: backlog
+updated: 2026-12-30 04:30
 spec: '2026-12-24: two sessions on chaba-phone caused push rejections (branch checked out in dell copy), non-monotonic
   versionCodes (phone vc70 side-install vs channel vc68/69 blocked with VERSION_DOWNGRADE), rebase races. Mitigations
   live: publish-apk.sh enforces channel monotonicity vc=max(gitCount,channelVc+1)+EXTRA_OFFSET. Proper fix options:
@@ -265,22 +265,22 @@ comms:
 - at: 2026-12-30 04:21
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-30 04:30
+  from: tony
+  text: queued for processing
 spec_verified: '2026-12-29'
 ansible: 'na: process/tooling fix (publish/branch workflow), no repeatable host provisioning'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798538193
+  status: queued
+  queued_at: 1798579823
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: con01
   repo: chaba
-  attempts: 1
-  task_id: 20261230-013106-2026-12-24-two-sessions-on-cha
+  attempts: 0
   result: 'exit=0  posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261230-013106-2026-12-24-two-sessions-on-cha/transcript.json
     | devin-task-20261230-013106-2026-12-24-two-sessions-on-cha.service: Consumed 17.680s CPU time.'
-  verified: true
   sweep:
     close_held: 2026-12-30 01:45
     spec_cov_carded: chaba-phone-parallel-session-collisions-spec-gap
@@ -303,4 +303,3 @@ requests:
   answer: Per-session branches phone/<card-id> + publish only from tony-dell sync point + adb side-installs write
     the channel floor
 review_kind: verify
-awaiting_action: true
