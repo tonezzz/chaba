@@ -1,7 +1,7 @@
 id: timer-alert-idc03-mddb-backup
 title: Timer mddb-backup on idc03 failing
 column: backlog
-updated: 2026-12-29 03:10
+updated: 2026-12-29 16:15
 priority: high
 auto_done_when:
 - job_green:mddb-backup@idc03
@@ -48,6 +48,11 @@ comms:
   from: chaba
   text: 'mddb-backup idc03 2026-12-29 03:10:01: run finished with failures: mddb-ops:headroom mddb-cms:headroom
     (timer 20261229-0231)'
+- at: 2026-12-29 16:15
+  from: devin
+  text: 'Triage (2026-12-29): active/blocked by headroom — 2026-12-29 run failed: mddb-cms skipped (49G free < 185G
+    required 2x export) and mddb-ops headroom failure. Next: free disk/headroom on idc03 or adjust backup policy;
+    rerun and verify.'
 spec: 'Goal: Investigate the failure of mddb-backup.service on idc03 which resulted in an exit-code on 12-27 03:34.
   Target host: idc03. Target repo: chaba. Constraints: Inspect the journal using `journalctl --user -u mddb-backup.service`
   on the host and reference CMS `timer-timeline-idc03`. Testable done-condition: The root cause of the service exit-code

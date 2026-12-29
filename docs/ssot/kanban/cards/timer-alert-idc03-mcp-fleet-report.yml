@@ -1,7 +1,7 @@
 id: timer-alert-idc03-mcp-fleet-report
 title: Timer mcp-fleet-report on idc03 failing
 column: backlog
-updated: 2026-12-29 08:11
+updated: 2026-12-29 16:15
 priority: high
 auto_done_when:
 - job_green:mcp-fleet-report@idc03
@@ -37,6 +37,10 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-29 07:36) of `mcp-fleet-report.service` on `idc03` result=exit-code — investigate
     journal: `journalctl --user -u mcp-fleet-report.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-29 16:15
+  from: devin
+  text: 'Triage (2026-12-29): active/reopened (still suspicious) — last run 12-29 07:36 exit-code; reopened by sentinel.
+    Next: inspect journal on idc03, fix cause, verify next run green.'
 spec: 'Goal: Investigate the timeout failure of mcp-fleet-report.service on idc03 by examining the journal logs
   and checking CMS timer-timeline-idc03. Host: idc03. Repo: chaba. Constraints: Only use the commands and references
   provided in the card context. Testable done-condition: A diagnostic summary of the journalctl output for mcp-fleet-report.service
