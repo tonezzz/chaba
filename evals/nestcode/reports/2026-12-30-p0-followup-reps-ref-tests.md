@@ -115,14 +115,47 @@ the session started (tailnet relay-only, TCP timeouts; recovered to
 load. qwen3:14b warmup still in flight at report time — see
 results-stage1-screen-omen.jsonl (gitignored, regenerable).
 
+**Tails update (dispatch 20261230-041504):** omen went fully
+unreachable ~04:55 (tailscale ping, ssh, and the ollama endpoint all
+time out from BOTH mn01 and tony-dell — likely wedged under
+sustained load 47-66/12 cores), recovered ~05:00 but with loadavg
+spiking to ~350/12 cores and 26/30GB RAM used — still far above the
+<~10 gate. Screen remains 3/110 cells (hermes3:8b/pc only).
+Documented host-blocker; resume command unchanged (dedup makes it
+idempotent).
+
 ### 4. Weaker stage-2 arms
 
 - `or-free-gemma31b` stage-2 (direct,pct × reps=2, stage-1 gemini):
-  `results-rust-p2-gemma31b.jsonl` — PENDING at report time
-  (litellm free-tier congestion; ~14/22 rows).
+  `results-rust-p2-gemma31b.jsonl` — **COMPLETE 44/44** (tails
+  dispatch resumed the 15-row partial; litellm free tier cleared
+  ~04:30 and the tail ran fast).
+
+  | arm | 1st-pass | final (self) | fix_mean | tok in+out |
+  |-----|----------|--------------|----------|------------|
+  | direct | 9/22 (41%) | 15/22 (68%) | 1.27 | 77k+72k |
+  | pct    | 10/22 (45%) | 17/22 (77%) | 1.14 | 90k+67k |
+
+  Held-out scoring (`results-rust-p2-gemma31b-heldout.jsonl`):
+
+  | arm | self final | heldout | delta |
+  |-----|-----------|---------|-------|
+  | direct | 15/22 (68%) | 15/22 (68%) | 0pp |
+  | pct    | 17/22 (77%) | 14/22 (64%) | **−13pp** |
+
+  **pct's self-grade advantage inverts on hidden tests**: with a
+  weak stage-2, pct beats direct by +9pp on self-consistency but
+  LOSES by −4pp on the held-out suite — the model's own tests
+  flatter its pct-assisted implementation ~13pp (direct shows 0pp
+  inflation). Same failure tasks recur (`rust-h-file-id-ref`,
+  `rust-a-id-ref-slices` 0/4 heldout on both arms — the raw-string
+  bug; `rust-h-open-req-issues` weak on both).
+
 - `llama3.2:3b @ omen` stage-2 (direct,pct × reps=2):
-  `results-rust-p3-llama32.jsonl` — PENDING (omen queue; warmup
-  completed, rows pending at report time).
+  `results-rust-p3-llama32.jsonl` — **BLOCKED, 0/44**: tony-omen
+  unreachable ~04:55-05:00 then recovered at loadavg ~350/12 cores
+  (26/30GB RAM) — orders of magnitude above the <~10 gate.
+  Resume: same run_eval command — dedup makes it idempotent.
 
 ## Verdict vs P0 gate — REVISED
 
@@ -136,9 +169,14 @@ separate card (filed: see card comms).
 
 Caveats before infra spend: (a) stage-1=stage-2=same model — the pc
 gain may partly be self-decomposition; (b) wall-time +28% per cell;
-(c) weak-stage-2 arms pending — if pc's edge shrinks or grows there,
-it changes the infra calculus; (d) n=33 still modest for tier-level
-claims (adversarial n=12).
+(c) weak-stage-2 arm PARTIALLY answered (gemma31b done, llama3.2:3b
+omen-blocked): pct's edge over direct does NOT survive hidden
+tests — self +9pp becomes heldout −4pp, i.e. ~13pp of pct's
+weak-stage-2 gain is self-grade inflation; (d) n=33 still modest
+for tier-level claims (adversarial n=12); (e) note the weak-stage-2
+runs measure direct-vs-pct, NOT pc — the pc-vs-direct question
+under weak stage-2 remains untested (would need a pc arm added to
+p2/p3 reruns).
 
 ## Artifacts
 
@@ -148,17 +186,20 @@ claims (adversarial n=12).
   — gold-validated held-out Rust test suite + scorer
 - `evals/nestcode/results-rust-p1-gemini-reps3{,-heldout}.jsonl`
 - `evals/nestcode/results-stage1-screen-{omen,litellm}.jsonl`
-- `evals/nestcode/results-rust-p{2,3}-*.jsonl` (pending tails)
+- `evals/nestcode/results-rust-p2-gemma31b{,-heldout}.jsonl` (complete)
+- `evals/nestcode/results-rust-p3-llama32.jsonl` (0 rows — omen down)
 - Remote crates on tony-dell: `~/nestcode-eval{,-gemma,-llama,-ho,-gold}`
+- Result snapshots mirrored to `tony-dell:~/nestcode-eval-results/`
+  (survives worktree cleanup — the 20261230-021630 worktree's
+  gitignored results were recovered from there by the tails
+  dispatch).
 
 ## Follow-ups
 
 - Finish omen stage-1 screen (qwen3:14b, hermes3:8b/3b, phi3,
-  qwen3:0.6b) when the lane recovers.
-- Finish weak stage-2 arms (gemma31b pct tail, llama3.2:3b) — dedup
-  keys make resume trivial: rerun same command, it appends missing
-  (task,arm,rep) rows.
-- If pc's edge holds under a WEAK stage-2, the infra revisit
-  (bitnet.cpp unit, Qwen3-Coder-8B) is better motivated than the
-  pilot suggested — but note pc needs a stage-1 that emits JSON, so
-  the infra target is a code-tuned SMALL stage-1, not stage-2.
+  qwen3:0.6b) when the lane recovers — host wedged ~04:55, back
+  ~05:00 at load ~350; verify load < ~10 before dispatching.
+- Finish weak stage-2 llama3.2:3b arm (0/44) — same resume story.
+- Optional: add `pc` arm to a weak-stage-2 rerun to answer the
+  actual "does pc's edge hold" question (current p2/p3 spec'd
+  direct-vs-pct only).
