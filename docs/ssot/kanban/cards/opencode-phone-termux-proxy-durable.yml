@@ -1,7 +1,7 @@
 id: opencode-phone-termux-proxy-durable
 title: Make OpenCode phone proxy durable on chaba-phone
-column: backlog
-updated: 2026-12-30 03:06
+column: doing
+updated: 2026-12-30 03:30
 brief: 'OpenCode Android pairing proof 2026-12-21: Termux socat listens on 127.0.0.1:4096 and proxies through ssh
   con01 -> ssh idc02 -> nc 100.123.163.11 4096; /global/health returned 200. Helper $HOME/opencode-proxy.sh exists
   but must currently be rerun after Termux/reboot/process loss. No phone key remains authorized on idc02. Password
@@ -209,22 +209,32 @@ comms:
 - at: 2026-12-30 03:06
   from: chaba
   text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 03:30
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 03:30
+  from: con01
+  text: claimed
+- at: 2026-12-30 03:30
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
 ansible: 'na: Termux/phone bootstrap/watchdog config; no fleet ansible host provisioning'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798555365
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=1 evin-task-20261229-213922-integrate-proxy-start-restart-.service: Failed with result ''exit-code''.
     | devin-task-20261229-213922-integrate-proxy-start-restart-.service: Consumed 4.303s CPU time over 5.107s wall
     clock time, 233.2M memory peak.'
   last_failure: 'exit=1 evin-task-20261229-213922-integrate-proxy-start-restart-.service: Failed with result ''exit-code''.
     | devin-task-20261229-213922-integrate-proxy-start-restart-.service: Consumed 4.303s CPU time over 5.107s wall
     clock time, 233.2M memory peak.'
+  runner: con01
 claim:
-  since: 2026-12-29 21:37
+  since: 2026-12-30 03:30
