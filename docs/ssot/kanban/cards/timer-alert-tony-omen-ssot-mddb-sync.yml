@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ssot-mddb-sync
 title: Timer ssot-mddb-sync on tony-omen failing
 column: doing
-updated: 2026-12-29 17:13
+updated: 2026-12-29 17:23
 priority: high
 auto_done_when:
 - job_green:ssot-mddb-sync@tony_omen
@@ -101,6 +101,12 @@ comms:
 - at: 2026-12-29 17:13
   from: devin
   text: 'dispatch started: investigating ssot-mddb-sync.service exit-code failure on tony-omen (12-27 00:21)'
+- at: 2026-12-29 17:23
+  from: devin
+  text: 'done: exit-2 was upstream mddb-cms wedge on idc03 (503/404 on /v1/add, watchdog-restarted). Manual rerun
+    17:13+07 -> Result=success rc=0, 7153 files, mddb 200. Diagnosis: docs/ssot/jobs/ops/2026-12-29-ssot-mddb-sync-tony-omen-exit-code.yml
+    + dispatch-outcome doc. Note: omen journal only retains current boot so the literal 12-27 run is gone; two identical
+    12-29 failures document the same path.'
 spec: Investigate the failure of `ssot-mddb-sync.service` on host `tony-omen`, which failed with exit-code on 12-27
   00:21 by inspecting the systemd journal via `journalctl --user -u ssot-mddb-sync.service`. Host is `tony-omen`
   and repo is `chaba`. The done-condition is a documented diagnosis of the exit-code failure in the journal and
