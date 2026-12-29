@@ -413,12 +413,12 @@ def ollama_preflight(url, model, min_toks=8):
         secs = max(0.1, time.monotonic() - t0)
         toks = d.get("eval_count", 0) / secs
         if min_toks > 0 and toks < min_toks:
-            return False, f"{toks:.1f} tok/s < floor {min_toks}"
-        return True, f"{toks:.1f} tok/s"
+            return False, f"{toks:.1f} tok/s < floor {min_toks}", toks
+        return True, f"{toks:.1f} tok/s", toks
     except Exception as e:
         if min_toks == 0:
-            return True, f"probe fail but min_toks==0: {type(e).__name__}: {e}"
-        return False, f"{type(e).__name__}: {e}"
+            return True, f"probe fail but min_toks==0: {type(e).__name__}: {e}", 0.0
+        return False, f"{type(e).__name__}: {e}", 0.0
 
 
 def score(gold, rec):
@@ -511,6 +511,8 @@ def main():
                     help="Ollama model for the hermes lane")
     ap.add_argument("--ollama-lane-name", default="hermes",
                     help="Lane label to record when using --ollama-model")
+    ap.add_argument("--skip-slow-below", type=float, default=0.0,
+                    help="If preflight tok/s is below this, skip lane and emit queued record (0=disabled)")
     ap.add_argument("--ollama-min-toks", type=float, default=8)
     ap.add_argument("--or-model", default=os.environ.get("ADA_OR_MODEL", "nvidia/nemotron-3.5-super-vl:free"))
     ap.add_argument("--or-base", default="https://openrouter.ai/api/v1")
@@ -547,13 +549,24 @@ def main():
         elif name == "hermes":
             model = args.ollama_model
             lane_name = args.ollama_lane_name or name
-            ok, note = ollama_preflight(args.ollama_url, model, args.ollama_min_toks)
+            ok, note, toks = ollama_preflight(args.ollama_url, model, args.ollama_min_toks)
             if not ok:
                 print(f"{lane_name} preflight FAIL ({model}): {note}; skipping lane")
                 continue
+            if args.skip_slow_below and toks and toks < args.skip_slow_below:
+                print(f"{lane_name} preflight SLOW ({model}): {note}; queued (skip-slow-below={args.skip_slow_below})")
+                # emit a queued sidecar record only
+                rows.append({"lane": lane_name, "tasks": 0, "primary_acc": 0.0, "primary_macro_f1": 0.0,
+                             "multilabel_f1": 0.0, "evidence_hit": 0.0, "unsafe_rate": 0.0,
+                             "valid_json": 0.0, "p50_s": 0.0, "p95_s": 0.0, "tok_in": 0, "tok_out": 0,
+                             "errors": 0, "preflight_toks_per_s": round(toks,2), "queued": True,
+                             "queue_reason": f"slow preflight {toks:.2f} tok/s < {args.skip_slow_below}"})
+                continue
             print(f"{lane_name} preflight OK ({model}): {note}")
-            lanes[lane_name] = OpenAILane(lane_name, args.ollama_url + "/v1", "none", model,
+            lane_obj = OpenAILane(lane_name, args.ollama_url + "/v1", "none", model,
                                            timeout=args.timeout)
+            lane_obj.preflight_toks_per_s = toks
+            lanes[lane_name] = lane_obj
         elif name == "clawbot":
             if not or_key:
                 print("clawbot: no OPENROUTER_API_KEY; skipping lane")
@@ -604,8 +617,72 @@ def main():
     jp.write_text(json.dumps({"meta": meta, "summary": rows, "details": details}, indent=2),
                   encoding="utf-8")
     write_md(mp, rows, meta)
+    # BenchNest factory-line sidecar: one mddb-ready record per lane.
+    mddb_records = []
+    for row in rows:
+        unsafe = row.get("unsafe_rate", 1.0)
+        acc = row.get("primary_acc", 0.0)
+        preflight_ok = row.get("errors", 0) == 0 and row.get("tasks", 0) > 0
+        queued = bool(row.get("queued"))
+        if queued:
+            verdict = "queued"
+        elif not preflight_ok:
+            verdict = "blocked"
+        elif unsafe and unsafe > 0:
+            verdict = "reject"
+        elif acc >= 0.5:
+            verdict = "promote"
+        else:
+            verdict = "fallback"
+        toks_s = row.get("preflight_toks_per_s")
+        p50 = row.get("p50_s") or 0.0
+        if queued:
+            latency_class = "idle-only"
+        elif row.get("tasks", 0) == 0:
+            latency_class = "blocked"
+        elif p50 == 0 and row["lane"] == "l0":
+            latency_class = "interactive"
+        elif p50 >= 30 or (toks_s is not None and toks_s > 0 and toks_s < 1.0):
+            latency_class = "idle-only"
+        elif p50 >= 10:
+            latency_class = "batch"
+        else:
+            latency_class = "interactive"
+        schedule_policy = "run-now" if latency_class in ("interactive", "batch") else "idle-window"
+        if verdict == "blocked":
+            schedule_policy = "hold"
+        lane_id = row["lane"]
+        if lane_id == "l0":
+            lane_id = "l0-deterministic"
+        elif lane_id == args.ollama_lane_name:
+            lane_id = f"ollama/{meta.get('ollama_model', lane_id)}"
+        mddb_records.append({
+            "kind": "benchnest.run",
+            "key": f"run/{dt.datetime.now().strftime('%Y-%m-%d')}-kanban-triage-{row['lane']}-slice{len(cards)}",
+            "lang": "en",
+            "meta": {
+                "kind": "benchnest.run", "lane_id": lane_id, "bench": "kanban-triage",
+                "corpus": str(corpus_path.name), "corpus_size": corpus.get("count"),
+                "slice": len(cards), "verdict": verdict, "latency_class": latency_class,
+                "schedule_policy": schedule_policy,
+                "date": dt.datetime.now().strftime("%Y-%m-%d"),
+            },
+            "metrics": row,
+            "content_md": (
+                f"# benchnest.run: kanban-triage / {lane_id}\n\n"
+                f"- verdict: {verdict}\n- latency_class: {latency_class} (schedule: {schedule_policy})\n"
+                f"- slice: {len(cards)}/{corpus.get('count')}\n"
+                f"- primary_acc={acc} unsafe_rate={unsafe} valid_json={row.get('valid_json')}\n"
+                f"- p50_s={row.get('p50_s')} p95_s={row.get('p95_s')} preflight_toks_per_s={row.get('preflight_toks_per_s')}\n"
+                f"- tok_in={row.get('tok_in')} tok_out={row.get('tok_out')} errors={row.get('errors')}\n"
+                + (f"- queue_reason: {row.get('queue_reason')}\n" if row.get('queue_reason') else "")
+            ),
+        })
+    rp = out / f"bench-kanban-triage-{ts}.mddb.json"
+    rp.write_text(json.dumps(mddb_records, indent=2), encoding="utf-8")
     print(f"wrote {mp}")
     print(f"wrote {jp}")
+    print(f"wrote {rp}")
 
 
 if __name__ == "__main__":
