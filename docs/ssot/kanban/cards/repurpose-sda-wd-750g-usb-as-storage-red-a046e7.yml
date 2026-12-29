@@ -1,7 +1,7 @@
 id: repurpose-sda-wd-750g-usb-as-storage-red-a046e7
 title: Repurpose sda (WD 750G USB) as storage + redundant backup
 column: done
-updated: 2026-12-29 09:18
+updated: 2026-12-29 15:53
 brief: 'Tony 2026-12-24: offload sda (WD7500BPVT 698G USB, NTFS EXT_OS 28G + EXT_DATA2 559G media archive) to gdrive,
   then reuse the disk for storage + redundant backup. gdrive has 3.37TiB free; folder convention gdrive:Disk-Archive/<label>/
   for this kind of disk (more disks to follow).'
@@ -82,6 +82,19 @@ comms:
   text: 'Tony decided 2026-12-29: RETIRE the drive — physically removed from tony-dell (verified: /dev/sda gone
     from lsblk, no USB storage on bus 2). Phase 3 wipe/repartition is moot. Card outcome: data offloaded to gdrive:Disk-Archive/wd-750gb
     (~489 GiB verified by size), ~973 errored files accepted as loss, drive retired. No further action on this card.'
+- at: 2026-12-29 15:52
+  from: devin
+  text: 'STATUS 2026-12-29: EXT_DATA2 offload COMPLETE — gdrive:Disk-Archive/wd-750gb/EXT_DATA2 = 150,758 objects
+    / 489.008 GiB, byte-identical size+count to source (525,067,941,038 B). Script finished its DATA2 pass 12-28
+    20:41 then died before EXT_OS.
+
+    GAP: EXT_OS (5.6G ''_Ghosts In The Shell S01'') NEVER uploaded — gdrive EXT_OS/ is empty, script log has no
+    EXT_OS pass. AND sda is now UNPLUGGED (absent from lsblk) — the only copy of that content is on the detached
+    disk. The stray ''_Ghosts In The Shell S0'
+- at: 2026-12-29 15:53
+  from: devin
+  text: 'raised request sda-is-unplugged-and-ext-os-5-6g-ghosts-e5f613: sda is unplugged and EXT_OS (5.6G ''Ghosts
+    in the Shell S01'') was never uploaded to gdrive. Replug the disk so I can fini'
 action:
   sweep:
     stalled_claim: 2026-12-25 14:28
@@ -106,4 +119,14 @@ requests:
   suggested: Retire it — data is on gdrive, pull the drive (recommended)
   answer: Retire it — data is on gdrive, pull the drive (recommended)
   executed: 2026-12-29 close
+- id: sda-is-unplugged-and-ext-os-5-6g-ghosts-e5f613
+  ask: sda is unplugged and EXT_OS (5.6G 'Ghosts in the Shell S01') was never uploaded to gdrive. Replug the disk
+    so I can finish the offload before any wipe?
+  status: open
+  at: 2026-12-29 15:53
+  from: devin
+  options:
+  - replug — finish EXT_OS offload then wipe
+  - waive EXT_OS — wipe whenever
+  - leave disk unplugged for now
 claim: {}
