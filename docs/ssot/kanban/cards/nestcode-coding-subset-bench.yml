@@ -1,7 +1,7 @@
 id: nestcode-coding-subset-bench
 title: 'NestCode: coding-shaped corpus subset + first bench sweep'
 column: backlog
-updated: 2026-12-29 15:48
+updated: 2026-12-29 15:51
 brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
 priority: medium
 tags:
@@ -115,6 +115,13 @@ comms:
   from: devin
   text: 'Triage (2026-12-29): in-progress/partially done — comms show first real sweep completed (25 records, LiteLLM
     backend). Next: record findings/delta vs ops subset and decide follow-up sweep or close phase.'
+- at: 2026-12-29 15:51
+  from: devin
+  text: 'full 4-arm sweep complete (stage1=gemini-3.5-flash-lite-free fixed, 25 coding-subset records each): stage2
+    gemini-3.5-flash-lite 19/25 pytest (76%, ~10s/rec, 0 errs) | or-free-nemotron-ultra 16/25 (64%, ~384s/rec) |
+    or-claude-haiku-5.5 12/25 (48%, ~29s/rec) | or-free-nemotron-35 4/25 (16%, 15 conn-reset errs — free tier too
+    flaky). Surprise: smallest/cheapest stage-2 won; bigger models did not help on this metric. Caveats: pytest-pass
+    = self-generated tests vs self-generated code (weak proxy); n'
 spec_verified: '2026-12-28'
 ansible: 'na: eval reads corpus + calls existing ollama endpoints; qwen3-coder pull is optional follow-up with disk
   check'
