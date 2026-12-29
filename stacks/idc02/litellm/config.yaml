@@ -50,16 +50,20 @@ model_list:
   # capacity himself. _05/_06 (2026-12-19): orphaned-project keys found
   # via AI Studio audit — _05 = MN-Free project, _06 = michael-paid
   # project free tier; both deployed nowhere before, fresh quota.
-  # Slots _07/_08 stay empty until keys are minted in new AI Studio
-  # projects (quota is per-project, not per-key).
+  # Slots _07/_08 (2026-12-29, OPS-3530 phase 5): legs WIRED but the env
+  # vars are empty placeholders in mddb-gemini.env until Tony mints the
+  # keys in new AI Studio projects (quota is per-project, not per-key)
+  # and pastes values — requests on these legs 403 until then and
+  # cooldown-park, so wiring early is safe.
   # Duplicate model_name entries are LiteLLM deployments of one model —
   # the router load-balances and per-deployment allowed_fails/cooldown
   # parks a 429'd key while siblings serve.
-  # flash-free group is _05+_06-ONLY for now (2026-12-19): _01.._04/_09/_10
+  # flash-free group is _05+_06+_07+_08 for now (2026-12-29): _01.._04/_09/_10
   # projects exhausted daily free quota and litellm's cooldown does not
   # park them reliably — most requests still 429'd, killing every
-  # multi-call agent run. Restore sibling legs after the ~07:00Z quota
-  # reset proves them healthy, or when _07+ keys land.
+  # multi-call agent run. _07/_08 legs are wired but 403 until their keys
+  # land (empty env). Restore sibling legs after the ~07:00Z quota
+  # reset proves them healthy.
   - model_name: gemini-3.5-flash-free
     litellm_params:
       model: gemini/gemini-3.5-flash
@@ -73,6 +77,24 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.5-flash
       api_key: os.environ/GEMINI_FREE_KEYS_06
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_07
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_08
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
@@ -136,6 +158,24 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.5-flash-lite
       api_key: os.environ/GEMINI_FREE_KEYS_06
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_07
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_08
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
@@ -236,6 +276,24 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.1-pro-preview
       api_key: os.environ/GEMINI_FREE_KEYS_06
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_07
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_08
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
