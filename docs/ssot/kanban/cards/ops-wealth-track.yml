@@ -1,0 +1,53 @@
+id: ops-wealth-track
+title: 'Wealth tracker: monthly/yearly net-worth history + missing-asset detector'
+column: doing
+updated: 2026-12-29 08:11
+tags:
+- report-request
+- portfolio
+- bank-harvest
+spec: 'Tony 2026-12-29: setup a system to track wealth yearly/monthly so we can see if anything is missing. Decisions:
+  (1) output = CMS report page + Telegram digest; (2) missing-detector = everything incl counterparties; (3) scope
+  = current net-worth basket + property/rent line items. Build scripts/wealth_track.py under experiments/portfolio-snapshot/live/:
+  monthly snapshots -> ~/bank-harvest/wealth_history.jsonl; backfill from txns.db balances (Kasikorn 2008+), kasset_ledger
+  units x kasset-nav daily NAV, gold trades x price history, TNS M007 statement parsing; audit = statement coverage
+  matrix + unexplained >50k third-party flows + stale balances + counterparty watchlist; monthly report -> board-api
+  /report + TG digest; declare in ssot.jobs.yml.'
+note: 'Data verified: txns.db 11.5k txns (balance col on 9.4k rows, Kasikorn 2008-2026); kasset-nav daily NAV x4
+  funds; kasset_ledger.jsonl unit history; TNS 455 PDFs on gdrive; gold-eval/data price series; cash_summary.json
+  daily via portfolio-cash-harvest job. Gaps: KTB X3536 no statements (card OPS-3572), TTB balances manual-only,
+  TNS 2024 hole.'
+ref: OPS-3604
+comms:
+- at: 2026-12-29 08:11
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ttb-wealth-statement-gap-fill-tns-monthl-62202e'' (backlog/idle
+    shares harvest, monthly, statement, tns, wealth)'
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares backfill, history,
+    setup)'
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares backfill,
+    experiment, jsonl)'
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares asset, jsonl, scope)'
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-3543'' (backlog/idle shares harvest, statement)'
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares build, coverage, history,
+    price, trade)'
