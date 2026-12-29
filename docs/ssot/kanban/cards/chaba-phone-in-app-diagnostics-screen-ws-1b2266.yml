@@ -1,7 +1,7 @@
 id: chaba-phone-in-app-diagnostics-screen-ws-1b2266
 title: 'chaba-phone: in-app diagnostics screen — WS close codes, reconnects, gate/VAD stats, heartbeat ack'
 column: doing
-updated: 2026-12-30 05:58
+updated: 2026-12-30 06:44
 priority: medium
 tags:
 - chaba-phone
@@ -538,6 +538,13 @@ comms:
     phone-cmd takeover channel is alive. Plan: add phone-cmd diag+bounce verbs (reads Diagnostics ring via card
     comms — works precisely when Termux is dead), build+publish vc124 on omen, then verify feed + forced ctrl reconnect
     through the comms channel. Needs one install tap on p'
+- at: 2026-12-30 06:44
+  from: devin
+  text: 'dispatch 4 update: found+fixed two live blockers. (1) vc123 crash-loops on launch — R8 strips sherpa-onnx
+    KeywordSpotterResult ctor (JNI reflection), NoSuchMethodError in WakeWord feed; wake mode unusable on device.
+    Fixed via proguard keep in branch dispatch/20261230-diag-cmd (mn01 clone, building on tony-dell — omen still
+    down). (2) Diagnostics screen verified live via adb+run-as: flipped input_mode wake->ptt (wake was crash-looping
+    the whole app — that is why ws_state=down), opened Diagnostics'
 ref: MED-3611
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
