@@ -1,0 +1,91 @@
+id: weaviate-ssotdocument-corpus-expansion-i-72f11d
+title: weaviate SSOTDocument corpus expansion + incremental indexer (kanban/jobs/focus-inbox/dispatch-outcomes/reports)
+column: doing
+updated: 2026-12-29 21:07
+brief: Expand Weaviate SSOTDocument coverage to kanban cards, focus-inbox, job defs, dispatch outcomes and reports
+  — and make the indexer incremental (deterministic UUIDs + state file) because the delete-all rebuild cannot absorb
+  ~18k docs inside the 3h timer cap.
+priority: high
+tags:
+- weaviate
+- search
+- tony-omen
+- indexer
+spec: 'Measured 2026-12-29: weaviate-index.service (tony-omen, daily 02:00) rebuilds SSOTDocument from scratch —
+  DELETE class + re-chunk/re-embed/re-insert all docs sequentially. Current corpus 861 docs takes ~68min (~4.7s/doc).
+  DOCUMENT_PATTERNS in scripts/weaviate/index-ssot.mjs covers only docs/ssot top-level + infrastructure/apps/overview/sessions/kb/assessments/architecture.
+
+
+  EXPAND corpus to (verified counts on master): docs/ssot/kanban/cards/*.yml + */*.yml (live+archive ~4.3k), docs/ssot/focus-inbox/*.yml
+  + */*.yml (~5.1k), docs/ssot/jobs/*/*.yml + */*/*.yml (~1.7k), docs/dispatch-outcomes/*/*.md (~1.8k), docs/reports/*.md
+  + */*.md (~430). Total ~18k files — a naive rebuild would take ~20h+ and blow the 3h auto-index timeout (which
+  leaves the collection deleted/partial).
+
+
+  REQUIRED: convert index-ssot.mjs to incremental indexing — deterministic UUID per (path,chunkIndex) via sha256,
+  state file ~/.local/share/weaviate-ssot-index/state.json {path:{mtimeMs,size,chunkCount}}, skip unchanged, PUT-upsert
+  changed/new, DELETE stale chunk UUIDs, --dry-run and --full flags, aggregate-count reconcile vs weaviate. Keep
+  vectorizer:none client-side embeddings. First full run launched manually (no timeout); daily timer then handles
+  deltas only.
+
+
+  DONE WHEN: dry-run on tony-omen shows sane diff counts; full run completes; spot-check search_kb returns a kanban
+  card + dispatch outcome + focus-inbox hit; timer green next morning.'
+ref: KNB-3664
+comms:
+- at: 2026-12-29 21:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-omen); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap (host:tony-omen); conformance-lib-bench-ungated-staging
+    (host:tony-omen); fleet-chronic-job-failures-triage (host:tony-omen) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares chunk, embedding,
+    measured, skip)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares total, weaviate)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-us-edgar-fox-shares-0-421-unit-scale-b178e5'' (backlog/idle
+    shares cover, share)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares archive,
+    count, show, total)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, complete, count)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares local, mjs)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares pattern, weaviate)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploymap-auto-idc03'' (review/done shares cover, skip)'
+awaiting_action: true
