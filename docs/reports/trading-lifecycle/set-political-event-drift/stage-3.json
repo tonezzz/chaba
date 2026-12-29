@@ -1,0 +1,35 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "set-political-event-drift",
+  "strategy": "set-political-event-drift",
+  "stage": 3,
+  "verdict": "marginal",
+  "metrics": {
+    "all_t0_0p21_net30_pct": 3.44,
+    "dedup30d_t0_0p21_net30_pct": 2.59,
+    "all_t1_1p21_net30_pct": 3.27,
+    "dedup30d_t1_1p21_net30_pct": 2.48,
+    "court_ruling_t0_net30_pct": 8.44,
+    "court_ruling_p2s": 0.012,
+    "crisis_plus_court_t0_net30_pct": 6.33,
+    "crisis_plus_court_p2s": 0.0115,
+    "election_t0_net30_pct": 0.05,
+    "election_p2s": 0.9095,
+    "era_2005_2015_t0_net30_pct": 2.83,
+    "era_2016_2026_t0_net30_pct": 3.95,
+    "caveats": [
+      "Thin sample (n=24 raw, n=18 after <30d cluster dedup)",
+      "Deduped causal [0,+21] anchor-shift placebo p=0.1384 (gross) and t=1.73 (net 30bps)",
+      "Entire effect concentrates in court_ruling/crisis relief rallies; routine elections are flat (+0.05%)"
+    ]
+  },
+  "reproduce_cmd": "/home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python experiments/trading-strategy-eval/political_event_robustness_eval.py --date 2026-12-29",
+  "data_snapshot": {
+    "window": ["2005-02-06", "2026-12-28"],
+    "sources": ["experiments/event-store/events/political_event.jsonl", "set_pit_stocks/SET.csv"]
+  },
+  "cost_model_version": "flat-15bps-side",
+  "created": "2026-12-29",
+  "notes": "Held at marginal (candidate) — sharp subtype split (court_ruling +8.44% vs election +0.05%) and both eras positive, but thin-n (deduped n=18) and flat-30bps index cost proxy block promotion to tradeable rule.",
+  "evidence": ["docs/reports/trading-strategy-eval/political-event-robustness-2026-12-29.md"]
+}

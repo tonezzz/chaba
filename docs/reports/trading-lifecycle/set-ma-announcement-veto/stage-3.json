@@ -1,0 +1,31 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "set-ma-announcement-veto",
+  "strategy": "set-ma-announcement-veto",
+  "stage": 3,
+  "verdict": "dead",
+  "metrics": {
+    "e1_h21_all_mean_pct": 0.71,
+    "e1_h21_all_med_pct": -0.98,
+    "e1_h21_p_left": 0.9231,
+    "e2_h21_all_mean_pct": -0.67,
+    "e2_h21_p_left": 0.1049,
+    "basket_all_delta_v2_1x_pp": 1.49,
+    "basket_ge10m_delta_v2_1x_pp": 1.17,
+    "basket_ge25m_delta_v2_1x_pp": -0.11,
+    "basket_ge25m_delta_v2_2x_pp": -0.8,
+    "caveats": [
+      "2024 right-tail outlier skew flips E1_causal_open mean positive (+8.10% mean vs -0.90% median)",
+      "Liquid >=25M THB/day basket veto turns negative after cost-model-v2 (-0.11pp 1x / -0.80pp 2x)"
+    ]
+  },
+  "reproduce_cmd": "/home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python experiments/trading-strategy-eval/ma_announcement_veto_eval.py --date 2026-12-29",
+  "data_snapshot": {
+    "window": ["2022-01-04", "2026-12-25"],
+    "sources": ["experiments/event-store/events/ma_announcement.jsonl", "set_pit_stocks_tr", "data/cost-model-v2/cost_panel.pkl"]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-29",
+  "notes": "Post-M&A avoid-veto fails causal E1 negative-mean check, left-tail H21 placebo p<0.05, and ge25m net-of-cost basket test.",
+  "evidence": ["docs/reports/trading-strategy-eval/ma-announcement-veto-2026-12-29.md"]
+}

@@ -188,13 +188,25 @@ def endpoint_paths(t, slugs):
         yield slug, slug_path(t, slug), slug_path(t, slug) + ".fail"
 
 
-def run_sweep(pg, tier_map, refresh=False):
-    """tier_map: {tier: [symbols]}. Fetches reduced endpoints per tier."""
-    stats = {"ok": 0, "skip": 0, "fail": 0, "marked": 0}
+def run_sweep(pg, tier_map, refresh=False, budget_min=150):
+    """tier_map: {tier: [symbols]}. Fetches reduced endpoints per tier.
+
+    When budget_min > 0, tier3 checks elapsed wall time between tickers and
+    exits cleanly (return 0) before the systemd hard timeout so downstream
+    parse_set_factsheets.py still runs on the completed tier2 payload.
+    """
+    t0 = time.monotonic()
+    budget_sec = budget_min * 60.0 if budget_min and budget_min > 0 else 0.0
+    stats = {"ok": 0, "skip": 0, "fail": 0, "marked": 0, "budget_stop": False}
     slugs_of = {2: TIER2_SLUGS, 3: TIER3_SLUGS}
     for tier, ts in sorted(tier_map.items()):
         slugs = slugs_of[tier]
         for i, t in enumerate(ts):
+            if tier == 3 and budget_sec > 0 and (time.monotonic() - t0) >= budget_sec:
+                stats["budget_stop"] = True
+                print("tier3 budget reached (%s min) at %d/%d (%s) — exiting gracefully stats=%s"
+                      % (budget_min, i, len(ts), t, json.dumps(stats)), flush=True)
+                return stats
             tdir = os.path.join(API_DIR, t)
             os.makedirs(tdir, exist_ok=True)
             for slug, fp, ff in endpoint_paths(t, slugs):
@@ -241,6 +253,9 @@ def main():
                          "no browser, no fetches")
     ap.add_argument("--from-snapshot", default=None,
                     help="path to a stock/list JSON instead of fetching")
+    ap.add_argument("--budget-min", type=int, default=150,
+                    help="graceful wall-clock budget in minutes for tier3 "
+                         "(default 150; 0 = unlimited)")
     a = ap.parse_args()
 
     t1 = tier1_tickers()
@@ -291,7 +306,8 @@ def main():
             print("universe: %d symbols -> tier1=%d tier2=%d tier3=%d "
                   "(%s)" % (len(symbols), len(skipped), len(t2), len(t3),
                             os.path.basename(src)), flush=True)
-            stats = run_sweep(pg, {2: t2, 3: t3}, refresh=a.refresh)
+            stats = run_sweep(pg, {2: t2, 3: t3}, refresh=a.refresh,
+                              budget_min=a.budget_min)
             print("sweep:", json.dumps(stats), flush=True)
             b.close()
             return

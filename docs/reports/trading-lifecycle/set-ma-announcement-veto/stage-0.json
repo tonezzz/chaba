@@ -1,0 +1,25 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "set-ma-announcement-veto",
+  "strategy": "set-ma-announcement-veto",
+  "stage": 0,
+  "verdict": "pass",
+  "metrics": {
+    "graveyard_search": {
+      "query": "M&A announcement asset acquisition avoid veto drift SET",
+      "backend": "strategy-registry dead/retire/reject scan + docs/reports/edge-exhaust/*.md",
+      "hits": 0,
+      "not_a_rerun_justification": "No prior M&A announcement avoid-veto strategy exists in strategy-registry.json or edge-exhaust reports. Promotes event-taxonomy class `ma_announcement` (OPS-2704) into formal causal long-only avoid-veto testing (zero borrow cost)."
+    },
+    "event_source": "experiments/event-store/events/ma_announcement.jsonl",
+    "n_events": 428
+  },
+  "reproduce_cmd": "python3 experiments/event-corporate-political/study.py  # OPS-2704 source",
+  "data_snapshot": {
+    "window": ["2022-01-04", "2026-12-17"],
+    "sources": ["experiments/event-store/events/ma_announcement.jsonl"]
+  },
+  "cost_model_version": "flat-15bps-side",
+  "created": "2026-12-29",
+  "notes": "TRL stage-0 IDEA promoting event-taxonomy class `ma_announcement` as a long-book avoid-veto (no short borrow required)."
+}

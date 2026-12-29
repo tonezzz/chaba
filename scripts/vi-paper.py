@@ -215,6 +215,13 @@ SHADOW_VARIANTS = [
      "sector_cap": None,
      "desc": "scorer v1 minus quality pillars "
              "(vi-eval #5, +10.6% net excess)"},
+    # vi-turnover-target: >=2-quarter minimum-hold shadow variant.
+    # Retains incumbents held <2 quarters that still pass the gate;
+    # gate-failers exit normally. Mark-only — live selector untouched.
+    {"id": "v1-minhold2q", "scorer": "v1",
+     "sector_cap": None, "min_hold_q": 2,
+     "desc": "live v1 + >=2-quarter min-hold for gate-passing incumbents "
+             "(vi-turnover-target shadow test)"},
 ]
 SECTOR_TTL_DAYS = 370
 
@@ -701,14 +708,16 @@ def variant_view(variant: dict, rows: list[dict],
 
 def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
                   sectors: dict, vietc=None, today: str | None = None,
-                  rank_panels: dict | None = None):
+                  rank_panels: dict | None = None,
+                  prev_held: dict[str, int] | None = None):
     """Run a shadow variant's selection. Returns
     (rule, selected_view, notes). vietc/today/rank_panels feed the
-    'rankvbt' projection (ignored by other projections)."""
-    rule, sel, notes = _select_from_view(
-        variant_view(variant, rows, bars_map=bars_map, vietc=vietc,
-                     today=today, rank_panels=rank_panels),
-        bars_map)
+    'rankvbt' projection (ignored by other projections). prev_held maps
+    {sym: quarters_held} for optional min_hold_q incumbent retention
+    (shadow-only — live select_portfolio is untouched)."""
+    view = variant_view(variant, rows, bars_map=bars_map, vietc=vietc,
+                        today=today, rank_panels=rank_panels)
+    rule, sel, notes = _select_from_view(view, bars_map)
     excl = set(variant.get("sector_exclude") or [])
     if excl:
         kept, dropped = [], []
@@ -756,6 +765,28 @@ def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
         notes.append(
             f"top-{top_n} cap: dropped {len(dropped)} lower-score "
             f"name(s): {', '.join(dropped)}")
+    min_hold_q = variant.get("min_hold_q")
+    if min_hold_q and prev_held:
+        in_sel = {r["sym"] for r in sel}
+        by_sym_view = {
+            r["sym"]: r for r in view
+            if r.get("score") is not None
+            and _bars_arrays(bars_map.get(r["sym"]))[0]
+        }
+        retained = []
+        for sym, q_held in sorted(prev_held.items()):
+            if sym in in_sel or q_held >= min_hold_q:
+                continue
+            cand = by_sym_view.get(sym)
+            if cand and cand.get("gate"):
+                sel.append(cand)
+                in_sel.add(sym)
+                retained.append(f"{sym}(q={q_held})")
+        rule = f"{rule}+minhold{min_hold_q}q"
+        if retained:
+            notes.append(
+                f"min-hold {min_hold_q}q: retained {len(retained)} "
+                f"gate-passing incumbent(s): {', '.join(retained)}")
     return rule, sel, notes
 
 
@@ -769,6 +800,9 @@ def update_shadow(ledger: dict, variant_id: str, sel_syms: list[str],
     nav0 = ledger.get("nav0") or NAV0_DEFAULT
     prev_nav, prev_date = sh.get("nav"), sh.get("date")
     prev_names = sh.get("names") or []
+    prev_held = sh.get("held_quarters")
+    if not isinstance(prev_held, dict):
+        prev_held = {s: 1 for s in prev_names}
     period_ret = None
     if prev_nav is not None and prev_date and prev_names:
         rets = [r for r in (total_return_since(bars_map.get(s),
@@ -779,11 +813,17 @@ def update_shadow(ledger: dict, variant_id: str, sel_syms: list[str],
         nav = prev_nav * (1.0 + period_ret)
     else:
         nav = nav0                        # baseline: start at nav0
+    held_quarters = {
+        s: (int(prev_held[s]) + 1 if s in prev_held else 1)
+        for s in sel_syms
+    }
     sh.update({"nav0": nav0, "nav": round(nav, 2), "date": today,
-               "names": list(sel_syms)})
+               "names": list(sel_syms),
+               "held_quarters": held_quarters})
     return {"nav": sh["nav"], "period_ret": period_ret,
             "cum_ret": (nav / nav0 - 1.0) if nav0 else None,
-            "n_prev": len(prev_names)}
+            "n_prev": len(prev_names),
+            "held_quarters": held_quarters}
 
 
 # ------------------------------------------------- promotion review ----
@@ -1000,7 +1040,8 @@ def live_select(spec: dict, rows: list[dict], bars_map: dict,
     winning view rows back onto the scored rows for price/IV detail."""
     if (spec.get("scorer") == "v1" and not spec.get("sector_cap")
             and not spec.get("sector_exclude")
-            and not spec.get("top_n") and not spec.get("projection")):
+            and not spec.get("top_n") and not spec.get("projection")
+            and not spec.get("min_hold_q")):
         return select_portfolio(rows, bars_map)
     rule, sel_view, notes = shadow_select(spec, rows, bars_map,
                                           sectors or {}, vietc=vietc,
@@ -2052,9 +2093,10 @@ def main() -> int:
                   f"{ledger['shadow'][v['id']].get('retired')} — "
                   "skipped (dropped from refresh output)", flush=True)
             continue
+        prev_held = ((ledger.get("shadow") or {}).get(v["id"]) or {}).get("held_quarters")
         s_rule, s_sel, s_notes = shadow_select(
             v, rows, bars_map, sectors or {}, vietc=vietc, today=today,
-            rank_panels=rank_panels)
+            rank_panels=rank_panels, prev_held=prev_held)
         s_syms = [r["sym"] for r in s_sel]
         mk = update_shadow(ledger, v["id"], s_syms, bars_map, today)
         only_sh = sorted(set(s_syms) - live_syms)
@@ -2267,9 +2309,10 @@ def cmd_seed_shadow(ledger: dict, viscore, vietc, args,
               flush=True)
 
     for v in missing:
+        prev_held = ((ledger.get("shadow") or {}).get(v["id"]) or {}).get("held_quarters")
         s_rule, s_sel, s_notes = shadow_select(
             v, rows, bars_map, sectors or {}, vietc=vietc, today=today,
-            rank_panels=rank_panels)
+            rank_panels=rank_panels, prev_held=prev_held)
         s_syms = [r["sym"] for r in s_sel]
         mk = update_shadow(ledger, v["id"], s_syms, bars_map, today)
         print(f"seeded shadow {v['id']}: rule={s_rule} "

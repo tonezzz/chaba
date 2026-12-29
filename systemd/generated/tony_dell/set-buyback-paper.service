@@ -1,0 +1,9 @@
+[Unit]
+Description=SET buyback announcement paper ledger — daily MTM (E2_t0_close, H21, 10-slot EW, cost-model-v2) (job:set-buyback-paper, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_buyback_paper.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_buyback_paper.py --from 2026-12-28 --tag oos >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_buyback_paper.py --from 2026-12-28 --tag oos-liq10m --liq-min 10 >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_buyback_paper.py --from 2026-12-28 --tag oos-midcap --liq-min 10 --liq-max 25 >> %h/set-eval/paper/cron.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-buyback-paper --host tony_dell --unit %n

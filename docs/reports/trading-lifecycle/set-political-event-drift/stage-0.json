@@ -1,0 +1,25 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "set-political-event-drift",
+  "strategy": "set-political-event-drift",
+  "stage": 0,
+  "verdict": "pass",
+  "metrics": {
+    "graveyard_search": {
+      "query": "Thai political event court ruling election coup drift SET",
+      "backend": "strategy-registry dead/retire/reject scan + docs/reports/edge-exhaust/*.md",
+      "hits": 0,
+      "not_a_rerun_justification": "No prior political-event drift strategy exists in strategy-registry.json or edge-exhaust reports. Promotes event-taxonomy class `political_event` (OPS-2704 / card robustness-pass-political-event-promote-6a09ca) into formal subtype/cluster-dedup robustness evaluation."
+    },
+    "event_source": "experiments/event-store/events/political_event.jsonl",
+    "n_events": 24
+  },
+  "reproduce_cmd": "python3 experiments/event-corporate-political/study.py  # OPS-2704 source",
+  "data_snapshot": {
+    "window": ["2005-02-06", "2026-03-04"],
+    "sources": ["experiments/event-store/events/political_event.jsonl"]
+  },
+  "cost_model_version": "flat-15bps-side",
+  "created": "2026-12-29",
+  "notes": "TRL stage-0 IDEA promoting event-taxonomy class `political_event` (card robustness-pass-political-event-promote-6a09ca)."
+}

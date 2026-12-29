@@ -304,9 +304,64 @@ class TestExplorationCatalogFixture(unittest.TestCase):
         data = ec.build_catalog(self.repo, today=date(2026, 12, 25), cards=None, board_source="disabled")
         md = ec.render_markdown(data)
         self.assertIn("# Trading Exploration Catalog — 2026-12-25", md)
+        self.assertIn("## Live Forward-OOS Scoreboard (Step 6 & 7)", md)
         self.assertIn("## Catalog Drift & Hygiene Checks", md)
         for step_n in ec.STEP_ORDER:
             self.assertIn(ec.STEP_LABELS[step_n], md)
+
+    def test_live_oos_scoreboard_fixture_and_missing_dirs(self) -> None:
+        # Missing dirs silently skip
+        data_empty = ec.build_catalog(
+            self.repo,
+            today=date(2026, 12, 29),
+            set_paper_dir=self.repo / "does-not-exist-set",
+            gold_paper_dir=self.repo / "does-not-exist-gold",
+        )
+        # Still picks up vi-rank-pilot-ledger.json inside fixture repo
+        ids_empty = [r["id"] for r in data_empty["live_oos_scoreboard"]]
+        self.assertEqual(ids_empty, ["vi-rank-pilot-300k"])
+
+        set_dir = self.repo / "set_paper"
+        gold_dir = self.repo / "gold_paper"
+        _write_json(
+            set_dir / "summary_oos_buyback.json",
+            {
+                "window": ["2026-12-28", "2026-12-29"],
+                "total_ret_pct": 1.25,
+                "bench_ret_pct": 0.5,
+                "excess_pp": 0.75,
+                "maxdd_pct": -0.4,
+                "n_trades_taken": 2,
+                "n_days": 2,
+            },
+        )
+        _write_json(
+            gold_dir / "summary_oos.json",
+            {
+                "window": ["2026-11-02", "2026-12-28"],
+                "total_pnl_thb": -1200.0,
+                "final_mtm_thb": 300.0,
+                "buyhold_xau_thb_bg_ret": -4.5,
+                "n_trades": 2,
+                "final_pos": "LONG",
+            },
+        )
+        data = ec.build_catalog(
+            self.repo,
+            today=date(2026, 12, 29),
+            set_paper_dir=set_dir,
+            gold_paper_dir=gold_dir,
+        )
+        sb = {r["id"]: r for r in data["live_oos_scoreboard"]}
+        self.assertEqual(sb["set-buyback-announcement"]["excess"], "+0.75pp")
+        self.assertEqual(sb["gold-paper-oos"]["bench_ret"], "-4.50%")
+        self.assertIn("LONG", sb["gold-paper-oos"]["kill_status"])
+        md = ec.render_markdown(data)
+        self.assertIn("`set-buyback-announcement`", md)
+        self.assertIn("`gold-paper-oos`", md)
+        by_id = {e["id"]: e for e in data["entries"]}
+        self.assertEqual(by_id["set-buyback-announcement"]["live_oos"]["excess"], "+0.75pp")
+        self.assertEqual(by_id["gold-paper-oos"]["live_oos"]["family"], "Gold")
 
 
 class TestExplorationCatalogLiveRepoSmoke(unittest.TestCase):

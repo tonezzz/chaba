@@ -9604,7 +9604,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   emit_run: true
   on_calendar: Sun *-*-* 09:00:00
   persistent: true
-  timeout: 1h
+  timeout: 2h
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python live/fetch_set_bulk.py all --refresh >> %h/set-eval/factsheet-harvest.log 2>&1 && .venv/bin/python live/parse_set_factsheets.py >> %h/set-eval/factsheet-harvest.log 2>&1'
   note: 'card set50-factsheet-wayback-history / OPS-2222 — weekly refresh
     of the SET factsheet harvest on tony-dell. fetch_set_bulk.py all
@@ -11670,6 +11670,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     after set-lowvol-paper (08:10, which also rebuilds _tr — the
     rebuild here is belt-and-braces for lowvol-failure
     independence).'
+- id: set-buyback-paper
+  name: SET buyback announcement paper ledger — daily MTM (E2_t0_close, H21, 10-slot EW, cost-model-v2)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:40:00'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_buyback_paper.py'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_buyback_paper.py --from 2026-12-28 --tag oos >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_buyback_paper.py --from 2026-12-28 --tag oos-liq10m --liq-min 10 >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_buyback_paper.py --from 2026-12-28 --tag oos-midcap --liq-min 10 --liq-max 25 >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'Forward OOS paper ledger for set-buyback-announcement (TRL stage-3
+    marginal 2026-12-28, docs/reports/trading-strategy-eval/buyback-tradability-2026-12-28.md).
+    Tracks three tags side-by-side from 2026-12-28: oos (all liquidity),
+    oos-liq10m (>=10M THB/day), and oos-midcap (10-25M THB/day, isolating
+    the non-collapsed mid-cap slice). Reads buyback.jsonl plus optional
+    ~/set-eval/paper/buyback_live_events.jsonl with 30d per-ticker dedup.
+    Fixed 10-slot EW daily MTM book, E2_t0_close entry, H21 trading-day
+    hold, cost-model-v2 per-name bps/side x1. Outputs
+    ~/set-eval/paper/{ledger,summary,trades}_{oos,oos-liq10m,oos-midcap}_buyback.{csv,json}.
+    Runs 08:40 after set-52whigh-paper (08:30). Paper/advisory only.'
 - id: hardware-census-weekly
   name: Fleet hardware + drive-health census — weekly SMART/NVMe probe -> per-drive trend JSONL
   host: tony_dell

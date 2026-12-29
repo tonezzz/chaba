@@ -1,0 +1,31 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "set-buyback-announcement",
+  "strategy": "set-buyback-announcement",
+  "stage": 4,
+  "verdict": "marginal",
+  "metrics": {
+    "book_total_ret_pct": 16.7,
+    "book_sharpe": 0.524,
+    "book_max_dd_pct": -7.64,
+    "bench_total_ret_pct": -12.13,
+    "excess_vs_set_pp": 28.83,
+    "avg_exposure_pct": 10.6,
+    "e1_slot_book_total_ret_pct": 20.25,
+    "e1_slot_book_sharpe": 0.603,
+    "max_slots": 10,
+    "caveats": [
+      "Low average exposure (~10.6%) because buyback announcements are episodic",
+      "Edge concentrates in <25M THB/day names; ge25m collapses negative"
+    ]
+  },
+  "reproduce_cmd": "/home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python experiments/trading-strategy-eval/buyback_tradability_eval.py",
+  "data_snapshot": {
+    "window": ["2022-01-04", "2026-12-25"],
+    "sources": ["experiments/event-store/events/buyback.jsonl", "set_pit_stocks_tr", "data/cost-model-v2/cost_panel.pkl"]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-29",
+  "notes": "Fixed 10-slot EW H21 book simulation (E2_t0_close primary: +16.70% / Sharpe 0.524 / maxDD -7.64% vs SET -12.13%; E1_causal_open: +20.25% / Sharpe 0.603). Marginal due to low utilization and mid/small-cap concentration.",
+  "evidence": ["docs/reports/trading-strategy-eval/buyback-tradability-2026-12-28.md"]
+}

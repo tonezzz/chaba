@@ -80,6 +80,10 @@ CROSS_LINKS: dict[tuple[str, str], str] = {
     ("event-taxonomy", "news_event"): "news-event-promoted-car",
     ("strategy-registry", "set-buyback-announcement"): "set-buyback-announcement",
     ("event-taxonomy", "buyback"): "set-buyback-announcement",
+    ("strategy-registry", "set-ma-announcement-veto"): "set-ma-announcement-veto",
+    ("event-taxonomy", "ma_announcement"): "set-ma-announcement-veto",
+    ("strategy-registry", "set-political-event-drift"): "set-political-event-drift",
+    ("event-taxonomy", "political_event"): "set-political-event-drift",
 }
 
 # Known job mappings: job_id -> canonical_id
@@ -88,6 +92,7 @@ JOB_LINKS: dict[str, str] = {
     "set-timing-overlay-paper": "global-overnight-overlay",
     "set-lowvol-paper": "set-lowvol-anomaly",
     "set-52whigh-paper": "set-52w-high-momentum",
+    "set-buyback-paper": "set-buyback-announcement",
     "vi-paper-refresh": "vi-quality-value",
     "vi-us-paper-refresh": "vi-us",
     "set-paper-trade": "mai-dual-momentum",
@@ -445,6 +450,185 @@ def _fetch_board_safe(api: str, no_board: bool) -> tuple[list[dict[str, Any]] | 
         return None, f"unreachable ({exc})"
 
 
+# --------------------------------------------------------- live OOS scoreboard
+
+def _fmt_pct(val: Any) -> str | None:
+    if val is None:
+        return None
+    try:
+        return f"{float(val):+.2f}%"
+    except (TypeError, ValueError):
+        return None
+
+
+def _fmt_pp(val: Any) -> str | None:
+    if val is None:
+        return None
+    try:
+        return f"{float(val):+.2f}pp"
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_set_summary(family_id: str, filename: str, d: dict[str, Any]) -> dict[str, Any]:
+    win = d.get("window")
+    win_str = f"{win[0]}..{win[1]}" if isinstance(win, list) and len(win) == 2 else "—"
+    if "overlay_stats" in d and isinstance(d["overlay_stats"], dict):
+        os_ = d["overlay_stats"]
+        bh = d.get("bench_buyhold") or {}
+        tot = os_.get("total_ret_pct")
+        ben = bh.get("total_ret_pct")
+        exc = (float(tot) - float(ben)) if tot is not None and ben is not None else None
+        mdd = os_.get("maxdd_pct")
+        nt = d.get("invested_months")
+        kill = "backtest/mark-only"
+    else:
+        tot = d.get("total_ret_pct")
+        ben = d.get("bench_ret_pct", d.get("buyhold_ret_pct"))
+        exc = d.get("excess_pp")
+        if exc is None and tot is not None and ben is not None:
+            exc = float(tot) - float(ben)
+        mdd = d.get("maxdd_pct")
+        nt = d.get("n_trades_taken", d.get("n_trades", d.get("n_rebalances", d.get("n_buys"))))
+        kill = "alive (paper)" if not d.get("killed") else "killed"
+        if family_id == "set-buyback-announcement":
+            kill = f"alive (n_days={d.get('n_days', 0)})"
+    return {
+        "id": family_id,
+        "family": "SET",
+        "window": win_str,
+        "total_ret": _fmt_pct(tot),
+        "bench_ret": _fmt_pct(ben),
+        "excess": _fmt_pp(exc),
+        "maxdd": _fmt_pct(mdd),
+        "n_trades": nt,
+        "kill_status": kill,
+        "source_file": filename,
+    }
+
+
+def _parse_gold_summary(family_id: str, filename: str, d: dict[str, Any]) -> dict[str, Any]:
+    win = d.get("window")
+    win_str = f"{win[0]}..{win[1]}" if isinstance(win, list) and len(win) == 2 else "—"
+    realized = d.get("total_pnl_thb")
+    mtm = d.get("final_mtm_thb")
+    tot_str = f"{float(realized):+,.0f} THB" if realized is not None else None
+    if mtm is not None and float(mtm) != 0:
+        tot_str = (tot_str or "0 THB") + f" (mtm {float(mtm):+,.0f})"
+    bh = d.get("buyhold_xau_thb_bg_ret")
+    pos = d.get("final_pos") or "—"
+    return {
+        "id": family_id,
+        "family": "Gold",
+        "window": win_str,
+        "total_ret": tot_str,
+        "bench_ret": _fmt_pct(bh),
+        "excess": None,
+        "maxdd": None,
+        "n_trades": d.get("n_trades"),
+        "kill_status": f"alive ({pos})",
+        "source_file": filename,
+    }
+
+
+def _parse_vi_ledger(family_id: str, filename: str, d: dict[str, Any]) -> dict[str, Any]:
+    periods = d.get("periods") or []
+    last_p = periods[-1] if periods else {}
+    if family_id == "vi-rank-pilot-300k":
+        n_hold = len(d.get("holdings") or [])
+        budget = d.get("pilot_budget_thb")
+        return {
+            "id": family_id,
+            "family": "VI",
+            "window": f"{d.get('created_at', '?')}..",
+            "total_ret": f"budget {budget:,.0f} THB" if isinstance(budget, (int, float)) else "—",
+            "bench_ret": "—",
+            "excess": "—",
+            "maxdd": "—",
+            "n_trades": n_hold,
+            "kill_status": "alive (live pilot)",
+            "source_file": filename,
+        }
+    c_ret = last_p.get("cum_ret")
+    b_ret = last_p.get("bench_cum_ret")
+    if b_ret is None and last_p.get("bench_ret") is not None:
+        b_ret = last_p.get("bench_ret")
+    exc = (c_ret - b_ret) if c_ret is not None and b_ret is not None else last_p.get("excess")
+    kill_obj = d.get("kill") or {}
+    kill_st = str(kill_obj.get("status") or "alive") if isinstance(kill_obj, dict) else "alive"
+    start_d = d.get("created_at") or (periods[0].get("date") if periods else "?")
+    end_d = last_p.get("date") or d.get("last_refresh") or d.get("nav_date") or "?"
+    return {
+        "id": family_id,
+        "family": "VI",
+        "window": f"{start_d}..{end_d}",
+        "total_ret": _fmt_pct(float(c_ret) * 100.0) if c_ret is not None else None,
+        "bench_ret": _fmt_pct(float(b_ret) * 100.0) if b_ret is not None else None,
+        "excess": _fmt_pp(float(exc) * 100.0) if exc is not None else None,
+        "maxdd": None,
+        "n_trades": len(periods),
+        "kill_status": kill_st,
+        "source_file": filename,
+    }
+
+
+def load_live_oos_scoreboard(
+    repo: Path,
+    set_paper_dir: Path | None = None,
+    gold_paper_dir: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Read live forward-OOS paper summaries if dirs exist (silently skip if missing)."""
+    rows: list[dict[str, Any]] = []
+    set_map = [
+        ("summary_oos_lowvolq.json", "set-lowvol-anomaly"),
+        ("summary_oos_near52w.json", "set-52w-high-momentum"),
+        ("summary_oos_ord100.json", "mai-ord100-flat"),
+        ("summary_oos.json", "mai-dual-momentum"),
+        ("summary_oos-sma200entry.json", "mai-dual-momentum-sma200-entry"),
+        ("summary_sector_sector-mom12_mom12_regime6m.json", "sector-mom12"),
+        ("summary_sector_global-overlay_mom12_regime6m_global.json", "global-overnight-overlay"),
+        ("summary_oos_buyback.json", "set-buyback-announcement"),
+    ]
+    if set_paper_dir and set_paper_dir.is_dir():
+        for fname, fid in set_map:
+            p = set_paper_dir / fname
+            if p.exists():
+                try:
+                    rows.append(_parse_set_summary(fid, fname, _load_json(p)))
+                except Exception:  # noqa: BLE001
+                    continue
+
+    gold_map = [
+        ("summary_oos.json", "gold-paper-oos"),
+        ("summary_oos-vol.json", "gold-paper-oos-vol"),
+        ("summary_oos-sm2t15mh730.json", "gold-paper-oos-sm2t15mh730"),
+    ]
+    if gold_paper_dir and gold_paper_dir.is_dir():
+        for fname, fid in gold_map:
+            p = gold_paper_dir / fname
+            if p.exists():
+                try:
+                    rows.append(_parse_gold_summary(fid, fname, _load_json(p)))
+                except Exception:  # noqa: BLE001
+                    continue
+
+    vi_map = [
+        ("vi-paper-ledger.json", "vi-quality-value"),
+        ("vi-rank-pilot-ledger.json", "vi-rank-pilot-300k"),
+        ("vi-us-paper-ledger.json", "vi-us"),
+    ]
+    vi_dir = repo / "docs" / "reports"
+    if vi_dir.is_dir():
+        for fname, fid in vi_map:
+            p = vi_dir / fname
+            if p.exists():
+                try:
+                    rows.append(_parse_vi_ledger(fid, fname, _load_json(p)))
+                except Exception:  # noqa: BLE001
+                    continue
+    return rows
+
+
 # --------------------------------------------------------------- build catalog
 
 def build_catalog(
@@ -452,6 +636,8 @@ def build_catalog(
     today: date,
     cards: list[dict[str, Any]] | None = None,
     board_source: str = "disabled",
+    set_paper_dir: Path | None = None,
+    gold_paper_dir: Path | None = None,
 ) -> dict[str, Any]:
     lifecycle = _load_yaml(repo / "docs" / "ssot" / "trading-lifecycle.yml")
     strategy_reg = _load_json(repo / "experiments" / "trading-strategy-eval" / "strategy-registry.json")
@@ -833,6 +1019,17 @@ def build_catalog(
         sid for sid in active_reg_ids if sid not in trl_by_strat
     )
 
+    # Attach live forward-OOS scoreboard snapshots (silently empty if dirs absent)
+    live_oos_scoreboard = load_live_oos_scoreboard(
+        repo,
+        set_paper_dir=set_paper_dir,
+        gold_paper_dir=gold_paper_dir,
+    )
+    for row in live_oos_scoreboard:
+        rec = entries.get(row["id"])
+        if rec is not None:
+            rec["live_oos"] = row
+
     # Sort entries deterministically
     sorted_entries = sorted(
         entries.values(),
@@ -876,6 +1073,7 @@ def build_catalog(
         },
         "drift": drift,
         "warnings": warnings,
+        "live_oos_scoreboard": live_oos_scoreboard,
         "entries": sorted_entries,
     }
 
@@ -908,6 +1106,27 @@ def render_markdown(data: dict[str, Any]) -> str:
         label = STEP_LABELS[step_n]
         cnt = s["by_step"].get(str(step_n), 0)
         out.append(f"| {step_n if step_n > 0 else '—'} | {label} | {cnt} |")
+
+    scoreboard = data.get("live_oos_scoreboard") or []
+    out += [
+        "",
+        "## Live Forward-OOS Scoreboard (Step 6 & 7)",
+        "",
+    ]
+    if scoreboard:
+        out += [
+            "| Strategy ID | Family | Window | Strategy Ret | Bench Ret | Excess | MaxDD | Trades/Periods | Kill Status |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+        for r in scoreboard:
+            out.append(
+                f"| `{r['id']}` | {r['family']} | `{r['window']}` | "
+                f"{_esc(r.get('total_ret'))} | {_esc(r.get('bench_ret'))} | "
+                f"{_esc(r.get('excess'))} | {_esc(r.get('maxdd'))} | "
+                f"{_esc(r.get('n_trades'))} | {_esc(r.get('kill_status'))} |"
+            )
+    else:
+        out.append("_(no live paper/ledger summaries found in configured directories)_")
 
     out += [
         "",
@@ -1010,6 +1229,10 @@ def main() -> int:
     ap.add_argument("--today", default=None, help="Override today (YYYY-MM-DD)")
     ap.add_argument("--api", default=os.environ.get("BOARD_API", LOOPBACK_API))
     ap.add_argument("--no-board", action="store_true", help="Skip live board-api fetch")
+    ap.add_argument("--set-paper-dir", type=Path, default=Path.home() / "set-eval" / "paper",
+                    help="SET forward paper summary directory (silently skipped if missing)")
+    ap.add_argument("--gold-paper-dir", type=Path, default=Path.home() / "gold-eval" / "paper",
+                    help="Gold forward paper summary directory (silently skipped if missing)")
     ap.add_argument("--no-report", action="store_true", help="Do not write .md/.json files")
     ap.add_argument("--json", action="store_true", help="Print machine JSON to stdout")
     ap.add_argument("--check", action="store_true", help="Exit 1 on warnings or parked-past-due items")
@@ -1020,7 +1243,14 @@ def main() -> int:
     today = date.fromisoformat(args.today) if args.today else date.today()
     cards, board_source = _fetch_board_safe(args.api, args.no_board)
 
-    data = build_catalog(repo, today=today, cards=cards, board_source=board_source)
+    data = build_catalog(
+        repo,
+        today=today,
+        cards=cards,
+        board_source=board_source,
+        set_paper_dir=args.set_paper_dir,
+        gold_paper_dir=args.gold_paper_dir,
+    )
     md = render_markdown(data)
 
     if not args.no_report:

@@ -1,0 +1,26 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "set-buyback-announcement",
+  "strategy": "set-buyback-announcement",
+  "stage": 7,
+  "verdict": "marginal",
+  "metrics": {
+    "paper_oos_days": 0,
+    "paper_excess_vs_bench": 0.0,
+    "oos_start": "2026-12-28",
+    "tags": ["oos", "oos-liq10m", "oos-midcap"],
+    "entry": "E2_t0_close",
+    "hold_days": 21,
+    "max_slots": 10,
+    "kill_bar": "kill if net excess vs SET <= -5pp after >=63 trading days / >=20 closed trades or live cost-v2 > 2x assumed"
+  },
+  "reproduce_cmd": "/home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python experiments/gold-thb-usd-causality/live/set_buyback_paper.py --from 2026-12-28 --tag oos",
+  "data_snapshot": {
+    "window": ["2026-12-28", "2026-12-28"],
+    "sources": ["experiments/event-store/events/buyback.jsonl", "set_pit_stocks_tr", "data/cost-model-v2/cost_panel.pkl"]
+  },
+  "cost_model_version": "cost-model-v2",
+  "created": "2026-12-29",
+  "notes": "Paper ledger live via daily tony-dell timer set-buyback-paper (08:40 ICT). Initialized at 0 OOS days; forward evidence arbitrates mid/small-cap buyback drift (oos, oos-liq10m, oos-midcap).",
+  "evidence": ["docs/reports/trading-strategy-eval/buyback-tradability-2026-12-28.md"]
+}
