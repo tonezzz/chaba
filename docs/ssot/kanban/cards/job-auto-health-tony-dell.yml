@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-30 02:24
+updated: 2026-12-30 04:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,11 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-26 07:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: set-stock-screen (SET50 stock daily screen — CSV refresh +
-    buy-zone TG card) — timer-no-next-elapse — journal: 1 attempt(s), 1 success(es), consec-fail=0'
-  req: jhs-tony_dell-set-stock-screen-new-e1
 - at: 2026-12-26 07:23
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: ansible-runner-tool-guard — was failing (zero-successes:1 attempt(s),
@@ -1082,6 +1077,11 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: db-freshness-watchdog — was failing (consecutive-failures:7),
     now green.'
   req: jhs-tony_dell-db-freshness-watchdog-rec-e2
+- at: 2026-12-30 04:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: devin-watchdog (Devin desktop watchdog) — timer-no-next-elapse
+    — journal: 312 attempt(s), 312 success(es), consec-fail=0'
+  req: jhs-tony_dell-devin-watchdog-new-e23
 action:
   status: done
 spec_verified: '2026-12-29'
