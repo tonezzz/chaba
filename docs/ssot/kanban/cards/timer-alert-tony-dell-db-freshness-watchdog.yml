@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-db-freshness-watchdog
 title: Timer db-freshness-watchdog on tony-dell failing
-column: backlog
-updated: 2026-12-29 23:22
+column: done
+updated: 2026-12-30 01:55
 priority: high
 auto_done_when:
 - job_green:db-freshness-watchdog@tony_dell
@@ -10,8 +10,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-29 20:05) of `db-freshness-watchdog.service` on `tony-dell` result=exit-code — investigate
-  journal: `journalctl --user -u db-freshness-watchdog.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-29 20:05) of `db-freshness-watchdog.service` on `tony-dell` result=exit-code — investigate journal:
+  `journalctl --user -u db-freshness-watchdog.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: OPS-3652
 comms:
 - at: 2026-12-29 20:20
@@ -19,10 +19,10 @@ comms:
   text: card captured via board-api
 - at: 2026-12-29 20:20
   from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7
-    (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265 (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
-    (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2266 (host:tony-dell) — auto-extracted
-    hints, verify before parallel dispatch'
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265 (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
+    (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2266 (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
 - at: 2026-12-29 20:30
   from: devin
   text: '[still suspicious] Last run (12-29 20:05) of `db-freshness-watchdog.service` on `tony-dell` result=exit-code
@@ -39,11 +39,17 @@ comms:
 - at: 2026-12-30 01:22
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-30 01:55
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-30 01:34 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-30 01:55
+  from: tony
+  text: closed by tony
 action:
   status: done
-spec: 'Goal: Investigate why `db-freshness-watchdog.service` on `tony-dell` failed with result=exit-code
-  during the 12-29 20:05 run, despite subsequently auto-resolving on a later run. Host: tony-dell. Repo:
-  chaba. Constraints: Inspect the journal using `journalctl --user -u db-freshness-watchdog.service` and
-  review CMS `timer-timeline-tony-dell` without altering running system state unless necessary. Done-condition:
-  A root-cause summary of the exit-code failure is documented in the card comms or associated CMS timeline,
-  verifying whether further configuration changes are required.'
+spec: 'Goal: Investigate why `db-freshness-watchdog.service` on `tony-dell` failed with result=exit-code during
+  the 12-29 20:05 run, despite subsequently auto-resolving on a later run. Host: tony-dell. Repo: chaba. Constraints:
+  Inspect the journal using `journalctl --user -u db-freshness-watchdog.service` and review CMS `timer-timeline-tony-dell`
+  without altering running system state unless necessary. Done-condition: A root-cause summary of the exit-code
+  failure is documented in the card comms or associated CMS timeline, verifying whether further configuration changes
+  are required.'
