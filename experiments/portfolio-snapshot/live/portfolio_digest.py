@@ -16,11 +16,80 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import my_portfolio as mp  # noqa: E402
 
+# Freshness badges use the /publish schema vocabulary (card
+# tg-report-event-schema-freshness): ·live / ·EOD / ·stmt <month> /
+# ·NAV <date> / ·wk / ·qtr. publication.py is pure/standalone — safe
+# to import for its freshness_badge() renderer.
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]
+                           / "scripts" / "board"))
+    import publication as _pub  # noqa: E402
+except Exception:  # badge degrades to the raw kind tag
+    _pub = None
+
 STATE = mp.BANK / "portfolio_digest_state.json"
 HISTORY = mp.BANK / "portfolio_history.jsonl"
 CHART = mp.BANK / "portfolio_chart.png"
 WIKI = ("https://wiki.h3.gizmo-thailand.com/index.php"
         "?title=Education%3AMy-Portfolio")
+
+
+def badge(kind, as_of=None):
+    """Schema freshness badge for one digest line, e.g. '·NAV
+    2026-12-29' / '·stmt Nov' / '·live'."""
+    if _pub is None:
+        return {"live": "·live", "eod": "·EOD", "stmt": "·stmt",
+                "nav": "·NAV", "weekly": "·wk",
+                "quarterly": "·qtr"}.get(kind, "")
+    return _pub.freshness_badge({"kind": kind, "as_of": as_of})
+
+
+def _fund_badge(d):
+    """KAsset fund mark freshness: daily published NAV when the
+    kasset-nav overlay landed (mark_date), else the statement
+    month-end figure (month is YYYYMM)."""
+    if d.get("mark_date"):
+        return badge("nav", d["mark_date"])
+    mo = str(d.get("month") or "")
+    as_of = f"{mo[:4]}-{mo[4:6]}-01" if len(mo) == 6 else None
+    return badge("stmt", as_of)
+
+
+def _sec_badge(s):
+    """SET security mark freshness — schema vocabulary (was
+    ·live/·sync inline tags): WMA feed live, daily sync book EOD,
+    statement-only marks stmt."""
+    if s.get("live_marks"):
+        return badge("live")
+    if s.get("mark_src"):
+        return badge("eod")
+    return badge("stmt")
+
+
+def freshness_summary(snap):
+    """Structured freshness map for the history record — promotes the
+    inline tags to a schema-shaped field downstream consumers can
+    read without parsing text."""
+    secs = snap.get("securities") or []
+    sec_kinds = sorted({_sec_kind(s) for s in secs} or {"none"})
+    fund_kinds = sorted({_fund_kind(d) for d in snap.get("funds", {})
+                         .values()} or {"none"})
+    return {"gold": "live" if snap.get("gold") else "none",
+            "funds": "+".join(fund_kinds),
+            "securities": "+".join(sec_kinds),
+            "cash": "stmt" if snap.get("cash") else "none"}
+
+
+def _sec_kind(s):
+    if s.get("live_marks"):
+        return "live"
+    if s.get("mark_src"):
+        return "eod"
+    return "stmt"
+
+
+def _fund_kind(d):
+    return "nav" if d.get("mark_date") else "stmt"
 
 
 def delta(now, prev):
@@ -46,35 +115,55 @@ def build(snap, prev_values):
     L = [head + (f" (cost {baht(snap['total_cost_thb'])})"
                  if nw is not None else "")]
     if g:
+        # gold watch_state snap is the live gold-watch feed (<=30min)
+        gb = badge("live")
         L.append(f"Gold {g['bg']:,.2f} BG — "
                  f"{baht(g.get('value_thb'))}"
-                 f"{delta(g.get('value_thb') or 0, pv.get('gold'))}")
+                 f"{delta(g.get('value_thb') or 0, pv.get('gold'))}"
+                 + (f" {gb}" if gb else ""))
     for f in sorted(funds):
         d = funds[f]
+        fb = _fund_badge(d)
         L.append(f"{f} — {baht(d.get('value'))}"
-                 f"{delta(d.get('value') or 0, pv.get('fund:' + f))}")
+                 f"{delta(d.get('value') or 0, pv.get('fund:' + f))}"
+                 + (f" {fb}" if fb else ""))
     for s in snap.get("securities") or []:
-        mark_tag = ("·live" if s.get("live_marks")
-                    else "·sync" if s.get("mark_src") else "")
-        L.append(f"{s.get('broker', 'Broker')} SET{mark_tag} — "
+        sb = _sec_badge(s)
+        L.append(f"{s.get('broker', 'Broker')} SET — "
                  f"{baht(s.get('value_thb'))}"
-                 f"{delta(s.get('value_thb') or 0, pv.get('sec:' + str(s.get('acct'))))}")
+                 f"{delta(s.get('value_thb') or 0, pv.get('sec:' + str(s.get('acct'))))}"
+                 + (f" {sb}" if sb else ""))
     nc = snap.get("net_cash_thb")
     if nc is not None:
+        # cash/wallet balances are statement-granular (mixed vintages)
+        cb = badge("stmt")
         L.append(f"Cash+wallets — {baht(nc)}"
-                 f"{delta(nc, pv.get('net_cash'))}")
+                 f"{delta(nc, pv.get('net_cash'))}"
+                 + (f" {cb}" if cb else ""))
     unr = []
     if g and g.get("unreal_thb") is not None:
-        unr.append(f"gold {g['unreal_thb']:+,.0f}")
+        gb2 = badge("live")
+        unr.append(f"gold {g['unreal_thb']:+,.0f}"
+                   + (f" {gb2}" if gb2 else ""))
     fu = sum(d.get("unrealized") or 0 for d in funds.values())
     if funds:
-        unr.append(f"funds {fu:+,.0f}")
+        # funds carry per-fund freshness — tag the roll-up only when
+        # every leg shares one kind (mixed -> leave untagged rather
+        # than lie)
+        fk = {_fund_kind(d) for d in funds.values()}
+        fb2 = badge("nav") if fk == {"nav"} else \
+            badge("stmt") if fk == {"stmt"} else ""
+        unr.append(f"funds {fu:+,.0f}"
+                   + (f" {fb2}" if fb2 else ""))
     if unr:
         L.append(f"Unrealized {' · '.join(unr)} ฿")
     if eb:
+        # realized P&L is statement-grade closed-position accounting
+        sb3 = badge("stmt")
         L.append(f"Realized +{eb.get('redemption_realized', 0):,.0f} ฿ "
                  f"(fund redemptions) · gold FIFO "
-                 f"{(g or {}).get('realized_thb', {}).get('fifo', 0):+,.0f} ฿")
+                 f"{(g or {}).get('realized_thb', {}).get('fifo', 0):+,.0f} ฿"
+                 + (f" {sb3}" if sb3 else ""))
     L.append(WIKI)
     return "\n".join(L)
 
@@ -110,7 +199,8 @@ def main():
     try:
         with HISTORY.open("a") as f:
             f.write(json.dumps({
-                "at": datetime.now().isoformat(), **values}) + "\n")
+                "at": datetime.now().isoformat(), **values,
+                "freshness": freshness_summary(snap)}) + "\n")
     except OSError as e:
         print(f"history append failed: {e}", file=sys.stderr)
     try:

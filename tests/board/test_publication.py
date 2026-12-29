@@ -225,6 +225,200 @@ class EventSchemaTest(PubTestBase):
         self.assertEqual(len(e["body"]), pub.BODY_MAX)
 
 
+class SchemaV2Test(PubTestBase):
+    """ReportEvent schema v2 (card tg-report-event-schema-freshness):
+    sections/artifacts/sources/freshness/actions are additive fields;
+    media+artifacts are one unified field; freshness lint warns (never
+    rejects) on report/news/milestone without freshness.kind."""
+
+    def test_new_fields_accepted(self):
+        e = pub.validate_event(ev(
+            kind="report", body="b",
+            sections=[{"heading": "Exec", "body": "up 3%",
+                       "freshness": {"kind": "eod",
+                                     "as_of": "2026-12-29"}},
+                      {"heading": "Detail", "body": "x"}],
+            artifacts=[{"type": "png", "ref": "/tmp/chart.png",
+                        "caption": "allocation"},
+                       "https://x/report.txt"],
+            media=["gdrive:legacy/ref.png"],
+            sources=["set.csv", "journal"],
+            freshness={"kind": "stmt", "as_of": "2026-11-30"},
+            actions=[{"label": "Open", "url": "https://x"},
+                     {"label": "Cmd", "command": "refresh"}]))
+        self.assertEqual(len(e["sections"]), 2)
+        self.assertEqual(e["sections"][0]["freshness"]["kind"], "eod")
+        self.assertNotIn("freshness", e["sections"][1])
+        self.assertEqual(e["sources"], ["set.csv", "journal"])
+        self.assertEqual(e["freshness"],
+                         {"as_of": "2026-11-30", "kind": "stmt"})
+        self.assertEqual(len(e["actions"]), 2)
+        self.assertEqual(e["actions"][1]["url"], "refresh")
+
+    def test_media_artifacts_unified_and_deduped(self):
+        # bare string refs and structured dicts land in one artifacts
+        # list; `media` stays the flat ref list for old consumers;
+        # a ref present in both keys is not duplicated.
+        e = pub.validate_event(ev(
+            media=["chart.png", {"type": "html", "path": "/tmp/r.html",
+                                 "caption": "full"}],
+            artifacts=[{"type": "png", "ref": "chart.png"},
+                       "notes.txt"]))
+        refs = [(a["type"], a["ref"]) for a in e["artifacts"]]
+        self.assertEqual(refs.count(("png", "chart.png")), 1)
+        self.assertIn(("html", "/tmp/r.html"), refs)
+        self.assertIn(("text", "notes.txt"), refs)
+        self.assertEqual(e["media"],
+                         ["chart.png", "/tmp/r.html", "notes.txt"])
+
+    def test_artifact_type_inference_and_validation(self):
+        e = pub.validate_event(ev(artifacts=["a.png", "b.htm",
+                                             "c.txt"]))
+        types = {a["ref"]: a["type"] for a in e["artifacts"]}
+        self.assertEqual(types["a.png"], "png")
+        self.assertEqual(types["b.htm"], "html")
+        self.assertEqual(types["c.txt"], "text")
+        self.rejects(lambda: pub.validate_event(
+            ev(artifacts=[{"type": "video", "ref": "x"}])),
+            "type must be one of")
+        self.rejects(lambda: pub.validate_event(
+            ev(artifacts=[{"type": "png"}])), "needs ref or path")
+
+    def test_sections_and_actions_validation(self):
+        self.rejects(lambda: pub.validate_event(
+            ev(sections=[{"body": "no heading"}])),
+            "heading required")
+        self.rejects(lambda: pub.validate_event(
+            ev(actions=[{"label": "no url"}])),
+            "needs label and url")
+
+    def test_freshness_validation(self):
+        self.rejects(lambda: pub.validate_event(
+            ev(freshness={"kind": "realtime"})),
+            "freshness.kind must be one of")
+        self.rejects(lambda: pub.validate_event(
+            ev(freshness={"kind": "eod", "as_of": "yesterday"})),
+            "as_of must be ISO-8601")
+        self.rejects(lambda: pub.validate_event(
+            ev(freshness="live")), "freshness must be an object")
+        # empty dict normalizes away
+        e = pub.validate_event(ev(freshness={}))
+        self.assertIsNone(e["freshness"])
+
+    def test_freshness_lint_warns_not_rejects(self):
+        # report/news/milestone without freshness.kind -> warning,
+        # the event still validates
+        for k in ("report", "milestone"):
+            e = pub.validate_event(
+                ev(kind=k, body="b",
+                   evidence=["http://x"] if k == "report" else []))
+            self.assertTrue(any("freshness" in w
+                                for w in e["warnings"]), k)
+        e = pub.validate_event(ev(kind="news", body="b",
+                                  evidence=["http://x"]))
+        self.assertTrue(e["warnings"])
+        # declaring freshness silences the lint; progress/lesson/alert
+        # are not linted
+        e = pub.validate_event(ev(kind="report", body="b",
+                                  freshness={"kind": "eod"}))
+        self.assertEqual(e["warnings"], [])
+        for k in ("progress", "lesson", "alert"):
+            e = pub.validate_event(ev(kind=k, body="b",
+                                      evidence=["http://x"]
+                                      if k == "lesson" else []))
+            self.assertEqual(e["warnings"], [], k)
+
+    def test_freshness_badge_vocabulary(self):
+        # assessment §3d: ·live / ·EOD / ·stmt <month> / ·NAV <date> /
+        # ·wk / ·qtr
+        self.assertEqual(pub.freshness_badge({"kind": "live"}),
+                         "·live")
+        self.assertEqual(pub.freshness_badge({"kind": "eod"}), "·EOD")
+        self.assertEqual(
+            pub.freshness_badge({"kind": "stmt",
+                                 "as_of": "2026-11-30"}),
+            "·stmt Nov")
+        self.assertEqual(
+            pub.freshness_badge({"kind": "nav",
+                                 "as_of": "2026-12-26"}),
+            "·NAV 2026-12-26")
+        self.assertEqual(pub.freshness_badge({"kind": "weekly"}),
+                         "·wk")
+        self.assertEqual(pub.freshness_badge({"kind": "quarterly"}),
+                         "·qtr")
+        self.assertEqual(pub.freshness_badge({}), "")
+        self.assertEqual(pub.freshness_badge(None), "")
+
+    def test_badge_number_lines(self):
+        text = "Portfolio 04:02 — ฿5,500,000\nno digits here\n" \
+               "already ·live tagged 3"
+        out = pub.badge_number_lines(text, "·EOD")
+        self.assertIn("฿5,500,000 ·EOD", out)
+        self.assertIn("\nno digits here\n", out)
+        self.assertNotIn("no digits here ·EOD", out)
+        # already-badged lines are left alone (idempotent)
+        self.assertIn("already ·live tagged 3", out)
+        self.assertNotIn("tagged 3 ·EOD", out)
+        # no badge -> passthrough
+        self.assertEqual(pub.badge_number_lines(text, ""), text)
+
+    def test_telegram_render_badges_number_lines(self):
+        e = pub.validate_event(ev(
+            kind="milestone", title="Digest",
+            body="Gold 10.5 BG — ฿1,000,000\nplain words only",
+            freshness={"kind": "eod", "as_of": "2026-12-29"},
+            visibility="members"))
+        text = pub.TelegramSink.render(e)
+        self.assertIn("฿1,000,000 ·EOD", text)
+        self.assertIn("plain words only", text)
+        self.assertNotIn("plain words only ·EOD", text)
+
+    def test_telegram_render_section_badges(self):
+        e = pub.validate_event(ev(
+            kind="report", body="Top 3 things",
+            sections=[{"heading": "Live tape", "body": "px 100.5",
+                       "freshness": {"kind": "live"}},
+                      {"heading": "Books", "body": "nav 1.02"}],
+            freshness={"kind": "stmt", "as_of": "2026-11-30"},
+            visibility="members"))
+        text = pub.TelegramSink.render(e)
+        self.assertIn("Live tape", text)
+        self.assertIn("px 100.5 ·live", text)
+        # section without its own freshness falls back to event badge
+        self.assertIn("nav 1.02 ·stmt Nov", text)
+
+    def test_render_markdown_full(self):
+        e = pub.validate_event(ev(
+            kind="report", body="Body line 42",
+            sections=[{"heading": "Sec", "body": "sec 7",
+                       "freshness": {"kind": "nav",
+                                     "as_of": "2026-12-26"}}],
+            artifacts=[{"type": "png", "ref": "/tmp/c.png",
+                        "caption": "chart"}],
+            sources=["set.csv"],
+            freshness={"kind": "eod", "as_of": "2026-12-29"},
+            actions=[{"label": "Open", "url": "https://x"}],
+            visibility="members"))
+        md = pub.render_markdown(e)
+        self.assertIn("## ", md)
+        self.assertIn("freshness: eod", md)
+        self.assertIn("Body line 42 ·EOD", md)
+        self.assertIn("### Sec", md)
+        self.assertIn("sec 7 ·NAV 2026-12-26", md)
+        self.assertIn("[png](/tmp/c.png)", md)
+        self.assertIn("sources: set.csv", md)
+        self.assertIn("[Open](https://x)", md)
+
+    def test_publish_event_surfaces_warnings(self):
+        rec = RecSink()
+        sinks = {"mock": rec}
+        res = pub.publish_event(
+            pub.validate_event(ev(kind="report", body="b")),
+            sinks, self.box, self.noise, "t")
+        self.assertTrue(any("freshness" in w
+                            for w in res.get("warnings", [])))
+
+
 class RoutingTest(PubTestBase):
     def test_default_routes(self):
         self.assertEqual(pub.DEFAULT_ROUTES["progress"],

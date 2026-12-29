@@ -249,14 +249,24 @@ def main():
     edit_id = prev.get("message_id") if prev.get("signature") == sig \
         else None
 
+    # Freshness labels (card tg-report-event-schema-freshness): the card
+    # overlays live yahoo prices on EOD daily rows — every figure group
+    # says which it is: ·live (intraday feed, <=STALE_H) / ·EOD (last
+    # completed daily row, bias gates, med20, SMA200, hazard, lab).
+    LIVE = "·live"
+    EOD = "·EOD"
     lines = [
         f"[gold] {now:%Y-%m-%d %H:%M} ICT",
+        f"src: px/usd_bg/thb_bg/r5/thb_st {LIVE} | "
+        f"gates/med20/SMA200/hz/lab {EOD}",
         f"XAU ${fmt(xau_now)} | USD/THB {fmt(thb_now)} | "
         f"${fmt(usd_bg, 0)}/BG | THB {fmt(thb_bg, 0)}/BG "
-        f"(floor {FLOOR_THB_BG:,}: {floor_pct:+.1f}%)",
-        f"r5 {r5_live*100:+.1f}% | bias {b} (thb_st {thb_st or '?'})"
-        + (f" | XAU {xau_vs_sma:+.1f}% vs SMA200" if xau_vs_sma == xau_vs_sma else ""),
-        gate_lines(row, thb_st),
+        f"(floor {FLOOR_THB_BG:,}: {floor_pct:+.1f}%) {LIVE}",
+        f"r5 {r5_live*100:+.1f}% {LIVE} | bias {b} "
+        f"(thb_st {thb_st or '?'} {LIVE}, gates {EOD})"
+        + (f" | XAU {xau_vs_sma:+.1f}% vs SMA200 {EOD}"
+           if xau_vs_sma == xau_vs_sma else ""),
+        gate_lines(row, thb_st).replace("\n", f" {EOD}\n") + f" {EOD}",
     ]
     if xau_5ago:
         buy_lvl = xau_5ago * BG_OZ                 # r5 = 0
@@ -265,22 +275,22 @@ def main():
         sl, sn, st_n = conf_label(dis_g)
         lines.append(f"Next BUY ${fmt(buy_lvl, 0)}/BG "
                      f"(THB {fmt(buy_lvl * thb_now, 0)}/BG) "
-                     f"conf {bl} {bn}/{bt}")
+                     f"conf {bl} {bn}/{bt} {EOD}")
         lines.append(f"Next SELL ${fmt(sell_lvl, 0)}/BG "
                      f"(THB {fmt(sell_lvl * thb_now, 0)}/BG) "
-                     f"conf {sl} {sn}/{st_n}")
+                     f"conf {sl} {sn}/{st_n} {EOD}")
     if POSITION_BG is not None:
         pos_line = f"You: {POSITION_BG:.0f} BG"
         if recent_pnl is not None:
             pos_line += (f" | recent {RECENT_BG:.0f}BG @${RECENT_COST:,.0f}"
                          f" -> {recent_pnl:+,.0f} USD "
                          f"({(usd_bg/RECENT_COST-1)*100:+.1f}%)")
-        lines.append(pos_line)
+        lines.append(pos_line + f" {LIVE}")
     if ASKS:
         ask_txt = " + ".join(f"{q:.0f}BG@${p:,.0f}" for p, q in ASKS)
         lines.append(f"Asks: {ask_txt} | zone {zone_} "
                      f"(<{min(p for p, _ in ASKS):.0f}/mid/"
-                     f"{max(p for p, _ in ASKS):.0f})")
+                     f"{max(p for p, _ in ASKS):.0f}) {LIVE}")
     if USD_LOTS:
         usd_total = sum(l["usd"] for l in USD_LOTS)
         first = min(l["at"] for l in USD_LOTS)
@@ -290,27 +300,27 @@ def main():
         conv = thb_st == "above"
         lines.append(
             f"USD {usd_total:,.0f} held (since {first}) | USD/THB "
-            f"{fmt(thb_now)} vs med20 {fmt(med20_live, 3)} -> "
+            f"{fmt(thb_now)} {LIVE} vs med20 {fmt(med20_live, 3)} {EOD} -> "
             f"{'CONVERT' if conv else 'HOLD'} at >"
-            f"{fmt(med20_live + pt.HYST_BUF, 3)} | {days_left}d to 21d deadline")
+            f"{fmt(med20_live + pt.HYST_BUF, 3)} {EOD} | {days_left}d to 21d deadline")
     if lab_stale:
         lines.append(f"WARN lab daily stale (last {lab_last}) — "
-                     f"bias may be wrong")
+                     f"bias may be wrong {EOD}")
     hz = hazard_line(today)
     if hz:
-        lines.append(hz)
+        lines.append(hz + f" {EOD}")
 
     if b == "ACCUMULATE":
-        lines.append(f"SUGGEST BUY ladder — {CLIP_BG:.0f} BG clip:")
+        lines.append(f"SUGGEST BUY ladder — {CLIP_BG:.0f} BG clip {LIVE}:")
         for o, wt in zip(BUY_OFFSETS, BUY_W):
             px = usd_bg * (1 + o)
-            lines.append(f"  {CLIP_BG*wt:.1f} BG @ ${fmt(px,0)}/BG ({o*100:+.1f}%)")
+            lines.append(f"  {CLIP_BG*wt:.1f} BG @ ${fmt(px,0)}/BG ({o*100:+.1f}%) {LIVE}")
     elif b == "DISTRIBUTE":
         q = POSITION_BG / 3 if POSITION_BG else CLIP_BG
-        lines.append(f"SUGGEST SELL ladder — thirds of {POSITION_BG or 0:.0f} BG:")
+        lines.append(f"SUGGEST SELL ladder — thirds of {POSITION_BG or 0:.0f} BG {LIVE}:")
         for o in SELL_OFFSETS:
             px = usd_bg * (1 + o)
-            lines.append(f"  {q:.0f} BG @ ${fmt(px,0)}/BG ({o*100:+.1f}%)")
+            lines.append(f"  {q:.0f} BG @ ${fmt(px,0)}/BG ({o*100:+.1f}%) {LIVE}")
     else:
         lines.append("SUGGEST HOLD — no ladder armed.")
 

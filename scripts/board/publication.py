@@ -62,6 +62,16 @@ VIS_RANK = {v: i for i, v in enumerate(VISIBILITY)}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,80}$")
 SOURCE_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,60}$")
 
+# ReportEvent schema v2 (card tg-report-event-schema-freshness, phase 2
+# of tg-report-system-consolidation): additive fields on the canonical
+# event — structured sections, unified artifacts, provenance sources,
+# a freshness descriptor and deep-link actions.
+FRESHNESS_KINDS = ("live", "eod", "stmt", "nav", "weekly", "quarterly")
+ARTIFACT_TYPES = ("text", "png", "html")
+# kinds whose numbers are expected to carry a freshness label — the
+# lint WARNS (never rejects) when freshness.kind is absent.
+FRESHNESS_LINT_KINDS = ("report", "news", "milestone")
+
 # Default fan-out per kind. Callers may override with an explicit
 # `sinks` list; adapters that lack the refs they need skip gracefully.
 # progress deliberately excludes telegram/news (heartbeat noise) and
@@ -189,6 +199,173 @@ def _norm_occurred(v) -> str:
     return s
 
 
+def _norm_freshness(v, name: str = "freshness") -> dict | None:
+    """Normalize {as_of, kind} — kind must be a FRESHNESS_KINDS member,
+    as_of an ISO-8601 date/datetime. Absent/empty -> None (the event
+    simply carries no freshness claim; the lint decides if that's a
+    warn-worthy omission for the kind)."""
+    if v is None:
+        return None
+    if not isinstance(v, dict):
+        raise PubError(f"{name} must be an object")
+    kind = str(v.get("kind") or "").strip()
+    if kind and kind not in FRESHNESS_KINDS:
+        raise PubError(
+            f"{name}.kind must be one of {list(FRESHNESS_KINDS)}")
+    as_of = str(v.get("as_of") or "").strip()
+    if as_of:
+        try:
+            datetime.fromisoformat(as_of.replace("Z", "+00:00"))
+        except ValueError:
+            raise PubError(f"{name}.as_of must be ISO-8601")
+    if not kind and not as_of:
+        return None
+    return {"as_of": as_of or None, "kind": kind or None}
+
+
+def _norm_sections(v) -> list:
+    """sections: [{heading, body, freshness?}] — structured body parts
+    a renderer can badge/group independently of the flat body."""
+    if v is None:
+        return []
+    if not isinstance(v, list):
+        raise PubError("sections must be a list")
+    out = []
+    for i, s in enumerate(v[:LIST_MAX]):
+        if not isinstance(s, dict):
+            raise PubError(f"sections[{i}] must be an object")
+        heading = str(s.get("heading") or "").strip()
+        if not heading:
+            raise PubError(f"sections[{i}].heading required")
+        sec = {"heading": heading[:TITLE_MAX],
+               "body": str(s.get("body") or "")[:DOC_BODY_MAX]}
+        fr = _norm_freshness(s.get("freshness"),
+                             f"sections[{i}].freshness")
+        if fr:
+            sec["freshness"] = fr
+        out.append(sec)
+    return out
+
+
+def _artifact_type(ref: str) -> str:
+    """Best-effort type for a bare string artifact ref."""
+    tail = ref.rsplit("/", 1)[-1].lower()
+    if tail.endswith(".png"):
+        return "png"
+    if tail.endswith((".html", ".htm")):
+        return "html"
+    return "text"
+
+
+def _norm_artifacts(v, name: str = "artifacts") -> list:
+    """Unified artifact list — media/artifacts are ONE field (schema
+    v2). Bare string refs (the legacy media shape) and structured
+    {type: text|png|html, ref|path, caption?} dicts both normalize to
+    {type, ref, caption?} dicts."""
+    if v is None:
+        return []
+    if not isinstance(v, list):
+        raise PubError(f"{name} must be a list")
+    out = []
+    for i, a in enumerate(v[:LIST_MAX]):
+        if isinstance(a, dict):
+            typ = str(a.get("type") or "text").strip().lower()
+            if typ not in ARTIFACT_TYPES:
+                raise PubError(
+                    f"{name}[{i}].type must be one of "
+                    f"{list(ARTIFACT_TYPES)}")
+            ref = str(a.get("ref") or a.get("path") or "").strip()
+            if not ref:
+                raise PubError(f"{name}[{i}] needs ref or path")
+            art = {"type": typ, "ref": ref[:LINK_MAX]}
+            cap = str(a.get("caption") or "").strip()
+            if cap:
+                art["caption"] = cap[:LINK_MAX]
+            out.append(art)
+        else:
+            ref = str(a).strip()
+            if ref:
+                out.append({"type": _artifact_type(ref),
+                            "ref": ref[:LINK_MAX]})
+    return out
+
+
+def _norm_actions(v) -> list:
+    """actions: [{label, url|command}] — deep links the surface can
+    render as buttons/links."""
+    if v is None:
+        return []
+    if not isinstance(v, list):
+        raise PubError("actions must be a list")
+    out = []
+    for i, a in enumerate(v[:LIST_MAX]):
+        if not isinstance(a, dict):
+            raise PubError(f"actions[{i}] must be an object")
+        label = str(a.get("label") or "").strip()
+        url = str(a.get("url") or a.get("command") or "").strip()
+        if not label or not url:
+            raise PubError(f"actions[{i}] needs label and url")
+        out.append({"label": label[:TITLE_MAX], "url": url[:LINK_MAX]})
+    return out
+
+
+# --- freshness badge ---------------------------------------------------------
+#
+# 'Every TG number gets a suffix tag' (assessment §3d): the badge is
+# derived from freshness.kind — ·live / ·EOD / ·stmt <month> /
+# ·NAV <date> / ·wk / ·qtr. badge_number_lines appends it to every
+# line carrying a number; lines already badged are left alone.
+
+_BADGE_LINE_RE = re.compile(r"\d")
+_FRESHNESS_BADGE_RE = re.compile(
+    r"·\s*(?:live|EOD|stmt|NAV|wk|qtr)\b")
+
+
+def _parse_iso(v):
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        return None
+
+
+def freshness_badge(freshness) -> str:
+    """Render the freshness badge suffix for a normalized freshness
+    dict (or a raw event/section freshness). '' when there is no
+    usable kind."""
+    if not isinstance(freshness, dict):
+        return ""
+    kind = freshness.get("kind")
+    as_of = freshness.get("as_of")
+    dt = _parse_iso(as_of) if as_of else None
+    if kind == "live":
+        return "·live"
+    if kind == "eod":
+        return "·EOD"
+    if kind == "stmt":
+        return f"·stmt {dt.strftime('%b')}" if dt else "·stmt"
+    if kind == "nav":
+        return f"·NAV {dt.date().isoformat()}" if dt else "·NAV"
+    if kind == "weekly":
+        return "·wk"
+    if kind == "quarterly":
+        return "·qtr"
+    return ""
+
+
+def badge_number_lines(text: str, badge: str) -> str:
+    """Append `badge` to every line carrying a number — idempotent:
+    lines already carrying a freshness badge are untouched."""
+    if not badge or not text:
+        return text or ""
+    out = []
+    for ln in str(text).split("\n"):
+        if _BADGE_LINE_RE.search(ln) \
+                and not _FRESHNESS_BADGE_RE.search(ln):
+            ln = ln.rstrip() + " " + badge
+        out.append(ln)
+    return "\n".join(out)
+
+
 def default_idempotency_key(ev: dict) -> str:
     """Deterministic key for callers that don't supply one: identical
     logical events (same kind+source+title+refs+body) dedupe — a retried
@@ -244,8 +421,23 @@ def validate_event(body: dict) -> dict:
     if kind == "news" and vis == "public" and conf != "verified":
         raise PubError("public news requires confidence=verified")
     ev["audience"] = _str_list(body.get("audience"), "audience")
-    ev["media"] = _str_list(
-        body.get("media") or body.get("artifacts"), "media")
+    # media/artifacts are one field (schema v2): both input keys feed
+    # the same normalization; `artifacts` carries the structured form
+    # and `media` stays the flat ref list existing consumers read.
+    arts = _norm_artifacts(body.get("media"), "media") \
+        + _norm_artifacts(body.get("artifacts"), "artifacts")
+    seen = set()
+    ev["artifacts"] = []
+    for a in arts:
+        k = (a["type"], a["ref"])
+        if k not in seen:
+            seen.add(k)
+            ev["artifacts"].append(a)
+    ev["media"] = list(dict.fromkeys(a["ref"] for a in ev["artifacts"]))
+    ev["sources"] = _str_list(body.get("sources"), "sources")
+    ev["freshness"] = _norm_freshness(body.get("freshness"))
+    ev["sections"] = _norm_sections(body.get("sections"))
+    ev["actions"] = _norm_actions(body.get("actions"))
     for ref in ("project", "job", "card"):
         v = str(body.get(ref) or "").strip()
         if v and not SLUG_RE.match(v):
@@ -273,6 +465,16 @@ def validate_event(body: dict) -> dict:
     eid = str(body.get("event_id") or "").strip()
     ev["event_id"] = eid or "evt-" + hashlib.sha1(
         ev["idempotency_key"].encode()).hexdigest()[:16]
+    # freshness lint — WARN, never reject: report/news/milestone events
+    # carry numbers a reader needs dated; a missing freshness.kind
+    # means the badge renderer has nothing to suffix.
+    ev["warnings"] = []
+    if kind in FRESHNESS_LINT_KINDS \
+            and not (ev.get("freshness") or {}).get("kind"):
+        ev["warnings"].append(
+            f"freshness.kind missing — kind={kind} events should "
+            "declare freshness{as_of,kind} so number lines can be "
+            "badged (·live/·EOD/·stmt/·NAV/·wk/·qtr)")
     return ev
 
 
@@ -663,8 +865,20 @@ class TelegramSink(Sink):
     def render(ev: dict) -> str:
         head = f"[DevNest {ev['kind']}] {ev['title']}"
         bits = [head]
+        badge = freshness_badge(ev.get("freshness"))
         if ev["body"]:
-            bits.append(ev["body"][:220])
+            bits.append(badge_number_lines(ev["body"][:220], badge))
+        # structured sections render heading + badged body; per-section
+        # freshness wins over the event-level badge.
+        for sec in (ev.get("sections") or [])[:3]:
+            stxt = ""
+            if sec.get("heading"):
+                stxt += sec["heading"] + "\n"
+            sbadge = freshness_badge(sec.get("freshness")) or badge
+            if sec.get("body"):
+                stxt += badge_number_lines(sec["body"], sbadge)
+            if stxt.strip():
+                bits.append(stxt[:300])
         refs = []
         if ev["kind"] == "news" and ev["evidence"]:
             refs.append(str(ev["evidence"][0])[:160])
@@ -717,6 +931,52 @@ class TelegramSink(Sink):
             raise DeliveryError(f"telegram relay -> {r.get('error')}")
         return {"ref": f"tg:{(r or {}).get('message_thread_id', '')}"
                        if isinstance(r, dict) else "tg"}
+
+
+def render_markdown(ev: dict) -> str:
+    """Canonical markdown rendering of a validated event — the
+    'markdown body path' sibling of TelegramSink.render (card
+    tg-report-event-schema-freshness). Renders title, freshness
+    header, body, sections (per-section freshness badge), artifacts,
+    sources and actions; every number line carries the freshness
+    badge suffix."""
+    lines = [f"## {ev['title']}", ""]
+    badge = freshness_badge(ev.get("freshness"))
+    fr = ev.get("freshness") or {}
+    meta_bits = [f"kind: {ev['kind']}", f"source: {ev['source']}"]
+    if fr.get("kind"):
+        meta_bits.append(f"freshness: {fr['kind']}")
+    if fr.get("as_of"):
+        meta_bits.append(f"as_of: {fr['as_of']}")
+    if ev.get("confidence") != "observed":
+        meta_bits.append(f"confidence: {ev['confidence']}")
+    lines.append(" · ".join(meta_bits))
+    lines.append("")
+    if ev.get("body"):
+        lines.append(badge_number_lines(ev["body"], badge))
+        lines.append("")
+    for sec in ev.get("sections") or []:
+        sbadge = freshness_badge(sec.get("freshness")) or badge
+        if sec.get("heading"):
+            lines.append(f"### {sec['heading']}")
+        if sec.get("body"):
+            lines.append(badge_number_lines(sec["body"], sbadge))
+        lines.append("")
+    arts = ev.get("artifacts") or []
+    if arts:
+        lines.append("### Artifacts")
+        for a in arts:
+            cap = f" — {a['caption']}" if a.get("caption") else ""
+            lines.append(f"- [{a['type']}]({a['ref']}){cap}")
+        lines.append("")
+    if ev.get("sources"):
+        lines.append("sources: " + " · ".join(ev["sources"]))
+        lines.append("")
+    for a in ev.get("actions") or []:
+        lines.append(f"- [{a['label']}]({a['url']})")
+    if ev.get("actions"):
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
 
 
 class WikiReadbackError(DeliveryError):
@@ -1472,7 +1732,10 @@ def publish_event(body: dict, sinks: dict, outbox: Outbox,
                               "reason": str(e)[:300]}
     outbox.note(ev, frm, receipts, now=now)
     parts = " ".join(f"{n}={r['status']}" for n, r in receipts.items())
-    return {"event_id": ev["event_id"],
-            "idempotency_key": ev["idempotency_key"],
-            "deduped": False, "receipts": receipts,
-            "message": f"published {ev['event_id']}: {parts or 'no sinks'}"}
+    res = {"event_id": ev["event_id"],
+           "idempotency_key": ev["idempotency_key"],
+           "deduped": False, "receipts": receipts,
+           "message": f"published {ev['event_id']}: {parts or 'no sinks'}"}
+    if ev.get("warnings"):
+        res["warnings"] = ev["warnings"]
+    return res
