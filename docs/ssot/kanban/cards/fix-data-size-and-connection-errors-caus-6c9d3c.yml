@@ -1,36 +1,12 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: review
-updated: 2026-12-29 16:46
+updated: 2026-12-29 16:49
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
-- at: 2026-12-26 07:43
-  from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-26T01:12:56Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-26 07:43
-  from: chaba
-  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-26T01:12:56Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-26 07:43
-  from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-26T01:12:56Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-26 07:44
-  from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-26T01:12:56Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-26 07:44
-  from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-26T01:12:56Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-26 07:44
-  from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-26T01:12:56Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-26 07:53
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 2.87 > 0.7)'
@@ -765,6 +741,28 @@ comms:
     found+fixed Drop-34 regression (d8c9bb89) that made MockTransport suites hit live embed-pool-shim — test_cms_plane_circuit
     was red and would hard-stop deploy-ada gates. Fix 8d4daadc verified (full suite 2309 passed/0 failed), relayed
     via /patch-relay bundle …8d4daadc25 for merge-sweep to land on ada-voice main. Outcome doc: dispatch-outcome-25691229-163402-fix-the-tool-failures-within-t.md'
+- at: 2026-12-29 16:49
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 16:49
+  from: chaba
+  text: 'session-end checkpoint d960aa3a: 1 leftover file(s) committed'
+- at: 2026-12-29 16:49
+  from: chaba
+  text: pushed dispatch/25691229-163402-fix-the-tool-failures-within-t to origin
+- at: 2026-12-29 16:49
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 93.9s)
+- at: 2026-12-29 16:49
+  from: chaba
+  text: auto-merged ba8a4d01 (dispatch/25691229-163402-fix-the-tool-failures-within-t) → origin/master
+- at: 2026-12-29 16:49
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-163402-fix-the-tool-failures-within-t,
+    branch dispatch/25691229-163402-fix-the-tool-failures-within-t'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
