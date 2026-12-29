@@ -1,8 +1,8 @@
 id: ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
 title: ha ssot.ui.ha.yml regenerated every 15m on tony-dell exec checkout has no commit path — perpetually dirty
   tracked file
-column: doing
-updated: 2026-12-29 15:24
+column: backlog
+updated: 2026-12-29 15:25
 tags:
 - ops
 - data-freshness
@@ -25,16 +25,6 @@ spec: 'Found during etoro-catalog-refresh-has-no-commit-path-2da7b2 audit (runbo
   stale the exposure is real, not theoretical.'
 ref: OPS-3253
 comms:
-- at: 2026-12-27 23:40
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
-- at: 2026-12-28 02:00
-  from: chaba
-  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-12-28 02:18
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
 - at: 2026-12-28 02:23
   from: chaba
   text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
@@ -798,6 +788,16 @@ comms:
     merged to origin/master but board-api only picks it up whe; repo-sync-recover wip-behind rescue commits ALL
     tracked WIP to rescue/<host>-wip; runbook docs/kb/auto-kb-20261212-tony-dell-exec-checkout-fetch-refspec-was.md:
     t; "A dispatch CAN land a file in the shared tier: git add -f a '
+- at: 2026-12-29 15:25
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-152356-found-during-etoro-catalog-ref.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 15:25
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-29 15:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.11 > 0.7)'
 requests:
 - id: ssot-ui-ha-yml-is-regenerated-every-15m-bc0030
   ask: ssot.ui.ha.yml is regenerated every 15m on the tony-dell exec checkout and diffs every run (last_seen timestamps),
@@ -814,23 +814,24 @@ requests:
   answer: (c) strip volatile fields then commit-cadence — keep git-shipped snapshot, kill the churn
 action:
   type: dispatch
-  status: running
-  queued_at: 1798532484
+  status: queued
+  queued_at: 1798532737
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 1
-  last_failure: 'exit=1 evin-task-20261229-120251-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
-    | devin-task-20261229-120251-found-during-etoro-catalog-ref.service: Consumed 3.590s CPU time over 4.745s wall
-    clock time, 309.6M memory peak.'
+  last_failure: 'exit=1 evin-task-20261229-152356-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
+    | devin-task-20261229-152356-found-during-etoro-catalog-ref.service: Consumed 3.637s CPU time over 4.015s wall
+    clock time, 292.1M memory peak.'
   sweep:
     stale_running: 2026-12-29 07:08
     zero_commit: 2026-12-29 07:08
     zero_commit_streak: 1
-  runner: tony-omen
-  task_id: 20261229-152356-found-during-etoro-catalog-ref
+  result: 'exit=1 evin-task-20261229-152356-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
+    | devin-task-20261229-152356-found-during-etoro-catalog-ref.service: Consumed 3.637s CPU time over 4.015s wall
+    clock time, 292.1M memory peak.'
 claim:
   since: 2026-12-29 15:22
-  session: 20261229-152356-found-during-etoro-catalog-ref
 ansible: 'na: repo script/job commit-path change for regenerated ha ui file; rides existing jobs — no unit/env config'
+awaiting_action: true
