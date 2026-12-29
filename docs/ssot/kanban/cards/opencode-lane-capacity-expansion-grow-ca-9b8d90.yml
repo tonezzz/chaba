@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-29 16:03
+updated: 2026-12-29 16:04
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -63,9 +63,6 @@ action:
     | devin-task-20261229-110824-phase-1-pool-expansion-no-code.service: Consumed 57.221s CPU time.'
 ref: OPS-3530
 comms:
-- at: 2026-12-28 16:23
-  from: chaba
-  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 - at: 2026-12-28 16:23
   from: chaba
   text: pushed dispatch/25691228-155220-phase-1-pool-expansion-no-code to origin
@@ -815,6 +812,9 @@ comms:
   from: devin
   text: 'Triage (2026-12-29): blocked/queued (capacity) — queued but deferred by fleet devin concurrency cap. spec_verified
     2026-12-28. Next: retry when cap clears; keep as capacity plan driver.'
+- at: 2026-12-29 16:04
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
