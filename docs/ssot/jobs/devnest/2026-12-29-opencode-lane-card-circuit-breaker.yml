@@ -77,3 +77,27 @@ notes: >-
   ledger; the hold never pins the card fleet-wide, and the board comm
   is the shared visible signal. Live check per spec: a dryrun2-style
   storm now stops at 3 claims per host per reason instead of ~25.
+live_verification_20261229: >-
+  Attempt-5 dispatch (20261229-112336) closed the spec-coverage gap
+  left by the merge-sweep hold. (1) Unit: tests/board/
+  test_executor_contract.py 163 passed incl. LaneCircuitBreakerTest;
+  tests/devnest/test_lane_gate.py 73 passed on merged master.
+  (2) Real-ledger replay: idc02's production metrics.jsonl (1410
+  records) was replayed through the merged _lane_breaker_streak /
+  _lane_circuit_reason — the historical storms now hold:
+  video-render-dispatcher-plan trailing streak 75x missing_artifact,
+  video-dispatcher-manifest-plan 69x, opencode-pilot-20261220-probe
+  4x — each yields 'lane circuit breaker: N consecutive
+  missing_artifact failures — held for review'; cards with clean
+  tails or wrong_stage-only streaks (outside LANE_BREAKER_REASONS)
+  claim normally. Under the breaker those storms stop accruing
+  records at N=3 per host per reason. (3) Deploy convergence:
+  ~/.local/bin/runner-agent sha256 == manifest pin 01d52f77… on
+  idc02/idc03/mn01/tony-omen/tony-dell; con01 still on the pre-merge
+  build and converges via runner-tools-converge.timer (next ~12:06
+  +07) or _self_update — per-host state means con01 simply doesn't
+  enforce until then, no fleet pin. (4) Board state: the hold posts
+  through note_defer -> board-api /comment (kind=executor, a
+  STARVE_KINDS member — 30 consecutive same-reason observations
+  self-escalate awaiting_action), identical to every other transient
+  defer; no new board-api field was needed.
