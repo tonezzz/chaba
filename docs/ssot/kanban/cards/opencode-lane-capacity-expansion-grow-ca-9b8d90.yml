@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
-column: doing
-updated: 2026-12-29 16:06
+column: backlog
+updated: 2026-12-29 16:10
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -47,8 +47,8 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
-  queued_at: 1798534464
+  status: queued
+  queued_at: 1798535428
   attempts: 1
   sweep:
     conflict_sig: 8b0a9951273d|scripts/devin/runner-tooling.manifest.json
@@ -61,8 +61,7 @@ action:
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
   result: 'exit=0 –5 partial/not-done. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-110824-phase-1-pool-expansion-no-code/transcript.json
     | devin-task-20261229-110824-phase-1-pool-expansion-no-code.service: Consumed 57.221s CPU time.'
-  runner: con01
-  task_id: 20261229-160542-phase-1-pool-expansion-no-code
+  verified: false
 ref: OPS-3530
 comms:
 - at: 2026-12-28 16:28
@@ -821,6 +820,10 @@ comms:
     merge-sweep: landing devin-tas; [opencode-lane-capacity-expansion-grow-ca-9b8d90] primer injected 8 lesson(s):
     [; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile admission refus; lane_envelope stage/lane
     mismatch (S3 envelope staged on an S'
+- at: 2026-12-29 16:10
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
+    isn''t auto-merged; auto-retry queued (attempt 2/2) (column -> backlog)'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -943,6 +946,5 @@ requests:
   answer: Wire _07/_08 legs now anyway (will 403 until keys land)
 claim:
   since: 2026-12-29 16:04
-  session: 20261229-160542-phase-1-pool-expansion-no-code
 review_kind: verify
 awaiting_action: true
