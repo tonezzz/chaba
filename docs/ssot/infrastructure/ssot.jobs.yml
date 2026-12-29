@@ -192,6 +192,42 @@ jobs:
     links). Runs after the hand-installed ada-memory-distill.timer
     (Sun 09:45) in the Sunday ada-memory pipeline; deterministic, no
     LLM env needed.'
+- id: ada-memory-digest
+  name: Ada per-instance memory digest -> ops-plane memory-digest docs (+ bounded auto-prime)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:50:00'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/ada-voice'
+  condition_path: '%h/CascadeProjects/ada-voice/scripts/ada/memory_digest.py'
+  exec: /usr/bin/env bash -lc 'PY=.venv/bin/python; [ -x "$PY" ] || PY=python3; exec "$PY" scripts/ada/memory_digest.py --all --promote --apply'
+  env:
+    MDDB_BASE_URL: http://100.102.134.91:11023/v1
+    PYTHONUNBUFFERED: '1'
+  note: 'ADA-3052 arm2+arm3 (card ada-memory-context-loop). condition_path
+    skips runs until the ada-voice deploy lands the script — enabling the
+    timer before deploy is safe (skipped, not failed). env pins carried
+    over from the live hand unit (ada-voice f120475): without
+    MDDB_BASE_URL the script defaults to 127.0.0.1:11023 (refused on
+    idc03) and digests write degraded; canonical copy is
+    ada-voice scripts/ada-memory-digest.service.'
+- id: ada-memory-search-ledger
+  name: Ada memory-search ledger weekly rollup -> CMS report/memory-search-ledger
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Mon *-*-* 06:10:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/ada-voice'
+  condition_path: '%h/CascadeProjects/ada-voice/scripts/ada/memory_search_ledger_report.py'
+  exec: /usr/bin/env bash -lc 'PY=.venv/bin/python; [ -x "$PY" ] || PY=python3; exec "$PY" scripts/ada/memory_search_ledger_report.py --days 7'
+  note: 'ADA-3052 arm6 (card ada-memory-context-loop). Hand-installed pair
+    already live on idc03 since 2026-12-24 (enabled, first run rc=0);
+    rendered unit supersede on converge. No env needed — ops+CMS plane
+    defaults are fleet-canonical (ada-voice mddb_planes).'
 - id: bank-inspect
   name: Memory-inspect pages — per-lane bank snapshots into CMS (daily)
   host: tony_dell
