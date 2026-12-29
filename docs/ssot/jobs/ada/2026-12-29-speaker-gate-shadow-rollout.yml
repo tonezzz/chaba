@@ -1,6 +1,9 @@
 title: speaker-gate ambient-audio fix — shadow rollout state + enforce runbook
-subtitle: ADA_SPEAKER_GATE=shadow now armed on ALL 6 lanes (3 by operator
-  12-28/29, 3 by dispatch gen=2 12-29 ~13:37); soak then per-lane enforce remains
+subtitle: ADA_SPEAKER_GATE=shadow armed on ALL 6 lanes; gen=3 (dispatch
+  20261229-154251) re-verified fleet env 15:44 +07 and added shadow
+  decision datapoints on :8002/:8007/:8003 — 5/6 lanes now have a proven
+  hold->timeout_pass->pass cycle; :8008 blocked by Gemini billing cap
+  (pre-existing, lane_budget latched). Enforce remains time-gated.
 icon: activity
 id: 2026-12-29-speaker-gate-shadow-rollout
 status: shadow-armed-fleet-soak-pending   # shadow live fleet-wide; soak clock per-lane from arm time; enforce per-lane after ~24h clean shadow data
@@ -86,6 +89,49 @@ verified_state:
     journal 'speaker-gate' lines are the durable record.
     Organic speech soak still ~0h on all lanes — the ~24h watch clock
     effectively starts with first real usage per lane.
+
+gen3_update_2026-12-29_1544:
+  verified: >
+    Re-verified live on idc03 ~15:44-15:47 +07 (dispatch
+    20261229-154251, gen=3 card ...-spec-gap-6a9cbe): ADA_SPEAKER_GATE=shadow
+    still in /proc/<MainPID>/environ on ALL SIX units; /api/health ok=true
+    x6; zero live voice sessions at check time. ada-voice checkout now at
+    b798a64 (main moved past de6c5f2 — unrelated doc merges; gate code
+    unchanged).
+  new_smoke_datapoints: >
+    gate_smoke.py (voice-other.pcm, 20s stream) run on the 3 lanes lacking
+    decision data — all three show the identical healthy sequence
+    'speaker gate=shadow' -> decision=hold -> 'hold -> pass (hold_timeout)'
+    + decision=timeout_pass at ~3s -> decision=pass, with normal assistant
+    audio flowing (shadow forwards everything) and speaker_unrecognized
+    events (best_score ~0.38):
+      - ada-ha-tony :8002 session=7e646d8127 15:45:48-15:46:11 (caller=admin)
+      - ada-kk       :8007 session=776c71310d 15:45:58-15:46:17 (caller=admin)
+      - ada-ai-kraut :8003 session=1806f64612 15:46:09-15:46:28 (caller=admin)
+    :8008 ada-chaba session=bbdb375686 armed gate=shadow 15:46:08 then
+    provider.connect() failed — lane 'chaba' Gemini key hit monthly
+    spending cap; lane_budget latched key ...e366 for 2026-12 (fails
+    voice connects locally until 2027-01-01 rollover, rekey, or
+    data/lane-budget.json removal). Pre-existing billing issue
+    (card gcp-ai-studio-billing-balance-negative-0-76c04d), NOT a gate
+    problem — gate armed correctly before the upstream failure.
+  soak_status: >
+    5/6 lanes now have >=1 verified shadow decision cycle in journal
+    (:8006 13:35, :8011 13:39, :8002/:8007/:8003 ~15:46). Still ZERO
+    organic voice PCM fleet-wide today — the only real-user session
+    (20c3233751 on :8002, 12:34) was text-mode (channel=line, no audio).
+    All observed decisions are timeout_pass->pass (expected for
+    unrecognized non-media fixture); no person-pass or media-drop
+    verdicts exist in prod yet — those need organic enrolled-speaker or
+    media audio.
+  enforce_eligibility: >
+    Wall-clock 24h per lane from effective arm time: :8006 ~2026-12-29
+    20:05 +07 (tonight, earliest); :8002/:8007 ~2026-12-30 08:31-08:32;
+    :8008/:8011/:8003 ~2026-12-30 13:36-13:37. Per the soak caveat below,
+    weight DECISION-DATA coverage over wall-clock: a lane with no
+    organic voice usage has nothing to enforce against yet. :8008 is
+    doubly blocked — billing cap kills voice connects regardless of
+    gate mode until rekey/rollover.
 
 how_to_verify_soak:
   - "journalctl --user -u <unit> --since today | grep -E 'speaker gate=|speaker-gate' — session arm line 'session=<id> speaker gate=shadow' plus 'speaker-gate <prev> -> <new> (<why>)' transitions and rate-limited 'speaker-gate shadow decision=...' logs (decision=hold|pass|drop|timeout_pass; drops and transitions always log, holds only on change)."
