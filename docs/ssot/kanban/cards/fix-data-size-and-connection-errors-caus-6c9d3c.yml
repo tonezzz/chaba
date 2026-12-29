@@ -1,19 +1,12 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: backlog
-updated: 2026-12-29 21:54
+updated: 2026-12-29 21:58
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
-- at: 2026-12-26 08:49
-  from: devin
-  text: 'done (re-verify + deliver): prior fix 28ef5da was stranded on tony-omen — fetched it into this worktree,
-    re-ran the suite: test_transient_retry 13/13, full ada-voice suite 2270 passed / 0 failed (CI deselects). Push
-    is guard-blocked in dispatch sessions, so the branch went to board-api /patch-relay as a git bundle (repo=ada-voice,
-    base=main) — merge-sweep lands it on ada-voice main; production rollout is operator territory per ada-voice
-    AGENTS.md. Outcome doc: dispatch-outcome-20261226-083326-fi'
 - at: 2026-12-26 08:58
   from: chaba
   text: 'merge-sweep: merged 08cc1f75 (dispatch/20261226-083326-fix-the-tool-failures-within-t from con01) -> origin/master
@@ -771,6 +764,9 @@ comms:
 - at: 2026-12-29 21:54
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 21:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.24 > 1.5)'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
