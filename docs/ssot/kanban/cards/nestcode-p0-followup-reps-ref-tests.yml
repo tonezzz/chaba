@@ -1,7 +1,7 @@
 id: nestcode-p0-followup-reps-ref-tests
 title: 'NestCode P0 follow-up: reps=3, weaker stage-2, reference tests, stage-1 screen'
 column: doing
-updated: 2026-12-30 02:19
+updated: 2026-12-30 03:08
 brief: 'P0 pilot (OPS-3522, 2026-12-29) showed the pseudocode+tests intermediate artifact does NOT beat direct spec->code
   at n=11 (strong stage-1: 1st-pass 55% vs 64%, fix_mean 0.82 vs 0.64). Before any infra spend (bitnet.cpp, Qwen3-Coder-8B)
   this follow-up hardens the measurement.'
@@ -254,6 +254,13 @@ comms:
   text: 'attempt-3 on mn01: litellm+tony-dell cargo OK; tony-omen ollama unreachable (tailscale relay-only, tcp
     timeout, was load/core 20.8) — will screen substitute small models on dell ollama @100.68.142.13:11446 (qwen3:0.6b/qwen2.5:7b/llama3.2:3b)
     + retry omen; weaker stage-2 candidates: or-free-nemotron-nano / cf-llama-8b / ollama-qwen7b'
+- at: 2026-12-30 03:08
+  from: devin
+  text: 'reps=3 gemini sweep DONE (n=33/arm): pc BEATS direct — 1st-pass 64% vs 48%, final 82% vs 76%, fix_mean
+    0.73 vs 1.06 (-31%), fewer total tokens; pct neutral/harmful (52%/76%/1.03). The n=11 pct-adversarial 4/4 hint
+    did NOT replicate (now 8/12 vs direct 9/12) — was noise. P0 gate MET for pc arm -> will card infra revisit per
+    spec item 5. Stage-1 screen: or-free-gemma31b 19/22 parse via litellm; omen screen crawling (load 84->40 recovering,
+    qwen3:14b prioritized). Held-out rust suite LANDED: 11 gol'
 spec_verified: '2026-12-29'
 ansible: 'na: eval/bench card — repo + litellm/ollama lanes only; any bitnet.cpp/ollama serving changes land as
   separate cards carrying playbook paths'
