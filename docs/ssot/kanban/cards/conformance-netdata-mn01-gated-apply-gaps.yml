@@ -1,7 +1,7 @@
 id: conformance-netdata-mn01-gated-apply-gaps
 title: 'conformance: gated-apply/card_id gaps on netdata-alarm-tuning, netdata-streaming, mn01-base playbooks'
 column: doing
-updated: 2026-12-29 18:21
+updated: 2026-12-29 18:24
 brief: Conformance sweep 2026-12-29 (card conformance-sweep-20261228) found three mutating playbooks diverging from
   docs/ssot/infrastructure/ssot.ansible-change-procedure.yml (read-only by default; var_contract.gated_apply = card_id/card_ref
   + <playbook>_approved; apply stage requires card_id or card_ref).
@@ -268,6 +268,13 @@ comms:
   from: devin
   text: dispatch started on tony-omen worktree — adding apply gates + card_id asserts to netdata-alarm-tuning, netdata-streaming,
     mn01-base; then registry entries + verdict re-record
+- at: 2026-12-29 18:24
+  from: devin
+  text: 'done: gated-apply + card_id asserts added to netdata-alarm-tuning (netdata_alarm_tuning_apply) and netdata-streaming
+    (netdata_streaming_apply, lineinfile+netdata.service restart handler gated); mn01-base gained card_id/card_ref
+    assert on mn01_base_apply. All asserts exclude ansible_check_mode so converge-check --check previews keep working.
+    All 3 registered in playbook_registry. syntax-check rc=0 x3. Verdicts re-recorded conformant via conformance-frontier
+    (status=scanned, cv comms posted). Comm'
 ref: AUD-3621
 spec_verified: '2026-12-29'
 ansible: 'na: ansible playbook conformance fixes in repo; gated applies require explicit card_id at run time'
