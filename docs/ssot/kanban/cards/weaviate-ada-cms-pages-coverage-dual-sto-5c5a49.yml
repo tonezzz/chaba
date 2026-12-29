@@ -1,0 +1,82 @@
+id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
+title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
+column: backlog
+updated: 2026-12-29 21:07
+brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
+  after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
+  stay-mddb.'
+priority: medium
+tags:
+- weaviate
+- mddb
+- decision
+- retrieval
+spec: 'Follow-up from retrieval bench (docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md): weaviate has
+  NO ada-cms-pages equivalent — ~2.4k CMS docs (reports/assessments/pages, en/kk/mn variants) live only in mddb
+  banks (ada-cms-pages 2075 + -kk 168 + -kk-dev 19 + -mn 10 on :11027). The bench scored 12 cms-subset queries mddb-only
+  because weaviate cannot answer them.
+
+
+  OPTIONS: (a) new weaviate class CMSPage fed by an export/sync job from mddb (MiniLM 384d space — re-embed on ingest;
+  dual-store, vectors never cross-reference per jev-weaviate-architecture-assessment boundary rule); (b) leave in
+  mddb only — mddb vector-search already serves it, weaviate adds hybrid BM25 which may or may not beat it on doc-like
+  content; (c) defer until KNB-3664 lands and re-run the bench with a cms-pages weaviate arm to get numbers first.
+
+
+  RECOMMEND (c): bench-before-build per the standing rule (nothing crosses tiers without a benchmark number). After
+  KNB-3664 ships, extend fixtures/bench-retrieval with a cms-pages arm — if weaviate-hybrid beats mddb-semantic
+  on that corpus, build the sync job (a); if not, close as (b). DECISION NEEDED: confirm (c) ordering or pick (a)/(b)
+  now.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798553240
+  touched_paths:
+  - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
+  - host:kk-dev
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-29 21:07
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-29 21:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 21:07
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-ssotdocument-corpus-expansion-i-72f11d'' (doing/idle shares
+    because, corpu, coverage, expansion, indexer, search)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-bank-all-embed-query-o-bf4b39'' (review/done
+    shares query, search, vector)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (backlog/queued shares beat,
+    before, reference)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-research-corpus'' (review/done shares corpu, export, ingest)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares before,
+    decide, recommend)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 168, query)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares already,
+    arm, benchmark, content, extend, tier)'
+- at: 2026-12-29 21:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares bench, benchmark,
+    build, corpu, retrieval, search)'
+ref: MEM-3665
