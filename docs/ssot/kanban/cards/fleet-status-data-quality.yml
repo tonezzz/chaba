@@ -2,7 +2,7 @@ id: fleet-status-data-quality
 title: 'Fleet status data quality: mcp-health stale checks + Postgres false-FAIL + backup freshness + idc01 inventory
   drift'
 column: doing
-updated: 2026-12-29 23:46
+updated: 2026-12-29 23:47
 brief: '2026-12-18 assessment findings: get_health_status served checks stamped 2026-11-15 as current; Postgres
   check FAILs while chaba-postgres-16 container is healthy (config drift after podman move); chaba-backup failed
   02:14 and surfaced ~6h later; idc01 retired in SSOT but still counted unreachable in audits.'
@@ -141,6 +141,10 @@ comms:
   from: devin
   text: dispatch picked up 4 small fixes (mcp-health freshness, Postgres check config, backup freshness digest,
     idc01 retired status). exploring code paths now.
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'merge-sweep: devin-task-20261229-234443-four-small-fixes-from-the-2026 no longer active on con01 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
@@ -154,6 +158,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261229-234443-four-small-fixes-from-the-2026
+  sweep:
+    stale_running: 2026-12-29 23:47
 claim:
   since: 2026-12-29 23:43
   session: 20261229-234443-four-small-fixes-from-the-2026
