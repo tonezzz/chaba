@@ -1,6 +1,6 @@
 id: timer-alert-idc02-ansible-repo-sync-recover
 title: Timer ansible-repo-sync-recover on idc02 failing
-column: backlog
+column: doing
 updated: 2026-12-29 16:56
 priority: high
 auto_done_when:
@@ -55,6 +55,9 @@ comms:
   from: chaba
   text: 'NOTE: possible file/host overlap with active card(s): conformance-netdata-mn01-gated-apply-gaps (host:idc02)
     — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 16:56
+  from: tony-omen
+  text: claimed
 spec: Investigate the failure of user systemd timer `ansible-repo-sync-recover.service` on host `idc02` which exited
   with an error code on 2026-12-27 at 07:01. Connect to `idc02` and run `journalctl --user -u ansible-repo-sync-recover.service`
   to inspect the logs and identify the root cause of the failure. Consult the CMS `timer-timeline-idc02` for additional
@@ -65,7 +68,7 @@ spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible/systemd as needed'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798538185
   lane: free_lane
   lane_source: timer-alert
@@ -113,4 +116,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-29 16:56
