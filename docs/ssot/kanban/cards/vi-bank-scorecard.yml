@@ -1,7 +1,7 @@
 id: vi-bank-scorecard
 title: 'VI banks: separate bank scorer variant (BBL bal/moat forced neutral; leverage ~2.5x, coverage ~2.8x)'
 column: backlog
-updated: 2026-12-29 18:48
+updated: 2026-12-29 21:49
 priority: medium
 tags:
 - vi
@@ -185,25 +185,27 @@ comms:
 - at: 2026-12-29 18:48
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-29 19:48'
+- at: 2026-12-29 21:48
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 21:49
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 5.91 > 0.8)'
 action:
   sweep:
     stalled_claim: 2026-12-26 12:19
   type: dispatch
-  status: failed
-  queued_at: 1798541219
+  status: queued
+  queued_at: 1798555694
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'exit=1 evin-task-20261229-184455-problem-vi-score-v1-bank-overr.service: Failed with result ''exit-code''.
-    | devin-task-20261229-184455-problem-vi-score-v1-bank-overr.service: Consumed 3.648s CPU time over 4.401s wall
-    clock time, 264.1M memory peak.'
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261229-184455-problem-vi-score-v1-bank-overr.service: Failed with result ''exit-code''.
     | devin-task-20261229-184455-problem-vi-score-v1-bank-overr.service: Consumed 3.648s CPU time over 4.401s wall
     clock time, 264.1M memory peak.'
-  runner: tony-omen
-  task_id: 20261229-184455-problem-vi-score-v1-bank-overr
 spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 claim:
