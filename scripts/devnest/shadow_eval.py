@@ -86,7 +86,7 @@ LITELLM_BASE = os.environ.get("SHADOW_LITELLM", "http://100.102.134.91:4000")
 OLLAMA_IDC02 = os.environ.get("SHADOW_OLLAMA_IDC02",
                               "http://100.123.163.11:11434")
 OLLAMA_IDC03 = os.environ.get("SHADOW_OLLAMA_IDC03",
-                              "http://100.102.134.91:11434")
+                              "http://100.102.134.91:11436")  # embed-pool-shim; ollama itself is loopback-only (SYS-3598)
 OLLAMA_LOCAL = os.environ.get("SHADOW_OLLAMA_LOCAL",
                               "http://127.0.0.1:11434")
 BOARD_API = "https://idc03.taila0626a.ts.net:10000"
