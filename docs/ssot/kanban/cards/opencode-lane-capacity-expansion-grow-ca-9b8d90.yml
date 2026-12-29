@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-29 08:40
+updated: 2026-12-29 08:41
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -648,6 +648,13 @@ comms:
 - at: 2026-12-29 08:40
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 08:41
+  from: devin
+  text: 'attempt 6 (mn01): live re-verified — mn01/tony-omen stage.json=S3 w/ tony attestations; OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen
+    in runner-agent env on all 4 hosts; idc02 installed runner-agent==master (8-profile S3_STAGED_PROFILES); mn01/con01/omen
+    snapshots one merge behind, self-heal via repo-sync+_self_update next poll (fail-closed meanwhile). OPS-3545
+    fix merged a240b8aa — Phase 3 now waits only on Tony fast-track S3->S4 (idc02 still S3). Phase 5: _07/_08 not
+    yet minted; leg re'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
