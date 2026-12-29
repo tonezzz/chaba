@@ -2,7 +2,7 @@ id: fleet-status-data-quality
 title: 'Fleet status data quality: mcp-health stale checks + Postgres false-FAIL + backup freshness + idc01 inventory
   drift'
 column: backlog
-updated: 2026-12-29 09:29
+updated: 2026-12-29 20:53
 brief: '2026-12-18 assessment findings: get_health_status served checks stamped 2026-11-15 as current; Postgres
   check FAILs while chaba-postgres-16 container is healthy (config drift after podman move); chaba-backup failed
   02:14 and surfaced ~6h later; idc01 retired in SSOT but still counted unreachable in audits.'
@@ -54,5 +54,25 @@ comms:
   text: 'Triage (2026-12-29): needs-spec/triage — 4 issues from 2026-12-18 (mcp-health stale stamps, Postgres false-FAIL
     config drift, backup freshness, idc01 inventory drift). spec_verified 2026-12-19 but idc01 is retired; some
     items may be stale/fixed. Next: re-verify each sub-issue against current state and split into actionable cards.'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-29 20:53
+  from: chaba
+  text: queued for processing
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-omen); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap (host:tony-omen); conformance-lib-bench-ungated-staging
+    (host:tony-omen); fleet-chronic-job-failures-triage (host:tony-omen) — auto-extracted hints, verify before parallel
+    dispatch'
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798552380
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+claim: {}
