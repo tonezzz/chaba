@@ -8,13 +8,24 @@ description: Use for status/process/continue requests involving one or more Kanb
 Follow `docs/kb/card-status-and-processing.md`. Use this skill to reconcile
 the board, executor, and artifact without repeating full scans or status polls.
 
-1. Extract the named cards and decision needed. When running under Ada-OCB,
-   call `ada_kanban_sweep` first for a read-only stuck-work snapshot (queue
-   counts, classified attention items, active work, `mutations_performed: []`).
-   Otherwise prefer `/queue` for a queue overview and `/card/<id>` for specific
-   cards; never fetch the full board for a small, named set. The sweep is a
-   starting point only — every mutation still goes through the gated paths
-   below.
+1. Extract the named cards and decision needed. Board reads have two fast
+   paths — prefer them over `board-cli get` dumps (a full `/queue` fetch is
+   ~800KB of JSON):
+   - **ada-control MCP tools** (available in Devin sessions): `ada_card_pick`
+     (strategy sweep|high-value|stale|queue — compact picks + selection
+     tokens), `ada_kanban_sweep` (read-only stuck-work snapshot: queue
+     counts, classified attention items, active work,
+     `mutations_performed: []`), `ada_card_context` (one card's fields +
+     requests + recent comms + referenced files), `ada_status`,
+     `ada_next_card`, `ada_attention`. Verified live 2026-12-29.
+   - **board-api HTTP doors**: `/board/sweep`, `/board/context`,
+     `/board/pick` for the same data without MCP.
+   When running under Ada-OCB, call `ada_kanban_sweep` first. Otherwise
+   prefer these compact reads; never fetch the full board for a small,
+   named set. Mutations still go through the gated paths below — the MCP
+   `board.respond`/`board.card_action`/`board.envelope_stage` tools are
+   confirmation-gated two-call writes designed for ada-ocb; for Devin,
+   `board-cli.py`/`board-api` POSTs remain the write path.
 2. Batch independent board reads. Read `comms` only for pending requests,
    failures, or state contradictions.
 3. Reconcile remote work in one pass. List relevant executor sessions once;
