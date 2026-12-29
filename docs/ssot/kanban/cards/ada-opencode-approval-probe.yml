@@ -1,7 +1,7 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
 column: backlog
-updated: 2026-12-29 15:57
+updated: 2026-12-29 16:05
 priority: low
 tags:
 - ada
@@ -83,10 +83,13 @@ action:
   max_tokens: 50000
   max_wall_time_s: 420
   max_retries: 0
-  status: queued
+  status: failed
   queued_at: 1798534346
-  attempts: 0
+  attempts: 1
   last_failure: 'start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
+    #contract.required_fields'
+  runner: idc02
+  result: 'start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
     #contract.required_fields'
 comms:
 - at: 2026-11-25 10:45
@@ -356,6 +359,16 @@ comms:
 - at: 2026-12-29 15:57
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.98 > 1.5)'
+- at: 2026-12-29 16:05
+  from: idc02
+  text: claimed
+- at: 2026-12-29 16:05
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-29 16:05
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 16:35'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 claim:
-  since: 2026-12-29 15:48
+  since: 2026-12-29 16:05
