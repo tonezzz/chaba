@@ -1,0 +1,76 @@
+id: fix-education-report-atomic-writes
+title: 'education-report.py: atomic writes for generated report artifacts'
+column: backlog
+updated: 2026-12-29 23:23
+brief: Follow-up to fix-verify-docs-empty-lesson-audit-artifacts. scripts/education-report.py writes docs/reports/education-maintenance/{latest.json,latest.md,<date>-education-maintenance.json,.md}
+  via Path.write_text and appends history.jsonl non-atomically — the same kill-mid-write 0-byte/torn-file risk that
+  produced the lesson-audit-2026-12-17/18 incident (kanban-bot 87a91d59520). The verify-docs exemption now covers
+  the alert path, but a torn artifact can still be swept+propagated.
+priority: low
+program: chaba-ci
+tags:
+- education
+- reports
+- hardening
+- follow-up
+spec: 'Harden scripts/education-report.py report emission (around lines 614-657): serialize the report once, then
+  write each artifact via tmp+fsync+os.replace — reuse the pattern from scripts/lessons-audit.py:atomic_write_json
+  (added in commit 85aa2290b22) or scripts/board/card_io.py:atomic_write_text. For history.jsonl (append-only):
+  read existing + append + atomic rewrite, or write tmp append-copy then os.replace. Also .gitignore docs/reports/education-maintenance/*.tmp
+  if scratch files are named *.tmp. Verify: python -m unittest/pytest for touched tests; a simulated kill mid-write
+  leaves no 0-byte file under docs/reports/education-maintenance/.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  touched_paths:
+  - docs/reports/education-maintenance
+  - scripts/board/card_io.py
+  - scripts/education-report.py
+  - scripts/lessons-audit.py
+  status: queued
+  queued_at: 1798561401
+ref: KNB-3677
+comms:
+- at: 2026-12-29 23:23
+  from: devin
+  text: auto-filed by dispatch 20261229-231921 (card fix-verify-docs-empty-lesson-audit-artifacts)
+- at: 2026-12-29 23:23
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): fix-verify-docs-empty-lesson-audit-artifacts (scripts/lessons-audit.py)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-verify-docs-empty-lesson-audit-artifacts'' (doing/running shares
+    artifact, byte, empty, harden, lesson)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares commit, harden, hardening, still)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares jsonl, leave, produced, write)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares cover,
+    maintenance, non)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (review/done shares bot, risk,
+    text)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/queued shares education,
+    pytest)'
