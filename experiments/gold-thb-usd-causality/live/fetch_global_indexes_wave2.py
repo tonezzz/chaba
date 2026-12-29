@@ -39,7 +39,12 @@ Usage:
       [--only name,name] [--dry-run]
 """
 import argparse
+import os
+import signal
+import socket
 import sys
+import time
+import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -93,6 +98,83 @@ SERIES = {
 
 MIN_BARS = 500  # ~2y of daily bars; below this the series is a documented miss
 
+# Wall-clock guards for the siamchart set.csv bootstrap (card
+# global-index-bars-hangs-post-fetch-on-sy-a3f10c, 2026-12-29). The
+# daily unit runs under TimeoutStartSec=900 (ssot.jobs.yml
+# global-index-bars, timeout: 15m) SHARED with fetch_global_indexes.py,
+# which runs first in the same ExecStart. urlopen(timeout=N) bounds
+# each socket op, not the call: socket.create_connection retries every
+# resolved address with the full timeout each, so a blackholed route
+# (observed: SYN-SENT to :443 for ~15min) or a stalled 102MB zip can
+# outlive the unit budget — systemd then reports service_result=timeout
+# even though every fetch already succeeded. SIGALRM is the only bound
+# that covers DNS + multi-address connect + slow reads.
+#   UNIT_BUDGET_S  — assumed seconds left in the unit when this script
+#                    starts (env override for other wrappers).
+#   BOOTSTRAP_CAP_S — hard cap on the whole bootstrap block.
+UNIT_BUDGET_S = float(os.environ.get("GLOBAL_INDEX_WAVE2_BUDGET_S", "600"))
+BOOTSTRAP_CAP_S = float(os.environ.get("GLOBAL_INDEX_BOOTSTRAP_CAP_S", "240"))
+_T0 = time.monotonic()
+
+
+def _bootstrap_left() -> float:
+    return min(BOOTSTRAP_CAP_S, UNIT_BUDGET_S - (time.monotonic() - _T0))
+
+
+def _siamchart_bootstrap(set_path):
+    """set.csv daily bootstrap from siamchart EOD zips, deadline-guarded.
+
+    set.csv thin/missing -> pull SIAM_FULL (~102MB, since BOOTSTRAP_SINCE)
+    then top up current YTD from SIAM_YEAR. A fast TCP probe fails dead
+    routes in seconds instead of burning per-address connect timeouts;
+    SIGALRM hard-caps the whole block so the unit exits cleanly rather
+    than being SIGKILLed by TimeoutStartSec after data already landed.
+    """
+    budget = _bootstrap_left()
+    if budget < 30:
+        print("set.csv bootstrap skipped — unit budget nearly exhausted",
+              flush=True)
+        return
+
+    def _boom(signum, frame):
+        raise TimeoutError("siamchart bootstrap budget exhausted")
+
+    old = signal.signal(signal.SIGALRM, _boom)
+    signal.setitimer(signal.ITIMER_REAL, budget)
+    try:
+        host = urllib.parse.urlsplit(ff.SIAM_FULL).hostname
+        try:
+            with socket.create_connection((host, 443), timeout=10):
+                pass
+        except OSError as e:
+            print(f"set.csv siamchart unreachable ({e}) — skip bootstrap",
+                  flush=True)
+            return
+        got = ff._fetch_zip(ff.SIAM_FULL, ["SET"],
+                            timeout=min(600, budget),
+                            since=ff.BOOTSTRAP_SINCE)
+        added = ff.merge_file(set_path, "siamchart", got.get("SET", {}))
+        print(f"set.csv siamchart: +{added} rows", flush=True)
+        # SIAM_FULL ends at last year-end — top up current YTD
+        left = _bootstrap_left()
+        if left < 30:
+            print("set.csv year top-up skipped — budget exhausted",
+                  flush=True)
+            return
+        yr = ff._fetch_zip(ff.SIAM_YEAR, ["SET"], timeout=min(300, left))
+        added = ff.merge_file(set_path, "siamchart",
+                              yr.get("SET", {}))
+        print(f"set.csv siamchart year: +{added} rows", flush=True)
+    except TimeoutError as e:
+        print(f"set.csv bootstrap aborted: {e}", file=sys.stderr,
+              flush=True)
+    except Exception as e:
+        print(f"set.csv siamchart bootstrap err: {e}", file=sys.stderr,
+              flush=True)
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -143,22 +225,7 @@ def main():
                 rows = sum(1 for _ in f) - 1
         if rows < MIN_BARS:
             print("set.csv thin/missing — siamchart bootstrap", flush=True)
-            try:
-                got = ff._fetch_zip(ff.SIAM_FULL, ["SET"],
-                                    timeout=600,
-                                    since=ff.BOOTSTRAP_SINCE)
-                added = ff.merge_file(set_path, "siamchart",
-                                      got.get("SET", {}))
-                print(f"set.csv siamchart: +{added} rows", flush=True)
-                # SIAM_FULL ends at last year-end — top up current YTD
-                yr = ff._fetch_zip(ff.SIAM_YEAR, ["SET"], timeout=300)
-                added = ff.merge_file(set_path, "siamchart",
-                                      yr.get("SET", {}))
-                print(f"set.csv siamchart year: +{added} rows",
-                      flush=True)
-            except Exception as e:
-                print(f"set.csv siamchart bootstrap err: {e}",
-                      file=sys.stderr)
+            _siamchart_bootstrap(set_path)
 
 
 if __name__ == "__main__":
