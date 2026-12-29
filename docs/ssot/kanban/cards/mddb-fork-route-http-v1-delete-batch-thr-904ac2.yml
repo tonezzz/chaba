@@ -1,7 +1,7 @@
 id: mddb-fork-route-http-v1-delete-batch-thr-904ac2
 title: 'mddb-fork: route HTTP /v1/delete-batch through BatchDeleter + batched afterDelete'
 column: backlog
-updated: 2026-12-29 19:06
+updated: 2026-12-29 19:07
 priority: high
 spec: 'Root cause of mddb-ops delete collapse + bbolt regrowth (MEM-3288). In services/mddbd/http_handlers_delete.go,
   handleDeleteBatch loops s.deleteDocumentInternal per doc = 2 bbolt fsync txs/doc (KV tx + FTSIndex.Remove tx)
@@ -91,6 +91,9 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: code change in mddb-fork repo (services/mddbd Go),
     verified by go test + liv by devin: stamp spec_verified + ansible disposition after card creation'
+- at: 2026-12-29 19:07
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 ref: MEM-3639
 spec_verified: '2026-12-29'
 ansible: 'na: code change in mddb-fork repo (services/mddbd Go), verified by go test + live delete-batch bench —
