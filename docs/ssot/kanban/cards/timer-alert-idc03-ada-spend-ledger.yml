@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-spend-ledger
 title: Timer ada-spend-ledger on idc03 failing
 column: doing
-updated: 2026-12-29 17:27
+updated: 2026-12-29 17:28
 priority: high
 auto_done_when:
 - job_green:ada-spend-ledger@idc03
@@ -102,6 +102,13 @@ comms:
     clean run history through 12-26 23:53 (rc=0, ~2-34s), then 4 consecutive exit-code failures: 12-27 23:51 (122s
     -> TimeoutError on socket recv), 12-28 07:54 (122s timeout), 12-28 23:54 (17s -> HTTP 503), 12-29 07:37 (143s
     timeout — inside the mddb-cms wedge window 04:14-07:45 ICT carded '
+- at: 2026-12-29 17:28
+  from: devin
+  text: 'DONE — root cause = mddb-cms bank wedge (card mddb-cms-wedge-2026-12-29-backlog-full-s-dce1de), not a spend-ledger
+    defect. All 4 exit-code runs (12-27 23:51, 12-28 07:54, 12-28 23:54, 12-29 07:37) failed in publish() POST /v1/add
+    to :11027 with TimeoutError/HTTP 503 while the 104GB bbolt DB saturated writeAdmission. Fix already applied
+    upstream (compaction 104.5->4.9GB + memory envelope PR #489). Verified: manual service start 17:27 ICT -> success
+    rc=0, page + daily report published. Outcome doc'
 spec: Investigate the failure of `ada-spend-ledger.service` on host `idc03` which failed with exit-code on 12-27
   23:53. The target host is idc03 and the target repo is chaba. Inspect the systemd journal via `journalctl --user
   -u ada-spend-ledger.service` on idc03 and cross-reference CMS `timer-timeline-idc03`. The done-condition is a
