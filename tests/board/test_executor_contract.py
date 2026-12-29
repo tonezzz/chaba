@@ -2776,3 +2776,200 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
                 card3, {"host": "h1", "executor": "devin",
                         "task_class": "verify_only"}),
             "claim task_class")
+
+
+# ------------------------------------------------- lane circuit breaker
+
+class LaneCircuitBreakerTest(unittest.TestCase):
+    """opencode-lane-card-circuit-breaker: LANE_BREAKER_N consecutive
+    same-reason opencode-executor failures on one card open the
+    breaker — the claim defers board-visibly (no attempt burned)
+    instead of storming. The streak is read from the lane_gate metric
+    ledger (the same rows review() counts); a verifier_pass record or
+    a deliberate re-arm comms resets it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("runner-agent.py")
+
+    def setUp(self):
+        m = self.mod
+        self._saved = {k: getattr(m, k) for k in
+                       ("OPENCODE_LANES", "DISPATCH", "LABELS", "HOST",
+                        "LANE_BREAKER_FILE", "LANE_BREAKER_N")}
+        self._saved_fn = {k: getattr(m, k) for k in
+                          ("opencode_bin", "push_capable",
+                           "shutil_which", "task_runtime")}
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        m.DISPATCH = str(SCRIPT)
+        m.push_capable = lambda repo: True
+        m.shutil_which = lambda name: True
+        # pool member — the breaker only holds claims this host would
+        # actually run on the staged lane
+        m.HOST = "idc02"
+        m.LABELS = set()
+        m.OPENCODE_LANES = True
+        m.opencode_bin = lambda: "/x/opencode"
+        m.task_runtime = lambda: "systemd"
+        m.LANE_BREAKER_FILE = Path(self._td.name) / "lane-breaker.json"
+        m.LANE_BREAKER_N = 3
+        m._LANE_LEDGER_CACHE["key"] = None
+        m._LANE_LEDGER_CACHE["recs"] = []
+
+    def tearDown(self):
+        m = self.mod
+        for k, v in {**self._saved, **self._saved_fn}.items():
+            setattr(m, k, v)
+        m._LANE_LEDGER_CACHE["key"] = None
+        m._LANE_LEDGER_CACHE["recs"] = []
+
+    def _metric(self, cid="ex-card", reason="missing_artifact",
+                ok=False, executor="opencode", at="2026-12-29T01:00:00+00:00",
+                **kw):
+        m = {"job_id": f"j-{at}-{reason}", "card": cid,
+             "executor": executor, "failure_reason": reason,
+             "verifier_pass": ok, "artifact_landed": ok, "at": at}
+        m.update(kw)
+        return m
+
+    def _fake_lg(self, recs):
+        return types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            LANE_EXECUTOR="opencode",
+            admit=lambda *a, **k: {"admit": True, "reasons": []},
+            load_ledger=lambda: list(recs)))
+
+    def _opencode_card(self, **kw):
+        a = {"executor": "opencode", "agent_profile": "ops-readonly",
+             "lane_envelope": {"id": "env-1"}}
+        a.update(kw.pop("action", {}))
+        c = _card(**a)
+        c.update(kw)
+        return c
+
+    def test_below_threshold_claims(self):
+        recs = [self._metric(at=f"2026-12-29T01:0{i}:00+00:00")
+                for i in range(2)]
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=self._fake_lg(recs)):
+            c = self._opencode_card()
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
+
+    def test_storm_trips_breaker(self):
+        """The dryrun2 shape: N>=3 consecutive same-reason failures —
+        claim held, board-visible defer reason, no attempt burned."""
+        recs = [self._metric(at=f"2026-12-29T01:0{i}:00+00:00")
+                for i in range(3)]
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=self._fake_lg(recs)):
+            c = self._opencode_card()
+            self.assertEqual(self.mod.claimable(c), "")
+            r = self.mod.executor_defer_reason(c)
+            self.assertIn("lane circuit breaker", r)
+            self.assertIn("3 consecutive missing_artifact", r)
+            self.assertIn("held for review", r)
+            self.assertIn("no attempt burned", r)
+
+    def test_mixed_reasons_do_not_streak(self):
+        recs = [self._metric(reason="missing_artifact",
+                             at="2026-12-29T01:00:00+00:00"),
+                self._metric(reason="tool_denial:x",
+                             at="2026-12-29T01:01:00+00:00"),
+                self._metric(reason="missing_artifact",
+                             at="2026-12-29T01:02:00+00:00"),
+                self._metric(reason="missing_artifact",
+                             at="2026-12-29T01:03:00+00:00")]
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=self._fake_lg(recs)):
+            c = self._opencode_card()
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+
+    def test_verifier_pass_resets_streak(self):
+        recs = [self._metric(at=f"2026-12-29T01:0{i}:00+00:00")
+                for i in range(3)]
+        recs.append(self._metric(ok=True, reason=None,
+                                 at="2026-12-29T01:05:00+00:00"))
+        recs.append(self._metric(at="2026-12-29T01:06:00+00:00"))
+        recs.append(self._metric(at="2026-12-29T01:07:00+00:00"))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=self._fake_lg(recs)):
+            c = self._opencode_card()
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+
+    def test_manual_retry_rearms_streak(self):
+        """A deliberate re-arm comms (RETRY_REARM_TEXTS) after the
+        failures forgives the pre-rearm tail — the counter resets."""
+        recs = [self._metric(at=f"2026-12-29T01:0{i}:00+00:00")
+                for i in range(4)]
+        fake = self._fake_lg(recs)
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            c = self._opencode_card()
+            self.assertEqual(self.mod.claimable(c), "")
+            # Tony hits retry — rearm comms lands, no new failures yet
+            c["comms"] = [{"from": "tony", "at": "2026-12-29 08:00",
+                           "text": "retry requested"}]
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+            # ...and post-rearm failures rebuild the streak from zero:
+            # two new same-reason fails still below threshold
+            recs.extend([self._metric(at="2026-12-29T02:00:00+00:00"),
+                         self._metric(at="2026-12-29T02:01:00+00:00")])
+            self.mod._LANE_LEDGER_CACHE["key"] = None
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+            # a third post-rearm failure trips it again
+            recs.append(self._metric(at="2026-12-29T02:02:00+00:00"))
+            self.mod._LANE_LEDGER_CACHE["key"] = None
+            self.assertEqual(self.mod.claimable(c), "")
+
+    def test_non_lane_records_ignored(self):
+        """devin-executor records for the same card are a different
+        lane's evidence — they neither count nor break the streak."""
+        recs = [self._metric(at=f"2026-12-29T01:0{i}:00+00:00")
+                for i in range(3)]
+        recs.insert(1, self._metric(executor="devin",
+                                    at="2026-12-29T01:01:30+00:00"))
+        recs.insert(0, self._metric(cid="other-card",
+                                    at="2026-12-29T01:02:30+00:00"))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=self._fake_lg(recs)):
+            c = self._opencode_card()
+            self.assertEqual(self.mod.claimable(c), "")
+            r = self.mod.executor_defer_reason(c)
+            self.assertIn("lane circuit breaker", r)
+
+    def test_breaker_reason_outside_set_does_not_trip(self):
+        """Reasons outside the card/model failure set (provider_*,
+        timeouts) don't open the breaker — infra flakes are lane_gate
+        review()'s _infra_failure class, not per-card storms."""
+        recs = [self._metric(reason="provider_auth",
+                             at=f"2026-12-29T01:0{i}:00+00:00")
+                for i in range(4)]
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=self._fake_lg(recs)):
+            c = self._opencode_card()
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+
+    def test_unstaged_lane_card_breaker_holds(self):
+        """The unset-executor route: a free_lane card with a staged
+        envelope that would run on the opencode lane is held the same
+        way — the claim can't fall back to devin silently."""
+        recs = [self._metric(at=f"2026-12-29T01:0{i}:00+00:00")
+                for i in range(3)]
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=self._fake_lg(recs)):
+            c = _card(lane="free_lane", lane_envelope={"id": "env-1"})
+            self.assertEqual(self.mod.claimable(c), "")
+            r = self.mod.executor_defer_reason(c)
+            self.assertIn("lane circuit breaker", r)
+
+    def test_devin_pin_never_breaker_held(self):
+        """executor=devin never routes to the lane — the breaker must
+        not touch it even with an open streak on record."""
+        recs = [self._metric(at=f"2026-12-29T01:0{i}:00+00:00")
+                for i in range(3)]
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=self._fake_lg(recs)):
+            c = _card(executor="devin")
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+            self.assertEqual(self.mod.executor_defer_reason(c), "")

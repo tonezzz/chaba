@@ -1,0 +1,79 @@
+job: opencode-lane-card-circuit-breaker
+title: >-
+  Per-card circuit breaker on the staged-lane claim path — N>=3
+  consecutive same-reason opencode-executor failures hold the card for
+  review instead of burning attempts (the dryrun2 storm)
+date: 2026-12-29
+domain: devnest
+card: opencode-lane-card-circuit-breaker
+related:
+  - >-
+    OPS-3559 (commit da6a18d26a4) — lane_gate review() already counts
+    DISTINCT CARDS for the >=2-card rollback trigger; this card is the
+    claim-side complement that stops the storm from accruing records.
+  - >-
+    KNB-2727 — the transient-admit probe (_staged_lane_defer) this
+    breaker mirrors: defer at claim, no attempt burned.
+summary: >-
+  dryrun2 retry-stormed ~25 same-reason opencode failures
+  (tool_denial/unverified_exit/missing_artifact) before passing; the
+  records fed lane_gate review()'s safety-critical counts and each
+  claim burned an attempt. runner-agent now derives a per-card
+  consecutive same-reason failure streak from the lane_gate metric
+  ledger — the same rows review() counts — and holds the claim at
+  LANE_BREAKER_N (default 3) with a board-visible defer comm instead
+  of launching another run.
+changes:
+  - >-
+    scripts/board/runner-agent.py — LANE_BREAKER_N /
+    LANE_BREAKER_FILE / LANE_BREAKER_REASONS constants;
+    _lane_ledger() memoizes load_ledger on (module, mtime) so the claim
+    pass doesn't re-read metrics.jsonl per card; _lane_breaker_streak()
+    walks the card's LANE_EXECUTOR records newest-first counting a
+    trailing run of identical LANE_BREAKER_REASONS bases (a
+    verifier_pass/artifact_landed record or any different/absent
+    failure_reason breaks it); _lane_breaker_serves() gates the hold
+    to claims this host would actually run on the staged lane (pool
+    member + pool/unpinned envelope target_host — foreign/self-pinned
+    envelopes keep the loud start-time contract path);
+    _lane_circuit_reason() returns the defer text; wired into
+    _claimable's declared-executor=opencode branch and the
+    unset-executor opencode-routing branch, mirrored in
+    executor_defer_reason for the board note.
+  - >-
+    Reset semantics: verifier_pass breaks the streak naturally; a
+    deliberate re-arm (RETRY_REARM_TEXTS comms — 'retry requested' /
+    'queued for processing' / 're-queued') forgives the pre-rearm tail
+    via a tip watermark — the breaker file records the rearm count and
+    the `at` of the newest streak record; when _rearm_count grows, all
+    records at-or-before the tip are forgiven and post-rearm failures
+    rebuild from zero. No cross-clock timestamp compare (board comms
+    `at` is ICT-naive, metric `at` is UTC ISO).
+  - >-
+    lane_gate review() deliberately UNCHANGED: OPS-3559 keeps
+    len(bad)>=5 as a rollback trigger and tests/devnest/test_lane_gate.py
+    asserts a single-card storm still rolls back — the >=5-record
+    cliff is the catastrophic backstop, the breaker is what stops new
+    storms accruing. Excluding infra-flake reasons or bounding the
+    review window evaluated and rejected as the larger change.
+  - >-
+    tests/board/test_executor_contract.py — LaneCircuitBreakerTest:
+    below-threshold claims, storm trips breaker (claimable '' +
+    'lane circuit breaker: 3 consecutive missing_artifact failures —
+    held for review'), mixed reasons don't streak, verifier_pass
+    resets, manual re-arm forgives + rebuilds, non-lane records
+    ignored, non-breaker reasons (provider_*) don't trip,
+    unset-executor free_lane route held, executor=devin untouched.
+verification: >-
+  pytest tests/board/test_executor_contract.py — 161 passed;
+  tests/devnest/test_lane_gate.py + lane routing/opencode suites —
+  118 passed; the 9 failures in test_runner_agent_lane /
+  test_runner_defer_spam reproduce identically on the clean tree
+  (fleet devin concurrency cap held by the dispatch session itself —
+  environmental, not a regression).
+notes: >-
+  Breaker state is per-host (STATE_DIR/lane-breaker.json watermark +
+  the host-local metrics.jsonl ledger) — same scope as the retry
+  ledger; the hold never pins the card fleet-wide, and the board comm
+  is the shared visible signal. Live check per spec: a dryrun2-style
+  storm now stops at 3 claims per host per reason instead of ~25.
