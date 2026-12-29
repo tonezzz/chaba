@@ -2,7 +2,7 @@ id: runner-auto-tony-omen
 title: Runner host `tony-omen` fails 4 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on tony-omen that will strand dispatch cards. Read the note,
   fix on the host, close the card.
-column: review
+column: done
 review_kind: triage
 generated: runner-fleet-health
 program: chaba-ci
@@ -36,7 +36,7 @@ help: 'Per-check fixes:
 
   - runner-agent: Usually self-heals within one chaba-repo-sync tick (sync-runner-tools.sh via git-safe-pull). Manual:
   scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent && ssh <host> chmod +x ~/.local/bin/runner-agent'
-updated: '2026-12-29'
+updated: 2026-12-29 21:22
 comms:
 - at: 2026-12-25 21:15
   from: chaba
@@ -49,5 +49,13 @@ comms:
   text: 'review-sweep(runner-auto): cannot probe (bootstrap probe failed: Command ''[''ssh'', ''-o'', ''BatchMode=yes'',
     ''-o'', ''ConnectTimeout=8'', ''tony-omen'', ''python3'', ''-'']'' timed out after 120 seconds) — leaving in
     review.'
+- at: 2026-12-29 21:22
+  from: devin
+  text: 'tony-omen: clone already current (0 behind); ~/.local/bin/runner-agent was one commit stale (01d52f77=a9d8505cac5)
+    held by never-downgrade mtime guard — installed pinned 1b3fc55 directly, py_compile OK. All violations cleared
+    — verified live.'
+- at: 2026-12-29 21:22
+  from: devin
+  text: closed by devin
 action:
   status: done
