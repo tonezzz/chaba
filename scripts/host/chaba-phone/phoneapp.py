@@ -1482,7 +1482,7 @@ input,textarea{width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0
 <div id=topbar><span class=dot></span><span class=brand>Chaba PWA</span><span class=dim>kanban</span><span class=ts id=ts></span></div>
 <div class=cols id=board>loading…</div>
 <div id=detail></div>
-<div style="margin:8px"><button onclick="quickcap()">＋ Capture</button> <button id=vbtn onclick="voice()">🎤 Voice</button> <button onclick="document.getElementById('vfile').click()">👁 Vision</button> <button onclick="newscard()">📰 News</button> <button onclick="vizpanel()">📺 Viz</button> <button onclick="musicpanel()">🎵 Music</button> <a class=abtn href="/needs-you">🗳 Needs You</a> <a class=abtn href="https://idc03.taila0626a.ts.net/apps/ha/ada-tony/" target="_blank" rel="noopener">🗣 Ada</a> <a class=abtn href="https://tony-dell.taila0626a.ts.net/apps/ada/" target="_blank" rel="noopener">🧭 Hub</a> <a class=abtn href="https://musics.surf-thailand.com/viz/" target="_blank" rel="noopener">🎵 KK Music</a> <a class=abtn href="/compose">🎼 Compose</a> <a class=abtn href="https://photos.surf-thailand.com/" target="_blank" rel="noopener">📷 Photos</a> <input type=file id=vfile accept="image/*" capture="environment" style="display:none"> <b>Quick comment</b><input id=cid placeholder="card id e.g. OPS-1234"><textarea id=ctext rows=2 placeholder="comment text"></textarea><button onclick="comment()">Post comment</button><button onclick="inbox()">→ Focus inbox</button></div>
+<div style="margin:8px"><button onclick="quickcap()">＋ Capture</button> <button id=vbtn onclick="voice()">🎤 Voice</button> <button onclick="document.getElementById('vfile').click()">👁 Vision</button> <button onclick="newscard()">📰 News</button> <button onclick="vizpanel()">📺 Viz</button> <button onclick="musicpanel()">🎵 Music</button> <button onclick="remotepanel()">🖥 Remote</button> <a class=abtn href="/needs-you">🗳 Needs You</a> <a class=abtn href="https://idc03.taila0626a.ts.net/apps/ha/ada-tony/" target="_blank" rel="noopener">🗣 Ada</a> <a class=abtn href="https://tony-dell.taila0626a.ts.net/apps/ada/" target="_blank" rel="noopener">🧭 Hub</a> <a class=abtn href="https://musics.surf-thailand.com/viz/" target="_blank" rel="noopener">🎵 KK Music</a> <a class=abtn href="/compose">🎼 Compose</a> <a class=abtn href="https://photos.surf-thailand.com/" target="_blank" rel="noopener">📷 Photos</a> <input type=file id=vfile accept="image/*" capture="environment" style="display:none"> <b>Quick comment</b><input id=cid placeholder="card id e.g. OPS-1234"><textarea id=ctext rows=2 placeholder="comment text"></textarea><button onclick="comment()">Post comment</button><button onclick="inbox()">→ Focus inbox</button></div>
 <div id=vizp class=vizp style="display:none">
 <div class=vt>Send to screens <span id=viznow class=tag></span></div>
 <input id=vsrc list=vl placeholder="/apps/viz/samples/kk-underworld.mp3 or /apps/yt-cache/viz/x.mp4">
@@ -1490,6 +1490,10 @@ input,textarea{width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0
 <select id=vtheme><option value="">theme: keep</option><option>bars</option><option>wave</option><option>spectrum</option><option>orb</option><option>matrix</option></select>
 <label style="font-size:13px"><input type=checkbox id=voviz checked style="width:auto"> viz overlay</label>
 <button onclick="vizsend()">Send ▶</button> <button onclick="vizphone()">▶ Phone</button> <button onclick="vizstop()">⏹</button> <button onclick="viznowfetch()">refresh</button>
+</div>
+<div id=rp class=vizp style="display:none">
+<div class=vt>Remote desktop — Guacamole (tony-dell)</div>
+<iframe id=rpf title="remote desktop" style="width:100%;height:70vh;border:0;border-radius:8px;background:#000"></iframe>
 </div>
 <script>
 const API=(location.pathname.indexOf("/apps/phoneapp")===0)?"/apps/phoneapp/api":"/api";let CUR=null;
@@ -1607,6 +1611,7 @@ document.getElementById("vfile").addEventListener("change",async e=>{
 });
 function vizpanel(){const p=document.getElementById("vizp");p.style.display=p.style.display==="none"?"block":"none";if(p.style.display==="block")viznowfetch()}
 function musicpanel(){const p=document.getElementById("mp");p.style.display=p.style.display==="none"?"block":"none";if(p.style.display==="block"&&!p.dataset.ld){document.getElementById("mpf").src="https://tony-dell.taila0626a.ts.net/apps/music/";p.dataset.ld="1"}}
+function remotepanel(){const p=document.getElementById("rp");p.style.display=p.style.display==="none"?"block":"none";if(p.style.display==="block"&&!p.dataset.ld){document.getElementById("rpf").src="https://tony-dell.taila0626a.ts.net/apps/guac/";p.dataset.ld="1"}}
 async function viznowfetch(){const r=await j("/viznow","GET");const n=document.getElementById("viznow");const v=r&&r.viz;n.textContent=v?("now: "+String(v.src||"").split("/").pop()+(v.theme?" · "+v.theme:"")):"idle"}
 async function vizsend(){const src=document.getElementById("vsrc").value.trim();if(!src)return alert("need src");const b={src,viz:document.getElementById("voviz").checked};const t=document.getElementById("vtheme").value;if(t)b.theme=t;const r=await j("/vizsend","POST",b);alert(JSON.stringify(r).slice(0,300));viznowfetch()}
 async function vizphone(){const src=document.getElementById("vsrc").value.trim();const r=await j("/vizplay","POST",{src:src||null});alert(JSON.stringify(r).slice(0,300))}
