@@ -25,35 +25,64 @@ signatures:
     confidence: medium
     halflife_days: 14
 
-  fx_intervention_thb:
-    match: {class: fx_intervention}
-    dims: {thb_fx: -0.5, sentiment_news: -0.1}
+  geopolitical_trade_tension:
+    match: {class: geopolitical_risk, subtype: "trade_tax_wall|sanctions_export_controls"}
+    dims: {xauusd_trend: +0.2, sentiment_news: +0.15}
+    magnitude: 0.7
+    confidence: medium
+    halflife_days: 14
+    note: tariff/sanction escalation — mild safe-haven + inflation-hedge bid
+
+  geopolitical_sovereign_stress:
+    match: {class: geopolitical_risk, subtype: "sovereign_stress"}
+    dims: {xauusd_trend: +0.3, sentiment_news: +0.2, thb_fx: -0.1}
+    magnitude: 0.8
+    confidence: medium
+    halflife_days: 21
+
+  fx_intervention_thb_weak:
+    match: {class: fx_intervention, direction: "thb_weakens"}
+    dims: {thb_fx: +0.4, sentiment_news: +0.1}
+    magnitude: 0.8
+    confidence: medium
+    halflife_days: 10
+    note: THB weakening lifts goldTHB even if XAU flat
+
+  fx_intervention_thb_strong:
+    match: {class: fx_intervention, direction: "thb_strengthens"}
+    dims: {thb_fx: -0.4, sentiment_news: -0.1}
+    magnitude: 0.8
+    confidence: medium
+    halflife_days: 10
+
+  fomc_cut:
+    match: {class: "catalog.event-us-fomc-th", subtype: "fomc_decision", direction: "cut"}
+    dims: {real_rate_proxy: +0.4, xauusd_trend: +0.3, sentiment_news: +0.1}
+    magnitude: 1.0
+    confidence: high
+    halflife_days: 30
+
+  fomc_hike:
+    match: {class: "catalog.event-us-fomc-th", subtype: "fomc_decision", direction: "hike"}
+    dims: {real_rate_proxy: -0.4, xauusd_trend: -0.3, sentiment_news: -0.1}
+    magnitude: 1.0
+    confidence: high
+    halflife_days: 30
+
+  bot_cut:
+    match: {class: "catalog.event-bot-rates-th", subtype: "mpc_decision", direction: "cut"}
+    dims: {thb_fx: +0.3, real_rate_proxy: +0.15, sentiment_news: +0.1}
     magnitude: 0.9
     confidence: high
-    halflife_days: 10
-    note: BOT selling USD strengthens THB -> negative for goldTHB
+    halflife_days: 21
+    note: BOT cut -> THB softer -> goldTHB bid via fx channel
 
-  fomc_easing:
-    match: {class: macro_moc_trade, subtype: "fomc|fed.*cut|rate cut"}
-    dims: {real_rate_proxy: +0.4, xauusd_trend: +0.3}
-    magnitude: 1.0
+  bot_raise:
+    match: {class: "catalog.event-bot-rates-th", subtype: "mpc_decision", direction: "raise"}
+    dims: {thb_fx: -0.3, real_rate_proxy: -0.15, sentiment_news: -0.1}
+    magnitude: 0.9
     confidence: high
-    halflife_days: 30
-
-  fomc_tightening:
-    match: {class: macro_moc_trade, subtype: "fomc|fed.*hike|rate hike"}
-    dims: {real_rate_proxy: -0.4, xauusd_trend: -0.3}
-    magnitude: 1.0
-    confidence: high
-    halflife_days: 30
-
-  us_macro_shock:
-    match: {class: macro_moc_trade, subtype: "cpi|nfp|jobs|inflation"}
-    dims: {xauusd_trend: -0.15, sentiment_news: -0.1}
-    magnitude: 0.6
-    confidence: medium
-    halflife_days: 7
-    note: direction depends on risk-on/off reading; conservative negative
+    halflife_days: 21
 
   tech_shock_riskoff:
     match: {class: tech_shock}
