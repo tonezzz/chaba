@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: doing
-updated: 2026-12-29 18:57
+updated: 2026-12-29 19:46
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -161,6 +161,13 @@ comms:
   text: 'dispatch picked up: live recon done — :11023 ops plane runs only auto/flat/quantized algos (MDDB_VECTOR_ALGORITHMS
     restricted); quantized index EMPTY (all collections float32). :11027 cms has 21 int8 + 4 float32 collections
     = live quantization A/B possible. Running read-only /v1/eval baselines next.'
+- at: 2026-12-29 19:46
+  from: devin
+  text: 'progress: ops baseline re-run done (fts>=vector everywhere except personal-tony; handoff vector r@10=0.0
+    confirmed genuine miss not threshold). CMS golden-set eval done (14 colls/69q — hybrid best arm nearly everywhere).
+    Dedup measured via gRPC find-duplicates: 39.9% of handoff sample in >=0.95 groups. int8/int4 A/B running on
+    607-doc scratch replicas of devin-handoff — embed queue draining (~30-60min ETA on saturated pool). Follow-ups
+    filed: MEM-3645 (sq4/bq eval window), MEM-3646 (reversible d'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
