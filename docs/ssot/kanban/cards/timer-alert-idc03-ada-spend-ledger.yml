@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-spend-ledger
 title: Timer ada-spend-ledger on idc03 failing
-column: doing
-updated: 2026-12-29 17:28
+column: review
+updated: 2026-12-29 17:31
 priority: high
 auto_done_when:
 - job_green:ada-spend-ledger@idc03
@@ -109,6 +109,28 @@ comms:
     to :11027 with TimeoutError/HTTP 503 while the 104GB bbolt DB saturated writeAdmission. Fix already applied
     upstream (compaction 104.5->4.9GB + memory envelope PR #489). Verified: manual service start 17:27 ICT -> success
     rc=0, page + daily report published. Outcome doc'
+- at: 2026-12-29 17:31
+  from: idc02
+  text: 'finished (ok): exit=0 -failure-of-ada.md`. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-172618-investigate-the'
+- at: 2026-12-29 17:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 17:31
+  from: chaba
+  text: pushed dispatch/20261229-172618-investigate-the-failure-of-ada to origin
+- at: 2026-12-29 17:31
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 153.7s)
+- at: 2026-12-29 17:31
+  from: chaba
+  text: auto-merged fbca7251 (dispatch/20261229-172618-investigate-the-failure-of-ada) → origin/master
+- at: 2026-12-29 17:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-172618-investigate-the-failure-of-ada,
+    branch dispatch/20261229-172618-investigate-the-failure-of-ada'
 spec: Investigate the failure of `ada-spend-ledger.service` on host `idc03` which failed with exit-code on 12-27
   23:53. The target host is idc03 and the target repo is chaba. Inspect the systemd journal via `journalctl --user
   -u ada-spend-ledger.service` on idc03 and cross-reference CMS `timer-timeline-idc03`. The done-condition is a
@@ -117,7 +139,7 @@ spec_verified: '2026-12-29'
 ansible: 'na: timer/service investigation; fix via ansible/systemd as needed'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798538258
   lane: free_lane
   lane_source: timer-alert
@@ -126,6 +148,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261229-172618-investigate-the-failure-of-ada
+  result: 'exit=0 -failure-of-ada.md`. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-172618-investigate-the-failure-of-ada/transcript.json
+    | devin-task-20261229-172618-investigate-the-failure-of-ada.service: Consumed 10.857s CPU time.'
+  verified: true
 claim:
   since: 2026-12-29 17:25
-  session: 20261229-172618-investigate-the-failure-of-ada
+review_kind: verify
