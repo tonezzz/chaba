@@ -1447,7 +1447,7 @@
    "name": "SET USD-Pressure Regime Filter (feature candidate)",
    "wave": null,
    "status": "candidate",
-   "status_reason": "Registered as a regime-feature candidate only. Exploratory conditional-return evidence supports the adverse macro regime, but no stock-specific excess edge or net-of-cost trading rule has been demonstrated.",
+   "status_reason": "Registered as a regime-feature candidate only. Strict validation supports the adverse broad-SET macro regime and a sign-consistent but unproven defensive-rotation feature; no incremental post-control effect, stock-specific excess edge, stable cross-era rotation, or net-of-cost trading rule has been demonstrated.",
    "registered": "2026-12-25",
    "asset_class": "thai-equities/macro-regime",
    "primary_horizon": "H3-weeks-to-H3-months",
@@ -1477,15 +1477,19 @@
     "promotion_gate": "must improve a pre-specified paper book on frozen walk-forward/out-of-sample data net of costs, with incremental explanatory power after SET/sector beta and multiple-testing controls"
    },
    "evidence": {
-    "source": "OPS-3354 first exploration",
-    "report": "docs/reports/usd-pressure-rotation-ptt-2026-12-25.md",
-    "screen_run": "experiments/gold-thb-usd-causality/screens/runs/set-usd-pressure-rotation-ptt-20261225T121554Z.json",
-    "finding": "PTT h21 absolute diff -2.85pp (t=-2.71,n=39,split-replicating); PTTGC/IVL same direction. PTT excess vs SET weak/no replication and excess vs petro basket ~0, so evidence supports a broad regime rather than a PTT-specific edge. Gold rotation remains null."
+    "source": "OPS-3354 first exploration + OPS-3365 strict validation",
+    "report": "docs/reports/usd-pressure-strict-validation-2026-12-29.md",
+    "prior_report": "docs/reports/usd-pressure-rotation-ptt-2026-12-25.md",
+    "screen_run": "experiments/gold-thb-usd-causality/screens/runs/set-usd-pressure-strict-validation-20261229T145941Z.json",
+    "prior_screen_run": "experiments/gold-thb-usd-causality/screens/runs/set-usd-pressure-rotation-ptt-20261225T121554Z.json",
+    "finding": "Strict split-masked basket validation on the full 2014-2026 canonical sample: broad SET h21 absolute returns are the sole strict survivor (-1.46pp,t=-1.89,placebo p=0.014,q=0.065,negative in 100% of h21 phase offsets,split-replicating). Cyclical/rotation evidence is directionally coherent but weaker (cyclical -1.13pp,q=0.156; defensive-minus-cyclical +0.57pp,q=0.290 despite 100% phase sign support). Tail-loss frequency is elevated (+9.61pp,q=0.156) but volatility is flat; gold-THB remains unsupported. Control regressions attenuate the dummy, so incremental explanatory power is not established. h63 base-phase effects are strong but phase-sensitive. Single names are informational only; no stock-specific edge is demonstrated."
    },
    "caveats": [
     "105-cell exploratory screen; cheap-screen survivors are not placebo/FDR-validated",
-    "Yahoo adjusted single-name bars used in first pass; upgrade to split-audited siamchart panel before promotion",
-    "foreign_sell and usd_x_foreign cells underpowered (n=8 or fewer episodes)",
+    "first pass used Yahoo adjusted single-name bars; strict pass uses split-masked siamchart baskets but still not full total-return data",
+    "foreign-flow interaction remains too coarse/low-n; daily flow accumulation is required",
+    "rotation and single-name sensitivity are era/horizon unstable even though the broad SET h21 effect recurs",
+    "control regressions attenuate the regime dummy; incremental explanatory power is unproven",
     "prior DELTA avoidance simulations underperformed buy-hold; do not convert signal into all-in/all-out timing without a separate validated rule"
    ]
   },

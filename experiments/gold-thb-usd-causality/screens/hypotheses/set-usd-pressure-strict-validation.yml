@@ -1,0 +1,27 @@
+# Strict validation batch for register idea `set-usd-pressure-rotation`
+# (card set-usd-pressure-strict-validation, OPS-3365).
+#
+# Positive parser spread/t means evidence in the pre-registered
+# hypothesized direction. Basket-scan cells are informational because the
+# baskets overlap; key-grid survival additionally requires BH-FDR q<=0.10,
+# directional split replication, and sign support in >=75% of non-overlap
+# phase offsets. This is a regime/mechanism screen, not a costed trading
+# system.
+
+id: set-usd-pressure-strict-validation
+family: set-usd-pressure-rotation
+idea: set-usd-pressure-rotation
+title: Strict USD-pressure rotation, risk, mechanism and timing validation
+plugin: subprocess
+params:
+  command:
+    - "{lab}/.venv/bin/python"
+    - "{repo}/experiments/gold-thb-usd-causality/research/usd_pressure_strict.py"
+    - "--out"
+    - "{tmp}/usd_pressure_strict.json"
+    - "--boot"
+    - "500"
+  parser: usd_pressure_strict_json
+  output: "{tmp}/usd_pressure_strict.json"
+  cwd: "{lab}"
+  timeout: 900

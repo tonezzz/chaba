@@ -823,16 +823,6 @@ def parse_usd_pressure_rotation_json(path):
     }
 
 
-SUBPROCESS_PARSERS = {
-    "signal_screen_grid": parse_signal_screen_grid,
-    "regime_calendar_grid": parse_regime_calendar_grid,
-    "factor_test_stdout": parse_factor_test_stdout,
-    "news_event_es_cells": parse_news_event_es_cells,
-    "event_news_study_json": parse_event_news_study_json,
-    "usd_pressure_rotation_json": parse_usd_pressure_rotation_json,
-}
-
-
 def plugin_subprocess(cfg, ctx):
     """Wrap an existing research script.
 
@@ -899,6 +889,138 @@ def plugin_subprocess(cfg, ctx):
     res["detail"] = (res.get("detail") or "") + \
         f" [rc=0]"
     return res
+
+
+def parse_usd_pressure_strict_json(path):
+    """research/usd_pressure_strict.py JSON -> strict validation cells.
+
+    Effects are direction-normalized: positive spread/t means evidence in
+    the hypothesized direction. Basket-scan rows are informational because
+    sector baskets overlap heavily; only confirmatory key rows can
+    produce survivors.
+    """
+    try:
+        res = json.loads(Path(path).read_text())
+    except Exception as e:
+        return {"status": "error", "detail": f"bad json: {e}",
+                "cells": [], "summary": {}}
+    key_rows = res.get("key_tests") or []
+    if not key_rows:
+        return {"status": "unavailable",
+                "detail": "no key_tests in usd_pressure_strict output",
+                "cells": [], "summary": {}}
+    phase_all = res.get("phase_robustness") or {}
+    cells = []
+    for r in key_rows:
+        non = r.get("nonoverlap") or {}
+        direction = r.get("direction")
+        raw_diff = non.get("diff")
+        raw_t = non.get("t_approx")
+        effect = (-raw_diff if direction == "negative" else raw_diff) if raw_diff is not None else None
+        signed_t = (-raw_t if direction == "negative" else raw_t) if raw_t is not None else None
+        repkey = "negative_replicates" if direction == "negative" else "positive_replicates"
+        replicate = (r.get("split") or {}).get(repkey)
+        phase = phase_all.get(r.get("id")) or {}
+        phase_frac = phase.get("effect_positive_frac")
+        q = r.get("bh_q")
+        placebo_p = (r.get("placebo") or {}).get("p_one_sided")
+        survive = bool(
+            r.get("confirmatory")
+            and effect is not None and effect > 0
+            and signed_t is not None and signed_t >= 1.5
+            and q is not None and q <= 0.10
+            and replicate
+            and phase_frac is not None and phase_frac >= 0.75
+            and (non.get("n_true") or 0) >= 15)
+        cells.append({
+            "test": f"key/{r.get('id')}",
+            "series": r.get("group"),
+            "signal": r.get("signal"),
+            "horizon": r.get("horizon"),
+            "outcome": r.get("outcome"),
+            "direction": direction,
+            "n": non.get("n_true"),
+            "hit_rate": non.get("hit_true"),
+            "t_stat": round(signed_t, 3) if signed_t is not None else None,
+            "spread": round(effect, 6) if effect is not None else None,
+            "net_spread": None,
+            "raw_diff": raw_diff,
+            "raw_t": raw_t,
+            "mean_true": non.get("mean_true"),
+            "mean_false": non.get("mean_false"),
+            "placebo_p": placebo_p,
+            "bh_q": q,
+            "phase_positive_frac": phase_frac,
+            "phase_t_median": phase.get("signed_t_median"),
+            "per_year_consistency": None,
+            "replicate": replicate,
+            "survive": survive,
+            "multiple_testing_flag":
+                "strict key grid — 14 confirmatory horizon/outcome cells plus "
+                "informational single-name/excess/defensive-absolute sensitivities; "
+                "BH-FDR over circular-shift placebo p-values plus all-phase "
+                "sign check; h21/h63 and basket outcomes remain correlated",
+        })
+    for r in res.get("basket_scan") or []:
+        raw_diff = r.get("diff")
+        raw_t = r.get("t_approx")
+        effect = -raw_diff if raw_diff is not None else None
+        signed_t = -raw_t if raw_t is not None else None
+        cells.append({
+            "test": f"scan/{r.get('basket')}/h{r.get('horizon')}",
+            "series": r.get("basket"),
+            "signal": "usd_pressure",
+            "horizon": r.get("horizon"),
+            "outcome": "basket_absolute_return",
+            "direction": "negative",
+            "n": r.get("n_true"),
+            "hit_rate": r.get("hit_true"),
+            "t_stat": round(signed_t, 3) if signed_t is not None else None,
+            "spread": round(effect, 6) if effect is not None else None,
+            "net_spread": None,
+            "raw_diff": raw_diff,
+            "raw_t": raw_t,
+            "placebo_p": r.get("placebo_p"),
+            "bh_q": r.get("bh_q_norm"),
+            "per_year_consistency": None,
+            "replicate": r.get("negative_replicates"),
+            "survive": False,
+            "multiple_testing_flag":
+                "informational overlapping-basket scan — mechanism/cross-section "
+                "evidence only, not an independent survivor count",
+        })
+    survivors = [c for c in cells if c.get("survive")]
+    return {
+        "status": "ok",
+        "cells": cells,
+        "summary": {
+            "n_cells": len(cells),
+            "n_survivors": len(survivors),
+            "survivors": [c["test"] for c in survivors],
+            "meta": res.get("meta"),
+            "key_tests": key_rows,
+            "basket_scan": res.get("basket_scan"),
+            "state_decomposition": res.get("state_decomposition"),
+            "interactions": res.get("interactions"),
+            "timing_shape": res.get("timing_shape"),
+            "control_regressions": res.get("control_regressions"),
+            "era_replication": res.get("era_replication"),
+            "phase_robustness": res.get("phase_robustness"),
+            "walkforward": res.get("walkforward"),
+        },
+        "detail": "positive spread/t = hypothesized-direction support; scan cells informational",
+    }
+
+
+SUBPROCESS_PARSERS = {
+    "signal_screen_grid": parse_signal_screen_grid,
+    "regime_calendar_grid": parse_regime_calendar_grid,
+    "factor_test_stdout": parse_factor_test_stdout,
+    "news_event_es_cells": parse_news_event_es_cells,
+    "event_news_study_json": parse_event_news_study_json,
+    "usd_pressure_rotation_json": parse_usd_pressure_rotation_json,
+    "usd_pressure_strict_json": parse_usd_pressure_strict_json,
+}
 
 
 PLUGINS = {

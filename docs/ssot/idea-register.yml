@@ -708,9 +708,11 @@ ideas:
       - report-delta-gold-usd-flow-eval
       - report-delta-gold-usd-flow-backtest
       - set-usd-pressure-rotation-explore
+      - set-usd-pressure-strict-validation
     lessons: []
     screens:
       - experiments/gold-thb-usd-causality/screens/hypotheses/set-usd-pressure-rotation-ptt.yml
+      - experiments/gold-thb-usd-causality/screens/hypotheses/set-usd-pressure-strict-validation.yml
     findings:
       - at: 2026-12-25
         ref: delta-gold-usd-rotation-backtest-2026-12-25
@@ -741,8 +743,34 @@ ideas:
         confirms: [USD-pressure as broad adverse regime for Thai cyclical large caps, within-SET defensive rotation during USD-pressure]
         contradicts: [PTT-specific edge beyond market/sector beta, gold rotation as validated destination/signal]
         invalidates: []
-    revisit_after: strict validation with split-adjusted siamchart panel, residualized returns, and block/circular placebos
-    updated: 2026-12-25
+      - at: 2026-12-29
+        ref: docs/reports/usd-pressure-strict-validation-2026-12-29.md
+        summary: >-
+          Strict validation batch on split-masked siamchart baskets and
+          canonical macro CSVs (full 2014-2026 sample; 47 harness cells;
+          circular-shift B=500, BH-FDR, split replication, all-phase
+          robustness): broad SET h21 absolute returns are the sole strict
+          survivor (-1.46pp in-regime vs out, t=-1.89, placebo p=0.014,
+          q=0.065, negative in 100% of h21 phase offsets, split-
+          replicating). Cyclical baskets are directionally negative in
+          100% of phases but weaker/noisier (-1.13pp, q=0.156);
+          defensive-minus-cyclical spread +0.57pp is sign-consistent in
+          100% of phases but small (t=0.64,q=0.290) and era-unstable.
+          Tail-loss frequency rises +9.61pp (q=0.156) while volatility
+          is flat, so risk evidence is mixed rather than proven. Gold-THB
+          remains unsupported (phase-positive only 48%, no split
+          replication). Control regressions attenuate the regime dummy,
+          so incremental explanatory power after SET trend/oil/rates/gold
+          controls is not established. h63 base-phase effects are strong
+          but fail all-phase robustness. Single names are informational
+          only; DELTA is strongly negative, while the full sample weakens
+          the earlier PTTGC sensitivity, so no stock-specific edge is
+          demonstrated.
+        confirms: [joint USD-pressure as an adverse h21 broad-SET regime, within-SET defensive-rotation feature candidate]
+        contradicts: [gold-THB as a reliable rotation destination, USD-pressure as a proven standalone volatility/tail-risk predictor, stock-specific PTTGC edge, readiness as a standalone trading rule]
+        invalidates: []
+    revisit_after: portfolio/episode-weighted validation of the defensive-cyclical rotation and enough daily foreign-flow rows for a non-coarse flow interaction
+    updated: 2026-12-29
   - id: set-pead
     idea: SET earnings-announcement surprise predicts 5-60d drift (post-earnings-announcement drift) — strongest anomaly prior in the literature, untested on SET.
     domain: set
@@ -1598,7 +1626,7 @@ experiment_counts:
     basis: "6 pre-registered hypotheses: S1 3 series x 2 horizons x 3 cells, S2 3 series x 2 horizons drift + zigzag validation, S3 2 CUSUM thresholds + B2a ref, S4 3 series x 2 horizons x 2 targets, S6 3 series x 2 targets; S5 descriptive; B=1000 placebo each"
     updated: 2026-12-19
   set-usd-pressure-rotation:
-    tests: 130
+    tests: 173
     approx: true
-    basis: "initial DELTA/SET backtest cells and strategy sims (exact grid not yet normalized) + PTT harness 105 exploratory cells across 7 assets x 4 regimes x 2 horizons x 3 outcomes"
-    updated: 2026-12-25
+    basis: "initial DELTA/SET backtest cells and strategy sims (exact grid not yet normalized) + PTT harness 105 exploratory cells across 7 assets x 4 regimes x 2 horizons x 3 outcomes + strict-validation harness 47 cells (14 confirmatory + 10 informational key horizon/outcome cells + 19 informational overlapping-basket scan cells)"
+    updated: 2026-12-29
