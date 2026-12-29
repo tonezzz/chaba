@@ -1,7 +1,7 @@
 id: mddb-fork-route-http-v1-delete-batch-thr-904ac2
 title: 'mddb-fork: route HTTP /v1/delete-batch through BatchDeleter + batched afterDelete'
 column: doing
-updated: 2026-12-29 19:15
+updated: 2026-12-29 19:17
 priority: high
 spec: 'Root cause of mddb-ops delete collapse + bbolt regrowth (MEM-3288). In services/mddbd/http_handlers_delete.go,
   handleDeleteBatch loops s.deleteDocumentInternal per doc = 2 bbolt fsync txs/doc (KV tx + FTSIndex.Remove tx)
@@ -27,6 +27,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  task_id: 20261229-191647-root-cause-of-mddb-ops-delete-
 comms:
 - at: 2026-12-29 19:06
   from: chaba
@@ -124,9 +125,20 @@ comms:
 - at: 2026-12-29 19:15
   from: idc02
   text: claimed
+- at: 2026-12-29 19:17
+  from: chaba
+  text: started devin-task-20261229-191647-root-cause-of-mddb-ops-delete- on idc02 (dispatch)
+- at: 2026-12-29 19:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): no chaba-audit.service/chaba-audit-full.service entries exist in ssot.audit.host;
+    [timer-alert-tony-dell-chaba-services-regen] Root cause found: publish target is; [mddb-cms-wedge-alert] ROOT-CAUSE
+    CHAIN (2026-12-28 ~09:05): wedge is embed-upst; [timer-alert-tony-dell-chaba-services-regen] primer injected
+    8 lesson(s): [timer; [timer-alert-tony-omen-chaba-pytest-suite] investigating: pulled journal on tony; "A 10-key
+    /v1/delete-batch probe returns in <1s — fixed per-c'
 ref: MEM-3639
 spec_verified: '2026-12-29'
 ansible: 'na: code change in mddb-fork repo (services/mddbd Go), verified by go test + live delete-batch bench —
   no ansible surface'
 claim:
   since: 2026-12-29 19:15
+  session: 20261229-191647-root-cause-of-mddb-ops-delete-
