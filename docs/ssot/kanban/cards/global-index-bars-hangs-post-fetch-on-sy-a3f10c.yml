@@ -154,6 +154,12 @@ comms:
     THEN bootstraps set.csv via _fetch_zip SIAM_FULL timeout=600 + SIAM_YEAR timeout=300). urlopen timeout is per-socket-op:
     create_connection retries every resolved addr with full timeout each, so a blackholed route (SYN-SENT :443)
     + second fetch outlived shared TimeoutSt'
+- at: 2026-12-29 18:41
+  from: devin
+  text: 'DONE — dispatch-outcome-20261229-183833-2026-12-29-global-index-bars-s.md in worktree. Fix committed (aad9323):
+    _siamchart_bootstrap() deadline-guards the post-fetch set.csv pull (TCP probe + clamped timeouts + SIGALRM cap,
+    env-tunable). Verified all three guard paths live. Takes effect on tony-dell at next chaba-repo-sync; no unit
+    reinstall needed.'
 spec_verified: '2026-12-29'
 ansible: 'na: code fix card — timeout bug in script, not provisioning'
 action:
