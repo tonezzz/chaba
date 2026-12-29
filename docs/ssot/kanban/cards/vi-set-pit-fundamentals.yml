@@ -1,6 +1,6 @@
 id: vi-set-pit-fundamentals
 title: 'VI SET: filing-date-keyed PIT fundamentals (Yahoo period-end keying inflates +20.7pts at FY boundaries)'
-column: doing
+column: backlog
 updated: 2026-12-29 22:18
 priority: high
 tags:
@@ -181,12 +181,17 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261229-213431-problem-th-vi-score-py-reads-y no longer active on idc02 but card
     still says running — sweeping its branch'
+- at: 2026-12-29 22:18
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report exit=1) — unmerged partial work
+    isn''t auto-merged; attempt limit reached, needs a human (column -> backlog)'
 action:
   sweep:
     stalled_claim: 2026-12-26 12:19
     stale_running: 2026-12-29 22:18
+    zero_commit_streak: 0
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798554734
   task_class: verify_only
   executor: claude
@@ -196,13 +201,11 @@ action:
   result: 'exit=1 evin-task-20261229-212820-problem-th-vi-score-py-reads-y.service: Failed with result ''exit-code''.
     | devin-task-20261229-212820-problem-th-vi-score-py-reads-y.service: Consumed 3.634s CPU time over 4.584s wall
     clock time, 294.2M memory peak.'
-  last_failure: 'exit=1 evin-task-20261229-212820-problem-th-vi-score-py-reads-y.service: Failed with result ''exit-code''.
-    | devin-task-20261229-212820-problem-th-vi-score-py-reads-y.service: Consumed 3.634s CPU time over 4.584s wall
-    clock time, 294.2M memory peak.'
+  last_failure: unit did not exit 0 (finish report exit=1) — unmerged partial work isn't auto-merged
   runner: idc02
   task_id: 20261229-213431-problem-th-vi-score-py-reads-y
+  verified: false
 spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 claim:
   since: 2026-12-29 21:33
-  session: 20261229-213431-problem-th-vi-score-py-reads-y
