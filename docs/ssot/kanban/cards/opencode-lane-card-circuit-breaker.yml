@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
-column: backlog
-updated: 2026-12-29 11:06
+column: doing
+updated: 2026-12-29 11:22
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -23,10 +23,10 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1798515585
   executor: devin
-  attempts: 1
+  attempts: 2
   sweep:
     conflict_sig: ea0224a03496|scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py
     stale_running: 2026-12-29 10:37
@@ -35,6 +35,7 @@ action:
   result: 'exit=0 ed to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-102533-add-a-circuit-breaker-to-the-s/transcript.json
     | devin-task-20261229-102533-add-a-circuit-breaker-to-the-s.service: Consumed 1min 54.252s CPU time.'
   verified: false
+  runner: con01
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -631,11 +632,14 @@ comms:
 - at: 2026-12-29 11:06
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-29 11:22
+  from: con01
+  text: claimed
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
 claim:
-  since: 2026-12-29 10:24
+  since: 2026-12-29 11:22
 review_kind: verify
 requests:
 - id: merge-conflict

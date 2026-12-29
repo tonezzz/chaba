@@ -1,8 +1,8 @@
 id: ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
 title: ha ssot.ui.ha.yml regenerated every 15m on tony-dell exec checkout has no commit path — perpetually dirty
   tracked file
-column: backlog
-updated: 2026-12-29 11:21
+column: doing
+updated: 2026-12-29 11:22
 tags:
 - ops
 - data-freshness
@@ -25,9 +25,6 @@ spec: 'Found during etoro-catalog-refresh-has-no-commit-path-2da7b2 audit (runbo
   stale the exposure is real, not theoretical.'
 ref: OPS-3253
 comms:
-- at: 2026-12-27 14:25
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.78 > 0.7)'
 - at: 2026-12-27 14:25
   from: chaba
   text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
@@ -808,6 +805,9 @@ comms:
 - at: 2026-12-29 11:17
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-29 11:22
+  from: tony-omen
+  text: claimed
 requests:
 - id: ssot-ui-ha-yml-is-regenerated-every-15m-bc0030
   ask: ssot.ui.ha.yml is regenerated every 15m on the tony-dell exec checkout and diffs every run (last_seen timestamps),
@@ -824,13 +824,13 @@ requests:
   answer: (c) strip volatile fields then commit-cadence — keep git-shipped snapshot, kill the churn
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798517847
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261229-103920-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
     | devin-task-20261229-103920-found-during-etoro-catalog-ref.service: Consumed 3.511s CPU time over 4.586s wall
     clock time, 284.6M memory peak.'
@@ -838,7 +838,7 @@ action:
     stale_running: 2026-12-29 07:08
     zero_commit: 2026-12-29 07:08
     zero_commit_streak: 1
+  runner: tony-omen
 claim:
-  since: 2026-12-29 10:37
+  since: 2026-12-29 11:22
 ansible: 'na: repo script/job commit-path change for regenerated ha ui file; rides existing jobs — no unit/env config'
-awaiting_action: true
