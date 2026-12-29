@@ -1,7 +1,7 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
 column: backlog
-updated: 2026-12-30 00:26
+updated: 2026-12-30 00:55
 priority: low
 tags:
 - ada
@@ -88,6 +88,10 @@ action:
   attempts: 0
   last_failure: 'start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
     #contract.required_fields'
+  lane_stall:
+    qts: 1798565148
+    parked: true
+    at: 1798566954
 comms:
 - at: 2026-11-25 10:45
   from: devin
@@ -450,7 +454,19 @@ comms:
 - at: 2026-12-30 00:26
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 4.43 > 1.5)'
+- at: 2026-12-30 00:55
+  from: chaba
+  text: 'lane stall: envelope s3-ada-opencode-approval-probe unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-30 00:55
+  from: chaba
+  text: 'lane stall: envelope is not queue-staged classifier output — parked for triage (/action do=retry re-arms;
+    /card-set re-routes)'
+- at: 2026-12-30 00:55
+  from: local
+  text: 'pub alert: card stalled: ada-opencode-approval-probe on idc03 — lane stall parked — envelope is not queue-staged
+    classifier output — lane stall parked — envelope is not queue-staged classifier output [evt-9b40320c0bfbe3af]'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 claim:
   since: 2026-12-29 21:24
 spec_verified: '2026-12-29'
+awaiting_action: true
