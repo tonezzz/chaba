@@ -5,7 +5,8 @@ Transport auto-select:
 - ~/.config/secrets/gold-tg-bot.env present with GOLD_TG_TOKEN +
   GOLD_TG_CHAT_ID -> direct Bot API (api.telegram.org), the dedicated
   @ChabaGoldBot posting into the 'ChabaGold' group. Optional
-  GOLD_TG_THREAD_ID for forum topics.
+  GOLD_TG_THREAD_ID for forum topics; GOLD_TG_MARKET_THREAD_ID pins the
+  consolidated market topic (card tg-market-brief-consolidation).
 - otherwise -> legacy relay fallback (ssh idc03 loopback /send), kept so
   the jobs keep working before the bot creds land.
 
@@ -19,12 +20,18 @@ import urllib.request
 from pathlib import Path
 
 SECRETS = Path.home() / ".config" / "secrets" / "gold-tg-bot.env"
+# Durable market-topic binding — written by ensure_market_topic() after
+# createForumTopic succeeds (ChabaGold must have Topics enabled first;
+# until then market_thread_id() is None and callers reply-chain instead).
+MARKET_TOPIC_STATE = Path.home() / ".local" / "state" / \
+    "chaba-gold-market-topic.json"
+MARKET_TOPIC_NAME = "market"
 
 
-def gold_bot_creds():
-    """(token, chat_id, thread_id|None) from the secrets env file, or None."""
+def _gold_bot_env():
+    """Full parsed gold-tg-bot.env dict, or {} when absent/unreadable."""
     if not SECRETS.exists():
-        return None
+        return {}
     env = {}
     try:
         for line in SECRETS.read_text().splitlines():
@@ -33,12 +40,83 @@ def gold_bot_creds():
                 k, v = line.split("=", 1)
                 env[k.strip()] = v.strip().strip('"').strip("'")
     except OSError:
-        return None
+        return {}
+    return env
+
+
+def gold_bot_creds():
+    """(token, chat_id, thread_id|None) from the secrets env file, or None."""
+    env = _gold_bot_env()
     token, chat = env.get("GOLD_TG_TOKEN"), env.get("GOLD_TG_CHAT_ID")
     if not token or not chat:
         return None
     thread = env.get("GOLD_TG_THREAD_ID") or None
     return token, chat, int(thread) if thread else None
+
+
+def market_thread_id():
+    """ChabaGold 'market' forum topic id, or None when the group has no
+    Topics enabled / the topic was never created. Resolution order:
+    GOLD_TG_MARKET_THREAD_ID env -> persisted state file."""
+    env = _gold_bot_env()
+    raw = env.get("GOLD_TG_MARKET_THREAD_ID")
+    if raw:
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            pass
+    try:
+        st = json.loads(MARKET_TOPIC_STATE.read_text())
+        tid = int(st.get("thread_id") or 0)
+        return tid or None
+    except Exception:
+        return None
+
+
+def _is_forum(token, chat):
+    try:
+        res = _tg_api(token, "getChat", {"chat_id": chat})
+        return bool((res.get("result") or {}).get("is_forum"))
+    except Exception:
+        return False
+
+
+def ensure_market_topic(state_path=None):
+    """Idempotent: return the ChabaGold 'market' topic thread_id, creating
+    it via createForumTopic when the group is a forum and no binding
+    exists yet. None when creds are absent or Topics aren't enabled —
+    callers then reply-chain under the day's anchor message instead."""
+    creds = gold_bot_creds()
+    if creds is None:
+        return None
+    token, chat, _thread = creds
+    existing = market_thread_id()
+    if existing is not None:
+        return existing
+    if not _is_forum(token, chat):
+        return None
+    try:
+        res = _tg_api(token, "createForumTopic",
+                      {"chat_id": chat, "name": MARKET_TOPIC_NAME})
+        tid = int((res.get("result") or {}).get("message_thread_id") or 0)
+    except Exception:
+        return None
+    if not tid:
+        return None
+    path = Path(state_path) if state_path else MARKET_TOPIC_STATE
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(
+            {"thread_id": tid, "name": MARKET_TOPIC_NAME,
+             "chat_id": chat, "created_at": _now_iso()}))
+    except OSError:
+        pass
+    return tid
+
+
+def _now_iso():
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _tg_api(token, method, payload):
@@ -50,13 +128,17 @@ def _tg_api(token, method, payload):
         return json.loads(r.read())
 
 
-def send_gold_bot(text, edit_message_id=None):
+def send_gold_bot(text, edit_message_id=None, thread_id=None,
+                  reply_to=None):
     """Direct @ChabaGoldBot send/edit. None if creds absent or transport
-    fails; dict {ok, message_id} otherwise (ok=False on API-level error)."""
+    fails; dict {ok, message_id} otherwise (ok=False on API-level error).
+    thread_id overrides GOLD_TG_MARKET_THREAD_ID/GOLD_TG_THREAD_ID for
+    this call; reply_to sets reply_parameters (thread replies under a
+    previous message — the market-brief consolidation anchor)."""
     creds = gold_bot_creds()
     if creds is None:
         return None
-    token, chat, thread = creds
+    token, chat, env_thread = creds
     try:
         if edit_message_id is not None:
             res = _tg_api(token, "editMessageText", {
@@ -64,8 +146,12 @@ def send_gold_bot(text, edit_message_id=None):
                 "text": text[:4000]})
         else:
             payload = {"chat_id": chat, "text": text[:4000]}
-            if thread is not None:
-                payload["message_thread_id"] = thread
+            tid = thread_id if thread_id is not None else env_thread
+            if tid is not None:
+                payload["message_thread_id"] = int(tid)
+            if reply_to is not None:
+                payload["reply_parameters"] = {
+                    "message_id": int(reply_to)}
             res = _tg_api(token, "sendMessage", payload)
         if not res.get("ok"):
             return {"ok": False, "message_id": None}
@@ -76,21 +162,27 @@ def send_gold_bot(text, edit_message_id=None):
         return None
 
 
-def send_gold_bot_photo(path, caption=""):
+def send_gold_bot_photo(path, caption="", thread_id=None, reply_to=None):
     """Direct @ChabaGoldBot sendPhoto (multipart/form-data). Returns the
     normalized {ok, message_id} dict, or None when creds are absent or
-    the transport fails. No relay fallback — :8919 is text-only."""
+    the transport fails. No relay fallback — :8919 is text-only.
+    thread_id/reply_to mirror send_gold_bot (market topic + thread
+    replies under the day's brief anchor)."""
     creds = gold_bot_creds()
     if creds is None:
         return None
-    token, chat, thread = creds
+    token, chat, env_thread = creds
     p = Path(path)
     if not p.exists():
         return {"ok": False, "message_id": None}
     boundary = "----chaba" + os.urandom(8).hex()
     fields = {"chat_id": str(chat), "caption": caption[:1000]}
-    if thread is not None:
-        fields["message_thread_id"] = str(thread)
+    tid = thread_id if thread_id is not None else env_thread
+    if tid is not None:
+        fields["message_thread_id"] = str(int(tid))
+    if reply_to is not None:
+        fields["reply_parameters"] = json.dumps(
+            {"message_id": int(reply_to)})
     parts = []
     for k, v in fields.items():
         parts.append(
