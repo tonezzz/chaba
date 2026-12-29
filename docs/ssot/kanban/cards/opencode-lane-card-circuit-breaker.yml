@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: backlog
-updated: 2026-12-29 06:56
+updated: 2026-12-29 07:06
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -420,6 +420,18 @@ comms:
     claim with a board-visible defer comm, no attempt burned. Streak read from lane_gate metrics.jsonl; verifier_pass
     or a deliberate re-arm comms (tip watermark) resets it. lane_gate review() left unchanged — OPS-3559 >=5-record
     rollback stays the backstop. tests: LaneCircuitBreakerTe'
+- at: 2026-12-29 07:06
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 07:06
+  from: chaba
+  text: pushed dispatch/25691229-064650-add-a-circuit-breaker-to-the-s to origin
+- at: 2026-12-29 07:06
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-29 07:06
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
