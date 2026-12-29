@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
-column: doing
-updated: 2026-12-29 10:37
+column: review
+updated: 2026-12-29 10:38
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -23,7 +23,7 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798508143
   executor: devin
   attempts: 1
@@ -35,6 +35,9 @@ action:
     session holds the slot'
   runner: con01
   task_id: 20261229-102533-add-a-circuit-breaker-to-the-s
+  result: 'exit=0 ed to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-102533-add-a-circuit-breaker-to-the-s/transcript.json
+    | devin-task-20261229-102533-add-a-circuit-breaker-to-the-s.service: Consumed 1min 54.252s CPU time.'
+  verified: false
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -578,12 +581,14 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261229-102533-add-a-circuit-breaker-to-the-s no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-29 10:38
+  from: con01
+  text: 'finished (ok): exit=0 ed to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-102533-add-a-circuit-breake'
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
 claim:
   since: 2026-12-29 10:24
-  session: 20261229-102533-add-a-circuit-breaker-to-the-s
 review_kind: verify
 requests:
 - id: merge-conflict
