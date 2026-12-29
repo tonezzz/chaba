@@ -1,0 +1,77 @@
+id: tony-macbook-magicdns-wedge-breaks-devin-4690ba
+title: tony-macbook MagicDNS wedge breaks Devin ACP auth — add resolver fallback/watchdog
+column: backlog
+updated: 2026-12-29 09:33
+brief: '2026-12-28: Devin agent sessions in Devin Desktop on tony-macbook failed to start — ACP ''authenticate''
+  returned Internal error. Root cause: systemd-resolved kept routing queries to tailscale MagicDNS 100.100.100.100
+  which stopped answering after the 2026-12-25 reboot; working resolver was wifi DNS 192.168.2.1. codeium/unleash
+  lookups timed out intermittently -> auth fail. Cleared by a host reboot, but will recur.'
+priority: medium
+program: ops
+tags:
+- ops
+- tony-macbook
+- dns
+- tailscale
+- devin-desktop
+- network
+note: 'Evidence: dig @100.100.100.100 timed out while @192.168.2.1 answered; TCP443 to codeium IPs was fine (pure
+  DNS wedge). resolved had two links: tailscale (DNS Domain taila0626a.ts.net) + wifi.
+
+  Fix options: (a) resolved config — don''t route *.ts.net/global queries solely via MagicDNS when quad100 dead;
+  (b) watchdog: probe dig @100.100.100.100, on failure restart tailscaled or flip resolved to wifi DNS; (c) pin
+  Devin/codeium domains to wifi DNS via resolved routing domain. Needs sudo on macbook ...'
+ref: OPS-3609
+comms:
+- at: 2026-12-29 09:33
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'note truncated at 500 chars (274 dropped) — long spec/done-conditions text belongs in spec:'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 100,
+    reboot, returned)'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares auth, fallback)'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cms-auto-health-batch-staleness-cards-pe-ffbd50'' (backlog/idle
+    shares cause, root)'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (review/done shares auth, tailscale)'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares timed, wedge)'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (backlog/idle
+    shares cause, root)'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares reboot,
+    systemd)'
+- at: 2026-12-29 09:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-phone-reachability'' (backlog/queued shares fallback)'
+awaiting_action: true
