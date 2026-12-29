@@ -1,0 +1,87 @@
+title: 'vi-turnover-target: v1-minhold2q seeded + shadow turnover now reported per refresh (mark-only)'
+subtitle: scripts/vi-paper.py shadow turnover tracking + ledger seed; retention-semantics decision pending
+icon: chart
+
+decision:
+  summary: >
+    Card vi-turnover-target (OPS-3298). The live vi-paper book is
+    feared to turn ~14%/qtr (eval vi-v1 column; assessment cost-drag
+    section) which at real eToro-TH 0.3-0.4% RT spreads bleeds
+    ~49bp/qtr. The v1-minhold2q shadow variant (>=2-quarter
+    minimum-hold for gate-passing incumbents) was already merged in
+    ab14943134a (2026-12-29) with unit tests; this dispatch closed
+    the remaining acceptance gaps: seeded the variant into
+    ledger['shadow'] and added the missing turnover measurement +
+    report line so "actual turnover vs live" is visible every
+    refresh. FINDING (raised as board request): the merged retention
+    rule is degenerate under the live 'gate' regime — gate-rule
+    selection already picks ALL gate-passers, so the variant's picks
+    are identical to live v1 whenever >=5 names pass the gate (the
+    normal regime). Retention only binds in the top-quintile
+    fallback (<5 gated) or capped/top_n variants.
+  what_changed: >
+    scripts/vi-paper.py (dispatch branch
+    dispatch/20261229-172756-problem-the-live-vi-paper-quar):
+    (a) update_shadow computes selection turnover per refresh —
+    max(exits/N_prev, entries/N_new), the equal-weight analog of the
+    live book's turnover_frac = max(sells,buys)/NAV (identical to
+    vi-evaluate's entrants/book-size mean_turnover when book size is
+    stable); None on the seed observation. (b) period['shadow'][id]
+    echoes turnover + the previously-missed min_hold_q field (the
+    KNOWN_PITFALLS "three touch points" list). (c) the refresh .md
+    "Shadow books vs live" section now prints "turnover X% vs live
+    Y%" per variant. Mark-only: live selector, positions, cash,
+    kill state untouched — vi-score.py gate/selection not modified.
+    tests/test_vi_paper_minhold.py: turnover assertions (seed=None,
+    max-side convention).
+    docs/reports/vi-paper-ledger.json on master (commit ca450e22341,
+    pushed from tony-dell exec checkout via vi-paper-commit.sh):
+    ledger['shadow']['v1-minhold2q'] seeded {nav0=nav=1,000,000 THB,
+    date 2026-12-29, names=[RCL,TOP,AP,BBL,SPALI].BK} rule=gate n=5,
+    held_quarters all 1. No period entry, no rebalance, no report —
+    mark-only by design; first tracked period_ret + first real
+    turnover observation land at the next refresh (2027-02-15
+    scheduled, or any earlier manual refresh).
+  probe_evidence: >
+    Read-only counterfactual run on tony-dell warm caches
+    (/tmp/vi_minhold_probe.py, no ledger writes): treating the
+    current 6-name live book as prior holdings (held_quarters=1),
+    today's scores produce live-v1 picks {RCL,TOP,AP,BBL,SPALI} and
+    IDENTICAL v1-minhold2q picks — turnover 20.0% for both under the
+    entrants/N measure (33% under max-side: AEONTS+SIRI lost scoring
+    entirely — score=None, fundamentals fetch failed — while AP
+    newly gated). AEONTS/SIRI still have bars (1690 each), so a
+    bars-only retention variant could have kept them; a
+    scored+tradable retention variant could not (they are
+    unscored). Even the lost 2026-12-25 impl (6ba1ac52005,
+    retain-any-tradable) gives the same picks today because the
+    churn driver this quarter is score-LOSS, not gate flips.
+  pending_decision: >
+    Board request raised 2026-12-29 (request id v1-minhold2q-is-seeded-
+    ca450e2-and-turno-3e92cc): which retention semantics should the
+    shadow test? Options: (a) recommended — loosen retention to
+    "<2q incumbent stays while still scored+tradable (bars+score
+    present), drops only when it leaves the investable universe"
+    (measures the real turnover-vs-alpha tradeoff on gate-flip
+    churn); (b) keep literal gate-pass retention (current merged
+    code — mirrors live under gate regime, only diverges in
+    top-quintile/capped regimes); (c) bars-only retention (max churn
+    cut, weakest gate respect). Until answered, v1-minhold2q races
+    as merged — harmless (mark-only) but expected to track live
+    turnover in the gate regime.
+
+verification:
+  - "pytest tests/test_vi_paper_minhold.py -> 4 passed"
+  - "tony-dell: python3 scripts/vi-paper.py seed-shadow -> 'seeded shadow v1-minhold2q: rule=gate n=5 nav=1,000,000'; ledger +19 lines; vi-paper-commit.sh pushed ca450e22341 to origin/master"
+  - "smoke refresh --limit 10 in /tmp/viprobe (VI_PAPER_LEDGER/REPORT_DIR/NOTIFY_DRYRUN overrides, my vi-paper.py): all 13 shadows ran, .md shows 'v1-minhold2q: ... turnover +0.00% vs live +0.40%', period['shadow']['v1-minhold2q']['min_hold_q']=2 echoed, JSON payload carries turnover key"
+  - "probe: live-v1 and v1-minhold2q picks identical -> turnover 20.0% both (score-loss churn, not gate flips)"
+
+notes: >
+  Next refresh .md (docs/reports/vi-paper-2027-02-15.md or earlier
+  manual refresh) will carry the first real shadow turnover
+  observations for ALL variants — the report line is live code now.
+  The <=10%/qtr acceptance cannot be confirmed until >=1 tracked
+  refresh; under current semantics expect ~parity with live in the
+  gate regime. If the loosened-retention option is chosen, the diff
+  is one condition in shadow_select (drop cand.get('gate') requirement,
+  keep score-not-None + bars) — cheap to land before 2027-02-15.
