@@ -1,0 +1,144 @@
+title: michael-ha off-device backup pipeline + SD wear decision
+subtitle: HA backup integration -> CIFS share on tony-dell, weekly auto schedule, restore recipe
+icon: 💾
+id: 2026-12-30-michael-ha-offdevice-backup
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-30"
+card: michael-ha-offdevice-backup
+ref: HOM-2833
+
+context: |
+  michael-ha (Raspberry Pi 5, HAOS 18.5, HA 2026.12.2, 32G SD from 09/2023)
+  had ZERO backups on 2026-12-30 — the two backups that existed on 2026-11-10
+  were deleted 2026-12-20 after the newest (982MB tar) was copied to
+  tony-dell:~/backups/michael-ha/. A single SD failure would have lost all
+  config since 2026-11-10 and all recorder history (home-assistant_v2.db
+  was 2.4GB). A `dell_backup` network mount + off-device backups had existed
+  briefly in Nov 2026 (backup 60b67032, agent hassio.dell_backup) but the
+  share server was gone — this job rebuilt the same design, hardened.
+
+architecture:
+  flow: >-
+    HA core backup integration (protected=true so archives are encrypted)
+    -> supervisor backup manager -> TWO agents per cycle:
+    hassio.local (fast local restore, retention=1 copy) AND
+    hassio.dell_backup (CIFS mount, retention=4 copies) ->
+    dockur/samba container michael-ha-backup-smb on tony-dell ->
+    /dell-backup/michael-ha/.
+  schedule: >-
+    Automatic backups ON: recurrence custom_days, days=[sun], time 04:30
+    Asia/Bangkok (next run 2027-01-03). Retention per agent:
+    hassio.local copies=1, hassio.dell_backup copies=4 (global fallback 4).
+    Contents: homeassistant (incl. recorder DB) + ALL addons + ssl folder.
+    Encryption: password set (create_backup.password) — archives are
+    unreadable without HA_BACKUP_PASSWORD.
+  verified_live_2026_12_30:
+    - "ha mounts info: dell_backup state=active, default_backup_mount=dell_backup"
+    - "backup/config/info: automatic_backups_configured=true, next=2027-01-03T04:30+07"
+    - "backup ce88dbfb (2026-12-30 02:29 +07, 1,143,234,560 bytes, hassio.local):"
+    - "  outer tar lists 16 members (homeassistant.tar.gz + 12 addon tars +"
+    - "  ssl.tar.gz + supervisor.tar.gz + backup.json), backup.json protected=true"
+    - "backup/can_decrypt_on_download ce88dbfb -> success (password verified)"
+    - "backup 036083db (02:38): local copy OK but hassio.dell_backup upload"
+    - "  FAILED EACCES — rootless-podman subuid could not write the share dir;"
+    - "  fixed with chmod o+rwx /dell-backup/michael-ha (see host_perm)"
+    - "backup 21bdc1e7 (02:46, 1,144,145,920 B): BOTH agents recorded,"
+    - "  failed_agent_ids=[] — file confirmed on /dell-backup/michael-ha/"
+    - "backup/can_decrypt_on_download 21bdc1e7 agent=hassio.dell_backup"
+    - "  -> success: the OFF-DEVICE copy decrypts with HA_BACKUP_PASSWORD"
+
+components:
+  share_server:
+    host: tony-dell
+    unit: michael-ha-backup-smb.service   # user scope, quadlet
+    quadlet: stacks/tony-dell/michael-ha-backup-smb/michael-ha-backup-smb.container
+    installed: ~/.config/containers/systemd/michael-ha-backup-smb.container
+    image: docker.io/dockurr/samba:4.23   # pinned tag
+    publish: "100.68.142.13:445 only (tailnet IP — NOT on LAN)"
+    share: michael-ha-backups -> /dell-backup/michael-ha (uid 1000 tony)
+    secrets: ~/.config/secrets/michael-ha-backup-smb.env (NAME/USER/PASS/RW)
+    host_perm: >-
+      /dell-backup/michael-ha must be o+rwx — rootless podman maps the
+      in-container samba uid to a host subuid; without world-write the
+      CIFS PUT fails EACCES and supervisor reports upload_failed
+      (hit + fixed 2026-12-30, verified via smbclient put inside container).
+    declared: ssot.audit.hosts.yml tony-dell expected_services
+  ha_side:
+    host: michael-ha (ssh root@michael-ha, key ~/.ssh/michael-ha on tony-dell)
+    mount: >-
+      `ha mounts add dell_backup --usage backup --type cifs
+      --server 100.68.142.13 --share michael-ha-backups
+      --username mha-backup --password <PASS>` — adding a usage=backup
+      mount auto-sets default_backup_mount.
+    backup_config: >-
+      WS backup/config/update on ws://michael-ha:8123/api/websocket with
+      HASS_TOKEN (~/.config/secrets/ha-michael-live.env): agent_ids
+      [hassio.local, hassio.dell_backup], include_all_addons=true,
+      include_database=true, password=<HA_BACKUP_PASSWORD>, schedule
+      custom_days sun 04:30, agents.hassio.local {protected,retention
+      copies=1}, agents.hassio.dell_backup {protected,retention copies=4},
+      global retention copies=4.
+      NOTE: agent_ids must name the MOUNT agent (hassio.dell_backup) —
+      default_backup_mount alone does NOT redirect hassio.local output;
+      backup #1 proved local-only writes land on the SD.
+    backup_password: ~/.config/secrets/ha-michael-backup-password.env (HA_BACKUP_PASSWORD)
+
+restore_recipe:
+  summary: >-
+    Backups are encrypted HA archives on the CIFS share. Restore is a
+    Supervisor operation — it reverts the instance and restarts HA, so it
+    needs Tony's explicit go-ahead and a maintenance window.
+  steps:
+    - "1. Confirm the archive: ls -la /dell-backup/michael-ha/ on tony-dell (or via the share). Pick the newest .tar/.tar.age."
+    - "2. Verify decryptability WITHOUT restoring (non-destructive): WS backup/can_decrypt_on_download {backup_id, agent_id:'hassio.dell_backup', password:<HA_BACKUP_PASSWORD>} — success=true proves archive+password. Or in the UI: Settings > System > Backups."
+    - "3. Full restore (DESTRUCTIVE — discards all changes since the backup, restarts HA): HA UI Settings > System > Backups > select backup > Restore, choose parts (homeassistant/addons/folders), enter HA_BACKUP_PASSWORD. Equivalent WS: backup/restore {backup_id, agent_id, password, restore_homeassistant, restore_addons, restore_database, restore_folders}."
+    - "4. Partial restore alternative: restore only addons or folders via the same dialog (homeassistant settings restore still restarts HA)."
+    - "5. Post-restore verify: entities available (not unavailable), error log clean, cloud integrations may need re-auth (tokens can be stale), disabled objects stay disabled."
+    - "6. If michael-ha is dead: flash HAOS to new media, join tailnet, re-add the dell_backup mount + restore from the share — the share IS the recovery source, keep tony-dell alive."
+  integrity_check_done_2026_12_30: >-
+    backup/can_decrypt_on_download returned success for ce88dbfb
+    (hassio.local) AND 21bdc1e7 (hassio.dell_backup — the copy living on
+    the CIFS share), proving archive+password end-to-end off-device.
+    Outer tar structure verified on-host (16 members, backup.json
+    protected=true). No restore was performed (destructive, needs Tony).
+
+sd_wear_decision:
+  question: "Move HAOS to USB SSD boot and/or keep a spare flashed SD; add UPS if power unreliable?"
+  evidence:
+    - "49d uptime at 2026-12-30 (39d on 12-20) — no unexpected reboots in ~7 weeks"
+    - "no mmc/ext4 errors in dmesg (card evidence 2026-12-20)"
+    - "disk 16.7G/28.5G used (59%); recorder DB ~2.4GB is the main write load"
+    - "backups write ONE ~1.1GB local copy/week (retention=1) + upload to"
+    - "  the CIFS share — local copy kept deliberately for fast restore;"
+    - "  ~1.1GB/week is negligible vs recorder churn"
+    - "Pi5 + 32G SD manufactured 09/2023 (~3y) — consumer SD, finite write endurance"
+    - "no undervoltage/mmc/ext4 errors in kernel log; 49d continuous uptime"
+  decision: >-
+    KEEP the SD for now — no error evidence, wear is modest, and the biggest
+    remaining write source (weekly ~2-3GB backup tar) is now offloaded to
+    tony-dell. Plan (not executed — needs physical access to Michael's
+    house): (a) USB SSD boot is the real fix — Pi5 boots USB mass storage
+    natively; ~$15 SATA-USB or NVMe-USB enclosure + SSD, flash HAOS with
+    rpi-imager, set USB boot order in HAOS bootloader (requires boot menu
+    or EEPROM config), keep SD as fallback. (b) Spare flashed SD — cheap
+    insurance, flash HAOS 18.5 image onto a second card during the same
+    visit; store on-site. (c) UPS — NOT indicated yet: 7+ weeks uptime
+    says power is stable; revisit only if HA history shows reboot events
+    correlating with storms/outages.
+  followups:
+    - "Physical visit card: USB SSD boot migration + spare SD flash (needs hands-on at Michael's)"
+    - "Optional: recorder retention tune or DB offload to further cut SD writes"
+    - "Optional: enable cloud.cloud agent for a Nabu Casa second copy (privacy decision for Tony)"
+
+lessons:
+  - "ha CLI on michael-ha works over ssh root@michael-ha (core_ssh addon) — ha mounts/backups/apps wrap the supervisor API; SUPERVISOR_TOKEN is in the shell env for direct http://supervisor calls."
+  - "Port-2222 ssh addon (a0d7b954_ssh) sees the HOST network ns (tailscale0, end0+wlan0 dual uplinks); the port-22 core_ssh addon is a container on the hassio net — check which ns a command needs."
+  - "HA backup WS commands live under backup/* (info, details, generate[_with_automatic_settings], config/info, config/update, agents/info, can_decrypt_on_download) — there is NO /api/backup REST endpoint."
+  - "backup/agents/info on HAOS lists hassio.local + cloud.cloud; agent ids in backups are location-scoped (hassio.dell_backup)."
+  - "Adding a `ha mounts add --usage backup` CIFS/NFS mount auto-sets default_backup_mount — but default_backup_mount does NOT redirect hassio.local output; agent_ids must name the mount agent (hassio.dell_backup) for off-device copies."
+  - "docker on tony-dell is podman (docker->podman symlink, rootless) — declare containers as quadlets in stacks/tony-dell/<name>/, never ad-hoc docker run."
+  - "Rootless podman + dockur/samba: the in-container samba uid maps to a host SUBUID — the share dir needs o+w or CIFS writes fail EACCES while reads/mount look healthy. Diagnose via `podman exec <ctr> smbclient //localhost/<share> -c 'put ...'`."
+  - "HA encrypted backups: outer .tar is plaintext (backup.json + member names readable, inner .tar.gz members are ciphertext) — tar tzf on members fails by design; use backup/can_decrypt_on_download {backup_id, agent_id, password} to verify."
+  - "Per-agent retention works: agents.<id>.retention.copies overrides global — used local=1 / dell_backup=4 so the SD keeps only one fast-restore copy."

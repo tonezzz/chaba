@@ -183,11 +183,14 @@ live_features:
 backup:
   status: active since 2026-12-30 (card michael-ha-offdevice-backup)
   pipeline: >-
-    HA backup integration (agent hassio.local, protected/encrypted) ->
-    supervisor default_backup_mount "dell_backup" -> CIFS share
-    "michael-ha-backups" on tony-dell (100.68.142.13:445, tailnet-only)
-    -> /dell-backup/michael-ha/. Weekly automatic Sunday 04:30
-    Asia/Bangkok, retention 4 copies, include_all_addons + database + ssl.
+    HA backup integration (protected/encrypted) -> supervisor -> TWO
+    agents per cycle: hassio.local (fast local restore, retention=1) AND
+    hassio.dell_backup (CIFS share "michael-ha-backups" on tony-dell
+    100.68.142.13:445, tailnet-only -> /dell-backup/michael-ha/,
+    retention=4). NOTE: agent_ids must include hassio.dell_backup —
+    default_backup_mount alone does not redirect hassio.local output.
+    Weekly automatic Sunday 04:30 Asia/Bangkok, include_all_addons +
+    database + ssl.
     Encryption password: ~/.config/secrets/ha-michael-backup-password.env
     on tony-dell (HA_BACKUP_PASSWORD) — REQUIRED for restore; keep an
     offline copy. SMB creds: ~/.config/secrets/michael-ha-backup-smb.env.
