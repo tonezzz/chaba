@@ -595,17 +595,32 @@ function navidromeSpecToRef(spec) {
   return "nd://latest";
 }
 
+/* nd://cmd/* refs are commands, not media — they always fire and never
+   participate in the media-change dedupe (repeat POSTs must refire). */
+const isCmdRef = (e) => typeof e === "string" && e.startsWith("nd://cmd/");
+let lastMediaKey = null;
+
 async function applyAssignment(j) {
   let list = null;
   if (j.navidrome != null) list = [navidromeSpecToRef(j.navidrome)];
   else if (j.preset != null) list = [`nd://preset/${j.preset}`];
   else list = j.tracks || (j.src ? [j.src] : null);
+
+  const cmds = (list || []).filter(isCmdRef).map((e) => e.slice(9));
+  const mediaRefs = (list || []).filter((e) => !isCmdRef(e));
+  const mk = JSON.stringify({ n: j.navidrome || null, p: j.preset || null, m: mediaRefs });
+  const mediaChanged = mk !== lastMediaKey;
+  lastMediaKey = mk;
+  // Only re-resolve/reload when the media portion changed — action/theme/
+  // viz merges onto the same assignment must not restart playback.
+  if (mediaChanged && mediaRefs.length)
+    await setEntries(mediaRefs, true);
   if (j.theme && THEMES.includes(j.theme)) theme = j.theme;
   if (typeof j.viz === "boolean") {
     vizOn = j.viz;
     $("b-viz").classList.toggle("on", vizOn);
   }
-  if (list) await setEntries(list, true);
+  for (const c of cmds) execAction(c);
   if (j.action) execAction(j.action);
 }
 

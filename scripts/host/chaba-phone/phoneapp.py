@@ -251,23 +251,30 @@ def _viz_post(payload):
         return 0, {"error": f"viz bridge unreachable: {e}"}
 
 def _viz_nd_fallback(payload):
-    """Old bridges accept only src/tracks — fold nd/preset/action into an
-    nd:// src the viz page interprets (OPS-3335 compat)."""
+    """Old bridges accept only src/tracks — fold nd/preset/action into
+    nd:// refs appended to tracks (OPS-3335 compat; page resolves each
+    entry, nd://cmd/* are commands). Never clobbers an explicit src."""
     p = dict(payload)
     nd = p.pop("navidrome", None)
     preset = p.pop("preset", None)
     action = p.pop("action", None)
+    refs = []
     if nd is not None:
         if isinstance(nd, str):
-            ref = nd if nd.startswith("nd://") else "nd://" + nd
+            refs.append(nd if nd.startswith("nd://") else "nd://" + nd)
         else:
             k, v = next(iter(nd.items()), (None, None))
-            ref = "nd://latest" if k == "latest" else f"nd://{k}/{v}"
-        p["src"] = ref
-    elif preset:
-        p["src"] = f"nd://preset/{preset}"
-    elif action:
-        p["src"] = f"nd://cmd/{action}"
+            refs.append("nd://latest" if k == "latest" else f"nd://{k}/{v}")
+    if preset:
+        refs.append(f"nd://preset/{preset}")
+    if action:
+        refs.append(f"nd://cmd/{action}")
+    if refs:
+        existing = []
+        if p.get("src"):
+            existing.append(p.pop("src"))
+        existing += p.get("tracks") or []
+        p["tracks"] = (existing + refs)[:50]
     return p
 
 def vizsend(body):

@@ -745,7 +745,16 @@ const server = http.createServer(async (req, res) => {
   // assignment; senders POST /viz {src|tracks, theme?, viz?}. Keyless like
   // /pub — the tailnet bind is the auth boundary.
   if (req.method === "GET" && url.pathname === "/viz-now") {
-    return json(res, 200, vizNow || {});
+    // `action` is a transient command: keep serving it for ~15s so every
+    // display catches it within a poll cycle or two, then hide it so stale
+    // commands don't refire on later merges. actionAt survives unrelated
+    // merge POSTs (which refresh `at` but not actionAt).
+    const out = { ...(vizNow || {}) };
+    if (out.action) {
+      const age = Date.now() - Date.parse(out.actionAt || out.at || 0);
+      if (age > 15000) delete out.action;
+    }
+    return json(res, 200, out);
   }
   if (req.method === "POST" && url.pathname === "/viz") {
     let body;
@@ -800,7 +809,7 @@ const server = http.createServer(async (req, res) => {
         ...(tracks && tracks.length ? { tracks } : {}),
         ...(navidrome ? { navidrome } : {}),
         ...(preset ? { preset } : {}),
-        ...(action ? { action } : {}),
+        ...(action ? { action, actionAt: at } : {}),
         ...(theme ? { theme } : {}),
         ...(vizFlag !== null ? { viz: vizFlag } : {}),
         at, by,
@@ -810,7 +819,7 @@ const server = http.createServer(async (req, res) => {
       // viz-now keeps describing the media while carrying the command
       vizNow = {
         ...(vizNow || {}),
-        ...(action ? { action } : {}),
+        ...(action ? { action, actionAt: at } : {}),
         ...(theme ? { theme } : {}),
         ...(vizFlag !== null ? { viz: vizFlag } : {}),
         at, by,
