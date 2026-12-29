@@ -1,7 +1,7 @@
 id: ansible-ledger-board-notify-blind-to-nam-6ab1c4
 title: ansible-ledger board_notify blind to namespaced card vars (immich_upgrade_card_id, cost_card_ref, card_ref)
 column: doing
-updated: 2026-12-29 15:49
+updated: 2026-12-29 15:51
 tags:
 - conformance
 - ansible
@@ -191,6 +191,13 @@ comms:
   from: devin
   text: 'dispatch started: extending ansible-ledger.py _note_var to match traceability keys via (^|_)card_(id|ref)$;
     will verify via _sanitize_args sim and annotate affected verdicts'
+- at: 2026-12-29 15:51
+  from: devin
+  text: 'done: ansible-ledger.py _note_var now matches traceability vars via CARD_TRACE_RE (^|_)card_(id|ref)$ —
+    card_id/card_ref/*_card_id/*_card_ref populate meta.card_id (first wins). _sanitize_args sim verified card_id
+    captured + board_notify cond true for card_ref, immich_upgrade_card_id, cost_card_ref (and JSON/--extra-vars=
+    forms; --check still suppresses). 7 verdict JSONs updated/annotated RESOLVED. Commit 78cab1a30ad on dispatch
+    branch; outcome doc dispatch-outcome-20261229-154752-conformance-sw'
 ref: KNB-3627
 spec_verified: '2026-12-29'
 ansible: 'na: python ledger script change (scripts/ops/ansible-ledger.py), no playbook/host mutation'
