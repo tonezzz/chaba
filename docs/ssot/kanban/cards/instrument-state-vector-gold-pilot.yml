@@ -1,0 +1,113 @@
+id: instrument-state-vector-gold-pilot
+title: Instrument state vector — gold pilot (dimensions + event impulses → MDDB)
+column: backlog
+updated: 2026-12-29 21:15
+brief: 'Tony''s multidimensional instrument-state model, piloted on gold: ~6 dimensions, ~10 event signatures, daily
+  state snapshot into MDDB instrument-state collection. Idea catalog + learnings: Reports:Instrument State Vector
+  — Idea Catalog (wiki pageid 1596).'
+priority: medium
+spec: 'PILOT SCOPE (Tony-approved direction 2026-12-29, refine-then-build):
+
+
+  Instrument: gold (XAU/USD + THB leg + domestic premium). Dimensions (~6, measurability rule — computable OR tony-writable):
+
+  - xauusd_trend — price momentum/structure (data: gold-thb-usd-causality datasets, yahoo/xau feeds already in experiments)
+
+  - thb_fx — USDTHB level+trend (same datasets)
+
+  - real_rate_proxy — DXY + US10Y proxy (event-store macro feeds)
+
+  - foreign_flow — SET foreign net buy as regional risk proxy; gold-specific flow from YLG/Paotang order data where
+  available
+
+  - domestic_premium — Bangkok gold price vs XAU*FX implied (YLG/Paotang retail prices vs spot — the manipulation/premium
+  dimension Tony already trades on)
+
+  - sentiment — broker bias from ada-market-research (KAsset/TTB weekly gold views), news tone
+
+
+  EVENT IMPULSES (~10 signatures to start): Fed FOMC decision, US CPI/NFP, BOT MPC, DXY spike >1%, geopolitical
+  escalation (event-store geopolitical_risk.jsonl), gold domestic premium spike, large YLG/Paotang order fills,
+  broker gold-view flips, THB intervention (fx_intervention.jsonl), risk-off equity move (SET -2% day), oil shock.
+
+
+  EACH IMPULSE = {event_type, instrument(s), dimension vector {dim: delta}, magnitude, confidence, decay_halflife_days,
+  source, valid_at}. State_t = decay(Σ impulses) + autonomous price/volume terms. Zep-style bi-temporal validity
+  windows for rigor.
+
+
+  OUTPUTS (pilot = features only, honest prior): daily state snapshot doc per instrument -> MDDB collection instrument-state;
+  pressure gauges (accumulation_pressure, event_risk_premium, crowdedness_proxy, coiled_anomaly = |flow+sentiment|
+  high while |price move| low); regime tag (risk-on/off, trending/chop). NO trade signals in pilot — survivors go
+  through edge-exhaust gates later.
+
+
+  BUILD:
+
+  1. experiments/instrument-state/ — dimensions.yaml, impulses.yaml (event signature library), state.py engine,
+  gold pilot config
+
+  2. Feed adapters: read event-store/*.jsonl + ada-market-research gold mentions + existing gold datasets
+
+  3. MDDB writer -> instrument-state collection (same _post pattern as market-research-update.py)
+
+  4. Obsidian projection script -> vault notes (instruments/gold.md etc.) — SECOND PHASE, card separately if pilot
+  lands
+
+  5. Weaviate analogy leg — THIRD PHASE
+
+
+  DONE WHEN: daily gold state snapshot lands in MDDB for >=5 consecutive days, dims/impulses documented, at least
+  one pressure-gauge readout sanity-checked against a known historical episode (e.g. Sept-2024 yen-carry unwind
+  or a Fed decision day).
+
+
+  BORROWED PATTERNS: whystreet causal edges (tier/direction/confidence), finance-memory-kernel evidence/claims separation
+  (impulse = evidence; state = derived claim; tony overrides = human underwriting), Zep bi-temporal edges, settfex
+  for SET feeds if needed. Full survey in wiki page.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798553753
+  touched_paths:
+  - experiments/instrument-state
+  - host:tony-writable
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-29 21:15
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 21:15
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 21:15
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_fomc'' (verdict/NULL owned by lab-event-calendar-analysis)'
+- at: 2026-12-29 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-29 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-29 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''no_confidence'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''tech_shock'' (verdict/NULL owned by tech-shock-events-study)'
+- at: 2026-12-29 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-29 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-29 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''fx_intervention'' (verdict/MONITOR owned by lab-fx-intervention-gold-politics)'
+ref: OPS-3666
