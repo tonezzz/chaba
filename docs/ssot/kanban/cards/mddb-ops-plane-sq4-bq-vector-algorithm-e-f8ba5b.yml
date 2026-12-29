@@ -1,0 +1,90 @@
+id: mddb-ops-plane-sq4-bq-vector-algorithm-e-f8ba5b
+title: mddb ops-plane sq4/bq vector-algorithm eval — needs MDDB_VECTOR_ALGORITHMS + restart window
+column: backlog
+updated: 2026-12-29 19:35
+priority: medium
+tags:
+- mddb
+- benchmark
+- memory
+spec: 'Follow-up from mddb-data-consolidation-eval (MEM-3012, report docs/reports/2026-12-29-mddb-data-consolidation-eval.md).
+  Ops plane :11023 runs only auto/flat/quantized (MDDB_VECTOR_ALGORITHMS restricted) and the quantized index is
+  empty (all collections float32). To evaluate sq/sq4/pq/opq/bq per the card arms: (1) pick a maintenance window
+  — enabling new algorithms rebuilds per-collection indexes for ALL 252k chunks at startup (~+1GB RAM per dense
+  index; sq4 ~+65MB); (2) set MDDB_VECTOR_ALGORITHMS on the mddb-ops/idc03 quadlet env, restart, wait for vector
+  index load; (3) run /v1/eval on ada-ha-bank-devin-handoff + ada-ha-bank-devin-tony eval sets (or inline golden
+  queries) across flat vs sq vs sq4 vs bq; (4) theme-drift check = top-10 key Jaccard + score deltas per query;
+  (5) revert env if recall collapses. Reversible throughout — config-only change, no data migration. Evidence bar:
+  same golden set, >=3 seeds for nondeterministic arms.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798547715
+  touched_paths:
+  - docs/reports/2026-12-29-mddb-data-consolidation-eval.md
+  - host:idc03
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-29 19:35
+  from: chaba
+  text: classified as devin (kw:quadlet* conf 1.00)
+- at: 2026-12-29 19:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); fleet-status-phone-vitals-lane (host:idc03);
+    mddb-fork-route-http-v1-delete-batch-thr-904ac2 (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (doing/running shares arm, benchmark,
+    chunk, consolidation, evaluate, float32)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares rebuild,
+    restart, vector, window)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-bank-all-embed-query-o-bf4b39'' (review/done
+    shares query, vector)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-golden-miss-watch'' (backlog/idle shares change, golden,
+    mem, recall)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares benchmark, change,
+    golden, recall)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares config,
+    quadlet, restart)'
+- at: 2026-12-29 19:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares config, quadlet)'
+ref: MEM-3645
+awaiting_action: true
