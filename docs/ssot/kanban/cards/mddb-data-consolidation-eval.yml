@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: backlog
-updated: 2026-12-22 20:32
+updated: 2026-12-29 15:31
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -75,3 +75,7 @@ comms:
     Headline: bm25f recall@10 0.5-1.0 everywhere incl devin-handoff whale; vector 0.0 on 6/8 — BUT embed pool was
     degraded tonight (ollama 504s), so vector arm needs a rerun when healthy before quantization arms. Next: Phase
     1 quant-tier a'
+- at: 2026-12-29 15:31
+  from: devin
+  text: 'Triage (2026-12-29): in-progress/needs follow-up — Phase 0 done (eval queries + runner). Next: define next
+    arm/benchmark run and owner; split into runnable experiment cards.'
