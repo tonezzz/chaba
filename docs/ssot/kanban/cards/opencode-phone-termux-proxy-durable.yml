@@ -1,7 +1,7 @@
 id: opencode-phone-termux-proxy-durable
 title: Make OpenCode phone proxy durable on chaba-phone
-column: review
-updated: 2026-12-30 04:31
+column: backlog
+updated: 2026-12-30 04:36
 brief: 'OpenCode Android pairing proof 2026-12-21: Termux socat listens on 127.0.0.1:4096 and proxies through ssh
   con01 -> ssh idc02 -> nc 100.123.163.11 4096; /global/health returned 200. Helper $HOME/opencode-proxy.sh exists
   but must currently be rerun after Termux/reboot/process loss. No phone key remains authorized on idc02. Password
@@ -314,31 +314,36 @@ comms:
   text: 'merge-sweep: verified — held in review (answered apply request direct-phone-idc02-4096-path-keep-the-ss-552ad9
     (ask: ''A) Keep ssh-chain proxy (recommended — zero ACL change, no n'') — approved apply has no observed execution
     (needs triage))'
+- at: 2026-12-30 04:36
+  from: tony
+  text: queued for processing
+- at: 2026-12-30 04:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-opencode-approval-probe (host:idc02); ada-voice-land-zombie-session-reaper-deploy-spec-gap
+    (host:con01); ada-voice-land-zombie-session-reaper-deploy (host:con01); chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap
+    (host:con01) — auto-extracted hints, verify before parallel dispatch'
 ansible: 'na: Termux/phone bootstrap/watchdog config; no fleet ansible host provisioning'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798555365
+  status: queued
+  queued_at: 1798580196
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   result: 'exit=1 evin-task-20261229-213922-integrate-proxy-start-restart-.service: Failed with result ''exit-code''.
     | devin-task-20261229-213922-integrate-proxy-start-restart-.service: Consumed 4.303s CPU time over 5.107s wall
     clock time, 233.2M memory peak.'
   last_failure: 'exit=1 evin-task-20261229-213922-integrate-proxy-start-restart-.service: Failed with result ''exit-code''.
     | devin-task-20261229-213922-integrate-proxy-start-restart-.service: Consumed 4.303s CPU time over 5.107s wall
     clock time, 233.2M memory peak.'
-  runner: con01
-  task_id: 20261230-033148-integrate-proxy-start-restart-
   sweep:
     stale_running: 2026-12-30 04:01
     close_held: 2026-12-30 04:16
     spec_cov_carded: opencode-phone-termux-proxy-durable-spec-gap
     apply_hold: 2026-12-30 04:31
-  verified: true
 claim:
   since: 2026-12-30 03:30
 requests:
@@ -371,4 +376,3 @@ requests:
   suggested: I will unlock/wake the phone — resume this card for live verify after
   answer: I will unlock/wake the phone — resume this card for live verify after
 review_kind: verify
-awaiting_action: true
