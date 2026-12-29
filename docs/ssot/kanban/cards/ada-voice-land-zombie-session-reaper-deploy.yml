@@ -1,7 +1,7 @@
 id: ada-voice-land-zombie-session-reaper-deploy
 title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
-column: doing
-updated: 2026-12-29 23:37
+column: review
+updated: 2026-12-29 23:43
 priority: medium
 spec_verified: '2026-12-25'
 ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
@@ -65,11 +65,14 @@ action:
   type: dispatch
   repo: ada-voice
   executor: devin
-  status: running
+  status: done
   queued_at: 1798551497
   runner: tony-dell
   attempts: 1
   task_id: 25691229-233439-land-deploy-dispatch-carries-d
+  result: 'exit=0 encontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691229-233439-land-deploy-dispatch-carries-d.service:
+    Consumed 43.524s CPU time over 3min 34.988s wall clock time, 1.3G memory peak, 552.3M memory swap peak.'
+  verified: true
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for the zombie-session-reaper landing (card ada-voice-zombie-session-reaper-kill-ws-f21998
@@ -222,6 +225,26 @@ comms:
     job yml all present; git show --stat 197ce764 = exact spec scope (5 files). Gates re-run on merged HEAD: tool-lint
     clean (68 warnings), pytest tests/test_session_idle_reaper.py = 16/16 pass in 18.4s (sibling checkout .venv,
     read-only). Sessio'
+- at: 2026-12-29 23:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 encontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691229-233439-land-deploy-disp'
+- at: 2026-12-29 23:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 23:43
+  from: chaba
+  text: pushed dispatch/25691229-233439-land-deploy-dispatch-carries-d to origin
+- at: 2026-12-29 23:43
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 257.8s)
+- at: 2026-12-29 23:43
+  from: chaba
+  text: auto-merged f3088482 (dispatch/25691229-233439-land-deploy-dispatch-carries-d) → origin/main
+- at: 2026-12-29 23:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-233439-land-deploy-dispatch-carries-d,
+    branch dispatch/25691229-233439-land-deploy-dispatch-carries-d'
 claim:
   since: 2026-12-29 23:33
-  session: 25691229-233439-land-deploy-dispatch-carries-d
+review_kind: verify
