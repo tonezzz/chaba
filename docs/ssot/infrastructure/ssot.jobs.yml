@@ -912,7 +912,7 @@ jobs:
     Install after merge: scripts/ansible-run.sh
     playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true.
 - id: mddb-ops-compact
-  name: MDDB ops-bank weekly compaction — bbolt byte reclaim (MEM-1868)
+  name: MDDB ops-bank daily compaction — bbolt byte reclaim (MEM-1868)
   host: tony_dell
   dispatch: systemd
   emit_run: true
@@ -930,7 +930,7 @@ jobs:
   - write_probe_elapsed_s
   - live_est_bytes
   emit_metrics_from: '%h/CascadeProjects/chaba/reports/mddb-compact/mddb-compact-latest-ops.json'
-  on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
+  on_calendar: '*-*-* 06:30:00 Asia/Bangkok'
   persistent: true
   timeout: 3h
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true -e card_id=mddb-ops-compaction-cadence
@@ -985,6 +985,17 @@ jobs:
     reports/mddb-compact/mddb-compact-latest-<target>.json ->
     emit_metrics into job-runs.jsonl (status/skip_reason/reclaim/df
     deltas) for all three banks.
+    2026-12-29 update (card mddb-ops-db-regrowth-delete-churn-bloat-20261225,
+    MEM-3288, Tony "add more frequent compaction first"): weekly could not
+    keep pace — ops re-bloated 4.3G->28.5G in ~2.5 days (third wedge in
+    8 days, idc03 disk hit 92%), cms went 5.9G live -> 104G file in ~7
+    days (~14G/day churn each). All three idc03 banks now run DAILY,
+    staggered 06:30/07:30/08:30 +07 so compactions never overlap; the
+    size/bloat gate still skips-with-reason on low bloat, so a daily run
+    costs ~1min of ansible when there is nothing to reclaim. Daily
+    input stays ~15-20G -> compact ~15-25min per bank. Follower on con01
+    stays weekly (separate disk; ~45min ro-replica outage per run is
+    heavier relative to its churn).
 - id: embed-lane-news
   name: Embed lane — news title vectors (nomic) refresh
   host: idc03
@@ -9360,7 +9371,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Strategy mail; persistent catchup covers host sleep. State:
     ~/.local/state/market-research-ingest.json; off-switch: ~/.config/market-research-ingest.off.'
 - id: mddb-cms-compact
-  name: MDDB cms-bank weekly compaction — bbolt byte reclaim
+  name: MDDB cms-bank daily compaction — bbolt byte reclaim
   host: tony_dell
   dispatch: systemd
   emit_run: true
@@ -9378,17 +9389,18 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   - write_probe_elapsed_s
   - live_est_bytes
   emit_metrics_from: '%h/CascadeProjects/chaba/reports/mddb-compact/mddb-compact-latest-cms.json'
-  on_calendar: 'Mon *-*-* 07:00:00 Asia/Bangkok'
+  on_calendar: '*-*-* 07:30:00 Asia/Bangkok'
   persistent: true
   timeout: 3h
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true -e mddb_compact_target=cms -e card_id=idc03-disk-89-mddb-data-93g-backups-68g-a1521b
   note: >-
     2026-12-12 (card idc03-disk-89-mddb-data-93g-backups-68g-a1521b):
     same compact lane as mddb-ops-compact, target cms :11027 (11G DB,
-    no replication/binlog — standalone content store). Monday 07:00 +07
-    sits after the nightly mddb-backup window (02:30 + 4h cap) and clear
-    of prune-old-docs 09:30; different day than ops (Sun) so two
-    compactions never overlap. Gates skip-with-reason when headroom or
+    no replication/binlog — standalone content store). Daily 07:30 +07
+    (was Mon 07:00 — moved daily 2026-12-29 per MEM-3288; see
+    mddb-ops-compact note) sits after ops compact 06:30 and clear of
+    prune-old-docs 09:30; staggered so two compactions never overlap.
+    Gates skip-with-reason when headroom or
     conflicting units make it unsafe — a skip is a successful run.
     2026-12-18 (card mddb-scheduled-compaction): size/bloat trigger gate
     live — cms floor 20GiB / hard 50GiB; the 12-14 run skipped on the
@@ -9396,7 +9408,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     failure this card fixes: est-live headroom + bloat gate). Metrics
     via emit_metrics from reports/mddb-compact/mddb-compact-latest-cms.json.
 - id: mddb-leader-compact
-  name: MDDB leader-bank weekly compaction — bbolt byte reclaim
+  name: MDDB leader-bank daily compaction — bbolt byte reclaim
   host: tony_dell
   dispatch: systemd
   emit_run: true
@@ -9414,7 +9426,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   - write_probe_elapsed_s
   - live_est_bytes
   emit_metrics_from: '%h/CascadeProjects/chaba/reports/mddb-compact/mddb-compact-latest-leader.json'
-  on_calendar: 'Wed *-*-* 07:00:00 Asia/Bangkok'
+  on_calendar: '*-*-* 08:30:00 Asia/Bangkok'
   persistent: true
   timeout: 3h
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true -e mddb_compact_target=leader -e card_id=idc03-disk-89-mddb-data-93g-backups-68g-a1521b
@@ -9426,8 +9438,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     low-usage window). Leader has binlog replication to con01: the
     compact preserves all KV data and the fork falls back to
     re-snapshot on LSN gaps, but watch /v1/replication/status after the
-    first runs. Wednesday slot clear of ops (Sun) / cms (Mon) compacts,
-    nightly backup window, and prune-old-docs 09:30. Headroom gate is
+    first runs. Daily 08:30 +07 (was Wed 07:00 — moved daily 2026-12-29
+    per MEM-3288; see mddb-ops-compact note) sits after ops 06:30 /
+    cms 07:30 compacts, nightly backup window, and prune-old-docs
+    09:30. Headroom gate is
     1.2x DB + 10GiB (relaxed 2026-12-12); a skip is a successful run,
     not a failure.
     2026-12-18 (card mddb-scheduled-compaction): size/bloat trigger gate
