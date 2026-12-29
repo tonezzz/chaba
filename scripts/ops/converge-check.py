@@ -120,6 +120,16 @@ CONVERGES = [
      "tony_macbook_net_apply"),
     ("playbooks/tony-macbook-base.yml", "tony-macbook",
      "tony_macbook_base_apply"),
+    # macbook-stay-on.yml converge-checks the 2026-11-27 stay-on bundle
+    # (GNOME sleep-inactive-*-type='nothing', logind hibernate.conf
+    # HandleLidSwitch=suspend, HA automation.mac_plug_charge_band_80_60
+    # parked off) and emits a DRIFT-AUDIT verdict. DIGEST-ONLY: apply
+    # notify-restarts systemd-logind, POSTs to tony-ha, and writes dconf —
+    # none visible/safe to auto-apply; the HA + gsettings legs degrade to
+    # 'unverified' (never drift) when omen or the session bus is absent.
+    # Card macbook-stay-on-ssot-declaration-gap (KNB-3249).
+    ("playbooks/macbook-stay-on.yml", "tony-macbook",
+     "macbook_stay_on_apply"),
     ("playbooks/mn01-base.yml", "mn01", "mn01_base_apply"),
     ("playbooks/tony-omen-base.yml", "tony-omen", "tony_omen_base_apply"),
     ("playbooks/tony-omen-services.yml", "tony-omen",
@@ -537,6 +547,13 @@ DIGEST_ONLY_PLAYBOOKS = frozenset({
     # classify_apply already rejects it; listed here to make the
     # no-auto-apply posture explicit and survive future task changes.
     "playbooks/cloudflare-dns-converge.yml",
+    # macbook-stay-on apply notify-restarts systemd-logind (invisible to
+    # --check), POSTs automation.turn_off to tony-ha via uri, and writes
+    # dconf — none whitelisted, none safe unattended. Drift is detected
+    # by the probe tasks + DRIFT-AUDIT verdict; repair stays manual via
+    # ansible-run.sh playbooks/macbook-stay-on.yml --limit tony-macbook
+    # -e macbook_stay_on_apply=true -e card_id=<id>.
+    "playbooks/macbook-stay-on.yml",
 })
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these

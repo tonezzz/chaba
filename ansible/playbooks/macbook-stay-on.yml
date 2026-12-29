@@ -15,20 +15,36 @@
 # actually drifts, add -K to prompt for the sudo/become password):
 #   cd /home/tony/CascadeProjects/chaba/ansible
 #   ansible-playbook -i inventory/hosts.yml playbooks/macbook-stay-on.yml \
-#     --limit tony-macbook -e macbook_stay_on_apply=true
+#     --limit tony-macbook -e macbook_stay_on_apply=true -e card_id=<card-or-OPS-id>
+#
+# Converge-check: registered as a DIGEST-ONLY pair
+# (playbooks/macbook-stay-on.yml x tony-macbook) in
+# scripts/ops/converge-check.py — the daily --check --diff run detects drift
+# and cards it, but never auto-applies (logind drop-in notify-restarts
+# systemd-logind, the HA leg POSTs to tony-ha, and the dconf write is
+# outside the module whitelist). Repair stays manual via the command above.
 #
 # Design notes:
 #   * hosts is pinned to tony-macbook; --limit is asserted. No blanket fleet run.
 #   * ansible.cfg sets become=True globally; this play sets become:false so the
 #     read/verify tasks work with BatchMode SSH. Only the privileged logind
 #     drop-in task opts back into become (needs -k on a real apply).
-#   * HA token is read from tony-omen, delegated there, and never logged.
+#   * HA token is read from tony-omen, delegated there, and never logged. The
+#     whole HA leg degrades to 'unverified' (never drift, never apply) when
+#     omen or HA is unreachable so the daily converge-check stays quiet.
 #   * uri does not support --check; the GET task is explicitly check_mode:false
-#     because it is read-only. The POST is gated by macbook_stay_on_apply.
+#     because it is read-only. The POST is gated by macbook_stay_on_apply AND
+#     skipped under --check so converge-check previews can never mutate HA.
+#   * XDG_RUNTIME_DIR / DBUS_SESSION_BUS_ADDRESS are pinned so gsettings/dconf
+#     reach tony's graphical session over BatchMode SSH (same pattern as
+#     playbooks/host-login-screen.yml).
 - name: Keep tony-macbook permanently on (scoped, idempotent)
   hosts: tony-macbook
   gather_facts: false
   become: false
+  environment:
+    XDG_RUNTIME_DIR: /run/user/1000
+    DBUS_SESSION_BUS_ADDRESS: unix:path=/run/user/1000/bus
 
   vars:
     macbook_stay_on_apply: false
@@ -49,6 +65,18 @@
           --limit tony-macbook.
       check_mode: false
 
+    - name: Require card traceability on gated apply
+      ansible.builtin.assert:
+        that:
+          - (card_id | default('') | length > 0) or (card_ref | default('') | length > 0)
+        fail_msg: >-
+          Gated apply requires traceability: pass -e card_id=<card-or-OPS-id>
+          (or -e card_ref=<ref>) per var_contract.gated_apply.
+      # Real applies only — converge-check's --check --diff run passes
+      # macbook_stay_on_apply=true without a card id and must not fail.
+      when: (macbook_stay_on_apply | bool) and (not ansible_check_mode)
+      check_mode: false
+
     - name: Read current GNOME idle settings
       ansible.builtin.command:
         argv:
@@ -58,22 +86,33 @@
           - "{{ item }}"
       check_mode: false
       changed_when: false
+      failed_when: false
       register: gnome_idle_probe
       loop:
         - sleep-inactive-battery-type
         - sleep-inactive-ac-type
 
+    - name: Compute GNOME idle state
+      ansible.builtin.set_fact:
+        gnome_idle_values: >-
+          {{ gnome_idle_probe.results | map(attribute='stdout', default='')
+             | map('trim') | list }}
+        gnome_idle_ok: >-
+          {{ gnome_idle_values | length == 2
+             and gnome_idle_values[0] | length > 0
+             and gnome_idle_values[1] | length > 0 }}
+
     - name: Compute GNOME idle drift
       ansible.builtin.set_fact:
         gnome_idle_drift: >-
-          {{ gnome_idle_probe.results[0].stdout != "'nothing'" or
-             gnome_idle_probe.results[1].stdout != "'nothing'" }}
+          {{ (gnome_idle_ok | bool)
+             and (gnome_idle_values != ["'nothing'", "'nothing'"]) }}
 
     - name: Report GNOME idle drift
       ansible.builtin.debug:
         msg: >-
-          GNOME idle types: {{ gnome_idle_probe.results | map(attribute='stdout') | join(', ') }}
-          (desired 'nothing' for both)
+          GNOME idle types: {{ gnome_idle_values | join(', ') }}
+          (desired 'nothing' for both){{ ' — UNVERIFIED (no session bus)' if not (gnome_idle_ok | bool) else '' }}
       changed_when: gnome_idle_drift | bool
 
     - name: Read logind lid drop-in
@@ -108,6 +147,8 @@
       check_mode: false
       changed_when: false
       no_log: true
+      failed_when: false
+      ignore_unreachable: true
       register: ha_admin_token
 
     - name: Get HA charge-band automation state (read-only)
@@ -121,16 +162,46 @@
       delegate_to: tony-omen
       check_mode: false
       changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      when: ha_admin_token.stdout | default('') | length > 0
       register: ha_state_probe
 
     - name: Remember HA automation state
       ansible.builtin.set_fact:
-        ha_current_state: "{{ ha_state_probe.json.state | default('unknown') }}"
+        ha_current_state: >-
+          {{ ha_state_probe.json.state | default('')
+             if ha_state_probe is defined else '' }}
+        ha_leg_ok: >-
+          {{ ha_current_state | length > 0 }}
+        ha_drift: >-
+          {{ (ha_current_state | length > 0) and (ha_current_state != 'off') }}
 
     - name: Report HA charge-band drift
       ansible.builtin.debug:
-        msg: "HA {{ ha_automation }} is {{ ha_current_state }} (desired off)"
-      changed_when: ha_current_state != 'off'
+        msg: >-
+          HA {{ ha_automation }} is {{ (ha_current_state | default('') | length > 0)
+          | ternary(ha_current_state, 'unverified — omen/HA unreachable') }}
+          (desired off)
+      changed_when: ha_drift | bool
+
+    - name: Compute stay-on drift verdict
+      ansible.builtin.set_fact:
+        stay_on_drift: >-
+          {{ gnome_idle_drift | bool or logind_drift | bool or ha_drift | bool }}
+
+    - name: Emit converge-check DRIFT-AUDIT verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=macbook-stay-on.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if stay_on_drift | bool else 'no' }}
+          detail=gnome={{ 'drift' if gnome_idle_drift | bool
+                         else ('unverified' if not (gnome_idle_ok | bool) else 'ok') }}
+          logind={{ 'drift' if logind_drift | bool else 'ok' }}
+          ha={{ (ha_current_state | default('') | length > 0)
+               | ternary(ha_current_state, 'unverified') }}
+      check_mode: false
+      changed_when: false
 
     # ---- Apply half: opt-in only; real apply needs -k for the become task ----
     - name: Apply GNOME idle setting (dconf)
@@ -153,7 +224,8 @@
           entity_id: "{{ ha_automation }}"
         status_code: 200
       delegate_to: tony-omen
-      when: (macbook_stay_on_apply | bool) and (ha_current_state != 'off')
+      when: (macbook_stay_on_apply | bool) and (ha_drift | bool)
+        and (not ansible_check_mode)
       no_log: true
       tags: [apply]
 
@@ -171,7 +243,11 @@
           [Login]
           HandleLidSwitch=suspend
       become: true
+      # not ansible_check_mode: converge-check's --check run has no -K, so a
+      # become attempt on drift day would fail the whole preview; drift is
+      # already reported by the probe tasks + DRIFT-AUDIT verdict above.
       when: (macbook_stay_on_apply | bool) and (logind_drift | bool)
+        and (not ansible_check_mode)
       notify: Restart systemd-logind
       tags: [apply]
 
