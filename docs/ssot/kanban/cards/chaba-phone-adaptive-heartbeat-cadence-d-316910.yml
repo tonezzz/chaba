@@ -1,7 +1,7 @@
 id: chaba-phone-adaptive-heartbeat-cadence-d-316910
 title: 'chaba-phone: adaptive heartbeat cadence — drop to 15min when ws-control is healthy'
 column: doing
-updated: 2026-12-29 09:56
+updated: 2026-12-29 09:57
 priority: medium
 tags:
 - chaba-phone
@@ -186,9 +186,28 @@ comms:
     design: server watchdog APP_HB_MAX_AGE=600s (verified scripts/host/idc03/phone-watchdog.sh + live /phone-status
     stale flag) cannot tolerate 15min gaps; 9min is the max safe slow cadence. Remainder in flight: unit tests for
     the cadence state machine (project has app/src/test) — delive'
+- at: 2026-12-29 09:57
+  from: devin
+  text: 'raised request adaptive-heartbeat-cadence-already-lande-ebf5a9: Adaptive heartbeat cadence already landed
+    on chaba-phone main (bc8a39c, 09:43 today — parallel dispatch). Slow cadence i'
 ref: OPS-3612
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
 claim:
   since: 2026-12-29 09:53
   session: 20261229-095448-repo-chaba-phone-heartbeatagen
+requests:
+- id: adaptive-heartbeat-cadence-already-lande-ebf5a9
+  ask: 'Adaptive heartbeat cadence already landed on chaba-phone main (bc8a39c, 09:43 today — parallel dispatch).
+    Slow cadence is 9min not 15min because idc03 watchdog APP_HB_MAX_AGE=600s cannot tolerate 15min gaps (verified
+    live). Remaining: unit-test patch for the cadence state machine is committed as docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-heartbeat-cadence-tests.patch
+    (git am onto chaba-phone main@8d22bc6) — dispatch-guard blocks push. Apply on tony-dell/omen checkout + run
+    :app:testDebugUnitTest? Live device verify also pending (phone offline, battery 2%).'
+  status: open
+  at: 2026-12-29 09:57
+  from: devin
+  options:
+  - Apply patch on chaba-phone checkout, run unit tests, merge to main
+  - Apply patch + merge without waiting for tests (Kotlin unverified on con01 — no JDK/SDK)
+  - Skip the test patch — cadence logic is simple enough, close card as done
+  suggested: Apply patch on chaba-phone checkout, run unit tests, merge to main
