@@ -1,0 +1,102 @@
+---
+# idc03-triage-advice-door.yml — converge the read-only kanban triage
+# advice door user unit on idc03 (advisory only, no board mutation).
+#
+# The door serves L0 deterministic blocker classification for queued
+# cards. It reads local card YAML from the served checkout; it never
+# writes board state (mutations_performed: []).
+#
+# Canonical unit:
+#   ansible/files/idc03/user-units/triage-advice-door.service
+# Script (repo, not copied): scripts/board/triage-advice-door.py in
+# the served checkout (%h/CascadeProjects/chaba-tony-dell).
+#
+# --check is a read-only report. Plain run converges the unit file.
+# Enabling/starting the service is gated and requires card traceability:
+#   ansible-playbook playbooks/idc03-triage-advice-door.yml \
+#     --limit idc03 -e triage_door_apply=true -e card_id=<card>
+#
+# Rollback: systemctl --user disable --now triage-advice-door.service
+# on idc03 and remove the unit file.
+
+- name: idc03 triage-advice-door — converge read-only advisory unit
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    triage_door_apply: false
+    triage_door_files: "{{ playbook_dir }}/../files/idc03"
+    triage_door_unit_dir: /home/tony/.config/systemd/user
+    triage_door_unit: triage-advice-door.service
+
+  tasks:
+    - name: Scope guard — apply requires --limit idc03
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'idc03'
+          - (not (triage_door_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: "Scope with --limit idc03; apply requires -e triage_door_apply=true."
+      tags: [always]
+
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply requires traceability: re-run with
+          -e card_id=<card> or -e card_ref=<ref>.
+      when:
+        - triage_door_apply | bool
+        - not ansible_check_mode
+      tags: [always]
+
+    - name: Install triage-advice-door user unit
+      ansible.builtin.copy:
+        src: "{{ triage_door_files }}/user-units/{{ triage_door_unit }}"
+        dest: "{{ triage_door_unit_dir }}/{{ triage_door_unit }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      register: triage_door_unit_copy
+      tags: [unit]
+
+    - name: systemd daemon-reload when unit changed
+      ansible.builtin.systemd:
+        daemon_reload: true
+        scope: user
+      when:
+        - triage_door_unit_copy.changed
+        - triage_door_apply | bool
+      tags: [unit]
+
+    - name: Enable and start triage-advice-door (gated)
+      ansible.builtin.systemd:
+        name: "{{ triage_door_unit }}"
+        enabled: true
+        state: started
+        scope: user
+      when:
+        - triage_door_apply | bool
+        - not ansible_check_mode
+      tags: [unit]
+
+    - name: Verify triage-advice-door health
+      ansible.builtin.uri:
+        url: http://100.102.134.91:8793/health
+        return_content: true
+        status_code: 200
+      register: triage_door_health
+      changed_when: false
+      failed_when: false
+      when:
+        - triage_door_apply | bool
+        - not ansible_check_mode
+      tags: [verify]
+
+    - name: Report health
+      ansible.builtin.debug:
+        msg: "{{ triage_door_health.content | default('not checked (dry-run or apply not requested)') }}"
+      when: triage_door_apply | bool
+      tags: [verify]
