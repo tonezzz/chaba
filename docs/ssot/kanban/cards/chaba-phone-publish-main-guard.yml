@@ -1,7 +1,7 @@
 id: chaba-phone-publish-main-guard
 title: 'publish-apk.sh: refuse non-main publishes (channel content regression)'
 column: done
-updated: 2026-12-28 16:57
+updated: 2026-12-29 08:30
 brief: 'publish-apk.sh lets ANY worktree overwrite the fleet update channel''s version.json with branch content.
   Happened twice 2026-12-25: vc103 (0.9.82+5297811, v2-branch BT-SCO build, no consolidation) clobbered the channel
   after vc98; phone self-updated to the regressed build until vc104 was published from main. Add a guard: resolve
@@ -75,6 +75,13 @@ comms:
 - at: 2026-12-28 16:57
   from: tony
   text: closed by tony
+- at: 2026-12-29 08:30
+  from: devin
+  text: 'DONE upstream — cdf5de3 ''feat(publish): refuse non-main publishes unless ALLOW_BRANCH_PUBLISH=1'' landed
+    on main 2026-12-28 (parallel session), shipped in vc114. Guard verified live: version.json now carries gitSha/commitCount/subjects
+    metadata. My duplicate patch dropped. Residual: guard compares HEAD vs origin/main at publish time — a stale-but-on-main
+    checkout can still publish old content if main moved; floor-guard commits (47a4aad ''publish floor guards'')
+    appear to cover version monotonicity;'
 spec_verified: '2026-12-25'
 ansible: 'na: repo script guard, no host provisioning'
 action:
