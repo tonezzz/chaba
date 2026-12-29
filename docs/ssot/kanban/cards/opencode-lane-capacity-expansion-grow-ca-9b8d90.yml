@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: doing
-updated: 2026-12-30 04:50
+updated: 2026-12-30 04:54
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -62,13 +62,6 @@ action:
   task_id: 20261230-045035-phase-1-pool-expansion-no-code
 ref: OPS-3530
 comms:
-- at: 2026-12-29 07:42
-  from: chaba
-  text: 'primer injected 8 lesson(s): [opencode-lane-capacity-expansion-grow-ca-9b8d90] merge-sweep: landing devin-tas;
-    [opencode-lane-capacity-expansion-grow-ca-9b8d90] primer injected 8 lesson(s): [; [timer-alert-idc03-fleet-jobs-report]
-    finished (failed): profile admission refus; lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane
-    card) m; [opencode-lane-profile-model-routing] primer injected 8 lesson(s): [opencode-doc; [timer-alert-idc03-fleet-jobs-report]
-    finished (failed): prof'
 - at: 2026-12-29 07:57
   from: devin
   text: 'attempt 072853: recovered stranded OPS-3530 ph.1/2/4/6 diff onto current master (4-host staged pool env
@@ -839,6 +832,12 @@ comms:
     attempt 12 (mn01) DONE — verif; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 9 (160542, con01):
     Pha; [opencode-lane-capacity-expansion-grow-ca-9b8d90] merge-sweep: dispatch/20261229; [timer-alert-idc03-fleet-jobs-report]
     finished (failed): prof'
+- at: 2026-12-30 04:54
+  from: devin
+  text: 'attempt 13 (con01) DONE — verification pass, outcome doc committed on dispatch/20261230-045035 (44463fdee98).
+    Re-verified live ~21:50Z: all 5 pool hosts stage.json=S3 (idc02=52 S3-jobs, con01/mn01/omen=6, dell=0), OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen,tony-dell
+    live in runner-agent env fleet-wide, 18 claimable backlog lane_envelopes (ops-readonly/doc-draft, read_only/report).
+    Phase 6 re-audit: 3 executor=devin pins all correct (conformance-frontier needs S4; lessons-audit+trl_sta'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
