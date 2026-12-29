@@ -132,6 +132,21 @@ def main():
     st = st.merge(enr, on="sym", how="left") \
            .merge(man, on="sym", how="left")
 
+    # distress overlay (set_cheap_basket_distress.csv, built by
+    # distress_screen.py) — survives rebuilds when present
+    dist_path = (REPO / "experiments" / "trading-strategy-eval"
+                 / "set_cheap_basket_distress.csv")
+    if dist_path.exists():
+        dd = pd.read_csv(dist_path)
+        keep = [c for c in ["sym", "period", "lev", "cur_ratio",
+                            "neg_equity", "neg_retained"] if c in dd]
+        st = st.drop(columns=[c for c in keep if c != "sym"
+                              and c in st.columns], errors="ignore") \
+               .merge(dd[keep], on="sym", how="left")
+        st["distress_flag"] = (st.neg_equity.fillna(False)
+                               | ((st.lev.fillna(0) > 0.85)
+                                  & (st.cur_ratio.fillna(9) < 0.5)))
+
     st["in_manip_catalog"] = st.manip_score.notna()
     st["eligible"] = ((st.last_px < CHEAP_PX)
                       & (st.med_turnover_20d >= MIN_TURNOVER)
