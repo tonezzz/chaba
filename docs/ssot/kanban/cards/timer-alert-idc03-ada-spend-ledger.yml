@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-spend-ledger
 title: Timer ada-spend-ledger on idc03 failing
 column: doing
-updated: 2026-12-29 17:26
+updated: 2026-12-29 17:27
 priority: high
 auto_done_when:
 - job_green:ada-spend-ledger@idc03
@@ -95,6 +95,13 @@ comms:
     primer injected 8 lesson(s): [timer-a; [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper
     (Lo; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: ansible-repo-sy; [timer-alert-idc02-ada-ocb-smoke]
     primer injected 8 lesson(s)'
+- at: 2026-12-29 17:27
+  from: devin
+  text: 'ROOT CAUSE (verified 2026-12-29 ~17:30 ICT): not a spend-ledger bug — the unit fails only in publish()
+    when POSTing to mddb-cms (http://100.102.134.91:11027/v1/add, collection ada-cms-pages). job-runs.jsonl shows
+    clean run history through 12-26 23:53 (rc=0, ~2-34s), then 4 consecutive exit-code failures: 12-27 23:51 (122s
+    -> TimeoutError on socket recv), 12-28 07:54 (122s timeout), 12-28 23:54 (17s -> HTTP 503), 12-29 07:37 (143s
+    timeout — inside the mddb-cms wedge window 04:14-07:45 ICT carded '
 spec: Investigate the failure of `ada-spend-ledger.service` on host `idc03` which failed with exit-code on 12-27
   23:53. The target host is idc03 and the target repo is chaba. Inspect the systemd journal via `journalctl --user
   -u ada-spend-ledger.service` on idc03 and cross-reference CMS `timer-timeline-idc03`. The done-condition is a
