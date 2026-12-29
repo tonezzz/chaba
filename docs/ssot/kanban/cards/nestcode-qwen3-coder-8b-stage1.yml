@@ -1,0 +1,106 @@
+id: nestcode-qwen3-coder-8b-stage1
+title: Pull Qwen3-Coder-8B to tony-omen + stage-1 screen (nestcode infra revisit)
+column: backlog
+updated: 2026-12-30 03:14
+brief: 'Deferred-infra revisit item 1 (card nestcode-p0-followup-reps-ref-tests spec item 5 — gate MET: pc arm beat
+  direct 1st-pass 64% vs 48%, fix_mean 0.73 vs 1.06 at n=33). Pull a code-tuned <=8B model (Qwen3-Coder-8B first
+  choice; Qwen2.5-Coder-7B fallback) to tony-omen ollama and run the stage-1 format screen + a pc-arm eval — the
+  open question is whether a code-tuned small model emits clean stage-1 JSON AND useful pseudocode.'
+priority: medium
+ansible: 'na: model pull + eval only, no unit/config changes'
+tags:
+- nestcode
+- eval
+- ollama
+- tony-omen
+spec: 'Context: evals/nestcode two-stage harness — stage-1 small model emits {pseudocode,tests[]} JSON, stage-2
+  converts to Rust. reps=3 showed pc (pseudocode-only) beats direct; the bottleneck for cheap local deployment is
+  stage-1 JSON adherence (llama3.2:3b 2/11, hermes3:8b 64%, or-free-gemma31b 86%, gemini-flash-lite-free 100%).
+
+
+  DO:
+
+  1. On tony-omen (check load first — was 20-85 during parent dispatch; wait for <10 or use ollama pull which is
+  IO-bound): ollama pull qwen3-coder:8b (verify exact tag via `ollama pull` search or registry; fallback qwen2.5-coder:7b).
+  Respect host hygiene — no service changes, model pull only.
+
+  2. Stage-1 screen: python3 evals/nestcode/stage1_screen.py --ollama http://tony-omen.taila0626a.ts.net:11434 --models
+  <pulled-model> --templates pc,pct --corpus evals/nestcode/rust-tasks.jsonl --out evals/nestcode/results-stage1-screen-<model>.jsonl
+
+  3. If parse_ok >= ~80%: run pc arm eval stage-1=<model>@omen stage-2=gemini-3.5-flash-lite-free via run_eval.py
+  --reps 2 (see nestcode-p0-followup-tails card for command shape; --stage1-backend ollama --ollama http://tony-omen...).
+
+  4. Record verdict in evals/nestcode/reports/ + ssot.nest-bench.yml nestcode status.
+
+
+  DONE WHEN: model pulled + screen parse_ok recorded; eval run iff parse gate passed (else document and stop).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798575281
+  touched_paths:
+  - evals/nestcode
+  - evals/nestcode/reports
+  - evals/nestcode/results-stage1-screen-
+  - evals/nestcode/rust-tasks.jsonl
+  - evals/nestcode/stage1_screen.py
+  - host:tony-omen
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-30 03:15
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-30 03:15
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 03:15
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-omen); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap (host:tony-omen); chaba-pytest-suite-tony-omen-44-failures
+    (host:tony-omen); conformance-lib-bench-ungated-staging (host:tony-omen) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares arm, bench,
+    direct, followup, gemma31b, hermes3)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (doing/running shares 1st,
+    beat, coder, direct, followup, mean)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares change, command, else,
+    exact, task)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    clean, net, parent, recorded)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares harness, registry,
+    screen, stage)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares deferred, jsonl, record)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares command, exact, fallback,
+    local, wait)'
+ref: OPS-3693
