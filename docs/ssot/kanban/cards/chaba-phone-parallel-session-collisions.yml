@@ -1,7 +1,7 @@
 id: chaba-phone-parallel-session-collisions
 title: 'chaba-phone: parallel sessions collide — version codes, pushes, installs'
 column: review
-updated: 2026-12-30 02:00
+updated: 2026-12-30 04:21
 spec: '2026-12-24: two sessions on chaba-phone caused push rejections (branch checked out in dell copy), non-monotonic
   versionCodes (phone vc70 side-install vs channel vc68/69 blocked with VERSION_DOWNGRADE), rebase races. Mitigations
   live: publish-apk.sh enforces channel monotonicity vc=max(gitCount,channelVc+1)+EXTRA_OFFSET. Proper fix options:
@@ -258,6 +258,13 @@ comms:
   from: chaba
   text: 'merge-sweep: spec coverage incomplete — held in review; identical remainder already carded as chaba-phone-parallel-session-collisions-spec-gap
     (3 item(s)) — not re-carded'
+- at: 2026-12-30 04:21
+  from: tony
+  text: 'answered card-ops-serialization-is-now-documented-f92396: Per-session branches phone/<card-id> + publish
+    only from tony-dell sync point + adb side-installs write the channel floor'
+- at: 2026-12-30 04:21
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 spec_verified: '2026-12-29'
 ansible: 'na: process/tooling fix (publish/branch workflow), no repeatable host provisioning'
 action:
@@ -283,7 +290,7 @@ requests:
 - id: card-ops-serialization-is-now-documented-f92396
   ask: 'Card-ops serialization is now documented (card-ops-sweep SKILL.md shared-resource surfaces + runbook docs/ssot/jobs/kanban/2026-12-30-chaba-phone-parallel-session-collisions.yml).
     The remaining fix lives in chaba-phone itself, which dispatch cannot push to — pick the phone-side convention:'
-  status: open
+  status: answered
   at: 2026-12-30 01:33
   from: devin
   options:
@@ -293,4 +300,7 @@ requests:
   - Procedural only — keep publish-apk.sh monotonicity + card-ops serialization, no phone-repo change
   suggested: Per-session branches phone/<card-id> + publish only from tony-dell sync point + adb side-installs write
     the channel floor
+  answer: Per-session branches phone/<card-id> + publish only from tony-dell sync point + adb side-installs write
+    the channel floor
 review_kind: verify
+awaiting_action: true
