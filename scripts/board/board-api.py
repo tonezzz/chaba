@@ -227,6 +227,11 @@ Endpoints (after prefix strip):
                   (database-tier catalog, card lab-database-catalog;
                   regenerate via scripts/data-asset-catalog-db.py —
                   read-only)
+  GET  /ansible/catalog[?q=&host=&name=&limit=]
+                -> read-only playbook discovery over ansible/playbooks/
+                  (name, README description, per-play hosts+vars keys).
+                  Execution stays on scripts/ansible-run.sh — this is the
+                  "which playbook?" door, not a runner (card OPS-3657)
   POST /wp-comment {post|post_id, parent?, content|text,
                     as: devin|ada|chaba} — in-thread WP comment reply
                     under a REAL agent identity (card
@@ -10068,6 +10073,113 @@ def data_assets_db_view(q: dict) -> dict:
             "count": len(dbs), "databases": dbs[:limit]}
 
 
+ANSIBLE_PLAYBOOKS_DIR = REPO / "ansible" / "playbooks"
+
+# /ansible/catalog scan cache — 170+ playbooks re-parsed per request would
+# cost ~1s; key on the newest playbook mtime so any checkout update busts it.
+_ansible_cat_cache = {"sig": None, "data": []}
+
+
+def _ansible_readme_desc() -> dict:
+    """playbooks/<name>.yml -> trailing '# ...' text from ansible/README.md."""
+    desc = {}
+    readme = REPO / "ansible" / "README.md"
+    if not readme.exists():
+        return desc
+    for line in readme.read_text(errors="replace").splitlines():
+        m = re.search(r"playbooks/([A-Za-z0-9_.-]+\.ya?ml)\b(.*)", line)
+        if not m:
+            continue
+        tail = m.group(2).split("#", 1)
+        if len(tail) == 2 and tail[1].strip():
+            desc[m.group(1)] = tail[1].strip()
+    return desc
+
+
+def _ansible_catalog_scan() -> list:
+    try:
+        sig = max(f.stat().st_mtime
+                  for f in ANSIBLE_PLAYBOOKS_DIR.glob("*.y*ml"))
+    except ValueError:
+        return []
+    if _ansible_cat_cache["sig"] == sig:
+        return _ansible_cat_cache["data"]
+    desc = _ansible_readme_desc()
+    out = []
+    for path in sorted(ANSIBLE_PLAYBOOKS_DIR.glob("*.y*ml")):
+        entry = {"name": path.name,
+                 "path": f"playbooks/{path.name}",
+                 "description": desc.get(path.name, "")}
+        plays = []
+        try:
+            doc = yaml.load(path.read_text(errors="replace"),
+                            Loader=_YAML_LOAD)
+        except Exception:  # noqa: BLE001 — unreadable playbook still listed
+            doc = None
+        if isinstance(doc, list):
+            for play in doc:
+                if not isinstance(play, dict):
+                    continue
+                pv = play.get("vars")
+                pvars = sorted(pv.keys()) if isinstance(pv, dict) else []
+                if play.get("import_playbook"):
+                    imp = play["import_playbook"]
+                    for one in (imp if isinstance(imp, list) else [imp]):
+                        plays.append({"import": str(one), "vars": pvars})
+                    continue
+                if not play.get("hosts") and not play.get("name"):
+                    continue
+                plays.append({
+                    "name": str(play.get("name") or ""),
+                    "hosts": str(play.get("hosts") or ""),
+                    "vars": pvars})
+        entry["plays"] = plays
+        out.append(entry)
+    _ansible_cat_cache["sig"] = sig
+    _ansible_cat_cache["data"] = out
+    return out
+
+
+def ansible_catalog_view(q: dict) -> dict:
+    """GET /ansible/catalog[?q=&host=&name=&limit=] — read-only discovery
+    surface over ansible/playbooks/ for agents (card OPS-3657). Answers
+    'which playbook does X' without a repo checkout; execution stays on
+    scripts/ansible-run.sh on the controller (tony-dell)."""
+    if not ANSIBLE_PLAYBOOKS_DIR.is_dir():
+        return {"ok": False, "error": "ansible/playbooks not in checkout"}
+    cat = _ansible_catalog_scan()
+    name = _q1(q, "name").strip()
+    if name:
+        cat = [c for c in cat
+               if c["name"] == name or c["path"].endswith("/" + name)]
+    needle = _q1(q, "q").strip().lower()
+    if needle:
+        def _hit(c):
+            blob = (c["name"] + " " + c["description"] + " "
+                    + " ".join(str(p.get("hosts") or p.get("import") or "")
+                               for p in c["plays"])).lower()
+            return needle in blob
+        cat = [c for c in cat if _hit(c)]
+    host = _q1(q, "host").strip().lower()
+    if host:
+        cat = [c for c in cat
+               if any(host in str(p.get("hosts") or "").lower()
+                      for p in c["plays"])]
+    try:
+        limit = int(_q1(q, "limit", "500") or 500)
+    except ValueError:
+        limit = 500
+    limit = max(1, min(limit, 1000))
+    return {"ok": True, "count": len(cat), "playbooks": cat[:limit],
+            "hints": {
+                "run": ("scripts/ansible-run.sh playbooks/<name>.yml "
+                        "--limit <host> [--check --diff]"),
+                "controller": "tony-dell ~/CascadeProjects/chaba",
+                "ledger": ("ansible-ledger.py tail -n 20 — controller-local "
+                           "~/.local/state/chaba/ansible-runs.jsonl"),
+                "procedure": "docs/kb/ansible-fleet-change-procedure.md"}}
+
+
 CARDS_JSON = REPO / "stacks/web/public/apps/board/cards.json"
 
 # The read-side contract (AUD-1033, card ops-manual-command-api-mcp-
@@ -10720,6 +10832,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, data_assets_view(parse_qs(url.query)))
         if path == "/data-assets-db":
             return self._send(200, data_assets_db_view(parse_qs(url.query)))
+        if path == "/ansible/catalog":
+            return self._send(200, ansible_catalog_view(parse_qs(url.query)))
         if path == "/brake":
             try:
                 got = acquire_lock(READY_LOCK, 10)
