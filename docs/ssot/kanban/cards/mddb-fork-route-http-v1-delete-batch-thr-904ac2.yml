@@ -1,7 +1,7 @@
 id: mddb-fork-route-http-v1-delete-batch-thr-904ac2
 title: 'mddb-fork: route HTTP /v1/delete-batch through BatchDeleter + batched afterDelete'
-column: doing
-updated: 2026-12-29 19:20
+column: backlog
+updated: 2026-12-29 19:23
 priority: high
 spec: 'Root cause of mddb-ops delete collapse + bbolt regrowth (MEM-3288). In services/mddbd/http_handlers_delete.go,
   handleDeleteBatch loops s.deleteDocumentInternal per doc = 2 bbolt fsync txs/doc (KV tx + FTSIndex.Remove tx)
@@ -18,16 +18,20 @@ spec: 'Root cause of mddb-ops delete collapse + bbolt regrowth (MEM-3288). In se
   (MEM-3288) has full evidence trail.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798546008
+  status: queued
+  queued_at: 1798547018
   touched_paths:
   - host:idc03
   lane: devin
   lane_source: fallback
-  runner: idc02
   repo: chaba
   attempts: 1
-  task_id: 20261229-191647-root-cause-of-mddb-ops-delete-
+  result: 'exit=1 RE | devin-task-20261229-191647-root-cause-of-mddb-ops-delete-.service: Failed with result ''exit-code''.
+    | devin-task-20261229-191647-root-cause-of-mddb-ops-delete-.service: Consumed 41.748s CPU time, 378.5M memory
+    peak, 0B memory swap peak.'
+  last_failure: 'exit=1 RE | devin-task-20261229-191647-root-cause-of-mddb-ops-delete-.service: Failed with result
+    ''exit-code''. | devin-task-20261229-191647-root-cause-of-mddb-ops-delete-.service: Consumed 41.748s CPU time,
+    378.5M memory peak, 0B memory swap peak.'
 comms:
 - at: 2026-12-29 19:06
   from: chaba
@@ -141,10 +145,13 @@ comms:
     dedicated worktree ~/CascadeProjects/dispatch-wt-20261229-191647-mddb-delbatch on branch fix/delete-batch-batched-afterdelete
     based on origin/feat/vector-skip-embed-skip-collections @d06757e9 (newest deployed-code tip: contains quantpersist+storepark+vector-skip).
     Will run go tests + local bench; live idc03 bench needs image build/deploy — will flag as gated.'
+- at: 2026-12-29 19:23
+  from: idc02
+  text: 'finished (failed): exit=1 RE | devin-task-20261229-191647-root-cause-of-mddb-ops-delete-.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
 ref: MEM-3639
 spec_verified: '2026-12-29'
 ansible: 'na: code change in mddb-fork repo (services/mddbd Go), verified by go test + live delete-batch bench —
   no ansible surface'
 claim:
   since: 2026-12-29 19:15
-  session: 20261229-191647-root-cause-of-mddb-ops-delete-
