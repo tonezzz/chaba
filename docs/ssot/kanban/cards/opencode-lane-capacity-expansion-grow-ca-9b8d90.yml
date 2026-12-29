@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: doing
-updated: 2026-12-30 01:58
+updated: 2026-12-30 01:59
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -60,19 +60,9 @@ action:
     zero_commit_streak: 0
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
   runner: mn01
+  task_id: 20261230-015922-phase-1-pool-expansion-no-code
 ref: OPS-3530
 comms:
-- at: 2026-12-29 03:21
-  from: devin
-  text: 'attempt 3 DONE — branch dispatch/20261229-031402-phase-1-pool-expansion-no-code (commits 98ff50d+dd20ca1+8229643
-    cherry-picks + 9a65eaa outcome). Prior merge blocker was a load flake (test_claim_cycle_races passes 5/5 + full
-    gate suite 326 green). Phase 1+2+6 done (live re-verified: 4 hosts S3 + STAGED_LANE_HOSTS env). Phase 3 blocked
-    — lane_gate review=rollback on poisoned S3 ledger; escalated to Tony (request phase-3-s4-...-962689, rec: fix
-    OPS-3545 then fast-track). Phase 4 partial (deepseek '
-- at: 2026-12-29 03:24
-  from: chaba
-  text: 'merge-sweep: devin-task-20261229-031402-phase-1-pool-expansion-no-code no longer active on idc02 but card
-    still says running — sweeping its branch'
 - at: 2026-12-29 03:26
   from: chaba
   text: 'merge-sweep: landing devin-task-20261229-031402-phase-1-pool-expansion-no-code failed: worktree add: Command
@@ -829,6 +819,16 @@ comms:
 - at: 2026-12-30 01:58
   from: mn01
   text: claimed
+- at: 2026-12-30 01:59
+  from: chaba
+  text: started devin-task-20261230-015922-phase-1-pool-expansion-no-code on mn01 (dispatch executor=devin)
+- at: 2026-12-30 01:59
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 8 (110824, con01):
+    re-; [opencode-lane-promote-con01-lane-stage-s-f4f0d3] primer injected 8 lesson(s): [; [opencode-lane-capacity-expansion-grow-ca-9b8d90]
+    attempt 9 (160542, con01): Pha; [opencode-lane-capacity-expansion-grow-ca-9b8d90] merge-sweep: dispatch/20261229;
+    [opencode-lane-capacity-expansion-grow-ca-9b8d90] merge-sweep: landing devin-tas; [timer-alert-idc03-fleet-jobs-report]
+    finished (failed): prof'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -951,4 +951,6 @@ requests:
   answer: Wire _07/_08 legs now anyway (will 403 until keys land)
 claim:
   since: 2026-12-30 01:58
+  session: 20261230-015922-phase-1-pool-expansion-no-code
 review_kind: verify
+awaiting_action: true
