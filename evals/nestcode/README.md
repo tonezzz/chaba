@@ -51,6 +51,31 @@ Also: zero `.rs`-touching records in v1 corpus — `--lang rust` currently
 selects nothing; rust eval needs either a different corpus source or
 python→rust translation tasks.
 
+## Coding-shaped subset (BEN-3570)
+
+`subset_coding.py` carves the ops-heavy v1 corpus down to records where
+ONE code file dominates the diff (>=30 added lines, untruncated) and
+emits `corpus/subset-coding-<date>.jsonl` — `prompt` is the text after
+the dispatch `Task:` marker, plus `target_file`/`lang_hint`/
+`reference_diff` (that file's section only). First run: 67 records
+(59 python). `run_eval.py --corpus <subset.jsonl>` consumes it directly;
+`lang_hint` selects the verifier and `target_file` is injected as a
+stage-2 hint.
+
+```bash
+python3 evals/nestcode/subset_coding.py
+python3 evals/nestcode/run_eval.py \
+    --corpus evals/nestcode/corpus/subset-coding-20261228.jsonl \
+    --limit 25 --stage1-model qwen3:0.6b --stage2-model llama3.2:3b \
+    --lang python --ollama http://tony-omen:11434
+```
+
+**Capacity note (2026-12-29)**: shared ollama queues are the bottleneck —
+tony-omen returns "server busy" under production lane load, idc03's
+llama3.2:3b host is at load ~20 (mddb embed fallback). run_eval retries
+429/5xx/timeouts with backoff; sweeps are multi-hour background jobs,
+not interactive runs.
+
 ## Known biases (v1)
 
 - Survivorship: only merged dispatches appear → `column` is `done` for every

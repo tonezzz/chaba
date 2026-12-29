@@ -94,8 +94,28 @@ def ollama_generate(base: str, model: str, prompt: str,
         base.rstrip("/") + "/api/generate", data=body,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.load(r)["response"]
+    # ollama queues are shared with production lanes — 503 "server busy"
+    # and cold-load stalls are transient; retry with backoff
+    last = None
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.load(r)["response"]
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (429, 500, 502, 503, 504):
+                raise
+            wait = 20 * (attempt + 1)
+            print(f"[ollama] {e.code} busy — retry in {wait}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+        except (TimeoutError, urllib.error.URLError) as e:
+            last = e
+            wait = 20 * (attempt + 1)
+            print(f"[ollama] {type(e).__name__} — retry in {wait}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+    raise last
 
 
 def warmup(base: str, model: str) -> None:
@@ -166,8 +186,15 @@ def verify_rust(workdir: str, blocks: list[str]) -> dict:
 
 
 def iter_corpus(corpus_dir: str):
+    """Accept a corpus dir (pairs-*.jsonl / subset-*.jsonl) or a single
+    .jsonl file (e.g. the coding subset)."""
+    if os.path.isfile(corpus_dir):
+        with open(corpus_dir) as fh:
+            for line in fh:
+                yield json.loads(line)
+        return
     for fn in sorted(os.listdir(corpus_dir)):
-        if fn.startswith("pairs-") and fn.endswith(".jsonl"):
+        if fn.endswith(".jsonl"):
             with open(os.path.join(corpus_dir, fn)) as fh:
                 for line in fh:
                     yield json.loads(line)
@@ -198,6 +225,7 @@ def main() -> None:
     warmup(args.ollama, args.stage2_model)
 
     seen = done_keys = 0
+    seen_keys = set()
     existing = set()
     if os.path.exists(out_path):
         with open(out_path) as fh:
@@ -214,17 +242,31 @@ def main() -> None:
                 continue
             if rec.get("n_files", 0) > args.max_files:
                 continue
-            if args.lang == "rust" and not any(
+            # subset records carry lang_hint/target_file — honor them
+            hint = rec.get("lang_hint")
+            if hint == "python" and args.lang != "python":
+                continue
+            if hint == "rust" and args.lang != "rust":
+                continue
+            if hint in ("other", ".sh"):
+                continue  # no verifier for shell/other yet
+            if args.lang == "rust" and not hint and not any(
                     f.endswith(".rs") for f in rec.get("files", [])):
                 continue
             tk = rec["task_key"]
-            if tk in existing:
+            if tk in existing or tk in seen_keys:
                 continue
+            seen_keys.add(tk)
             if done_keys >= args.limit:
                 break
             t0 = time.time()
+            ctx = prompt[:PROMPT_CAP]
+            if rec.get("target_file"):
+                ctx += (f"\n\nTarget file to implement: "
+                        f"{rec['target_file']}")
             row = {
                 "task_key": tk, "card_id": rec.get("card_id"),
+                "target_file": rec.get("target_file"),
                 "lang": args.lang,
                 "stage1_model": args.stage1_model,
                 "stage2_model": args.stage2_model,
@@ -232,7 +274,7 @@ def main() -> None:
             try:
                 s1 = ollama_generate(
                     args.ollama, args.stage1_model,
-                    STAGE1_TEMPLATE.format(prompt=prompt[:PROMPT_CAP]),
+                    STAGE1_TEMPLATE.format(prompt=ctx),
                     num_predict=1024)
                 row["stage1_latency_s"] = round(time.time() - t0, 1)
                 p1 = extract_json(s1)
@@ -250,7 +292,7 @@ def main() -> None:
                         template.format(
                             pseudocode=row["pseudocode"],
                             tests="\n".join(f"- {t}" for t in (p1.get("tests") or [])) or "(none)",
-                            prompt=prompt[:PROMPT_CAP]),
+                            prompt=ctx),
                         num_predict=3072)
                     blocks = code_blocks(s2, "python" if args.lang == "python" else "rust")
                     row["stage2_parse_ok"] = bool(blocks)
