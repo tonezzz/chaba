@@ -1,7 +1,7 @@
 id: ada-voice-land-zombie-session-reaper-deploy
 title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
 column: backlog
-updated: 2026-12-30 04:30
+updated: 2026-12-30 04:41
 priority: medium
 spec_verified: '2026-12-25'
 ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
@@ -78,7 +78,7 @@ deploy:
   note: 'Carries the deploy: gate for the zombie-session-reaper landing (card ada-voice-zombie-session-reaper-kill-ws-f21998
     remainder). On approve deploy-preflight runs ~/.local/bin/deploy-ada.sh on idc03: ff-merge origin/main (reaper
     commit), mass-delete/tool-lint/pytest gates, /ws drain ADA_DRAIN_S=45, re'
-  status: preflight
+  status: failed
   preflight:
     at: 2026-12-29 23:51
     merge_sha: null
@@ -94,6 +94,12 @@ deploy:
     - 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691229-233439-land-deploy-dispatch'
     - 'merge-sweep: spec coverage gap on ada-voice-land-zombie-session-reaper-deploy — auto-card ada-voice-land-zombie-session-'
   request_id: deploy-ada-voice-land-zombie-session-reaper-deploy
+  deployed_at: 2026-12-30 04:41
+  failed_at: 2026-12-30 04:41
+  deploy_rc: 28
+  verify:
+    ok: false
+    skipped: deploy failed
 ref: OPS-3372
 comms:
 - at: 2026-12-25 19:51
@@ -340,6 +346,12 @@ comms:
   text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)
     [starvation: 75 consecutive defers — needs a human look]'
+- at: 2026-12-30 04:41
+  from: chaba
+  text: "deploy gate: FAILED — rc=28 verify=False\n   File \"/home/tony/CascadeProjects/ada-voice/backend/tool_runner/devin.py\",
+    line 282, in devin_job_report\n      pub = await self.cms_publish_page(\n    File \"/home/tony/CascadeProjects/ada-voice/backend/tool_runner/cms.py\",
+    line 634, in cms_publish_page\n      stored_md = ((stored or {}).get(\"contentMd\")\n    File \"/usr/lib/python3.12/unittest/mock.py\",
+    line 1134, in __call__\n      return self._mock_call(*args, **kwargs)\n    File \"/usr/lib/python3.12/unitte"
 claim:
   since: 2026-12-29 23:33
 review_kind: verify
