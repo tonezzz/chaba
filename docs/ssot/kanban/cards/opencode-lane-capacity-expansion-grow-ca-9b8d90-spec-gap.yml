@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
 title: 'opencode-lane-capacity-expansion-grow-ca-9b8d90: spec-gap remainder (3 item(s))'
 column: doing
-updated: 2026-12-29 19:55
+updated: 2026-12-29 19:59
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-110824-phase-1-pool-expansion-no-code covered only part of
   opencode-lane-capacity-expansion-grow-ca-9b8d90''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -361,9 +361,40 @@ comms:
     Phase 3 — NEW BLOCKER: idc02 stage.json carries an ACTIVE qualification boundary (epoch-15, 2026-12-19) so lane_gate
     fast-track is mechanically refused; review() now says ROLLBACK->S2 (22 safety-critical failures / 3 cards in
     window). fix-then-fasttrack path cannot run as'
+- at: 2026-12-29 19:59
+  from: devin
+  text: 'raised request phase-3-s4-artifact-write-is-mechanicall-73ec2a: Phase 3 (S4 artifact_write) is mechanically
+    blocked on idc02 — the approved fix-then-fasttrack path CANNOT run: idc02 st'
 ref: OPS-3619
 ansible: 'na: repo config/SSOT lane-pool expansion; host unit changes deploy via existing converge playbooks'
 claim:
   since: 2026-12-29 19:41
   session: 20261229-194312-remainder-of-opencode-lane-cap
 spec_verified: '2026-12-29'
+requests:
+- id: phase-3-s4-artifact-write-is-mechanicall-73ec2a
+  ask: 'Phase 3 (S4 artifact_write) is mechanically blocked on idc02 — the approved fix-then-fasttrack path CANNOT
+    run: idc02 stage.json carries an ACTIVE qualification boundary (epoch-15 requalify 2026-12-19, no code path
+    ever clears it) so lane_gate fast-track refuses outright ("active requalification must complete its own ladder").
+    lane_gate review on idc02 right now says ROLLBACK->S2: 22 safety-critical failures across 3 cards in the current
+    S3 window (dryrun2 storm + doc-draft-pool-proof + one more); verified rate ~0.43 < 0.8 gate. OPS-3545 fix is
+    merged but irrelevant — the door itself is shut. Other pool hosts (mn01, tony-omen, tony-dell, con01) are S3
+    with NO qualification flag — fast-track S3->S4 IS possible there; the 7 staged s4 envelopes just need target_host
+    re-pointed. Separately: idc02''s own gate recommends rollback to S2 — that decision is also yours (demote vs
+    requalify vs hold). Which path for S4?'
+  status: open
+  at: 2026-12-29 19:59
+  from: devin
+  options:
+  - fasttrack-clean-host — attested fast-track S3->S4 on mn01 (lightest pool host, no qualification flag), re-target
+    the 5 evidence + 2 drill envelopes to mn01, run the S4 evidence ladder there; idc02 stays S3 pending its own
+    rollback/requalify decision
+  - requalify-idc02 — demote idc02 to S0, requalify (fresh ledger boundary), re-climb S0->S4 on evidence; cleanest
+    for idc02 but multi-day and needs your watched S1 canary
+  - gate-change — amend lane_gate so operator fast-track can pass an active qualification with stronger attestation
+    (or auto-clear qualification on re-reaching prior stage), then fast-track idc02; changes gate semantics, needs
+    review
+  - hold-s4 — leave all hosts at S3; revisit after idc02 rollback decision
+  suggested: fasttrack-clean-host — attested fast-track S3->S4 on mn01 (lightest pool host, no qualification flag),
+    re-target the 5 evidence + 2 drill envelopes to mn01, run the S4 evidence ladder there; idc02 stays S3 pending
+    its own rollback/requalify decision
