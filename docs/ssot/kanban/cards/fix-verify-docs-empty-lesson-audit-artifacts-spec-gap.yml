@@ -1,0 +1,133 @@
+id: fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
+title: 'fix-verify-docs-empty-lesson-audit-artifacts: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-29 23:47
+brief: 'Auto-carded by merge-sweep: dispatch 20261229-231921-follow-up-to-timer-alert-tony- covered only part of
+  fix-verify-docs-empty-lesson-audit-artifacts''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of fix-verify-docs-empty-lesson-audit-artifacts — spec_coverage gap declared by dispatch 20261229-231921-follow-up-to-timer-alert-tony-
+  (outcome doc dispatch-outcome-20261229-231921-follow-up-to-timer-alert-tony-.md).
+
+  Parent card: docs/ssot/kanban/cards/fix-verify-docs-empty-lesson-audit-artifacts.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=fix-verify-docs-empty-lesson-audit-artifacts sig=d5f3555e9b0f3904 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Verify: after merge + repo-sync, verify-docs.service on tony-omen exits 0 (auto_done_when job_green:verify-docs@tony_omen)
+
+
+  --- parent spec (context) ---
+
+  Follow-up to timer-alert-tony-omen-verify-docs (diagnosis: dispatch-outcome-20261229-212142-goal-investigate-the-failing-v.md).
+
+
+  verify-docs.service on tony-omen exits 1 every Sunday because scripts/verify-docs.sh finds two git-tracked 0-byte
+  files: docs/reports/lesson-audit/lesson-audit-2026-12-17.json and lesson-audit-2026-12-18.json (empty blob e69de29,
+  added by kanban-bot commit 87a91d59520 on 2026-12-18). They propagate to every checkout; next run Sun 2027-01-03
+  02:00 +07 will fail again.
+
+
+  Do:
+
+  1. git rm both files (generated artifacts; the 12-17/18 audit data is already lost — latest.json is current).
+
+  2. Harden scripts/lessons-audit.py: write dated+latest reports via temp file + os.replace() so a kill can never
+  leave a 0-byte artifact in the kanban-commit-swept docs/reports/lesson-audit/ dir.
+
+  3. Optionally exempt docs/reports/ generated artifacts from verify-docs.sh empty-file check, or make kanban-commit
+  generated sweep skip 0-byte files — pick one, note why in outcome.
+
+
+  Verify: after merge + repo-sync, run `systemctl --user start verify-docs.service` on tony-omen (or wait for Sunday)
+  — service_result=success, rc=0; auto_done_when job_green:verify-docs@tony_omen on the parent card tracks the timer
+  going green.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/reports
+  - docs/reports/lesson-audit
+  - docs/reports/lesson-audit/lesson-audit-2026-12-17.json
+  - docs/ssot/kanban/cards/fix-verify-docs-empty-lesson-audit-artifacts.yml
+  - host:tony-omen
+  - host:tony-omen-verify-docs
+  - scripts/lessons-audit.py
+  - scripts/verify-docs.sh
+  status: queued
+  queued_at: 1798562794
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-29 23:47
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 23:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-omen); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap (host:tony-omen); conformance-lib-bench-ungated-staging
+    (host:tony-omen); fix-education-report-atomic-writes (scripts/lessons-audit.py) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-education-report-atomic-writes'' (backlog/queued shares 87a91d59520,
+    artifact, bot, byte, empty, generated)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-verify-docs-empty-lesson-audit-artifacts'' (review/done shares
+    artifact, byte, empty, harden, lesson)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-verdict'' (lab/idle shares 2027, dated)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares dated, success)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, because, commit, git, parent)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares artifact,
+    dir, git, leave)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares commit, harden, two)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+ref: OPS-3682
+awaiting_action: true
