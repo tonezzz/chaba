@@ -1,0 +1,108 @@
+id: nestcode-bitnet-cpp-unit
+title: bitnet.cpp CPU inference unit on mn01/idc03 via ansible (nestcode infra revisit)
+column: backlog
+updated: 2026-12-30 03:15
+brief: 'Deferred-infra revisit item 2 (card nestcode-p0-followup-reps-ref-tests spec item 5 — gate MET on pc arm).
+  Stand up bitnet.cpp CPU inference (BitNet b1.58 ~1.3GB) as a declared unit on mn01/idc03 via ansible, then evaluate
+  as nestcode stage-1 candidate. CAUTION from follow-up data: stage-1 needs reliable JSON emission — llama3.2:3b
+  scored 2/11 parse_ok; bitnet likely worse. Value is cost/latency floor exploration, not expected winner.'
+priority: low
+ansible: 'na: card IS the ansible work — pick/create playbook under ansible/ during execution'
+tags:
+- nestcode
+- eval
+- infra
+- ansible
+- bitnet
+spec: 'Context: ssot.nest-bench.yml nestcode — stage-1 small model emits {pseudocode,tests[]} JSON for the two-stage
+  spec->code harness (evals/nestcode/run_eval.py). Pilot deferred this infra when the artifact showed no gain; reps=3
+  follow-up reversed that (pc +16pp first-pass, -31% fix-iters vs direct).
+
+
+  DO:
+
+  1. Ansible-first: check ansible/ playbooks for existing inference-unit patterns (ollama units, llama.cpp) before
+  writing new. Follow docs/kb/host-hygiene-rules.md — declared unit in ssot.jobs.yml or equivalent, secrets via
+  ~/.config/secrets/, quadlets-only containers, stated rollback.
+
+  2. Deploy bitnet.cpp CPU server on mn01 (14GB RAM, no GPU) and/or idc03 — pick ONE host first (mn01 preferred:
+  dispatch runner host, CPU-only fits b1.58).
+
+  3. Smoke: generate + measure tok/s and JSON-parse reliability on a trivial prompt.
+
+  4. If infra works: wire as ollama-compatible or OpenAI-compatible endpoint and run stage1_screen.py against it
+  (needs an adapter or direct /api/generate shim — check what stage1_screen.py expects).
+
+  5. Record unit + verdict in ssot.jobs.yml / ssot.nest-bench.yml.
+
+
+  DONE WHEN: unit declared+active on one host (or documented blocker), smoke numbers recorded, screen run or explicitly
+  deferred with reason.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798575318
+  touched_paths:
+  - docs/kb/host-hygiene-rules.md
+  - evals/nestcode/run_eval.py
+  - host:idc03
+  - host:mn01
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-30 03:15
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-30 03:15
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 03:15
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap (host:idc03) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-qwen3-coder-8b-stage1'' (backlog/queued shares arm, deferred,
+    direct, emit, followup, met)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (doing/running shares artifact,
+    bitnet, cpp, direct, followup, nestcode)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares arm, bench,
+    direct, followup, llama3, nestcode)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares 14gb, cpu, gpu)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares config,
+    container, pattern, quadlet)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares config, container, pattern, quadlet)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares emission, expected, pilot)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-shared-purged-wf-harness'' (backlog/idle shares candidate,
+    explicitly, harness)'
+ref: SYS-3694
