@@ -330,6 +330,26 @@ def queue_polish(rows: list, decision: str, report_path: str,
     return out
 
 
+def atomic_write_json(path: str, obj: dict) -> None:
+    """tmp + fsync + os.replace — a kill mid-write leaves <name>.tmp,
+    never a torn/0-byte report in the kanban-commit-swept
+    docs/reports/lesson-audit/ dir (verify-docs empty-file check,
+    card fix-verify-docs-empty-lesson-audit-artifacts)."""
+    tmp = f"{path}.tmp"
+    try:
+        with open(tmp, "w") as f:
+            json.dump(obj, f, indent=1, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def audit_comment(line: str, dry_run: bool) -> None:
     """One-line daily report on the audit card — the 'card comms' half
     of the spec (the digest half is chaba-education-report 10 min
@@ -440,8 +460,7 @@ def main():
         tail = "no R1/R3/R4 flags — polish not queued"
 
     for p in (dated, latest):
-        with open(p, "w") as f:
-            json.dump(report, f, indent=1, ensure_ascii=False)
+        atomic_write_json(p, report)
 
     audit_comment(f"{preamble}; {tail} — {rel}", args.dry_run)
     print(f"audit: {len(rows)} lessons, {len(flagged)} flagged "
