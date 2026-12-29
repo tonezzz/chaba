@@ -1,7 +1,7 @@
 id: mddb-cms-db-compaction-103-7gb-bbolt-fil-51c9d8
 title: mddb-cms DB compaction — 103.7GB bbolt file drives wedge loop
 column: backlog
-updated: 2026-12-29 10:18
+updated: 2026-12-29 10:32
 tags:
 - mddb
 - idc03
@@ -43,3 +43,15 @@ comms:
     - All gates passed: db=104.5GB, est_live=41.8GB, docs_baseline=699,334
 
     - mddb-cms STOPPED ~10:15 — planned full write outage until compact+sw'
+- at: 2026-12-29 10:32
+  from: devin
+  text: 'DONE — compaction landed 2026-12-29 ~10:35 ICT via governed lane (mddb-ops-maintenance.yml --tags compact
+    -e mddb_compact_target=cms -e mddb_ops_compact_apply=true).
+
+
+    RESULT: mddb.db 104,530,997,248B -> 4,915,908,608B (**95.3% reclaim**, ~20min offline). docs 699,334 -> 700,477
+    (no loss). Write probe 0.023s post-compact (was ~29s pre). Zero admission refusals on fresh instance. All playbook
+    post-checks passed; rollback retained as data/mddb.db.precompact-1798514225 (98G).
+
+
+    SAME WINDOW: mddb-ops '
