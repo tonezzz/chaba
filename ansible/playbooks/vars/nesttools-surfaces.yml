@@ -112,10 +112,10 @@ nesttools_surfaces:
   #   mn01      — eval lane (card nesttools-antigravity-decide): agy 1.5.x,
   #               4 read-only servers — board + ssot via the canonical
   #               agy-readonly server.py, docs-chaba + context7 remote.
-  #   tony-dell — agy + Antigravity IDE installed, mcp_config.json present
-  #               but mcpServers empty: declared empty so the surface is
-  #               drift-protected; adding fleet servers is a deliberate
-  #               vars-file change, not a hand-edit.
+  #   tony-dell — agy + Antigravity IDE installed; desired = 4 Tier-1 core
+  #               servers (ada-control, mcp-debug-readonly, mcp-health,
+  #               postgres). Tier-2 chaba-* plugins converge below as
+  #               kind:file (disabled in agy config.json until toggled).
   # Absent (reported, not failed): tony-omen, idc02, idc03, tony-macbook,
   # con01 — no agy/IDE install.
   - id: antigravity-agy-mcp
@@ -130,7 +130,9 @@ nesttools_surfaces:
     validate: json
     note: >-
       mn01 desired = live-verified eval surface 2026-12-06; tony-dell
-      desired = empty mcpServers (codifies 'no fleet MCP on dell agy').
+      desired = 4 Tier-1 core servers (ada-control, mcp-debug-readonly,
+      mcp-health, postgres); Tier-2 chaba-* plugins converge below as
+      kind:file (disabled in agy config.json until toggled).
 
   - id: antigravity-agy-readonly-server
     lane: antigravity
@@ -148,6 +150,106 @@ nesttools_surfaces:
       Read-only by construction: ssot grep/read, board GET-only, mddb
       search — no write doors pre-SEC-1926. acp_bench.py beside it is
       auth-experiment scratch, NOT part of the MCP surface (unmanaged).
+
+  - id: antigravity-plugin-chaba-ha-manifest
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-ha/plugin.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-ha/plugin.json"
+    mode: "0644"
+    validate: json
+
+  - id: antigravity-plugin-chaba-ha-mcp
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-ha/mcp_config.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-ha/mcp_config.json"
+    mode: "0644"
+    validate: json
+
+  - id: antigravity-plugin-chaba-ha-tony-allowlist
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-ha/allowlist.ha-tony.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-ha/allowlist.ha-tony.json"
+    mode: "0644"
+    validate: json
+
+  - id: antigravity-plugin-chaba-ha-mn-dev-allowlist
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-ha/allowlist.ha-mn-dev.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-ha/allowlist.ha-mn-dev.json"
+    mode: "0644"
+    validate: json
+
+  - id: antigravity-plugin-chaba-ml-gpu-manifest
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-ml-gpu/plugin.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-ml-gpu/plugin.json"
+    mode: "0644"
+    validate: json
+
+  - id: antigravity-plugin-chaba-ml-gpu-mcp
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-ml-gpu/mcp_config.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-ml-gpu/mcp_config.json"
+    mode: "0644"
+    validate: json
+
+  - id: antigravity-plugin-chaba-personal-manifest
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-personal/plugin.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-personal/plugin.json"
+    mode: "0644"
+    validate: json
+
+  - id: antigravity-plugin-chaba-personal-mcp
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-personal/mcp_config.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-personal/mcp_config.json"
+    mode: "0644"
+    validate: json
+
+  - id: antigravity-plugin-chaba-trading-manifest
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-trading/plugin.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-trading/plugin.json"
+    mode: "0644"
+    validate: json
+
+  - id: antigravity-plugin-chaba-trading-mcp
+    lane: antigravity
+    kind: file
+    hosts: [tony-dell]
+    pool: antigravity
+    name: plugins/chaba-trading/mcp_config.json
+    dest: "{{ ansible_facts.user_dir }}/.gemini/config/plugins/chaba-trading/mcp_config.json"
+    mode: "0644"
+    validate: json
 
   # ======================= ada-voice lane ===============================
   # tools.d manifest + realtime_provider decls are GENERATED by
