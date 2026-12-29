@@ -1,7 +1,7 @@
 id: restart-cadence-evidence-2026-12
 title: Restart cadence from evidence — mddb memory ceilings + job timeout caps (2026-12-22)
 column: doing
-updated: 2026-12-29 19:24
+updated: 2026-12-29 19:26
 brief: 'Measured restart cadences instead of guessing. mddb-ops sits ABOVE MemoryHigh ~12h after its daily restart
   and wedged at ~16:10 on 2026-12-22 (guarded restart fixed it in <60s); leader and cms have both hit their MemoryHigh
   peaks since boot. Job kills are start-timeouts (TimeoutStartSec), not RuntimeMaxSec: many jobs run right at their
@@ -268,6 +268,16 @@ comms:
 - at: 2026-12-29 19:24
   from: idc02
   text: claimed
+- at: 2026-12-29 19:26
+  from: chaba
+  text: started devin-task-20261229-192536-method-lesson-d7fc08c0b3d0-evi on idc02 (dispatch executor=devin)
+- at: 2026-12-29 19:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fleet-chronic-job-failures-triage] Tier 2 pass 2026-12-23: live failed units
+    ar; [mddb-cms-wedge-alert] STATUS SWEEP EVIDENCE 2026-12-28 18:24: write wedge recur; [timer-alert-tony-omen-chaba-pytest-suite]
+    2026-11-25 22:45 (+07): FIXED — ran t; [timer-alert-idc02-log-shipper-severe] GREEN after OPS-1497 fix (log-shipper
+    wri; [timer-alert-idc02-log-shipper] GREEN after OPS-1497 fix (log-shipper write budg; [timer-alert-idc03-fleet-jobs-report]
+    SWEEP diagnosis: timeou'
 spec_verified: '2026-12-22'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
@@ -280,5 +290,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  task_id: 20261229-192536-method-lesson-d7fc08c0b3d0-evi
 claim:
   since: 2026-12-29 19:24
+  session: 20261229-192536-method-lesson-d7fc08c0b3d0-evi
