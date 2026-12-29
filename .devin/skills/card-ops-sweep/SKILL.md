@@ -57,7 +57,10 @@ safe work, not just a bigger queue. Proven pattern (2026-12-18):
 2. **Build the collision matrix.** Two cards collide when they touch the
    same file path (union-merge helps card YAML but not code), the same
    generated artifact, or the same host resource (unit, port, lockfile,
-   shared inventory). Different trees/hosts = parallel-safe.
+   shared inventory). Different trees/hosts = parallel-safe — EXCEPT for
+   declared shared-resource surfaces (below): cards that merely share a
+   build/publish/install pipeline collide even when their files and hosts
+   differ.
 3. **Sequence same-path cards.** Cards that must touch the same file or
    the same host state run one at a time: queue the second with a comms
    note `queue after <id> merges` so the dispatcher holds it until the
@@ -71,6 +74,26 @@ safe work, not just a bigger queue. Proven pattern (2026-12-18):
 6. **Run trivial work inline.** A read-only investigation or one-command
    check (<~15 min, single host) is done in-session, not dispatched —
    dispatch overhead exceeds the work (reference: kk-mac-disk-91).
+
+### Shared-resource surfaces (serialize across repos)
+
+Some resources are single-writer regardless of which repo a card edits.
+Cards on these surfaces serialize — never wave them together, even when
+paths/hosts look disjoint:
+
+- **chaba-phone build/publish/install** (card
+  chaba-phone-parallel-session-collisions, incident 2026-12-24): parallel
+  phone sessions collided on branch checkouts (push rejected — branch
+  checked out in the dell copy), non-monotonic `versionCode`s (a vc70
+  adb side-install made later channel publishes vc68/69 fail with
+  `VERSION_DOWNGRADE`), and rebase races on the shared build checkout.
+  `publish-apk.sh` now enforces channel monotonicity
+  (`vc = max(gitCount, channelVc+1) + EXTRA_OFFSET`), but ordering is
+  still the planner's job: any card whose spec mentions chaba-phone,
+  APK publish, `adb install`, or version codes shares ONE serialization
+  lane — queue `queue after <id> merges` between them. Prefer per-session
+  branches (`phone/<card-id>`) and publish only from the tony-dell sync
+  point; adb side-installs must not outrun the channel floor.
 
 Mark the intended order on each card via comms (`wave N`, `queue after
 <id> merges`, `inline`) — the board, not the dispatcher's memory, is the

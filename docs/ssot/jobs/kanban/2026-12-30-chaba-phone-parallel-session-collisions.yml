@@ -1,0 +1,93 @@
+title: "chaba-phone parallel-session collisions — serialization fix"
+subtitle: >-
+  Card chaba-phone-parallel-session-collisions (OPS-3313). On 2026-12-24
+  two concurrent chaba-phone sessions collided three ways: push
+  rejections (branch checked out in the dell copy), non-monotonic
+  versionCodes (a vc70 adb side-install made later channel publishes
+  vc68/69 fail with VERSION_DOWNGRADE), and rebase races on the shared
+  build checkout. publish-apk.sh already enforces channel monotonicity;
+  this card picks the durable ordering fix.
+icon: 📱
+id: 2026-12-30-chaba-phone-parallel-session-collisions
+status: done
+owner: devin-dispatch
+project: chaba
+card: chaba-phone-parallel-session-collisions
+started: "2026-12-30"
+completed: "2026-12-30"
+
+context:
+  problem: >-
+    chaba-phone work runs on foreign checkouts (tony-dell push/sync
+    point, tony-omen build checkout) that dispatch sessions cannot push
+    to and cannot always reach. Two sessions on 2026-12-24 raced: one
+    pushed a branch another checkout had checked out (push rejected),
+    one adb side-installed vc70 while channel publishes tried vc68/69
+    (VERSION_DOWNGRADE), and rebases interleaved on the shared build
+    tree.
+  evidence: >-
+    Card spec (Tony, 2026-12-24) + triage comms 2026-12-29; mitigation
+    verified live — publish-apk.sh computes
+    vc = max(gitCount, channelVc+1) + EXTRA_OFFSET.
+    Dispatch-guard blocks all push from dispatch sessions, so the
+    phone-repo half of any fix is an operator handoff regardless.
+
+decision:
+  chosen: >-
+    Two-layer fix. (1) Card-ops layer, implemented here: the queue-
+    planning procedure in .devin/skills/card-ops-sweep/SKILL.md now
+    names chaba-phone build/publish/install as a shared-resource
+    surface — cards whose spec touches chaba-phone, APK publish, adb
+    install, or version codes serialize via `queue after <id> merges`
+    comms notes regardless of file/host disjointness. This is the
+    "serialize chaba-phone work via card-ops collision check" option —
+    the only one fully implementable inside the chaba repo from a
+    dispatch worktree. (2) Phone-repo layer: raised as a board request
+    for Tony — per-session branches (phone/<card-id>) and adb
+    side-installs writing the channel floor are chaba-phone repo /
+    operator-hands changes this dispatch cannot land.
+  rejected:
+    - "Doing nothing beyond publish-apk.sh monotonicity: monotonic vc
+      prevents VERSION_DOWNGRADE but does not stop push rejections or
+      rebase races — ordering must still be planned."
+    - "Attempting chaba-phone repo edits from this worktree: foreign
+      repo, dispatch-guard blocks push, worktree-confined session
+      cannot reach tony-dell/omen checkouts (KNOWN_PITFALLS)."
+
+implementation:
+  - ".devin/skills/card-ops-sweep/SKILL.md — 'Shared-resource surfaces
+     (serialize across repos)' subsection under Queue planning;
+     chaba-phone named as the first such surface with the incident
+     reference and the serialization rule."
+  - "docs/ssot/jobs/kanban/2026-12-30-chaba-phone-parallel-session-
+     collisions.yml — this runbook."
+  - "Board request on the card: choose phone-side durable convention
+     (per-session branch naming + adb channel-floor write) — the part
+     that lives in chaba-phone itself."
+
+verification:
+  doc: >-
+    SKILL.md renders as a new subsection after the numbered queue-
+    planning list; rule text matches the card spec's 'serialize via
+    card-ops collision check' option verbatim in intent.
+  pending: >-
+    Phone-repo convention (per-session branches / adb floor write)
+    pending Tony's board answer — cannot be verified or landed from a
+    chaba worktree.
+
+re_enable_runbook: >-
+  If collisions recur despite serialization: (1) check whether the two
+  cards carried a `queue after <id> merges` comms note — if not, the
+  planner skipped the shared-resource check; (2) confirm publish-apk.sh
+  monotonicity is still in force on the build checkout; (3) escalate to
+  a chaba-phone-side lock (single publish mutex on tony-dell) rather
+  than more procedural rules.
+
+lessons:
+  - "The card-ops collision check is procedural (SKILL.md + comms
+     notes) — there is no machine-enforced resource lock; 'queue after
+     <id> merges' on the card is the only sequencing signal."
+  - "chaba-phone dispatches cannot land repo changes: foreign repo +
+     dispatch-guard push block + unreachable build checkouts — durable
+     deliverables are chaba-side docs/skills plus a board request for
+     the operator handoff."
