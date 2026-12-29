@@ -1,7 +1,7 @@
 id: fleet-chronic-job-failures-triage
 title: Chronic fleet job failures triage — 7d ledgers (2026-12-20)
 column: doing
-updated: 2026-12-30 01:07
+updated: 2026-12-30 01:39
 brief: 'Failed user units are everywhere (idc03 25, tony-dell 13, idc02 12, tony-omen 10, con01 6) and the 7-day
   job-run ledgers show most are not one-offs. 100% failing: ci-master-transition-watch (531/531), chaba-pytest-suite
   (13/13), aihub-credit-usage-sweep (28/28). High-rate: wp-cam-snapshot 69%, timer-timeline-update 68%, house-timeline
@@ -235,6 +235,13 @@ comms:
     are stale -> every ssh/rsync to idc03 fails. Verified new ed25519 key SHA256:uy4OJnZtZFxoEEXGaxsbBEMvcM6C+GZcH0Hni5rCXG4
     == idc03 own /etc/ssh pubkey over tailscale. Explains board-statics-sync@dell (rsync 12), web-srv-sync@idc02
     (rsync 255), likely more. Updating known_hosts'
+- at: 2026-12-30 01:39
+  from: devin
+  text: 'attempt 2 done. Root cause: idc03 reboot 12-29 regenerated all ssh host keys -> stale known_hosts broke
+    every ssh/rsync to idc03 (board-statics-sync, web-srv-sync, audit-edge ship). Fixed live: fingerprint-verified
+    + refreshed known_hosts on dell/idc02/con01/macbook. Code fixes committed: or-credits-poll.py (ENOENT 13/13
+    -> committed script), db-freshness-watchdog KeyError ts_col, vector-reindex TypeError. ssot.jobs.yml: 8 cap
+    raises + session-audit BOARD_API + watchdog expected_alert_exit; rend'
 spec_verified: '2026-12-20'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
