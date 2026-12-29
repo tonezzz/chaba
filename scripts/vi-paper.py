@@ -222,6 +222,23 @@ SHADOW_VARIANTS = [
      "sector_cap": None, "min_hold_q": 2,
      "desc": "live v1 + >=2-quarter min-hold for gate-passing incumbents "
              "(vi-turnover-target shadow test)"},
+    # vi-bank-scorecard: bank-native shadow scorer. v1's industrial
+    # legs (net-debt/EBITDA, interest coverage, capex/rev, R&D) cannot
+    # separate Thai banks — moat/balance land ~flat for every bank
+    # (BBL.BK gated at 61 on ~2.5x leverage / ~2.8x interest coverage,
+    # reports/vi-score-2026-12-19.md). scorer="bank" swaps in bank
+    # pillars — capital adequacy (equity/assets proxy; CET1 is
+    # Pillar-3, not in the SET factsheet API), asset quality (MD&A
+    # NPL+coverage where harvested, credit-cost proxy elsewhere),
+    # profitability (ROE/NIM/ROA), growth (loan/deposit/NP YoY) —
+    # sourced from the SET factsheet harvest + bank-mda-panel CSV via
+    # scripts/vi-bank-fundamentals.py. Non-bank names fall back to v1
+    # legs -> hybrid book. Mark-only — the live v1 bank override is
+    # untouched.
+    {"id": "bank", "scorer": "bank", "sector_cap": None,
+     "desc": "bank scorer — bank pillars (capital/asset-quality/"
+             "profitability/growth) on SET factsheets + MD&A panel; "
+             "non-banks fall back to v1"},
 ]
 SECTOR_TTL_DAYS = 370
 
