@@ -1,0 +1,83 @@
+id: triage-close-candidate-report
+title: 'Board triage: auto-surface close-candidate backlog cards (read-only report)'
+column: backlog
+updated: 2026-12-29 09:40
+brief: Add a read-only report/script that scores backlog cards for likely-safe closure using evidence signals (done/merged/verified
+  comms, cleared alerts, superseded rollouts/spec-gaps) with negative filters; output evidence + proposed close
+  commands for confirmation only.
+priority: medium
+tags:
+- board,triage,automation
+spec: 'Build scripts/board/triage_close_candidates.py (read-only). Input: board-cli get --column backlog --json
+  (or --column any). Heuristics: positive signals = action.status/result done|merged|verified|complete while card
+  backlog; last comms contain delivered/merged/landed/implemented/fixed/all clear/no alert hosts/fp=cleared/verified
+  with no unresolved blocker after; rollout/duplicate points to active tracker; spec-gap remainder superseded by
+  newer gen/parent closed; CI/mail noise after deliverable. Negative filters = queued/running/starting, recent failed
+  without superseding fix, pending owner decision/human gate, explicit open next work. Output: markdown table (id,title,score,signals,evidence,proposed
+  close command) and JSON; never mutate cards. Add usage to docs/kb or script --help. Done when: script runs on
+  idc02, produces candidate list with evidence, and can be scheduled as report-only.'
+ref: KNB-3613
+comms:
+- at: 2026-12-29 09:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): devjev-colab-t4-sweep (host:idc02); kk-music-public-edge-spec-gap-spec-gap
+    (host:idc02); opencode-lane-capacity-expansion-grow-ca-9b8d90 (host:idc02) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    complete, parent)'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares implemented,
+    owner)'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares command, human, list,
+    pending, safe)'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    filter, json, noise, output)'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares build, likely, signal)'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares candidate,
+    merged, score)'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares candidate,
+    json, superseded)'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-llm-packs-constrained-json-output-74391b'' (backlog/idle
+    shares json, output)'
+- at: 2026-12-29 09:40
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: read-only board report script in repo; no host/service
+    configuration by devin: triage: set ansible disposition and spec_verified for new report card'
+awaiting_action: true
+spec_verified: '2026-12-29'
+ansible: 'na: read-only board report script in repo; no host/service configuration'
