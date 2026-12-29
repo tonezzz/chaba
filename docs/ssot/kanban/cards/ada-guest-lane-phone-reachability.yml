@@ -1,7 +1,7 @@
 id: ada-guest-lane-phone-reachability
 title: ada-guest lane unreachable from chaba-phone — path mount never applied + no fallback URL
 column: doing
-updated: 2026-12-29 09:37
+updated: 2026-12-29 09:43
 brief: 'Found during chaba-phone-persona verify-r3 (2026-12-24): ada-guest backend live on idc03:8011 but the /apps/ha/ada-guest
   tailnet path mount is missing (404) and Personas.kt GUEST wsUrls is tailnet-only — Guest persona cannot connect
   even with ADA_API_KEY_GUEST baked.'
@@ -508,6 +508,13 @@ comms:
     are absolute idc03 URLs, so a missing /apps/ha/<lane> route o; "The update channel (idc03:8447/chaba-phone/version.json)
     is a viable install pa; "chaba-phone dispatches cannot land code: the repo is foreign to dispatch-repos,; "chaba-phone
     persona line versions by gitCommitCount + option'
+- at: 2026-12-29 09:43
+  from: devin
+  text: 'VERIFY pass (mn01 dispatch): all three spec items already landed — (1) tailnet path mount /apps/ha/ada-guest->127.0.0.1:8011
+    is LIVE (idc03 serve-config lists it, check-serve-config OK 8 mounts, health 200 mode=chaba-guest); (2) Personas.kt
+    on origin/main@47a4aad already has GUEST wsUrls=[LAN ws://192.168.2.67, tailnet wss] — api.surf-thailand.com
+    verified NOT proxying the lane (404) so no edge fallback needed; (3) published APK 0.9.114+47a4aad on update
+    channel has guest key + LAN URL baked in '
 action:
   type: dispatch
   status: running
