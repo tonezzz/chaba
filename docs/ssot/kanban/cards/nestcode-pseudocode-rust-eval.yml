@@ -1,7 +1,7 @@
 id: nestcode-pseudocode-rust-eval
 title: 'NestCode eval: two-stage pseudocode+tests -> Rust pilot'
-column: backlog
-updated: 2026-12-29 16:56
+column: doing
+updated: 2026-12-29 16:57
 brief: 'First NestCode experiment: can a small model produce pseudocode + unit tests (stage 1) that a second stage
   converts to working Rust with fewer compile-fix cycles than direct spec->code?'
 priority: high
@@ -143,14 +143,27 @@ comms:
   text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03);
     conformance-netdata-mn01-gated-apply-gaps (host:idc03, host:mn01); decision-models-card-judgment-eval (host:idc03);
     fleet-status-phone-vitals-lane (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 16:57
+  from: idc03
+  text: claimed
+- at: 2026-12-29 16:57
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — repo + bench work only; any bitnet.cpp/ollama serving changes land as separate
   cards carrying playbook paths'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798538209
   task_class: repo_fix
   executor: claude
   executor_source: queue
-claim: {}
+  runner: idc03
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-29 16:57
