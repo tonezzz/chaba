@@ -1,0 +1,64 @@
+id: 2026-12-29-chaba-phone-diag-screen-merge-verify
+title: "chaba-phone — diagnostics spec-gap: merge to local main + build re-verify"
+card: chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
+dispatch: 25691229-163006-remainder-of-chaba-phone-in-ap
+host: tony-dell (merge), tony-omen (build verify)
+date: 2026-12-29
+status: merged-to-local-main + build-green — origin push + publish + device verify remain operator/device gated
+
+summary: |
+  Spec-gap remainder for the in-app Diagnostics screen. The prior
+  dispatch (20261229-104012) had implemented the spec remainder as
+  2f20a07 on omen branch dispatch/20261229-diag-screen-gap but could
+  not land it; Tony answered the parent card's request at 11:15 with
+  "Merge on tony-dell: git fetch omen, merge
+  dispatch/20261229-diag-screen-gap into main, publish per repo
+  convention" — no session executed it until this dispatch.
+
+  State found: chaba-phone origin/main still 8d22bc6 (gap work never
+  merged); tony-dell local main carried unpushed 39287fe (HeartbeatCadence
+  extraction + JVM tests, committed 16:14 by the parallel
+  heartbeat-cadence spec-gap dispatch 25691229-160543, verified 6/6 on
+  omen). omen/dispatch/20261229-diag-screen-gap = 8d22bc6 + 2f20a07.
+
+  Action: `git merge --no-ff omen/dispatch/20261229-diag-screen-gap`
+  on tony-dell ~/CascadeProjects/chaba-phone main → merge commit
+  f8d0914 (parents 39287fe + 2f20a07). Clean auto-merge —
+  HeartbeatAgent.kt keeps BOTH the HeartbeatCadence extraction and the
+  new Diagnostics event/status instrumentation (verified by reading the
+  merged file: cadence.onControlStateChanged edge-beat + Diagnostics
+  events coexist; scheduleReconnect emits 'reconnect #N in Xms'
+  synchronously so a forced reconnect lands in the feed sub-second,
+  UI refreshes on the 2s tick).
+
+build_verify: |
+  tony-omen ~/chaba-phone-verify-merge (rsync of dell repo at f8d0914,
+  sdk.dir=/home/tony/Android/Sdk, JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2):
+  ./gradlew :app:assembleDebug :app:testDebugUnitTest
+  → BUILD SUCCESSFUL in 3m32s
+  → all 8 unit suites green: DiagnosticsTest 6/6, HeartbeatCadenceTest
+    6/6, MicVadGateTest 8/8, ClaimsTest 13/13, SpeakerApiLanesTest 5/5,
+    ModulesTest 5/5, PersonasTest 15/15, SubsonicTest 3/3 (61 tests,
+    0 failures)
+  → app-debug.apk 55,438,902 bytes (vc would be 121+offset vs channel
+    vc118 — publish-apk.sh floor logic handles it)
+  APK also pulled to tony-dell /tmp/chaba-phone-apk/app-debug-f8d0914.apk
+  sha256 d7e6679433d9bbc21365e03a0dc8e956d06ba7b668a8b3883e5973ec027ea8c4
+
+remaining: |
+  Operator-gated (dispatch-guard denies vcs push; no approved-push
+  marker in task dir):
+    ssh tony-dell 'cd ~/CascadeProjects/chaba-phone && git push origin main'
+    ssh tony-omen 'cd ~/chaba-phone && git pull --ff-only  # or fetch the
+      merge; then JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2 \
+      scripts/publish-apk.sh'
+  publish-apk.sh main-guard requires HEAD==origin/main, so the push must
+  land first. Phone then self-updates via UpdateAgent prefetch (30min
+  cadence) — install stays a single tap in Tools > App update.
+  Live done-when (open app → Diagnostics per-agent cards + feed; forced
+  reconnect row within seconds) needs the new build ON the device and
+  eyes/screenshot on the screen. Phone state this dispatch: app alive
+  and heartbeating (last beat 16:34, vc118=8d22bc6, battery ~90%,
+  wifi) but no remote UI/shell path — tailnet adb :5555 unreachable,
+  mDNS silent, phoneapp edge 502 (Termux sshd dead ~13h), DebugServer
+  is loopback-only behind the dead Termux proxy.
