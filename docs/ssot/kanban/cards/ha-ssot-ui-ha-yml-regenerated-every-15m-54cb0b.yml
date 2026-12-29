@@ -852,6 +852,11 @@ comms:
 - at: 2026-12-29 07:08
   from: chaba
   text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-29 07:08
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — head is an old base commit
+    — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced no'
 requests:
 - id: ssot-ui-ha-yml-is-regenerated-every-15m-bc0030
   ask: ssot.ui.ha.yml is regenerated every 15m on the tony-dell exec checkout and diffs every run (last_seen timestamps),
@@ -869,20 +874,22 @@ requests:
 action:
   type: dispatch
   status: queued
-  queued_at: 1798502925
+  queued_at: 1798502932
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 1
-  last_failure: 'exit=1 evin-task-20261229-070735-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
-    | devin-task-20261229-070735-found-during-etoro-catalog-ref.service: Consumed 3.172s CPU time over 3.880s wall
-    clock time, 254.5M memory peak.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-29 07:08
+    zero_commit: 2026-12-29 07:08
+    zero_commit_streak: 1
   result: 'exit=1 evin-task-20261229-070735-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
     | devin-task-20261229-070735-found-during-etoro-catalog-ref.service: Consumed 3.172s CPU time over 3.880s wall
     clock time, 254.5M memory peak.'
+  verified: false
 claim:
   since: 2026-12-29 07:06
 ansible: 'na: repo script/job commit-path change for regenerated ha ui file; rides existing jobs — no unit/env config'
