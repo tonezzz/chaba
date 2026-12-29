@@ -136,6 +136,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import shadow_alerts as sa  # noqa: E402  (brings sw + journal/publish/wiki helpers)
 import collect_set_intraday as csi  # noqa: E402  (1h fetch/merge for track)
+import registry_milestones as rm  # noqa: E402  (registry diff -> TG milestones)
 
 sw = sa.sw
 LIVE = sa.LIVE
@@ -3029,6 +3030,16 @@ def run_brief(a, log) -> int:
     triggers = trigger_metrics(data_dir, regime, day, ledger)
     shadow_summaries = shadow_summary_for_plan(loop)
 
+    # Registry milestone check (card trading-program-tg-milestone-events):
+    # diff strategy-registry.json status/verdict signatures + declared
+    # holdout windows against loop_state; when anything fires, ONE
+    # aggregated /publish milestone goes out (board+telegram+json sinks)
+    # — milestone-only, never a heartbeat. First run seeds silently.
+    ms_events, ms_state = rm.diff(loop.get("registry_milestones"),
+                                  registry, day)
+    ms_summary = ([f"{e['kind']}:{e['label']}" for e in ms_events]
+                  if ms_events else "quiet")
+
     plans, plan_recs = [], []
     for defn in active_strategies(registry):
         sid = defn["id"]
@@ -3081,7 +3092,8 @@ def run_brief(a, log) -> int:
     idem = "daily-brief:" + day + ":" + hashlib.sha256(
         body.encode()).hexdigest()[:8]
 
-    results = {"n_plans": len(plans), "journal_appended": len(plan_recs)}
+    results = {"n_plans": len(plans), "journal_appended": len(plan_recs),
+               "registry_milestones": ms_summary}
     if not a.dry_run:
         for rec in plan_recs:
             sa.journal_append(state_dir, rec)
@@ -3131,6 +3143,23 @@ def run_brief(a, log) -> int:
             except Exception as e:
                 results["publish_error"] = str(e)
                 log(f"publish FAILED: {e}")
+        # Registry milestones: ONE aggregated /publish when the diff
+        # fired (holdout close / verdict flip / promote-retire). State
+        # commits only on publish success (or --no-publish) so a failed
+        # post retries next run instead of being swallowed.
+        ms_ok = True
+        if ms_events and not a.no_publish:
+            try:
+                mt, mb = rm.summarize(ms_events)
+                results["registry_milestone_publish"] = rm.publish(
+                    mt, mb, ms_events, day)
+                log(f"registry milestones: {mt}")
+            except Exception as e:
+                ms_ok = False
+                results["registry_milestone_publish_error"] = str(e)
+                log(f"registry milestone publish FAILED: {e}")
+        if ms_ok or a.no_publish:
+            loop["registry_milestones"] = ms_state
         marks = sa.overlay_marks(
             eod_marks_for_positions(records, data_dir), state_dir,
             regime.get("as_of"))
