@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/network-drift-audit.yml",
+  "purpose": "Read-only LAN network-state drift audit (card network-drift-audit-playbook, born of the 2026-12-28 Archer C5 AP-mode incident): per home-LAN host probes default route, global IPv4 addrs, WiFi SSIDs, gateway/anchor ping; controller-side diff flags DRIFT (foreign 192.168.x addr, off-home-net, wrong/unreachable gateway) vs NOTE (portable off-net, AP reboot); renders reports/ansible-benchmark/network-drift/<host>.yml; optional fp-deduped board-api card/comment notify.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Fully read-only on hosts: probe task changed_when:false/failed_when:false/ignore_unreachable:true, pure python3 stdlib (ip/ip -o addr/nmcli/ping) — within declared python3 capability on all workstations/portable hosts; no mutation so no apply gate required.",
+    "Board writes go through the sanctioned door: POST /card + /comment + GET /card/<id> on board-api only (never direct card YAML edits) — matches 'board-api only card write door' gate; board_notify defaults false (digest-only until explicitly enabled) matching the converge-check digest pattern.",
+    "Fingerprint dedupe is well-built: per-host drift-count fingerprint, comment dedupe on fp= match, fp=cleared lifecycle comment when drift resolves, tolerant status codes ([200,201,400] on create, 'already exists' accepted) — mirrors the fleet audit notify pattern.",
+    "Artifact path reports/ansible-benchmark/network-drift/ matches the canonical benchmark root convention; expectations externalized to vars/network-drift-defaults.yml + per-host host_vars overrides (expected_cidr/gateway/anchors/home_ssids/always_on).",
+    "Smart probe hygiene: excludes virtual/overlay ifaces (virbr/docker/veth/tailscale regex) from 192.168.0.0/16 LAN-space classification so libvirt/docker bridges don't false-positive; unreachable hosts still render a report entry; strategy:free for probe parallelism.",
+    "--limit safe: play-2 hosts pattern mirrors play-1 and every render task is run_once+delegate_to localhost (same trick as audit-fleet-services.yml); a --limit run produces consistent artifacts.",
+    "Header documents scheduling ('daily via the canonical idc02 ansible-audit-board lane'), usage, artifact location, and the incident context."
+  ],
+  "drift_or_risk": [
+    "Minor: board notify posts card create with fixed id 'ansible-network-drift' and column:backlog on every drift fingerprint change — relies on board-api dedupe/'already exists' handling; acceptable per pattern but the created card carries no requests/options (triage-style), fine for an audit digest card.",
+    "nmcli absence on non-NM hosts returns empty wifi list silently — documented in comment; acceptable."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read playbook end-to-end (415 lines) + vars/network-drift-defaults.yml referenced; verified zero mutating remote tasks (shell probe read-only, all uri calls target board-api read/write door); YAML safe_load OK (2 plays); board_notify var contract honored (common var, default false); compared vs artifact_contract + board-write-door gate"
+}

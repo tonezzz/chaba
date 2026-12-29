@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/mn01-base.yml",
+  "purpose": "Codify hand-managed host config on mn01: modules-load libvirt-msr, consolidated sudoers (90-tony password-required, retired 99-mn01-setup removed), mn01-canary script+user units, .bak/~ junk sweep, shell rc files; emits DRIFT-AUDIT line for converge-check.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only by default: every mutating task (sudoers copy w/ visudo validate, modules-load, canary deploy, junk removal, rc deploy) is gated behind `when: mn01_base_apply | bool` (default false); non-apply runs are pure stat/report.",
+    "Scope assert enforces `--limit mn01` on apply (inventory_hostname == 'mn01' + ansible_limit non-empty) — matches target_policy 'always --limit or explicit group'.",
+    "sudoers fragment install uses `validate: /usr/sbin/visudo -cf %s` — safe mutation pattern.",
+    "Declared-state convergence: targets match documented mn01 posture (sudoers consolidation 2026-12-01, canary units owned here vs enabled-state owned by converge-ocb-services via ssot.audit.hosts.yml — clean file/state split documented in header).",
+    "Secrets handled correctly: ansible_become_password via vault host_vars, no secret values in repo; NetworkManager PSK deliberately excluded.",
+    "Emits canonical `DRIFT-AUDIT playbook=...` verdict line consumed by converge-check digest lane; junk sweep enforces host-hygiene declared-or-dead rule.",
+    "YAML parses clean (python yaml.safe_load, 1 play)."
+  ],
+  "drift_or_risk": [
+    "Apply gate lacks card_id/card_ref traceability: `mn01_base_apply=true` requires --limit but nothing asserts card_id or card_ref. ssot.ansible-change-procedure.yml var_contract.gated_apply lists [card_id, card_ref, '<playbook>_approved'] and prep_plan_apply_verify.stages.apply requires 'card_id or card_ref present' — a gated apply can run untracked. Same finding class as conformance-gmail-netdata-hygiene-apply-gate (fixed 2026-12-25) and conformance-gated-apply-card-id-missing-1d21da.",
+    "Playbook not registered in ssot.ansible-change-procedure.yml playbook_registry (curated, non-exhaustive — minor discoverability gap, same note the prior card raised for its two playbooks)."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "conformance-netdata-mn01-gated-apply-gaps", "note": "New card filed this sweep covering mn01-base card_id gap + the two fully-ungated netdata playbooks."}
+  ],
+  "children": [],
+  "evidence": "read playbook end-to-end (339 lines); verified all mutating tasks carry `when: mn01_base_apply`; checked vars/asserts for card_id (absent); YAML safe_load OK; ansible-playbook blocked by dispatch-guard so syntax verified via YAML parse + task review; compared vs var_contract.gated_apply and prior sweep precedents"
+}
