@@ -669,6 +669,17 @@ def compute_metrics(rec: dict, scorer: str = "v1") -> dict:
     m["has_rd"] = bool(rd and rev and rd / rev > 0.02)
     m["rd_rev"] = (rd / rev) if (rd and rev and rev > 0) else None
 
+    # scorer="bank": attach SET-factsheet/MD&A bank pillars for the 9
+    # listed banks (scripts/vi-bank-fundamentals.py). Non-banks and
+    # unreachable sources leave m["bank"] unset -> score() falls back
+    # to the v1 legs, so the shadow variant still ranks everything.
+    if scorer == "bank":
+        bf = _bank_fundamentals()
+        if bf is not None:
+            bk = bf.bank_metrics(rec.get("symbol") or "")
+            if bk:
+                m["bank"] = bk
+
     # data sufficiency flags
     m["has_fcf"] = bool(fcf_rows)
     m["has_ni"] = bool(ni_rows)
@@ -678,6 +689,127 @@ def compute_metrics(rec: dict, scorer: str = "v1") -> dict:
 
 # --------------------------------------------------------------- scoring --
 
+_BANK_FUNDAMENTALS = None
+_BANK_FUNDAMENTALS_TRIED = False
+
+
+def _bank_fundamentals():
+    """Lazy-load scripts/vi-bank-fundamentals.py — vi-score.py itself is
+    spec-loaded by vi-paper.py so a plain sibling import would not
+    resolve. Returns the module, or None when unavailable (the bank
+    scorer then degrades to v1 legs for every name)."""
+    global _BANK_FUNDAMENTALS, _BANK_FUNDAMENTALS_TRIED
+    if not _BANK_FUNDAMENTALS_TRIED:
+        _BANK_FUNDAMENTALS_TRIED = True
+        try:
+            spec = importlib.util.spec_from_file_location(
+                "vi_bank_fundamentals",
+                Path(__file__).resolve().parent
+                / "vi-bank-fundamentals.py")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _BANK_FUNDAMENTALS = mod
+        except Exception:  # noqa: BLE001 — never break scoring
+            _BANK_FUNDAMENTALS = None
+    return _BANK_FUNDAMENTALS
+
+
+# scorer="bank" weights (card vi-bank-scorecard): bank-native pillars
+# replace the industrial legs v1 applies to banks. Missing inputs score
+# a neutral 0.3 (same convention as v1's cov_s/stab_s fallbacks) so a
+# bank with partial fundamentals still ranks on what it has.
+BANK_WEIGHTS = {"capital_adequacy": 20, "asset_quality": 20,
+                "profitability": 20, "growth": 15,
+                "owner_alignment": 10, "valuation": 15}
+
+
+def _bank_score(m: dict) -> tuple[float, dict]:
+    """Bank-native score for names carrying m['bank'] (attached by
+    compute_metrics under scorer='bank' for the 9 listed SET banks).
+    Pillars per the card: capital adequacy, asset quality, profitability,
+    growth — plus owner alignment and valuation reused from v1
+    conventions (insider/dividend track record, earnings yield, P/E, P/B).
+    """
+    b = m.get("bank") or {}
+    c: dict[str, float] = {}
+
+    # capital adequacy — CET1 is Pillar-3 disclosure and not in the SET
+    # factsheet API; proxy = equity_parent/total_assets, full marks at
+    # 15% (Thai listed banks run ~11-16%).
+    eq_a = b.get("equity_assets")
+    c["capital_adequacy"] = sat(eq_a, 0.15) if eq_a is not None else 0.3
+
+    # asset quality — reported NPL + coverage from the bank-MD&A panel
+    # where harvested (BBL/KBANK today); credit-cost proxy
+    # (-ECL reversal / avg loans, latest FY) everywhere, blended in
+    # where both exist. NPL 2%->1.0 / 5%->0; coverage 250%->1.0.
+    npl, cov, cc = (b.get("npl_ratio"), b.get("coverage_ratio"),
+                    b.get("credit_cost"))
+    q_parts = []
+    if npl is not None:
+        q_parts.append(sat((0.05 - npl) / 0.03, 1.0))
+    if cov is not None:
+        q_parts.append(sat(cov, 2.5))
+    mda_q = sum(q_parts) / len(q_parts) if q_parts else None
+    cc_q = sat(-cc / 0.03, 1.0) if cc is not None else None
+    if mda_q is not None:
+        c["asset_quality"] = (0.6 * mda_q + 0.4 * cc_q
+                              if cc_q is not None else mda_q)
+    elif cc_q is not None:
+        c["asset_quality"] = cc_q
+    else:
+        c["asset_quality"] = 0.3
+
+    # profitability — latest ANNUAL factsheet-ratio period: ROE 13%,
+    # NIM 4%, ROA 3% full marks (Thai bank norms ~8-15% / ~3-5% / ~2-4%).
+    roe = b.get("roe")
+    nim = b.get("nim")
+    roa = b.get("roa")
+    c["profitability"] = (0.4 * (sat(roe, 0.13) if roe is not None else 0.3)
+                          + 0.3 * (sat(nim, 0.04) if nim is not None else 0.3)
+                          + 0.3 * (sat(roa, 0.03) if roa is not None else 0.3))
+
+    # growth — latest YoY from factsheet_growth: loans 8%, deposits 8%,
+    # net profit 10% full marks; missing legs -> neutral 0.3.
+    gl, gd, gn = (b.get("loan_growth"), b.get("deposit_growth"),
+                  b.get("np_growth"))
+    c["growth"] = (0.5 * (sat(gl, 0.08) if gl is not None else 0.3)
+                   + 0.3 * (sat(gd, 0.08) if gd is not None else 0.3)
+                   + 0.2 * (sat(gn, 0.10) if gn is not None else 0.3))
+
+    # owner alignment — identical construction to the v1 leg: insider
+    # ownership + dividend consistency (banks pay real dividends, so
+    # this leg discriminates on payout track record).
+    ins = m.get("held_insiders")
+    ins_s = sat(ins, 0.30) if ins is not None else 0.3
+    dy = m.get("dividend_yield")
+    dy5 = m.get("div5y_avg_yield")
+    div_s = 0.0
+    if dy and dy > 0:
+        div_s += 0.5
+    if dy5 and dy5 > 0:
+        div_s += 0.5
+    if div_s == 0.0 and m.get("dividend_rate"):
+        div_s = 0.4
+    c["owner_alignment"] = 0.45 * ins_s + 0.45 * min(div_s, 1.0) + 0.10 * 0.5
+
+    # valuation — earnings yield vs required yield only: bank "FCF"
+    # (Yahoo annualFreeCashFlow) is not meaningful for lenders, so the
+    # v1 owner-earnings leg is replaced by plain earnings yield. P/E
+    # and P/B sanity identical to v1.
+    req = REQ_YIELD.get("TH", 0.09)
+    ey = m.get("earnings_yield")
+    yld_s = sat(ey, req) if ey is not None else 0.0
+    pe = m.get("trailing_pe")
+    pe_s = sat(max(0.0, 25.0 - (pe or 99.0)) / 15.0, 1.0) if pe else 0.3
+    pb = m.get("price_book")
+    pb_s = sat(max(0.0, 3.0 - (pb or 99.0)) / 2.0, 1.0) if pb else 0.3
+    c["valuation"] = 0.5 * yld_s + 0.25 * pe_s + 0.25 * pb_s
+
+    total = sum(c[k] * BANK_WEIGHTS[k] for k in BANK_WEIGHTS)
+    return total, c
+
+
 def score(m: dict, region: str, scorer: str = "v1"
           ) -> tuple[float, dict]:
     """Layer-1 VI business score -> (total 0-100, component breakdown).
@@ -686,8 +818,16 @@ def score(m: dict, region: str, scorer: str = "v1"
     is the parallel-track proposal (card ...-b1266f): cyclical earnings
     penalty on consistency, discriminating moat proxies, mid-cycle
     valuation normalisation. See docs/reports/vi-score-v2-*.md.
+    scorer="bank" (card vi-bank-scorecard) uses bank-native pillars for
+    names with m['bank'] attached; all other names fall through to v1.
     """
     c: dict[str, float] = {}
+
+    # bank scorer: bank-native pillars where fundamentals exist;
+    # everything else (non-banks, banks without data) keeps v1 legs so
+    # the shadow book stays a full-universe ranking.
+    if scorer == "bank" and m.get("bank"):
+        return _bank_score(m)
 
     # profitability quality (w20): ROE>15%, ROIC>10%, margin stability
     roe_s = sat(m.get("roe"), 0.20)          # full marks at 20% ROE
@@ -850,6 +990,10 @@ def intrinsic_value(m: dict, region: str, scorer: str = "v1"
         iv = min(iv_fcf, iv_earn)
     else:
         iv = iv_fcf or iv_earn
+    if scorer == "bank" and m.get("bank"):
+        # banks are valued on earnings — Yahoo FCF is not meaningful
+        # for lenders, so the owner-earnings leg is dropped.
+        iv = iv_earn
     return iv, iv_fcf, iv_earn
 
 
@@ -939,12 +1083,14 @@ def main() -> int:
     ap.add_argument("--us", type=int, default=len(US_TICKERS))
     ap.add_argument("--no-bars", action="store_true")
     ap.add_argument("--refresh", action="store_true")
-    ap.add_argument("--scorer", choices=("v1", "v2", "v3", "dividend-owner", "v1-no-quality"), default="v1",
+    ap.add_argument("--scorer", choices=("v1", "v2", "v3", "dividend-owner", "v1-no-quality", "bank"), default="v1",
                     help="v1 = live paper-track scorer (default, unchanged); "
                          "v2 = parallel-track: cyclical penalty + moat fix + mid-cycle valuation; "
                          "v3 = ablation: owner+valuation neutral 0.5; "
                          "dividend-owner = owner_alignment only; "
-                         "v1-no-quality = v1 minus quality pillars")
+                         "v1-no-quality = v1 minus quality pillars; "
+                         "bank = bank-native pillars for SET banks "
+                         "(vi-bank-scorecard), v1 legs elsewhere")
     ap.add_argument("--json", type=Path, default=None)
     ap.add_argument("--md", type=Path, default=None)
     ap.add_argument("--fund-max-age", type=int, default=75,

@@ -1,0 +1,89 @@
+title: 'vi-bank-scorecard: scorer="bank" shadow variant — bank-native pillars on SET factsheets + MD&A panel (mark-only)'
+subtitle: scripts/vi-score.py bank scorer + scripts/vi-bank-fundamentals.py data layer + vi-paper.py SHADOW_VARIANTS entry
+icon: chart
+
+decision:
+  summary: >
+    Card vi-bank-scorecard. v1's industrial legs (net-debt/EBITDA,
+    interest coverage, capex/rev, R&D) cannot separate Thai banks —
+    moat_proxies lands ~0.33 and balance_sheet on meaningless proxies
+    for every bank, so the scorer cannot rank strong vs weak banks
+    (BBL.BK gated at 61 on ~2.5x leverage / ~2.8x interest coverage,
+    reports/vi-score-2026-12-19.md). Added scorer="bank": for the 9
+    listed SET banks it replaces the industrial pillars with
+    bank-native ones — capital adequacy (equity/assets proxy; CET1 is
+    Pillar-3 and NOT in the SET factsheet API), asset quality (MD&A
+    NPL+coverage where the bank-mda-panel harvest covers the name —
+    BBL/KBANK today — blended with a credit-cost proxy
+    -ECL/avg-loans computed for every bank), profitability
+    (ROE/NIM/ROA, latest ANNUAL factsheet-ratio period), growth
+    (loan/deposit/NP YoY, latest factsheet_growth). Owner alignment
+    and valuation reuse v1 conventions except the FCF leg is dropped
+    (bank "FCF" is not meaningful — IV = earnings yield only).
+    Non-bank names and banks without reachable fundamentals fall back
+    to the v1 legs -> the shadow book stays a full-universe ranking.
+    Verified on real cached fundamentals: all 8 cached banks score
+    distinctly (68.3-76.2 vs v1's flat 56.7-61.9) and a simulated
+    shadow_select picks bank names; v1 scores byte-identical.
+  what_changed: >
+    scripts/vi-bank-fundamentals.py (NEW): TH_BANK_TICKERS (the 9
+    SET sector=BANK Listed names from set_pit_sectors.csv), read-only
+    loaders for the set50_factsheets api/ harvest (bank form
+    accountFormId=1: BS 104/109/110/111/123, IS 125-139; ratio +
+    growth endpoints carry ROE/ROA/NIM/net-margin and YoY growth in
+    percent units) and the committed docs/reports/bank-mda-panel-*.csv
+    (NPL/coverage, newest file wins). Resolution order for the api
+    dir: VI_FACTSHEET_API_DIR env -> repo-relative
+    experiments/gold-thb-usd-causality/data/set50_factsheets/api
+    (exists on the tony-dell exec checkout; ~1.1G doc-store is NOT in
+    the shared data tier) -> $DATA_DIR path. bank_metrics() is
+    lru_cached, returns None for non-banks/unreachable sources.
+    scripts/vi-score.py: compute_metrics attaches m['bank'] only when
+    scorer='bank'; score() early-returns _bank_score(m) for names with
+    m['bank'] (BANK_WEIGHTS capital 20 / asset-quality 20 /
+    profitability 20 / growth 15 / owner 10 / valuation 15; missing
+    inputs -> neutral 0.3 per v1 convention); intrinsic_value() uses
+    iv_earn only for bank-scored names; --scorer choices += 'bank'.
+    scripts/vi-paper.py: SHADOW_VARIANTS += {"id":"bank",
+    "scorer":"bank","sector_cap":None} — scorer-string variant, so
+    extra_scorers/variant_view/period['shadow'] echo pick it up
+    automatically; no sector fetch needed (no cap/exclude/top_n/
+    projection/min_hold_q); live_select v1 fast-path unaffected.
+  evidence: >
+    con01 worktree test with real fundamentals caches + factsheet api
+    dirs pulled read-only from tony-dell: bank_metrics resolves all 9
+    banks (BBL equity/assets 0.125, NPL 3.2%/cov 322% from MD&A;
+    SCB ROE 9.65%/NIM 3.52%/loan-growth 2.8% FY25+9M26; credit cost
+    -1.0%..-2.4% across banks). score(m,'TH','bank') vs v1 on the same
+    recs: BBL 70.0 (v1 61.3), KBANK 76.2 (59.6), SCB 76.1 (56.7),
+    KTB 71.7 (59.7), TCAP 74.8 (59.5), TISCO 71.7 (61.2), KKP 68.9
+    (58.8), TTB 68.3 (61.9); PTT.BK non-bank -> identical 72.7 v1
+    score (hybrid fallback). shadow_select on the variant widens to
+    top-quintile (only 1 name passes score>=60 AND px<=0.77*IV — bank
+    MOS is tight because banks trade near earnings-IV) and picks
+    KBANK/SCB/TCAP. Edge cases: empty/sparse bank dict -> neutral
+    0.3s or v1 fallback; api dir absent -> v1 legs for all names.
+  caveats: >
+    (a) CET1 proxy is equity/assets (~12-16%), not Pillar-3 CET1/RWA —
+    directionally right, coarser than the card's wording; real CET1
+    needs Bank of Thailand regulatory filings (future harvest).
+    (b) MD&A NPL/coverage coverage is BBL+KBANK only; other banks
+    score asset_quality on the credit-cost proxy alone (flagged via
+    has_mda_quality/sources in m['bank']). (c) TCAP.BK is a
+    hire-purchase finance co inside SET sector=BANK — its
+    equity/assets 0.53 saturates capital_adequacy; acceptable for a
+    shadow variant, noted for the verdict review. (d) The factsheet
+    api dir must exist on the host running vi-paper refresh — it does
+    on tony-dell exec; on hosts without it the variant silently scores
+    everything v1 (documented degradation, not an error). (e) Bank
+    scores run ~68-76 vs non-bank v1 ~40-73, so the bank book will be
+    bank-heavy at the top — that IS the experiment (v1 under-ranked
+    banks), but the promotion bar still requires forward outperformance.
+  next: >
+    Next scheduled vi-paper refresh picks the variant up automatically
+    (update_shadow setdefaults the ledger entry; seed-shadow not
+    required). Watch period['shadow']['bank'] names/notes vs live.
+    Optional follow-ups: extend bank-mda-panel harvest to SCB/KTB/
+    KBANK-peers for real NPL/coverage; source CET1 from BOT
+    regulatory returns; FIN-sector finance cos (TIDLOR/MTC/SAWAD/KTC)
+    use a different statement form — out of scope v1.
