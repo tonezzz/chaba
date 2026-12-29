@@ -1,0 +1,114 @@
+id: ansible-ledger-board-notify-blind-to-nam-6ab1c4
+title: ansible-ledger board_notify blind to namespaced card vars (immich_upgrade_card_id, cost_card_ref, card_ref)
+column: backlog
+updated: 2026-12-29 15:12
+tags:
+- conformance
+- ansible
+- debt
+spec: 'Conformance sweep (kk-mac-gdrive-backup-yml-gated-applies-l-9acdee, 2026-12-29) found scripts/ops/ansible-ledger.py
+  _note_var only extracts meta[card_id] when the extra-var key is literally ''card_id'' (line ~104). Playbooks using
+  namespaced or alternate traceability vars enforce gated-apply asserts in-playbook but their real runs never post
+  the board-api comment — invisible on the card:
+
+
+  - ansible/playbooks/immich-upgrade.yml: immich_upgrade_card_id
+
+  - ansible/playbooks/lane-cost-guard.yml: cost_card_ref
+
+  - ansible/playbooks/ada-ocb-plan.yml / ada-ocb-preflight.yml / ada-ocb-verify.yml: card_ref (SSOT-sanctioned alias
+  per var_contract.gated_apply ''card_id or card_ref'')
+
+
+  kk-mac-gdrive-backup.yml was fixed by renaming kk_backup_card_id -> card_id, but the systemic gap remains for
+  the others.
+
+
+  Fix (recommended): extend _note_var in scripts/ops/ansible-ledger.py to match traceability keys by regex (^|_)card_(id|ref)$
+  so card_id, card_ref, *_card_id, *_card_ref all populate meta.card_id (first wins, consistent with current ''or''
+  merge). Alternative: normalize every playbook to literal card_id — larger diff, and card_ref is SSOT-blessed so
+  the ledger should learn it anyway.
+
+
+  Done when: _sanitize_args simulation shows card_id captured for -e card_ref=X, -e immich_upgrade_card_id=X, -e
+  cost_card_ref=X; board_notify condition (apply and card_id and not check) true for each; affected verdict JSONs
+  under docs/reports/conformance/verdicts/ updated or annotated; ansible-ledger.py docstring updated.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798531949
+  touched_paths:
+  - ansible/playbooks/ada-ocb-plan.yml
+  - ansible/playbooks/immich-upgrade.yml
+  - ansible/playbooks/lane-cost-guard.yml
+  - docs/reports/conformance/verdicts
+  - host:kk-mac-gdrive-backup
+  - host:kk-mac-gdrive-backup-yml-gated-applies-l-9acdee
+  - scripts/ops/ansible-ledger.py
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-29 15:12
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 15:12
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 15:12
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-sweep-20261228-spec-gap (docs/reports/conformance/verdicts);
+    kk-mac-gdrive-backup-yml-gated-applies-l-9acdee (ansible/playbooks/immich-upgrade.yml, host:kk-mac-gdrive-backup)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-gdrive-backup-yml-gated-applies-l-9acdee'' (doing/running
+    shares 9acdee, apply, backup, debt, gdrive, traceability)'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares apply, comment, diff,
+    playbook)'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares json, match)'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/idle shares invisible,
+    json)'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares blind, extend)'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    json, match)'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares playbook,
+    upgrade)'
+- at: 2026-12-29 15:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares condition,
+    their)'
+ref: KNB-3627
+awaiting_action: true
