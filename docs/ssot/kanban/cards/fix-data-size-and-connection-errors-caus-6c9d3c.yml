@@ -1,16 +1,12 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
 column: review
-updated: 2026-12-29 16:41
+updated: 2026-12-29 16:46
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
-- at: 2026-12-26 06:57
-  from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-26T00:47:24Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-26 07:00
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.80 > 0.7)'
@@ -760,6 +756,10 @@ comms:
     — merge-sweep auto-landed). Verified on main: test_transient_retry 13/13. Found+fixing a NEW unrelated regression:
     Drop-34 single-embed (d8c9bb89) made bank=all hit live embed-pool-shim under MockTransport tests — test_cms_plane_circuit
     2 fails ~10s stalls; fix in _single_embed_client, suite re-running now.'
+- at: 2026-12-29 16:46
+  from: chaba
+  text: 'patch-relay: relay-20261229-embed-mocktransport from tony-dell — 1404B bundle in patch-inbox (fix-data-size-and-connection-errors-caus-6c9d3c-8d4daadc25.bundle);
+    merge-sweep will land it'
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
