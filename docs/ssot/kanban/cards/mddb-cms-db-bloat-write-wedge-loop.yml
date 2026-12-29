@@ -1,7 +1,7 @@
 id: mddb-cms-db-bloat-write-wedge-loop
 title: mddb-cms DB high-water bloat/write wedge loop — emergency compaction + job-runs offload decision
-column: backlog
-updated: 2026-12-29 08:56
+column: done
+updated: 2026-12-29 10:32
 brief: 'mddb-cms write wedge is now primarily a 96GiB high-water bbolt/memory-capacity incident: compaction skipped
   because the bank was wedged, creating a self-reinforcing loop. Needs an emergency compact path plus structural
   job-runs/chat-offload decisions.'
@@ -94,6 +94,7 @@ action:
   type: manual
   touched_paths:
   - host:idc03
+  status: done
 ref: MEM-3606
 comms:
 - at: 2026-12-29 08:55
@@ -155,6 +156,19 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=ansible/playbooks/mddb-ops-maintenance.yml by devin: live
     evidence verified during read-only idc03 dig; compaction path is the existing governed maintenance lane'
+- at: 2026-12-29 10:32
+  from: devin
+  text: 'RESOLVED 2026-12-29 ~10:35 ICT — emergency compaction executed via the governed lane (this answers tony''s
+    emergency-mddb-cms-remediation-path request: yes, compaction was the right call, and the degraded write plane
+    made the outage cost near-zero).
+
+
+    Sequence: disk freed ~30G (offloaded ops precompact rollback 24G + 2 stale backups to idc02) -> mddb-ops-maintenance.yml
+    --tags compact -e mddb_compact_target=cms -e mddb_ops_compact_apply=true -> all gates passed -> ~20min planned
+    write outage -> md'
+- at: 2026-12-29 10:32
+  from: tony
+  text: moved backlog -> done
 requests:
 - id: emergency-mddb-cms-remediation-path-the-c911d5
   ask: Emergency mddb-cms remediation path? The write plane is already degraded; compaction means a planned full
@@ -183,3 +197,4 @@ requests:
   suggested: compact-after-prep — ★ compact after prep
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/mddb-ops-maintenance.yml
+claim: {}
