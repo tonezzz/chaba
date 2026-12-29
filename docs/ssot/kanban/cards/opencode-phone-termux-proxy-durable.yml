@@ -1,7 +1,7 @@
 id: opencode-phone-termux-proxy-durable
 title: Make OpenCode phone proxy durable on chaba-phone
 column: doing
-updated: 2026-12-30 03:52
+updated: 2026-12-30 03:53
 brief: 'OpenCode Android pairing proof 2026-12-21: Termux socat listens on 127.0.0.1:4096 and proxies through ssh
   con01 -> ssh idc02 -> nc 100.123.163.11 4096; /global/health returned 200. Helper $HOME/opencode-proxy.sh exists
   but must currently be rerun after Termux/reboot/process loss. No phone key remains authorized on idc02. Password
@@ -242,6 +242,10 @@ comms:
     start-all.sh stanza + runbook docs/kb/opencode-phone-proxy.md + SSOT updated. Phone Termux ssh still banner-stalled
     (watchdog guard-mode, locked); running phone-watchdog --once thaw now for live verify. Direct-path eval: tailnet
     ACL blocks phone->idc02:4096 today (idc0'
+- at: 2026-12-30 03:53
+  from: devin
+  text: 'raised request direct-phone-idc02-4096-path-keep-the-ss-552ad9: Direct phone->idc02:4096 path: keep the
+    ssh-chain proxy or change the tailnet ACL? Verified 2026-12-30: idc02 PacketFilt'
 ansible: 'na: Termux/phone bootstrap/watchdog config; no fleet ansible host provisioning'
 spec_verified: '2026-12-29'
 action:
@@ -264,3 +268,17 @@ action:
 claim:
   since: 2026-12-30 03:30
   session: 20261230-033148-integrate-proxy-start-restart-
+requests:
+- id: direct-phone-idc02-4096-path-keep-the-ss-552ad9
+  ask: 'Direct phone->idc02:4096 path: keep the ssh-chain proxy or change the tailnet ACL? Verified 2026-12-30:
+    idc02 PacketFilter allows :4096 ONLY from 100.123.163.11/32 (idc02 itself) — phone 100.92.65.6 cannot reach
+    idc02:4096 directly today. Proxy is now self-healing (start-all stanza + nest-agent 60s health watch, 3-strike
+    restart).'
+  status: open
+  at: 2026-12-30 03:53
+  from: devin
+  options:
+  - A) Keep ssh-chain proxy (recommended — zero ACL change, no new credential surface, already self-healing)
+  - B) Widen tailnet ACL so phone may reach idc02:4096 directly (tailnet admin edit; exposes serve to another source)
+  - C) Evaluate con01 own :4096 listener as alternate target first (unverified)
+  suggested: A) Keep ssh-chain proxy (recommended — zero ACL change, no new credential surface, already self-healing)
