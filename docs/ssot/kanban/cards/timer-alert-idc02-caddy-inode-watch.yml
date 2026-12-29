@@ -1,7 +1,7 @@
 id: timer-alert-idc02-caddy-inode-watch
 title: Timer caddy-inode-watch on idc02 failing
 column: doing
-updated: 2026-12-29 17:33
+updated: 2026-12-29 17:34
 priority: high
 tags:
 - timer-alert
@@ -87,6 +87,12 @@ comms:
     finished (failed): exit=1 ate-the-failure-of-; "Spec-gap ''verify via service logs'' items can be satisfied
     in-session when the d; [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper (Lo; [timer-alert-idc03-prune-old-docs]
     finished (failed): exit=1 '
+- at: 2026-12-29 17:34
+  from: devin
+  text: 'Fixed live on idc02: ExecStart repointed /usr/local/bin -> %h/.local/bin (203/EXEC cause), daemon-reload,
+    manual run status=0/SUCCESS. Found second latent bug: watchdog watched ~/CascadeProjects/chaba-tony-dell/stacks/web
+    but web.service actually bind-mounts ~/web-srv/caddy/Caddyfile — repointed CA_FILE/CA_DIR; first run detected
+    inode 3974263 and restarted web.service (designed behavior). Awaiting next timer fire to confirm Result=success.'
 spec: 'Investigate the failure of the user systemd timer `caddy-inode-watch.service` on host idc02, which exited
   with a non-zero code on 2026-12-26 21:14. Target host: idc02. Target repo: chaba (fleet ops domain covering host
   services, systemd, and journal logs). Constraints: inspect the journal using `journalctl --user -u caddy-inode-watch.service`
