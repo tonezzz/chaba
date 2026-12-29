@@ -1,7 +1,7 @@
 id: ada-voice-land-memory-search-single-embed
 title: 'ada-voice: land Drop 34 memory_search bank=all single-embed fan-out + prod deploy gate'
 column: review
-updated: 2026-12-29 15:11
+updated: 2026-12-29 15:17
 priority: low
 tags:
 - ada-voice
@@ -72,7 +72,7 @@ deploy:
   note: 'Carries the deploy gate for Drop 34 single-embed fan-out (MEM-3128 remainder of embed-path-boot-persistence
     item 4). On approve deploy-preflight runs deploy-ada.sh on idc03: ff-merge origin/main, mass-delete/tool-lint/pytest
     gates, /ws drain, restart ada lanes.'
-  status: preflight
+  status: deployed
   preflight:
     at: 2026-12-29 01:52
     merge_sha: null
@@ -88,6 +88,12 @@ deploy:
     - 'spec-gap sibling ada-memory-search-bank-all-embed-query-o-bf4b39-spec-gap (OPS-3587) resolves as done-with-delegation
       — '
   request_id: deploy-ada-voice-land-memory-search-single-embed
+  deployed_at: 2026-12-29 15:17
+  deploy_rc: 0
+  verify:
+    ok: true
+    status: 200
+    body_head: '{"ok":true,"conversation_memory":{"summary_cached":false,"summary_ts":0.0,"recall_running":false,"gemini":{"keys_configured":1,"exhausted_key_models":0,"reset_at":"2026-12-30T15:00:00+07:00","simulate'
 ref: MEM-3586
 comms:
 - at: 2026-12-29 01:12
@@ -481,6 +487,28 @@ comms:
 - at: 2026-12-29 15:11
   from: chaba
   text: 'deploy gate: approved — running ~/.local/bin/deploy-ada.sh on idc03'
+- at: 2026-12-29 15:17
+  from: chaba
+  text: 'deploy gate: DEPLOYED — rc=0 verify=True
+
+    [deploy] drain: live ws sessions ada-ha-tony:5 — waiting
+
+    [deploy] drain: live ws sessions ada-ha-tony:5 — waiting
+
+    [deploy] drain grace expired — restarting anyway: ada-ha-tony:5
+
+    [deploy] restarting: ada-ha-tony ada-ha-ada ada-chaba ada-guest ada-ai-kraut ada-tg-relay-kk ada-tg-relay-mn
+    ada-kk ada-line-relay ada-tg-relay
+
+    [deploy] active: ada-ha-tony
+
+    [deploy] active: ada-ha-ada
+
+    [deploy] active: ada-chaba
+
+    [deploy] active: ada-guest
+
+    [deploy] active: ada-ai-kr'
 spec_verified: '2026-12-29'
 ansible: 'na: git patch application + pytest gates only; deploy execution owned by deploy-preflight after Tony approves
   (OPS-1116), no host/service config by the dispatch'
