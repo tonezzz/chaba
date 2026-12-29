@@ -1,0 +1,135 @@
+title: /apps/viz live music visualizer — Navidrome wiring + screen pairing
+subtitle: >
+  Dispatch of kanban card live-music-viz-apps-viz (OPS-3335, parent
+  OPS-2690). Tony's 2026-12-22 decision: live-viz-first — build
+  /apps/viz/, pair macbook+omen screens, trigger from chaba-phone.
+  Most of the pipeline already existed from the 2026-12-19 OPS-2690
+  work; this pass added Navidrome-native track resolution, remote
+  actions, presets, a library picker, and the screen-pairing script.
+icon: music
+
+planning:
+  goal: >
+    /apps/viz/ renders live reactive visuals from Navidrome on
+    tony-macbook + tony-omen fullscreen, synced via the input-bridge
+    viz director, triggerable from chaba-phone.
+  scope: >
+    Worktree code only (viz page, navidrome.js client, input-bridge
+    POST /viz fields, send-viz.sh, pair-screens.sh, phoneapp.py viz
+    panel) + live verification through the existing deployed pieces.
+  owner: devin (dispatch)
+  related_focus:
+    - label: card
+      file: docs/ssot/kanban/cards/live-music-viz-apps-viz.yml
+    - label: parent card
+      file: docs/ssot/kanban/cards/music-visualization-music-video-pipeline-39a888.yml
+
+processing:
+  status: done
+  architecture: >
+    /apps/viz/ (stacks/web/public/apps/viz/) is a static page served by
+    the tony-dell Caddy file_server fallthrough. navidrome.js is a
+    Subsonic client (token auth t=md5(pw+salt), shared localStorage key
+    chaba_music_auth with /apps/music/); #auth=<u>:<salt>:<t> URL
+    fragment bootstraps unattended displays without putting the token
+    in access logs. nd:// refs (song|album|playlist|search|latest|
+    preset|cmd) resolve client-side to stream.view URLs + metadata.
+    The input-bridge (idc03 :3010, edge /api/input-bridge/*) is the
+    director: POST /viz writes viz-now.json, displays poll
+    GET /viz-now every 4s. pair-screens.sh launches a dedicated
+    viz-chrome profile fullscreen on DISPLAY :20 of each screen.
+    phoneapp.py proxies /vizsend -> bridge /viz and renders the 🎚 Viz
+    panel on chaba-phone.
+  changes:
+    - >-
+      stacks/web/public/apps/viz/navidrome.js (new): Subsonic client,
+      nd:// resolver, PRESETS (samples/latest/kk-favorites/night-drive/
+      golden-hour/pressure/slow-light/strange/world-echoes), ?ndbase=
+      override, #auth fragment bootstrap, unlockWithPassword, search.
+    - >-
+      stacks/web/public/apps/viz/app.js: track objects {url,kind,title,
+      artist,album,cover,duration}; resolveEntries/setEntries for
+      nd:// + objects; execAction play|pause|stop|next|prev|toggle;
+      ndgate unlock overlay; findp library search picker; cover thumb;
+      director poll handles navidrome/preset/action/theme/viz with
+      media-key dedupe (action merges must not restart playback) and
+      nd://cmd/* refs always firing.
+    - >-
+      stacks/web/public/apps/viz/index.html: navidrome.js tag, ndgate,
+      findp, cover img.
+    - >-
+      stacks/web/input-bridge/server.mjs: POST /viz accepts navidrome
+      (string|object), preset, action, theme, viz; media POSTs replace
+      state, modifier POSTs merge; action is transient — actionAt
+      timestamp, GET /viz-now hides action older than 15s so stale
+      commands can't refire on later merges.
+    - >-
+      scripts/viz/send-viz.sh: k=v or raw JSON; nd=/preset=/action=/
+      navidrome.<k>= forms; two compat fallbacks for old bridges
+      (nd:// refs into tracks[]; borrow current media for
+      modifier-only POSTs).
+    - >-
+      scripts/viz/pair-screens.sh (new): launch|status|stop fullscreen
+      viz-chrome on tony-macbook + tony-omen (DISPLAY :20,
+      ~/.config/viz-chrome profile, CDP :9222 localhost), #auth
+      bootstrap from ~/.config/secrets/navidrome.env.
+    - >-
+      scripts/host/chaba-phone/phoneapp.py: /vizsend passes
+      src/action/preset/navidrome/viz/theme through with nd:// fallback;
+      viz panel gains preset select + play/next/prev/stop-screen
+      buttons; viznow label understands action/preset/navidrome.
+  verification:
+    local_headless: >
+      worktree served on :8899, headless chrome + CDP probe: nd://latest
+      resolved via live Navidrome (auth fragment) -> "1/3 KK —
+      Half-Light I" playing 0:15/2:40, canvas pixel avg 46.9 (viz
+      rendering), gate auto-dismissed, auth persisted to
+      chaba_music_auth.
+    local_director: >
+      ?dir=/viz-now.json probe: {navidrome:{latest:true}} assignment
+      applied (theme wave), then merged {action:"next"} advanced to
+      "2/3 Half-Light II" without reloading — media-dedupe + transient
+      action verified.
+    live_bridge: >
+      POST /api/input-bridge/viz with resolved Half-Light album
+      (3 stream.view URLs, fresh md5 token) -> 200, GET /viz-now
+      returns it. send-viz.sh theme=matrix|wave round-trips through the
+      OLD deployed bridge via fallback (media borrow).
+    live_screen_macbook: >
+      pair-screens.sh launch -> viz-chrome fullscreen on :20, CDP probe:
+      track "2/3 stream.view…" playing 0:20/2:30, theme:matrix applied
+      live after POST (then restored wave), canvas avg 82.8, gate none.
+    live_screen_omen: >
+      pair-screens.sh launch -> "launched (cdp up)", /json lists the
+      /apps/viz/ tab with #auth URL. Playback-state probe pending —
+      tony-omen ssh began timing out mid-session (host was reachable
+      for the launch; likely suspend/tailscale blip).
+    phone_trigger: >
+      phoneapp.py panel extended in repo; chaba-phone itself is
+      unreachable this session (sshd :22 refused, Termux :8022 banner
+      timeout, phoneapp :8000 dead — known doze-freeze per
+      docs/kb/android-honor-freezer-recovery.md). End-to-end phone
+      trigger NOT verified live; /vizsend code path is unit-shaped and
+      the bridge endpoints it calls are verified.
+  deployment_notes: >
+    - /apps/viz/* is static — lands on tony-dell edge via the hourly
+      chaba-served-mirror-sync after merge; no Caddy change needed.
+    - input-bridge server.mjs canonical deploy is the idc03 podman
+      quadlet (stacks/idc03/input-bridge/) — clean navidrome/preset/
+      action fields need that unit restarted on the new code; until
+      then send-viz.sh/phoneapp fallbacks deliver equivalent behavior
+      through src/tracks nd:// encoding (works once the new page JS is
+      live).
+    - navidrome stream tokens are md5(password+salt) — they die on kk
+      password rotation; pair-screens.sh recomputes #auth each launch,
+      and nd:// refs re-resolve per display so pages self-heal. The
+      viz-now.json media URLs still embed a token snapshot — prefer
+      nd:// assignments once the new bridge is live.
+    - pgrep -f self-match trap: any ssh remote command containing the
+      pattern text matches its own bash -c cmdline — pair-screens.sh
+      uses CDP :9222 liveness + bracket patterns instead.
+  known_gaps:
+    - chaba-phone doze-frozen; phone-side trigger unverified (panel
+      code ready, deploys with next phoneapp sync).
+    - tony-omen playback probe incomplete (ssh timeout after launch).
+    - kk-viz.service (:8322) is KK's separate player — untouched.

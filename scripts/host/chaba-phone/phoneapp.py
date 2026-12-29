@@ -238,15 +238,7 @@ def app_proxy(method, path, query="", body=None):
         return 0, "application/json", json.dumps(
             {"error": f"app debug unreachable: {e}"}).encode()
 
-def vizsend(body):
-    src = str(body.get("src") or "").strip()
-    if not src:
-        return 400, {"error": "src required"}
-    payload = {"src": src}
-    theme = str(body.get("theme") or "").strip()
-    if theme:
-        payload["theme"] = theme
-    payload["viz"] = bool(body.get("viz", True))
+def _viz_post(payload):
     data = json.dumps(payload).encode()
     r = urllib.request.Request(VIZ_API, data=data, method="POST",
         headers={"Content-Type": "application/json"})
@@ -257,6 +249,67 @@ def vizsend(body):
         return e.code, {"error": e.read()[:300].decode(errors="replace")}
     except Exception as e:
         return 0, {"error": f"viz bridge unreachable: {e}"}
+
+def _viz_nd_fallback(payload):
+    """Old bridges accept only src/tracks — fold nd/preset/action into
+    nd:// refs appended to tracks (OPS-3335 compat; page resolves each
+    entry, nd://cmd/* are commands). Never clobbers an explicit src."""
+    p = dict(payload)
+    nd = p.pop("navidrome", None)
+    preset = p.pop("preset", None)
+    action = p.pop("action", None)
+    refs = []
+    if nd is not None:
+        if isinstance(nd, str):
+            refs.append(nd if nd.startswith("nd://") else "nd://" + nd)
+        else:
+            k, v = next(iter(nd.items()), (None, None))
+            refs.append("nd://latest" if k == "latest" else f"nd://{k}/{v}")
+    if preset:
+        refs.append(f"nd://preset/{preset}")
+    if action:
+        refs.append(f"nd://cmd/{action}")
+    if refs:
+        existing = []
+        if p.get("src"):
+            existing.append(p.pop("src"))
+        existing += p.get("tracks") or []
+        p["tracks"] = (existing + refs)[:50]
+    return p
+
+def vizsend(body):
+    src = str(body.get("src") or "").strip()
+    action = str(body.get("action") or "").strip().lower()
+    preset = str(body.get("preset") or "").strip().lower()
+    nd = body.get("navidrome")
+    if isinstance(nd, str):
+        nd = nd.strip() or None
+    elif isinstance(nd, dict):
+        nd = {k: str(v).strip() for k, v in nd.items() if str(v).strip()} or None
+    else:
+        nd = None
+    if not (src or action or preset or nd):
+        return 400, {"error": "src, action, preset or navidrome required"}
+    payload = {}
+    if src:
+        payload["src"] = src
+    theme = str(body.get("theme") or "").strip()
+    if theme:
+        payload["theme"] = theme
+    payload["viz"] = bool(body.get("viz", True))
+    if action:
+        payload["action"] = action
+    if preset:
+        payload["preset"] = preset
+    if nd:
+        payload["navidrome"] = nd
+    code, d = _viz_post(payload)
+    if code == 400 and (action or preset or nd) and not src:
+        code, d = _viz_post(_viz_nd_fallback(payload))
+        if code == 200:
+            d = dict(d or {})
+            d["compat"] = "nd:// src encoding (old bridge)"
+    return code, d
 
 def viznow():
     try:
@@ -1485,11 +1538,12 @@ input,textarea{width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0
 <div style="margin:8px"><button onclick="quickcap()">＋ Capture</button> <button id=vbtn onclick="voice()">🎤 Voice</button> <button onclick="document.getElementById('vfile').click()">👁 Vision</button> <button onclick="newscard()">📰 News</button> <button onclick="vizpanel()">📺 Viz</button> <button onclick="musicpanel()">🎵 Music</button> <button onclick="remotepanel()">🖥 Remote</button> <a class=abtn href="/needs-you">🗳 Needs You</a> <a class=abtn href="https://idc03.taila0626a.ts.net/apps/ha/ada-tony/" target="_blank" rel="noopener">🗣 Ada</a> <a class=abtn href="https://tony-dell.taila0626a.ts.net/apps/ada/" target="_blank" rel="noopener">🧭 Hub</a> <a class=abtn href="https://musics.surf-thailand.com/viz/" target="_blank" rel="noopener">🎵 KK Music</a> <a class=abtn href="/compose">🎼 Compose</a> <a class=abtn href="https://photos.surf-thailand.com/" target="_blank" rel="noopener">📷 Photos</a> <input type=file id=vfile accept="image/*" capture="environment" style="display:none"> <b>Quick comment</b><input id=cid placeholder="card id e.g. OPS-1234"><textarea id=ctext rows=2 placeholder="comment text"></textarea><button onclick="comment()">Post comment</button><button onclick="inbox()">→ Focus inbox</button></div>
 <div id=vizp class=vizp style="display:none">
 <div class=vt>Send to screens <span id=viznow class=tag></span></div>
-<input id=vsrc list=vl placeholder="/apps/viz/samples/kk-underworld.mp3 or /apps/yt-cache/viz/x.mp4">
-<datalist id=vl><option value="/apps/viz/samples/kk-test-lofi-30s.mp3"><option value="/apps/viz/samples/kk-underworld.mp3"><option value="/apps/viz/samples/kk-mix1-neonhymn.mp3"><option value="/apps/yt-cache/viz/kk-underworld-waves-spectrum.mp4"></datalist>
+<input id=vsrc list=vl placeholder="/apps/viz/samples/x.mp3 · /apps/yt-cache/viz/x.mp4 · nd://playlist/KK Favorites">
+<datalist id=vl><option value="/apps/viz/samples/kk-test-lofi-30s.mp3"><option value="/apps/viz/samples/kk-underworld.mp3"><option value="/apps/viz/samples/kk-mix1-neonhymn.mp3"><option value="/apps/yt-cache/viz/kk-underworld-waves-spectrum.mp4"><option value="nd://latest"><option value="nd://playlist/KK Favorites"><option value="nd://search/night drive"></datalist>
 <select id=vtheme><option value="">theme: keep</option><option>bars</option><option>wave</option><option>spectrum</option><option>orb</option><option>matrix</option></select>
+<select id=vpreset><option value="">preset: none</option><option>samples</option><option>latest</option><option>kk-favorites</option><option>night-drive</option><option>golden-hour</option><option>pressure</option><option>slow-light</option><option>strange</option><option>world-echoes</option></select>
 <label style="font-size:13px"><input type=checkbox id=voviz checked style="width:auto"> viz overlay</label>
-<button onclick="vizsend()">Send ▶</button> <button onclick="vizphone()">▶ Phone</button> <button onclick="vizstop()">⏹</button> <button onclick="viznowfetch()">refresh</button>
+<button onclick="vizsend()">Send ▶</button> <button onclick="vizphone()">▶ Phone</button> <button onclick="vizaction('play')">⏵</button> <button onclick="vizaction('next')">⏭</button> <button onclick="vizaction('prev')">⏮</button> <button onclick="vizaction('stop')">⏹ scr</button> <button onclick="vizstop()">⏹ ph</button> <button onclick="viznowfetch()">refresh</button>
 </div>
 <div id=rp class=vizp style="display:none">
 <div class=vt>Remote desktop — Guacamole (tony-dell)</div>
@@ -1612,8 +1666,9 @@ document.getElementById("vfile").addEventListener("change",async e=>{
 function vizpanel(){const p=document.getElementById("vizp");p.style.display=p.style.display==="none"?"block":"none";if(p.style.display==="block")viznowfetch()}
 function musicpanel(){const p=document.getElementById("mp");p.style.display=p.style.display==="none"?"block":"none";if(p.style.display==="block"&&!p.dataset.ld){document.getElementById("mpf").src="https://tony-dell.taila0626a.ts.net/apps/music/";p.dataset.ld="1"}}
 function remotepanel(){const p=document.getElementById("rp");p.style.display=p.style.display==="none"?"block":"none";if(p.style.display==="block"&&!p.dataset.ld){document.getElementById("rpf").src="https://tony-dell.taila0626a.ts.net/apps/guac/";p.dataset.ld="1"}}
-async function viznowfetch(){const r=await j("/viznow","GET");const n=document.getElementById("viznow");const v=r&&r.viz;n.textContent=v?("now: "+String(v.src||"").split("/").pop()+(v.theme?" · "+v.theme:"")):"idle"}
-async function vizsend(){const src=document.getElementById("vsrc").value.trim();if(!src)return alert("need src");const b={src,viz:document.getElementById("voviz").checked};const t=document.getElementById("vtheme").value;if(t)b.theme=t;const r=await j("/vizsend","POST",b);alert(JSON.stringify(r).slice(0,300));viznowfetch()}
+async function viznowfetch(){const r=await j("/viznow","GET");const n=document.getElementById("viznow");const v=r&&r.viz;if(!v){n.textContent="idle";return}const what=v.action?("cmd:"+v.action):(v.preset||String(v.navidrome||v.src||"").split("/").pop()||"?");n.textContent="now: "+what+(v.theme?" · "+v.theme:"")}
+async function vizsend(){const src=document.getElementById("vsrc").value.trim();const preset=document.getElementById("vpreset").value;if(!src&&!preset)return alert("need src or preset");const b={viz:document.getElementById("voviz").checked};if(src)b.src=src;if(preset)b.preset=preset;const t=document.getElementById("vtheme").value;if(t)b.theme=t;const r=await j("/vizsend","POST",b);alert(JSON.stringify(r).slice(0,300));viznowfetch()}
+async function vizaction(a){const r=await j("/vizsend","POST",{action:a,viz:document.getElementById("voviz").checked});alert(JSON.stringify(r).slice(0,300));viznowfetch()}
 async function vizphone(){const src=document.getElementById("vsrc").value.trim();const r=await j("/vizplay","POST",{src:src||null});alert(JSON.stringify(r).slice(0,300))}
 async function vizstop(){const r=await j("/vizplay","POST",{stop:true});alert(JSON.stringify(r).slice(0,200))}
 load();setInterval(load,120000);
