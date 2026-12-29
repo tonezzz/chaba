@@ -43,7 +43,7 @@ MIGRATED = {
     "yomi-update-active":     ("idc03",     "15m", 900,  "15min"),
     "mcp-debug-h3-sync":      ("tony_dell", "10m", 60,   "10min"),
     "tony-dell-health-snapshot": ("tony_dell", "5m", 60, "5min"),
-    "network-scan-tony":      ("tony_dell", "15m", 120,  "15min"),
+    "network-scan-tony":      ("tony_dell", "15m", 300,  "15min"),
     "lesson-drift-check":     ("tony_dell", "1d",  90,   "1440min"),
 }
 
