@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: doing
-updated: 2026-12-30 05:28
+updated: 2026-12-30 05:29
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -61,16 +61,9 @@ action:
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
   verified: false
   runner: mn01
+  task_id: 20261230-052850-phase-1-pool-expansion-no-code
 ref: OPS-3530
 comms:
-- at: 2026-12-29 08:32
-  from: tony
-  text: 'answered phase-3-s4-artifact-write-is-mechanicall-962689: fix-then-fasttrack — land the OPS-3545 tool_denial
-    scoring fix first (card doc-draft-agent-local-tool-denial-fails-a90740, backlog), then I run lane_gate fast-track
-    S3->S4 on idc02 with attestation; k'
-- at: 2026-12-29 08:32
-  from: chaba
-  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 - at: 2026-12-29 08:35
   from: tony
   text: 'answered gemini-free-keys-05-08: mint — I''ll mint the 4 keys'
@@ -827,6 +820,16 @@ comms:
 - at: 2026-12-30 05:28
   from: mn01
   text: claimed
+- at: 2026-12-30 05:29
+  from: chaba
+  text: started devin-task-20261230-052850-phase-1-pool-expansion-no-code on mn01 (dispatch executor=devin)
+- at: 2026-12-30 05:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 8 (110824, con01):
+    re-; [opencode-lane-promote-con01-lane-stage-s-f4f0d3] primer injected 8 lesson(s): [; [opencode-lane-capacity-expansion-grow-ca-9b8d90]
+    attempt 12 (mn01) DONE — verif; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 9 (160542, con01):
+    Pha; [opencode-lane-capacity-expansion-grow-ca-9b8d90] merge-sweep: dispatch/20261229; [timer-alert-idc03-fleet-jobs-report]
+    finished (failed): prof'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -962,4 +965,6 @@ requests:
   answer: tony-fasttrack — I run lane_gate fast-track S3->S4 on idc02 myself
 claim:
   since: 2026-12-30 05:28
+  session: 20261230-052850-phase-1-pool-expansion-no-code
 review_kind: verify
+awaiting_action: true
