@@ -1,7 +1,7 @@
 id: decision-models-card-judgment-eval
 title: 'Decision-plane eval: open-weight System-1 models (Laya / Joey-1 / Kev) on card-judgment'
 column: doing
-updated: 2026-12-29 22:36
+updated: 2026-12-29 22:37
 brief: Benchmark verified open-weight System-1 decision models (convaiinnovations/laya 421M, baselabs/joey-1 2B,
   Kev, Bespoke-Nimble-9B) in scripts/bench/card-judgment/score.py against live jevos/jev-student.
 priority: medium
@@ -310,6 +310,10 @@ comms:
     (choice=answer@0.0, all parse-fail). jevos corpus ~done, corpus-v4 auto-chained; laya-en ~55%. kev-0.8b: CPU
     serve pathologically slow (~min/case, no fla kernels) — retrying on GTX1650 CUDA. joey-1/elephant/mammoth CUDA-only
     engine + Nimble-9B ~9-18GB: local-infeasible on this host; hosted arms need spend approval.'
+- at: 2026-12-29 22:37
+  from: devin
+  text: 'raised request hosted-arms-baseten-joey-1-elephant-1-ma-3c8427: Hosted arms (Baseten joey-1/elephant-1/mammoth-1,
+    OpenRouter fallbacks) cost real spend. Local zero-spend eval covers la'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — bench scorer only; any persistent serving unit lands as a separate ansible card'
 action:
@@ -332,3 +336,14 @@ claim:
   since: 2026-12-29 21:32
   session: 20261229-213345-decoupled-track-b-from-nestcod
 review_kind: verify
+requests:
+- id: hosted-arms-baseten-joey-1-elephant-1-ma-3c8427
+  ask: Hosted arms (Baseten joey-1/elephant-1/mammoth-1, OpenRouter fallbacks) cost real spend. Local zero-spend
+    eval covers laya + kev-0.8b + baselines. Approve hosted spend to complete spec coverage?
+  status: open
+  at: 2026-12-29 22:37
+  from: devin
+  options:
+  - No — ship zero-spend packet with hosted arms marked not-run
+  - Yes — approve hosted arms (Baseten Model API ~$0.01/1M tok, est <$1 total)
+  suggested: No — ship zero-spend packet with hosted arms marked not-run
