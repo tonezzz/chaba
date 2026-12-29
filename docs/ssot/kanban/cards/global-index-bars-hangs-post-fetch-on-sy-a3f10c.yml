@@ -1,7 +1,7 @@
 id: global-index-bars-hangs-post-fetch-on-sy-a3f10c
 title: global-index-bars hangs post-fetch on SYN-SENT socket (no timeout)
 column: doing
-updated: 2026-12-29 18:38
+updated: 2026-12-29 18:41
 priority: medium
 tags:
 - ops
@@ -147,6 +147,13 @@ comms:
     [job-health-sweep] NEW failure on idc02: ansible-audit-b; [job-auto-health-idc02] [job-health-sweep] NEW failure
     on idc02: ansible-repo-sy; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: ansible-repo-sy;
     [timer-alert-idc03-chaba-education-report] VERIFIED-HEALED 20'
+- at: 2026-12-29 18:41
+  from: devin
+  text: 'ROOT CAUSE + FIX (dispatch aad9323): hang was NOT in fetch_global_indexes.py — it was the post-fetch set.csv
+    siamchart bootstrap in fetch_global_indexes_wave2.py (--only bovespa,msci_em,ftse writes global_indexes_wave2_fetch.json,
+    THEN bootstraps set.csv via _fetch_zip SIAM_FULL timeout=600 + SIAM_YEAR timeout=300). urlopen timeout is per-socket-op:
+    create_connection retries every resolved addr with full timeout each, so a blackholed route (SYN-SENT :443)
+    + second fetch outlived shared TimeoutSt'
 spec_verified: '2026-12-29'
 ansible: 'na: code fix card — timeout bug in script, not provisioning'
 action:
