@@ -1,0 +1,80 @@
+id: idc03-host-cpu-saturation-wedge-residual
+title: idc03 host CPU saturation — residual mddb wedge driver after MEM-3515
+column: backlog
+updated: 2026-12-29 07:53
+brief: idc03 (4c/16G) runs at load 14-24 with mddb leader+cms, ollama LLM (qwen3:8b at ~94% CPU for 10h+), and 49
+  user services. mddb-cms wedged again overnight 12-28/29 from host contention even with the embed-store-park fix
+  live — write handlers hit 19m vs 2m timeout, search slots 4/4 rejecting. The embed amplifier is fixed; host capacity
+  is now the binding constraint.
+priority: high
+program: chaba-ci
+tags:
+- idc03,mddb,capacity
+spec: 'Evidence 2026-12-29 ~07:50: ollama llama-server qwen3:8b 94% CPU/592min since Dec28 serving continuous prompts
+  (~9.7 tok/s, task 6423+) via established conn from tony-dell 100.68.142.13; mddb-cms 78% + mddb-ops 71% CPU post-restart
+  catch-up; free shows 4.7G avail, 85% used; load 14-24. Options: (a) find and throttle the qwen3:8b caller on tony-dell
+  — LLM legs should route via llm-admission-shim/tonydell-ollama-tunnel, not direct :11434; (b) systemd CPUWeight/IOWeight:
+  mddb-cms+mddb leader priority over batch/ollama (ansible idc03-memory-guard.yml owns the drop-in dir — extend
+  there, not by hand); (c) move ollama LLM serving off idc03 entirely (it''s ''embedding fallback'' by declaration
+  but is serving qwen3:8b chat); (d) shed non-essential idc03 jobs during saturation. Done-when: idc03 load <8 sustained
+  AND mddb-cms survives a saturation window without watchdog restart.'
+ref: SYS-3598
+comms:
+- at: 2026-12-29 07:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-guest-lane-phone-reachability (host:idc03); ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap
+    (host:idc03); conformance-sweep-20261228 (host:idc03); gold-thb-usd-lab-fresh-data-csvs-live-on-f89-spec-gap-e1044b
+    (host:idc03, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares cpu, load,
+    show, sustained)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares hit, leader,
+    restart, since, timeout, wedged)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-timeout-vs-shim-budget-gap'' (review/idle shares shim,
+    timeout, wedge, wedged, write)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver,
+    since, survive, write)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-phone-reachability'' (backlog/queued shares during,
+    even, fallback)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares llm, qwen3, tunnel)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares embedding,
+    extend, mem)'
+awaiting_action: true
