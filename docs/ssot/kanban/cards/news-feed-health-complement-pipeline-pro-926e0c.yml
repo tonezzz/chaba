@@ -1,7 +1,7 @@
 id: news-feed-health-complement-pipeline-pro-926e0c
 title: 'news-feed-health complement: pipeline production counts (WP meta.source_feed + lab JSONL records)'
-column: doing
-updated: 2026-12-29 20:49
+column: backlog
+updated: 2026-12-29 20:51
 brief: 'Follow-up to news-feed-health-monitor (attempt-2 variant, deferred). The merged feed-health check probes
   feed liveness live (RSS items in window, usable-after-require) — it cannot see pipeline-side production failures:
   news-fetch.py import breakage, WP write failures, or news_sentiment.py scoring/write stalls all leave feeds looking
@@ -126,17 +126,24 @@ comms:
 - at: 2026-12-29 20:49
   from: con01
   text: claimed
+- at: 2026-12-29 20:51
+  from: con01
+  text: 'finished (failed): start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot — auto-retry queued (attempt 2/2) (column -> backlog)'
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798538210
+  status: queued
+  queued_at: 1798552316
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: con01
   repo: chaba
   attempts: 1
+  result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
+    slot'
+  last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
+    the slot'
 claim:
   since: 2026-12-29 20:49
