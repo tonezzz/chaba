@@ -1,8 +1,8 @@
 id: ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
 title: ha ssot.ui.ha.yml regenerated every 15m on tony-dell exec checkout has no commit path — perpetually dirty
   tracked file
-column: backlog
-updated: 2026-12-29 04:06
+column: doing
+updated: 2026-12-29 07:06
 tags:
 - ops
 - data-freshness
@@ -25,24 +25,6 @@ spec: 'Found during etoro-catalog-refresh-has-no-commit-path-2da7b2 audit (runbo
   stale the exposure is real, not theoretical.'
 ref: OPS-3253
 comms:
-- at: 2026-12-26 08:21
-  from: chaba
-  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
-    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
-- at: 2026-12-26 08:21
-  from: chaba
-  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
-    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
-    ansible: <playbook path> or `na: <reason>`'
-- at: 2026-12-26 08:21
-  from: chaba
-  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
-    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
-- at: 2026-12-26 08:21
-  from: chaba
-  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
-    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
-    set ansible: <playbook path> or `na: <reason>`'
 - at: 2026-12-26 08:22
   from: chaba
   text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
@@ -861,6 +843,16 @@ comms:
 - at: 2026-12-29 04:06
   from: chaba
   text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-29 07:06
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 07:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 07:06
+  from: tony-omen
+  text: claimed
 requests:
 - id: ssot-ui-ha-yml-is-regenerated-every-15m-bc0030
   ask: ssot.ui.ha.yml is regenerated every 15m on the tony-dell exec checkout and diffs every run (last_seen timestamps),
@@ -877,22 +869,17 @@ requests:
   answer: (c) strip volatile fields then commit-cadence — keep git-shipped snapshot, kill the churn
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798488773
+  status: running
+  queued_at: 1798502780
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'exit=1 evin-task-20261229-034549-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
-    | devin-task-20261229-034549-found-during-etoro-catalog-ref.service: Consumed 3.255s CPU time over 4.153s wall
-    clock time, 234.8M memory peak.'
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261229-034549-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
     | devin-task-20261229-034549-found-during-etoro-catalog-ref.service: Consumed 3.255s CPU time over 4.153s wall
     clock time, 234.8M memory peak.'
   runner: tony-omen
-  task_id: 20261229-034549-found-during-etoro-catalog-ref
 claim:
-  since: 2026-12-29 03:44
+  since: 2026-12-29 07:06
 ansible: 'na: repo script/job commit-path change for regenerated ha ui file; rides existing jobs — no unit/env config'
-awaiting_action: true
