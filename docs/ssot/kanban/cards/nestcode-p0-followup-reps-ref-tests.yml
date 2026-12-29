@@ -1,7 +1,7 @@
 id: nestcode-p0-followup-reps-ref-tests
 title: 'NestCode P0 follow-up: reps=3, weaker stage-2, reference tests, stage-1 screen'
-column: backlog
-updated: 2026-12-30 02:12
+column: doing
+updated: 2026-12-30 02:15
 brief: 'P0 pilot (OPS-3522, 2026-12-29) showed the pseudocode+tests intermediate artifact does NOT beat direct spec->code
   at n=11 (strong stage-1: 1st-pass 55% vs 64%, fix_mean 0.82 vs 0.64). Before any infra spend (bitnet.cpp, Qwen3-Coder-8B)
   this follow-up hardens the measurement.'
@@ -233,18 +233,24 @@ comms:
 - at: 2026-12-30 02:12
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 02:15
+  from: mn01
+  text: claimed
+- at: 2026-12-30 02:15
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
 spec_verified: '2026-12-29'
 ansible: 'na: eval/bench card — repo + litellm/ollama lanes only; any bitnet.cpp/ollama serving changes land as
   separate cards carrying playbook paths'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798565268
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261229-203015-follow-up-to-nestcode-pseudoco.service: Failed with result ''exit-code''.
     | devin-task-20261229-203015-follow-up-to-nestcode-pseudoco.service: Consumed 4.575s CPU time over 4.761s wall
     clock time, 249.6M memory peak.'
@@ -252,5 +258,6 @@ action:
     stale_running: 2026-12-29 21:24
     zero_commit: 2026-12-29 21:24
     zero_commit_streak: 1
+  runner: mn01
 claim:
-  since: 2026-12-29 21:22
+  since: 2026-12-30 02:15
