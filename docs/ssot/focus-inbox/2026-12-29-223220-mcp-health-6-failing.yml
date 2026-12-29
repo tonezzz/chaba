@@ -1,0 +1,48 @@
+title: 'mcp-health: 6 failing'
+subtitle: Focus inbox item
+icon: inbox
+focus:
+  label: 'mcp-health: 6 failing'
+  text: "mcp-health snapshot: 6 service(s) not healthy\n- web / KK-Mac Ollama API (local LLM lane): unknown - Command\
+    \ failed: 'curl' '-sS' '-o' '/dev/null' '-w' '%{http_code} %{redirect_url}' '--max-time' '5' 'http://100.108.217.17:11434/api/tags'\n\
+    curl: (28) Connection timed out after 5002 milliseconds\n\n- edge / map3d origin gev-cmd health: error - HTTP\
+    \ 502 (expected 200)\n- api / NotebookLM REST Auth: degraded\n- system / CPU Frequency Monitor: error - Command\
+    \ failed: ssh -o StrictHostKeyChecking=no -o BatchMode=yes -o ConnectTimeout=5 tony-omen systemctl show cpufreq-limit.service\
+    \ --property=ActiveState --property=SubState\nssh: connect to host 100.75.102.88 port 22: Connection timed out\r\
+    \n\n- system / tony-omen sensor-reader: unknown - Command failed: 'curl' '-sS' '-o' '/dev/null' '-w' '%{http_code}\
+    \ %{redirect_url}' '--max-time' '5' 'http://100.75.102.88:8001/health'\ncurl: (28) Connection timed out after\
+    \ 5002 milliseconds\n\n- system / open-jev scorer (gemma-3-4b): error - Command failed: ssh -o StrictHostKeyChecking=no\
+    \ -o BatchMode=yes -o ConnectTimeout=5 tony-omen systemctl --user show open-jev.service --property=ActiveState\
+    \ --property=SubState\nssh: connect to host 100.75.102.88 port 22: Connection timed out"
+  priority: high
+  status: draft
+  tags:
+  - health
+  - monitoring
+  - snapshot
+  - mcp-health
+  missing_info: []
+  safe_to_parallel:
+    value: false
+    reason: ''
+  subtasks:
+  - label: Investigate KK-Mac Ollama API (local LLM lane)
+    status: not_started
+  - label: Investigate map3d origin gev-cmd health
+    status: not_started
+  - label: Investigate NotebookLM REST Auth
+    status: not_started
+  - label: Investigate CPU Frequency Monitor
+    status: not_started
+  - label: Investigate tony-omen sensor-reader
+    status: not_started
+  - label: Investigate open-jev scorer (gemma-3-4b)
+    status: not_started
+ownership:
+  owner: tony
+  session: ''
+  locked: false
+  lock_reason: ''
+source:
+  session: mcp-health-snapshot
+  date: '2026-12-29'
