@@ -286,10 +286,32 @@ def main() -> None:
                     choices=["low", "medium", "high"],
                     help="litellm backend: cap reasoning-model thinking "
                          "(else they may return content=null)")
+    ap.add_argument("--allow-weak-host", action="store_true",
+                    help="override the weak-host model-size gate")
     ap.add_argument("--max-files", type=int, default=15,
                     help="skip records touching more files (spec too broad)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+
+    # Host-suitability gate (SYS-3598): idc03's ollama is declared
+    # embed-fallback-only in SSOT — a 4-core VPS. Pointing >=4B models at
+    # it produces ~10min/request timeouts, and ollama keeps generating
+    # server-side after client disconnect, so every timed-out call leaves
+    # a zombie runner burning CPU for tens of minutes.
+    weak = (args.backend == "ollama"
+            and any(h in args.ollama for h in ("idc03", "100.102.134.91")))
+    if weak and not args.allow_weak_host:
+        def _params_b(model: str) -> float:
+            m = re.search(r"(\d+(?:\.\d+)?)\s*b\b", model, re.I)
+            return float(m.group(1)) if m else 0.0
+        big = max(_params_b(args.stage1_model), _params_b(args.stage2_model))
+        if big >= 4.0:
+            ap.error(
+                f"{args.ollama} is a weak generative host (embed-fallback "
+                f"only per SSOT); {args.stage1_model}/{args.stage2_model} "
+                f"is {big}B-class and will time out while leaving zombie "
+                f"generations. Use a GPU/large-RAM host or pass "
+                f"--allow-weak-host to override.")
 
     stamp = time.strftime("%Y%m%d-%H%M%S")
     out_path = args.out or os.path.join(
