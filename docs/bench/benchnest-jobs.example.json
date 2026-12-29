@@ -1,0 +1,26 @@
+[
+  {
+    "id": "l0-slice6",
+    "lane": "l0-deterministic",
+    "kind": "local",
+    "resource_url": "http://100.123.163.11:4000/v1",
+    "min_toks_s": 0,
+    "command": ["python3", "scripts/bench-kanban-triage.py", "--lanes", "l0", "--corpus", "scripts/bench-kanban-triage-corpus.json", "--limit", "6", "--out", "/tmp"]
+  },
+  {
+    "id": "flash-lite-slice6",
+    "lane": "litellm/flash-lite",
+    "kind": "litellm",
+    "resource_url": "http://100.123.163.11:4000/v1",
+    "min_toks_s": 0,
+    "command": ["python3", "scripts/bench-kanban-triage.py", "--lanes", "flash-lite", "--corpus", "scripts/bench-kanban-triage-corpus.json", "--limit", "6", "--out", "/tmp"]
+  },
+  {
+    "id": "ollama-hermes3-3b-slice6",
+    "lane": "ollama/hermes3:3b",
+    "kind": "ollama",
+    "resource_url": "http://100.75.102.88:11434",
+    "min_toks_s": 1.0,
+    "command": ["python3", "scripts/bench-kanban-triage.py", "--lanes", "hermes", "--ollama-model", "hermes3:3b", "--ollama-lane-name", "hermes3-3b", "--corpus", "scripts/bench-kanban-triage-corpus.json", "--limit", "6", "--skip-slow-below", "1.0", "--out", "/tmp"]
+  }
+]
