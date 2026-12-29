@@ -1,0 +1,93 @@
+# instrument-state — event impulse signatures (gold pilot)
+#
+# An impulse = {dims: {dimension: delta}, magnitude, confidence,
+# halflife_days, source}. State contribution at time t:
+#   delta * magnitude * confidence * 0.5 ** (days_since / halflife_days)
+# (exponential decay — Zep-style validity window, halflife = t½).
+#
+# `match` selects event-store rows: class = event-store file name
+# (geopolitical_risk, fx_intervention, ...), subtype regex optional,
+# entities optional. Manual impulses bypass matching entirely.
+
+signatures:
+  geopolitical_escalation:
+    match: {class: geopolitical_risk, subtype: "hot_conflict|war|invasion"}
+    dims: {xauusd_trend: +0.4, sentiment_news: +0.3, real_rate_proxy: +0.1}
+    magnitude: 1.0
+    confidence: high
+    halflife_days: 21
+    note: safe-haven bid; fades as conflict normalizes
+
+  geopolitical_easing:
+    match: {class: geopolitical_risk, subtype: "ceasefire|deal|peace"}
+    dims: {xauusd_trend: -0.3, sentiment_news: -0.2}
+    magnitude: 0.8
+    confidence: medium
+    halflife_days: 14
+
+  fx_intervention_thb:
+    match: {class: fx_intervention}
+    dims: {thb_fx: -0.5, sentiment_news: -0.1}
+    magnitude: 0.9
+    confidence: high
+    halflife_days: 10
+    note: BOT selling USD strengthens THB -> negative for goldTHB
+
+  fomc_easing:
+    match: {class: macro_moc_trade, subtype: "fomc|fed.*cut|rate cut"}
+    dims: {real_rate_proxy: +0.4, xauusd_trend: +0.3}
+    magnitude: 1.0
+    confidence: high
+    halflife_days: 30
+
+  fomc_tightening:
+    match: {class: macro_moc_trade, subtype: "fomc|fed.*hike|rate hike"}
+    dims: {real_rate_proxy: -0.4, xauusd_trend: -0.3}
+    magnitude: 1.0
+    confidence: high
+    halflife_days: 30
+
+  us_macro_shock:
+    match: {class: macro_moc_trade, subtype: "cpi|nfp|jobs|inflation"}
+    dims: {xauusd_trend: -0.15, sentiment_news: -0.1}
+    magnitude: 0.6
+    confidence: medium
+    halflife_days: 7
+    note: direction depends on risk-on/off reading; conservative negative
+
+  tech_shock_riskoff:
+    match: {class: tech_shock}
+    dims: {sentiment_news: -0.2, xauusd_trend: +0.1}
+    magnitude: 0.7
+    confidence: medium
+    halflife_days: 10
+
+  political_instability_th:
+    match: {class: political_event}
+    dims: {thb_fx: -0.2, sentiment_news: -0.15}
+    magnitude: 0.6
+    confidence: medium
+    halflife_days: 14
+
+  central_bank_gold_sale:
+    match: {class: news_event, subtype: "central_bank_gold_sale"}
+    dims: {etf_flow: -0.3, sentiment_news: -0.2, xauusd_trend: -0.1}
+    magnitude: 0.9
+    confidence: high
+    halflife_days: 30
+    note: official-sector supply overhang — persistent, slow fade
+
+  equity_riskoff:
+    match: {class: news_event, subtype: "market_crash|circuit_breaker|selloff"}
+    dims: {xauusd_trend: +0.2, sentiment_news: -0.1}
+    magnitude: 0.7
+    confidence: medium
+    halflife_days: 7
+
+  tony_manual:
+    match: null  # manual impulses only — source: tony notes
+    dims: {}
+    magnitude: 1.0
+    confidence: high
+    halflife_days: 14
+    note: dims filled per-impulse; Tony's judgment as first-class input

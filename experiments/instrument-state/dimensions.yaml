@@ -1,0 +1,54 @@
+# instrument-state — dimension registry (gold pilot)
+#
+# Every dimension MUST be computable from a data source OR writable by
+# hand (source: manual / source: tony). Dimensions that are neither are
+# decoration — cut them.
+#
+# value range: [-1, +1]; + = bullish for the instrument (goldTHB).
+# Polarity is baked into each `transform` note; state.py implements it.
+
+instrument: goldTHB
+as_of: daily
+
+dimensions:
+  xauusd_trend:
+    group: market
+    desc: XAU/USD momentum, vol-scaled
+    source: experiments/gold-thb-usd-causality/data/xau_usd.csv
+    transform: z(20d_ret - 63d_ret) / realized-vol; + = bullish
+  thb_fx:
+    group: macro
+    desc: USDTHB trend — weaker THB lifts goldTHB even if XAU flat
+    source: experiments/gold-thb-usd-causality/data/usd_thb.csv
+    transform: z(20d change in USDTHB); + = THB weak = bullish goldTHB
+  real_rate_proxy:
+    group: macro
+    desc: US real 10y — high real yields are a headwind for gold
+    source: experiments/gold-thb-usd-causality/data/real10y.csv
+    transform: -z(level vs 1y); + = low real yields = bullish
+  positioning_cot:
+    group: positioning
+    desc: CFTC COT managed-money net in GC futures
+    source: experiments/gold-thb-usd-causality/data/cot_gc.csv
+    transform: z(mm_long - mm_short, 156w); raw positioning, sign TBD
+  etf_flow:
+    group: flow
+    desc: GLD tonnes 30d change — institutional gold ETF demand
+    source: experiments/gold-thb-usd-causality/data/gld_flows.csv
+    transform: z(30d sum of daily tonnes deltas); + = inflows = bullish
+  sentiment_news:
+    group: sentiment
+    desc: lexicon sentiment over XAU news corpus
+    source: experiments/gold-thb-usd-causality/data/news_sentiment_xau_hist.csv
+    transform: latest daily score normalized to [-1,1]; + = bullish
+  domestic_premium:
+    group: flow
+    desc: Bangkok retail gold price vs XAU*USDTHB implied — the
+      local-premium/manipulation dimension Tony trades on
+    source: manual  # YLG/Paotang quotes not yet machine-fed
+    transform: writable; + = local premium elevated = domestic bid
+    writable: true
+
+# Impulse contributions are ADDED to the autonomous dimension value,
+# then the whole dimension is re-clamped to [-1,1]. An impulse never
+# creates a dimension from nothing — it pushes an existing one.
