@@ -1,7 +1,7 @@
 id: ada-voice-land-memory-search-single-embed
 title: 'ada-voice: land Drop 34 memory_search bank=all single-embed fan-out + prod deploy gate'
-column: doing
-updated: 2026-12-29 15:01
+column: review
+updated: 2026-12-29 15:07
 priority: low
 tags:
 - ada-voice
@@ -55,16 +55,17 @@ action:
   - tests/test_memory_banks.py
   - tests/test_memory_fts_first.py
   - tests/test_memory_search_single_embed.py
-  status: running
+  status: done
   queued_at: 1798507096
   attempts: 2
   sweep:
     merge_err: 2026-12-29 01:40
-  result: 'exit=0 al/share/devin-dispatch/tasks/20261229-013716-land-deploy-dispatch-carries-d/transcript.json |
-    devin-task-20261229-013716-land-deploy-dispatch-carries-d.service: Consumed 46.758s CPU time over 1min 21.889s
-    wall clock time, 1.1G memory peak.'
+  result: 'exit=0 ocal/share/devin-dispatch/tasks/20261229-145934-land-deploy-dispatch-carries-d/transcript.json
+    | devin-task-20261229-145934-land-deploy-dispatch-carries-d.service: Consumed 49.351s CPU time over 1min 48.206s
+    wall clock time, 1G memory peak.'
   runner: tony-omen
   task_id: 20261229-145934-land-deploy-dispatch-carries-d
+  verified: false
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy gate for Drop 34 single-embed fan-out (MEM-3128 remainder of embed-path-boot-persistence
@@ -441,12 +442,27 @@ comms:
     patch content in tree (queryVector in mddb_client.py, single-embed fan-out in memory_ops.py, test file present).
     Gates re-run on merged HEAD: tool-lint clean, 119/119 targeted pytest pass. Attempt-2 outcome doc committed
     as e6a7798 on dispatch/20261229-145934-land-deploy-dispatch-carr'
+- at: 2026-12-29 15:07
+  from: tony-omen
+  text: 'finished (ok): exit=0 ocal/share/devin-dispatch/tasks/20261229-145934-land-deploy-dispatch-carries-d/transcript.json
+    | devin-task-20261'
+- at: 2026-12-29 15:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 15:07
+  from: chaba
+  text: pushed dispatch/20261229-145934-land-deploy-dispatch-carries-d to origin
+- at: 2026-12-29 15:07
+  from: chaba
+  text: 'test gate failed — merge held: tools:mddb_client.py:369, tools:mddb_client.py:314, tests/test_cms_plane_circuit.py::MemorySearchCmsSkipTests::test_open_circuit_skips_cms_banks_instantly'
+- at: 2026-12-29 15:07
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/main'
 spec_verified: '2026-12-29'
 ansible: 'na: git patch application + pytest gates only; deploy execution owned by deploy-preflight after Tony approves
   (OPS-1116), no host/service config by the dispatch'
 claim:
   since: 2026-12-29 14:58
-  session: 20261229-145934-land-deploy-dispatch-carries-d
 review_kind: verify
 requests:
 - id: deploy-ada-voice-land-memory-search-single-embed
