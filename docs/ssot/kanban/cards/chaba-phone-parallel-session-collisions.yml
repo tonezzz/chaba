@@ -1,7 +1,7 @@
 id: chaba-phone-parallel-session-collisions
 title: 'chaba-phone: parallel sessions collide — version codes, pushes, installs'
-column: doing
-updated: 2026-12-30 01:34
+column: review
+updated: 2026-12-30 01:43
 spec: '2026-12-24: two sessions on chaba-phone caused push rejections (branch checked out in dell copy), non-monotonic
   versionCodes (phone vc70 side-install vs channel vc68/69 blocked with VERSION_DOWNGRADE), rebase races. Mitigations
   live: publish-apk.sh enforces channel monotonicity vc=max(gitCount,channelVc+1)+EXTRA_OFFSET. Proper fix options:
@@ -225,11 +225,17 @@ comms:
     via queue-after-merge comms). Runbook: docs/ssot/jobs/kanban/2026-12-30-chaba-phone-parallel-session-collisions.yml.
     Phone-repo options (per-session branches / adb channel floor / publish mutex) raised as board request f92396
     — chaba-phone is unreachable+push-guarded from dispatch. Outcom'
+- at: 2026-12-30 01:43
+  from: con01
+  text: 'finished (ok): exit=0  posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261230-013106-2026-12-24-two-'
+- at: 2026-12-30 01:43
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 spec_verified: '2026-12-29'
 ansible: 'na: process/tooling fix (publish/branch workflow), no repeatable host provisioning'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798538193
   lane: free_lane
   lane_source: kw
@@ -238,9 +244,11 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261230-013106-2026-12-24-two-sessions-on-cha
+  result: 'exit=0  posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261230-013106-2026-12-24-two-sessions-on-cha/transcript.json
+    | devin-task-20261230-013106-2026-12-24-two-sessions-on-cha.service: Consumed 17.680s CPU time.'
+  verified: true
 claim:
   since: 2026-12-30 01:30
-  session: 20261230-013106-2026-12-24-two-sessions-on-cha
 requests:
 - id: card-ops-serialization-is-now-documented-f92396
   ask: 'Card-ops serialization is now documented (card-ops-sweep SKILL.md shared-resource surfaces + runbook docs/ssot/jobs/kanban/2026-12-30-chaba-phone-parallel-session-collisions.yml).
@@ -255,3 +263,4 @@ requests:
   - Procedural only — keep publish-apk.sh monotonicity + card-ops serialization, no phone-repo change
   suggested: Per-session branches phone/<card-id> + publish only from tony-dell sync point + adb side-installs write
     the channel floor
+review_kind: verify
