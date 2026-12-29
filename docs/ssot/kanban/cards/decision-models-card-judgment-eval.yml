@@ -1,7 +1,7 @@
 id: decision-models-card-judgment-eval
 title: 'Decision-plane eval: open-weight System-1 models (Laya / Joey-1 / Kev) on card-judgment'
 column: review
-updated: 2026-12-30 06:16
+updated: 2026-12-30 06:20
 brief: Benchmark verified open-weight System-1 decision models (convaiinnovations/laya 421M, baselabs/joey-1 2B,
   Kev, Bespoke-Nimble-9B) in scripts/bench/card-judgment/score.py against live jevos/jev-student.
 priority: medium
@@ -511,6 +511,15 @@ comms:
   text: 'pub milestone: card verified: decision-models-card-judgment-eval on idc03 — dispatch/20261230-060457-decoupled-track-b-from-nestcod
     already in origin/master — verified — held in review (open reque — dispatch/20261230-060457-decoupled-track-b-from-nestcod
     already in origin/master — verified — held in review (open request(s) [''hosted-arms-approved-but-no-ba''] [evt-72f1ea779f623500]'
+- at: 2026-12-30 06:20
+  from: chaba
+  text: 'merge-sweep: dispatch/20261229-233436-decoupled-track-b-from-nestcod conflicts with origin/master: docs/ssot/jobs/bench/2026-12-29-decision-models-card-judgment.yml,
+    scripts/bench/card-judgment/packet-decision-models-20261229/arms/jevos-corpus-v4.log, scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus-v4.json,
+    scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus-v4.log, scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-e'
+- at: 2026-12-30 06:20
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261229-233436-decoupled-track-b-from-nestcod:
+    1 commit(s) conflict with origin/master '
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card — bench scorer only; any persistent serving unit lands as a separate ansible card'
 action:
@@ -527,6 +536,11 @@ action:
     close_held: 2026-12-29 17:07
     stale_running: 2026-12-29 22:29
     session_gone: 2026-12-29 22:30
+    conflict_sig: b08543f677e1|docs/ssot/jobs/bench/2026-12-29-decision-models-card-judgment.yml, scripts/bench/card-judgment/packet-decision-models-20261229/arms/jevos-corpus-v4.log,
+      scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus-v4.json, scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus-v4.log,
+      scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus-v4.md, scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus.json,
+      scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus.log, scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus.md,
+      scripts/bench/card-judgment/packet-decision-models-20261229/build_packet.py, scripts/bench/card-judgment/packet-decision-models-20261229/manifest.json
   runner: con01
   task_id: 20261230-060457-decoupled-track-b-from-nestcod
   verified: true
@@ -557,3 +571,26 @@ requests:
   - Descope hosted arms — mark joey-1/elephant-1/mammoth-1 not-run (credential-blocked), close card on local coverage
   - Try HF Inference Providers instead — needs HF token with billing (also absent)
   suggested: Provide BASETEN_API_KEY — add to ~/.config/secrets/ on a runner host or paste here
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261229-233436-decoupled-track-b-from-nestcod: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/bench/2026-12-29-decision-models-card-judgment.yml,
+    scripts/bench/card-judgment/packet-decision-models-20261229/arms/jevos-corpus-v4.log, scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus-v4.json,
+    scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus-v4.log, scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus-v4.md,
+    scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus.json, scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus.log,
+    scripts/bench/card-judgment/packet-decision-models-20261229/arms/laya-en-corpus.md, scripts/bench/card-judgment/packet-decision-models-20261229/build_packet.py,
+    scripts/bench/card-judgment/packet-decision-models-20261229/manifest.json. Merge con01: by hand, or retry/abandon
+    the card.'
+  status: open
+  at: 2026-12-30 06:20
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
