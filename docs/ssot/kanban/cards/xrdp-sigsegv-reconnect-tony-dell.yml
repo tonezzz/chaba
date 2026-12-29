@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell
 title: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
-column: review
-updated: 2026-12-30 04:28
+column: backlog
+updated: 2026-12-30 04:32
 priority: medium
 tags:
 - xrdp
@@ -262,26 +262,32 @@ comms:
 - at: 2026-12-30 04:28
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-30 04:32
+  from: tony
+  text: queued for processing
+- at: 2026-12-30 04:32
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:tony-dell); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell); ada-voice-land-zombie-session-reaper-deploy-spec-gap
+    (host:tony-dell); ada-voice-land-zombie-session-reaper-deploy (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798541929
+  status: queued
+  queued_at: 1798579920
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261229-184734-intermittent-xrdp-0-10-1-4-1ub/transcript.json
     | devin-task-20261229-184734-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 7min 29.081s CPU time, 494.9M
     memory peak, 0B memory swap peak.'
   last_failure: 'exit=1  devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
     | devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 3.948s CPU time over 5.554s wall
     clock time, 254M memory peak.'
-  runner: idc02
-  task_id: 20261229-184734-intermittent-xrdp-0-10-1-4-1ub
-  verified: true
   sweep:
     close_held: 2026-12-29 19:09
     spec_cov_carded: xrdp-sigsegv-reconnect-tony-dell-spec-gap
@@ -307,4 +313,3 @@ requests:
   answer: Apply enable_dynamic_resizing=false to [Xorg] in /etc/xrdp/xrdp.ini + restart xrdp.service only (recommended
     — surgical, reversible, kills crash class, keeps egfx)
 review_kind: verify
-awaiting_action: true
