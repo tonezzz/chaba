@@ -1,7 +1,7 @@
 id: chaba-phone-in-app-diagnostics-screen-ws-1b2266
 title: 'chaba-phone: in-app diagnostics screen — WS close codes, reconnects, gate/VAD stats, heartbeat ack'
-column: backlog
-updated: 2026-12-30 04:52
+column: doing
+updated: 2026-12-30 05:52
 priority: medium
 tags:
 - chaba-phone
@@ -47,7 +47,7 @@ spec: 'Repo: chaba-phone (Android, Kotlin). Add a Diagnostics section/screen (To
   builds happen on tony-omen (JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2, sdk.dir=/home/tony/Android/Sdk).'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798579292
   touched_paths:
   - host:tony-dell
@@ -55,7 +55,7 @@ action:
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261229-104012-repo-chaba-phone-android-kotli/transcript.json
     | devin-task-20261229-104012-repo-chaba-phone-android-kotli.service: Consumed 4min 10.019s CPU time, 341.0M
     memory peak, 0B memory swap peak.'
@@ -63,6 +63,7 @@ action:
     close_held: 2026-12-29 11:22
     spec_cov_carded: chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
     stale_running: 2026-12-29 20:22
+  runner: mn01
 comms:
 - at: 2026-12-29 09:37
   from: chaba
@@ -516,11 +517,14 @@ comms:
 - at: 2026-12-30 04:52
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 05:52
+  from: mn01
+  text: claimed
 ref: MED-3611
 spec_verified: '2026-12-29'
 ansible: 'na: android app code change only, no host config'
 claim:
-  since: 2026-12-29 20:10
+  since: 2026-12-30 05:52
 requests:
 - id: diagnostics-spec-gap-commit-is-build-ver-b9d9f7
   ask: Diagnostics spec-gap commit is build-verified on tony-omen but dispatch sessions cannot push — merge it into
@@ -538,4 +542,3 @@ requests:
   answer: 'Merge on tony-dell: git fetch omen, merge dispatch/20261229-diag-screen-gap into main, publish per repo
     convention'
 review_kind: verify
-awaiting_action: true
