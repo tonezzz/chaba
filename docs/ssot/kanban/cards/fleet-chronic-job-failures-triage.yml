@@ -1,7 +1,7 @@
 id: fleet-chronic-job-failures-triage
 title: Chronic fleet job failures triage — 7d ledgers (2026-12-20)
 column: doing
-updated: 2026-12-30 00:57
+updated: 2026-12-30 01:07
 brief: 'Failed user units are everywhere (idc03 25, tony-dell 13, idc02 12, tony-omen 10, con01 6) and the 7-day
   job-run ledgers show most are not one-offs. 100% failing: ci-master-transition-watch (531/531), chaba-pytest-suite
   (13/13), aihub-credit-usage-sweep (28/28). High-rate: wp-cam-snapshot 69%, timer-timeline-update 68%, house-timeline
@@ -228,6 +228,13 @@ comms:
 - at: 2026-12-30 00:57
   from: devin
   text: 'attempt 2 started on tony-dell: pulling job-runs ledgers + host-status snapshots, building per-job verdicts'
+- at: 2026-12-30 01:07
+  from: devin
+  text: 'ROOT CAUSE found for rsync/ssh cluster: idc03 rebooted 12-29 22:12 (clean shutdown 22:01, kernel 6.8.0-155->163)
+    and cloud-init regenerated ALL ssh host keys at boot (/etc/ssh keys timestamped 22:12). Fleet known_hosts pins
+    are stale -> every ssh/rsync to idc03 fails. Verified new ed25519 key SHA256:uy4OJnZtZFxoEEXGaxsbBEMvcM6C+GZcH0Hni5rCXG4
+    == idc03 own /etc/ssh pubkey over tailscale. Explains board-statics-sync@dell (rsync 12), web-srv-sync@idc02
+    (rsync 255), likely more. Updating known_hosts'
 spec_verified: '2026-12-20'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
