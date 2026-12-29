@@ -182,8 +182,9 @@ WATCHLIST = [
      "file": "~/.config/secrets/ha-michael-live.env", "var": "HASS_TOKEN",
      "url": "http://michael-ha.taila0626a.ts.net:8123"},
     # cloudflare — cfat_ (idc*, DNS-capable) + cfut_ (dell/omen, workers).
-    {"id": "cf-idc01", "kind": "cf", "host": "idc01",
-     "file": "~/.config/secrets/cloudflare.env", "var": "CF_API_TOKEN"},
+    # cf-idc01 dropped 2026-12-29 — host retired 2026-11-14 (card
+    # fleet-status-data-quality); its secrets slot was a permanent
+    # 'host unreachable' probe gap.
     {"id": "cf-idc02", "kind": "cf", "host": "idc02",
      "file": "~/.config/secrets/cloudflare.env", "var": "CF_API_TOKEN"},
     {"id": "cf-idc03", "kind": "cf", "host": "idc03",

@@ -110,7 +110,9 @@ def check_timers() -> tuple[str, str]:
 
 def check_units_failed() -> tuple[str, str]:
     bad = []
-    for h in ("idc03", "idc01", "tony-dell"):
+    # idc01 dropped 2026-12-29 — host retired 2026-11-14, probe was a
+    # permanent 'unreachable' warn (card fleet-status-data-quality).
+    for h in ("idc03", "tony-dell"):
         rc, out = _sh(
             f'ssh -o BatchMode=yes -o ConnectTimeout=8 {h} '
             '"systemctl --user --failed --no-legend 2>/dev/null"', 30)

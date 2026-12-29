@@ -1,0 +1,143 @@
+title: fleet-status data-quality — mcp-health freshness, postgres check, backup digest, idc01 retirement sweep
+date: 2026-12-29
+dispatch: 20261229-235222-four-small-fixes-from-the-2026
+card: fleet-status-data-quality
+source: 2026-12-18 systemwide status assessment (items D–G)
+
+problem: |
+  Four small data-quality gaps from the 2026-12-18 assessment:
+  (D) mcp-health get_health_status presented the latest stored
+      health_checks row as current with no freshness bound — a
+      month-old verdict could read as pass/fail;
+  (E) the Postgres health entry was disabled with a stale premise
+      ("no remote podman check") while two live chaba-postgres-16
+      containers existed and neither was monitored;
+  (F) fleet-status digest showed no backup freshness, and the
+      assessment flagged chaba-backup units on tony-omen as failed;
+  (G) idc01 (retired 2026-11-14) still generated unreachable-audit
+      noise and rendered as a live host in chaba memory.
+
+resolution: |
+  D. mcp-servers/mcp-health/server.js — added STATUS_STALE_MS (24h)
+     + freshnessOf()/effectiveStatus() helpers. Every latest-row read
+     path now reports stale stored verdicts as status "unknown" with
+     the stored value preserved in last_status plus stale/age_hours:
+     get_health_status, get_health_summary (last_check_stale /
+     last_check_age_hours annotations), analyze_dependencies,
+     get_troubleshooting_info. check_health already stamps
+     timestamp via DEFAULT CURRENT_TIMESTAMP and re-probes live —
+     unchanged. Threshold rationale: the snapshot sweep writes every
+     ~15min, so >24h means dead writer or de-configured service.
+
+  E. docs/ssot/infrastructure/ssot.health.home.datastore.yml +
+     ssot.health.mobile.yml — postgres repointed idc03 -> tony_dell
+     (the app-facing primary per ssot.services.yml tony-dell section
+     and DATABASE_URL consumers at 100.68.142.13:5432; quadlet
+     chaba-postgres-16.service "restored to live" on dell) and
+     re-enabled: checkContainerService supports remote hosts via
+     execOnHealthHost ssh — proven live by the enabled iCloud MCP
+     container check on mn01. New postgres-idc03 entry monitors the
+     second live instance (chaba-postgres.service quadlet) which
+     hosts the mcp-health health_checks DB itself — a dead instance
+     would blind the monitor silently. Verified live: both containers
+     "Up (healthy)"; remote podman ps over ssh works.
+
+  F. scripts/chaba/fleet-status.py — new backups section fed by
+     collect_backup(): GET board-api /backup-heartbeat, verdicts
+     computed by importing backup-freshness-watch.py's own
+     load_repos/evaluate (single-sourced — digest and the 30-min
+     watcher cannot disagree; >stale_after_h = finding). Renders
+     "N/M fresh — oldest last-success Xh ago (repo)" plus per-repo
+     failing lines (cap 6). Also covers chaba-backup on tony-omen via
+     _omen_backup_verdict() reading ~/var/chaba/backup-state.json —
+     that producer predates the heartbeat registry (system units, not
+     ssot.jobs.yml). Verified live: "23/25 fresh — oldest
+     last-success 70h ago (restic-tony-dell-home), 2 need attention"
+     surfacing real findings (mddb-backup-idc03 reported-failure,
+     monitor-backup-heartbeat-watchdog no-heartbeat).
+     tony-omen units: chaba-backup.service/.timer +
+     chaba-backup-monitor are SYSTEM units (ansible/files/tony-omen)
+     — verified live 2026-12-30: last backup success
+     2026-12-29 02:02:47+07, monitor fired 24min prior, neither unit
+     failed. The assessment-era failure had already cleared; the 9
+     failed USER units on omen are job-rendered and tracked by
+     job-health-sweep (separate triage card), not backup units.
+
+  G. idc01 retirement sweep:
+     - ssot.jobs.yml: dropped idc01 from config.repo (kills the
+       jobs-render-drift host probe WARN) and removed the
+       flood-hub-poll job — its only runner, undeclarable without a
+       repo host, and the FLOODS_API_KEY is IP-locked to idc01's dead
+       egress. Historical context preserved in
+       docs/ssot/jobs/ada/2026-11-24-flood-hub-keyless-prep.yml and
+       the archived flood-hub-integration card; the poll script
+       scripts/ada/flood-hub-poll.py stays for any future re-host.
+     - Deleted systemd/generated/idc01/ + docs/ssot/generated/
+       jobs.idc01.yml; re-ran render-jobs-catalog.py (other host
+       catalogs byte-identical). jobs-render-drift --repo-only:
+       7 ok / 0 fail.
+     - scripts/audit/chaba-audit.py: idc01 out of check_units_failed
+       probe tuple (was a permanent unreachable warn).
+     - scripts/ops/key-watch.py: cf-idc01 secrets slot removed
+       (permanent host-unreachable probe gap).
+     - scripts/ops/review-sweep.py: idc01 out of KNOWN_HOSTS.
+     - scripts/monitor-coverage-lint.py: idc01 out of HOSTS (dead
+       entry — services.yml has no idc01 section anyway).
+     - scripts/report/pull-report-metas.sh: idc01 rsync source
+       removed (was soft-fail noise).
+     - ssot.values.yml: idc01 hosts entry gains status: retired +
+       corrected note.
+     - ssot.chaba.memory.yml: home hosts include now uses
+       key: hosts.* + skip_status: [retired] — verified via
+       render-memory's run_query: idc01 drops from the rendered
+       inventory, all live hosts remain. (hosts.* is required —
+       skip_status cannot filter inside a whole-map value.)
+     - ssot.mysystem.home.yml: context.agent warm-DR description ->
+       RETIRED, deploy note drops idc01 public.
+     - Already-correct, untouched: ssot.idc01.yml (retired doc),
+       ssot.audit.hosts.yml (retired: true, audit-hosts.py skips),
+       ansible inventory (disabled group), ssot.services.yml
+       (follower_idc01 RETIRED), backlog-audit RETIRED tuple,
+       jobs-render-drift docstring.
+
+verify: |
+  - node --check server.js via idc03 node v18 (con01 has no node):
+    SYNTAX-OK.
+  - fleet-status.py --check on con01 renders the backups section
+    live (output above); py_compile clean.
+  - yaml.safe_load on all edited yml: clean.
+  - jobs-render-drift.py --repo-only: 7 ok, 0 warn, 0 fail.
+  - render-memory run_query simulation: idc01 absent from hosts
+    inventory.
+  - Live probes: ssh idc03 podman ps -> chaba-postgres-16 Up
+    (healthy); ssh tony-dell podman ps -> chaba-postgres-16 Up 4
+    days (healthy); GET /backup-heartbeat 200 with 25 repo beats.
+
+deploy_notes: |
+  No deploy performed (dispatch scope). Changes take effect on the
+  normal paths: mcp-health reads ssot.health.*.yml from its checkout
+  at next repo sync; fleet-status.py runs on the chaba-fleet-status
+  job set per host; memory renders pick up the manifest on the next
+  chaba-render-memory tick; jobs-render-drift stops probing idc01
+  once this merges.
+
+spec_coverage:
+  - item: "D. mcp-health freshness — last_checked stamped, >24h stale -> unknown"
+    status: done
+    note: "effectiveStatus() on all four latest-row read paths; check_health already stamps via DEFAULT CURRENT_TIMESTAMP"
+  - item: "E. Postgres check reflects reality"
+    status: done
+    note: "repointed to app-facing tony-dell primary + added idc03 instance; both re-enabled, remote container check proven"
+  - item: "F. backup freshness in fleet-status digest"
+    status: done
+    note: "backups section live in --check output; chaba-backup omen covered via backup-state.json; omen units verified healthy"
+  - item: "G. idc01 retired — drop from audit host lists + refresh memory render"
+    status: done
+    note: "all live consumers cleaned; memory inventory verified idc01-free; flood-hub-poll removed with config.repo"
+
+lessons:
+  - "render-memory skip_status only filters list-valued queries — a map key needs 'hosts.*' to expand entries before filtering."
+  - "ssot.health container checks DO support remote hosts via execOnHealthHost ssh — 'no remote podman check' notes are stale; iCloud MCP@mn01 is the live precedent."
+  - "board-api /backup-heartbeat + backup-freshness-watch evaluate() is the single source for backup verdicts — import it rather than re-implementing thresholds."
+  - "Two live chaba-postgres-16 containers exist (tony-dell app-facing + idc03 health-DB) — SSOT notes saying 'migrated to idc03' are stale; check ssot.services.yml + audit.hosts.yml for the live truth."
+  - "idc01's host key differs across hosts' known_hosts — ssh warns but StrictHostKeyChecking=no still connects; fleet probes tolerate it."

@@ -92,8 +92,8 @@ LOCAL_NAMES = {socket.gethostname().split(".")[0]}
 # split needs the known fleet set (longest prefix wins). Mirrors the
 # dispatch fleet; unknown prefixes stay skipped.
 KNOWN_HOSTS = sorted(
-    {"tony-dell", "tony-omen", "tony-macbook", "idc01", "idc02", "idc03",
-     "mn01", "con01", "kk-mac"},
+    {"tony-dell", "tony-omen", "tony-macbook", "idc02", "idc03",
+     "mn01", "con01", "kk-mac"},  # idc01 retired 2026-11-14
     key=len, reverse=True)
 
 

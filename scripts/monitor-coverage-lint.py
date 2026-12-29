@@ -15,8 +15,8 @@ import yaml
 
 SERVICES = "docs/ssot/infrastructure/ssot.services.yml"
 HEALTH_GLOB = "docs/ssot/infrastructure/ssot.health*.yml"
-HOSTS = ("tony-dell", "tony-omen", "michael", "mn01", "idc01", "idc03",
-         "tony-ha", "michael-ha")
+HOSTS = ("tony-dell", "tony-omen", "michael", "mn01", "idc03",
+         "tony-ha", "michael-ha")  # idc01 retired 2026-11-14
 LIVE = re.compile(r"^(implemented|active|running)", re.I)
 # non-service config blocks that appear under host sections
 NOT_SERVICE = {"notes", "deployment", "secrets", "network"}
