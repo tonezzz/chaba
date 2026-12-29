@@ -1,7 +1,7 @@
 id: michael-ha-offdevice-backup
 title: 'michael-ha: recurring off-device backup + SD wear plan'
 column: doing
-updated: 2026-12-30 02:27
+updated: 2026-12-30 02:39
 brief: michael-ha (Raspberry Pi 5, HAOS 18.5) runs from a 32G SD card manufactured 09/2023 with no UPS known and
   no cloud backup agent. Until 2026-12-20 its only two backups lived on the same SD (deleted after the newest was
   copied to tony-dell:~/backups/michael-ha/). A single SD failure would currently lose all config changes since
@@ -172,6 +172,11 @@ comms:
     backup agents = hassio.local + cloud.cloud, no auto-backup configured. Plan: CIFS share on tony-dell (dockerized
     samba, tailnet-only) + ha mounts default_backup_mount + weekly auto-backup schedule via backup/config/update.
     SD-wear decision to follow in runbook.'
+- at: 2026-12-30 02:39
+  from: devin
+  text: 'Backup #1 (ce88dbfb, 1.14GB, encrypted) completed locally; integrity verified via can_decrypt_on_download=OK
+    + tar structure OK (12 addons, DB, ssl). Fixed agent targeting: now dual-agent hassio.local(retention=1)+hassio.dell_backup(retention=4)
+    on CIFS share tony-dell:445 (tailnet-only). Backup #2 in-flight to exercise off-device path.'
 spec_verified: '2026-12-20'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
