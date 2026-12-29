@@ -1,0 +1,88 @@
+title: 'VI SET filing-date PIT audit — true SET filing dates replace assumed 150d lag (vi-set-pit-fundamentals)'
+subtitle: scripts/vi-set-pit-audit.py + vi-score.py --pit-dir — quantified lookahead delta on 87-name TH universe
+icon: search
+
+decision:
+  summary: >
+    Card vi-set-pit-fundamentals (OPS-3299), historical-backfill leg of
+    the PIT fundamentals work (forward archive = vi-pit-fundamentals-
+    archive OPS-3155, done). Built scripts/vi-set-pit-audit.py which
+    merges TRUE SET filing dates from two already-harvested tony-dell
+    stores — xlsx_panel.jsonl (parsed FIN zips; publish timestamp is
+    embedded in the zip filename NNNNTYPE<DDMMYYYY><hhmmss>...T.zip,
+    old-scheme names resolved via filing_urls_pre2023.jsonl) and
+    fundamentals_panel.jsonl (SET factsheet API lane, 931 tickers,
+    factsheet_fin_{is,bs,cf} downloadUrl timestamps, ~12-month span
+    guard) — into data/vi-set-pit/filing_map.json
+    ({ticker:{endDate:{statement_group:earliest_public_date}}},
+    negative-lag parser mislabels dropped). Re-scored the 87-name TH
+    vi-score universe at 8 quarter-ends 2024-03-31..2025-12-31, three
+    arms differing only in fundamentals availability (price +
+    quoteSummary snapshot fields fixed, same convention as the
+    2026-12-15 audit): naive (asOfDate<=D period-end keying), pit
+    (true filing date<=D, per-type statement-group gating), lag150
+    (prior convention, continuity). Scorer = unmodified vi-score.py
+    v1 compute_metrics/score/intrinsic_value.
+  findings: >
+    docs/reports/vi-set-pit-audit-2026-12-29.{md,json}. Headline:
+    period-end keying inflates TH scores mainly AT fiscal year-ends —
+    2024-12-31 mean +2.30/max +29.59 (TFG), 2025-12-31 mean +2.54/max
+    +23.17 (STECON); other quarter-ends ~0. Overall 696 name-dates:
+    mean +0.82, mean|Δ| 1.30, rank mean|Δ| 2.99 (max 63), 12 gate
+    flips. Measured ANNUAL filing lag: median 56d, p90 ~60d, tail to
+    ~240d+ (late filers like CPAXT FY2023 filed 2024-09-30 — a fixed
+    lag cannot see this; naive-pit +19.1 persisted Q1-Q3). The 150d
+    convention is accidentally accurate AT year-ends (naive-pit +2.30
+    vs naive-lag150 +2.40) but ~3x too conservative off-boundary
+    (2024-03-31: pit scores ~9pts ABOVE lag150 because FY2023 was
+    already public). Non-Dec FY ends matter: AOT Sep-FY boundary
+    +19.9 at 2024-09-30, AEONTS Feb-FY gate flip at 2025-03-31.
+    Live scorer unaffected — Yahoo only serves filed data; exposure
+    is confined to period-end-keyed backtests (now measured, not
+    assumed).
+  pit_input_path: >
+    vi-score.py --pit-dir <dir>: ingest per-symbol PIT records
+    ({quoteSummary, timeseries full history, pit.filing}) built by
+    `vi-set-pit-audit.py --emit-store` into data/vi-set-pit/fund/;
+    timeseries filtered to periods publicly filed on/before run date
+    via per-type statement-group filing dates (+150d fallback for
+    unmapped periods). Additive flag only — gate/selection/scoring
+    untouched, default Yahoo path unchanged. Verified: PTT.BK keeps
+    FY2021-23 at asof=2024-12-31 (FY2024 filed 2025-02-20), adds it at
+    2025-03-31.
+  data_provenance: >
+    Source panels are NOT in the shared data tier (set50_factsheets
+    ~1.1G doc-store): pulled read-only via scp from tony-dell
+    ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/
+    set50_factsheets/{xlsx_panel,fundamentals_panel,
+    filing_urls_pre2023,news_index_pre2023,filing_manifest,
+    harvest_summary}.jsonl + ~/CascadeProjects/chaba/data/
+    {vi-backtest/timeseries,vi-score/fundamentals}/*.json into this
+    worktree's gitignored data/. Rebuild: re-pull then run
+    scripts/vi-set-pit-audit.py [--emit-store].
+  caveats: >
+    (1) Values are today's Yahoo snapshot — restatement leak identical
+    to the US EDGAR audit's documented caveat (companyfacts has no
+    as-first-filed vintages either). (2) quoteSummary snapshot fields
+    (price/PE/PB/div yield/insider%) are current-only — no PIT variant
+    exists; held fixed across arms so deltas isolate the fundamentals
+    channel. (3) fundamentals_panel gives the API-LINKED (usually
+    latest) filing per period+endpoint; where an amendment is the only
+    row the first-public date is overestimated (conservative). (4) 2
+    recent period-ends unmapped (AEONTS 2023-02-28, STECON 2023-12-31)
+    + all pre-2023 periods use the 150d fallback — all eligible under
+    every arm in the 2024-25 window so no score impact. (5) Universe
+    = 88 cached .BK names (liquid SET top-80-ish), not the PIT roster
+    — survivorship caveat stands (vi-th-pit-book owns that leg).
+  files:
+    - scripts/vi-set-pit-audit.py
+    - scripts/vi-score.py
+    - docs/reports/vi-set-pit-audit-2026-12-29.md
+    - docs/reports/vi-set-pit-audit-2026-12-29.json
+    - docs/ssot/jobs/analysis/2026-12-29-vi-set-pit-audit.yml
+  verify: >
+    python3 scripts/vi-set-pit-audit.py --smoke   # 3 syms x 2 dates,
+    offline (uses data/ caches). Full run ~1min CPU, no network.
+    vi-score.py --pit-dir smoke: `python3 scripts/vi-score.py --pit-dir
+    data/vi-set-pit/fund --no-bars --thai 3 --us 0` scores from the PIT
+    store without touching Yahoo fundamentals.
