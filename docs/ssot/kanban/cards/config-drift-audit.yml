@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
 column: review
-updated: 2026-12-29 16:22
+updated: 2026-12-30 06:57
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -278,6 +278,13 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
     is required by devin: bulk triage: stamp missing metadata'
+- at: 2026-12-30 06:57
+  from: chaba
+  text: "[config-drift-audit 2026-12-30 06:49] drift signature changed:\n- idc02-base.yml @ idc02: drift — 0 /etc
+    target(s) missing, 2 junk file(s)\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/idc02-base.yml
+    --limit idc02 -e idc02_base_apply=true\n- fleet-health.yml @ tony-macbook: drift — failed-units: apport-autoreport.service\n
+    \ fix: no converge playbook — investigate tony-macbook (cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/fleet-health.yml --limit tony-macboo"
 action:
   status: done
 spec_verified: '2026-12-29'
