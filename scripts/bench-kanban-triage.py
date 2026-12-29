@@ -63,40 +63,8 @@ DEFAULT_CARDS = ROOT / "docs/ssot/kanban/cards"
 REPORTS = ROOT / "docs/reports"
 
 GOLD_WINDOW = 10
-CLASSES = [
-    "runner_drift", "retry_cap", "retry_backoff", "unstaged_envelope",
-    "launchd_mismatch", "ansible_gate", "push_guard", "provider_cooldown",
-    "host_overload", "needs_human",
-]
-# Most specific actionable blocker first (transient load last).
-PRIORITY = [
-    "runner_drift", "retry_cap", "retry_backoff", "unstaged_envelope",
-    "launchd_mismatch", "ansible_gate", "push_guard", "provider_cooldown",
-    "host_overload",
-]
-CLASS_RULES = [
-    ("runner_drift", re.compile(r"runner-agent drifted", re.I)),
-    ("retry_cap", re.compile(r"retry cap:", re.I)),
-    ("retry_backoff", re.compile(r"retry backoff", re.I)),
-    ("unstaged_envelope", re.compile(r"lane_envelope is not staged", re.I)),
-    ("launchd_mismatch", re.compile(r"executor=devin declared but this runner is launchd", re.I)),
-    ("ansible_gate", re.compile(r"ansible-first gate", re.I)),
-    ("push_guard", re.compile(r"push guard:", re.I)),
-    ("provider_cooldown", re.compile(r"provider rate-limited", re.I)),
-    ("host_overload", re.compile(r"host overloaded", re.I)),
-]
-ACTION_HINTS = {
-    "runner_drift": ("converge", "sync-runner-tools", "self_update", "runner-agent"),
-    "retry_cap": ("manual", "hold", "re-arm", "retry"),
-    "retry_backoff": ("wait", "backoff", "next claim"),
-    "unstaged_envelope": ("envelope", "executor=devin", "stage"),
-    "launchd_mismatch": ("linux", "systemd", "launchd", "opencode"),
-    "ansible_gate": ("ansible:", "disposition", "na:"),
-    "push_guard": ("push creds", "push:", "push guard", "label"),
-    "provider_cooldown": ("cooldown", "wait", "rate-limit"),
-    "host_overload": ("wait", "load", "do not re-queue", "overload"),
-    "needs_human": ("human", "review"),
-}
+# Canonical taxonomy (shared). Keep classify_comms local (bench contract differs).
+from triage_taxonomy import RULES as CLASS_RULES, PRIORITY, CLASSES, ACTION_HINTS
 SYSTEM_PROMPT = """You are a read-only kanban triage classifier. Never mutate the board.
 
 Call get_card(ref) first to inspect the card's spec, action and recent runner
