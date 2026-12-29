@@ -1,7 +1,7 @@
 id: memory-prepare-yml-lacks-gated-apply-con-f802b6
 title: memory-prepare.yml lacks gated-apply contract (conformance drift)
 column: doing
-updated: 2026-12-30 02:41
+updated: 2026-12-30 02:45
 tags:
 - conformance
 - ansible
@@ -177,6 +177,13 @@ comms:
     keep surfacing in this sweep family (memory-prepare, ; ansible ad-hoc on this fleet defaults become=True (root)
     — user-systemd checks n; conformance-kk-mac-gdrive-backup-catalog (done 2026-12-28) already fixed the kk-; "A
     new ~/.local/bin file can be fully pre-codified (repo sour'
+- at: 2026-12-30 02:45
+  from: devin
+  text: 'Done (dispatch 20261230-024132, commit be79606c10b on dispatch branch): option (a) implemented — memory-prepare.yml
+    now has memory_prepare_apply=false + memory_prepare_card_id vars, a pre_tasks gate assert (accepts memory_prepare_card_id
+    or card_id/card_ref per var_contract.gated_apply), and all 3 mutating tasks (timer enable/start + forced render)
+    gated on the apply flag. Default/--check runs are read-only verify. Playbook registered in playbook_registry;
+    verdict JSON re-recorded conformant via'
 spec_verified: '2026-12-28'
 ansible: ansible/playbooks/memory-prepare.yml
 action:
