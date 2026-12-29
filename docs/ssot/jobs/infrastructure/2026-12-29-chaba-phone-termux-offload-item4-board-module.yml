@@ -4,10 +4,10 @@ card: chaba-phone-termux-offload-spec-gap-spec-gap
 parent_card: chaba-phone-termux-offload-spec-gap
 root_card: chaba-phone-termux-offload
 ref: OPS-3127
-dispatch: 20261229-070712-remainder-of-chaba-phone-termu
+dispatch: 20261229-070712-remainder-of-chaba-phone-termu (patch authored); 20261229-163315-remainder-of-chaba-phone-termu (re-verified + re-based onto moved main)
 host: idc02 (verify + patch authoring; no phone/host mutation)
 date: 2026-12-29
-status: patch-delivered — board module re-implemented on current chaba-phone main, awaiting operator apply/build/install
+status: patch-delivered — board module re-implemented on current chaba-phone main@8d22bc6, awaiting operator apply/build/install
 
 summary: |
   Gen-2 spec-gap remainder covering ONLY item 4 of chaba-phone-termux-
@@ -31,9 +31,22 @@ summary: |
   scheme handoff, back-navigation), Modules.kt gains
   ChabaModule("board","Board","kanban board",ViewKanban,"live"),
   ChabaHome.kt routes module.id=="board", ModulesTest pins the
-  module. Patch: git format-patch of commit 8f0d356 (parent 47a4aad)
-  at docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-board-
-  webview-module.patch — `git am` verified onto pristine 47a4aad.
+  module. Patch: git format-patch at
+  docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-board-
+  webview-module.patch — re-based 2026-12-29 ~16:40 onto main@8d22bc6
+  (upstream added a diagnostics module + heartbeat-cadence commits
+  since 47a4aad; no file overlap, `git am` rc=0, round-trip
+  apply --check + am both clean).
+
+  2026-12-29 16:40 re-verification (dispatch 20261229-163315):
+  origin/main moved 47a4aad -> 8d22bc6 (+4 commits: diagnostics
+  screen, adaptive heartbeat cadence + 2 diag fixes). Board module
+  still absent from main tree (no BoardScreen.kt, no 'board' in
+  Modules.kt; only BoardApi.kt API client). No new dispatch/*
+  board branch on origin — Tony's 08:18 apply answer
+  ("Apply patch on tony-dell chaba-phone, build on omen, install
+  via idc03 adb") has no observed execution yet; merge-sweep
+  apply_hold stands. board2 tailnet endpoint re-verified 200.
 
 remaining: |
   Operator/Tony-gated (foreign repo + no dispatch push authority):
