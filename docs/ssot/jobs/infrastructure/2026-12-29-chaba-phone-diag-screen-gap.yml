@@ -1,0 +1,78 @@
+id: 2026-12-29-chaba-phone-diag-screen-gap
+title: "chaba-phone — in-app diagnostics screen: spec-gap completion (per-agent status + full instrumentation)"
+card: chaba-phone-in-app-diagnostics-screen-ws-1b2266
+dispatch: 20261229-104012-repo-chaba-phone-android-kotli
+host: con01 (authoring + patch), tony-omen (build verify)
+date: 2026-12-29
+status: built-green — awaiting operator merge to chaba-phone main (dispatch-guard blocks git push)
+
+summary: |
+  Card spec asked for a Diagnostics screen over live agent state. A
+  parallel Devin Fleet dispatch had already landed a v1 ~11min before
+  this card was even created: bc8a39c "feat(diag): in-app diagnostics
+  screen + adaptive heartbeat cadence" + fixes d682d46/416cc08/8d22bc6,
+  all on chaba-phone origin/main@8d22bc6 (tony-dell clone verified).
+
+  This dispatch audited the landed code against the card spec and
+  implemented the remainder as one commit on branch
+  dispatch/20261229-diag-screen-gap (parent 8d22bc6 = origin/main):
+
+  Landed v1 already had: Diagnostics object (bounded 300-entry ring,
+  {ts,src,msg}), DiagnosticsScreen module tile + 2s auto-refresh,
+  event emissions for voice ws open/close/fail/ready, ctrl
+  open/close/fail, hb beat ok/fail, inbox poll-fail/push, update
+  prefetch, phonecmd tick error.
+
+  Gaps closed by this commit (6553b0c local / 2f20a07 on omen):
+  - Per-agent status headers: new Diagnostics.status(src, chip,
+    detail) channel + statusOf(); DiagnosticsScreen rewritten as one
+    card per agent (voice/control/hb/inbox/phonecmd/update/vad) with
+    state chip, detail lines, last-event age and last-seen age, above
+    the unchanged event feed.
+  - VoiceSession: vad gate open/close/mute forwarded to Diagnostics +
+    status (duty cycle "vad stream NN%", muted=Ns, force=N in stats);
+    reconnect backoff events ("reconnect #N in Xms") + totalReconnects;
+    dial/persona/stop events; server lifecycle frames
+    live_reconnecting/live_budget_hold/error (PWA voice.js parity).
+  - ControlAgent: push-received events + lastPush/lastPushAt
+    (type + timestamp), retry/backoff events + totalRetries, status.
+  - HeartbeatAgent: ack detail — "ws-sent" vs "http <code>" via new
+    BoardApi.lastHttpStatus; lastBeat summary (ws_state/batt/net);
+    status ok/err per beat.
+  - InboxAgent: status every poll (open/new counts), new-asks event,
+    push status.
+  - PhoneCmdAgent: takeover on/off edge events, per-tick status
+    (termux up/down, standby/takeover), cmd exec + auto-revive events.
+  - UpdateAgent/AppUpdate: status per check/prefetch (current/staged/
+    warn/err), manifest-version-seen detail, download events (staged
+    MB + sha256 ok, sha256 mismatch reject, HTTP code, exceptions).
+  - DiagnosticsPersistence: optional SharedPreferences backing —
+    newest 20 events survive process death (the phone's actual field
+    failure mode); lambda-injected so Diagnostics stays pure JVM.
+  - DiagnosticsTest: 6 pure-JVM tests (ring cap/order, tail(n),
+    lastEventAt, status, persistence restore+save, formatAge/formatTs).
+
+  Spec items deliberately NOT added: no new permissions, no network
+  calls, SpeakerGate untouched (server-side per spec).
+
+build_verify: |
+  tony-omen ~/chaba-phone-diag-screen worktree (branch
+  dispatch/20261229-diag-screen-gap, JDK
+  /home/tony/tools/jdk-17.0.21.1+2, sdk.dir=/home/tony/Android/Sdk):
+  JAVA_HOME=... ./gradlew :app:assembleDebug :app:testDebugUnitTest
+  → BUILD SUCCESSFUL 3m22s; DiagnosticsTest 6 tests 0 failures;
+  app-debug.apk 55MB produced.
+  Patch: docs/ssot/jobs/infrastructure/2026-12-29-chaba-phone-diag-screen-gap.patch
+  (git am -ready onto chaba-phone main@8d22bc6).
+  Branch also lives on tony-omen:~/chaba-phone (worktree
+  ~/chaba-phone-diag-screen) — dell can `git fetch omen` it.
+
+remaining: |
+  Operator-gated: dispatch-guard blocks git push (confirmed this
+  session). To land: on tony-dell `cd ~/CascadeProjects/chaba-phone &&
+  git fetch omen && git checkout main && git merge
+  omen/dispatch/20261229-diag-screen-gap` (or `git am` the patch),
+  then normal publish flow. Live done-when (open app → Diagnostics
+  tile → per-agent cards + feed; forced reconnect visible in seconds)
+  needs the phone online — it was tailnet-down/battery-2% in the
+  09:54 dispatch and likely still is; verify on next install.
