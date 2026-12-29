@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-archive-digest
 title: Timer chaba-archive-digest on idc03 failing
 column: doing
-updated: 2026-12-29 20:43
+updated: 2026-12-29 20:53
 priority: high
 auto_done_when:
 - job_green:chaba-archive-digest@idc03
@@ -171,6 +171,13 @@ comms:
 - at: 2026-12-29 20:43
   from: devin
   text: 'dispatch attempt 3 (idc02): pulling journalctl for chaba-archive-digest on idc03 now'
+- at: 2026-12-29 20:53
+  from: devin
+  text: ROOT CAUSE FOUND (dispatch 20261229-204254, idc02). chaba-archive-digest.service renders ALL kanban cards
+    archived in the last 7d into ONE HTML body and upserts it as lesson 'kanban-shipped-digest' via lesson-add.py
+    -> board-api /lesson -> publication.validate_event, which hard-rejects kind=lesson bodies >200,000 chars (DOC_BODY_MAX).
+    The 12-27 05:12 run's window held 1,106 archived cards -> body 234,765 chars -> board-api 400 'body exceeds
+    200000 chars for kind lesson' -> lesson-add rc=1 -> ser
 spec: 'Goal: Investigate why the systemd user service `chaba-archive-digest.service` failed with an exit-code on
   host `idc03` during its last run on 12-27 05:12. Host: idc03. Repo: chaba. Constraints: Inspect the journal using
   `journalctl --user -u chaba-archive-digest.service` on idc03 and cross-reference CMS `timer-timeline-idc03`. Done-condition:
