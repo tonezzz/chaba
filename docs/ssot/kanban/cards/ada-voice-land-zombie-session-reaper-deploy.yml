@@ -1,7 +1,7 @@
 id: ada-voice-land-zombie-session-reaper-deploy
 title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
 column: review
-updated: 2026-12-29 23:43
+updated: 2026-12-29 23:45
 priority: medium
 spec_verified: '2026-12-25'
 ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
@@ -73,6 +73,8 @@ action:
   result: 'exit=0 encontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691229-233439-land-deploy-dispatch-carries-d.service:
     Consumed 43.524s CPU time over 3min 34.988s wall clock time, 1.3G memory peak, 552.3M memory swap peak.'
   verified: true
+  sweep:
+    close_held: 2026-12-29 23:45
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for the zombie-session-reaper landing (card ada-voice-zombie-session-reaper-kill-ws-f21998
@@ -245,6 +247,11 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-233439-land-deploy-dispatch-carries-d,
     branch dispatch/25691229-233439-land-deploy-dispatch-carries-d'
+- at: 2026-12-29 23:45
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691229-233439-land-deploy-dispatch-carries-d.md
+    declares not-done/partial: "FALLBACK: fetch con01 branch + cherry-pick 051c228", "done-when: session branch
+    carries reaper commit; merge-sweep", "deploy:{target: ada-voice-prod}")'
 claim:
   since: 2026-12-29 23:33
 review_kind: verify
