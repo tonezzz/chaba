@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell
 title: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
-column: backlog
-updated: 2026-12-29 18:28
+column: doing
+updated: 2026-12-29 18:46
 priority: medium
 tags:
 - xrdp
@@ -173,22 +173,29 @@ comms:
 - at: 2026-12-29 18:28
   from: chaba
   text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 18:46
+  from: idc02
+  text: claimed
+- at: 2026-12-29 18:46
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798541929
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=1  devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
     | devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 3.948s CPU time over 5.554s wall
     clock time, 254M memory peak.'
   last_failure: 'exit=1  devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
     | devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 3.948s CPU time over 5.554s wall
     clock time, 254M memory peak.'
+  runner: idc02
 claim:
-  since: 2026-12-29 17:55
+  since: 2026-12-29 18:46
