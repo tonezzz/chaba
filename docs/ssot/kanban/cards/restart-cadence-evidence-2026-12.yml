@@ -1,7 +1,7 @@
 id: restart-cadence-evidence-2026-12
 title: Restart cadence from evidence — mddb memory ceilings + job timeout caps (2026-12-22)
 column: review
-updated: 2026-12-29 19:47
+updated: 2026-12-29 19:53
 brief: 'Measured restart cadences instead of guessing. mddb-ops sits ABOVE MemoryHigh ~12h after its daily restart
   and wedged at ~16:10 on 2026-12-22 (guarded restart fixed it in <60s); leader and cms have both hit their MemoryHigh
   peaks since boot. Job kills are start-timeouts (TimeoutStartSec), not RuntimeMaxSec: many jobs run right at their
@@ -315,6 +315,11 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-192536-method-lesson-d7fc08c0b3d0-evi,
     branch dispatch/20261229-192536-method-lesson-d7fc08c0b3d0-evi'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261229-192536-method-lesson-d7fc08c0b3d0-evi.md
+    declares not-done/partial: "D4 fix full-reprocessing jobs (kanban-sync, cached-videos, s", "Pre-registered experiment:
+    6h ops cadence, 7-day review")'
 spec_verified: '2026-12-22'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
@@ -332,6 +337,8 @@ action:
     | devin-task-20261229-192536-method-lesson-d7fc08c0b3d0-evi.service: Consumed 10min 53.207s CPU time, 535.1M
     memory peak, 0B memory swap peak.'
   verified: true
+  sweep:
+    close_held: 2026-12-29 19:53
 claim:
   since: 2026-12-29 19:24
 review_kind: verify
