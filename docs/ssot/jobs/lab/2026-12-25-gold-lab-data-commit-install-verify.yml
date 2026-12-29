@@ -102,3 +102,36 @@ watch_items:
     the commit pipeline proves out (per 2026-12-24 trail doc).'
   - 'memory-access-probe.{service,timer} missing on tony-dell —
     unrelated new job (MEM-3229), same converge run installs it.'
+
+verified_live_2026-12-29:
+  dispatch: 20261229-152501-remainder-of-gold-thb-usd-lab- (con01)
+  closes: 'watch item 1 — spec item (a) now DONE'
+  first_run_observed: >
+    ansible-converge applied the rendered unit as predicted; the
+    cadence commit has fired every trading day since. `git log
+    origin/master --grep="lab data: gold-thb-usd"` shows four
+    consecutive commits, all authored `lab-data
+    <lab-data@chaba.local>` at ~06:40 +07 (9-14 min after the 06:30
+    timer elapse, matching collect-chain duration):
+      ab023449862  2026-12-26 06:39:34 +07
+      3ad981949d8  2026-12-27 06:43:28 +07
+      b7baa79b598  2026-12-28 06:44:14 +07
+      472b7ae06d4  2026-12-29 06:41:31 +07
+    2026-12-25 produced no commit — Christmas, markets closed, script
+    exits 0 on "no data changes" (correct holiday path, not a miss).
+  scope_check: >
+    Every file in all four commits sits under
+    experiments/gold-thb-usd-causality/data/ (csv/json refreshes only —
+    e.g. 472b7ae06d4 touched predictions.csv, scored_window.json,
+    usd_eur/usd_thb/xau_usd/xau_usd_ohlc.csv). Zero paths outside
+    data/, zero code/card churn — the pathspec scope held in
+    production, not just in review.
+  mechanism_confirmed: >
+    scripts/lab-data-commit.sh does `git add -u -- <pathspec>`
+    (tracked-only, immune to the root .gitignore `data/` rule),
+    commits with CHABA_ROLE_COMMIT_OK=1 as lab-data@chaba.local,
+    pushes via git-safe-push.sh; kanban-commit on idc03 converges the
+    commits to every other checkout. Consumer proof = the commits
+    themselves being on origin/master — the original bug (fresh rows
+    stranded as uncommitted WIP in the exec checkout) cannot recur
+    while ExecStart[1] stays wired.
