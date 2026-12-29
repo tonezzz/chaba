@@ -1,0 +1,80 @@
+id: embed-path-outage-mddb-vector-search-fai-0eebca
+title: 'embed-path outage: mddb vector-search failing'
+column: backlog
+updated: 2026-12-29 22:14
+priority: high
+tags:
+- mddb
+- embed-pool
+- ops-event
+spec: 'embed-probe has seen 2 consecutive vector-search failures (~30min at the 15min cadence).
+
+
+  Last detail: request failed: HTTP Error 400: Bad Request | leader queue depth=0/1000 dropped=0 | cms queue depth=55/4000
+  dropped=0 | provider_mode=gemini-primary circuits_open=none consec_fail=0 last_backup=None | shim upstreams=1/1alive
+  defer=2/5 embed probe error: HTTP Error 504: Gateway Timeout embed_probe=FAIL 16229ms
+
+
+  Probe target: http://100.102.134.91:11023 collection ada-ha-bank-general. Embed path: embed-pool-shim 100.102.134.91:11436
+  (both mddb planes embed through it). Check: systemctl --user status embed-pool-shim on idc03; curl http://100.102.134.91:11436/health;
+  journalctl --user -u embed-pool-shim -u mddb-cms -u mddb. Auto-filed by scripts/ada/embed-probe.py (MEM-2986)
+  — dedupes until the probe sees a recovery.'
+ref: MEM-3673
+comms:
+- at: 2026-12-29 22:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration-spec-gap (host:idc03);
+    ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap (host:idc03) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares 30min, cadence,
+    leader, timeout)'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-host-cpu-saturation-wedge-residual'' (backlog/idle shares
+    leader, mem, search, timeout, user)'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-timeout-vs-shim-budget-gap'' (review/idle shares defer,
+    shim, timeout, upstream)'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cms-auto-health-batch-staleness-cards-pe-ffbd50'' (backlog/queued
+    shares outage)'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares 400)'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-free-lane-default-model-dead'' (backlog/queued shares
+    provider)'
+awaiting_action: true
