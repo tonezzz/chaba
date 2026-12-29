@@ -1,7 +1,7 @@
 id: ada-voice-land-zombie-session-reaper-deploy
 title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
 column: doing
-updated: 2026-12-30 05:37
+updated: 2026-12-30 05:38
 priority: medium
 spec_verified: '2026-12-25'
 ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
@@ -384,6 +384,13 @@ comms:
   text: 'attempt 4: patch fetched from chaba origin/master; reverse-apply check confirms all 4 code/test files byte-identical
     to patch post-state on origin/main @f3088482 (reaper landed as 197ce764 via attempt-2); job-trail yml on main
     is a superset. Running gates now.'
+- at: 2026-12-30 05:38
+  from: devin
+  text: 'attempt 4 DONE — no-op for code, verified: reaper-051c228.patch.txt reverse-applies cleanly against origin/main
+    @f3088482 for all 4 code/test files (byte-identical to patch post-state); landed earlier as 197ce764 (ancestor
+    of main). Job-trail yml on main is a superset — am not attempted. Gates on HEAD: tool-lint clean (68 warn/0
+    err), pytest tests/test_session_idle_reaper.py 16/16 in 11.8s. Outcome doc committed as 1451757a on dispatch/25691230-053639-land-deploy-dispatch-carries-d.
+    Deploy stays'
 claim:
   since: 2026-12-30 05:35
   session: 25691230-053639-land-deploy-dispatch-carries-d
