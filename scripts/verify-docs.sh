@@ -106,11 +106,22 @@ else
 fi
 
 # Verify file integrity (check for empty files; .gitkeep placeholders are intentional)
+# Generated report dirs are exempt: kanban-commit sweeps them as machine
+# output regenerated daily — a 0-byte artifact there is a producer bug
+# (surfaced via the job's own metrics), not doc corruption, and writers
+# now emit via tmp+os.replace (card
+# fix-verify-docs-empty-lesson-audit-artifacts).
 echo "Checking for empty or corrupted files..."
-EMPTY_FILES=$(find "$DOCS_DIR" -type f -size 0 ! -name ".gitkeep" | wc -l)
+EXCLUDE_GENERATED=(
+    -not -path "$DOCS_DIR/reports/lesson-audit/*"
+    -not -path "$DOCS_DIR/reports/education-maintenance/*"
+)
+EMPTY_FILES=$(find "$DOCS_DIR" -type f -size 0 ! -name ".gitkeep" \
+    "${EXCLUDE_GENERATED[@]}" | wc -l)
 if [ $EMPTY_FILES -gt 0 ]; then
     echo "✗ Found $EMPTY_FILES empty files"
-    find "$DOCS_DIR" -type f -size 0 ! -name ".gitkeep"
+    find "$DOCS_DIR" -type f -size 0 ! -name ".gitkeep" \
+        "${EXCLUDE_GENERATED[@]}"
     exit 1
 fi
 echo "✓ No empty files found"
