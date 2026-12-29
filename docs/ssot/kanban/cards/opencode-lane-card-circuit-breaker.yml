@@ -1,7 +1,7 @@
 id: opencode-lane-card-circuit-breaker
 title: 'opencode lane: per-card circuit breaker on repeated executor failures'
 column: backlog
-updated: 2026-12-29 07:06
+updated: 2026-12-29 08:35
 brief: dryrun2 retry-stormed ~25 failed attempts (tool_denial/unverified_exit/missing_artifact) before passing —
   those records triggered a rollback recommendation in lane_gate review and poisoned the S4 promote window. A single
   card must not be able to dominate the safety-critical failure counts.
@@ -23,19 +23,15 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: failed
-  queued_at: 1798489686
+  status: queued
+  queued_at: 1798508143
   executor: devin
-  attempts: 2
+  attempts: 0
   sweep:
     conflict_sig: ea0224a03496|scripts/devin/runner-tooling.manifest.json, scripts/devnest/lane_gate.py
     zero_commit_streak: 0
-  last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
-  result: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+  last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
     session holds the slot'
-  runner: tony-dell
-  task_id: 25691229-064650-add-a-circuit-breaker-to-the-s
-  verified: false
 comms:
 - at: 2026-12-28 17:03
   from: chaba
@@ -432,6 +428,9 @@ comms:
 - at: 2026-12-29 07:06
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-29 08:35
+  from: tony
+  text: retry requested
 ref: OPS-3551
 spec_verified: '2026-12-28'
 ansible: 'na: code change in runner-agent claim path; no host config'
