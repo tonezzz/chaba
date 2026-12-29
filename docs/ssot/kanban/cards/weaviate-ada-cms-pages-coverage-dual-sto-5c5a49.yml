@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
-column: review
-updated: 2026-12-30 04:28
+column: backlog
+updated: 2026-12-30 04:31
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -29,8 +29,8 @@ spec: 'Follow-up from retrieval bench (docs/reports/bench-retrieval-mddb-vs-weav
   now.'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798555366
+  status: queued
+  queued_at: 1798579916
   touched_paths:
   - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
   - host:kk-dev
@@ -38,15 +38,12 @@ action:
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   result: 'exit=0 ners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691230-030502-follow-up-from-retrieval-bench.service:
     Consumed 4min 13.766s CPU time over 10min 52.637s wall clock time, 1.3G memory peak, 525.7M memory swap peak.'
   last_failure: 'exit=1 vin-task-20261229-214141-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
     | devin-task-20261229-214141-follow-up-from-retrieval-bench.service: Consumed 4.115s CPU time over 15.437s wall
     clock time, 242.9M memory peak.'
-  runner: tony-dell
-  task_id: 25691230-030502-follow-up-from-retrieval-bench
-  verified: true
   sweep:
     close_held: 2026-12-30 03:51
     spec_cov_carded: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap
@@ -258,6 +255,14 @@ comms:
 - at: 2026-12-30 04:28
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-30 04:31
+  from: tony
+  text: queued for processing
+- at: 2026-12-30 04:31
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap
+    (docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md, host:kk-dev) — auto-extracted hints, verify before
+    parallel dispatch'
 ref: MEM-3665
 claim:
   since: 2026-12-30 03:04
@@ -278,4 +283,3 @@ requests:
   suggested: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
   answer: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
 review_kind: verify
-awaiting_action: true
