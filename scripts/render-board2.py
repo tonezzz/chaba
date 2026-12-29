@@ -67,7 +67,19 @@ PAGE = r"""<!doctype html>
     .col-head { display:flex; align-items:center; gap:6px; padding:6px 8px 4px;
                 font-size:12px; font-weight:600; letter-spacing:.3px; color:#cbd5e1; }
     .col-count { margin-left:auto; font-size:10px; font-weight:600; background:#263356;
-                 color:#93c5fd; border-radius:8px; padding:1px 7px; }
+                 color:#93c5fd; border-radius:8px; padding:1px 7px; white-space:nowrap; }
+    /* board3 health tints on the count chip */
+    .col-count.warn { background:#4a3413; color:#fcd34d; }
+    .col-count.bad  { background:#4a1d1d; color:#fca5a5; }
+    .col-count-sub { font-size:9px; font-weight:500; color:#7d8db0; margin-left:6px;
+                     white-space:nowrap; }
+    /* board3 executor glyphs inside actChip */
+    .ex { font-size:9px; padding:0 3px; border-radius:4px; margin-right:1px; }
+    .ex-devin { background:#3b2f63; color:#c4b5fd; }
+    .ex-opencode { background:#14352b; color:#6ee7b7; }
+    .ex-claude { background:#3a2a12; color:#fbbf24; }
+    .ex-script { background:#1e293b; color:#94a3b8; }
+    .ex-lane { font-size:9px; color:#64748b; }
     .col-list { flex:1; min-height:0; overflow-y:auto; padding:2px 6px 6px; }
     .col.drop-hint { border-color:#38bdf8; background:#152238; }
     .col.drop-hint .col-head { color:#7dd3fc; }
@@ -274,6 +286,7 @@ const POLL = __POLL_SECONDS__ * 1000;
 const PAGE_VER = '__PAGE_VER__';
 const GENERATED = '__GENERATED__';
 const COLUMNS = __COLUMNS__;
+const B3 = '__B3__' === '1';
 // slim poll projection (KNB-2976): the static cards.json dump is ~9MB —
 // every field the board chrome needs, comms capped at a 3-entry tail
 // (ticker + 💬/📎 counts). spec/verify/help/full comms load lazily via
@@ -464,12 +477,69 @@ function badgeHtml(c, ctx) {
 // (viewport-gated); failed/done render static so the board stays quiet.
 const ACT_LIVE = ['queued', 'running', 'claimed', 'starting',
                   'verifying', 'stalled'];
+// board3: queue-position lookup from the lanes panel's /queue poll
+// (lanesData.q.queued carries {id,pos,...}); cached per poll object.
+let _qposCache = {q: null, map: null};
+function qposOf(id) {
+  if (!B3) return null;
+  const q = lanesData && lanesData.q;
+  const arr = (q && Array.isArray(q.queued)) ? q.queued : [];
+  if (_qposCache.q !== q) {
+    const m = new Map();
+    for (const it of arr) {
+      const cid = it.id || (it.card && it.card.id) || '';
+      if (cid && it.pos != null && !m.has(cid)) m.set(cid, it.pos);
+    }
+    _qposCache = {q, map: m};
+  }
+  return _qposCache.map.get(id) ?? null;
+}
+// board3: elapsed-since helpers for running claims (claim.since is
+// 'YYYY-MM-DD HH:MM' in ICT/+07).
+function claimAge(c) {
+  const s = (c.claim && c.claim.since) || '';
+  if (!s) return '';
+  const t = new Date(s.replace(' ', 'T') + ':00+07:00').getTime();
+  if (isNaN(t)) return '';
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') + 'm';
+}
+const EX_GLYPH = {devin: ['⚡', 'ex-devin'], opencode: ['🔧', 'ex-opencode'],
+                  claude: ['🧠', 'ex-claude'], script: ['📜', 'ex-script'],
+                  ollama: ['🦙', 'ex-script'], free_lane: ['🔧', 'ex-opencode']};
+function exBadge(a) {
+  const ex = a.executor || a.lane || '';
+  const g = EX_GLYPH[ex];
+  if (!g) return '';
+  return `<span class="ex ${g[1]}" title="executor: ${esc(ex)}">${g[0]}</span>`;
+}
 function actChip(c) {
   const a = c.action || {};
   const st = a.status || 'idle';
   const tid = a.task_id ? ' ' + esc(String(a.task_id).slice(0, 14)) : '';
   const host = a.target_host || a.runner || '';
   const hh = host ? ' @' + esc(host) : '';
+  if (!B3)
+    return _actChipBase(c, a, st, tid, hh);
+  const lane = a.lane ? ` <span class="ex-lane">${esc(a.lane)}</span>` : '';
+  const att = a.attempts > 1 ? ` <span class="ex-lane">a${a.attempts}</span>` : '';
+  const qp = qposOf(c.id);
+  const qpb = (st === 'queued' && qp != null)
+    ? ` <span class="ex-lane">q#${qp}</span>` : '';
+  const age = (st === 'running' || st === 'claimed' || st === 'starting')
+    ? (claimAge(c) ? ` <span class="ex-lane">${claimAge(c)}</span>` : '') : '';
+  const extra = exBadge(a) + lane + att + qpb + age;
+  if (st === 'queued')
+    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"></span>⏳ queued</span>${extra} `;
+  if (['running', 'claimed', 'starting', 'verifying'].includes(st))
+    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"></span>⚙ ${esc(st)}${hh}${tid}</span>${extra} `;
+  if (st === 'stalled')
+    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"></span>✗ stalled</span>${extra} `;
+  if (st === 'failed')
+    return `<span class="badge bg-red-900/70 text-red-200" title="last run failed${a.last_failure ? ': ' + esc(String(a.last_failure).slice(0, 120)) : ''}">✗ failed</span>${extra} `;
+  return extra ? extra + ' ' : '';
+}
+function _actChipBase(c, a, st, tid, hh) {
   if (st === 'queued')
     return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"></span>⏳ queued</span> `;
   if (['running', 'claimed', 'starting', 'verifying'].includes(st))
@@ -540,9 +610,39 @@ function colHtml(col) {
   const hot = col.id === 'doing' && all.length > 0;
   const nVis = vis.length + autoVis.length;
   const cl = collapsedCols.has(col.id) ? ' collapsed' : '';
+  // board3: informative column head — total chip + status sub-counts +
+  // health tint. Computed from action.status / autonomy / auto_done_when.
+  let countHtml = `<span class="col-count">${q ? nVis + '/' + all.length : all.length}</span>`;
+  let subHtml = '';
+  if (B3 && !q) {
+    const st = id => ((id.action || {}).status) || 'idle';
+    if (col.id === 'backlog') {
+      const queued = all.filter(c => st(c) === 'queued').length;
+      if (queued) { subHtml = `<span class="col-count-sub">${queued} queued</span>`;
+        countHtml = countHtml.replace('col-count"', 'col-count warn"'); }
+    } else if (col.id === 'doing') {
+      const run = all.filter(c => ['running','claimed','starting','verifying'].includes(st(c))).length;
+      const stalled = all.filter(c => ['stalled','failed'].includes(st(c))).length;
+      const parts = [];
+      if (run) parts.push(`${run} running`);
+      if (stalled) parts.push(`${stalled} stalled`);
+      subHtml = parts.length ? `<span class="col-count-sub">${parts.join(' · ')}</span>` : '';
+      if (stalled) countHtml = countHtml.replace('col-count"', 'col-count bad"');
+    } else if (col.id === 'review') {
+      const auto = all.filter(c =>
+        (c.autonomy === 't2' || c.autonomy === 't3') &&
+        Array.isArray(c.auto_done_when) && c.auto_done_when.length).length;
+      const man = all.length - auto;
+      const parts = [];
+      if (auto) parts.push(`${auto} auto-close`);
+      if (man) parts.push(`${man} manual`);
+      subHtml = parts.length ? `<span class="col-count-sub">${parts.join(' · ')}</span>` : '';
+      if (auto >= 15) countHtml = countHtml.replace('col-count"', 'col-count warn"');
+    }
+  }
   return `<div class="col${cl}${hot ? ' doing-hot' : ''}${col.id === 'lab' ? ' col-virtual' : ''}" data-col="${col.id}">` +
     `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
-    `<span class="col-count">${q ? nVis + '/' + all.length : all.length}</span>` +
+    countHtml + subHtml +
     `<span class="col-tog">${cl ? '▸' : '▾'}</span></div>` +
     `<div class="col-list">${inner}</div></div>`;
 }
@@ -1887,12 +1987,24 @@ def main():
     man = yaml.load(MANIFEST.read_text(), Loader=_rb._YAML_LOADER)
     card_dir = REPO / man["card_dir"]
     out_path = REPO / "stacks/web/public/apps/board2/index.html"
+    # board3 preview (OPS board3-action-viz): same render, same payload,
+    # template gated by __B3__ — board2 stays byte-comparable for
+    # before/after review. board3 reuses board2's archive page (its
+    # archive.json is 30MB+; not worth a second copy) via an absolute
+    # link rewrite before the version hash.
+    apps = [("board2", "0", True), ("board3", "1", False)]
 
     state_hash = None
     if "--if-changed" in sys.argv:
+        # hash the renderer itself too — a template/emit change (e.g. a
+        # new app variant) must force one render even when cards are
+        # unchanged, or the new output never materializes (board3,
+        # 2026-12-29)
         state_hash = (_rb.dir_hash(card_dir)
                       + _rb.dir_hash(card_dir / "archive")
-                      + _tree_sig(ATTACH_SRC))
+                      + _tree_sig(ATTACH_SRC)
+                      + hashlib.sha256(
+                          Path(__file__).read_bytes()).hexdigest())
         if STATE.exists() and STATE.read_text().strip() == state_hash \
                 and out_path.exists():
             return 0
@@ -1900,9 +2012,6 @@ def main():
         # — a crashed render must not poison the skip-set, OPS-1107).
 
     cards = _rb.load_cards(man)
-    # mirror attachments FIRST so a card comms link never renders a
-    # thumbnail whose file isn't servable yet
-    n_att = _mirror_attachments(ATTACH_SRC, out_path.parent / "attachments")
     # archived cards (cards/archive/*.yml) get their own payload + page —
     # off the main board, still browsable (KNB-1178)
     archive_cards = []
@@ -1929,40 +2038,52 @@ def main():
 
     ts = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M")
 
-    page = (PAGE.replace("__POLL_SECONDS__", str(POLL_SECONDS))
-                .replace("__COLUMNS__", json.dumps(man["columns"],
-                                                 ensure_ascii=False))
-                .replace("__GENERATED__", ts))
-
-    # page_version hashes the template BEFORE the self-referential
-    # __PAGE_VER__/__GENERATED__ slots are filled — any markup/COLUMNS/
-    # POLL change bumps it, a bare re-render does not (KNB-2976: the
-    # client compares it against ver.txt to self-heal stale pages)
-    ver = hashlib.sha256(page.encode()).hexdigest()[:12]
-    page = page.replace("__PAGE_VER__", ver)
     payload = {
         "generated": ts,
-        "page_version": ver,
+        "page_version": "",   # filled per-app after the ver hash
         "columns": man["columns"],
         "doing_limit": limit,
         "cards": cards,
     }
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path = out_path.with_name("cards.json")
-    json_path.write_text(json.dumps(payload, ensure_ascii=False, default=str))
-    out_path.with_name("archive.json").write_text(json.dumps(
-        {"generated": ts, "cards": archive_cards},
-        ensure_ascii=False, default=str))
-    out_path.with_name("archive.html").write_text(ARCHIVE_PAGE)
-    out_path.write_text(page)
-    # ~40-byte build stamp the slim-poll client fetches each tick —
-    # mismatch => served page predates this render, reload once
-    out_path.with_name("ver.txt").write_text(ver + "\n")
+    n_att_total = 0
+    for app, b3, own_archive in apps:
+        app_path = REPO / f"stacks/web/public/apps/{app}/index.html"
+        page = (PAGE.replace("__POLL_SECONDS__", str(POLL_SECONDS))
+                    .replace("__COLUMNS__", json.dumps(man["columns"],
+                                                     ensure_ascii=False))
+                    .replace("__GENERATED__", ts)
+                    .replace("__B3__", b3))
+        if not own_archive:
+            page = page.replace('href="archive.html"',
+                                'href="/apps/board2/archive.html"')
+
+        # page_version hashes the template BEFORE the self-referential
+        # __PAGE_VER__/__GENERATED__ slots are filled — any markup/
+        # COLUMNS/POLL change bumps it, a bare re-render does not
+        # (KNB-2976: the client compares it against ver.txt to
+        # self-heal stale pages)
+        ver = hashlib.sha256(page.encode()).hexdigest()[:12]
+        page = page.replace("__PAGE_VER__", ver)
+        app_payload = dict(payload, page_version=ver)
+        app_path.parent.mkdir(parents=True, exist_ok=True)
+        app_path.with_name("cards.json").write_text(
+            json.dumps(app_payload, ensure_ascii=False, default=str))
+        if own_archive:
+            app_path.with_name("archive.json").write_text(json.dumps(
+                {"generated": ts, "cards": archive_cards},
+                ensure_ascii=False, default=str))
+            app_path.with_name("archive.html").write_text(ARCHIVE_PAGE)
+        app_path.write_text(page)
+        # ~40-byte build stamp the slim-poll client fetches each tick —
+        # mismatch => served page predates this render, reload once
+        app_path.with_name("ver.txt").write_text(ver + "\n")
+        n_att_total += _mirror_attachments(
+            ATTACH_SRC, app_path.parent / "attachments")
     if state_hash is not None:
         STATE.write_text(state_hash + "\n")
     _rb._flush_mcache()
-    print(f"wrote {out_path} + cards.json ({len(cards)} cards, v{ver}"
-          + (f", {n_att} attachments mirrored" if n_att else "") + ")")
+    print(f"wrote {out_path} + board3 ({len(cards)} cards)"
+          + (f", {n_att_total} attachments mirrored" if n_att_total else ""))
     return 0
 
 
