@@ -762,21 +762,67 @@ const server = http.createServer(async (req, res) => {
           .map((t) => t.trim().slice(0, 500))
           .slice(0, 50)
       : null;
-    if (!src && !(tracks && tracks.length))
-      return json(res, 400, { error: "src or tracks required" });
+    // OPS-3335: navidrome/preset/action fields are passed through to
+    // /apps/viz/ displays (resolved client-side by navidrome.js). Media
+    // refs may also be nd:// URIs inside src/tracks — those work on the
+    // deployed bridge today since src/tracks are stored verbatim.
+    const vizActions = ["play", "pause", "stop", "next", "prev", "toggle"];
+    const action = vizActions.includes(body.action)
+      ? body.action : null;
+    const preset = typeof body.preset === "string" && body.preset.trim()
+      ? body.preset.trim().slice(0, 64).toLowerCase() : null;
+    let navidrome = null;
+    if (typeof body.navidrome === "string" && body.navidrome.trim()) {
+      navidrome = body.navidrome.trim().slice(0, 200);
+    } else if (body.navidrome && typeof body.navidrome === "object" &&
+               !Array.isArray(body.navidrome)) {
+      const nd = {};
+      for (const k of ["song", "album", "playlist", "search", "latest", "preset"]) {
+        const v = body.navidrome[k];
+        if (typeof v === "string" && v.trim()) nd[k] = v.trim().slice(0, 200);
+        else if (k === "latest" && v) nd[k] = true;
+      }
+      if (Object.keys(nd).length) navidrome = nd;
+    }
+    const hasMedia = !!(src || (tracks && tracks.length) || navidrome || preset);
     const themes = ["bars", "wave", "spectrum", "orb", "matrix"];
-    vizNow = {
-      ...(src ? { src } : {}),
-      ...(tracks && tracks.length ? { tracks } : {}),
-      ...(themes.includes(body.theme) ? { theme: body.theme } : {}),
-      ...(typeof body.viz === "boolean" ? { viz: body.viz } : {}),
-      at: new Date().toISOString(),
-      by: clientIp(req),
-    };
+    const theme = themes.includes(body.theme) ? body.theme : null;
+    const vizFlag = typeof body.viz === "boolean" ? body.viz : null;
+    if (!hasMedia && !action && !theme && vizFlag === null)
+      return json(res, 400, { error: "src, tracks, navidrome, preset, action, theme or viz required" });
+    const at = new Date().toISOString();
+    const by = clientIp(req);
+    if (hasMedia) {
+      // media assignment replaces the whole state (action included only
+      // when explicitly sent, so stale commands don't refire)
+      vizNow = {
+        ...(src ? { src } : {}),
+        ...(tracks && tracks.length ? { tracks } : {}),
+        ...(navidrome ? { navidrome } : {}),
+        ...(preset ? { preset } : {}),
+        ...(action ? { action } : {}),
+        ...(theme ? { theme } : {}),
+        ...(vizFlag !== null ? { viz: vizFlag } : {}),
+        at, by,
+      };
+    } else {
+      // command/modifier-only POST merges onto the current assignment so
+      // viz-now keeps describing the media while carrying the command
+      vizNow = {
+        ...(vizNow || {}),
+        ...(action ? { action } : {}),
+        ...(theme ? { theme } : {}),
+        ...(vizFlag !== null ? { viz: vizFlag } : {}),
+        at, by,
+      };
+    }
     saveViz();
     logEvent("viz", {
-      src: src || null,
-      tracks: tracks ? tracks.length : null,
+      src: vizNow.src || null,
+      tracks: vizNow.tracks ? vizNow.tracks.length : null,
+      navidrome: vizNow.navidrome ? JSON.stringify(vizNow.navidrome).slice(0, 120) : null,
+      preset: vizNow.preset || null,
+      action: vizNow.action || null,
       theme: vizNow.theme || null,
       viz: vizNow.viz ?? null,
       by: vizNow.by,

@@ -1,16 +1,24 @@
 /* Chaba Viz — audio-reactive music visualization + voice control.
-   Card OPS-2690 (music-visualization-music-video-pipeline-39a888).
-   Params: ?src=<file> (single, loops) | ?tracks=a.mp3,b.mp3 | ?theme=bars|wave|spectrum|orb|matrix
+   Card OPS-2690 (music-visualization-music-video-pipeline-39a888);
+   Navidrome/nd:// + actions added for live-music-viz-apps-viz (OPS-3335).
+   Params: ?src=<file> (single, loops) | ?tracks=a.mp3,b.mp3 | ?nd=<nd://ref>
+           | ?theme=bars|wave|spectrum|orb|matrix
            ?viz=0 (start with overlay off — pure video playback)
            ?auto=1 (unattended display — pair with chrome
                     --autoplay-policy=no-user-gesture-required)
-           ?dir=<json> (director poll — page follows {"src"|"tracks","theme"?,"viz"?}
-                    assignments; canonical /api/input-bridge/viz-now on the relay,
-                    file fallback /apps/yt-cache/viz/now.json) */
+           ?dir=<json> (director poll — page follows {"src"|"tracks"|
+                    "navidrome"|"preset"|"action","theme"?,"viz"?}
+                    assignments; canonical /api/input-bridge/viz-now on the
+                    relay, file fallback /apps/yt-cache/viz/now.json)
+   Track refs may be nd://song|album|playlist|search|latest|preset/<arg>
+   or nd://cmd/<play|pause|stop|next|prev|toggle> — resolved via
+   navidrome.js (Navidrome Subsonic API, auth = shared chaba_music_auth
+   localStorage or one-time #auth=u:s:t fragment / unlock overlay). */
 "use strict";
 
 const $ = (id) => document.getElementById(id);
 const P = new URLSearchParams(location.search);
+const NDM = (typeof ND !== "undefined") ? ND : null;
 
 /* ---------- playlist ---------- */
 const DEFAULT_TRACKS = [
@@ -19,9 +27,63 @@ const DEFAULT_TRACKS = [
   "samples/kk-mix1-neonhymn.mp3",
 ];
 const VIDEO_RE = /\.(mp4|webm|mov|m4v)(\?.*)?$/i;
-let tracks = P.get("tracks") ? P.get("tracks").split(",") : DEFAULT_TRACKS;
-if (P.get("src")) tracks = [P.get("src")];
+let rawEntries = P.get("tracks") ? P.get("tracks").split(",") : DEFAULT_TRACKS;
+if (P.get("src")) rawEntries = [P.get("src")];
+if (P.get("nd")) rawEntries = [P.get("nd")];
+let tracks = [];                 // resolved: [{url,kind,title,artist,album,cover,duration}]
 let idx = 0;
+let playWanted = false;
+let pendingAuthRetry = null;
+
+/* entries: strings (web path or nd://ref) or resolved track objects.
+   Returns {tracks, cmds} — cmds are nd://cmd/* action names. */
+async function resolveEntries(list) {
+  const out = { tracks: [], cmds: [] };
+  for (const e of list) {
+    if (e && typeof e === "object" && e.url) { out.tracks.push(e); continue; }
+    const s = String(e);
+    if (!NDM) {
+      if (s.startsWith("nd://")) throw new Error("navidrome module missing");
+      out.tracks.push({ url: s, kind: VIDEO_RE.test(s) ? "video" : "audio",
+        title: "", artist: "", album: "", cover: "", duration: 0 });
+      continue;
+    }
+    const r = await NDM.resolve(s);
+    out.tracks.push(...r.tracks);
+    out.cmds.push(...r.cmds);
+  }
+  return out;
+}
+
+/* Load a new playlist from refs/objects; cmds fire after. Returns false
+   when navidrome auth is needed (unlock overlay queued). */
+async function setEntries(list, autoplay = true) {
+  let r;
+  try { r = await resolveEntries(list); }
+  catch (e) {
+    if (/locked/i.test(e.message)) {
+      pendingAuthRetry = () => setEntries(list, autoplay);
+      showNdGate();
+      return false;
+    }
+    say("resolve: " + e.message);
+    return false;
+  }
+  if (r.tracks.length) {
+    tracks = r.tracks;
+    idx = 0;
+    loadTrack(0, autoplay || playWanted);
+    say("director: " + trackLabel(tracks[0]));
+  }
+  for (const c of r.cmds) execAction(c);
+  return true;
+}
+
+function trackLabel(t) {
+  if (!t) return "";
+  return [t.artist, t.title || t.album || titleOf(t.url)]
+    .filter(Boolean).join(" — ") || titleOf(t.url);
+}
 
 const audioEl = new Audio();
 const videoEl = $("video");
@@ -62,10 +124,12 @@ function initAudio() {
 }
 
 function loadTrack(i, autoplay = true) {
+  if (!tracks.length) return;
   i = (i + tracks.length) % tracks.length;
   idx = i;
-  const url = tracks[i];
-  isVideo = VIDEO_RE.test(url);
+  const t = tracks[i];
+  const url = t.url || t;
+  isVideo = (t.kind === "video") || (!t.kind && VIDEO_RE.test(url));
   mediaEl = isVideo ? videoEl : audioEl;
   if (isVideo) {
     videoEl.src = url;
@@ -79,7 +143,10 @@ function loadTrack(i, autoplay = true) {
     videoEl.load();
   }
   mediaEl.loop = tracks.length === 1;
-  $("track-name").textContent = `${i + 1}/${tracks.length} · ${titleOf(url)}`;
+  $("track-name").textContent = `${i + 1}/${tracks.length} · ${trackLabel(t)}`;
+  const cov = $("cover");
+  if (t.cover) { cov.src = t.cover; cov.style.visibility = "visible"; }
+  else { cov.removeAttribute("src"); cov.style.visibility = "hidden"; }
   if (autoplay) mediaEl.play().catch(() => {});
 }
 
@@ -340,6 +407,106 @@ function startVoice() {
   say("voice on — try 'next'");
 }
 
+/* ---------- remote actions (director "action" field / nd://cmd/*) ---- */
+function execAction(cmd) {
+  cmd = String(cmd || "").toLowerCase().trim();
+  if (cmd === "next" || cmd === "skip" || cmd === "forward") return loadTrack(idx + 1);
+  if (cmd === "prev" || cmd === "previous" || cmd === "back" || cmd === "last") return loadTrack(idx - 1);
+  if (cmd === "pause" || cmd === "stop") {
+    mediaEl.pause(); $("b-play").textContent = "▶";
+    return say(cmd === "stop" ? "stopped" : "paused");
+  }
+  if (cmd === "play" || cmd === "resume" || cmd === "continue") {
+    mediaEl.play().catch(() => {}); $("b-play").textContent = "⏸";
+    return say("playing");
+  }
+  if (cmd === "toggle") {
+    if (mediaEl.paused) { mediaEl.play().catch(() => {}); $("b-play").textContent = "⏸"; }
+    else { mediaEl.pause(); $("b-play").textContent = "▶"; }
+    return say(mediaEl.paused ? "paused" : "playing");
+  }
+  say("unknown action: " + cmd);
+}
+
+/* ---------- navidrome unlock gate ---------- */
+function showNdGate() {
+  const g = $("ndgate");
+  if (g) { g.style.display = "flex"; $("ndpw").focus(); }
+}
+function hideNdGate() {
+  const g = $("ndgate");
+  if (g) g.style.display = "none";
+}
+async function ndUnlock() {
+  const pw = ($("ndpw").value || "").trim();
+  if (!pw) return;
+  $("nderr").textContent = "checking…";
+  try {
+    NDM.unlockWithPassword(pw);
+    if (!(await NDM.ping())) throw new Error("bad credentials");
+    hideNdGate();
+    say("navidrome unlocked");
+    const r = pendingAuthRetry; pendingAuthRetry = null;
+    if (r) r();
+  } catch (e) {
+    $("nderr").textContent = e.message || "unlock failed";
+  }
+}
+
+/* ---------- library search picker ---------- */
+function wireFind() {
+  const panel = $("findp");
+  $("b-find").onclick = () => {
+    const open = panel.style.display === "none";
+    panel.style.display = open ? "block" : "none";
+    if (open) {
+      $("findq").focus();
+      if (NDM && !NDM.hasAuth()) { pendingAuthRetry = () => wireFindSearch(); showNdGate(); }
+    }
+  };
+  $("findx").onclick = () => { panel.style.display = "none"; };
+  $("findgo").onclick = wireFindSearch;
+  $("findq").addEventListener("keydown", (e) => { if (e.key === "Enter") wireFindSearch(); });
+}
+async function wireFindSearch() {
+  const q = ($("findq").value || "").trim();
+  const box = $("findr");
+  if (!q) return;
+  if (!NDM || !NDM.hasAuth()) {
+    pendingAuthRetry = () => wireFindSearch();
+    showNdGate();
+    return;
+  }
+  box.innerHTML = `<div style="opacity:.6;padding:.5rem">searching…</div>`;
+  try {
+    const hits = await NDM.search(q, 20);
+    if (!hits.length) { box.innerHTML = `<div style="opacity:.6;padding:.5rem">no results</div>`; return; }
+    box.innerHTML =
+      `<div style="display:flex;justify-content:space-between;align-items:center;
+        padding:.3rem .2rem .5rem;font-size:.78rem;opacity:.75">
+        <span>${hits.length} result${hits.length === 1 ? "" : "s"}</span>
+        <button id="findall" style="border:1px solid #3af;background:#12263a;color:#bfe3ff;
+          border-radius:8px;padding:.2rem .7rem;cursor:pointer">play all</button></div>` +
+      hits.map((t, i) => `
+        <div class="fhr" data-i="${i}" style="display:flex;gap:.55rem;align-items:center;
+          padding:.35rem .3rem;border-radius:8px;cursor:pointer">
+          ${t.cover ? `<img src="${t.cover}" style="width:30px;height:30px;border-radius:5px;object-fit:cover;background:#111">` : `<div style="width:30px;height:30px;border-radius:5px;background:#111;flex:none"></div>`}
+          <div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(t.title)}</div>
+          <div style="font-size:.72rem;opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml([t.artist, t.album].filter(Boolean).join(" · "))}</div></div>
+        </div>`).join("");
+    box.querySelectorAll(".fhr").forEach((el) => {
+      el.onclick = () => { $("findp").style.display = "none"; setEntries([hits[+el.dataset.i]]); };
+    });
+    $("findall").onclick = () => { $("findp").style.display = "none"; setEntries(hits); };
+  } catch (e) {
+    box.innerHTML = `<div style="color:#f88;padding:.5rem">${escHtml(e.message)}</div>`;
+  }
+}
+function escHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 /* ---------- controls ---------- */
 function wire() {
   $("b-play").onclick = () => {
@@ -365,6 +532,10 @@ function wire() {
   mediaEl.addEventListener("ended", () => {
     if (tracks.length > 1) loadTrack(idx + 1);
   });
+  // navidrome unlock gate
+  $("ndgo").onclick = ndUnlock;
+  $("ndskip").onclick = () => { hideNdGate(); pendingAuthRetry = null; };
+  $("ndpw").addEventListener("keydown", (e) => { if (e.key === "Enter") ndUnlock(); });
   // keyboard
   addEventListener("keydown", (e) => {
     if (e.code === "Space") { e.preventDefault(); $("b-play").click(); }
@@ -388,8 +559,10 @@ setInterval(() => {
 /* ---------- gate ---------- */
 function start() {
   $("gate").style.display = "none";
+  playWanted = true;
   ensureAudio();
-  loadTrack(0);
+  if (tracks.length) loadTrack(idx, true);
+  else if (NDM && !NDM.hasAuth()) { /* nd refs will prompt unlock on resolve */ }
   startVoice();
 }
 $("gate").addEventListener("click", start);
@@ -397,11 +570,45 @@ if (P.get("auto") === "1") start();  // unattended display: needs chrome --autop
 
 /* ---------- director poll ----------
    ?dir=now.json — page follows assignments written by senders
-   (phone/omen/Ada/script). Format: {"src":"media/x.mp3"} or
-   {"tracks":["a","b"], "theme":"wave", "viz":true}.
-   Same assignment is ignored; a new one loads immediately. */
+   (phone/omen/Ada/script). Assignment fields:
+     src|tracks  — web paths or nd:// refs (nd://cmd/* = local action)
+     navidrome   — {song|album|playlist|search|latest|preset: <arg>}
+                   or an nd:// ref string
+     preset      — named preset (ND.PRESETS: samples, latest, kk-favorites…)
+     action      — play|pause|stop|next|prev|toggle on current playback
+     theme, viz  — overlay/theme overrides
+   Same assignment is ignored; `at` changes every POST so repeated
+   commands (e.g. next, next) still fire. */
 const DIR = P.get("dir");
 let lastAssign = "";
+let assignChain = Promise.resolve();
+
+function navidromeSpecToRef(spec) {
+  if (typeof spec === "string")
+    return spec.startsWith("nd://") ? spec : `nd://${spec}`;
+  if (spec && typeof spec === "object") {
+    for (const k of ["song", "album", "playlist", "search", "preset", "latest"]) {
+      if (spec[k] != null)
+        return k === "latest" ? "nd://latest" : `nd://${k}/${spec[k]}`;
+    }
+  }
+  return "nd://latest";
+}
+
+async function applyAssignment(j) {
+  let list = null;
+  if (j.navidrome != null) list = [navidromeSpecToRef(j.navidrome)];
+  else if (j.preset != null) list = [`nd://preset/${j.preset}`];
+  else list = j.tracks || (j.src ? [j.src] : null);
+  if (j.theme && THEMES.includes(j.theme)) theme = j.theme;
+  if (typeof j.viz === "boolean") {
+    vizOn = j.viz;
+    $("b-viz").classList.toggle("on", vizOn);
+  }
+  if (list) await setEntries(list, true);
+  if (j.action) execAction(j.action);
+}
+
 if (DIR) {
   setInterval(async () => {
     try {
@@ -410,19 +617,12 @@ if (DIR) {
       const assign = JSON.stringify(j);
       if (assign === lastAssign) return;
       lastAssign = assign;
-      const list = j.tracks || (j.src ? [j.src] : null);
-      if (!list) return;
-      tracks = list;
-      if (j.theme && THEMES.includes(j.theme)) theme = j.theme;
-      if (typeof j.viz === "boolean") {
-        vizOn = j.viz;
-        $("b-viz").classList.toggle("on", vizOn);
-      }
-      loadTrack(0);
-      say("director: " + titleOf(tracks[0]));
+      // serialize: nd:// resolution is async; don't let polls overlap
+      assignChain = assignChain.then(() => applyAssignment(j)).catch(() => {});
     } catch (_) {}
   }, 4000);
 }
 
 wire();
-loadTrack(0, false);
+wireFind();
+setEntries(rawEntries, false);   // boot playlist (?src/?tracks/?nd or samples)
