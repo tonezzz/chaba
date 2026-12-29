@@ -1,14 +1,14 @@
 id: timer-alert-tony-macbook-devin-cleanup
 title: Timer devin-cleanup on tony-macbook failing
 column: backlog
-updated: 2026-12-28 08:49
+updated: 2026-12-29 16:19
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-28 08:19) of `devin-cleanup.service` on `tony-macbook` result=exit-code — investigate
-  journal: `journalctl --user -u devin-cleanup.service` on the host. See CMS `timer-timeline-tony-macbook`.'
+note: 'Last run (12-28 08:19) of `devin-cleanup.service` on `tony-macbook` result=exit-code — investigate journal:
+  `journalctl --user -u devin-cleanup.service` on the host. See CMS `timer-timeline-tony-macbook`.'
 ref: SYS-3510
 comms:
 - at: 2026-12-28 08:40
@@ -21,9 +21,18 @@ comms:
 - at: 2026-12-28 13:22
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Investigate the failure of `devin-cleanup.service` on `tony-macbook` by inspecting the systemd
-  user journal via `journalctl --user -u devin-cleanup.service`. The target host is `tony-macbook` and
-  the relevant repository is `chaba` for fleet ops and host services. Constraints: do not invent paths
-  or decisions beyond reading the specified journal and consulting CMS `timer-timeline-tony-macbook`.
-  Testable done-condition: the root cause of the non-zero exit code is identified in the journal logs
-  and documented or resolved.'
+- at: 2026-12-29 16:19
+  from: devin
+  text: 'Triage (2026-12-29): active/timer-failing — Timer alert still suspicious/failing per recent comms. Next:
+    inspect journal on target host, fix root cause, verify next run green.'
+- at: 2026-12-29 16:19
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
+    is required by devin: bulk triage: stamp missing metadata'
+spec: 'Investigate the failure of `devin-cleanup.service` on `tony-macbook` by inspecting the systemd user journal
+  via `journalctl --user -u devin-cleanup.service`. The target host is `tony-macbook` and the relevant repository
+  is `chaba` for fleet ops and host services. Constraints: do not invent paths or decisions beyond reading the specified
+  journal and consulting CMS `timer-timeline-tony-macbook`. Testable done-condition: the root cause of the non-zero
+  exit code is identified in the journal logs and documented or resolved.'
+spec_verified: '2026-12-29'
+ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
