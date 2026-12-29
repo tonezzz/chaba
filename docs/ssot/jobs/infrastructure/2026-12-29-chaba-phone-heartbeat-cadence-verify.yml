@@ -137,3 +137,49 @@ addendum_20261229-120941:
     /phone-status watchdog v3.12: phone still offline — ssh fail
     age ~32.3ks, tailnet down, app_heartbeat_age_s=873 (stale>600).
     Live done-when verify still blocked on device power/connectivity.
+
+addendum_20261229-160543:
+  dispatch: 25691229-160543-remainder-of-chaba-phone-adapt (spec-gap card chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap)
+  host: tony-dell (operator host) + tony-omen (build/test host)
+  trigger: request cadence-test-patch-now-compile-test-veri-e721f9 ANSWERED ~16:08 — "Dispatch an operator-host session to apply+merge".
+  actions: |
+    1. Patch APPLIED: `git am` of the committed patch onto
+       ~/CascadeProjects/chaba-phone main -> commit 39287fe
+       (parent 8d22bc6 = origin/main, unchanged since verification).
+       Local main is now ahead of origin/main by 1; safety branch
+       dispatch/20261229-cadence-tests stamped at the same commit.
+       `git push` remains dispatch-guard BLOCKED (git-push rule) —
+       operator one-liner to publish: on tony-dell
+       `cd ~/CascadeProjects/chaba-phone && git push origin main`.
+    2. FULL gradle verification (first real run — prior dispatches
+       only compiled the pure-JVM files): tony-omen has JDK 25 only
+       (Gradle 8.9 rejects it), so Temurin JDK 17.0.21 was fetched to
+       /tmp/jdk17; scratch worktree /tmp/cp-cadence-test @39287fe;
+       `JAVA_HOME=/tmp/jdk17 ./gradlew :app:testDebugUnitTest
+       --tests "dev.chaba.phone.agent.HeartbeatCadenceTest"` ->
+       BUILD SUCCESSFUL in 1m45s. compileDebugKotlin compiled the
+       patched HeartbeatAgent.kt clean (warnings all pre-existing);
+       HeartbeatCadenceTest: tests=6 failures=0 errors=0
+       (TEST-*.xml on omen, run 2026-12-29T09:18Z).
+    3. LIVE done-when evidence (previously blocked — phone is back):
+       device now runs 0.9.118+8d22bc6 (version.json built
+       2026-12-29T02:52Z, gitSha includes bc8a39c). idc03
+       chaba-board-api journal POST /phone-heartbeat times:
+       - pre-update flat 5min cadence: 00:39->03:05 and
+         10:44:28->11:09:48 beats at exact ~5:00 spacing (old build)
+       - ~11:15 service restart on the new build (device uptime
+         implies boot ~11:14:57): first beat 11:15:42 = FIRST_BEAT_MS
+         45s after start; control socket connected -> slow cadence:
+         11:24:55 (+9:13 ~= SLOW_BEAT_MS 540s), then doze/tailnet-
+         stretched 11:41:15, 11:55:48; ~3h unreachable window;
+         brief windows 15:05:37, 15:44:43.
+       Verdict: adaptive cadence VERIFIED LIVE — ~9min spacing with
+       control up (spec's ~15min superseded by watchdog
+       APP_HB_MAX_AGE=600s, adjudicated), 5min fast path is the
+       default/initial state and was observed all day on the ingest.
+  remaining: |
+    Only the publish step: `git push origin main` on tony-dell's
+    chaba-phone checkout (dispatch-guard blocks it from dispatch
+    sessions; escape hatch $TASK_DIR/approved-push is operator-owned).
+    Once pushed, next app build carries the tests; live cadence is
+    already proven on the installed 0.9.118 build.
