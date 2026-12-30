@@ -715,11 +715,18 @@ def wanted_sources(plan: dict) -> list:
 
 
 def rank(envelopes: list, max_results: int) -> list:
-    """Dedupe by citation path/id and order by source rank then the
-    adapter's own relevance — the citation contract is what makes a
-    result gradeable."""
-    seen, out = set(), []
+    """Dedupe by citation path/id and interleave sources round-robin in
+    rank order — the citation contract is what makes a result
+    gradeable. Strict rank-sort let one broad source (fanout returns
+    up to ~34 hits) fill every slot and starve the precise legs
+    (ssot/code/ansible); round-robin keeps rank priority for the first
+    pick of each source while guaranteeing every routed source
+    contributes before any source repeats (OPS-3746 follow-up)."""
+    seen, by_src, order = set(), {}, []
     for env in sorted(envelopes, key=lambda e: RANK[e["source"]]):
+        s = env["source"]
+        order.append(s)
+        by_src[s] = []
         for r in env.get("results") or []:
             cit = r.get("citation") or {}
             key = str(cit.get("path") or cit.get("id")
@@ -727,8 +734,21 @@ def rank(envelopes: list, max_results: int) -> list:
             if key in seen:
                 continue
             seen.add(key)
-            out.append({"source": env["source"], **r})
-    return out[:max(10, max_results)]
+            by_src[s].append({"source": s, **r})
+    cap = max(10, max_results)
+    out, idx = [], {s: 0 for s in order}
+    while len(out) < cap:
+        progressed = False
+        for s in order:
+            if len(out) >= cap:
+                break
+            if idx[s] < len(by_src[s]):
+                out.append(by_src[s][idx[s]])
+                idx[s] += 1
+                progressed = True
+        if not progressed:
+            break
+    return out
 
 
 def _top_result_ref(results: list) -> str | None:
