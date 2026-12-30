@@ -1,5 +1,5 @@
 id: runner-auto-tony-dell
-title: Runner host `tony-dell` fails 4 dispatch bootstrap check(s)
+title: Runner host `tony-dell` fails 2 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on tony-dell that will strand dispatch cards. Read the note,
   fix on the host, close the card.
 column: review
@@ -8,14 +8,15 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: high
-note: 'Failing: ~/.local/bin/cms-h3-publish.sh sha c28a17c999c88dd6 != repo da362da8fe973f80 (scripts/host/tony-dell/cms-h3-publish.sh)
-  — installed copy drifted; redeploy via manual (repo-canonical scripts/host/tony-dell/cms-h3-publish.sh). If the
-  host copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/barrier-pin-vt.sh sha 0ef0178f9f57891c
-  != repo 6de8b3e91e1b4ee5 (scripts/barrier/barrier-pin-vt.sh) — installed copy drifted; redeploy via manual (repo-canonical
-  scripts/barrier/barrier-pin-vt.sh). If the host copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/restic-gdrive-mirror.sh
-  sha 702b06a1e0e4de22 != repo 7a2adf06458155b1 (scripts/ops/restic-gdrive-mirror.sh) — installed copy drifted;
-  redeploy via ansible:restic-gdrive-mirror.yml. If the host copy is intentionally ahead, port it into the repo
-  FIRST; ~/.local/bin/cast-desktop-run.sh sha 0fe8d51d143d32'
+note: 'Failing: ~/.local/bin/cast-desktop-run.sh sha 0fe8d51d143d3269 != repo 27cea300873a4f27 (stacks/services/cast-browser/cast-desktop-run.sh)
+  — installed copy drifted; redeploy via manual (repo-canonical stacks/services/cast-browser/cast-desktop-run.sh).
+  If the host copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/runner-agent sha 6ff6574bfb7c543b
+  != repo 0f4068ed54b2a29a — installed copy drifted; redeploy. Info: chaba origin is push-capable; sunsynk-card:
+  push probe fails (?) — sunsynk-card dispatches defer to a pushable host; stranded work relays via board-api; mddb-fork:
+  push probe fails (remote: Permission to tradik/mddb.git denied to tonezzz.
+
+  fat) — mddb-fork dispatches defer to a pushable host; stranded work relays via board-api; gods-eye-view: push
+  probe fails (?) — gods-eye-view dispatches defer to a pushable host; stranded work relays via board-api; ada-voice:'
 help: 'Per-check fixes:
 
   - local-bin: A ~/.local/bin script declared in the deploys section of scripts/devin/runner-tooling.manifest.json
@@ -25,26 +26,8 @@ help: 'Per-check fixes:
   port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07 desktop-standard.sh power-profile
   regression).
 
-  - local-bin: A ~/.local/bin script declared in the deploys section of scripts/devin/runner-tooling.manifest.json
-  (catalog v2, OPS-3151; formerly local-bin-deploys.manifest.json) differs from its repo source at origin/master
-  (or a required deploy is missing). Converge via the entry''s deploy path — the ansible playbook for ansible-managed
-  entries, or scp the repo source for ''manual'' entries. If the installed copy is intentionally ahead of repo,
-  port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07 desktop-standard.sh power-profile
-  regression).
-
-  - local-bin: A ~/.local/bin script declared in the deploys section of scripts/devin/runner-tooling.manifest.json
-  (catalog v2, OPS-3151; formerly local-bin-deploys.manifest.json) differs from its repo source at origin/master
-  (or a required deploy is missing). Converge via the entry''s deploy path — the ansible playbook for ansible-managed
-  entries, or scp the repo source for ''manual'' entries. If the installed copy is intentionally ahead of repo,
-  port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07 desktop-standard.sh power-profile
-  regression).
-
-  - local-bin: A ~/.local/bin script declared in the deploys section of scripts/devin/runner-tooling.manifest.json
-  (catalog v2, OPS-3151; formerly local-bin-deploys.manifest.json) differs from its repo source at origin/master
-  (or a required deploy is missing). Converge via the entry''s deploy path — the ansible playbook for ansible-managed
-  entries, or scp the repo source for ''manual'' entries. If the installed copy is intentionally ahead of repo,
-  port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07 desktop-standard.sh power-profile
-  regression).'
+  - runner-agent: Usually self-heals within one chaba-repo-sync tick (sync-runner-tools.sh via git-safe-pull). Manual:
+  scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent && ssh <host> chmod +x ~/.local/bin/runner-agent'
 updated: '2026-12-30'
 comms:
 - at: 2026-12-29 12:03
