@@ -1,0 +1,100 @@
+id: aihub-eval-js-wedged-tab-auto-recovery-f-d762aa
+title: aihub eval_js wedged-tab auto-recovery for non-lib consumers
+column: backlog
+updated: 2026-12-30 11:06
+priority: medium
+tags:
+- aihub
+- infra
+- settrade
+- tony-dell
+spec: '2026-12-30 ~10:36-10:54 ICT the wma1.settrade.com tab wedged: every eval_js failed ''Cannot access contents
+  of the page. Extension manifest must request permission to access the respective host.'' — a chrome.scripting
+  failure on a stuck renderer, NOT a permission loss. Production settrade-aihub-portfolio failed its 10:35 run;
+  the banpu-m monitor and recon probes failed too. Fix that worked: enqueue eval_js with reload:true (chrome.tabs.reload
+  + waitForComplete) — recovered immediately. scripts/lib/settrade_api.py now auto-retries once with reload on this
+  error and scripts/ops/aihub-cmd.py cmd gained --reload (commit on dispatch/20261230-102412-recon-landed-docs-reports-sett,
+  pending merge). Remaining: apply the same retry to consumers that do NOT use the lib — scripts/settrade_aihub_portfolio.py
+  (its eval_js path), scripts/ops/settrade-flow-capture.py (deployed copy at ~/.local/share/chaba-ops/ on tony-dell),
+  and any ad-hoc monitor JS. Cheapest fix: teach aihub-cmd.py eval/cmd to auto-retry with --reload once on the wedged-tab
+  error string so EVERY caller inherits it; alternatively port portfolio/flow-capture onto lib.settrade_api. Verify:
+  next natural wedge OR inject test by reloading tab mid-run.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798603605
+  touched_paths:
+  - host:tony-dell
+  - scripts/lib/settrade_api.py
+  - scripts/ops/aihub-cmd.py
+  - scripts/ops/settrade-flow-capture.py
+  - scripts/settrade_aihub_portfolio.py
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-30 11:06
+  from: chaba
+  text: classified as free_lane (kw:probe* conf 1.00)
+- at: 2026-12-30 11:06
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-30 11:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:tony-dell); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell); ada-voice-land-zombie-session-reaper-deploy-spec-gap
+    (host:tony-dell); conformance-lib-bench-ungated-staging (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares aihub, chrome, enqueue,
+    extension, local, settrade)'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-api-productize-recon-depth-moni-1a8efd'' (doing/running
+    shares aihub, lib, monitor, recon, settrade)'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-api-productize-the-recon-depth-670dab'' (backlog/queued
+    shares aihub, lib, monitor, recon, settrade)'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-offline-20261230'' (backlog/idle shares 20261230, pending,
+    true)'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares content,
+    pending)'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares hoc, port)'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares aihub,
+    extension, portfolio, settrade)'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''monitor-cards-auto-close-on-recovery-job-f2c6b8'' (review/done
+    shares monitor, recovered, recovery)'
+ref: SYS-3737
+awaiting_action: true
