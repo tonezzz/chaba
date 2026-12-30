@@ -1,0 +1,89 @@
+id: weaviate-search-recency-dedup-recurring-titles-spec-gap
+title: 'weaviate-search-recency-dedup-recurring-titles: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-31 02:32
+brief: 'Auto-carded by merge-sweep: dispatch 20261231-014444-weakness-found-in-knb-3664-ben covered only part of
+  weaviate-search-recency-dedup-recurring-titles''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of weaviate-search-recency-dedup-recurring-titles — spec_coverage gap declared by dispatch 20261231-014444-weakness-found-in-knb-3664-ben
+  (outcome doc dispatch-outcome-20261231-014444-weakness-found-in-knb-3664-ben.md).
+
+  Parent card: docs/ssot/kanban/cards/weaviate-search-recency-dedup-recurring-titles.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=weaviate-search-recency-dedup-recurring-titles sig=fc4f93c0ed66b0e9 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: bench v2 inbox subset improves without fixture changes
+
+
+  --- parent spec (context) ---
+
+  Weakness found in KNB-3664 bench closeout: focus-inbox/dispatch-outcomes/kanban spec-gap producers emit N identical-title
+  docs per recurring event (retry-storm, dead-edge, ada-hub-persona remainders). Hybrid search returns arbitrary-date
+  siblings; the newest is not preferred — bench misses i01/i02/k05/d02 are all this pattern. Live-verified via mcp-weaviate
+  search_kb: query retry-storm returns five same-title items, newest absent from top-5. FIX (cheap): in the search_kb
+  MCP wrapper (mcp-weaviate server), post-process hits — group by normalized title (strip leading date prefix),
+  keep newest by lastModified/path-date, report collapsed count. Optional: expose sort=recent param using lastModified
+  property. Alternative/complement: query-time boost in bench-retrieval script is NOT the fix — fix belongs in the
+  consumer wrapper so all callers benefit. DONE WHEN: search_kb for retry-storm returns the 2026-12-29 item first
+  (or collapsed single hit), bench v2 inbox subset improves without fixture changes.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/weaviate-search-recency-dedup-recurring-titles.yml
+  status: queued
+  queued_at: 1798659133
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-31 02:32
+  from: chaba
+  text: classified as codemod (kw:recurring conf 1.00)
+- at: 2026-12-31 02:32
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bench-v2-recurring-event-qrel-staleness'' (backlog/queued shares
+    3664, knb, newest, recurring, retrieval, sibling)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares ben, context,
+    identical, subset)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-search-recency-dedup-recurring-titles'' (review/done shares
+    boost, dedup, hit, recency, recurring, weaviate)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares ben, coverage, pattern,
+    them)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, count, parent, storm)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-digest-limit-100-arbitrary-page'' (backlog/queued shares arbitrary,
+    recent)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-cms-pages-bench-arm-mddb-export'' (backlog/failed shares
+    coverage, hybrid, recurring, retrieval, weaviate)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: auto-carded from weaviate-search-recency-dedup-recurring-titles's spec_coverage gap — dispatch 20261231-014444-weakness-found-in-knb-3664-ben
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261231-014444-weakness-found-in-knb-3664-ben.md)
+    carry the context
+ref: OPS-3797
