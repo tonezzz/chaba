@@ -1,30 +1,12 @@
 id: fix-data-size-and-connection-errors-caus-6c9d3c
 title: Fix data size and connection errors causing tool failures
-column: review
-updated: 2026-12-30 18:19
+column: done
+updated: 2026-12-30 19:41
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
 note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
   across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
-- at: 2026-12-28 17:44
-  from: chaba
-  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
-- at: 2026-12-28 17:44
-  from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-28 17:45
-  from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-28 17:45
-  from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-28 17:45
-  from: chaba
-  text: 'con01 defers: fleet devin rate-limit hold active (~28m left)'
 - at: 2026-12-28 17:45
   from: chaba
   text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
@@ -768,6 +750,16 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: moved doing -> review — run reported done with no live claim — the verified gate
     owns the close decision'
+- at: 2026-12-30 19:41
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691230-083510-fix-the-tool-failures-within-t — nothing to
+    verify'
+- at: 2026-12-30 19:41
+  from: tony
+  text: closed by tony
+- at: 2026-12-30 19:41
+  from: chaba
+  text: session knotty-playr… hidden on tony-dell
 requests:
 - id: the-user-reported-tool-failure-9e260f
   ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
@@ -835,4 +827,3 @@ auto_close:
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261226-033535-fix-the-tool-failures-within-t.md
 review_kind: verify
 spec_verified: '2026-12-29'
-awaiting_action: true
