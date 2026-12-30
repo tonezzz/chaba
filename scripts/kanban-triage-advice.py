@@ -19,6 +19,7 @@ except Exception:
 
 ROOT = Path(__file__).resolve().parent.parent
 CARDS = ROOT / "docs/ssot/kanban/cards"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from triage_taxonomy import RULES, PRIORITY, ACTIONS, classify  # noqa: E402
 
 
