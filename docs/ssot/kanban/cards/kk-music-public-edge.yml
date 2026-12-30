@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
-column: review
-updated: 2026-12-30 06:44
+column: done
+updated: 2026-12-30 17:34
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -57,18 +57,6 @@ spec: 'Goal: KK opens https://photos.surf-thailand.com on her phone browser anyw
   DONE WHEN: KK can open the URL on mobile data (no tailnet) and reach login -> music.'
 ref: SYS-2983
 comms:
-- at: 2026-12-25 21:22
-  from: chaba
-  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-25 21:52
-  from: devin
-  text: 'spec drift note (from immich-public-edge-photos dispatch): this card spec still names photos.surf-thailand.com
-    as the Navidrome hostname, but the 2026-12-22 deploy split hostnames — musics.surf-thailand.com serves Navidrome/kk-viz
-    and photos.surf-thailand.com serves Immich (both via the shared oauth2-proxy fleet on idc02, both live-verified
-    302->Google). When this card dispatches, treat as verify-only; update spec hostname to musics.* to avoid confusion.'
-- at: 2026-12-26 01:54
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.68 > 0.7)'
 - at: 2026-12-26 01:55
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.67 > 1.5)'
@@ -838,6 +826,16 @@ comms:
   from: chaba
   text: dispatch/20261230-062913-goal-kk-opens-https-photos-sur already in origin/master (ancestor check after merge
     failure)
+- at: 2026-12-30 17:34
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261230-062913-goal-kk-opens-https-photos-sur — nothing to
+    verify'
+- at: 2026-12-30 17:34
+  from: tony
+  text: closed by tony
+- at: 2026-12-30 17:34
+  from: chaba
+  text: session chip-paper… hidden on idc02
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
@@ -893,4 +891,3 @@ claim:
   since: 2026-12-30 06:28
 spec_verified: '2026-12-26'
 review_kind: verify
-awaiting_action: true
