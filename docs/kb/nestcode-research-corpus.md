@@ -276,13 +276,39 @@ close-out if wanted (separate card).
 | `docs/kb/ncm-jev-nest-exploration-procedure.md` | P0–P5 experiment ladder + packet manifest the nestcode eval should follow |
 | Card `nestcode-pseudocode-rust-eval` (OPS-3522) | the consuming eval card — corpus, arms, metrics already specced |
 
-## Open verification items (before any arm is built)
+## Primary-source verification status (resolved 2026-12-30)
 
-1. Confirm which "Mammoth-1 / Elephant-1 / Jev 1.14 / Laya / BitRL / Kev /
-   Joey-1 / Nimble / Perplexity Decider" artifacts actually exist — HF
-   repos, licenses, param counts. Gemini summaries can synthesize
-   plausible-sounding names.
-2. BitNet b1.58 2B checkpoint availability + bitnet.cpp build status on
-   our CPU hosts (mn01/idc03) — gates the OPS-3522 BitNet arm.
-3. Laya: real param count (322M vs 395M vs 421M cited inconsistently),
-   license, and whether an ONNX/MLX path exists for our lanes.
+Primary-source checks (web / Hugging Face / GitHub / arXiv) resolved
+existence for the Gemini-summary model names below. Use these verified
+repo IDs and facts instead of the loose 2026-12-27 summary labels (matches
+`verification_debt` in `docs/ssot/infrastructure/ssot.nest-bench.yml`).
+
+| Item | Status | Verified primary-source details |
+|---|---|---|
+| **BitNet b1.58 2B** | Verified real | Microsoft official HF repos: `microsoft/bitnet-b1.58-2B-4T`, `microsoft/bitnet-b1.58-2B-4T-bf16`, `microsoft/bitnet-b1.58-2B-4T-gguf` (~2B params, 4T tokens, native ternary W1.58A8). Requires `microsoft/BitNet` (`bitnet.cpp`) for CPU kernel speedup. **Still open:** `bitnet.cpp` host build/perf test on `mn01` / `idc03`. |
+| **BitRL** | Verified real | `arxiv 2604.24273`: frozen 2B BitNet b1.58 + ~50K-param heads on `bitnet.cpp`, claiming 10–16× memory reduction / 85–98% perf retention. |
+| **Laya (Convai Innovations)** | Verified real | `convaiinnovations/laya`, Apache-2.0, ModernBERT-large **421M total / 395M encoder**, RLCD, `Choice` / `Score` / `Noul`, ~33 ms on T4. Independent audits note under-confident calibration (ECE `0.204 → 0.037` after temperature refit). |
+| **Base Labs (Baseten) decision family** | Verified real | Open-weight, Qwen3.5-based, System One API compatible: `baselabs/mammoth-1` (27B), `baselabs/elephant-1` (9B), `baselabs/joey-1` (2B). |
+| **Other System-1 models & benchmarks** | Verified real | `Jev 1.14` (`typesafe/jev-1.14`), `Perplexity Decider` (`pplx-decider-v1.2` / `v1.3` 27B), `Kev` (`jaredpalmer/kev-0.8b` / `4b` / `9b`, `/v1/systemone` drop-in), `Bespoke-Nimble-9B` / `Nimble v4 Max`, **Jev Decision Index**, and **GraduallyBench**. Broader ecosystem census recorded in `ssot.nest-bench.yml`. |
+
+## Eval outcomes summary (2026-12-29 → 2026-12-30)
+
+### Track A — NestCode (`OPS-3522` → `OPS-3636`, `BEN-3570`, `OPS-3745`)
+
+- **Rust ablation at `reps=3`** (`evals/nestcode/reports/2026-12-30-p0-followup-reps-ref-tests.md`, `n=33/arm`, `fix-iters=3`, stage-1 = stage-2 = `gemini-3.5-flash-lite-free`): **pseudocode-only (`pc`) beat `direct` on every aggregate** —
+  - 1st-pass: **64%** (21/33) vs 48% (16/33) (**+16 pp**)
+  - Final: **82%** (27/33) vs 76% (25/33) (**+6 pp**)
+  - `fix_mean`: **0.73** vs 1.06 (**−31%** fix-iters)
+  - Total tokens: **105k+84k** vs 104k+95k (fewer total tokens)
+  - Hidden held-out reference tests (`heldout_rust.py`): **70%** (23/33) vs 67% (22/33)
+  - **`pct` (pseudocode+tests) was neutral-to-worse than `pc`** (52% 1st-pass, 1.03 `fix_mean`, 67% held-out, 130k+104k tokens) — generated tests did not help over pseudocode alone. *(Earlier single-rep `n=11` pilot had failed the gate on noise and `llama3.2:3b` / `hermes3:8b` parse failures.)*
+- **Stage-1 format-adherence screen** (`250fb7b759a`, `evals/nestcode/reports/2026-12-30-qwen25coder-stage1-screen.md`): `qwen2.5-coder:7b` failed the 80% JSON parse gate (**59%**: `pc` 6/11, `pct` 7/11), trailing generalist `or-free-gemma31b` (86%) → next lever is JSON-mode / grammar constraint or BitNet-2B, not another coder base model.
+- **Python subset (`BEN-3570`) & synthetic corpus (`OPS-3745`)**: self-grade inflated ~3.4× and `subset-coding` saturated at ~7/25 held-out testable; `evals/nestcode/gen_synth_corpus.py` landed to generate gold-verified synthetic Python tasks.
+
+### Track B — Decision Plane (`KNB-3614`, `scripts/bench/card-judgment/packet-decision-models-20261229/report.md`, $0 spend)
+
+- **`jaredpalmer/kev-0.8b`** (GTX 1650 CUDA bf16): **0.660 acc** on both `corpus` and `corpus-v4`, **0 parse fails**, **654–1035 ms p50**, `corr_rec` 0.967, ECE `0.188–0.206`.
+- **`jevos`** (`idc03:8017` OpenVINO int8): `0.638` acc on `corpus` (5 parse fails, **16.7 s p50**, ECE `0.113`); `corpus-v4` partial.
+- **`convaiinnovations/laya`** (English 421M, zero-shot CPU torch): `0.372` / `0.308` acc, `39–51 s` p50 (0 parse fails, ECE `0.0155`/`0.1357`).
+- **`jev-student`**: `0.000` acc (`94` parse fails — unusable on this contract).
+- **`baselabs/{joey-1,elephant-1,mammoth-1}` & `Bespoke-Nimble-9B`**: not run locally (VRAM/RAM limits on 4 GB GTX 1650 host; hosted arms spend-gated).
