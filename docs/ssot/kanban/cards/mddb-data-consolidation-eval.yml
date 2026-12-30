@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: doing
-updated: 2026-12-30 12:06
+updated: 2026-12-30 12:15
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -515,6 +515,10 @@ comms:
     items marked done in outcome doc dispatch-outcome-20261230-120549-research-done-2026-12-22-githu.md with evidence
     pointers. No new eval warranted — every arm has a measured verdict (int8/int4 NO-GO full-corpus, sq/sq4 NO-GO
     dim-gate, embed-skip safe except personal-*, dedup 39.9% near-'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-120549-research-done-2026-12-22-githu no longer active on con01 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
@@ -531,6 +535,7 @@ action:
   sweep:
     close_held: 2026-12-29 20:24
     spec_cov_carded: mddb-data-consolidation-eval-spec-gap
+    stale_running: 2026-12-30 12:15
   runner: con01
   task_id: 20261230-120549-research-done-2026-12-22-githu
 claim:
@@ -555,3 +560,4 @@ requests:
   answer: 'Bundle: one restart sets quantization=int8 on devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS
     for sq4 eval (MEM-3645) — most efficient'
 review_kind: verify
+awaiting_action: true
