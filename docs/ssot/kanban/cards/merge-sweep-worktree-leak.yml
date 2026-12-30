@@ -1,0 +1,69 @@
+id: merge-sweep-worktree-leak
+title: merge-sweep leaks locked /tmp worktree registrations (~150 found on idc03)
+column: backlog
+updated: 2026-12-30 15:37
+brief: merge-sweep.timer (15min) creates /tmp/merge-sweep-* git worktrees in the served checkout, locks them, and
+  leaks the .git/worktrees/ registrations when runs are killed or dirs are cleaned by tmpfiles. Found 151 stale
+  locked entries on idc03 2026-12-30; git worktree prune skips locked entries so they accumulate forever.
+priority: low
+tags:
+- merge-sweep
+- board-infra
+spec: 'merge-sweep.py (scripts/board/merge-sweep.py) worktree lifecycle: each run mktemp -d /tmp/merge-sweep-*,
+  git worktree add --detach, git worktree lock. On kill -9 / timeout / host reboot the tmpdir is reaped by systemd-tmpfiles
+  but .git/worktrees/<id>/ metadata stays locked forever — prune refuses locked entries. Fix options: (a) trap/EXIT
+  cleanup unlocking+removing worktree; (b) startup sweep: unlock+remove merge-sweep-* entries whose path no longer
+  exists; (c) stop locking (lock only protects against manual prune — merge-sweep owns the names). Also consider
+  Systemd RuntimeDirectory or a dedicated tmpdir with known prefix for easy reaping. Done when: 24h after deploy,
+  git worktree list on idc03 served checkout shows <=2 merge-sweep entries and a forced kill mid-run leaves no registration.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3767
+comms:
+- at: 2026-12-30 15:37
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares dir, entry,
+    git, leave, prune, registration)'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/queued shares
+    lock, mid)'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares registration,
+    trap)'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-executor-envelope-queue-gate'' (backlog/idle shares forever,
+    refuse)'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tfex-options-chain-collect'' (review/done shares accumulate, forever)'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares checkout,
+    cleaned, served, show, worktree)'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares kill, killed,
+    timeout)'
+- at: 2026-12-30 15:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-repo-sync-vault-conflict'' (backlog/queued shares 15min,
+    checkout, git)'
