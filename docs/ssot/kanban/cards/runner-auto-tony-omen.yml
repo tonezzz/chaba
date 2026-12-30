@@ -8,17 +8,18 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: medium
-note: 'Failing: git fetch origin failed AND 171 commits behind last-fetched ref — clone can''t refresh (error: fetching
-  ref refs/remotes/origin/master failed: incorrect old value provi); ~/.local/bin/cms-h3-publish.sh sha db748c5406ebc4d4
+note: 'Failing: chaba clone 243 commits behind origin/master (limit 200); ~/.local/bin/cms-h3-publish.sh sha db748c5406ebc4d4
   != repo da362da8fe973f80 (scripts/host/tony-dell/cms-h3-publish.sh) — installed copy drifted; redeploy via manual
   (repo-canonical scripts/host/tony-dell/cms-h3-publish.sh). If the host copy is intentionally ahead, port it into
   the repo FIRST; ~/.local/bin/chaba-ask sha 6791166c02e603ca != repo 07e19abe6f12b965 (scripts/chaba-ask) — installed
   copy drifted; redeploy via manual (repo-canonical scripts/chaba-ask). If the host copy is intentionally ahead,
   port it into the repo FIRST; ~/.local/bin/barrier-pin-vt.sh sha 0ef0178f9f57891c != repo 6de8b3e91e1b4ee5 (scripts/barrier/barrier-pin-vt.sh)
-  — installed copy drifted; redeploy via manual (repo-canonical scripts/ba'
+  — installed copy drifted; redeploy via manual (repo-canonical scripts/barrier/barrier-pin-vt.sh). If the host
+  copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/gpu'
 help: 'Per-check fixes:
 
-  - clone-fetch: git fetch origin fails on the host — check egress/DNS to github.com from <host>.
+  - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
+  on missing dispatch_repos helpers (idc01, 860 behind).
 
   - local-bin: A ~/.local/bin script declared in the deploys section of scripts/devin/runner-tooling.manifest.json
   (catalog v2, OPS-3151; formerly local-bin-deploys.manifest.json) differs from its repo source at origin/master
