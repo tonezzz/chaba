@@ -1,7 +1,7 @@
 id: chaba-phone-supervisor-reconcile
 title: 'chaba-phone: reconcile nest-agent.py + svc.sh into asymmetric supervisor hierarchy'
-column: backlog
-updated: 2026-12-30 21:36
+column: doing
+updated: 2026-12-30 21:37
 spec: 'Two supervisors now coexist on the Honor X5d (chaba-phone): nest-agent.py (watchdog+heartbeat+phone-cmd,
   built 2026-12-18) and ~/svc.sh (service manager added by a parallel session 2026-12-22). Reconcile into ONE hierarchy
   to avoid restart storms and split-brain.
@@ -528,17 +528,20 @@ comms:
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:37
+  from: tony-omen
+  text: claimed
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798639239
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
@@ -546,5 +549,6 @@ action:
     zero_commit: 2026-12-30 21:00
     zero_commit_streak: 1
   verified: false
+  runner: tony-omen
 claim:
-  since: 2026-12-30 20:59
+  since: 2026-12-30 21:37
