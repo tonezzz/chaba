@@ -10,9 +10,9 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`staleness-sentinel.timer` on `tony-omen` is enabled+active but has NO next elapse on either clock (active-elapsed
-  / Trigger:n/a) — last trigger 12-26 03:27. Fix: `systemctl --user restart staleness-sentinel.timer` on the host
-  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
+note: '`staleness-sentinel.timer` on `tony-omen` is enabled+active but has NO next elapse on either clock
+  (active-elapsed / Trigger:n/a) — last trigger 12-26 03:27. Fix: `systemctl --user restart staleness-sentinel.timer`
+  on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-omen`.'
 ref: OPS-3419
 comms:
 - at: 2026-12-26 03:38
@@ -306,5 +306,13 @@ comms:
 - at: 2026-12-31 01:23
   from: tony
   text: moved done -> backlog
+- at: 2026-12-31 01:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 action:
   status: done
+spec: The goal is to fix the unarmed `staleness-sentinel.timer` on the host `tony-omen`, which currently
+  has no next elapse. The host is `tony-omen` and the repo is `chaba`. The constraint is to execute `systemctl
+  --user restart staleness-sentinel.timer` on the host, relying on `jobs-units-converge` to re-arm it
+  on the next apply. The testable done-condition is verified when `systemctl --user list-timers staleness-sentinel.timer`
+  on `tony-omen` shows a valid active next elapse time.
