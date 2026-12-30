@@ -1,7 +1,7 @@
 id: phone-screen-to-tv-hls-cast
 title: Phone screen -> TV cast lane (Shizuku+rish capture, phone-hosted HLS)
-column: doing
-updated: 2026-12-31 02:16
+column: review
+updated: 2026-12-31 02:22
 brief: 'Cast the Honor phone''s live screen to TONY-TV (Chromecast media_player.tony_tv_cast) with the phone as
   the only host — no tony-omen/dell in the data path. Verified 2026-12-29/30: Termux uid cannot capture (screenrecord
   ''ERROR: no display'', screencap fails); ffmpeg+python3 present; path = Shizuku+rish shell-uid capture -> ffmpeg
@@ -86,7 +86,7 @@ spec: 'GOAL: live phone-screen -> Chromecast, phone-only infrastructure.
   renderer — Chromecast cannot render HTML), interactive control of the phone from TV.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798613521
   touched_paths:
   - docs/ssot/apps/ssot.apps.android-node.yml
@@ -102,6 +102,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691231-015820-goal-live-phone-screen-chromec
+  result: 'exit=0 /25691231-015820-goal-live-phone-screen-chromec/transcript.json | devin-task-25691231-015820-goal-live-phone-screen-chromec.service:
+    Consumed 6min 48.411s CPU time over 18min 20.558s wall clock time, 1.6G memory peak, 449M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-30 13:52
   from: chaba
@@ -404,12 +407,37 @@ comms:
   from: devin
   text: 'raised request cast-lane-code-is-complete-locally-verif-b475dc: Cast lane code is complete + locally verified,
     but live bring-up needs hands on the phone (it is tailnet-alive yet ssh/p'
+- at: 2026-12-31 02:22
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691231-015820-goal-live-phone-screen-chromec/transcript.json | devin-task-25691231-015820-goal-live-phone-scre'
+- at: 2026-12-31 02:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 02:22
+  from: chaba
+  text: pushed dispatch/25691231-015820-goal-live-phone-screen-chromec to origin
+- at: 2026-12-31 02:22
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 02:22
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-31 02:22
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 02:22
+  from: chaba
+  text: auto-merged 4d4a2442 (dispatch/25691231-015820-goal-live-phone-screen-chromec) → origin/master
+- at: 2026-12-31 02:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691231-015820-goal-live-phone-screen-chromec,
+    branch dispatch/25691231-015820-goal-live-phone-screen-chromec'
 ref: MED-3756
 spec_verified: '2026-12-30'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
 claim:
   since: 2026-12-31 01:57
-  session: 25691231-015820-goal-live-phone-screen-chromec
 requests:
 - id: cast-lane-code-is-complete-locally-verif-b475dc
   ask: 'Cast lane code is complete + locally verified, but live bring-up needs hands on the phone (it is tailnet-alive
@@ -424,3 +452,4 @@ requests:
   - Leave code as-is — card stays open until phone recovers on its own
   - Split — merge code side, file a separate on-device bring-up card
   suggested: I will do the phone steps now — re-dispatch deploy-stack + live verify after
+review_kind: verify
