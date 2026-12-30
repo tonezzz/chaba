@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
 title: 'opencode-lane-capacity-expansion-grow-ca-9b8d90: spec-gap remainder (3 item(s))'
 column: backlog
-updated: 2026-12-30 20:59
+updated: 2026-12-31 00:00
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-110824-phase-1-pool-expansion-no-code covered only part of
   opencode-lane-capacity-expansion-grow-ca-9b8d90''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -72,16 +72,13 @@ action:
   - host:tony-omen
   - scripts/board/dispatch_repos.py
   - stacks/idc02/litellm/config.yaml
-  status: failed
-  queued_at: 1798636160
+  status: queued
+  queued_at: 1798649994
   task_class: verify_only
   executor: claude
   executor_source: queue
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261230-204107-remainder-of-opencode-lane-cap.service: Failed with result ''exit-code''.
-    | devin-task-20261230-204107-remainder-of-opencode-lane-cap.service: Consumed 4.279s CPU time over 4.898s wall
-    clock time, 197.1M memory peak.'
-  result: 'exit=1 evin-task-20261230-204107-remainder-of-opencode-lane-cap.service: Failed with result ''exit-code''.
     | devin-task-20261230-204107-remainder-of-opencode-lane-cap.service: Consumed 4.279s CPU time over 4.898s wall
     clock time, 197.1M memory peak.'
   sweep:
@@ -89,8 +86,6 @@ action:
     zero_commit: 2026-12-29 19:24
     close_held: 2026-12-29 20:25
     spec_cov_carded: opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
-  runner: tony-omen
-  task_id: 20261230-204107-remainder-of-opencode-lane-cap
 comms:
 - at: 2026-12-29 11:23
   from: chaba
@@ -536,6 +531,16 @@ comms:
 - at: 2026-12-30 20:59
   from: chaba
   text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-30 23:59
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 ref: OPS-3619
 ansible: 'na: repo config/SSOT lane-pool expansion; host unit changes deploy via existing converge playbooks'
 claim:
