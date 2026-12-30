@@ -7,40 +7,25 @@ tags:
 - git
 - infra
 - repo-sync
-spec: 'chaba-repo-sync.service on tony-dell (user unit, 15-min cadence, job:chaba-repo-sync rendered from ssot.jobs.yml)
-  fails EVERY run since ~15:00 2026-12-22: git-safe-pull rebase fails, then merge fallback fails — ''merge fallback
-  conflict outside generated paths: ansible/inventory/host_vars/idc03/vault.yml'' (journal 16:51 + 17:07 runs identical).
-  Result: ~/CascadeProjects/chaba exec checkout stuck ahead 3 / behind ~524 vs origin/master (oldest missing commit
-  ~15:00 today and growing). The ahead-3 are local ''secrets: vault-sync rotating vars'' auto-commits — the divergence
-  is structural and self-reinforcing. Impact: every tony-dell exec job runs stale code; also blocks post-restart-verify
-  from seeing new ssot.operations.yml checks.
+spec: 'chaba-repo-sync.service on tony-dell (user unit, 15-min cadence, job:chaba-repo-sync rendered from ssot.jobs.yml) fails EVERY run since ~15:00 2026-12-22: git-safe-pull rebase fails, then merge fallback fails — ''merge fallback conflict outside generated paths: ansible/inventory/host_vars/idc03/vault.yml'' (journal 16:51 + 17:07 runs identical). Result: ~/CascadeProjects/chaba exec checkout stuck ahead 3 / behind ~524 vs origin/master (oldest missing commit ~15:00 today and growing). The ahead-3 are local ''secrets: vault-sync rotating vars'' auto-commits — the divergence is structural and self-reinforcing. Impact: every tony-dell exec job runs stale code; also blocks post-restart-verify from seeing new ssot.operations.yml checks.
 
 
-  Investigate: why vault.yml conflicts every pull — ansible-vault encrypted file re-encrypts differently on each
-  side so every pull is a whole-file conflict; local vault-sync commits vs upstream vault updates on the same file.
-  Check scripts/git-safe-pull.sh merge-fallback generated-paths logic — vault.yml may need to join generated/upstream-wins
-  paths, or vault-sync''s commit scope needs narrowing, or a .gitattributes merge driver. Resolve the CURRENT divergence
-  (inspect the 3 ahead commits + upstream vault.yml delta — vault content is sensitive, do NOT print secrets), get
-  chaba-repo-sync.service green, confirm the checkout converges and STAYS converged across 2+ timer fires. DONE
-  WHEN: chaba-repo-sync.service last run result=success on tony-dell, `git status -sb` in ~/CascadeProjects/chaba
-  shows not-behind, and the fix is codified (script/attrs/ssot) so this conflict class cannot recur.'
+  Investigate: why vault.yml conflicts every pull — ansible-vault encrypted file re-encrypts differently on each side so every pull is a whole-file conflict; local vault-sync commits vs upstream vault updates on the same file. Check scripts/git-safe-pull.sh merge-fallback generated-paths logic — vault.yml may need to join generated/upstream-wins paths, or vault-sync''s commit scope needs narrowing, or a .gitattributes merge driver. Resolve the CURRENT divergence (inspect the 3 ahead commits + upstream vault.yml delta — vault content is sensitive, do NOT print secrets), get chaba-repo-sync.service green, confirm the checkout converges and STAYS converged across 2+ timer fires. DONE WHEN: chaba-repo-sync.service last run result=success on tony-dell, `git status -sb` in ~/CascadeProjects/chaba shows not-behind, and the fix is codified (script/attrs/ssot) so this conflict class cannot recur.'
 action:
   type: dispatch
   repo: chaba
   status: failed
   queued_at: 1798602801
   task_class: verify_only
-  executor: claude
+  executor: opencode
   executor_source: queue
   attempts: 2
-  result: 'exit=1 evin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''.
-    | devin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Consumed 3.348s CPU time over 3.742s wall
-    clock time, 243.2M memory peak.'
-  last_failure: 'exit=1 evin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''.
-    | devin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Consumed 3.348s CPU time over 3.742s wall
-    clock time, 243.2M memory peak.'
+  result: 'exit=1 evin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''. | devin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Consumed 3.348s CPU time over 3.742s wall clock time, 243.2M memory peak.'
+  last_failure: 'exit=1 evin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''. | devin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Consumed 3.348s CPU time over 3.742s wall clock time, 243.2M memory peak.'
   runner: tony-omen
   task_id: 20261230-182208-chaba-repo-sync-service-on-ton
+  model: litellm/or-free-nemotron-ultra
+  llm_key_alias: chaba
 ref: SYS-3047
 comms:
 - at: 2026-12-22 17:17
@@ -48,60 +33,48 @@ comms:
   text: card captured via board-api
 - at: 2026-12-22 17:17
   from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-22 17:17
   from: chaba
-  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
-    via /card-set'
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified via /card-set'
 - at: 2026-12-22 17:17
   from: chaba
   text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
 - at: 2026-12-22 17:17
   from: chaba
-  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
-    15min, block, conflict, win)'
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares 15min, block, conflict, win)'
 - at: 2026-12-22 17:17
   from: chaba
-  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
-    shares 500, fallback, result)'
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle shares 500, fallback, result)'
 - at: 2026-12-22 17:17
   from: chaba
-  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
-    git, secret, var, vault)'
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares git, secret, var, vault)'
 - at: 2026-12-22 17:17
   from: chaba
-  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
-    shares block, outside, result, stay)'
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued shares block, outside, result, stay)'
 - at: 2026-12-22 17:17
   from: chaba
-  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver,
-    git, pull, safe)'
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver, git, pull, safe)'
 - at: 2026-12-22 17:17
   from: chaba
-  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares recur,
-    result, user)'
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares recur, result, user)'
 - at: 2026-12-22 17:17
   from: chaba
   text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares stuck, today)'
 - at: 2026-12-24 22:18
   from: devin
-  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
-    backfill (strict-flip)'
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first backfill (strict-flip)'
 - at: 2026-12-24 22:18
   from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-28 06:33
   from: chaba
   text: 'spec-refs-verify 2026-12-28: 3 refs, 3 ok, 0 stale, 0 missing
 
-    card tony-dell-repo-sync-vault-conflict (backlog, SYS-3047) — judge, then stamp spec_verified via /card-set
-    {set:{spec_verified:"2026-12-28"}}'
+    card tony-dell-repo-sync-vault-conflict (backlog, SYS-3047) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
 - at: 2026-12-29 16:19
   from: devin
-  text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
-    verify current state, then execute or close with evidence.'
+  text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner, verify current state, then execute or close with evidence.'
 - at: 2026-12-29 16:19
   from: devin
   text: 'card stamped: spec_verified=2026-12-29 by devin: bulk triage: stamp missing metadata'
@@ -113,17 +86,13 @@ comms:
   text: queued for processing
 - at: 2026-12-29 21:22
   from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
-    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
-    (host:idc03, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap (host:idc03, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
 - at: 2026-12-29 21:22
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 1.35 > 0.7)'
 - at: 2026-12-29 21:22
   from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-29 21:22
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
@@ -132,9 +101,7 @@ comms:
   text: 'idc03 defers: host overloaded (5m load/core 1.28 > 0.7)'
 - at: 2026-12-29 21:22
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-29 21:23
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -167,8 +134,7 @@ comms:
   text: 'con01 defers: host overloaded (5m load/core 2.15 > 1.6)'
 - at: 2026-12-29 23:21
   from: chaba
-  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
 - at: 2026-12-29 23:49
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
@@ -207,28 +173,22 @@ comms:
   text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:19
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:19
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:47
   from: chaba
   text: 'tony-macbook defers: staggered release window (~249s left)'
@@ -285,15 +245,10 @@ comms:
   text: started devin-task-20261230-105121-chaba-repo-sync-service-on-ton on tony-omen (dispatch executor=claude)
 - at: 2026-12-30 10:51
   from: chaba
-  text: 'primer injected 8 lesson(s): "tony-dell exec checkout ''behind N'' during merge-sweep bursts is transient
-    (kanb; A job''s exec path `%h/CascadeProjects/chaba/...` requires the script present in ; "Exec-checkout dirty
-    tracked files are a loss surface, not just staleness: git-s; [ansible-repo-sync-recover] repo-sync-recover RECOVER:
-    classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to;
-    "The mddb-embed-verify-gated job''s ExecStart points at the id'
+  text: 'primer injected 8 lesson(s): "tony-dell exec checkout ''behind N'' during merge-sweep bursts is transient (kanb; A job''s exec path `%h/CascadeProjects/chaba/...` requires the script present in ; "Exec-checkout dirty tracked files are a loss surface, not just staleness: git-s; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to; "The mddb-embed-verify-gated job''s ExecStart points at the id'
 - at: 2026-12-30 10:53
   from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Failed with
-    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+  text: 'finished (failed): exit=1 evin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-30 10:53
   from: chaba
   text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 11:23'
@@ -317,31 +272,25 @@ comms:
   text: 'tony-omen defers: disk headroom 1766MB < 2048MB floor'
 - at: 2026-12-30 11:31
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:32
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:32
   from: chaba
   text: 'tony-dell defers: fleet devin rate-limit hold active (~28m left)'
 - at: 2026-12-30 11:32
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:33
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:33
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:36
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:51
   from: chaba
   text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
@@ -386,9 +335,7 @@ comms:
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-30 15:18
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-30 15:23
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.56 > 0.7)'
@@ -409,36 +356,28 @@ comms:
   text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
 - at: 2026-12-30 17:15
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
-    expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:45
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:46
   from: chaba
   text: 'mn01 defers: staggered release window (~49s left)'
@@ -477,16 +416,10 @@ comms:
   text: started devin-task-20261230-182208-chaba-repo-sync-service-on-ton on tony-omen (dispatch executor=claude)
 - at: 2026-12-30 18:22
   from: chaba
-  text: 'primer injected 8 lesson(s): "tony-dell exec checkout ''behind N'' during merge-sweep bursts is transient
-    (kanb; A job''s exec path `%h/CascadeProjects/chaba/...` requires the script present in ; [tony-dell-repo-sync-vault-conflict]
-    primer injected 8 lesson(s): "tony-dell exe; "Exec-checkout dirty tracked files are a loss surface, not just
-    staleness: git-s; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover]
-    repo-sync-recover RECOVER: classe'
+  text: 'primer injected 8 lesson(s): "tony-dell exec checkout ''behind N'' during merge-sweep bursts is transient (kanb; A job''s exec path `%h/CascadeProjects/chaba/...` requires the script present in ; [tony-dell-repo-sync-vault-conflict] primer injected 8 lesson(s): "tony-dell exe; "Exec-checkout dirty tracked files are a loss surface, not just staleness: git-s; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classe'
 - at: 2026-12-30 18:22
   from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Failed with
-    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
-    it'
+  text: 'finished (failed): exit=1 evin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-30 18:22
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-30 19:22'

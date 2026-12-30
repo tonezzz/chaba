@@ -3,17 +3,7 @@ title: claude lane billing-dead — queue keeps routing verify/report cards to a
 column: backlog
 updated: 2026-12-30 18:46
 priority: high
-spec: 'Found 2026-12-30 fleet assessment: ALL 28 executor=claude queued cards are unrunnable — tony-omen is the
-  only CLAUDE_LANES=1 host and its claude CLI returns billing_error "Credit balance is too low" (apiKeySource /login
-  managed key, first_party; devin-task-20261030-110356 died status=1 at 11:04). tony-dell/idc02 have expired oauth
-  creds + no claude binary until today (installed 2.1.358 but auth expired — needs `claude auth login`, Tony-only).
-  queue-time claude_route keeps stamping executor=claude on NEW verify_only/report_triage cards -> they claim on
-  omen -> billing-fail -> burn attempts. Options: (a) Tony tops up Anthropic credits (spend gate — his call); (b)
-  gate claude_auto_served()/claude_route on a billing-health probe so routing stops sending cards to a dead lane;
-  (c) re-route the 26 non-repo_fix queued cards to the opencode staged lane (report_triage x12 fits report class;
-  verify_only x14 needs a profile that can exec pytest — ops-readonly likely too narrow; repo_fix x2 stays devin)
-  by clearing executor + lane and re-queueing so board-api restages a lane_envelope. Evidence: omen journalctl devin-task-20261230-110356
-  transcript api_error_status=400 billing_error.'
+spec: 'Found 2026-12-30 fleet assessment: ALL 28 executor=claude queued cards are unrunnable — tony-omen is the only CLAUDE_LANES=1 host and its claude CLI returns billing_error "Credit balance is too low" (apiKeySource /login managed key, first_party; devin-task-20261030-110356 died status=1 at 11:04). tony-dell/idc02 have expired oauth creds + no claude binary until today (installed 2.1.358 but auth expired — needs `claude auth login`, Tony-only). queue-time claude_route keeps stamping executor=claude on NEW verify_only/report_triage cards -> they claim on omen -> billing-fail -> burn attempts. Options: (a) Tony tops up Anthropic credits (spend gate — his call); (b) gate claude_auto_served()/claude_route on a billing-health probe so routing stops sending cards to a dead lane; (c) re-route the 26 non-repo_fix queued cards to the opencode staged lane (report_triage x12 fits report class; verify_only x14 needs a profile that can exec pytest — ops-readonly likely too narrow; repo_fix x2 stays devin) by clearing executor + lane and re-queueing so board-api restages a lane_envelope. Evidence: omen journalctl devin-task-20261230-110356 transcript api_error_status=400 billing_error.'
 action:
   type: dispatch
   repo: chaba
@@ -24,14 +14,11 @@ action:
   status: failed
   queued_at: 1798629152
   task_class: verify_only
-  executor: claude
+  executor: opencode
   executor_source: queue
   attempts: 2
-  result: 'exit=1 evin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Failed with result ''exit-code''.
-    | devin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Consumed 4.195s CPU time over 4.257s wall
-    clock time, 293.2M memory peak.'
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  result: 'exit=1 evin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Failed with result ''exit-code''. | devin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Consumed 4.195s CPU time over 4.257s wall clock time, 293.2M memory peak.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: tony-omen
   task_id: 20261230-184420-found-2026-12-30-fleet-assessm
   sweep:
@@ -39,6 +26,8 @@ action:
     zero_commit: 2026-12-30 18:45
     zero_commit_streak: 1
   verified: false
+  model: litellm/or-free-nemotron-ultra
+  llm_key_alias: chaba
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3768
 comms:
@@ -47,17 +36,13 @@ comms:
   text: card captured via board-api
 - at: 2026-12-30 15:38
   from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-30 15:38
   from: chaba
-  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
-    via /card-set'
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified via /card-set'
 - at: 2026-12-30 15:38
   from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
-    ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
-    chaba-pytest-suite-tony-omen-44-failures (host:tony-omen) — auto-extracted hints, verify before parallel dispatch'
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell); chaba-pytest-suite-tony-omen-44-failures (host:tony-omen) — auto-extracted hints, verify before parallel dispatch'
 - at: 2026-12-30 15:38
   from: chaba
   text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
@@ -66,19 +51,16 @@ comms:
   text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
 - at: 2026-12-30 15:38
   from: chaba
-  text: 'possible duplicate/overlap: live card ''claude-api-access-turned-off-credit-bala-0fe27a'' (backlog/idle
-    shares anthropic, balance, claude, credit, low)'
+  text: 'possible duplicate/overlap: live card ''claude-api-access-turned-off-credit-bala-0fe27a'' (backlog/idle shares anthropic, balance, claude, credit, low)'
 - at: 2026-12-30 15:38
   from: chaba
   text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (review/done shares auth, login, oauth)'
 - at: 2026-12-30 15:38
   from: chaba
-  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares low, served,
-    today)'
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares low, served, today)'
 - at: 2026-12-30 15:38
   from: chaba
-  text: 'possible duplicate/overlap: live card ''opencode-lane-research-profile-gap'' (backlog/idle shares profile,
-    readonly, staged)'
+  text: 'possible duplicate/overlap: live card ''opencode-lane-research-profile-gap'' (backlog/idle shares profile, readonly, staged)'
 - at: 2026-12-30 15:38
   from: chaba
   text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares call, stamping, stay)'
@@ -93,10 +75,7 @@ comms:
   text: queued for processing
 - at: 2026-12-30 16:20
   from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
-    ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
-    checkout-untracked-artifact-hygiene (host:idc02, host:tony-dell) — auto-extracted hints, verify before parallel
-    dispatch'
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell); checkout-untracked-artifact-hygiene (host:idc02, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
 - at: 2026-12-30 16:20
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -129,36 +108,28 @@ comms:
   text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
 - at: 2026-12-30 17:15
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
-    expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:45
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:46
   from: chaba
   text: 'mn01 defers: staggered release window (~57s left)'
@@ -197,15 +168,10 @@ comms:
   text: started devin-task-20261230-180908-found-2026-12-30-fleet-assessm on tony-omen (dispatch executor=claude)
 - at: 2026-12-30 18:09
   from: chaba
-  text: 'primer injected 8 lesson(s): lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane card)
-    m; lane_envelope stage/lane mismatch (S3 envelope on an S2 free_lane card) makes ev; tony-omen claude executor
-    failed 2x in ~4s (infra, not task) — fallback to devin; [devin-lane-rate-limit-governance] tony-dell defers:
-    executor=claude declared bu; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 8 (110824, con01): re-;
-    [vi-shadow-race-wait] routing edited: lane=codemod, executor='
+  text: 'primer injected 8 lesson(s): lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane card) m; lane_envelope stage/lane mismatch (S3 envelope on an S2 free_lane card) makes ev; tony-omen claude executor failed 2x in ~4s (infra, not task) — fallback to devin; [devin-lane-rate-limit-governance] tony-dell defers: executor=claude declared bu; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 8 (110824, con01): re-; [vi-shadow-race-wait] routing edited: lane=codemod, executor='
 - at: 2026-12-30 18:12
   from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Failed with
-    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+  text: 'finished (failed): exit=1 evin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Failed with result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-30 18:12
   from: chaba
   text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 18:42'
@@ -217,21 +183,13 @@ comms:
   text: started devin-task-20261230-184420-found-2026-12-30-fleet-assessm on tony-omen (dispatch executor=claude)
 - at: 2026-12-30 18:44
   from: chaba
-  text: 'primer injected 8 lesson(s): lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane card)
-    m; lane_envelope stage/lane mismatch (S3 envelope on an S2 free_lane card) makes ev; tony-omen claude executor
-    failed 2x in ~4s (infra, not task) — fallback to devin; [devin-lane-rate-limit-governance] tony-dell defers:
-    executor=claude declared bu; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 8 (110824, con01): re-;
-    [vi-shadow-race-wait] routing edited: lane=codemod, executor='
+  text: 'primer injected 8 lesson(s): lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane card) m; lane_envelope stage/lane mismatch (S3 envelope on an S2 free_lane card) makes ev; tony-omen claude executor failed 2x in ~4s (infra, not task) — fallback to devin; [devin-lane-rate-limit-governance] tony-dell defers: executor=claude declared bu; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 8 (110824, con01): re-; [vi-shadow-race-wait] routing edited: lane=codemod, executor='
 - at: 2026-12-30 18:44
   from: chaba
-  text: 'merge-sweep: devin-task-20261230-180908-found-2026-12-30-fleet-assessm no longer active on tony-omen but
-    card still says running — sweeping its branch'
+  text: 'merge-sweep: devin-task-20261230-180908-found-2026-12-30-fleet-assessm no longer active on tony-omen but card still says running — sweeping its branch'
 - at: 2026-12-30 18:45
   from: chaba
-  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
-    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
-    provider/session error, needs investigation; fleet vitals @2026-12-30T07:37: 7 host(s) reported, stressed: tony-macbook
-    (column -> backlog)'
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session error, needs investigation; fleet vitals @2026-12-30T07:37: 7 host(s) reported, stressed: tony-macbook (column -> backlog)'
 - at: 2026-12-30 18:46
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-30 19:46'

@@ -7,29 +7,21 @@ tags:
 - sector-mom12-ls
 - borrow
 - monitoring
-spec: 'Follow-up from god-survivor-stress-2026-12-18 (A2): LS net Sharpe crosses LO parity (0.55) at ~3.0%/yr borrow;
-  base assumption is 3.5%/yr. Jan-2027 SBL tightening is the live watch item.
+spec: 'Follow-up from god-survivor-stress-2026-12-18 (A2): LS net Sharpe crosses LO parity (0.55) at ~3.0%/yr borrow; base assumption is 3.5%/yr. Jan-2027 SBL tightening is the live watch item.
 
 
   Scope:
 
-  1. In live/set_sector_ls_paper.py (or the set-sector-paper monthly job path), record the borrow-rate assumption
-  used per ledger row (field e.g. borrow_rate_assumed) so the forward ledger is self-describing when rates drift.
+  1. In live/set_sector_ls_paper.py (or the set-sector-paper monthly job path), record the borrow-rate assumption used per ledger row (field e.g. borrow_rate_assumed) so the forward ledger is self-describing when rates drift.
 
-  2. Add a lightweight watch: monthly, compare the current Bualuang SBL borrow quote (or the fee schedule source
-  already used) against the 3.0% parity threshold; if sustained quotes move toward/above it, post a card comms/inbox
-  note on sector-mom12-ls-paper-ledger flagging the LS-vs-LO sign flip risk.
+  2. Add a lightweight watch: monthly, compare the current Bualuang SBL borrow quote (or the fee schedule source already used) against the 3.0% parity threshold; if sustained quotes move toward/above it, post a card comms/inbox note on sector-mom12-ls-paper-ledger flagging the LS-vs-LO sign flip risk.
 
 
-  Constraints: do NOT change strategy rules or the frozen rules_hash semantics — this is metadata + alerting only.
-  If recording a new field changes rules_hash, record it outside the hashed block or document why it doesn''t.
+  Constraints: do NOT change strategy rules or the frozen rules_hash semantics — this is metadata + alerting only. If recording a new field changes rules_hash, record it outside the hashed block or document why it doesn''t.
 
 
-  Done when: next monthly ledger rows carry the borrow assumption (or a documented reason they can''t), and the
-  drift-watch is declared (ssot.jobs.yml entry or folded into an existing monthly job) — verify by surface, not
-  just merged code.'
-note: 'Spawned from OPS-0112 stress report follow-up #3. Small ops task — candidate for direct session work rather
-  than dispatch.'
+  Done when: next monthly ledger rows carry the borrow assumption (or a documented reason they can''t), and the drift-watch is declared (ssot.jobs.yml entry or folded into an existing monthly job) — verify by surface, not just merged code.'
+note: 'Spawned from OPS-0112 stress report follow-up #3. Small ops task — candidate for direct session work rather than dispatch.'
 ref: AUD-0136
 comms:
 - at: 2026-12-18 19:39
@@ -37,12 +29,10 @@ comms:
   text: card captured via board-api
 - at: 2026-12-29 16:03
   from: devin
-  text: 'Triage (2026-12-29): needs-spec/owner-action — process card (monthly borrow quote in LS ledger + SBL fee-drift
-    watch). Next: define source/cadence and evidence format.'
+  text: 'Triage (2026-12-29): needs-spec/owner-action — process card (monthly borrow quote in LS ledger + SBL fee-drift watch). Next: define source/cadence and evidence format.'
 - at: 2026-12-29 16:03
   from: devin
-  text: 'card stamped: spec_verified=2026-12-29, ansible=na: manual trading ops/ledger process by devin: triage:
-    stamp obvious missing metadata'
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: manual trading ops/ledger process by devin: triage: stamp obvious missing metadata'
 - at: 2026-12-29 21:22
   from: chaba
   text: auto-routed to executor=claude (task_class=verify_only)
@@ -57,9 +47,7 @@ comms:
   text: 'tony-dell defers: host overloaded (5m load/core 1.35 > 0.7)'
 - at: 2026-12-29 21:22
   from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-29 21:22
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
@@ -68,9 +56,7 @@ comms:
   text: 'idc03 defers: host overloaded (5m load/core 1.28 > 0.7)'
 - at: 2026-12-29 21:22
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-29 21:23
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -100,8 +86,7 @@ comms:
   text: 'con01 defers: host overloaded (5m load/core 2.15 > 1.6)'
 - at: 2026-12-29 23:21
   from: chaba
-  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
 - at: 2026-12-29 23:49
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
@@ -140,28 +125,22 @@ comms:
   text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:19
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:19
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:47
   from: chaba
   text: 'tony-macbook defers: staggered release window (~249s left)'
@@ -218,15 +197,10 @@ comms:
   text: started devin-task-20261230-104407-follow-up-from-god-survivor-st on tony-omen (dispatch executor=claude)
 - at: 2026-12-30 10:44
   from: chaba
-  text: 'primer injected 8 lesson(s): "''board-api card state'' in a claim-path spec usually means the existing
-    defer-co; "Spec-gap remainders: before re-running, diff the parent''s declared partials aga; [chaba-phone-store-forward-spec-gap]
-    primer injected 8 lesson(s): "A spec-gap re; "Gen-2 re-dispatch of an already-merged card: first check `git
-    branch --contains; "tests/board/test_runner_agent_lane.py StartTaskLaneTest + test_runner_defer_spa; Dispatch
-    can fire on an already-done card when requests are a'
+  text: 'primer injected 8 lesson(s): "''board-api card state'' in a claim-path spec usually means the existing defer-co; "Spec-gap remainders: before re-running, diff the parent''s declared partials aga; [chaba-phone-store-forward-spec-gap] primer injected 8 lesson(s): "A spec-gap re; "Gen-2 re-dispatch of an already-merged card: first check `git branch --contains; "tests/board/test_runner_agent_lane.py StartTaskLaneTest + test_runner_defer_spa; Dispatch can fire on an already-done card when requests are a'
 - at: 2026-12-30 10:44
   from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261230-104407-follow-up-from-god-survivor-st.service: Failed with
-    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+  text: 'finished (failed): exit=1 evin-task-20261230-104407-follow-up-from-god-survivor-st.service: Failed with result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-30 10:44
   from: chaba
   text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 11:14'
@@ -250,31 +224,25 @@ comms:
   text: 'tony-omen defers: disk headroom 1766MB < 2048MB floor'
 - at: 2026-12-30 11:31
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:32
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:32
   from: chaba
   text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
 - at: 2026-12-30 11:32
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:33
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:33
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:36
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:51
   from: chaba
   text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
@@ -319,9 +287,7 @@ comms:
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-30 15:18
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-30 15:24
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.54 > 0.7)'
@@ -342,36 +308,28 @@ comms:
   text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
 - at: 2026-12-30 17:15
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
-    expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:45
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:46
   from: chaba
   text: 'mn01 defers: staggered release window (~49s left)'
@@ -410,16 +368,10 @@ comms:
   text: started devin-task-20261230-181903-follow-up-from-god-survivor-st on tony-omen (dispatch executor=claude)
 - at: 2026-12-30 18:19
   from: chaba
-  text: 'primer injected 8 lesson(s): [fix-verify-docs-empty-lesson-audit-artifacts-spec-gap] DONE (dispatch 20261230-;
-    "''board-api card state'' in a claim-path spec usually means the existing defer-co; "Spec-gap remainders: before
-    re-running, diff the parent''s declared partials aga; [chaba-phone-store-forward-spec-gap] primer injected 8
-    lesson(s): "A spec-gap re; [sector-mom12-ls-record-monthly-borrow-qu-1ceff3] primer injected 8 lesson(s): ";
-    "Gen-2 re-dispatch of an already-merged card: first check `gi'
+  text: 'primer injected 8 lesson(s): [fix-verify-docs-empty-lesson-audit-artifacts-spec-gap] DONE (dispatch 20261230-; "''board-api card state'' in a claim-path spec usually means the existing defer-co; "Spec-gap remainders: before re-running, diff the parent''s declared partials aga; [chaba-phone-store-forward-spec-gap] primer injected 8 lesson(s): "A spec-gap re; [sector-mom12-ls-record-monthly-borrow-qu-1ceff3] primer injected 8 lesson(s): "; "Gen-2 re-dispatch of an already-merged card: first check `gi'
 - at: 2026-12-30 18:22
   from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261230-181903-follow-up-from-god-survivor-st.service: Failed with
-    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
-    it'
+  text: 'finished (failed): exit=1 evin-task-20261230-181903-follow-up-from-god-survivor-st.service: Failed with result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-30 18:22
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-30 19:22'
@@ -430,17 +382,15 @@ action:
   status: failed
   queued_at: 1798602277
   task_class: verify_only
-  executor: claude
+  executor: opencode
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1 evin-task-20261230-181903-follow-up-from-god-survivor-st.service: Failed with result ''exit-code''.
-    | devin-task-20261230-181903-follow-up-from-god-survivor-st.service: Consumed 3.178s CPU time over 3.438s wall
-    clock time, 170.6M memory peak.'
-  last_failure: 'exit=1 evin-task-20261230-181903-follow-up-from-god-survivor-st.service: Failed with result ''exit-code''.
-    | devin-task-20261230-181903-follow-up-from-god-survivor-st.service: Consumed 3.178s CPU time over 3.438s wall
-    clock time, 170.6M memory peak.'
+  result: 'exit=1 evin-task-20261230-181903-follow-up-from-god-survivor-st.service: Failed with result ''exit-code''. | devin-task-20261230-181903-follow-up-from-god-survivor-st.service: Consumed 3.178s CPU time over 3.438s wall clock time, 170.6M memory peak.'
+  last_failure: 'exit=1 evin-task-20261230-181903-follow-up-from-god-survivor-st.service: Failed with result ''exit-code''. | devin-task-20261230-181903-follow-up-from-god-survivor-st.service: Consumed 3.178s CPU time over 3.438s wall clock time, 170.6M memory peak.'
   runner: tony-omen
   task_id: 20261230-181903-follow-up-from-god-survivor-st
+  model: litellm/or-free-nemotron-ultra
+  llm_key_alias: chaba
 claim:
   since: 2026-12-30 18:17
