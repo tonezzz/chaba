@@ -1,7 +1,7 @@
 id: ada-voice-land-chaba-mode-summary-deploy
 title: 'ada-voice: land CHABA_MEMORY session-summary fix + prod deploy gate'
 column: doing
-updated: 2026-12-31 00:16
+updated: 2026-12-31 00:18
 brief: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane). Lands stranded commit bfe62e5b
   (CHABA_MEMORY=1 guest lanes skip _update_summary MDDB/bank writes — kills the KeyError ''personal'' bank spam
   on ada-guest :8011) onto ada-voice origin/main, then deploy-preflight owns the idc03 prod deploy on approve.'
@@ -458,6 +458,13 @@ comms:
   from: devin
   text: 'attempt 2: prior run was rate-limit killed after committing e53c8ed locally (never pushed). Patch re-fetched
     from chaba origin/master; applying via git am on fresh worktree @8fc7fd0'
+- at: 2026-12-31 00:18
+  from: devin
+  text: 'done: git am of chaba-mode-summary-bfe62e5b.patch.txt clean on origin/main 8fc7fd0 -> fix commit 31e95c3
+    (+8 backend/conversation_memory.py only, chaba_memory.enabled() early return in _update_summary). Gates: tool-lint
+    clean, pytest test_memory_pending+test_memory_banks 117 passed, AST ok, CHABA_MEMORY=1 smoke returns immediately.
+    Outcome doc committed as 80e22ab on dispatch/20261231-001621-land-deploy-dispatch-carries-d. spec_coverage:
+    patch-apply/gates/outcome=done, deploy=not-done (deploy-pr'
 claim:
   since: 2026-12-31 00:15
   session: 20261231-001621-land-deploy-dispatch-carries-d
