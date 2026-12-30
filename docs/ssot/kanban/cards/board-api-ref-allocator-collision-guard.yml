@@ -1,0 +1,62 @@
+id: board-api-ref-allocator-collision-guard
+title: 'board-api: ref allocator collision — explicit-ref + git-merge paths bypass uniqueness'
+column: backlog
+updated: 2026-12-30 17:13
+tags:
+- board-api
+- kanban
+- ci
+spec: 'Problem: kanban ref uniqueness is enforced nowhere at the write door, and two paths bypass the allocator.
+  Evidence 2026-12-30: cards checkout-untracked-artifact-hygiene (created 15:02) and vi-set-fcf-scorer-consumer
+  (15:25), both ''card captured via board-api'', carried ref OPS-3765 simultaneously — validate+ci-gate failed for
+  EVERY open PR until vi-set-fcf-scorer-consumer was manually renumbered OPS-3774. Same failure mode as the OPS-3765
+  incident earlier that day.
+
+
+  Suspected holes in scripts/board/board-api.py: (1) explicit `ref:` in create body → note_ref() only bumps the
+  high-water counter, never checks _ref_users() — duplicate explicit refs pass silently; (2) card files arriving
+  via git merge (dispatch worktrees, card-union merge driver, kanban-commit pulls) never pass through board-api
+  — _ref_floor is cached once per process and _ref_disk only reads .ref-seq/state, so externally-minted refs are
+  invisible to the allocator until collision.
+
+
+  Done: /card create rejects (or auto-renumbers + warns on) a ref already present per _ref_users(); allocator re-seeds
+  or a reconcile pass accounts for refs seen on disk; regression test: two creates with the same explicit ref cannot
+  both land; verify no other card-write path (card-set ref edits, merge driver) can produce a live duplicate.'
+ref: KNB-3777
+comms:
+- at: 2026-12-30 17:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares checkout,
+    door, driver, edit, git, mode)'
+- at: 2026-12-30 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-untracked-artifact-hygiene'' (backlog/queued shares checkout,
+    collision, untracked)'
+- at: 2026-12-30 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    floor, reject)'
+- at: 2026-12-30 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares checkout, door,
+    edit, high)'
+- at: 2026-12-30 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares bypass, guard,
+    high)'
+- at: 2026-12-30 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nondevin-session-end-capture'' (backlog/queued shares commit, produce,
+    until)'
+- at: 2026-12-30 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares carried,
+    silently, until)'
+- at: 2026-12-30 17:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/idle shares consumer, fcf,
+    scorer)'
