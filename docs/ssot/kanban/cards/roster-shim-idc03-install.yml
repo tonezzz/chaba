@@ -1,7 +1,7 @@
 id: roster-shim-idc03-install
 title: Install roster-shim on idc03 — /apps/roster-shim mount 502s (upstream never deployed)
-column: doing
-updated: 2026-12-31 01:18
+column: review
+updated: 2026-12-31 01:26
 brief: 'Found during ada-persona-split-leftovers serve-drift check: ssot.routes.yml idc03-serve.mounts declares
   /apps/roster-shim -> 127.0.0.1:8796 and the mount IS live in the node edge config, but nothing listens on :8796
   — roster page devin/nest lanes 502. Root cause: card roster-devin-nest-shims (done 2026-11-24) shipped stacks/services/roster-shim/
@@ -25,12 +25,15 @@ action:
   - stacks/services/roster-shim
   - stacks/services/roster-shim/install.sh
   - stacks/services/roster-shim/verify.sh
-  status: running
+  status: done
   queued_at: 1798608137
   runner: tony-macbook
   repo: chaba
   attempts: 1
   task_id: 20261231-011037-on-idc03-1-run-stacks-services
+  result: 'exit=0 e/devin-dispatch/tasks/20261231-011037-on-idc03-1-run-stacks-services/transcript.json | devin-task-20261231-011037-on-idc03-1-run-stacks-services.service:
+    Consumed 1min 30.337s CPU time over 7min 59.469s wall clock time, 618.8M memory peak.'
+  verified: true
 ref: SYS-3675
 comms:
 - at: 2026-12-29 23:13
@@ -342,11 +345,34 @@ comms:
   from: devin
   text: 'raised request roster-shim-is-installed-verified-on-idc-6ba0fd: roster-shim is installed+verified on idc03
     and both lane keys are minted. Last manual step: open the Agents roster page '
+- at: 2026-12-31 01:26
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261231-011037-on-idc03-1-run-stacks-services/transcript.json
+    | devin-task-20261231-01103'
+- at: 2026-12-31 01:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 01:26
+  from: chaba
+  text: pushed dispatch/20261231-011037-on-idc03-1-run-stacks-services to origin
+- at: 2026-12-31 01:26
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 01:26
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 01:26
+  from: chaba
+  text: auto-merged 43f378a4 (dispatch/20261231-011037-on-idc03-1-run-stacks-services) → origin/master
+- at: 2026-12-31 01:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-011037-on-idc03-1-run-stacks-services,
+    branch dispatch/20261231-011037-on-idc03-1-run-stacks-services'
 spec_verified: '2026-12-29'
 ansible: 'na: self-contained install.sh in stacks/services/roster-shim (venv+user unit), no playbook covers it'
 claim:
   since: 2026-12-31 01:09
-  session: 20261231-011037-on-idc03-1-run-stacks-services
 requests:
 - id: roster-shim-is-installed-verified-on-idc-6ba0fd
   ask: 'roster-shim is installed+verified on idc03 and both lane keys are minted. Last manual step: open the Agents
@@ -361,3 +387,4 @@ requests:
   - Not yet — will paste later
   - Skip browser seed for now
   suggested: Seeded — devin/nest lanes connect
+review_kind: verify
