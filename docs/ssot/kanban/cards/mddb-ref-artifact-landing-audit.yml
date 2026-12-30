@@ -1,0 +1,69 @@
+id: mddb-ref-artifact-landing-audit
+title: 'Audit: mddb */ref/* docs whose meta.path is missing from repo (artifact-landing gap)'
+column: backlog
+updated: 2026-12-30 10:21
+brief: '2026-12-30 incident: OpenChamber wrote benchnest/ref/2026-12-30-devin-assessment pointing at docs/reports/nestbot-kanban-processing-assessment-ref-2026-12-30.md
+  which never landed in git — stranded uncommitted on idc02 for ~12h until manual rescue (PR #530). Session-start
+  memory never saw it.'
+priority: medium
+program: chaba-ci
+ansible: 'na: read-only audit script + ssot.jobs.yml registry; rides render-jobs/converge path'
+tags:
+- dispatch
+- audit
+spec: 'Build a check (extend devin-session-audit skill or a small sweep job) that lists mddb documents whose meta
+  carries a repo path (meta.path / content ''Path:'' line) and verifies the file exists on origin/master. Collections
+  to scan: benchnest (kind=benchnest.ref), ada-ha-bank-devin-handoff, ada-cms-pages. Missing path -> focus-inbox
+  entry or card comment naming collection+key+path. Run daily via ssot.jobs.yml on idc03 (served checkout has mddb
+  access). Fail-soft: unreachable mddb = skip, not fail. Done when: first run reports and the benchnest ref resolves
+  post-#530.'
+ref: OPS-3732
+comms:
+- at: 2026-12-30 10:21
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'spec-refs: 3 refs — 2 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-opencode-approval-probe (host:idc02); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares content,
+    extend, handoff, skip)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares list, saw, scan, unreachable, until)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bench-triage-live-corpus-safe-close'' (backlog/idle shares assessment,
+    handoff, openchamber)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares checkout,
+    served, stranded)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares artifact, processing)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-ssotdocument-corpus-expansion-i-72f11d'' (doing/idle shares
+    focu, inbox)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares processing)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-reversible-near-dup-merge-job-for-j-f3f614'' (review/done
+    shares handoff)'
