@@ -1,0 +1,69 @@
+title: tony-dell xrdp reconnect SIGSEGV — approved workaround codified as gated ansible apply
+date: 2026-12-30
+dispatch: 25691230-091231-remainder-of-xrdp-sigsegv-reco
+card: xrdp-sigsegv-reconnect-tony-dell-spec-gap
+parent_card: xrdp-sigsegv-reconnect-tony-dell
+ref: OPS-2968 / OPS-3640
+scope: |
+  Spec-gap remainder dispatch. Parent eval (dispatch
+  20261229-184734-intermittent-xrdp-0-10-1-4-1ub, job doc
+  2026-12-29-xrdp-sigsegv-reconnect-eval.yml) raised a board request;
+  Tony answered 2026-12-30 04:28: "Apply enable_dynamic_resizing=false
+  to [Xorg] in /etc/xrdp/xrdp.ini + restart xrdp.service only".
+  merge-sweep held the parent in review: "approved apply has no
+  observed execution (needs triage)". This run re-verified live state
+  and codified the approved apply as a gated ansible playbook.
+
+live_state_2026-12-30: |
+  - /etc/xrdp/xrdp.ini still UNCHANGED — no uncommented
+    enable_dynamic_resizing anywhere; the only hit is the commented
+    example under [neutrinordp-any] (line ~297), NOT [Xorg].
+  - xrdp.service + xrdp-sesman.service active since 2026-12-25 19:32
+    boot; zero established :3389 connections; no xrdp-sesexec/chansrv
+    processes; X sockets X0/X20/X99 only (no xrdp session displays).
+  - journalctl -u xrdp.service since 2026-12-28: no entries (journal
+    floor); xrdp.log rotated, current file absent/empty — still ZERO
+    RDP attempts since the 2026-12-22 07:08 SIGSEGV.
+  - Dispatch session runs as tony WITHOUT interactive sudo
+    (sudo -n fails; NOPASSWD list covers journalctl/apt/network units
+    only — no xrdp, no /etc/xrdp writes). The apply therefore cannot
+    execute from a dispatch lane; it needs either Tony's shell or a
+    controller ansible run (vault become works — verified via
+    --check --diff).
+
+artifact: |
+  ansible/playbooks/xrdp-disable-dynamic-resizing.yml (new) —
+  probe-by-default; apply gated on -e xrdp_resize_apply=true +
+  card_id + --limit. lineinfile ensures
+  `enable_dynamic_resizing=false` directly under the [Xorg] header
+  (backup: true), restarts xrdp.service ONLY when the ini changed,
+  then verifies the option inside the stanza + is-active + :3389
+  listener. sesman is structurally excluded (service name pinned to
+  xrdp.service by assert). README index updated.
+
+verified: |
+  scripts/ansible-run.sh playbooks/xrdp-disable-dynamic-resizing.yml
+  --check --diff --limit tony-dell -e xrdp_resize_apply=true
+  -e card_id=xrdp-sigsegv-reconnect-tony-dell-spec-gap
+  → ok=7 changed=2 failed=0. Diff shows exactly one added line after
+  [Xorg]; restart task reports changed; post-apply verify tasks
+  correctly skipped in check mode. Verify pipeline
+  (sed stanza extract | grep -c '^enable_dynamic_resizing=false' |
+  grep -qx 1) tested against a simulated post-apply file: passes;
+  against live pre-apply file: correctly fails.
+
+pending: |
+  - Tony (or any controller shell with vault become) runs:
+      scripts/ansible-run.sh playbooks/xrdp-disable-dynamic-resizing.yml \
+        --limit tony-dell -e xrdp_resize_apply=true \
+        -e card_id=xrdp-sigsegv-reconnect-tony-dell-spec-gap
+    (manual equivalent: add `enable_dynamic_resizing=false` under
+    [Xorg] in /etc/xrdp/xrdp.ini, then `sudo systemctl restart
+    xrdp.service` — NOT sesman).
+  - Then Tony retries RDP from the phone (spec item 1). Note: the
+    reboot on 12-25 destroyed session :10, so the next login creates
+    a NEW session — the reconnect-to-existing-session precondition is
+    gone; a clean login now plus absence of SIGSEGV on subsequent
+    reconnects is the real-world verification.
+  - If the crash recurs AFTER the workaround is live, next step is
+    the deferred xrdp >=0.10.5 source build (job doc option C).
