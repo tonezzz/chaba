@@ -16,7 +16,7 @@ gate_assessment:
   evidence:
     - 'settrade-depth-monitor.timer + settrade-intraday-accumulate.timer are declared in ssot.jobs.yml and rendered under systemd/generated/tony_dell/, and the scripts reached the tony-dell exec checkout at 11:21 ICT via repo-sync — but NEITHER timer is installed (systemctl --user list-timers shows only settrade-flow-capture/aihub-portfolio/email-sync/flow-collect). Ansible jobs-converge has not run yet.'
     - '~/set-eval/depth/ and ~/set-eval/intraday/ do not exist on tony-dell — zero scheduled monitor output. The only depth-monitor execution ever was the ~10:25 ICT manual 3-poll verification loop from dispatch 20261230-102412.'
-    - 'The monitor therefore has ZERO sessions of queue-drain data — "proves valuable" is not yet evaluable. First possible scheduled run is the next Mon-Fri 09:15 ICT after converge installs the timer (Persistent=true may fire a catch-up run on enablement since today'\''s slot was missed).'
+    - 'The monitor therefore has ZERO sessions of queue-drain data — "proves valuable" is not yet evaluable. First possible scheduled run is the next Mon-Fri 09:15 ICT after converge installs the timer (Persistent=true may fire a catch-up run on enablement since today''s slot was missed).'
     - 'Circumstantial positive: the coarser sibling feed settrade-flow-capture.timer IS live (4 captures on 2026-12-30) and its snapshot+VBP data already feeds the OPS-3670 BANPU tranche-2 decision (flow buy%>55 uptick trigger). The data class has consumers; whether 90s top-of-book cadence — and a fortiori the 10-level WS book — adds enough is exactly what the monitor data must show.'
   revisit_trigger: >
     Revisit when ~/set-eval/depth/*/depth.jsonl shows the monitor producing

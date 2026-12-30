@@ -25,7 +25,7 @@ set -euo pipefail
 API="${VIZ_API:-https://tony-dell.taila0626a.ts.net/api/input-bridge/viz}"
 
 if [ "${1:-}" = "" ]; then
-  echo "usage: send-viz.sh '<json>' | src=<f> [theme=<t>] [viz=0|1] [tracks=a,b] [nd=<ref>] [preset=<n>] [action=<a>] [navidrome.<k>=<v>]" >&2
+  echo "usage: send-viz.sh '<json>' | src=<f> [theme=<t>] [viz=0|1] [playing=0|1] [tracks=a,b] [nd=<ref>] [preset=<n>] [action=<a>] [navidrome.<k>=<v>]" >&2
   exit 1
 fi
 
@@ -55,6 +55,8 @@ for a in sys.argv[1:]:
     elif k == "tracks":
         d[k] = [t for t in v.split(",") if t]
     elif k == "viz":
+        d[k] = v.lower() in ("1", "true", "on", "yes")
+    elif k == "playing":
         d[k] = v.lower() in ("1", "true", "on", "yes")
     else:
         d[k] = v
