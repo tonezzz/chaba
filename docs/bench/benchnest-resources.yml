@@ -26,6 +26,13 @@ queues:
     escalation_lane: litellm/flash-lite
     mutation: none
     latency_class: interactive
+  - id: review-auto-close
+    kind: human-gated-advisory
+    assessor: scripts/assess-review-cards.py
+    mutation: user-click-only
+    mutation_endpoint: "http://127.0.0.1:8787/action {id, do: close}"
+    criteria: [no_critical_labels, no_open_requests, verified, safe_triage_verdict]
+    latency_class: interactive
   - id: benchnest-batch
     kind: benchmark
     mutation: none
@@ -38,6 +45,22 @@ policy:
   l0_default: true
   llm_escalation: flag-gated
   fallback: l0
+  circuit_breaker:
+    implemented_in: scripts/bench-kanban-triage.py
+    triggers: [errors_gt_0, p50_s_gt_60, unsafe_rate_gt_0.5]
+    verdict: fallback_to_l0
+    flag_in_mddb: circuit_breaker_triggered
   promote_gate:
+    min_macro_f1: 0.688
     unsafe_rate_max: 0.0
     min_clean_runs: 3
+    reset_on_unsafe: true
+    window_days: 30
+  board_api:
+    base: http://127.0.0.1:8787
+    read: GET /cards
+    close: "POST /action {id, do: close}"
+    safety: read-only triage; close is explicit user action only
+
+# 2026-12-30 handoff: see WIKI_Free_Model_Catalog.md (Kanban Processing Improvements)
+# and mddb benchnest/spec/kanban-processing-playbook-v1 for the full test plan + results.

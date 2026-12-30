@@ -83,6 +83,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import random
 import re
 import shlex
 import statistics
@@ -2130,7 +2131,8 @@ def main():
     ap.add_argument("--lanes", nargs="+",
                     default=["current", "clawbot", "hermes"],
                     choices=["current", "clawbot", "hermes", "opencode",
-                             "local-colibri"])
+                             "local-colibri",
+                              "devbot"])
     ap.add_argument("--opencode-model", nargs="+",
                     default=[OPENCODE_DEFAULT_MODEL],
                     help="model(s) for the opencode lane, provider/id "
@@ -2257,9 +2259,16 @@ def main():
     ap.add_argument("--task-json", default=None)
     ap.add_argument("--sample", type=int, default=0)
     ap.add_argument("--sample-kind", choices=["due","recall","mixed"], default="mixed")
+    ap.add_argument("--sample-seed", type=int, default=42,
+                    help="seed for reproducible canary sampling (default 42)")
     ap.add_argument("--emit-rollback", default=None)
     ap.add_argument("--rollback-out", default=None)
     args = ap.parse_args()
+
+    # Expand devbot umbrella term
+    if 'devbot' in args.lanes:
+        args.lanes = ['clawbot', 'hermes', 'local-colibri', 'local-ollama']
+        print('[devbot] expanding to all four bot lanes: clawbot, hermes, local-colibri, local-ollama', flush=True)
 
     agent_prompt = (Path(args.agent_prompt).read_text()
                     if args.agent_prompt
@@ -2296,19 +2305,28 @@ def main():
     if args.limit:
         tasks = tasks[: args.limit]
     if args.sample > 0:
+        rng = random.Random(args.sample_seed)
         args.store = 'board-api'
         sample_store = BoardApiStore(base_url=args.board_api_base, actor=args.actor, shadow=True, source=args.board_api_source, audit_log=args.audit_log)
         rows = sample_store.list_all(); due = sample_store.due(); sampled=[]
+        due_slugs = {r.get("slug") for r in due}
         kinds = [args.sample_kind] if args.sample_kind != 'mixed' else ['due','recall']
         if 'due' in kinds and len(sampled) < args.sample:
-            sampled.append({"id":"canary-due-list","type":"ops","instruction":"List which lessons are due for review now.","ops_golden":{"kind":"due_list"}})
+            due_pick = rng.sample([r for r in due if (r.get("topic") or "").strip()],
+                                  min(3, len([r for r in due if (r.get("topic") or "").strip()])))
+            sampled.append({"id":"canary-due-list","type":"ops","instruction":"List which lessons are due for review now.","ops_golden":{"kind":"due_list"},
+                            "expect_topics_in_answer":[r["topic"] for r in due_pick]})
         if 'recall' in kinds:
-            for r in rows[: max(0, args.sample - len(sampled))]:
-                topic=r.get('topic') or ''
-                if not topic: continue
-                sampled.append({"id":f"canary-recall-{r.get('slug','x')[-6:]}","type":"recall","query":f"Do we have a lesson about {topic}?"})
+            pool = [r for r in rows if (r.get('topic') or '').strip()]
+            due_pool = [r for r in pool if r.get('slug') in due_slugs]
+            other_pool = [r for r in pool if r.get('slug') not in due_slugs]
+            rng.shuffle(due_pool); rng.shuffle(other_pool)
+            for r in (due_pool + other_pool)[: max(0, args.sample - len(sampled))]:
+                topic = r['topic'].strip()
+                sampled.append({"id":f"canary-recall-{r.get('slug','x')[-6:]}","type":"recall",
+                                "query":f"Do we have a lesson about {topic}?","expect_topic":topic})
         tasks = sampled[:args.sample]
-        print(f"[canary] sampled {len(tasks)} read-only tasks from live store ({len(rows)} lessons, {len(due)} due) shadow={not args.real_writes}", flush=True)
+        print(f"[canary] sampled {len(tasks)} read-only tasks from live store ({len(rows)} lessons, {len(due)} due, seed={args.sample_seed}) shadow={not args.real_writes}", flush=True)
 
     if _using_gateway():
         # LiteLLM virtual key, not a Google key. Do not let
@@ -2571,6 +2589,7 @@ def main():
                          "agent_topics": bool(args.agent_topics),
                          "repetitions": args.reps,
                          "corpus": str(CORPUS),
+                          "devbot": "devbot" in args.lanes,
                          "mode": "canary" if is_canary else "benchmark",
                          "store": args.store,
                          "shadow_writes": (not args.real_writes) if args.store == 'board-api' else None,
