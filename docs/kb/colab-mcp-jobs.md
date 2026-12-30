@@ -650,13 +650,61 @@ One door — `mcp-colab` — routes each step to the right backend:
 
 | Step | Backend | Notes |
 |---|---|---|
-| Lane arbitration (which notebook gets the single T4) | `colab-lane.service` + `.timer` → `scripts/colab/colab-lane-arbitrate.mjs` every 20min (OPS-3166) | fresh job-console runtime → batch already-fresh; pending demand (`queue/demand/<pack>.json` from `colab_pack_submit`, un-acked `control/requests/`, or fresh undone `packs/` scan) → batch revive, preempting serve when a fresh `runtime-sessions/serve-*.json` heartbeat exists; else → serve revive as idle-fill. Auth-expired backoff: fresh `lane-health/*.json` result=auth-expired → tick exits 0 (OPS-3181) |
+| Lane arbitration (which notebook gets the single T4) | `colab-lane.service` + `.timer` → `scripts/colab/colab-lane-arbitrate.mjs` every 20min (OPS-3166) | fresh job-console runtime → batch already-fresh; pending demand (`queue/demand/<pack>.json` from `colab_pack_submit`, un-acked `control/requests/`, or **fresh undone `packs/` scan that evaluates pack.yml `requires:` against done markers** — gated packs show under `gated`, never count as demand) → batch revive, preempting serve when a fresh `runtime-sessions/serve-*.json` heartbeat exists; else → serve revive as idle-fill. Backoffs: `lane-health/*.json` result=auth-expired → tick exits 0 (OPS-3181); serve `consecutive_failures>=3` fresh → idle-fill pauses 1h, one probe per window (2026-12-29 — persistent breakage can't burn a T4 every ~25min; batch demand never gated) |
 | Runtime lifecycle — batch (open notebook, T4 select, Connect, cell-1 register, auto-queue) | `colab-t4-connect.mjs` via the arbiter (static `colab-t4-connect.service`, manual only) → playwright over CDP Chrome :9228 | only lane that can click Connect / pick GPU; hands-off verified 2026-12-23 (boot 6dd7d62c); writes `lane-health/batch.json` |
-| Runtime lifecycle — serve (ollama qwen3:8b + colabtun → LiteLLM) | `colab-serve-connect.mjs` via the arbiter → same CDP primitives, runs all code cells, verifies `:11448/api/tags` | notebook `eval-colab-qwen3-serve-worker.ipynb` (Drive `12KkgeoTHTJMM-mU0JuUlIyQj-K6gzf-m`); demand markers expire 72h, requests 24h so gated packs can't starve serve. Cell control via `model.type`/`textModel.getValue()`/`lastExecutionFailed` (innerText is viewport-truncated — do NOT regex it); stale connected kernel → disconnect+reprovision; on success writes `runtime-sessions/serve-<host>.json` + launches `colab-serve-heartbeat.sh` (OPS-3181) |
+| Runtime lifecycle — serve (ollama qwen3:8b + colabtun → LiteLLM) | `colab-serve-connect.mjs` via the arbiter → same CDP primitives, runs all code cells, verifies `:11448/api/tags` | notebook `eval-colab-qwen3-serve-worker.ipynb` (Drive `12KkgeoTHTJMM-mU0JuUlIyQj-K6gzf-m`, **Drive-is-truth — repo copy is a synced mirror, never overwrite Drive from an old repo**); demand markers expire 72h, requests 24h so gated packs can't starve serve. Cell control via `model.type`/`textModel.getValue()`/`lastExecutionFailed` (innerText is viewport-truncated — do NOT regex it); stale connected kernel → disconnect+reprovision; on success writes `runtime-sessions/serve-<host>.json` + launches `colab-serve-heartbeat.sh` (OPS-3181). **Drive-access consent re-asks once per runtime** — `clickDriveAuth` (ported from batch lane 2026-12-28) auto-clicks the dialog + OAuth popup inside every cell wait, mirrored to `queue/oauth-consent/`; keypair cell mounts Drive itself then polls 90s for `ada-nest/secrets/colab-tun-key` (DriveFS lag); if it still falls back to an ephemeral key the script detects the WARNING at that cell and fails fast (`ephemeral-key` event + lane-health fail) instead of burning the 30min verify window |
 | Kernel cells on an attached notebook | `colab-mcp` (`colab` server key, googlecolab/colab-mcp) | needs `open_colab_browser_connection`; kernel busy on serve-worker |
 | Batch packs / queue / runtime registry / results | `mcp-colab` pack tools (Drive `ada-nest`) | managed runtimes only |
 | Colab web UI fallback (dialogs, session/quota pages, Connect nudge) | `mcp-colab.colab_ui` → AI Hub bridge on tony-dell | navigate/capture/click/fill; eval_js CSP-blocked, no `window.colab` access; 60s command poll |
 | Model serving | LiteLLM `colab-qwen3` alias → Colab tunnel | `colab_tunnel_check` / `colab_model_probe` |
+
+## Lane hardening ledger (2026-12-25 → 2026-12-29)
+
+Weakpoint sweep before shape expansion (A100/L4/G4 trials). All shipped:
+
+- **Executed-artifact sync** — the VM runs `queue/*.py` straight off the
+  Drive mount; the arbiter now md5-compares and `copyto`s `runner.py`,
+  `runtime_registry.py`, `gap-runner.py`, `preflight-cell.py`,
+  `queue-launcher-cell.py` every tick (`QUEUE_SCRIPT_SYNC`), plus the
+  generated `ada-nest-job-console.ipynb` (`BATCH_NOTEBOOK_LOCAL` → Drive).
+  Drive had been 9 days stale on runtime_registry before this.
+- **Notebook canonical split** — batch console: repo is truth
+  (`build-job-console.py` generates it). Serve notebook: **Drive is
+  truth** (keypair cell reads the stable key from Drive secrets; the
+  repo `.ipynb` is a synced mirror for review — never push an old repo
+  copy over Drive).
+- **Bounded batch keep-alive** — `keepalive-cell.py` (cell 3 of the
+  generated console) holds the kernel warm ~25min post-drain so the next
+  pack doesn't pay ~7min reprovision + T4-capacity dice. Bails early on
+  empty queue / no-runner 10min / 6h cap; fired once per successful
+  autoqueue, never on the already-fresh path (would make the window
+  infinite).
+- **Arbiter `requires:` gating** — `packDemand()` parses pack.yml
+  `requires:` and checks done markers; gated packs never count as demand
+  (previously a gated pack with `inputs/` could starve serve for 72h).
+  `needs:` caps stay runner-side (they describe the runtime, not pack).
+- **Runtime-type control** — `maybeSetRuntimeType()` rewritten for the
+  real DOM (`mwc-radio[name=accelerator]` + High-RAM `md-switch` shadow
+  input inside `colab-runtime-attributes-selector`); dormant unless
+  `COLAB_GPU_TYPE`/`COLAB_HIGH_RAM` set. Verified against the live
+  Change-runtime dialog incl. H100 `disabled` entitlement state.
+- **CCU rate card** — `docs/ssot/infrastructure/ssot.colab-quota.yml`
+  (community-measured per-shape rates + confidence); runner detects its
+  own accelerator via nvidia-smi and reports `est_ccu_*` in
+  `quota-status.json` + per-pack `pack-costs.json`; serve lane burn
+  tracked separately in `queue/serve-usage/` by the heartbeat sidecar.
+  Headline: 24/7 T4 serve ≈ 857 CCU/mo vs ~200 AI Pro budget — continuous
+  serve on any GPU shape is likely uneconomic; prefer demand-gated.
+- **Per-runtime Drive consent (serve lane)** — `drive.mount` re-prompts
+  once per runtime; `clickDriveAuth` auto-clears it (see lane-map row).
+  This was the root cause of the 2026-12-28 serve outage: no mount →
+  secrets poll skipped → ephemeral key → sshd reject, repeated 9×.
+- **Ephemeral-key fail-fast + serve fail-streak backoff** — see lane-map
+  rows; together they bound worst-case spend at ~1 probe/hour while a
+  persistent fault exists.
+- **Doctor timer** — `colab-lane-doctor.{service,timer}` runs the
+  read-only prereq probe 06:00/18:00 daily (was manual-only; first runs
+  caught a PATH gap and a Google cookie-rotation false-FAIL).
 
 Failure ladder: `colab_queue_start` request → `colab-lane.timer` arbiter
 → lane connect script retries → `colab_ui` nudge (click Connect / accept

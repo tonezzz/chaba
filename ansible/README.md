@@ -44,6 +44,9 @@ playbooks/unit-lifecycle.yml   # gated start/stop/restart/enable/disable/mask/un
                                # apply needs unit_lifecycle_apply+card_id+--limit
 playbooks/remote-access-xrdp-tailscale.yml # governed Tailscale-only xrdp exposure;
                                # probe by default, apply needs remote_access_apply+card_id+--limit
+playbooks/xrdp-disable-dynamic-resizing.yml # governed xrdp.ini enable_dynamic_resizing=false
+                               # apply (reconnect SIGSEGV workaround, OPS-2968);
+                               # probe by default, apply needs xrdp_resize_apply+card_id+--limit
 playbooks/openchamber-rdp-launcher.yml # governed RDP-safe OpenChamber desktop launcher;
                                # isolated per-display Chrome profile, probe by default,
                                # apply/rollback need openchamber_rdp_apply+card_id+--limit
