@@ -1,7 +1,7 @@
 id: ada-voice-land-chaba-mode-summary-deploy
 title: 'ada-voice: land CHABA_MEMORY session-summary fix + prod deploy gate'
-column: backlog
-updated: 2026-12-30 16:06
+column: doing
+updated: 2026-12-30 17:11
 brief: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane). Lands stranded commit bfe62e5b
   (CHABA_MEMORY=1 guest lanes skip _update_summary MDDB/bank writes — kills the KeyError ''personal'' bank spam
   on ada-guest :8011) onto ada-voice origin/main, then deploy-preflight owns the idc03 prod deploy on approve.'
@@ -91,8 +91,10 @@ action:
   - scripts/tool-lint.py
   - tests/test_memory_banks.py
   - tests/test_memory_pending.py
-  status: queued
+  status: running
   queued_at: 1798603967
+  runner: tony-macbook
+  attempts: 1
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for the CHABA_MEMORY session-summary landing (parent ada-voice-chaba-mode-session-summary-wri-1c17d7;
@@ -256,4 +258,8 @@ comms:
 - at: 2026-12-30 16:06
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-claim: {}
+- at: 2026-12-30 17:11
+  from: tony-macbook
+  text: claimed
+claim:
+  since: 2026-12-30 17:11
