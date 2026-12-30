@@ -21,6 +21,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Single-runner lock: the fetch is resumable but NOT concurrency-safe —
+# two overlapping runs (e.g. a manual recovery run + the 18:30 timer)
+# race the same api/<T>/*.json files and double the Incapsula request
+# rate, which is what pushed 2026-12-29's run past its timeout.
+exec 9>"$HOME/set-eval/set50-collect.lock"
+if ! flock -n 9; then
+  echo "set50-collect: another run holds the lock — skipping this invocation"
+  exit 0
+fi
+
 mkdir -p data/set50_factsheets/panels
 
 xvfb-run -a .venv/bin/python live/fetch_set_bulk.py all --refresh
