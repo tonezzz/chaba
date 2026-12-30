@@ -1,7 +1,7 @@
 id: trading-meta-policy-forward-shadow-install
 title: Install meta-policy forward shadow runner on tony-dell (monthly, after set-sector-paper)
-column: doing
-updated: 2026-12-31 01:00
+column: review
+updated: 2026-12-31 01:09
 brief: PHASE-4 paper-promotion infrastructure from card trading-meta-policy-chess-layer-spec-gap-spec-gap (dispatch
   20261226-034057). experiments/trading-strategy-eval/meta_policy_forward.py shadows all six monthly-grid switching
   rules mark-only against the live set-sector-paper oos ledger. Needs a ssot.jobs.yml entry + systemd timer on tony-dell
@@ -207,12 +207,19 @@ comms:
     — both enabled+active, next fires 2026-12-31 09:40 / 2027-01-02 08:32. Verified live: meta_policy_forward.py
     rc=0 via systemd (graceful empty-ledger until the 2026-12-31 oos decision lands Jan-2); meta-policy-forward-daily.service
     rc=0 — 6-arm marks rebuilt through 2026-12-29, meta-vol-'
+- at: 2026-12-31 01:09
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261231-005211-install-experiments-trading-st/transcript.json
+    | devin-task-2'
+- at: 2026-12-31 01:09
+  from: chaba
+  text: ran under executor=devin provider=devin
 spec_verified: '2026-12-26'
 ansible: 'na: install goes through the repo jobs-render pipeline (ssot.jobs.yml -> systemd/generated/tony_dell +
   render-drift check), not an ad-hoc ansible playbook'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798639233
   lane: devin
   lane_source: kw
@@ -220,6 +227,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261231-005211-install-experiments-trading-st
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261231-005211-install-experiments-trading-st/transcript.json
+    | devin-task-20261231-005211-install-experiments-trading-st.service: Consumed 1min 25.952s CPU time, 337.8M
+    memory peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-31 00:51
-  session: 20261231-005211-install-experiments-trading-st
+review_kind: verify
