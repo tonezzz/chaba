@@ -78,6 +78,7 @@ playbook_registry:
   idc03-publish-outbox-drain.yml: "install pinned pub-outbox-drain.py + pub-outbox-rearm.py helpers into the idc03 served checkout (sha256 pins, timestamped backups, py_compile verify); unit files owned by ssot.jobs.yml render path — gated apply -e idc03_pub_outbox_approved=true -e card_id=<id>, ALWAYS --limit idc03"
   install-runner-tools-converge.yml: "script-copy-only converge of scripts/devin/runner-tools-converge.sh into each host's chaba checkout with sha256 read-back verify (runner-tools-converge.{service,timer} units owned by ssot.jobs.yml render path — stale ansible/systemd copies removed 2026-12-30); gated apply -e runner_tools_converge_apply=true -e card_id=<id>"
   immich-converge.yml: "converge Immich user units (immich-library/immich-import rclone mounts) + immich-server.service.d drop-in on con01 from ansible/files/con01/user-units — file copies inert/ungated, daemon-reload+enable gated; gated apply -e immich_converge_apply=true -e card_id=<id>"
+  idc03-triage-advice-door.yml: "converge read-only kanban triage advice door user unit on idc03 (tailnet :8793, L0 + flash-lite advisory, no board mutation) from ansible/files/idc03/user-units — unit-file copy IS the converge (ungated, idempotent); enable/start/daemon-reload + health assert gated on -e triage_door_apply=true -e card_id=<id>, ALWAYS --limit idc03; mutating runs via scripts/ansible-run.sh; declared in ssot.audit.hosts.yml idc03 expected_services (card conformance-triage-door-undeclared-ungated-unit)"
 
 workflow:
   - step: 1
