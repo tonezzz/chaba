@@ -1,7 +1,7 @@
 id: fix-failing-daily-lanes-ansible-audit-dr-f40ded
 title: 'Fix failing daily lanes: ansible audit drift + idc03 job failures'
 column: backlog
-updated: 2026-12-30 21:19
+updated: 2026-12-30 21:31
 spec: 'Goal: reduce recurring failed-lane noise by fixing the concrete root causes found in the 2026-12-24 lane
   check.
 
@@ -530,6 +530,11 @@ comms:
   from: chaba
   text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
     at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec_verified: '2026-12-24'
 ansible: 'na: in-session code/script fixes in chaba worktree; host-key/drift/NLM queue are ops decisions tracked
   in card'
