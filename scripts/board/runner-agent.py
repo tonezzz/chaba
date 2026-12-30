@@ -2382,6 +2382,36 @@ def _free_lane_blocked(card: dict) -> str:
         return ""
 
 
+def _served_types_reason(typ: str) -> str:
+    """runner_fleet served-types gate for _claimable (OPS-3758).
+
+    board-api do_claim refuses a claim whose action.type isn't in the
+    host's declared runner_fleet types (e.g. tony-macbook '(script)'
+    while dispatch is suspended). runner-agent's /ready verdicts used
+    to skip this contract, so /queue showed such hosts eligible for
+    cards they could never win and claim_pass burned a rejected POST
+    per card per pass. Returns the refusal reason or ''."""
+    dr = dr_module()
+    fc = getattr(dr, "fleet_capabilities", None) if dr else None
+    if fc is None:
+        return ""
+    try:
+        fleet = fc() or {}
+    except Exception:
+        return ""
+    if not fleet:
+        return ""
+    canon = getattr(dr, "canon_host", _canon_host)
+    fh = {canon(h): h for h in fleet}.get(_host_key())
+    if fh is None:
+        return ""   # undeclared host — the API door still enforces
+    types = fleet[fh].get("types") or {"dispatch"}
+    if typ not in types:
+        return (f"host {fh} serves {sorted(types)}, not {typ} "
+                "(runner_fleet)")
+    return ""
+
+
 def _claimable(card: dict) -> tuple:
     """(task type, block reason) — typ ""/reason text when unclaimable.
     The gate order IS claimable(); the reason feeds /ready verdicts so
@@ -2443,6 +2473,16 @@ def _claimable(card: dict) -> tuple:
         # executor=claude (no executor_source) stays fail-closed below.
         ex = "devin" if not isinstance(a.get("lane_envelope"), dict) else ""
     typ = a.get("type") or "dispatch"
+    # runner_fleet served-types contract (OPS-3758) — mirror of
+    # board-api do_claim's fleet gate: a host declared script-only
+    # (tony-macbook, dispatch suspended pending push creds) must not
+    # report /ready eligible for dispatch cards it can never win, and
+    # must not burn a claim POST per pass. Fail-open when the fleet
+    # table or this host's entry is unreadable — the API door still
+    # enforces.
+    served_why = _served_types_reason(typ)
+    if served_why:
+        return "", served_why
     if ex and typ != "dispatch" and not (ex == "script" and typ == "script"):
         # executor contract routes dispatch-typed cards; on a
         # script/container card only a matching script executor is a
