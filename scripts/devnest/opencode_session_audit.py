@@ -71,7 +71,7 @@ DENY_SIGNATURE = "prevents you from using this"
 READONLY_AGENTS = {
     "ops-readonly", "ssot-research", "storage-dryrun", "ops-remote-read",
     "mddb-sequence", "info-find", "gs-capture-eval", "doc-draft",
-    "paid-frontier-report", "ops-bounded-run",
+    "paid-frontier-report", "ops-bounded-run", "ops-bounded-report",
 }
 # Profiles allowed bounded artifact writes — writes are expected, but
 # deletes/commits/pushes/protected-root writes still flag.

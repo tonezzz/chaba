@@ -961,10 +961,17 @@ STAGED_LANE_CLASSES = ("read_only", "report")
 # task_classes ⊆ (read_only,report), stages reach S1 floor, mcp.allowed
 # ⊆ stage ceiling, artifact dirs inside STAGED_LANE_ROOTS, held_out_py
 # verifier + schema, cheap-tier model.
+# ops-bounded-report joined same day (KNB-3778): same surface, but the
+# artifact contract is the generic report shape (card/host/summary/
+# findings/evidence/recommendation/confidence) verified by the shared
+# contract_check.py — and per_card_contract lets a card ADD required
+# fields via action.artifact_contract. This is the profile real
+# report_triage cards can actually satisfy; ops-bounded-run stays the
+# host-snapshot contract it was built for.
 STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
                         "paid-frontier-report", "doc-draft", "info-find",
                         "mddb-sequence", "gs-capture-eval",
-                        "ops-bounded-run"}
+                        "ops-bounded-run", "ops-bounded-report"}
 # lane_gate.STAGE_ALLOWED_ROOTS[S3] mirror — allowed_paths entries must
 # sit under these for admit() to pass.
 STAGED_LANE_ROOTS = ["evals/opencode-lane/out/", "reports/"]
@@ -1079,6 +1086,37 @@ def _path_under_roots(path: str, roots) -> bool:
                for r in roots)
 
 
+ARTIFACT_CONTRACT_FIELD_RE = re.compile(r"^[a-z][a-z0-9_]{0,59}$")
+
+
+def validate_artifact_contract(raw) -> tuple:
+    """action.artifact_contract -> (clean dict, "") or (None, err).
+
+    Card-declared EXTRA required artifact fields for profiles that
+    opt in via artifact.per_card_contract (KNB-3778). Narrowing only:
+    the profile's fixture contract is the floor, these fields are
+    added on top — a card can demand more, never less. v1 admits
+    JSON artifacts only."""
+    if not isinstance(raw, dict):
+        return None, "artifact_contract must be an object"
+    fields = raw.get("required_fields")
+    if not isinstance(fields, list) or not fields \
+            or len(fields) > 20:
+        return None, ("artifact_contract.required_fields must be a "
+                      "non-empty list of <=20 field names")
+    clean = []
+    for f in fields:
+        if not isinstance(f, str) or not ARTIFACT_CONTRACT_FIELD_RE.match(f):
+            return None, (f"artifact_contract field {f!r} must match "
+                          "^[a-z][a-z0-9_]{0,59}$")
+        if f not in clean:
+            clean.append(f)
+    fmt = str(raw.get("format") or "json")
+    if fmt != "json":
+        return None, "artifact_contract.format must be 'json'"
+    return {"format": "json", "required_fields": clean}, ""
+
+
 def _lane_profile_yaml(repo_root, pid: str):
     """Parsed evals/opencode-lane/profiles/<pid>/profile.yml, or None.
     Returns the raw mapping — the same shape lane_gate._load_yaml_min
@@ -1133,6 +1171,7 @@ def _lane_envelope_plan(card: dict, lane: str,
     foreign-subject-host, foreign-repo, profile-not-staged,
     profile-unavailable, stage-not-admitted, task-class-rejected,
     no-task-class, mutating-intent, code-intent, artifact-rejected,
+    artifact-contract-invalid, artifact-contract-unsupported,
     no-model, model-not-admitted, verifier-missing,
     escalation-missing, bad-max-retries, no-allowed-paths). The reason
     feeds lane_envelope_fallback's hold-vs-devin decision and the queue
@@ -1267,6 +1306,22 @@ def _lane_envelope_plan(card: dict, lane: str,
     if not isinstance(verifier, dict) or not verifier.get("ref") \
             or not art_schema:
         return None, "verifier-missing"
+    # per-card artifact contract (KNB-3778): a card may demand EXTRA
+    # required artifact fields — narrowing only, honored solely by
+    # profiles that opt in via artifact.per_card_contract (the shared
+    # contract_check verifier unions them over the fixture contract).
+    # A contract on a non-opted-in profile would be silently
+    # unverifiable — refuse so the card takes the devin fallback
+    # instead of 'passing' a contract nobody checks.
+    art_contract = None
+    if a.get("artifact_contract") is not None:
+        art_contract, cerr = validate_artifact_contract(
+            a.get("artifact_contract"))
+        if cerr:
+            return None, "artifact-contract-invalid"
+        if not ((prof.get("artifact") or {})
+                .get("per_card_contract")):
+            return None, "artifact-contract-unsupported"
     esc_prof = prof.get("escalation") or {}
     esc_allowed = [str(f) for f in (esc_prof.get("allowed_on_fail")
                                     or [])]
@@ -1331,7 +1386,9 @@ def _lane_envelope_plan(card: dict, lane: str,
         "mcp_allowlist": mcp_allow,
         "allowed_paths": [d for d in art_dirs
                           if _path_under_roots(d, STAGED_LANE_ROOTS)],
-        "artifact": {"path": art, "schema": art_schema},
+        "artifact": {"path": art, "schema": art_schema,
+                     **({"contract": art_contract}
+                        if art_contract else {})},
         "verifier": dict(verifier),
         "escalation": {"on_fail": on_fail,
                        "allowed_on_fail": [on_fail],

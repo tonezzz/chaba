@@ -1011,6 +1011,77 @@ class ProfileClassMapTest(_ApiCase):
             self.dr.lane_envelope_plan(card, "free_lane", REPO))
 
 
+class ArtifactContractTest(_ApiCase):
+    """Per-card artifact contract (KNB-3778): action.artifact_contract
+    adds required artifact fields — narrowing only, honored solely by
+    profiles declaring artifact.per_card_contract (ops-bounded-report).
+    A contract anywhere else must refuse staging, not stage an
+    unenforceable contract."""
+
+    def _report_card(self, **action_kw):
+        action = {"type": "dispatch", "lane": "free_lane",
+                  "agent_profile": "ops-bounded-report",
+                  "task_class": "report_triage"}
+        action.update(action_kw)
+        return _card(action=action)
+
+    def test_ops_bounded_report_stages_report_triage(self):
+        card = self._report_card()
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        env = plan["envelope"]
+        self.assertEqual(env["profile"], "ops-bounded-report")
+        self.assertEqual(env["task_class"], "report")
+        self.assertEqual(env["verifier"]["ref"],
+                         "evals/opencode-lane/verifiers/contract_check.py")
+        self.assertNotIn("contract", env["artifact"])
+
+    def test_artifact_contract_lands_in_envelope(self):
+        card = self._report_card(artifact_contract={
+            "required_fields": ["root_cause", "affected_hosts"],
+            "format": "json"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        self.assertEqual(
+            plan["envelope"]["artifact"]["contract"],
+            {"format": "json",
+             "required_fields": ["root_cause", "affected_hosts"]})
+
+    def test_contract_on_non_opted_profile_refused(self):
+        # ops-bounded-run's verifier can't check extra fields — the
+        # card must fall back to devin rather than stage a contract
+        # nobody enforces
+        card = self._report_card(
+            agent_profile="ops-bounded-run",
+            artifact_contract={"required_fields": ["root_cause"]})
+        self.assertIsNone(
+            self.dr.lane_envelope_plan(card, "free_lane", REPO))
+        fb = self.dr.lane_envelope_fallback(card, "free_lane", REPO)
+        self.assertEqual(fb["reason"], "artifact-contract-unsupported")
+
+    def test_invalid_contract_refused(self):
+        for bad in ({"required_fields": ["BAD-NAME!"]},
+                    {"required_fields": []},
+                    {"required_fields": "root_cause"},
+                    {"required_fields": ["ok_field"], "format": "md"},
+                    "not-a-dict"):
+            card = self._report_card(artifact_contract=bad)
+            self.assertIsNone(
+                self.dr.lane_envelope_plan(card, "free_lane", REPO),
+                f"expected refusal for {bad!r}")
+            fb = self.dr.lane_envelope_fallback(card, "free_lane", REPO)
+            self.assertEqual(fb["reason"], "artifact-contract-invalid")
+
+    def test_contract_fields_dedup_and_bound(self):
+        card = self._report_card(artifact_contract={
+            "required_fields": ["card", "card", "extra_field"]})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        self.assertEqual(
+            plan["envelope"]["artifact"]["contract"]
+            ["required_fields"], ["card", "extra_field"])
+
+
 class LaneTableLockstepTest(unittest.TestCase):
     """runner-agent's vendored lane tables must mirror dispatch_repos —
     the staged envelope's model/profile resolution depends on both

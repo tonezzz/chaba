@@ -519,7 +519,8 @@ LLM_KEY_ALIASES = {"ada", "chaba", "bench", "kk", "michael", "cline"}
 # doc-draft-verifier-semantic-gap).
 ACTION_KEYS = ("type", "repo", "host", "labels", "button", "model",
                "executor", "agent_profile", "profile", "target_host",
-               "artifact", "task_class", "prompt", "expect", "lane",
+               "artifact", "artifact_contract", "task_class", "prompt",
+               "expect", "lane",
                "subject_host", "llm_key_alias", "lane_envelope", "nlm_notebook",
                "nlm_source_file", "nlm_source_text", "nlm_source_url",
                "verify_contains", "verify_sections", "verify_regex",
@@ -4409,6 +4410,15 @@ def do_create(body: dict, frm: str) -> dict:
                    or len(ap) > 200):
             raise ValueError(
                 "action.artifact must be a safe repo-relative path")
+        # per-card artifact contract (KNB-3778): extra required fields
+        # for profiles with artifact.per_card_contract — validated
+        # here, shape re-checked at envelope build (narrowing only)
+        if act.get("artifact_contract") is not None:
+            _ac, aerr = dr.validate_artifact_contract(
+                act.get("artifact_contract"))
+            if aerr:
+                raise ValueError(aerr)
+            act["artifact_contract"] = _ac
         # kk_mac_local executor contract (kk-mac-jev-adapter-integration):
         # the bounded task class is part of the contract — a card must
         # declare one of the admitted classes; other executors need
@@ -5146,11 +5156,12 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     meta_keys = {"spec_verified", "priority", "auto_done_when",
                  "autonomy", "ref", "ansible"}
     bad = set(s) - meta_keys - {"lane", "executor", "model", "task_class",
-                                "tags", "paid_approved"}
+                                "tags", "paid_approved",
+                                "artifact_contract"}
     if bad:
         raise ValueError(
             f"set only admits lane|executor|model|task_class|tags|"
-            f"paid_approved|"
+            f"paid_approved|artifact_contract|"
             f"spec_verified|priority|auto_done_when|autonomy|ref|"
             f"ansible (got {sorted(bad)}) — "
             "workflow fields move via /action")
@@ -5277,6 +5288,15 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
             raise ValueError(
                 "action.task_class must be a slug "
                 "([a-z0-9_-], max 64)")
+    nac = None
+    if "artifact_contract" in s:
+        av = s["artifact_contract"]
+        if av in (None, "", {}):
+            nac = {}                       # explicit clear
+        else:
+            nac, aerr = dr.validate_artifact_contract(av)
+            if aerr:
+                raise ValueError(aerr)
     pa = None
     if "paid_approved" in s:
         pv = s["paid_approved"]
@@ -5343,11 +5363,22 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         else:
             a.pop("task_class", None)
             changed.append("task_class cleared")
-    if "lane" in s or "executor" in s or "task_class" in s:
+    if "artifact_contract" in s:
+        if nac:
+            a["artifact_contract"] = nac
+            changed.append("artifact_contract set ("
+                           + ",".join(nac["required_fields"]) + ")")
+        else:
+            a.pop("artifact_contract", None)
+            changed.append("artifact_contract cleared")
+    if "lane" in s or "executor" in s or "task_class" in s \
+            or "artifact_contract" in s:
         # OPS-2612: the staged lane_envelope is classifier output on
         # the OLD routing — a lane/executor/task_class edit invalidates
         # it (and its derived fields) or two contradictory routing
         # decisions coexist and a stale-envelope claim can still fire.
+        # artifact_contract rides inside the envelope, so editing it
+        # stales the envelope the same way (KNB-3778).
         dropped = _drop_stale_lane_envelope(a)
         if dropped:
             changed.append("stale envelope dropped ("

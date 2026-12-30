@@ -909,7 +909,8 @@ def build_handoff_preview(card: dict[str, Any]) -> dict[str, Any]:
 
 
 READ_ONLY_PROFILES = {"ops-readonly", "ssot-research", "mddb-sequence",
-                      "storage-dryrun", "ops-bounded-run"}
+                      "storage-dryrun", "ops-bounded-run",
+                      "ops-bounded-report"}
 
 
 def _resolved_verifier(action: dict[str, Any]) -> str | None:
@@ -1083,7 +1084,8 @@ def preflight(card: dict[str, Any]) -> dict[str, Any]:
 # profile.yml files, not mirrored.
 STAGED_PROFILES = ("ops-readonly", "ssot-research", "storage-dryrun",
                    "doc-draft", "info-find", "mddb-sequence",
-                   "gs-capture-eval", "ops-bounded-run")
+                   "gs-capture-eval", "ops-bounded-run",
+                   "ops-bounded-report")
 STAGED_TARGET_HOST = "idc02"
 # lane_gate.STAGE_ORDER mirror — envelope stage is a FLOOR (OPS-2626):
 # the door pins STAGED_STAGE when the profile declares it, else falls

@@ -651,6 +651,7 @@ class LintProfiles(unittest.TestCase):
                          ["artifact-write", "branch-code",
                           "branch-code-supervised-pilot", "doc-draft",
                           "gs-capture-eval", "info-find", "mddb-sequence",
+                          "ops-bounded-report", "ops-bounded-run",
                           "ops-readonly", "ops-remote-read",
                           "paid-frontier-report",
                           "plan-route-only", "proposal-only",
@@ -904,6 +905,51 @@ class CheckEnvelope(unittest.TestCase):
         d = mod.check_envelope(mk_env("branch-code"), prof)
         self.assertNotIn("profile_disabled:branch-code", d)
         self.assertIn("profile_not_unattended:branch-code", d)
+
+    def test_per_card_contract_narrows_when_profile_opts_in(self):
+        # KNB-3778: ops-bounded-report declares per_card_contract — a
+        # well-formed env.artifact.contract is a narrowing and passes
+        prof = mod.load_profile("ops-bounded-report")
+        env = mk_env("ops-bounded-report")
+        env["artifact"] = dict(env["artifact"], contract={
+            "format": "json", "required_fields": ["root_cause"]})
+        self.assertEqual(mod.check_envelope(env, prof), [])
+
+    def test_contract_denied_without_profile_opt_in(self):
+        # the same contract on ops-readonly (no per_card_contract)
+        # is a widening attempt — refused
+        prof = mod.load_profile("ops-readonly")
+        env = mk_env()
+        env["artifact"] = dict(env["artifact"], contract={
+            "format": "json", "required_fields": ["root_cause"]})
+        d = mod.check_envelope(env, prof)
+        self.assertIn(
+            "profile_denied_contract:profile lacks per_card_contract", d)
+
+    def test_contract_bad_shape_denied(self):
+        prof = mod.load_profile("ops-bounded-report")
+        for bad in ({"format": "json", "required_fields": []},
+                    {"format": "json",
+                     "required_fields": ["BAD NAME!"]},
+                    {"format": "md", "required_fields": ["x"]},
+                    {"required_fields": ["x"] * 21},
+                    "not-a-dict"):
+            env = mk_env("ops-bounded-report")
+            env["artifact"] = dict(env["artifact"], contract=bad)
+            d = mod.check_envelope(env, prof)
+            self.assertTrue(
+                any(r.startswith("profile_bad_contract:") for r in d),
+                f"{bad!r} -> {d}")
+
+    def test_contract_fields_reach_agent_prompt(self):
+        prof = mod.load_profile("ops-bounded-report")
+        env = mk_env("ops-bounded-report")
+        env["artifact"] = dict(env["artifact"], contract={
+            "format": "json",
+            "required_fields": ["root_cause", "affected_hosts"]})
+        prompt = mod.agent_prompt(env, prof)
+        self.assertIn("root_cause, affected_hosts", prompt)
+        self.assertIn("Card-required extra artifact fields", prompt)
 
 
 class Render(unittest.TestCase):
@@ -1301,9 +1347,10 @@ class JobLibrary(unittest.TestCase):
     def test_profile_envelopes_parse_and_lint(self):
         jobs = sorted((REPO / "evals/opencode-lane/jobs")
                       .glob("p*.yaml"))
-        # 9 = 8 p1-* (incl. the two OPS-1363 info-find model test
-        # envelopes) + p5-branch-code-disabled
-        self.assertEqual(len(jobs), 9)
+        # 11 = 10 p1-* (incl. the two OPS-1363 info-find model test
+        # envelopes + the OPS-3770/KNB-3778 bounded-lane canaries) +
+        # p5-branch-code-disabled
+        self.assertEqual(len(jobs), 11)
         for j in jobs:
             env = lane_gate.load_envelope(j)
             self.assertEqual(lane_gate.lint_envelope(env), [], j.name)
@@ -1311,6 +1358,7 @@ class JobLibrary(unittest.TestCase):
 
     def test_enabled_job_envelopes_consistent(self):
         for pid in ("gs-capture-eval", "info-find", "mddb-sequence",
+                    "ops-bounded-report", "ops-bounded-run",
                     "ops-readonly", "ssot-research", "storage-dryrun"):
             j = REPO / "evals/opencode-lane/jobs" / \
                 f"p1-{pid}-idc02.yaml"
