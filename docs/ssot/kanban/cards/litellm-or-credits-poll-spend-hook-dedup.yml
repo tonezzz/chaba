@@ -1,7 +1,7 @@
 id: litellm-or-credits-poll-spend-hook-dedup
 title: 'litellm: or-credits-poll.py vs spend-hook.py — dedup/ownership decision'
-column: doing
-updated: 2026-12-30 21:05
+column: review
+updated: 2026-12-30 21:06
 spec: 'or-credits-poll.py (committed 2026-12-30, fixes 100% ENOENT fails) and spend-hook.py both write/consume or-credits
   data on idc03. Decide: keep poll as scheduled truth, or fold into spend-hook path; document owner in ssot.jobs.yml
   litellm section. Follow-up from fleet-chronic-job-failures-triage.'
@@ -397,9 +397,25 @@ comms:
   from: chaba
   text: started devin-task-litellm-or-credits-poll-spend-hook-dedup-1798639497 on tony-omen (dispatch executor=opencode
     profile=ops-bounded-report)
+- at: 2026-12-30 21:06
+  from: tony-omen
+  text: 'finished (ok): exit=0 _MODULE='''' SDL_IM_MODULE='''' XMODIFIERS='''' |   Set IM_CONFIG_CURRENT_DESKTOP
+    <- ''UNDEFINED'' | devin-task-litellm-o'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/litellm-or-credits-poll-spend-hook-dedup-1798639497/artifact.out
+    sha256=1ffbe30a3f80c9cbb8f52f53103a0ef414e1435ff227817cd5c710dafe5c3b19; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/litellm-or-credits-poll-spend-hook-dedup-1798639497/artifact.out
+    sha256=1ffbe30a3f80c9cbb8f52f53103a0ef414e1435ff227817cd5c710dafe5c3b19; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-litellm-or-credits-poll-spend-hook-dedup-1798639497'',
+    ''commit'', ''-q'', ''-m'', ''artifact: litellm-or-credits-poll-spend-hook-dedup verified opencode profile-run
+    o'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798639476
   task_class: report_triage
   lane: free_lane
@@ -461,7 +477,11 @@ action:
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
   runner: tony-omen
   task_id: litellm-or-credits-poll-spend-hook-dedup-1798639497
+  result: 'exit=0 _MODULE='''' SDL_IM_MODULE='''' XMODIFIERS='''' |   Set IM_CONFIG_CURRENT_DESKTOP <- ''UNDEFINED''
+    | devin-task-litellm-or-credits-poll-spend-hook-dedup-1798639497.service: Consumed 20.212s CPU time over 42.472s
+    wall clock time, 600.2M memory peak.'
+  verified: true
 claim:
   since: 2026-12-30 21:04
-  session: litellm-or-credits-poll-spend-hook-dedup-1798639497
 ansible: 'na: repo decision + ssot.jobs.yml ownership doc only; job units already ansible-rendered'
+review_kind: verify
