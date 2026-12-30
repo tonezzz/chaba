@@ -1,0 +1,106 @@
+title: Runner tooling manifest schema gaps — catalog_only class + audit content detection
+date: 2026-12-30
+dispatch: 20261230-140944-source-manifest-schema-gaps-se
+card: runner-tooling-manifest-schema-gaps
+ref: OPS-3186
+parent: OPS-3151 (fleet-tooling-catalog-v2), OPS-3185 (apply declare_leaf)
+source: docs/reports/2026-12-23-runner-tooling-catalog-gaps-classification.yml
+  manifest_schema_gaps + reaudit_delta_2026-12-23-18xx
+
+summary: |
+  Closed the two manifest/audit schema gaps that regenerate catalog-gap
+  noise every audit run. (1) New top-level `catalog_only` manifest
+  section — presence cataloged per declared hosts, bytes never checked —
+  for installs no deploys entry can express (per-host template renders,
+  copy content:-inline bodies, archived one-off playbooks, deliberate
+  host-local files). All six report `catalog_only` names are declared:
+  the five rendered/inline names from the card spec plus
+  git-cred-github-pat.sh (same bucket, deferred by the OPS-3185 apply).
+  (2) The audit now detects package-managed binaries by file CONTENT —
+  ELF magic, shebang-into-link_markers tool dirs, and the pip/distlib
+  entry-point stub shape — so package_managed.names stops needing an
+  entry per installed tool. link_markers/patterns/names extensions had
+  already landed via OPS-3185; this card adds the detection half.
+
+changes:
+  - path: scripts/devin/runner-tooling.manifest.json
+    what: >-
+      new `catalog_only` section (6 entries: ocb_converge,
+      fleet_converge, mcp_health_ssh_bin, chaba_session_capture,
+      jevos_swap_reclaim, git_cred_github_pat) + purpose text.
+      ocb-converge hosts = converge-ocb-services.yml target set
+      (all:!macos:!disabled:!phones); fleet-converge/mcp-health-ssh are
+      frozen leftovers of the RETIRED converge-fleet-services.yml
+      (2a6aff8dfff, template never committed); chaba-session-capture =
+      session_capture group content:-inline; jevos = archived
+      idc03-swap-placement.yml with live unit; git-cred = host-local
+      by design.
+  - path: scripts/devin/tooling_catalog.py
+    what: >-
+      iter_catalog_only(), known_bins() host-scoped subtraction,
+      classify_bin_head() pure content classifier (elf /
+      shebang-marker / pip-stub), uncataloged() gains is_pkg_content
+      callable, audit_context emits catalog_only; _audit_ctx() dedupes
+      the --manifest override path.
+  - path: ansible/playbooks/audit-runner-tools.yml
+    what: >-
+      python block: catalog_only dests join `known` (same host
+      semantics as deploys — empty hosts = all); is_pkg_content() reads
+      first 8KB (regular files only) and applies the same three-shape
+      detection; pkg_managed() ORs it in.
+  - path: tests/devin/test_tooling_catalog.py
+    what: catalog_only iteration/host-scoping/observed-names coverage,
+      is_pkg_content callable, ClassifyBinHead suite (8 cases),
+      audit_context catalog_only assertions.
+  - path: tests/board/test_runner_tooling_contract.py
+    what: catalog_only schema test — dest+hosts+delivery+source+note
+      required, dests disjoint from tools/deploys.
+
+verified:
+  unit_tests: >-
+    python3 -m unittest tests.devin.test_tooling_catalog
+    tests.board.test_runner_tooling_contract — 45 tests OK;
+    tests.devin.test_local_bin_deploys + test_runner_tools_converge +
+    tests.ops.test_converge_check — 68 tests OK. (pytest not installed
+    on mn01; unittest discovery is the same suite.)
+  audit_context: >-
+    tooling_catalog.py --repo . --audit-context emits schemaVersion 2,
+    12 tools / 103 deploys / 5 external / 6 catalog_only, valid JSON.
+  synthetic_spot_rerun: >-
+    extracted playbook python block run verbatim per host against a
+    synthetic ~/.local/bin (8 hosts x {6 catalog_only names + pip stub +
+    ELF + shebang-tool-dir + unknown control}): every catalog_only name
+    absent from UNCATALOGED exactly on its declared hosts (ocb-converge
+    on all 7 linux hosts, absent on kk-mac as designed); fakepiptool /
+    fakeelftool / faketooldir never flagged anywhere;
+    totally-unknown-thing still UNCATALOGED everywhere.
+  live_reruns: >-
+    mn01 real ~/.local/bin (45 entries): 1 UNCATALOGED =
+    archive-pack.py (known promote_then_declare bucket, other card).
+    idc03: 6 UNCATALOGED — all known buckets (deploy-ada.sh
+    remove_candidate, mcp-debug external_tool, gemini-tier,
+    embed-verify/gmail-netdata/mddb-embed-verify promote candidates);
+    chaba-session-capture + jevos-swap-reclaim.sh GONE.
+    tony-dell: 24 UNCATALOGED — all known promote/decision buckets;
+    ocb-converge.sh + fleet-converge.sh + chaba-session-capture GONE.
+  package_detection_real_files: >-
+    mn01 ~/.local/bin package_managed.names members re-checked by
+    content: uv/uvx/websocat/rclone/eget/agy = ELF, vncdo =
+    shebang-marker, f2py/numpy-config/check-node/check-model =
+    pip-stub — the shapes names entries used to cover are now detected
+    directly; names kept as belt-and-suspenders, no new entries needed.
+
+notes:
+  - "No pinned tool sources touched — no sha256 pin bumps required
+    (contract test test_pin_hashes_match_sources green)."
+  - "catalog_only is additive; every manifest consumer reads named
+    sections (tools/deploys/external/package_managed) — sync-
+    runner-tools.sh, runner-tools-converge.sh, runner-fleet-health.py,
+    converge-check.py, deploy-runner-tools.yml unaffected."
+  - "is_pkg_content is mirrored inline in the playbook heredoc (remote
+    hosts cannot import tooling_catalog.py) — classify_bin_head is the
+    canonical pure reference; keep the two in sync."
+  - "Remaining UNCATALOGED findings on live hosts all map to other
+    report buckets (promote_then_declare / needs_decision /
+    remove_candidates / external_tool) owned by follow-up cards —
+    expected signal, not noise from these gaps."

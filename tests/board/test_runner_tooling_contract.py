@@ -282,6 +282,28 @@ class CatalogV2Test(unittest.TestCase):
                 self.assertIn(e.get("class"), self.CLASSES)
                 self.assertIsInstance(e.get("delivery"), list)
 
+    def test_catalog_only_section_shape_and_disjoint(self):
+        # OPS-3186: rendered/inline/host-local installs with no
+        # byte-checkable source. Presence cataloged per hosts; the audit
+        # subtracts dest from UNCATALOGED without any hash — so entries
+        # must never collide with a byte-checked tools/deploys dest.
+        cat = self.doc.get("catalog_only") or {}
+        self.assertTrue(cat)
+        claimed = ({v["dest"] for v in self.doc["tools"].values()}
+                   | {e["dest"] for e in self.doc["deploys"].values()})
+        for key, e in cat.items():
+            with self.subTest(catalog_only=key):
+                self.assertTrue(e.get("dest"))
+                self.assertNotIn(e["dest"], claimed)
+                self.assertIsInstance(e.get("hosts"), list)
+                self.assertTrue(e["hosts"])
+                delivery = e.get("delivery")
+                self.assertIsInstance(delivery, list)
+                for d in delivery:
+                    self.assertIn(d, self.DELIVERIES)
+                self.assertTrue(e.get("source"))
+                self.assertTrue(e.get("note"))
+
 
 class ToolingPinGateMergeTest(unittest.TestCase):
     """Regression for the ops-1036 conflict-resolution shape (OPS-1326).

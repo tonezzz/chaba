@@ -10,7 +10,9 @@
 # false DRIFT reports); deploys-registry entries byte-check against the
 # source blob at origin/master as report-only DRIFT-INFO/MISSING-INFO;
 # and an UNCATALOGED pass lists ~/.local/bin binaries the catalog doesn't
-# account for (package-managed names filtered). Actionable tokens:
+# account for (package-managed names/filters + catalog_only presence
+# entries subtracted; ELF/shebang-tool-dir/pip-stub file shapes detected
+# by content, OPS-3186). Actionable tokens:
 #   OK / DRIFT / MISSING-DEST      -> runner-drift-rearm.py drift card
 #   DRIFT-INFO / MISSING-INFO /
 #   UNJUDGED / UNCATALOGED         -> report artifact + catalog-gaps card
@@ -67,11 +69,41 @@
                 return False
             return any(m in tgt for m in link_markers)
 
+        # Content-based package detection (OPS-3186) — mirrors
+        # tooling_catalog.classify_bin_head; the heredoc cannot import
+        # the repo module so keep the two in sync:
+        #   elf            — ELF magic: compiled tool binary
+        #   shebang-marker — #! interpreter path inside a tool dir
+        #   pip-stub       — pip/distlib console-script loader shape
+        def is_pkg_content(name):
+            p = os.path.join(BIN, name)
+            if not os.path.isfile(p):
+                return False
+            try:
+                with open(p, 'rb') as fh:
+                    head = fh.read(8192)
+            except Exception:
+                return False
+            if head[:4] == b'\x7fELF':
+                return True
+            if not head.startswith(b'#!'):
+                return False
+            shebang = head.split(b'\n', 1)[0].decode('utf-8', 'replace')
+            if any(m in shebang for m in link_markers):
+                return True
+            lines = [ln.strip() for ln in
+                     head.decode('utf-8', 'replace').splitlines()[:60]]
+            return (any(ln == 'import re' for ln in lines)
+                    and any(ln == 'import sys' for ln in lines)
+                    and any('re.sub(' in ln for ln in lines)
+                    and any(ln.startswith('sys.exit(') for ln in lines))
+
         def pkg_managed(name):
             return (name in pkg_names
                     or any(name.startswith(x) for x in pkg_prefixes)
                     or any(fnmatch.fnmatch(name, x) for x in pkg_patterns)
-                    or is_pkg_link(name))
+                    or is_pkg_link(name)
+                    or is_pkg_content(name))
 
         # --- pinned tools: OK / DRIFT / MISSING-DEST. Leaf-class tools
         # are update-only — a missing leaf dest is INFO, not drift
@@ -126,6 +158,12 @@
                 known.add(t["dest"])
         for e in cat.get("external") or []:
             known.update(e.get("bins") or [])
+        # catalog_only (OPS-3186): rendered/inline/host-local installs —
+        # presence cataloged per declared hosts, bytes never checked.
+        for t in cat.get("catalog_only") or []:
+            hosts = t.get("hosts") or []
+            if not hosts or host in hosts:
+                known.add(t["dest"])
         try:
             names = os.listdir(BIN)
         except Exception:
