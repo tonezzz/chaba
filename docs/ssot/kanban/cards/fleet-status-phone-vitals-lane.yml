@@ -1,7 +1,7 @@
 id: fleet-status-phone-vitals-lane
 title: 'fleet-status: add chaba-phone vitals lane via phoneapp /status.json'
 column: doing
-updated: 2026-12-30 14:34
+updated: 2026-12-30 14:37
 brief: The Honor phone is invisible in the daily fleet-status host-vitals rollup — VITALS_HOSTS only covers ssh-probeable
   Linux/macOS hosts and the phone's Telemetry (battery/temp/wifi/mem/storage) lives in phoneapp /status.json on
   :8000.
@@ -435,6 +435,13 @@ comms:
     that works while Termux sshd is up: ssh idc03 → ss; First direct-from-dell wave worked fine: con01/mn01 ssh
     OK from tony-dell (the 1; [xrdp-sigsegv-reconnect-tony-dell] primer injected 8 lesson(s): "Shadow rollout ;
     runbook docs/kb/opencode-phone-proxy.md: chaba-phone opencode'
+- at: 2026-12-30 14:37
+  from: devin
+  text: 'attempt 2 started on con01. Finding: phoneapp :8000/status.json is a FROZEN snapshot — telemetry.py retired
+    2026-12-23 (OPS-3149, fields descoped); live vitals now = board-api /phone-status app{} heartbeat (5min: batt/net/ws_state/uptime)
+    + watchdog{}. Implementing phone lane probing both: status.json per spec (telemetry age exposes the freeze)
+    + /phone-status for live vitals. Phone currently frozen (watchdog ssh=fail ~30m) — good live test of fail-soft
+    path.'
 ansible: 'na: fleet-status.py producer change, not an ansible playbook'
 spec_verified: '2026-12-29'
 action:
