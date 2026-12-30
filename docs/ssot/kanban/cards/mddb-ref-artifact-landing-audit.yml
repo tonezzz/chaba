@@ -1,7 +1,7 @@
 id: mddb-ref-artifact-landing-audit
 title: 'Audit: mddb */ref/* docs whose meta.path is missing from repo (artifact-landing gap)'
-column: doing
-updated: 2026-12-30 21:05
+column: review
+updated: 2026-12-30 21:06
 brief: '2026-12-30 incident: OpenChamber wrote benchnest/ref/2026-12-30-devin-assessment pointing at docs/reports/nestbot-kanban-processing-assessment-ref-2026-12-30.md
   which never landed in git — stranded uncommitted on idc02 for ~12h until manual rescue (PR #530). Session-start
   memory never saw it.'
@@ -359,9 +359,25 @@ comms:
 - at: 2026-12-30 21:05
   from: chaba
   text: started devin-task-mddb-ref-artifact-landing-audit-1798639491 on idc02 (dispatch executor=opencode profile=ops-bounded-report)
+- at: 2026-12-30 21:06
+  from: idc02
+  text: 'finished (ok): exit=0 Started devin-task-mddb-ref-artifact-landing-audit-1798639491.service - runner mddb-ref-artifact-landing-audit
+    st'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/mddb-ref-artifact-landing-audit-1798639491/artifact.out
+    sha256=c3cdc7add3b7b408504436d34431d532cbaeb5f1fa8154cccf278d1a57f3885a; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/mddb-ref-artifact-landing-audit-1798639491/artifact.out
+    sha256=c3cdc7add3b7b408504436d34431d532cbaeb5f1fa8154cccf278d1a57f3885a; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-mddb-ref-artifact-landing-audit-1798639491'',
+    ''commit'', ''-q'', ''-m'', ''artifact: mddb-ref-artifact-landing-audit verified opencode profile-run output'',
+    ''--'', ''evals/openco'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798639477
   task_class: report_triage
   lane: free_lane
@@ -423,6 +439,10 @@ action:
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
   runner: idc02
   task_id: mddb-ref-artifact-landing-audit-1798639491
+  result: 'exit=0 Started devin-task-mddb-ref-artifact-landing-audit-1798639491.service - runner mddb-ref-artifact-landing-audit
+    staged read-only profile. | devin-task-mddb-ref-artifact-landing-audit-1798639491.service: Consumed 26.625s
+    CPU time.'
+  verified: true
 claim:
   since: 2026-12-30 21:04
-  session: mddb-ref-artifact-landing-audit-1798639491
+review_kind: verify
