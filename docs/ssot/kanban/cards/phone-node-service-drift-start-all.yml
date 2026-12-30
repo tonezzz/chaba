@@ -1,7 +1,7 @@
 id: phone-node-service-drift-start-all
 title: 'phone node: dcim-sync dead + start-all.sh/svc.sh not canonical in repo'
 column: doing
-updated: 2026-12-30 21:22
+updated: 2026-12-30 21:35
 brief: 'Found 2026-12-28: telemetry.py had been dead since 12-23 (not in start-all.sh) — restored under svc.sh supervision.
   dcim-sync-loop.sh also not running; start-all.sh + svc.sh exist only on-device, violating declared-or-dead/canonical-copy
   hygiene.'
@@ -97,5 +97,12 @@ comms:
 - at: 2026-12-30 21:22
   from: devin
   text: moved backlog -> doing
+- at: 2026-12-30 21:35
+  from: devin
+  text: 'DIG (devin, inline, 2026-12-30 ~21:40): device probe complete. Findings: (1) dcim-sync CONFIRMED superseded
+    — Immich app app.alextran.immich installed, last rsync 12-23 15:41, unsupervised -> marked RETIRED in SSOT.
+    board-watch.py also gone (log ends 12-23) -> RETIRED. (2) telemetry.py is LIVE de-facto — 12-28 restore was
+    CORRECT: ~/status.json feeds fleet-status.py phone vitals + phone-watchdog consumer proof; OPS-3149 ''no consumers''
+    mark was wrong -> SSOT corrected to LIVE. (3) BIGGER DRIFT FO'
 ansible: 'na: device file canonicalization + SSOT decision, not a playbook run'
 spec_verified: '2026-12-29'
