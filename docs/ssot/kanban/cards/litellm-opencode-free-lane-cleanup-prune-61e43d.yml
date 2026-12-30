@@ -1,0 +1,84 @@
+id: litellm-opencode-free-lane-cleanup-prune-61e43d
+title: 'litellm/opencode free-lane cleanup: prune dead legs, repin default model, attribute served-model spend'
+column: backlog
+updated: 2026-12-30 09:11
+tags:
+- ops
+- litellm
+- opencode
+- model-routing
+- efficiency
+spec: 'Follow-up to 2026-12-25 free-model limit assessment (focus-inbox 2026-12-25-090842-report-request.yml). Verified
+  live 2026-12-29: ALL or-free-* legs auto_disabled (OR :free daily cap, resets 00:00Z) AND partially rotten upstream
+  — or-free-gemma31b (OR Google provider API_KEY_INVALID), or-free-nemotron-ultra (NVIDIA 404 retired). Still in
+  model_list + fallback chains: colab-gemma3 (now 404, tunnel dead, 1163 fails), gemini-3.1-pro-free (10 legs, 403
+  on free projects), or-gemini-2.5-flash (OR-deprecated 404). infra/opencode.json still defaults to litellm/or-free-nemotron-ultra
+  (dead). agent-local alias silently falls back to PAID gemini-3.5-flash-lite when kk-mac shim denies — lane metrics
+  record provider_cost_usd=0 (price table only knows requested model). OPS-3530 already expanded GEMINI_FREE_KEYS
+  pool; flash-lite-free is the one healthy free leg. WORK ITEMS: (1) prune or repoint dead legs in stacks/idc02/litellm/config.yaml
+  — remove or-free-gemma31b/or-free-nemotron-ultra/colab-gemma3/gemini-3.1-pro-free legs or replace with live OR
+  :free models (refresh catalog from OR /models); keep fallbacks consistent. (2) repin infra/opencode.json default
+  off or-free-nemotron-ultra. (3) record served model (response model field) in opencode lane metrics so paid fallbacks
+  under free aliases are attributed. (4) decide OR :free pool fate: single daily-capped account-wide pool, ~2/4
+  models live — keep+refresh or drop in favor of CF/ollama/Zen-free legs. Deploy via ansible/playbooks/litellm-idc02-migration.yml
+  (edit repo config, never hotfix live).'
+ref: OPS-3530
+comms:
+- at: 2026-12-30 09:11
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): fix-failing-daily-lanes-ansible-audit-dr-f40ded (host:idc02,
+    host:kk-mac); hotmail-old-mail-triage (host:idc02); opencode-free-lane-default-model-dead (host:idc02); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
+    (host:idc02, stacks/idc02/litellm/config.yaml) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (doing/running shares
+    404, cleanup, deprecated, flash, gemini, google)'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, field,
+    paid, served, yaml)'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''roster-shim-idc03-install'' (backlog/idle shares config, shim,
+    stack, upstream)'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares 403, colab, tunnel)'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228'' (backlog/failed shares
+    3530, table)'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares chain,
+    limit, price, refresh, silently)'
+- at: 2026-12-30 09:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares 404, drop, healthy, still)'
+awaiting_action: true
