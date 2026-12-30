@@ -1,7 +1,7 @@
 id: fleet-status-mddb-growth-metric-likely-b-198301
 title: 'fleet-status mddb growth metric likely bogus: cms +72G/wk on a 5.3G DB'
 column: backlog
-updated: 2026-12-30 13:31
+updated: 2026-12-30 14:58
 autonomy: t2
 tags:
 - ops
@@ -60,5 +60,12 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-30, ansible=na: metric-source code investigation + fix, no infra mutation
     by devin: spec verified against live du/df + compaction log'
+- at: 2026-12-30 14:58
+  from: devin
+  text: 'CORRECTION after digging: the metric is NOT bogus - it measured real bbolt file growth. fleet-vitals.jsonl
+    series: cms 5.9G(12-22) -> 6.5 -> 9.0 -> 27.9 -> 50.2G(12-26) -> 5.2G(12-30). The DB genuinely ballooned ~18G/day
+    via freelist bloat (job-runs collection alone = 708k docs of churn), then a scheduled compactor reclaimed it.
+    A compaction cadence mechanism ALREADY EXISTS: mddb-compact-latest-{cms,ops,leader}.json state files show runs
+    on 12-29/12-30, all ''skipped - below size floor'' (cms floo'
 spec_verified: '2026-12-30'
 ansible: 'na: metric-source code investigation + fix, no infra mutation'
