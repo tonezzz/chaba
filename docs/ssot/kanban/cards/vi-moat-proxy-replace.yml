@@ -1,7 +1,7 @@
 id: vi-moat-proxy-replace
 title: 'VI moat: replace flat 0.33 with measurable proxies (capex/rev, R&D/rev, margin CV)'
-column: backlog
-updated: 2026-12-30 14:25
+column: doing
+updated: 2026-12-30 15:13
 priority: medium
 tags:
 - vi
@@ -396,21 +396,28 @@ comms:
 - at: 2026-12-30 14:25
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 15:12
+  from: con01
+  text: claimed
+- at: 2026-12-30 15:13
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
 action:
   sweep:
     stalled_claim: 2026-12-26 09:51
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798614843
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 vin-task-20261230-111314-problem-vi-score-v1-moat-pilla.service: Failed with result ''exit-code''.
     | devin-task-20261230-111314-problem-vi-score-v1-moat-pilla.service: Consumed 4.135s CPU time over 14.071s wall
     clock time, 200.9M memory peak.'
+  runner: con01
 spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 claim:
-  since: 2026-12-30 11:11
+  since: 2026-12-30 15:12
