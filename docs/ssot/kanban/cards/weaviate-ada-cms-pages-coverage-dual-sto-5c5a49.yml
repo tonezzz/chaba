@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
 column: review
-updated: 2026-12-30 04:51
+updated: 2026-12-30 14:54
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -305,6 +305,13 @@ comms:
   text: 'pub milestone: card verified: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49 on idc03 — dispatch/25691230-030502-follow-up-from-retrieval-bench
     already in origin/master — verified — held in review (spec cover — dispatch/25691230-030502-follow-up-from-retrieval-bench
     already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-256912 [evt-4a46c9f86046ab35]'
+- at: 2026-12-30 14:54
+  from: devin
+  text: 'SCOPE WIDENING EVIDENCE (from KNB-3664 bench): the coverage gap is bigger than cms-pages. mddb chaba-docs
+    has only 40 docs — dispatch-outcomes/, reports/, focus-inbox/, jobs/ were never synced to mddb at all. Weaviate
+    now covers all of them (14.5k docs, bench recall@5 0.83 vs mddb 0.06 on those corpora). Ada voice has NO weaviate
+    tool — realtime_provider.py never calls :8084, so she is blind to the entire expanded corpus. The real decision
+    is now: (a) dual-store everything to mddb (expensive, du'
 ref: MEM-3665
 claim:
   since: 2026-12-30 03:04
