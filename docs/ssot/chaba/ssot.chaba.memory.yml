@@ -29,8 +29,8 @@ render:
       output: context.md
       report: report.yml
       limits: {soft: 12000, hard: 20000}
-      overflow_order: [events, timeline, ada-events, personal-digest, access, infra-digest, ada-focus, ada-sessions, sessions, fleet-status, focus, recent-events, project, home]   # dropped first → last; noise before signal
-      sections: [agent, user, immediate, recent-events, home, project, focus, fleet-status, access, sessions, ada-sessions, ada-focus, personal-digest, infra-digest, timeline, events, ada-events]
+      overflow_order: [events, timeline, ada-events, personal-digest, access, infra-digest, ada-focus, ada-sessions, sessions, fleet-status, handoff-refs, focus, recent-events, project, home]   # dropped first → last; noise before signal
+      sections: [agent, user, immediate, recent-events, home, project, focus, fleet-status, handoff-refs, access, sessions, ada-sessions, ada-focus, personal-digest, infra-digest, timeline, events, ada-events]
     guest:
       output: context-guest.md
       report: report-guest.yml
@@ -157,6 +157,21 @@ sections:
       min_chars: 40
       entry_match: "^## Fleet status"
       entry_max_chars: 3600
+
+  handoff-refs:
+    description: |
+      Cross-agent handoff pointers — mddb */ref/* docs, pending
+      focus-inbox, newest report/dispatch artifacts. Hourly per render
+      host via scripts/chaba/handoff-refs.py (post-2026-12-30 benchnest).
+    priority: 50
+    limits: {soft: 1200, hard: 1800}
+    hide_empty: true
+    source:
+      kind: rolling-log
+      file: ~/.local/share/chaba/handoff-refs.md
+      max_entries: 1
+      min_chars: 40
+      entry_match: "^## Handoff refs"
 
   access:
     description: |

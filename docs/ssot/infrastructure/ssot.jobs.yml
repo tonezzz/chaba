@@ -8346,6 +8346,51 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     tony_dell entry note for full semantics. idc03 reads its own
     job-health-sweep state + mcp-fleet reports locally; drift and
     nesttools sources come from tony_dell over ssh.'
+- id: chaba-handoff-refs
+  name: Handoff refs rollup for chaba memory (mddb refs + inbox + reports -> ~/.local/share/chaba/handoff-refs.md)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba/handoff-refs.py'
+  on_calendar: '*-*-* *:42:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/handoff-refs.py
+  note: 'Feeds the handoff-refs section of the devin memory profile.
+    Written after the 2026-12-30 benchnest incident — an mddb-only
+    handoff (benchnest/ref/*) was invisible to every agent session
+    until manually rescued. Sources: mddb ref docs (MDDB_REF_COLLECTIONS,
+    default benchnest on :11023), pending focus-inbox, newest
+    report/dispatch artifacts. Repo sources read the local exec
+    checkout; mddb is fail-soft. condition_path guards until
+    chaba-repo-sync lands the script post-merge. Install via
+    render-jobs --host tony_dell --ids chaba-handoff-refs --install
+    (same for tony_omen, idc03).'
+- id: chaba-handoff-refs
+  name: Handoff refs rollup for chaba memory (mddb refs + inbox + reports -> ~/.local/share/chaba/handoff-refs.md)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba/handoff-refs.py'
+  on_calendar: '*-*-* *:42:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/handoff-refs.py
+  note: 'See tony_dell entry — same producer, per-render-host local copy.'
+- id: chaba-handoff-refs
+  name: Handoff refs rollup for chaba memory (mddb refs + inbox + reports -> ~/.local/share/chaba/handoff-refs.md)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba/handoff-refs.py'
+  on_calendar: '*-*-* *:42:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/handoff-refs.py
+  note: 'See tony_dell entry — same producer, per-render-host local copy.'
 - id: chrome-sw-cache-gc
   name: Chrome Service-Worker CacheStorage cap sweep (HA PWA workbox bound)
   host: tony_dell
