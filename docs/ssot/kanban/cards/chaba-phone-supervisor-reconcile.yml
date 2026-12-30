@@ -1,7 +1,7 @@
 id: chaba-phone-supervisor-reconcile
 title: 'chaba-phone: reconcile nest-agent.py + svc.sh into asymmetric supervisor hierarchy'
 column: doing
-updated: 2026-12-31 01:05
+updated: 2026-12-31 01:27
 spec: 'Two supervisors now coexist on the Honor X5d (chaba-phone): nest-agent.py (watchdog+heartbeat+phone-cmd,
   built 2026-12-18) and ~/svc.sh (service manager added by a parallel session 2026-12-22). Reconcile into ONE hierarchy
   to avoid restart storms and split-brain.
@@ -600,6 +600,13 @@ comms:
     watchdog ep=none, phoneapp :8000 dead, adb no endpoint). Reviving Termux via native DebugServer /cmd revive
     (verified path, OPS-3121) before hands-on reconcile. NOTE sibling card phone-node-service-drift-start-all is
     column=doing (last comm 21:35 DIG) — will keep edits surgical an'
+- at: 2026-12-31 01:27
+  from: devin
+  text: 'progress: canonical supervisor stack written+unit-tested locally — svc.sh daemon (flock single-instance,
+    10s tick, fail-backoff 3→300s cooldown, 60s health probes, log rotation), start-all.sh flock launcher, chaba-services.conf
+    leaf table (sshd via tcp:8022 banner — pgrep never matches; phoneapp/telemetry/nest-agent/opencode-proxy), nest-agent.py
+    stripped to heartbeat+phone-cmd+last-resort svc.sh check, deploy-stack verb added to phone-node.yml. Live deploy
+    BLOCKED: Termux still frozen (ssh :802'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
