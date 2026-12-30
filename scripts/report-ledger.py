@@ -22,7 +22,8 @@ Sources
     ada-cms-pages (MDDB)         -> cms:<slug>   (--mddb, default on)
     WP report CPT (board-api)    -> wp:<slug>    (--api URL)
 
-Status: open | produced (artifact_link resolved, request not closed)
+Status: open | candidate (heuristic artifact match, unverified)
+| produced (explicit artifact_link, request not closed)
 | delivered (card column done / focus status done-ish).
 
 Usage:
@@ -527,7 +528,12 @@ def finalize(row: dict, now: dt.datetime) -> dict:
     if col in DONE_COLS or col in DONE_FOCUS:
         status = "delivered"
     elif row.get("artifact_link"):
-        status = "produced"
+        # Only an explicit artifact reference (card report: field / comms
+        # URL) counts as produced. Heuristic token-overlap matches are
+        # candidates — they flooded produced_undelivered with false
+        # positives (KNB-3761: 89/94 rows were heuristic).
+        status = ("produced" if row.get("artifact_match") == "direct"
+                  else "candidate")
     out = {
         "request_id": row["request_id"],
         "source_sink": row["source_sink"],
