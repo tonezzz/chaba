@@ -337,7 +337,8 @@ def parse_period_title(rows):
 def p_revenue(label):
     l = label.strip()
     return (l.startswith("รวมรายได้") or l.startswith("รายได้จากการขาย")
-            or l.startswith("รายได้จากสัญญา") or l.startswith("รายได้รวม"))
+            or l.startswith("รายได้จากสัญญา") or l.startswith("รายได้รวม")
+            or l.startswith("รายได้จากการก่อสร้าง"))
 
 
 # component revenue lines that must not win over the total-revenue line
@@ -354,7 +355,8 @@ def rev_tier(label):
         return 0
     if l.startswith("รายได้รวม"):
         return 0
-    if (l.startswith("รายได้จากการขาย") or l.startswith("รายได้จากสัญญา")):
+    if (l.startswith("รายได้จากการขาย") or l.startswith("รายได้จากสัญญา")
+            or l.startswith("รายได้จากการก่อสร้าง")):
         return 2 if any(x in l for x in REV_COMPONENT) else 1
     return 2
 
