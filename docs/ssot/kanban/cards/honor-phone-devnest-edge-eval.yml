@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-30 08:25
+updated: 2026-12-30 08:27
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,10 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-25 09:51
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec echo Y2Qgfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHVifHxleGl0O2ZpbmQgYmxvYnMgLXR5cGUgZiAhIC1uYW1lICIqLmxvY2siICEgLW5hbWUgIioucm`:\nO:0\n7137596867\ttotal\nRC:0"
-  req: 3261e9a82783474dbc36592d259f9fa8
 - at: 2026-12-25 09:51
   from: chaba
   text: "[honor-x5d] phone-cmd `exec echo Y2Qgfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHViO3hhcmdzIC1yIHJtIC1mIDwvdG1wL2hmb3JwaGFuczI7cHl0aG9uMyAtbSBwaXAgY2FjaGUgcH`:\n9.1M\t/home/tony/.cache/pip\n4.0K\t/home/tony/.cache/trivy\n52M\t/home/tony/.npm\n5.6G\t/home/tony/.cache/huggingface/hub/blobs\n/dev/nvme0n1p3
@@ -1229,6 +1225,13 @@ comms:
     (has extras) }\n\nException occurred while executing 'start':\njava.lang.SecurityException: Permission Denial:
     package=com.android.shell does not belong to uid=10218\n\tat com.android.server.wm.ActivityTaskManagerService.assertPackageMatchesCallingUid(ActivityTaskManagerService.java:2"
   req: b9928c1c14654e119b681980717a8092
+- at: 2026-12-30 08:27
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec /system/bin/am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+    --es open_module diagnostics 2>&1; echo `:\nStarting: Intent { cmp=dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+    (has extras) }\n\nException occurred while executing 'start':\njava.lang.SecurityException: Permission Denial:
+    package=com.android.shell does not belong to uid=10218\n\tat com.android.server.wm.ActivityTaskManagerService.assertPackageMatchesCallingUid(ActivityTaskManagerService.java:2"
+  req: 408497cf07ce41e0b933aeb383ff6b5b
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
