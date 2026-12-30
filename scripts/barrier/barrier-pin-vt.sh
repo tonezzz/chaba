@@ -6,7 +6,7 @@ set -u
 
 SEAT_VT=7
 
-systemctl --user is-active --quiet lxqt-seat.service || exit 0
+systemctl --user is-active --quiet lxqt-seat.service || systemctl --user is-active --quiet xfce-seat.service || exit 0
 [ -S /tmp/.X11-unix/X1 ] || exit 0
 
 active="$(cat /sys/class/tty/tty0/active)"
