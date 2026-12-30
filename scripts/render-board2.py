@@ -111,9 +111,10 @@ PAGE = r"""<!doctype html>
                                flex:1; justify-content:flex-start; align-items:center;
                                padding:10px 6px; gap:8px; }
     .col.collapsed .col-count { margin:0; }
-    /* board4: the fleet dock lives inside the doing column — hide it
-       with the column strip like the card list */
-    .col.collapsed #fleet-panel { display:none; }
+    /* board4: the fleet + lanes docks live inside the doing column —
+       hide them with the column strip like the card list (inert on
+       board2/3 where #lanes-panel stays in the rail) */
+    .col.collapsed #fleet-panel, .col.collapsed #lanes-panel { display:none; }
     .col-tog { font-size:10px; color:#64748b; line-height:1; }
     .col.collapsed .col-tog { transform:rotate(90deg); }
 
@@ -668,11 +669,16 @@ function colHtml(col) {
   // state so board re-renders don't flicker it open for a poll cycle
   const fleetDock = (B4 && col.id === 'doing')
     ? `<div class="dock${panelCollapsed.fleet ? ' collapsed' : ''}" id="fleet-panel" style="margin:2px 6px 4px"></div>` : '';
+  // board4: lanes dock rides under fleet inside the doing column —
+  // same persisted-collapse seeding; the rail copy is removed once by
+  // B4_BLOCK_JS so the id stays unique
+  const lanesDock = (B4 && col.id === 'doing')
+    ? `<div class="dock${panelCollapsed.lanes ? ' collapsed' : ''}" id="lanes-panel" style="margin:2px 6px 4px"></div>` : '';
   return `<div class="col${cl}${hot ? ' doing-hot' : ''}${col.id === 'lab' ? ' col-virtual' : ''}" data-col="${col.id}">` +
     `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
     countHtml + subHtml +
     `<span class="col-tog">${cl ? '▸' : '▾'}</span></div>` +
-    fleetDock +
+    fleetDock + lanesDock +
     `<div class="col-list">${inner}</div></div>`;
 }
 
@@ -786,10 +792,10 @@ function renderBoard() {
   el.classList.toggle('hidden', !ny);
   renderNeedsYou();
   renderPanel();
-  // board4: the fleet dock lives inside the doing column — refill it
-  // after every board render (innerHTML swaps recreate the element)
-  // and on first paint, before the first 30s lanes poll lands
-  if (B4) renderFleet();
+  // board4: the fleet + lanes docks live inside the doing column —
+  // refill them after every board render (innerHTML swaps recreate the
+  // elements) and on first paint, before the first 30s lanes poll lands
+  if (B4) { renderFleet(); renderLanes(); }
 }
 
 // column-head collapse — delegated once on #board so it survives poll
@@ -2073,6 +2079,11 @@ def _mirror_attachments(src: Path, dst: Path) -> int:
 # /health + /lock-stats (both cheap, no locks, no upstream calls).
 B4_BLOCK_JS = r"""
 // ---- board4 fleet dock: per-host action + api vitals ----
+// lanes dock moved into the doing column (under fleet) — drop the
+// static rail copy once so #lanes-panel stays unique; colHtml re-emits
+// it inside the doing column on every board render
+{ const _rl = document.querySelector('#rail #lanes-panel');
+  if (_rl) _rl.remove(); }
 function hostShort(h) { return String(h || '?').replace(/^tony-/, ''); }
 function agoS(s) {
   s = Math.max(0, Math.round(s || 0));
