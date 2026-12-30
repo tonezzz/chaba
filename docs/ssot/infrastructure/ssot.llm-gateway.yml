@@ -669,13 +669,17 @@ free_lane_aliases:
       OpenAI-compatible api_base .../accounts/<acct>/ai/v1, CF_API_WORKER_TOKEN.
       Free tier = 10k neurons/day ACCOUNT-WIDE (Workers plan), shared by
       LiteLLM cf-* aliases AND any Workers-AI/Agents binding on the account
-      (hello-agent pilot, OPS-3752). Exhausted 2026-11-13 during eval and
-      again 2026-12-30 ~09:20 UTC — LiteLLM spend attribution that day:
-      bench key 92 cf-mistral-small calls (all failures, ~48k prompt tok,
-      06:22-07:41 UTC loop) + litellm-probe health trickle; prior days show
-      ~200 calls/day per cf model (probe sweeps) and cf-qwen38-27b dominates
-      tokens (~330k/day, voice-free fallback + evals). 7-day LiteLLM total
-      ~8k calls / ~1.75M tokens. Failed calls still bill prompt neurons.
+      (hello-agent pilot, OPS-3752). GATE IS ROLLING-24h, NOT calendar-day
+      (verified 2026-12-30 via dash usage page + live 429): dashboard showed
+      "today 0/10k" while API still rejected — last-24h burn was 16.65k
+      neurons, ~97% from @cf/qwen/qwen3.8-27b (16.14k, ~330k tok on Dec 29
+      via voice-free tail/evals; ~49 neurons/1k tok). gpt-oss-120b added
+      512. Failed calls bill ~0 (92 failed cf-mistral-small calls today =
+      0 neurons). Cap frees gradually as usage ages past 24h — NOT a
+      midnight reset. LiteLLM 7d: ~8k cf-* calls / ~1.75M tok; probe sweeps
+      ~200 calls/day/model. At current qwen38 volume the free tier cannot
+      sustain voice-free tail + agents — either cheaper default model
+      (llama-4-scout/gemma) or Workers Paid $5/mo.
       model_info context caps set from CF catalog. Known limits:
       llama-3.3-70b ctx=24k (too small for opencode), gpt-oss-120b rejects
       array content parts opencode sends. Retest after daily neuron reset
