@@ -438,13 +438,28 @@ def bench_value(bench: dict, bars_map: dict, asof: str) -> tuple[float | None, i
 
 # ------------------------------------------------------------- scoring ----
 
+# Raw inputs behind vi-score.py's moat_proxies component, per scorer.
+# scorer="v2" resolves revenue from annualOperatingRevenue so
+# capex_rev/rd_rev/margin-CV carry real values; under v1 revenue stays
+# None and the pillar collapses to the flat 0.325 default. Reporting
+# these per refresh is the moat-fix observability the
+# vi-moat-proxy-replace card asks the scorer-v2 shadow to keep.
+MOAT_INPUT_KEYS = ("revenue", "capex_rev", "rd_rev", "has_rd",
+                   "op_margin_cv_ts", "gp_margin_cv_ts")
+
+
+def _moat_inputs(m: dict) -> dict:
+    return {k: m.get(k) for k in MOAT_INPUT_KEYS}
+
+
 def fetch_scores(viscore, thai: list[str], args,
                  extra_scorers: tuple = ()) -> list[dict]:
     """Live vi-score.py scoring, TH only. Returns per-name rows.
 
     Rows keep the v1 score/gate/iv as the live fields; each scorer in
-    extra_scorers adds row['alt'][scorer] = {score, iv, gate} for the
-    shadow variants (mark-only — live selection never reads 'alt').
+    extra_scorers adds row['alt'][scorer] = {score, iv, gate, comps,
+    moat_inputs} for the shadow variants (mark-only — live selection
+    never reads 'alt').
     """
     y = viscore.Yahoo(refresh=args.refresh)
     rows = []
@@ -466,16 +481,26 @@ def fetch_scores(viscore, thai: list[str], args,
         alt = {}
         for sc in extra_scorers:
             m2 = viscore.compute_metrics(rec, sc)
-            t2, _ = viscore.score(m2, "TH", sc)
+            t2, c2 = viscore.score(m2, "TH", sc)
             iv2, _, _ = viscore.intrinsic_value(m2, "TH", sc)
             alt[sc] = {
                 "score": round(t2, 1), "iv": iv2,
                 "gate": bool(t2 >= GATE_SCORE and iv2
                              and px <= MOS_RATIO * iv2),
+                # component breakdown + raw moat-proxy inputs ride
+                # along so scorer-v2 shadow refreshes keep reporting
+                # WHAT feeds moat_proxies (card vi-moat-proxy-replace);
+                # mark-only, live selection never reads these.
+                "comps": {k: round(v, 3) for k, v in c2.items()},
+                "moat_inputs": _moat_inputs(m2),
             }
         rows.append({
             "sym": sym, "region": "TH", "score": round(total, 1),
             "components": {k: round(v, 3) for k, v in comps.items()},
+            # live v1 moat inputs for symmetry with alt[sc] — under v1
+            # revenue is unresolved so these are the flat-default
+            # profile the v2 fix replaces (documentation, not signal)
+            "moat_inputs": _moat_inputs(m),
             "price": px, "iv": iv, "iv_fcf": iv_fcf, "iv_earn": iv_earn,
             "mos_ratio_actual": (px / iv) if iv else None,
             "mos_flag": bool(iv and px <= MOS_RATIO * iv),
@@ -710,11 +735,15 @@ def variant_view(variant: dict, rows: list[dict],
     for r in rows:
         if sc == "v1":
             view.append({"sym": r["sym"], "score": r.get("score"),
-                         "gate": r.get("gate")})
+                         "gate": r.get("gate"),
+                         "comps": r.get("components"),
+                         "moat_inputs": r.get("moat_inputs")})
         else:
             a = (r.get("alt") or {}).get(sc) or {}
             view.append({"sym": r["sym"], "score": a.get("score"),
-                         "gate": a.get("gate")})
+                         "gate": a.get("gate"),
+                         "comps": a.get("comps"),
+                         "moat_inputs": a.get("moat_inputs")})
     if variant.get("projection") == "pct":
         _pct_project(view, variant.get("pct_gate", 80.0))
     elif variant.get("projection"):
@@ -855,6 +884,35 @@ def update_shadow(ledger: dict, variant_id: str, sel_syms: list[str],
             "n_prev": len(prev_names),
             "turnover": turnover,
             "held_quarters": held_quarters}
+
+
+def _shadow_moat(variant: dict, rows: list[dict],
+                 sel: list[dict]) -> dict | None:
+    """Moat sub-score report for scorer-v2 shadow variants (card
+    vi-moat-proxy-replace): per-pick moat_proxies component + the raw
+    proxy inputs (capex/rev, rd/rev, margin CVs, revenue) plus
+    universe coverage counts, so a flat or data-starved moat pillar
+    is visible in every refresh instead of silently reappearing.
+    Returns None for non-v2 scorers — v1's moat is the flat-default
+    profile by design and v1-no-quality/v3 neutralize it to 0.5.
+    """
+    if variant.get("scorer") != "v2":
+        return None
+    picks = [{
+        "sym": r["sym"],
+        "moat_proxies": (r.get("comps") or {}).get("moat_proxies"),
+        **{k: (r.get("moat_inputs") or {}).get(k)
+           for k in MOAT_INPUT_KEYS},
+    } for r in sel]
+    coverage = {}
+    for k in MOAT_INPUT_KEYS:
+        if k == "has_rd":
+            continue    # always a bool — no missing-data signal
+        vals = [((r.get("alt") or {}).get("v2") or {})
+                .get("moat_inputs", {}).get(k) for r in rows]
+        coverage[k] = {"n": sum(1 for v in vals if v is not None),
+                       "n_total": len(rows)}
+    return {"coverage": coverage, "picks": picks}
 
 
 # ------------------------------------------------- promotion review ----
@@ -1696,6 +1754,26 @@ def build_narrative(period: dict, ledger: dict, rows: list,
                 f"{_pct(sv.get('cum_ret'))}; turnover "
                 f"{_pct(sv.get('turnover'))} vs live "
                 f"{_pct(p.get('turnover_frac'))}; {diff}.")
+            moat = sv.get("moat")
+            if moat:
+                cov = moat.get("coverage") or {}
+                cn = {k: f"{(cov.get(k) or {}).get('n')}/"
+                         f"{(cov.get(k) or {}).get('n_total')}"
+                      for k in ("capex_rev", "rd_rev",
+                                "op_margin_cv_ts", "gp_margin_cv_ts",
+                                "revenue")}
+                mp = [q.get("moat_proxies")
+                      for q in (moat.get("picks") or [])
+                      if q.get("moat_proxies") is not None]
+                rng = f"{min(mp):.2f}-{max(mp):.2f}" if mp else "—"
+                lines.append(
+                    f"  - moat inputs (v2, card "
+                    f"vi-moat-proxy-replace): capex/rev "
+                    f"{cn['capex_rev']}, rd/rev {cn['rd_rev']}, "
+                    f"op-margin-CV {cn['op_margin_cv_ts']}, "
+                    f"gp-margin-CV {cn['gp_margin_cv_ts']}, revenue "
+                    f"{cn['revenue']} names with data; book "
+                    f"moat_proxies {rng}.")
 
     # ---- promotion review (OPS-2409: the scheduled decision point) --
     promo = p.get("promotion_review") or {}
@@ -2148,6 +2226,7 @@ def main() -> int:
             "weight": (1.0 / len(s_syms)) if s_syms else None,
             "nav": mk["nav"], "period_ret": mk["period_ret"],
             "cum_ret": mk["cum_ret"], "turnover": mk["turnover"],
+            "moat": _shadow_moat(v, rows, s_sel),
             "vs_live": {"same": not only_sh and not only_lv,
                         "only_shadow": only_sh, "only_live": only_lv},
         }
