@@ -1,0 +1,121 @@
+# Percussion — addable instruments + user-command control
+title: Percussion instruments + command lane
+subtitle: User-added instrument tracks on Nest Percussion, driven by cast commands
+icon: drum
+
+planning:
+  goal: >-
+    Card nest-percussion (dispatch 20261010-174239): support adding more
+    instruments to the ops-sonification groove and controlling them via
+    user command on the vcast cast lane.
+  scope: >-
+    stacks/web/public/apps/percussion/{app.js,index.html} — voice registry,
+    dynamic tracks, command interpreter, UI. stacks/web/public/apps/vcast/
+    index.html + sw.js — 'percussion' msg forwarder + ack surface.
+    Out of scope: input-bridge relay (broadcasts arbitrary msg types
+    already), ada-pi tool surface, ops-percussion-sync.py mapping.
+  success_criteria:
+    - "A user can add an instrument track live (postMessage/cast, command
+      box, or ?cmd= URL) and hear/see it in the 16-step bar."
+    - "Commands are acknowledged end-to-end: ack returns as display state
+      'percussion <detail>' visible in /displays."
+    - Existing host-role sonification (kick/snare/tom/hat/shaker) unchanged.
+  risks:
+    - "postMessage spoofing — mitigated by e.origin === location.origin check."
+    - "Command volume/steps clamped to 16 steps / gain 0-1.5 / 12 tracks."
+  resources:
+    - POST /api/input-bridge/pub {screen, msg} -> room vcast-N (relay unchanged)
+    - vcast nav pane hosting /apps/percussion/?autostart
+  owner: devin
+  estimated_duration: 1 session
+  related_focus:
+    - label: nest-percussion card
+      file: docs/ssot/kanban/cards/nest-percussion.yml
+
+processing:
+  status: done
+  started_at: '2026-10-10'
+  steps:
+    - id: 1
+      label: Voice registry + new instruments
+      status: done
+      notes: >-
+        VOICE map now {kick,snare,tom,hat,shaker,crash,clap,rim,cowbell,ride};
+        all voices mix through one master gain (bus()) so volume is global.
+    - id: 2
+      label: Dynamic tracks layer
+      status: done
+      notes: >-
+        TRACKS map: id -> {instrument, steps[16], gain, muted}; scheduleStep
+        plays host lanes then track lanes. mutedHosts/mutedRoles gate the
+        host lanes without mutating state.json data.
+    - id: 3
+      label: Command interpreter + inputs
+      status: done
+      notes: >-
+        applyCommand(): add/remove/pattern/gain/mute/unmute/solo/clear,
+        bpm N|auto, volume 0-1, list, help. Entry points: postMessage
+        {vcast:'percussion',...} (cast lane), on-page #cmd input, repeatable
+        ?cmd= URL params. Ack posted back as {vcast:'percussion-ack'}.
+    - id: 4
+      label: vcast receiver forwarder
+      status: done
+      notes: >-
+        case 'percussion' -> percussionCmd(): finds the percussion nav pane
+        (or honors msg.pane), postMessages into the iframe, reports
+        'percussion-error' when no percussion pane exists. Ack listener
+        surfaces app replies via sendState + toast. sw.js CACHE_NAME
+        bumped vcast-v5 -> vcast-v6 per its own deploy rule.
+  decisions:
+    - label: postMessage transport (not a per-app ws/HTTP relay like GEV)
+      rationale: >-
+        Same-origin iframe + one hop off the existing relay broadcast; GEV's
+        gev-cmd server exists because it needs multi-screen remotes and
+        offline health reads — percussion needs neither.
+      alternatives_considered: >-
+        Own ws into vcast-N room from the iframe (doubles sockets, no ack
+        convention); new HTTP command endpoint in server.mjs (out of scope).
+    - label: Tracks layered on host lanes, not replacing them
+      rationale: Host roles stay the ops sonification contract; commands add flavor.
+      alternatives_considered: Commands mutating host patterns (lost on every state.json refresh anyway).
+  changes:
+    - file: stacks/web/public/apps/percussion/app.js
+      summary: Voice registry + clap/rim/cowbell/ride, master gain, TRACKS, applyCommand, postMessage+?cmd=+input entry points, host/track mute.
+    - file: stacks/web/public/apps/percussion/index.html
+      summary: "'#tracks' chip row (tap = mute), '#cmd' command input, muted styling."
+    - file: stacks/web/public/apps/vcast/index.html
+      summary: 'percussionPane()/percussionCmd() forwarder, percussion-ack message listener -> sendState/toast, case "percussion" in handle().'
+    - file: stacks/web/public/apps/vcast/sw.js
+      summary: CACHE_NAME vcast-v5 -> vcast-v6.
+    - file: docs/ssot/apps/ssot.apps.vcast.yml
+      summary: Documented 'percussion' inbound message type.
+    - file: docs/ssot/kanban/cards/nest-percussion.yml
+      summary: Comm entry recording the shipped command contract.
+
+followup:
+  verification:
+    - node --check app.js + extracted vcast inline script — pass.
+    - >-
+      Node stub-DOM harness: add/remove/pattern/gain/mute(host|role|track)/solo/
+      bpm/volume/list, postMessage ack, ?cmd= seed, cross-origin rejection — all pass.
+    - >-
+      Live (post-deploy): nav /apps/percussion/?autostart to a screen, then
+      POST /pub {screen, msg:{type:'percussion',action:'add',instrument:'cowbell',
+      pattern:'x..x..x...'}} -> /displays shows state 'percussion added cowbell-N'.
+  rollback_plan: git revert the branch merge; sw.js cache name can stay bumped.
+  handoff_notes: >-
+    Ada cast tool can expose 'percussion <cmd>' by wrapping POST /pub with
+    msg.type='percussion' — relay needs no change. Add instruments = new
+    entry in VOICE + optional DEFAULT_STEPS row.
+  kb_candidates:
+    - percussion command contract (msg.type=percussion, postMessage, ack state)
+
+report:
+  summary: >-
+    Nest Percussion now supports user-added instrument tracks (10 voices
+    total) controllable three ways: cast-lane 'percussion' messages
+    forwarded into the iframe by the vcast receiver with acks surfaced as
+    display state, an on-page command box, and ?cmd= URL params.
+  evidence:
+    - node --check both files OK; stub-DOM harness exercised every action.
+  status: done

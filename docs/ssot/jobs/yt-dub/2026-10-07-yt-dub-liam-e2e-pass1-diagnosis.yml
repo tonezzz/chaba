@@ -1,0 +1,93 @@
+title: yt-dub-liam-e2e — first voice pass failed at ASK (Ada discovery gap)
+subtitle: kanban card yt-dub-liam-e2e — dispatch session 20261007-180802
+icon: magnify
+
+planning:
+  goal: |
+    Tony answered the readiness request with "Check my transcript, Ada
+    didn't know about it." Audit transcript ece770ccb0 (2026-10-07
+    17:55–17:56 ICT, idc03 ada-pi-pwa), diagnose why Ada couldn't find
+    the Liam+Noel Thai dub, and fix what is fixable from chaba.
+  out_of_scope: |
+    ada-pi repo edits (backend/tool_runner/cms.py, tool_guide.yml,
+    memory banking) — separate repo, parallel dispatch session active on
+    it, follow-up card ada-cms-discovery-fixes filed instead. The live
+    re-run itself still needs Tony (card verify).
+
+processing:
+  status: completed
+  last_updated: "2026-10-07"
+
+report:
+  summary: |
+    TRANSCRIPT (session ece770ccb0, 4 user turns, 67s, zero tool errors):
+    Tony: "ก็มีคลิปเลี่ยมกับโนเอลอยู่ใช่ปะ" (there's a Liam+Noel clip
+    right?) → ada_memory_search('คลิป เลียม กับ โนเอล') → 5 hits, all
+    devin-session dumps, degraded=True → "not in memory, search the
+    internet?" Tony: "มาบน CMS หรอ" → cms_read action=list limit=10 →
+    returned cam-traffic/camera-sources/flood/migration pages only → Ada
+    wrongly concluded "CMS only has traffic reports and CCTV". Two more
+    memory searches ('voice over', junk hits again), then Tony gave up.
+
+    ROOT CAUSES (discovery, not infra — dub asset/report/relay all green):
+    1. cms_read has no search action; 'list' returns an unordered subset
+       (373 docs in ada-cms-pages). Model passed limit=10, saw 10
+       arbitrary pages, over-generalized to "page doesn't exist".
+    2. voice-dub-demos — the canonical catalog page the yt tool guide
+       points at — was stale (updated 10-06) and missing
+       LLALMFmabV4-dub.mp4 (built 10-07 09:51). FIXED this session: row
+       added + numbered-vcast-screen routing note + media domain/summary
+       meta so reports-index can surface it.
+    3. reports-index was flooded: ada-pi's _cms_reports_index doesn't
+       dedupe th mirrors (chaba scripts/lib/cms_index.py already does)
+       and has no per-domain cap → 59/60 rows were cam-*, real reports
+       (cached-videos-report) pushed out entirely. FIXED chaba-side:
+       DOMAIN_CAP=25 + overflow footers added to cms_index.py; index
+       regenerated — cached-videos-report AND voice-dub-demos now both
+       listed. ada-pi port still needed (it rewrites the index on every
+       cms tool write) — card ada-cms-discovery-fixes.
+    4. ada_memory_search scope=all surfaces devin-session dumps as top
+       hits (degraded=True) — pollution, not absence. ada-pi fix filed.
+    5. Side finding: MDDB meta is shared per key across langs — the th
+       publish overwrote the en doc's title (en doc showed Thai title).
+       FIXED: cached-videos-update.py now writes one bilingual title.
+
+    REMAINING FOR VERIFY: Tony re-runs the voice pass. Expected flow now:
+    "คลิปเลียมโนเอลพากย์ไทย" → cms_read get voice-dub-demos (slug is in
+    the yt tool-guide text) or reports-index → LLALMFmabV4-dub.mp4 →
+    cast_to_screen(action=play, screen=2, url=direct mp4) → verify
+    playing → "what's cached" → cached-videos-report → stop.
+  metrics:
+    - check: transcript audit
+      result: "ece770ccb0 — 4 turns, 0 tool errors, failure = discovery"
+    - check: voice-dub-demos page
+      result: "LLALMFmabV4-dub.mp4 row + vcast routing note added, summary/domain meta set"
+    - check: reports-index
+      result: "regenerated w/ th-dedupe + per-domain cap — media pages visible, cctv capped at 25 (+53 overflow footer)"
+    - check: cached-videos title
+      result: "en+th now 'Cached Videos / วิดีโอที่แคชไว้' (shared-meta fix)"
+    - check: preconditions
+      result: "dub asset HTTP 200 (4.7MB), yt-live-api :8791 phase=complete, timer ran 18:00 ICT"
+  lessons_learned:
+    - >-
+      Ada's cms discovery has no search primitive — a partial 'list'
+      result must never be read as "doesn't exist". Both generator-side
+      (index flooding) and model-side (limit=10 → overgeneralization)
+      contributed.
+    - >-
+      voice-dub-demos is hand-curated — new dubs must be appended to its
+      Published files table or Ada's documented recipe dead-ends.
+      cached-videos-update.py could own that table eventually.
+    - >-
+      MDDB ada-cms-pages meta is shared per key across langs; the last
+      publish wins title/summary. Write bilingual titles or accept the
+      th overwrite.
+    - >-
+      ada_memory_search 'all' scope is polluted by devin-session dumps —
+      hits with 'degraded': True are a tell.
+  next_steps:
+    - Tony re-runs the voice pass (board request raised).
+    - >-
+      ada-cms-discovery-fixes card: port cms_index filters + per-domain
+      cap into ada-pi _cms_reports_index; add cms_read search/ordering;
+      fix ada_memory_search bank pollution.
