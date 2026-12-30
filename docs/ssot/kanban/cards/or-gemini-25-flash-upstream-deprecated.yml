@@ -1,7 +1,7 @@
 id: or-gemini-25-flash-upstream-deprecated
 title: or-gemini-2.5-flash route dead — upstream model deprecated on OpenRouter (404)
 column: doing
-updated: 2026-12-30 09:17
+updated: 2026-12-30 10:07
 brief: Found 2026-12-15 during bench-key re-mint verification. litellm or-gemini-2.5-flash returns HTTP 404 OpenrouterException
   google/gemini-2.5-flash is no longer available — OR deprecated the upstream. ocb-model-verify shows fails=442
   on idc02 (long-dead, key-independent).
@@ -213,6 +213,13 @@ comms:
     vkey allowlist carries the name (LiteLLM_VerificationToken checked); only refs are the gemini-2.5-flash fallback
     chain + picker maps (already disabled). 6 SpendLogs calls/30d, last 2026-12-05. Leaning option (b) remove +
     repoint chain leg to or-gemini-3.5-flash.'
+- at: 2026-12-30 10:07
+  from: devin
+  text: 'DONE (option b — remove). Commit 7b8450db95b on dispatch/20261230-091249-the-paid-or-entry-or-gemini-2-:
+    or-gemini-2.5-flash model_list entry removed from stacks/idc02/litellm/config.yaml; its gemini-2.5-flash fallback-chain
+    slot repointed to or-gemini-3.5-flash (live OR flash, same bench key, bare leg). Evidence: OR /models has NO
+    google/gemini-2.5-flash successor slug (flash-lite still live) so (a) was impossible; zero LiteLLM_VerificationToken
+    allowlists carry the name; picker entries already'
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
