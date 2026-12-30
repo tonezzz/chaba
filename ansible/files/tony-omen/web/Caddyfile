@@ -151,7 +151,10 @@ http://:80 {
 		redir * /apps/gev/api/ 308
 	}
 	handle /apps/gev/api/* {
-		reverse_proxy 100.123.163.11:4173
+		reverse_proxy 100.123.163.11:4173 {
+			header_up -X-Forwarded-Host
+			header_up -Via
+		}
 	}
 
 	handle /apps/gev {

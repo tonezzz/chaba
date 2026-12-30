@@ -31,7 +31,7 @@ sections:
     layout: list
     items:
       - label: index.html
-        text: App shell and loader; injects the Google Maps API key.
+        text: App shell and loader under /apps/gev/; upstream root-local asset references are rewritten for the subpath, including the logo and honest-fail injection.
       - label: index-Bhzoh6yd.js
         text: Minified production entry bundle from the upstream v0.4 merge. Voice playback and the Apple-mobile MSAA guard are source-first in the fork; post-build patches still rewrite api/models prefixes and inject honest-fail. Patches are codified + idempotent — scripts/gev/patch-gev-dist.sh and stacks/web/scripts/gev-patch-dist.mjs; rerun after every upstream rebuild.
       - label: bridge.py
@@ -58,14 +58,16 @@ sections:
         text: "A GEV page loaded inside a vcast display iframe gets ?screen=N&pane=P injected by the receiver and registers with the bridge as a passive remote (?remote=1 — no Gemini session). GET /apps/gev-cmd/command/health lists remotes {screen,pane}; POST /apps/gev-cmd/command {name,args,screen,pane} drives them. Screen-targeted commands wait GEV_REMOTE_GRACE_S (default 12s) for the remote to register — the freshly casted page is still in frame-loading — then answer {ok:false, retryable:true, retry_after_s} ('client may still be loading; retry in ~Ns'). Over-writing the pane (e.g. camwall nav) drops the remote — that read is what ada-voice cast_to_screen turns into the displaced note + split/PiP suggestion (feafff7)."
       - label: Verify-after-act for casts
         text: "A cast tool returning ok is not evidence — after casting /apps/gev/ to a screen, read state before claiming: /displays must show state=nav + pN:frame-ok AND /command/health must list the remote. Automated: node stacks/web/input-bridge/gev-cast-verify.mjs; contract doc: docs/runbooks/vcast-gev-verify-after-act.md."
+      - label: API runtime
+        text: gods-eye-view-api serves the v0.4 server plugins from the fork checkout on idc02 using node:24-alpine. v0.4 endpoints include layer-counts, library/catalog, local-receivers, and google/tiles-token; edge proxying strips X-Forwarded-Host/Via and the container pins GEV_TRUSTED_PROXY_IPS to the declared rootless-podman proxy peer plus real edge hostnames (exact value in the quadlet).
       - label: Registry
-        text: Listed in docs/ssot/apps/ssot.apps.yml under the tony-dell host.
+        text: Listed in docs/ssot/apps/ssot.apps.yml under the idc02 host.
   - title: Testing
     icon: "🧪"
     layout: list
     items:
       - label: Hard refresh
-        text: Open https://tony-dell.taila0626a.ts.net/apps/gev/ in Chrome, hard-refresh, click the mic.
+        text: Open https://idc02.taila0626a.ts.net/apps/gev/ in Chrome, hard-refresh, click the mic.
       - label: Voice command test
         text: Say "go to New York", click again to end, filter console for [GEV].
       - label: Tour playback check
@@ -82,8 +84,8 @@ sections:
     items:
       - label: Gemini Live API
         text: Connects to Google's live bidi WebSocket through the bridge.
-      - label: Google Maps
-        text: fly_to_location uses the Maps Geocoder for place resolution.
+      - label: Place resolution
+        text: fly_to_location uses the v0.4 server geocode chain when configured and falls back to the keyless Photon/Nominatim browser path when the server reports NOMINATIM_DISABLED.
   - title: Known Issues
     icon: "⚠️"
     layout: list

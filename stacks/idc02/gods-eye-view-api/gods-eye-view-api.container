@@ -4,13 +4,16 @@ Wants=network-online.target
 After=network-online.target
 
 [Container]
-Image=docker.io/library/node:22-alpine
+Image=docker.io/library/node:24-alpine
 ContainerName=gods-eye-view-api
 PublishPort=100.123.163.11:4173:4173
 Volume=/home/tony/gods-eye-view:/app:Z
 Environment=GEV_API_HOST=0.0.0.0
 Environment=GEV_API_PORT=4173
 Environment=NODE_ENV=production
+Environment=GEV_ALLOWED_HOSTS=idc02.taila0626a.ts.net,map3d.surf-thailand.com
+Environment=GEV_TRUSTED_PROXY_IPS=10.0.2.100
+Environment=GEV_KEY_SETUP_TRUSTED_PEERS=none
 Exec=node server.mjs
 WorkingDir=/app
 

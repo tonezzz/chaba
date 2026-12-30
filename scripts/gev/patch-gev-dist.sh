@@ -14,6 +14,7 @@
 #   1. "/api/…"    → "/apps/gev/api/…"    (GEV API proxy is subpatched;
 #      except the shared input-bridge service, which stays /api/input-bridge)
 #   2. "/models/…" → "/apps/gev/models/…" (glTF models under the app path)
+#      plus root-local "/logo.svg" → "/apps/gev/logo.svg" in JS templates
 #   3. msaaSamples iOS guard — iPad WebGL crashes at msaa 4; DO NOT drop
 #      this patch (card gev-map). Upstream v0.4 moved msaa behind a
 #      configurable default, so the preferred fix is now source-first in
@@ -25,7 +26,10 @@
 #      cleanup. bridge.py forwards model_turn audio as binary frames;
 #      without this the page drops them.
 # And to dist/index.html:
-#   5. inject <script src="/apps/gev/honest-fail.js" defer></script> —
+#   5. rewrite root-local logo references such as data-logo-src="/logo.svg"
+#      to /apps/gev/logo.svg so the brand glyph does not 404 under the
+#      deployed subpath.
+#   6. inject <script src="/apps/gev/honest-fail.js" defer></script> —
 #      the watchdog that turns a can't-render pane into a visible failure
 #      state instead of a black pane; honest-fail.js is copied into dist/.
 #
@@ -56,6 +60,7 @@ patch_js() {
     -e 's|(["'"'"'`])/api/|\1/apps/gev/api/|g' \
     -e 's|(["'"'"'`])/apps/gev/api/input-bridge/|\1/api/input-bridge/|g' \
     -e 's|(["'"'"'`])/models/|\1/apps/gev/models/|g' \
+    -e 's|(["'"'"'`])/logo\.svg|\1/apps/gev/logo.svg|g' \
     "$f"
   # 3. iPad/iPhone/iPod crash on msaa 4 — keep this patch. The ternary is
   # the documented workaround; once present the pattern no longer matches.
@@ -70,6 +75,10 @@ unpatched_api() {
     | grep -q .
 }
 
+unpatched_logo() {
+  grep -oE '["'"'"'`]/logo\.svg' "$1" 2>/dev/null | grep -q .
+}
+
 # check_js <file> — exit-nonzero truth table for the same three patches.
 check_js() {
   local f="$1" bad=0
@@ -77,6 +86,8 @@ check_js() {
     && { echo "  UNPATCHED: $f still has \"/api/…\""; bad=1; }
   grep -qE '["'"'"'`]/models/' "$f" \
     && { echo "  UNPATCHED: $f still has \"/models/…\""; bad=1; }
+  unpatched_logo "$f" \
+    && { echo "  UNPATCHED: $f still has root \"/logo.svg\""; bad=1; }
   grep -q 'msaaSamples:4' "$f" \
     && { echo "  UNPATCHED: $f still has msaaSamples:4 (iPad crash)"; bad=1; }
   # only bundles that set msaaSamples at all must carry the iOS guard —
@@ -87,6 +98,20 @@ check_js() {
     grep -q 'iPad|iPhone|iPod' "$f" \
       || { echo "  MISSING: $f has no iPad/iPhone/iPod msaaSamples guard"; bad=1; }
   fi
+  return $bad
+}
+
+patch_index_html() {
+  local html="$1"
+  # Upstream serves at the domain root; chaba serves under /apps/gev/.
+  # Quote-bounded root-local logo references must move with the app base.
+  sed -i -E 's|="/logo\.svg|="/apps/gev/logo.svg|g' "$html"
+}
+
+check_index_html() {
+  local html="$1" bad=0
+  grep -qE '"/logo\.svg' "$html" \
+    && { echo "  UNPATCHED: index.html still has root /logo.svg reference"; bad=1; }
   return $bad
 }
 
@@ -130,21 +155,26 @@ self_test() {
 const a = `/api/flights?x=1`, b = "/api/geocode", c = '/models/jet.glb';
 const d = "https://other.example/api/leave-me-alone";
 const inputBridge = "/api/input-bridge/frame";
+const logo = `/logo.svg`;
 const viewer = new CesiumWidget(el, { msaaSamples:4 });
 EOF
   cat > "$tmp/index.html" <<'EOF'
-<html><head><title>gev</title></head><body></body></html>
+<html><head><title>gev</title><span data-logo-src="/logo.svg"><img src="/logo.svg" /></span></head><body></body></html>
 EOF
   cp "$HONEST_FAIL_SRC" "$tmp/honest-fail-src.js"
   patch_js "$tmp/assets/index-TEST.js"
+  patch_index_html "$tmp/index.html"
   inject_honest_fail "$tmp/index.html" "$tmp/honest-fail-src.js"
   # second run must be a no-op (idempotence)
   patch_js "$tmp/assets/index-TEST.js"
+  patch_index_html "$tmp/index.html"
   inject_honest_fail "$tmp/index.html" "$tmp/honest-fail-src.js"
   local f="$tmp/assets/index-TEST.js"
   grep -q '/apps/gev/api/flights' "$f"   || die "self-test: /api/ not patched"
   grep -q '/apps/gev/api/geocode' "$f"   || die "self-test: /api/ dq not patched"
   grep -q '/apps/gev/models/jet.glb' "$f" || die "self-test: /models/ not patched"
+  grep -q '`/apps/gev/logo.svg`' "$f" \
+    || die "self-test: /logo.svg not patched"
   grep -q '"/api/input-bridge/frame"' "$f" \
     || die "self-test: shared input-bridge path was moved under /apps/gev"
   grep -q 'other.example/api/leave-me-alone' "$f" \
@@ -155,6 +185,11 @@ EOF
   [ "$(grep -c 'honest-fail\.js' "$tmp/index.html")" -eq 1 ] \
     || die "self-test: honest-fail inject not idempotent"
   check_js "$f" || die "self-test: --check flags patched bundle"
+  grep -q 'data-logo-src="/apps/gev/logo.svg"' "$tmp/index.html" \
+    || die "self-test: data-logo-src not patched"
+  grep -q 'img src="/apps/gev/logo.svg"' "$tmp/index.html" \
+    || die "self-test: img logo src not patched"
+  check_index_html "$tmp/index.html" || die "self-test: check index logo"
   check_honest_fail "$tmp/index.html" || die "self-test: check honest-fail"
   rm -rf "$tmp"
   echo "SELFTEST-OK"
@@ -173,6 +208,7 @@ main() {
       [ ${#bundles[@]} -gt 0 ] || die "no assets/*.js in $DIST"
       for f in "${bundles[@]}"; do check_js "$f" || bad=1; done
       [ -f "$DIST/index.html" ] || die "no index.html in $DIST"
+      check_index_html "$DIST/index.html" || bad=1
       check_honest_fail "$DIST/index.html" || bad=1
       check_voice "$DIST" || bad=1
       [ $bad -eq 0 ] && echo "patch-gev-dist: dist is fully patched"
@@ -188,8 +224,9 @@ main() {
         echo "patched $(basename "$f")"
       done
       [ -f "$DIST/index.html" ] || die "no index.html in $DIST"
+      patch_index_html "$DIST/index.html"
       inject_honest_fail "$DIST/index.html" "$HONEST_FAIL_SRC"
-      echo "honest-fail.js injected + staged"
+      echo "index logo paths patched; honest-fail.js injected + staged"
       # voice playback patches on the entry bundle — exits 2 on anchor
       # drift (upstream rebuild changed the code -> update gev-patch-dist.mjs)
       [ -f "$VOICE_PATCH" ] || die "gev-patch-dist.mjs not found at $VOICE_PATCH"

@@ -177,6 +177,7 @@ The patcher is mandatory after every build. It handles:
   canonical path remains `/api/input-bridge/`
 - `/models/` → `/apps/gev/models/`
 - iPad/iPhone MSAA guard
+- root-local logo references (`/logo.svg`) rewritten under `/apps/gev/`
 - `honest-fail.js` injection/staging
 - voice playback verification through `stacks/web/scripts/gev-patch-dist.mjs`
 
@@ -256,6 +257,47 @@ curl -sSI https://map3d.surf-thailand.com/apps/gev/ | head -5
 Expected public behavior is a Cloudflare Access redirect for unauthenticated
 public probes; direct-origin probes must still prove the vhost/upstream. A
 human/browser check is required before calling the visual app verified.
+
+If the upstream server runtime changed, update the idc02 API runtime as part
+of the same publish. The static bundle and `gods-eye-view-api` are versioned
+together: v0.4 endpoints such as `/api/layer-counts`, `/api/library/catalog`,
+`/api/local-receivers/aircraft`, and `/api/google/tiles-token` are served by
+plugins from the fork checkout, not by the static tree. The 2026-12-29 run
+found that publishing the static bundle without this step leaves those API
+paths as 404 even though the page renders.
+
+Runtime update shape:
+
+1. Keep `~/gods-eye-view` on idc02 at the same fork commit as the validated
+   merge (`git fetch origin main && git pull --ff-only origin main`). Record
+   the before/after commit. Never fetch or push the upstream originator from
+   the production host; the fork remote is the only needed remote.
+2. Install dependencies with the Node major required by `package.json`. For
+   v0.4 on idc02 use the rootless container image directly:
+   `podman run --rm -v /home/tony/gods-eye-view:/app:Z -w /app docker.io/library/node:24-alpine npm ci --no-audit --no-fund`.
+3. Run the API from `docker.io/library/node:24-alpine` through the canonical
+   quadlet `stacks/idc02/gods-eye-view-api/gods-eye-view-api.container`.
+   Check for a stale hand-written `~/.config/systemd/user/gods-eye-view-api.service`:
+   if present it shadows the quadlet-generated unit and must be moved aside
+   (never deleted) before `systemctl --user daemon-reload`.
+4. Preserve upstream's proxy hardening. For the idc02 rootless-podman web
+   hop, the proxy peer seen by the API container is `10.0.2.100`; set
+   `GEV_TRUSTED_PROXY_IPS=10.0.2.100`, set `GEV_ALLOWED_HOSTS` to the real
+   edge hostnames, and set `GEV_KEY_SETUP_TRUSTED_PEERS=none` because this is
+   a shared/proxied deployment. Caddy must pass `Host`, `X-Forwarded-For`,
+   and `X-Forwarded-Proto` but strip `X-Forwarded-Host` and `Via` for
+   `/apps/gev/api/*`; this is codified by `header_drops` on the `gev-api`
+   route in `ssot.routes.yml` and emitted by `render-routes.py`.
+5. Preflight the exact runtime in a temporary container on a loopback-only
+   port before restarting production. Probe `/api/layer-counts`,
+   `/api/library/catalog`, `/api/local-receivers/aircraft`, and
+   `/api/google/tiles-token`. `/api/setup/status` intentionally refuses
+   proxied/non-local provider-settings access; do not treat that refusal as
+   an API failure.
+6. After restart, verify through the real edge, not only loopback:
+   `/apps/gev/api/layer-counts` should be 200 and `/apps/gev/api/library/catalog`
+   should be 200. `geocode` may legitimately be 503 `NOMINATIM_DISABLED`;
+   the browser keyless fallback is designed for that state.
 
 If `tools.json` or bridge code changed, restart only the affected idc02 service
 through the declared systemd/podman path, then re-check `/command/health`.

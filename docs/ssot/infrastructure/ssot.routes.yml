@@ -223,7 +223,7 @@ routes:
   - {id: webgpu-bench,     kind: static, path: /apps/webgpu-bench/*,   owner: chaba, note: "OPS-0779 — iPhone WebGPU worker probe; CDN-loaded transformers.js so NO cross-origin isolation headers"}
   - {id: embed-nest,       kind: proxy,  path: /apps/embed-nest/*,     strip: /apps/embed-nest, upstream: "http://idc03.taila0626a.ts.net:11440", auth: tailnet-identity-write, owner: nest, note: "MEM-0805 lane B — nest-worker bridge (browser/WebGPU workers join the embed pool); hand-added to stacks/web/Caddyfile 2026-11-24, registered here 2026-12-10"}
   - {id: gev-cmd,          kind: proxy,  path: /apps/gev-cmd/*,        strip: /apps/gev-cmd, upstream: "100.123.163.11:8790", owner: gev}
-  - {id: gev-api,          kind: proxy,  path: /apps/gev/api/*,        upstream: "100.123.163.11:4173", owner: gev}
+  - {id: gev-api,          kind: proxy,  path: /apps/gev/api/*,        upstream: "100.123.163.11:4173", owner: gev, header_drops: [X-Forwarded-Host, Via], note: "v0.4 trusted-proxy contract: GEV_TRUSTED_PROXY_IPS admits the rootless-podman proxy peer only when Caddy strips these extra forwarding headers"}
   - {id: gev,              kind: static, path: /apps/gev/*,            owner: gev}
   - {id: gev-live,         kind: proxy,  path: /apps/gev-live/*,       ws: true, upstream: "100.123.163.11:8789", owner: gev, custom: true, note: "mixed ws-proxy + static sub-handles — hand block in renderer"}
   - {id: gev-token,        kind: proxy,  path: /apps/gev/token,        strip: /apps/gev/token, upstream: "100.123.163.11:8790", owner: gev}

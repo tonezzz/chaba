@@ -1,0 +1,164 @@
+title: GEV v0.4 runtime migration — idc02 API service, proxy hardening, and subpath logo fix
+subtitle: >
+  Post-publish runtime completion for the upstream v0.4 bundle. PR #483
+  published the static shell, but production verification exposed that
+  idc02 still ran the pre-v0.4 API runtime under node:22 and that upstream
+  v0.4 host/proxy hardening rejected the edge path. The live runtime was
+  migrated, proxy headers were codified, and the root-local logo references
+  were fixed for the /apps/gev/ subpath.
+icon: map
+
+planning:
+  goal: >
+    Make the already-published v0.4 static bundle actually usable in
+    production: serve the v0.4 API on idc02, pass upstream host/proxy
+    guards safely through Caddy, and eliminate subpath 404s visible in
+    browser verification.
+  scope: >
+    idc02 gods-eye-view-api runtime; its user quadlet; the web-srv Caddy
+    reverse-proxy headers; the generated Caddyfiles; the post-build patcher;
+    the staged static bundle; and production verification of
+    /apps/gev/ plus /apps/gev/api/*. Excludes any contact with the upstream
+    originator and excludes Gemini Live spend tests.
+  owner: devin
+  related_focus:
+    - label: gev-upstream-update-procedure
+      file: docs/ssot/kanban/cards/gev-upstream-update-procedure.yml
+    - label: prior merge evidence
+      file: docs/ssot/jobs/gev/2026-12-28-gev-upstream-v04-merge.yml
+
+processing:
+  status: done
+  started_at: "2026-12-29 08:20 +07"
+  finished_at: "2026-12-30 09:45 +07"
+  steps:
+    - id: 1
+      label: Runtime diagnosis
+      status: done
+      notes: >
+        Browser/CDP verification of https://idc02.taila0626a.ts.net/apps/gev/
+        rendered the v0.4 shell but showed root-local /logo.svg failures and
+        404s for /apps/gev/api/* endpoints. Direct inspection showed idc02
+        ~/gods-eye-view still at old fork commit 72a2037f3 with the old
+        server.mjs shape; the quadlet still used node:22-alpine; and a stale
+        hand-written user unit shadowed the quadlet-generated service.
+    - id: 2
+      label: Fork/runtime update on idc02
+      status: done
+      notes: >
+        The idc02 fork checkout was pulled to merge commit e86e839dd and
+        dependencies were installed with docker.io/library/node:24-alpine
+        because the host node is v18. The stale hand-written
+        ~/.config/systemd/user/gods-eye-view-api.service was moved aside,
+        never deleted, into /home/tony/.local/share/chaba-backups/gev-api-v04-20261229-085351/
+        together with the previous quadlet/Caddyfile backups. The service was
+        daemon-reloaded and restarted only after a noul-gate check returned
+        clear (p_safe=0.9959). Result: gods-eye-view-api runs the node:24
+        image and logs the v0.4 plugin startup/listen line.
+    - id: 3
+      label: Quadlet/proxy hardening configuration
+      status: done
+      notes: >
+        stacks/idc02/gods-eye-view-api/gods-eye-view-api.container now uses
+        node:24-alpine and declares GEV_ALLOWED_HOSTS,
+        GEV_TRUSTED_PROXY_IPS=10.0.2.100, and
+        GEV_KEY_SETUP_TRUSTED_PEERS=none for the shared/proxied deployment.
+        Deployed through ansible container-quadlet-converge.yml --limit idc02
+        after a check run. That convergence also reconciled unrelated
+        pre-existing quadlet drift; no ad-hoc host edit is the source of truth.
+    - id: 4
+      label: Caddy header contract codified
+      status: done
+      notes: >
+        Upstream v0.4 rejects proxy-mangled Host/forwarding headers. The
+        /apps/gev/api/* route now strips X-Forwarded-Host and Via before the
+        API hop. This is codified as header_drops in ssot.routes.yml and
+        scripts/render-routes.py; the idc02 web-srv, tony-omen web, and
+        stacks/web Caddyfiles were regenerated from that declaration. The
+        Caddy change was validated in a throwaway container, applied through
+        ansible caddy-converge, and smoke-tested.
+    - id: 5
+      label: Logo/subpath patch completed
+      status: done
+      notes: >
+        The initial index.html-only logo patch was insufficient because the
+        minified entry bundle also contained quote-bounded /logo.svg template
+        strings. scripts/gev/patch-gev-dist.sh and
+        stacks/web/scripts/gev-patch-dist.mjs now rewrite those literals to
+        /apps/gev/logo.svg, with --check and SELFTEST-OK coverage. The staged
+        bundle and live idc02 mirror were patched; the pre-patch live bundle
+        is backed up in the same dated backup directory.
+    - id: 6
+      label: Production verification
+      status: done
+      notes: >
+        After convergence, /apps/gev/api/layer-counts returned real counts
+        (satellites 1297, cctv 7350), library/catalog and
+        local-receivers/aircraft returned 200, google/tiles-token returned
+        204, setup/status returned the intentional proxied 403, and geocode
+        returned the intentional keyless-disabled 503. /apps/gev/ and
+        /apps/gev-cmd/command/health returned 200. Final CDP verification
+        rendered the v0.4 shell with real layer counts and no /logo.svg 404;
+        remaining setup/status noise is the documented host-guard behavior.
+        Tony later confirmed the remaining closeout was completed in another
+        session.
+
+changes:
+  - file: stacks/idc02/gods-eye-view-api/gods-eye-view-api.container
+    summary: v0.4 node24 runtime image plus upstream host/proxy/key-setup environment.
+  - file: docs/ssot/infrastructure/ssot.routes.yml
+    summary: gev-api route declares proxy header_drops for X-Forwarded-Host and Via.
+  - file: scripts/render-routes.py
+    summary: Renderer supports route header_drops and emits negative header_up directives.
+  - file: ansible/files/idc02/web-srv/Caddyfile
+    summary: Regenerated production edge config with the gev-api header contract.
+  - file: ansible/files/tony-omen/web/Caddyfile
+    summary: Regenerated from the same route declaration.
+  - file: stacks/web/Caddyfile
+    summary: Regenerated from the same route declaration.
+  - file: scripts/gev/patch-gev-dist.sh
+    summary: Added idempotent checked /logo.svg rewrites in JS and index.html plus self-test coverage.
+  - file: stacks/web/scripts/gev-patch-dist.mjs
+    summary: Added the logo-prefix patch to the Node patch/verification path.
+  - file: stacks/web/public/apps/gev/index.html
+    summary: Root-local logo references rewritten under /apps/gev/.
+  - file: stacks/web/public/apps/gev/assets/index-Bhzoh6yd.js
+    summary: Minified logo template literals rewritten under /apps/gev/ as a post-build patch.
+  - file: docs/kb/gev-upstream-update.md
+    summary: Runtime update procedure now covers fork pull, node24 npm ci, quadlet convergence, proxy env, preflight, and edge verification.
+  - file: docs/ssot/apps/ssot.apps.gev.yml
+    summary: v0.4 API runtime ownership, idc02 URLs, and keyless geocode behavior corrected.
+  - file: docs/ssot/jobs/gev/2026-12-29-gev-v04-runtime-migration.yml
+    summary: This evidence trail.
+
+verification:
+  - command: scripts/gev/patch-gev-dist.sh --self-test
+    result: SELFTEST-OK
+  - command: scripts/gev/patch-gev-dist.sh stacks/web/public/apps/gev
+    result: staged dist fully patched; entry bundle 8 already, 0 applied, 0 missing, 0 anchor-miss
+  - command: curl https://idc02.taila0626a.ts.net/apps/gev/api/layer-counts
+    result: 200 with real counts including satellites=1297 and cctv=7350
+  - command: curl https://idc02.taila0626a.ts.net/apps/gev/api/library/catalog
+    result: 200
+  - command: curl https://idc02.taila0626a.ts.net/apps/gev/api/local-receivers/aircraft
+    result: 200
+  - command: curl https://idc02.taila0626a.ts.net/apps/gev/api/google/tiles-token
+    result: 204
+  - command: curl https://idc02.taila0626a.ts.net/apps/gev/api/setup/status
+    result: 403 by design for proxied/shared deployment
+  - command: curl https://idc02.taila0626a.ts.net/apps/gev/api/geocode
+    result: 503 NOMINATIM_DISABLED by design; browser keyless fallback remains the documented path
+  - command: headless Chrome/CDP open https://idc02.taila0626a.ts.net/apps/gev/
+    result: v0.4 shell rendered, 9 canvas elements, layer counts visible, no logo 404 in final failure list
+
+rollback:
+  backup_dir: /home/tony/.local/share/chaba-backups/gev-api-v04-20261229-085351/
+  contains:
+    - previous hand-written gods-eye-view-api.service moved aside
+    - previous quadlet and Caddyfile copies
+    - pre-patch live index-Bhzoh6yd.js copy
+  note: >
+    Rollback is restore-and-daemon-reload for the unit/quadlet, then restart
+    gods-eye-view-api; for the static bundle, restore the backed-up entry
+    asset or republish the previous generated static tree. Do not delete the
+    backup directory as part of normal cleanup.
