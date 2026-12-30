@@ -112,5 +112,57 @@ class CardSetArtifactContractTest(unittest.TestCase):
                        "reason": "x"}, "devin")
 
 
+class CardSetAgentProfileTest(unittest.TestCase):
+    """agent_profile joins the same door (KNB-3778 author-pin
+    completion): the profile pin was the one routing field with no
+    /card-set path — settable only at /card create or claim time."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.api = _load("board-api")
+
+    def _card(self, **kw):
+        c = {"id": "ap-test", "title": "t", "column": "backlog",
+             "comms": [],
+             "action": {"type": "dispatch", "status": "queued",
+                        "lane": "free_lane", "executor": "devin"}}
+        c.update(kw)
+        return c
+
+    def test_set_and_clear_profile(self):
+        card = self._card()
+        msg = self.api.do_card_set(
+            card, {"set": {"agent_profile": "ops-bounded-report"},
+                   "reason": "author-pin profile"}, "devin")
+        self.assertIn("agent_profile=ops-bounded-report", msg)
+        self.assertEqual(card["action"]["agent_profile"],
+                         "ops-bounded-report")
+        msg = self.api.do_card_set(
+            card, {"set": {"agent_profile": ""},
+                   "reason": "unpin"}, "devin")
+        self.assertIn("agent_profile cleared", msg)
+        self.assertNotIn("agent_profile", card["action"])
+
+    def test_bad_profile_id_refused(self):
+        card = self._card()
+        with self.assertRaises(ValueError):
+            self.api.do_card_set(
+                card, {"set": {"agent_profile": "Bad_Profile!"},
+                       "reason": "x"}, "devin")
+        self.assertNotIn("agent_profile", card["action"])
+
+    def test_profile_edit_drops_stale_envelope(self):
+        card = self._card(action={
+            "type": "dispatch", "status": "queued",
+            "lane": "free_lane", "executor": "opencode",
+            "agent_profile": "ops-readonly",
+            "lane_envelope": {"executor": "opencode",
+                              "profile": "ops-readonly"}})
+        self.api.do_card_set(
+            card, {"set": {"agent_profile": "ops-bounded-report"},
+                   "reason": "repin"}, "devin")
+        self.assertNotIn("lane_envelope", card["action"])
+
+
 if __name__ == "__main__":
     unittest.main()
