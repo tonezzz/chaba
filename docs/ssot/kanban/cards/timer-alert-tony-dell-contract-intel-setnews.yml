@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-contract-intel-setnews
 title: Timer contract-intel-setnews on tony-dell failing
 column: backlog
-updated: 2026-12-30 13:43
+updated: 2026-12-30 21:01
 priority: high
 tags:
 - timer-alert
@@ -43,6 +43,13 @@ comms:
   from: devin
   text: 'card stamped: ansible=ansible/playbooks/remediate-timer-alert.yml by devin: OPS-3150 ansible-first drain
     sweep 2026-12-30'
+- at: 2026-12-30 21:01
+  from: devin
+  text: 'Triage+fix (2026-12-30): 06:52 run died in 19s — warmed Chrome page crashed on goto set.or.th/th/market
+    (TargetClosedError: Page crashed), no retry path -> unit exit 1. The rest of the chain was fine (scan+commit
+    produced 12-30 report, hits=14). Fix: full-session retry once with fresh browser in contract_set_news.py (commit
+    5648ffdc681, deployed on dell) — store upserts are idempotent on dedupe_key so retry is safe. Verified live:
+    --dry-run on PTT,PTTGC completed warm+collect+DONE clean. Tomorro'
 spec: 'Goal: Investigate why the systemd user service contract-intel-setnews.service failed with exit-code on tony-dell
   during its last run on 12-16 06:54. Host/repo: host is tony-dell, repo is chaba (keywords match systemd, journal,
   timer, host services, tony-dell). Constraints: inspect the journal using `journalctl --user -u contract-intel-setnews.service`
