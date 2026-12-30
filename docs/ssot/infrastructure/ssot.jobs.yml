@@ -12187,14 +12187,17 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   emit_run: true
   on_calendar: '*-*-* 07:15:00'
   persistent: true
-  timeout: 5m
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/state.py --mddb
-  note: 'OPS-3666 — daily state snapshot for the instrument-state pilot.
-    Runs after the 06:30 gold-thb-usd-lab collect so xau/usd_thb/real10y/
-    cot/gld/news CSVs are fresh; scrapes goldtraders.or.th for the
-    domestic_premium dim; scans event-store/*.jsonl + event-*/catalog/
-    events.jsonl (FOMC/BOT MPC) for decayed impulses; stores snapshot in
-    MDDB collection instrument-state. Output also lands in
+  timeout: 10m
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/state.py --mddb
+  - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/weaviate_index.py --index --since 2018-01-01
+  note: 'OPS-3666/MEM-3705 — daily state snapshot for the instrument-state
+    pilot plus Weaviate analogy index. Runs after the 06:30
+    gold-thb-usd-lab collect so xau/usd_thb/real10y/cot/gld/news CSVs are
+    fresh; scrapes goldtraders.or.th for the domestic_premium dim; scans
+    event-store/*.jsonl + event-*/catalog/events.jsonl (FOMC/BOT MPC)
+    for decayed impulses; stores snapshot in MDDB collection
+    instrument-state. Output also lands in
     experiments/instrument-state/out/state-<date>.json.'
 related_files:
 - scripts/render-jobs.py
