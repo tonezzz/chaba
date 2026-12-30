@@ -1,0 +1,112 @@
+---
+title: "mddb dedup-merge job — reversible near-dup stamp, devin-tony shakedown"
+subtitle: >
+  2026-12-31 dispatch mddb-reversible-near-dup-merge-job-for-j-f3f614
+  (MEM-3012 follow-up) built scripts/mddb/dedup-merge.py — a
+  three-tier near-duplicate detector whose only write is a reversible
+  meta stamp (status=superseded + merge pointers), never a delete.
+  Shakedown on ada-ha-bank-devin-tony (4486 docs): 246 stamped,
+  recall gate unchanged (vector r@10 0.5, fts 1.0 before AND after).
+  devin-handoff (102k docs) untouched pending review of this run.
+icon: copy
+card: mddb-reversible-near-dup-merge-job-for-j-f3f614
+ref: MEM-3012, docs/reports/2026-12-29-mddb-data-consolidation-eval.md
+status: shakedown-verified-awaiting-handoff-go
+owner: devin
+
+summary: |
+  Why: the consolidation eval measured /v1/find-duplicates cosine>=0.95
+  putting 39.9% of a 5000-doc prefix of ada-ha-bank-devin-handoff into
+  similar groups (86k similar pairs on devin-tony) — the likely cause
+  of vector r@10=0.0 on the bank. But server-side `similar` is O(n²)
+  pairwise over chunk vectors and `minhash` is also O(n²) (shingle 3,
+  128 sigs); neither scales to 102k docs, and /v1/export carries no
+  vectors, so client-side cosine LSH is impossible.
+
+  What was built — scripts/mddb/dedup-merge.py (pure stdlib, no
+  grpc/numpy on the ops plane):
+
+    scan   — three tiers over one export stream:
+      exact  content_sha groups (byte-identical bodies)
+      text   client-side word-shingle MinHash (64 perms) + LSH banding
+              over /v1/export; TH=0.85; clique-guard: a group only
+              auto-merges if every member pair clears the bar
+              (chain-suspect groups are downgraded to proposals)
+      vector server /v1/find-duplicates similar mode at cosine>=0.98,
+              capped at vector_max docs — REPORT-ONLY, never stamped
+              (cross-session topic-similar is not same-fact)
+    apply  — stamp-only merge: meta status=[superseded],
+              merge_group=<canonical key>, merged_into,
+              superseded_by=<canonical key>, dedup_mode, dedup_score,
+              dedup_prev_status ("(absent)" sentinel preserves
+              byte-faithful revert), dedup_at,
+              dedup_job=mddb-dedup-merge. PATCH /v1/update replaces
+              the WHOLE meta map, so stamps send full merged meta.
+              Canonical = first eligible member by (addedAt, key);
+              entity guards skip docs whose status is not active.
+              Assignment phase dedupes (key,lang) across groups and
+              never stamps a doc that is canonical in any group.
+    revert — reads the scan JSON, restores each stamped doc's prior
+              meta via restore_meta(); idempotent, per-(key,lang)
+              deduped (a doc in exact+text groups counts once).
+    gate   — recall eval golden set before/after (vector + fts).
+
+  Threshold / error budget: exact tier auto-merges (zero risk).
+  Text tier auto-merges only clique-verified groups at MinHash~0.85+
+  (calibrated on devin-tony: verified pairs were true near-copies —
+  same dispatch-outcome bodies under different session keys, .ovf-N
+  overflow fragments); non-clique and vector tiers are proposals for
+  human review. 0.95 cosine was rejected for auto-merge — it chains
+  whole job/timer-failure families (spec's own warning).
+
+  devin-tony shakedown (2026-12-30 ~17:39-17:42 UTC, ops plane
+  http://100.102.134.91:11023):
+
+    bank: 4486 docs — status dist active 2941 / superseded 1494 /
+    none 48 / pending 2; 770 .ovf-N overflow fragments.
+
+    scan:  exact 33 groups/83 members;
+           text  250 groups/799 members (223 clique=624 auto-eligible,
+                 27 non-clique=175 proposals);
+           vector 450 groups/2499 members -> ALL proposals
+           (topic-similar across sessions, many already superseded).
+
+    apply: 246 stamped, 18 skipped (already superseded / status
+           changed since scan / canon-conflict), 0 failed, ~35s.
+           Spot-checked live: full prior meta preserved + all dedup_*
+           fields present.
+
+    gate:  vector r@10 0.5 -> 0.5, fts 1.0 -> 1.0 (identical recall;
+           two queries reordered within top-10 tail only).
+           GREEN — merge did not move recall either way.
+
+    revert dry-run: 246 restored == 246 stamped (dedupe fix verified).
+
+  Artifacts:
+    scripts/mddb/dedup-merge.py
+    tests/mddb/test_dedup_merge.py            (20 tests, unittest)
+    docs/reports/2026-12-31-mddb-dedup-shakedown/
+      ada-ha-bank-devin-tony-dedup-20261230-173915.json  (full scan)
+      gate-devin-tony-before.json / -after.json          (recall gate)
+
+  Ops notes (hard-won, keep):
+    - PATCH /v1/update replaces the WHOLE meta map — always send the
+      full merged meta or you silently drop fields. It also has a
+      commit-but-drop quirk -> _patch retries.
+    - /v1/export streams docs with NO vectors and NO offset/cursor —
+      maxDocs is a fixed sorted prefix; sharding is impossible.
+      urllib chunked reads flake mid-stream; the script shells to curl
+      with retries.
+    - /v1/find-duplicates `similar` is O(n²) — REST cannot return on
+      big collections (30s write timeout); gRPC :11024 exists but no
+      grpc python module on this host. Keep vector_max small.
+    - A doc can sit in several groups (exact+text overlap) — apply and
+      revert both dedupe by (key,lang); canonicals are never victims.
+
+  Next (NOT this card):
+    - Tony reviews the 27 text + 450 vector proposal groups, then
+      decide whether to run apply --tiers exact,text on
+      ada-ha-bank-devin-handoff (102k docs). Text scan there is
+      client-side (~73s per 4.4k docs -> est ~30-45min for 102k);
+      vector tier at that size needs the gRPC path or sampling.
+    - Re-run gate before/after on the whale; revert path is proven.
