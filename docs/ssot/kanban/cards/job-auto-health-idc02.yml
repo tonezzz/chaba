@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-30 14:26
+updated: 2026-12-30 15:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,12 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-24 11:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    timer-no-next-elapse — journal: 46 attempt(s), 40 success(es), consec-fail=1 — last error: ''idc02: 430 shipped
-    (1252 lines matched, 453 dups capped, 1 failed)'''
-  req: jhs-idc02-log-shipper-new-e40
 - at: 2026-12-24 11:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
@@ -1042,6 +1036,10 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
     30s)) — timer-no-next-elapse — journal: 1017 attempt(s), 1017 success(es), consec-fail=0'
   req: jhs-idc02-cam-wall-pull-vps-new-e78
+- at: 2026-12-30 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e79
 action:
   status: done
 spec_verified: '2026-12-29'
