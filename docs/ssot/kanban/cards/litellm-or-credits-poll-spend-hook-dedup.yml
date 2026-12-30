@@ -317,10 +317,23 @@ comms:
 - at: 2026-12-30 20:21
   from: devin
   text: put on hold — restage lane_envelope for ops-bounded-report pin
+- at: 2026-12-30 20:21
+  from: chaba
+  text: staged lane_envelope (profile=ops-bounded-report model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/mn01/tony-dell/tony-omen
+    executor=opencode)
+- at: 2026-12-30 20:21
+  from: devin
+  text: queued for processing
+- at: 2026-12-30 20:21
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798636789
+  status: queued
+  queued_at: 1798636912
   task_class: report_triage
   lane: free_lane
   agent_profile: ops-bounded-report
@@ -330,5 +343,52 @@ action:
     - decision
     - owner
   attempts: 0
+  executor: opencode
+  artifact: evals/opencode-lane/out/litellm-or-credits-poll-spend-hook-dedup.json
+  lane_envelope:
+    id: litellm-or-credits-poll-spend-hook-dedup
+    card: litellm-or-credits-poll-spend-hook-dedup
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-bounded-report
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_debug
+    - mcp_health
+    - mcp_get_file
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/litellm-or-credits-poll-spend-hook-dedup.json
+      schema: 'evals/opencode-lane/profiles/ops-bounded-report/fixture/task.yaml #contract.required_fields'
+      contract:
+        format: json
+        required_fields:
+        - decision
+        - owner
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/verifiers/contract_check.py
+    escalation:
+      on_fail: retry_then_manual
+      allowed_on_fail:
+      - retry_then_manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
 claim: {}
 ansible: 'na: repo decision + ssot.jobs.yml ownership doc only; job units already ansible-rendered'
