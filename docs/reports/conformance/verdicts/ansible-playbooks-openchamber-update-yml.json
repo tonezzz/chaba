@@ -1,0 +1,31 @@
+{
+  "unit": "ansible/playbooks/openchamber-update.yml",
+  "purpose": "Attempt to mirror the monthly OpenChamber npm upgrade under Ansible control for the openchamber_hosts group (idc02), with preflight/post_verify imports.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Target scope is declared: openchamber_hosts contains only idc02 with a comment explaining tony-dell's pre-migration soak copy is deliberately excluded; version defaults match the ocb_pane contract (@openchamber/web 2.11.0, @opencode/cli 2.4.3).",
+    "Read-only preflight/post_verify gates are imported around the mutation play, and the playbook has ansible-playbook --syntax-check rc=0 plus yaml.safe_load OK.",
+    "Post tasks register npm list output and `systemctl --user status openchamber.service`, giving some producer-side evidence after a run."
+  ],
+  "drift_or_risk": [
+    "Ungated mutation: a non-check run executes `sudo -E npm -g install` for both packages and restarts openchamber.service with no *_approved var and no card_id/card_ref assert, violating ssot.ansible-change-procedure.yml read-only-default + var_contract.gated_apply for a package/service mutation.",
+    "Patch-durability bypass: the header claims to re-apply the models.status patch, but the task only copies the patch file into ~/.config/openchamber/startup.env.d/, which the playbook's own NOTE says is not consumed (silent no-op). It never runs stacks/idc02/openchamber/apply-models-status-patch.sh or apply-error-hints-patch.sh, so a manual run can restore pristine node_modules, restart the pane, and lose the managed patches that openchamber-update.service ExecStartPost re-applies fail-loud. The governed path is ada-ocb-upgrade.yml -> systemctl --user start openchamber-update.service.",
+    "Host-software gap: idc02 runs node/npm for this playbook but ssot.host-software.yml declares the node capability only for tony-dell — idc02 (and most of the fleet) has no declared node capability despite OpenChamber/npm being a real runtime there.",
+    "Not registered in playbook_registry; as a duplicate of the governed upgrade path it should probably be retired or delegated rather than discovery-listed."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "conformance-openchamber-update-ungated-patch-loss (AUD-3735)",
+      "note": "Retire/delegate the playbook to the governed openchamber-update.service path or gate it and re-apply managed patches fail-loud before restart."
+    }
+  ],
+  "children": [],
+  "at": "2026-12-30T10:23:32+07:00",
+  "evidence": "ansible-playbook --syntax-check -i inventory/hosts.yml playbooks/openchamber-update.yml rc=0; yaml.safe_load OK; read full 120-line playbook + preflight.yml + inventory openchamber_hosts + group_vars/ocb_pane.yml + ssot.audit.hosts.yml idc02 openchamber entries + stacks/idc02/openchamber/apply-*.sh; compared against ada-ocb-upgrade.yml governed path and var_contract.gated_apply"
+}
