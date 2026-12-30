@@ -1,0 +1,128 @@
+id: chaba-phone-supervisor-reconcile-spec-gap
+title: 'chaba-phone-supervisor-reconcile: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-31 02:01
+brief: 'Auto-carded by merge-sweep: dispatch 20261231-005628-two-supervisors-now-coexist-on covered only part of
+  chaba-phone-supervisor-reconcile''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: predates OPS-3150 gate — triaged on next touch'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-phone-supervisor-reconcile — spec_coverage gap declared by dispatch 20261231-005628-two-supervisors-now-coexist-on
+  (outcome doc dispatch-outcome-20261231-005628-two-supervisors-now-coexist-on.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-supervisor-reconcile.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=chaba-phone-supervisor-reconcile sig=0880b496b9fea246 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - svc.sh = process supervisor owning ALL leaf services (sshd, telemetry.py, phoneapp.py, dcim-sync-loop.sh AND
+  nest-agent.py) with exponential backoff (3 fails -> 5min cooldown)
+
+  - VERIFY: kill each service -> one restart by correct owner; kill svc.sh -> nest-agent revives; kill nest-agent
+  -> svc.sh revives; no dup after 24h
+
+
+  --- parent spec (context) ---
+
+  Two supervisors now coexist on the Honor X5d (chaba-phone): nest-agent.py (watchdog+heartbeat+phone-cmd, built
+  2026-12-18) and ~/svc.sh (service manager added by a parallel session 2026-12-22). Reconcile into ONE hierarchy
+  to avoid restart storms and split-brain.
+
+
+  TARGET DESIGN (agreed with Tony 2026-12-22):
+
+  - svc.sh = process supervisor, owns ALL leaf services: sshd, telemetry.py, phoneapp.py, dcim-sync-loop.sh AND
+  nest-agent.py. Exponential backoff on restart (e.g. 3 fails -> 5min cooldown) so a crashing service can''t hot-loop
+  the MT6768.
+
+  - nest-agent.py = phone-home logic only (heartbeat -> /job honor-x5d, phone-cmd channel) + LAST-RESORT check that
+  svc.sh is alive; if dead it runs start-all.sh. REMOVE its heal() checks for leaf services — svc.sh owns those.
+
+  - All restart paths serialize through start-all.sh under flock (no double-spawn). nest-agent keeps its pidfile
+  single-instance guard.
+
+  - Boot chain unchanged: ~/.termux/boot/00-start.sh -> start-all.sh -> svc.sh -> leaves.
+
+
+  RULES: one owner per service; pgrep patterns must be verified live (pgrep -f ''sshd.*8022'' never matches — check
+  actual cmdline first); document the terminal case honestly (both dead -> only Termux reopen/boot revives; native
+  foreground service is OPS-0075).
+
+
+  VERIFY: kill each service in turn, confirm exactly one restart by the correct owner; kill svc.sh, confirm nest-agent
+  revives it; kill nest-agent, confirm svc.sh revives it; check no duplicate processes after 24h. Update MDDB chaba-phone/device-state
+  when done.
+
+
+  COORDINATION: multiple sessions are active on this device — read card OPS-0061 comms + MDDB chaba-phone/device-state
+  first; claim this card before hands-on work.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/chaba-phone-supervisor-reconcile.yml
+  status: queued
+  queued_at: 1798657295
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-31 02:01
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-31 02:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares cmd, correct,
+    document, leave, remove)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/queued shares cmd,
+    heartbeat, honor, pattern, phoneapp, revive)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-supervisor-reconcile'' (review/done shares hierarchy,
+    reconcile, supervisor, svc)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    24h, already, parent, storm)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-service-drift-start-all'' (doing/idle shares dcim, device,
+    loop, svc, telemetry)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm, gen)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, pattern,
+    them)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    parent, through)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: auto-carded from chaba-phone-supervisor-reconcile's spec_coverage gap — dispatch 20261231-005628-two-supervisors-now-coexist-on
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261231-005628-two-supervisors-now-coexist-on.md)
+    carry the context
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.39 > 1.5)'
+ref: OPS-3794
