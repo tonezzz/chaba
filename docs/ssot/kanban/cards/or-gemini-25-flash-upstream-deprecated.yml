@@ -1,7 +1,7 @@
 id: or-gemini-25-flash-upstream-deprecated
 title: or-gemini-2.5-flash route dead — upstream model deprecated on OpenRouter (404)
-column: backlog
-updated: 2026-12-30 09:01
+column: doing
+updated: 2026-12-30 09:11
 brief: Found 2026-12-15 during bench-key re-mint verification. litellm or-gemini-2.5-flash returns HTTP 404 OpenrouterException
   google/gemini-2.5-flash is no longer available — OR deprecated the upstream. ocb-model-verify shows fails=442
   on idc02 (long-dead, key-independent).
@@ -191,13 +191,23 @@ comms:
 - at: 2026-12-30 09:01
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 09:11
+  from: idc02
+  text: claimed
+- at: 2026-12-30 09:11
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798552407
   task_class: verify_only
   executor: claude
   executor_source: queue
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-30 09:11
