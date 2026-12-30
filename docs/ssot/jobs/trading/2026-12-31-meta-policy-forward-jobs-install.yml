@@ -1,0 +1,71 @@
+title: Meta-policy PHASE 4 — forward shadow jobs installed on tony-dell (monthly + daily)
+subtitle: OPS-3430 install complete — meta-policy-forward (monthly) and meta-policy-forward-daily
+  (daily marks + daily-grid shadows) declared in ssot.jobs.yml, rendered, and live on tony-dell
+icon: flask
+
+card: trading-meta-policy-forward-shadow-install
+date: 2026-12-31
+parent_card: trading-meta-policy-chess-layer
+ops: OPS-3430
+report:
+  status: done
+  completed_at: "2026-12-31"
+  dispatch: dispatch/20261231-005211-install-experiments-trading-st
+  summary: |
+    Install half of OPS-3430 (code landed 2026-12-26 across commits
+    7b0619a1d monthly runner + 44b792ae9 daily marks/shadow). Two new
+    ssot.jobs.yml entries on tony_dell, units rendered via
+    render-jobs.py and committed under systemd/generated/tony_dell/:
+
+      meta-policy-forward       monthly *-*-02 08:30 ICT
+        (after set-sector-paper 07:40 + After= ordering, 10m cap)
+        -> meta_policy_forward.py: six monthly-grid shadow books
+        (always-sector-mom12, always-gold-thb-bh,
+        ew3-sector-gold-cash, meta-regime-gate-flat,
+        meta-regime-gate-gold, meta-dual-momentum) vs the
+        set-sector-paper oos ledger. Idempotent via state.json
+        last_decision.
+
+      meta-policy-forward-daily daily *-*-* 09:40 ICT
+        (after the 06:30-07:55 data-refresh cluster, clear of the
+        08:10-09:15 paper-ledger jobs; nice=10, 1h cap)
+        ExecStart chain: meta_policy_daily_marks.py (per-arm daily
+        nav marks, sleeve-tapes common basis -> forward/marks/,
+        gitignored) THEN meta_policy_forward_daily.py (the three
+        daily-grid rules meta-vol-target / meta-dd-breaker /
+        meta-cadence-dual-mom -> shadow-<rule>.nav.csv in the same
+        forward dir the monthly books and meta_policy_promotion.py
+        already read).
+
+    VERIFIED on tony-dell 2026-12-31 ~01:00 ICT:
+      * meta-policy-forward.service manual start -> Result=success,
+        ExecMainStatus=0; graceful empty-ledger path (oos ledger has
+        no rows until the 2026-12-31 close is written by the
+        2027-01-02 set-sector-paper run); summary.json written.
+      * meta-policy-forward-daily.service manual start -> full
+        marks rebuild + shadow accrual (see card comms for rc).
+      * Both .timer units enabled+active; next fires
+        2026-12-31 09:44 (daily) and 2027-01-02 08:31 (monthly).
+      * jobs-render-drift --repo-only clean after regenerating
+        docs/ssot/generated/jobs.tony_dell.yml.
+
+    DONE-WHEN STATUS: timer active on tony-dell = YES (both).
+    First real-mark run: monthly books get their first oos decision
+    row on 2027-01-02 (set-sector-paper writes the 2026-12-31
+    month-end) and the monthly runner fires 08:31 the same morning —
+    that is the first real-mark run; until then the empty-ledger
+    path is the expected output (verified rc=0). Daily books accrue
+    from the committed 2026-12-26 seed state; the first job-run
+    marks rebuild extends them through the latest close.
+
+    Install mechanics: units scp'd to ~/.config/systemd/user +
+    daemon-reload + enable --now ahead of merge (dispatch evidence
+    path); jobs-units-converge will reinstall the identical committed
+    manifests post-merge — no drift. condition_path on both services
+    keeps them inert if the exec checkout ever lacks the scripts.
+
+    Verify:
+      ssh tony-dell-m2m 'systemctl --user list-timers meta-policy-*'
+      ssh tony-dell-m2m 'systemctl --user show meta-policy-forward.service -p Result -p ExecMainStatus'
+      tail ~/set-eval/meta-policy-forward.log ~/set-eval/meta-policy-daily.log
+      ls ~/CascadeProjects/chaba/docs/reports/trading-strategy-eval/meta-policy/forward/
