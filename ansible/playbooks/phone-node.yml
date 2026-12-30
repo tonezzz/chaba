@@ -50,7 +50,10 @@
 #                      OPS-3008): deploy the canonical supervisor stack —
 #                      svc.sh (daemon), start-all.sh (flock launcher),
 #                      chaba-services.conf -> ~/.chaba-services.conf,
-#                      nest-agent.py + nest_outbox.py — sha256-verify,
+#                      nest-agent.py + nest_outbox.py, plus the cast-lane
+#                      leaves cast-hls.sh + hls-serve.py (card
+#                      phone-screen-to-tv-hls-cast; flag-gated, inert
+#                      until ~/cast-hls.on exists) — sha256-verify,
 #                      run start-all.sh (daemon adopts live leaves, no
 #                      restart storm), restart nest-agent so it picks up
 #                      the leaf-only code, then verify daemon + leaves.
@@ -102,6 +105,10 @@
       - { name: chaba-services.conf, dst: ".chaba-services.conf", mode: "0644" }
       - { name: nest_outbox.py,    dst: "nest_outbox.py",     mode: "0644" }
       - { name: nest-agent.py,     dst: "nest-agent.py",      mode: "0644" }
+      # cast lane (card phone-screen-to-tv-hls-cast) — flag-gated leaves,
+      # inert until ~/cast-hls.on exists; safe to ship any time.
+      - { name: cast-hls.sh,       dst: "cast-hls.sh",        mode: "0755" }
+      - { name: hls-serve.py,      dst: "hls-serve.py",       mode: "0755" }
     # Guarded stanza appended once to ~/start-all.sh by proxy-apply —
     # starts ~/opencode-proxy.sh when nothing listens on 127.0.0.1:4096.
     phone_proxy_stanza_file: "{{ playbook_dir }}/../files/chaba-phone/start-all-opencode-proxy.snippet"
@@ -434,7 +441,7 @@
         timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
         {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
         "for f in svc.sh start-all.sh nest-agent.py nest_outbox.py
-         .chaba-services.conf; do
+         .chaba-services.conf cast-hls.sh hls-serve.py; do
          [ -f ~/\$f ] && cp ~/\$f ~/\$f.bak-$(date +%Y%m%d-%H%M%S);
          done; true"
       changed_when: false
@@ -459,13 +466,14 @@
         got=$(timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
           {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
           'cd ~ && sha256sum svc.sh start-all.sh .chaba-services.conf
-           nest_outbox.py nest-agent.py 2>/dev/null'
+           nest_outbox.py nest-agent.py cast-hls.sh hls-serve.py 2>/dev/null'
           | awk '{n=$2; sub(/^\./,"",n); print $1"  "n}' | sort)
         [ "$want" = "$got" ] || {
           echo "SHA MISMATCH"; echo "want: $want"; echo "got:  $got"; exit 1; }
         timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
           {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-          'chmod 755 ~/svc.sh ~/start-all.sh; chmod 644 ~/.chaba-services.conf
+          'chmod 755 ~/svc.sh ~/start-all.sh ~/cast-hls.sh ~/hls-serve.py;
+           chmod 644 ~/.chaba-services.conf
            ~/nest-agent.py ~/nest_outbox.py && echo modes-ok'
         echo "sha256 all match ($(echo "$want" | wc -l) files); modes set"
       register: phone_stack_sha
