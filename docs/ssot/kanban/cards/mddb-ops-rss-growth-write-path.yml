@@ -2,7 +2,7 @@ id: mddb-ops-rss-growth-write-path
 title: mddb-ops RSS regrows ~700-1000MB per 6h cycle to MemoryHigh — write-path/memory optimization (restart-cadence
   experiment follow-up)
 column: backlog
-updated: 2026-12-30 19:24
+updated: 2026-12-30 20:15
 priority: medium
 tags:
 - mddb
@@ -277,5 +277,21 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 20:15
+  from: chaba
+  text: '[analysis 2026-12-30 ~20:30 +07 — inline session, devin-limit workaround]
+
+
+    LIVE STATE: mddb-ops restarted 16:30, at 20:15 memory.current=1.59GB vs MemoryHigh=1.61GB — ceiling hit ~3.7h
+    into cycle, consistent with the 6h sawtooth.
+
+
+    TOP CONTRIBUTOR (hypothesis d — Go GC pacing vs cgroup ceiling):
+
+    GOMEMLIMIT=4096MiB + GOGC=150 in stacks/idc03/mddb-ops/mddb-ops.container,
+
+    but service drop-in 60-idc03-memory.conf caps MemoryHigh=1536M /
+
+    MemoryMax=2048M. The GOMEMLIMIT comment claims ''cgroup MemoryMax'
 note: Filed by dispatch 25691230-111553-remainder-of-restart-cadence-e (experiment 7-day review, verdict KEEP-6h).
 ref: MEM-3741
