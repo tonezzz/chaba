@@ -1,7 +1,7 @@
 id: nestcode-bitnet-cpp-unit
 title: bitnet.cpp CPU inference unit on mn01/idc03 via ansible (nestcode infra revisit)
 column: doing
-updated: 2026-12-31 02:27
+updated: 2026-12-31 02:32
 brief: 'Deferred-infra revisit item 2 (card nestcode-p0-followup-reps-ref-tests spec item 5 — gate MET on pc arm).
   Stand up bitnet.cpp CPU inference (BitNet b1.58 ~1.3GB) as a declared unit on mn01/idc03 via ansible, then evaluate
   as nestcode stage-1 candidate. CAUTION from follow-up data: stage-1 needs reliable JSON emission — llama3.2:3b
@@ -574,6 +574,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=0 dur=35s git=9b6fe2dd582
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:32
+  from: devin
+  text: 'attempt 2: prior run deployed bitnet-server.service on mn01 (ansible rc=0, unit active+enabled, linger
+    on) but committed nothing. This run: ported playbook+unit into worktree, verified endpoint live (OpenAI-compat
+    /v1/* on http://100.106.196.22:11680), added --backend openai adapter to run_eval.py/stage1_screen.py, smoke
+    ~8-10 tok/s gen / ~40 tok/s prompt. Caveat found: HF GGUF is a BASE model (Human:/BITNETAssistant: chat template)
+    — instruction/JSON adherence expected poor; screen will quantif'
 ref: SYS-3694
 claim:
   since: 2026-12-31 02:26
