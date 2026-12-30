@@ -1,7 +1,7 @@
 id: weaviate-search-recency-dedup-recurring-titles
 title: 'search_kb: dedupe recurring-title hits + recency boost'
 column: doing
-updated: 2026-12-31 01:45
+updated: 2026-12-31 01:58
 priority: high
 spec: 'Weakness found in KNB-3664 bench closeout: focus-inbox/dispatch-outcomes/kanban spec-gap producers emit N
   identical-title docs per recurring event (retry-storm, dead-edge, ada-hub-persona remainders). Hybrid search returns
@@ -274,6 +274,13 @@ comms:
     spec-gap sibling ada-memory-search-b; [ops-digest-limit-100-arbitrary-page] primer injected 8 lesson(s): "/v1/search
     o; [tg-report-event-schema-freshness] primer injected 8 lesson(s): [tg-report-syste; [timer-alert-tony-omen-chaba-report-feed]
     NOTE: possible file'
+- at: 2026-12-31 01:58
+  from: devin
+  text: 'in progress: fix landed in worktree — shared hit_dedupe.py (normalize title + keep newest by lastModified/path-date,
+    dir-scoped), wired into mcp-servers/mcp-weaviate search_kb (+sort=recent, over-fetch x3) and bench weaviate
+    arm; api.mjs now returns lastModified. Live probe: search_kb retry-storm collapses 22 dup hits -> 8 distinct,
+    hot-container family -> single 2026-12-29 hit. Bench v2 eval (24q, weaviate arm): recall@5 0.833->0.875, d02
+    flips miss->hit rank7->4, i04 mrr up, zero regressions; '
 ref: OPS-3762
 claim:
   since: 2026-12-31 01:42
