@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the classic Kanban view alongside the default Board2 redirect.
+"""Render the classic Kanban view alongside the default board redirect.
 
 Layout follows the CMS page standard (ada-voice/pwa/cms/index.html):
 nav bar with EN/ไทย toggle + refresh, filterable card sidebar, main
@@ -8,7 +8,7 @@ re-run this script, commit.
 
 The classic page is dynamic: it fetches cards.json (served next to
 classic.html) on load and every POLL_SECONDS so card edits appear without a
-reload. index.html remains a redirect to Board2 for existing links.
+reload. index.html remains a redirect to the promoted board for existing links.
 Buttons post to /apps/board-api/ (Caddy -> board-api.service on tony-dell),
 which writes back into the card YAML and re-runs this renderer.
 
@@ -53,17 +53,22 @@ def esc(v) -> str:
     return html.escape(str(v))
 
 
-BOARD2_REDIRECT_STUB = """<!doctype html><html><head>
-<meta http-equiv="refresh" content="0; url=/apps/board2/">
-<link rel="canonical" href="/apps/board2/"><title>Kanban</title></head>
-<body><p>Board moved to <a href="/apps/board2/">/apps/board2/</a>&hellip;</p>
-<script>location.replace("/apps/board2/" + location.search + location.hash);</script>
+# The promoted board UI — /apps/board/ redirects here. Experimentals
+# (board2/3/4) keep their own URLs for before/after comparison; promote
+# a winner by changing this one constant (board4 chosen 2026-12-30).
+BOARD_DEFAULT_URL = "/apps/board4/"
+
+BOARD2_REDIRECT_STUB = f"""<!doctype html><html><head>
+<meta http-equiv="refresh" content="0; url={BOARD_DEFAULT_URL}">
+<link rel="canonical" href="{BOARD_DEFAULT_URL}"><title>Kanban</title></head>
+<body><p>Board moved to <a href="{BOARD_DEFAULT_URL}">{BOARD_DEFAULT_URL}</a>&hellip;</p>
+<script>location.replace("{BOARD_DEFAULT_URL}" + location.search + location.hash);</script>
 </body></html>
 """
 
 
 def write_board_pages(out_path: Path, classic_page: str) -> Path:
-    """Keep the classic view addressable while /board/ defaults to Board2."""
+    """Keep the classic view addressable while /board/ defaults to the promoted board."""
     classic_path = out_path.with_name("classic.html")
     classic_path.write_text(classic_page, encoding="utf-8")
     out_path.write_text(BOARD2_REDIRECT_STUB, encoding="utf-8")
@@ -642,7 +647,7 @@ def main():
     <span class="font-semibold i18n" data-en="Board" data-th="บอร์ด">Board</span>
     <span id="live-dot" class="w-2 h-2 rounded-full bg-emerald-400" title="live"></span>
     <div class="ml-auto flex items-center gap-1">
-      <a href="/apps/board2/" class="text-xs px-2 py-1 rounded text-sky-400 hover:text-sky-300">board2 &rarr;</a>
+      <a href="/apps/board4/" class="text-xs px-2 py-1 rounded text-sky-400 hover:text-sky-300">board4 &rarr;</a>
       <button id="lang-en" class="text-xs px-2 py-1 rounded">EN</button>
       <button id="lang-th" class="text-xs px-2 py-1 rounded">ไทย</button>
     </div>
@@ -1434,14 +1439,14 @@ setInterval(load, POLL_MS);
     json_path.write_text(json.dumps(payload, ensure_ascii=False,
                                     default=str))  # yaml scalars -> date/datetime
 
-    # The standard route remains Board2. Publish the classic template at an
+    # The standard route is the promoted board (BOARD_DEFAULT_URL). Publish the classic template at an
     # explicit sibling URL for dashboards that need the legacy layout.
     classic_path = write_board_pages(out_path, page)
     if state_hash is not None:
         STATE.write_text(state_hash + "\n")
     _flush_mcache()
     print(
-        f"wrote {out_path} (redirect stub -> board2), {classic_path}, "
+        f"wrote {out_path} (redirect stub -> {BOARD_DEFAULT_URL}), {classic_path}, "
         f"+ cards.json ({len(cards)} cards, v{ver})"
     )
     return 0
