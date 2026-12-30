@@ -1,0 +1,63 @@
+id: weaviate-search-recency-dedup-recurring-titles
+title: 'search_kb: dedupe recurring-title hits + recency boost'
+column: backlog
+updated: 2026-12-30 14:54
+priority: high
+spec: 'Weakness found in KNB-3664 bench closeout: focus-inbox/dispatch-outcomes/kanban spec-gap producers emit N
+  identical-title docs per recurring event (retry-storm, dead-edge, ada-hub-persona remainders). Hybrid search returns
+  arbitrary-date siblings; the newest is not preferred — bench misses i01/i02/k05/d02 are all this pattern. Live-verified
+  via mcp-weaviate search_kb: query retry-storm returns five same-title items, newest absent from top-5. FIX (cheap):
+  in the search_kb MCP wrapper (mcp-weaviate server), post-process hits — group by normalized title (strip leading
+  date prefix), keep newest by lastModified/path-date, report collapsed count. Optional: expose sort=recent param
+  using lastModified property. Alternative/complement: query-time boost in bench-retrieval script is NOT the fix
+  — fix belongs in the consumer wrapper so all callers benefit. DONE WHEN: search_kb for retry-storm returns the
+  2026-12-29 item first (or collapsed single hit), bench v2 inbox subset improves without fixture changes.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798617255
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-30 14:54
+  from: chaba
+  text: classified as codemod (kw:recurring conf 1.00)
+- at: 2026-12-30 14:54
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 14:54
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (backlog/idle shares identical,
+    subset)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-digest-limit-100-arbitrary-page'' (backlog/queued shares arbitrary,
+    recent)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-cms-pages-bench-arm-mddb-export'' (backlog/idle shares
+    hybrid, recurring, retrieval, weaviate)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares complement, count, post)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-ada-cms-pages-coverage-dual-sto-5c5a49'' (review/done
+    shares hybrid, retrieval, weaviate)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/queued shares
+    leading, persona)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    count, storm)'
+ref: OPS-3762
