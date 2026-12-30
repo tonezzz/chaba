@@ -383,6 +383,87 @@ def derive_impulses(rules: list, asof: date, since: date) -> list:
     return imps
 
 
+IMPULSE_BLOCK_RE = re.compile(r"```impulse\s*\n(.*?)```", re.DOTALL)
+
+
+def load_manual_impulses(mddb_base: str, sigs: dict) -> list:
+    """OPS-3721 input contract — Tony's impulse notes.
+
+    Notes live in the ada-memory vault under note/ (flat .md, frontmatter
+    subject: instrument-impulse); hourly vault->MDDB sync lands them in
+    ada-ha-bank-note-tony. Each note body carries a fenced ```impulse
+    YAML block: {instrument, event_date, signature?|dims?, magnitude?,
+    confidence?, halflife_days?, note?}. Never raises — returns [] on
+    any failure so offline/backfill runs degrade silently."""
+    try:
+        payload = {"collection": "ada-ha-bank-note-tony",
+                   "limit": 1000, "offset": 0}
+        req = urllib.request.Request(
+            mddb_base + "/search", data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"})
+        page = json.loads(urllib.request.urlopen(req, timeout=30).read())
+        docs = page if isinstance(page, list) else (
+            page.get("results") or page.get("documents") or [])
+    except Exception as e:
+        print(f"warn: manual impulses mddb read: {e}", file=sys.stderr)
+        return []
+
+    imps = []
+    for doc in docs:
+        meta = doc.get("meta") or {}
+        def _mv(k):
+            v = meta.get(k)
+            return v[0] if isinstance(v, list) and v else v
+        if _mv("subject") != "instrument-impulse":
+            continue
+        if _mv("status") not in (None, "", "active"):
+            continue  # retracted/expired/superseded/draft -> inert
+        body = doc.get("contentMd") or doc.get("content") or ""
+        m = IMPULSE_BLOCK_RE.search(body)
+        if not m:
+            continue
+        try:
+            blk = yaml.safe_load(m.group(1)) or {}
+        except yaml.YAMLError:
+            continue
+        if not isinstance(blk, dict):
+            continue
+
+        sig_name = blk.get("signature")
+        sig = (sigs or {}).get(sig_name) or {}
+        dims = dict(sig.get("dims") or {})
+        dims.update(blk.get("dims") or {})  # free-form overrides/adds
+        if not dims:
+            continue
+        key = doc.get("key") or "?"
+        evd = blk.get("event_date")
+        # event_date fallback: parse yyyymmdd out of the note key
+        if not evd:
+            km = re.search(r"(\d{4})(\d{2})(\d{2})", str(key))
+            if km:
+                evd = f"{km.group(1)}-{km.group(2)}-{km.group(3)}"
+        if not evd:
+            continue
+        try:
+            date.fromisoformat(str(evd)[:10])
+        except ValueError:
+            continue
+        conf = blk.get("confidence") or sig.get("confidence", "high")
+        imps.append({
+            "type": f"tony.{sig_name or 'manual'}",
+            "dims": {k: float(v) for k, v in dims.items()},
+            "magnitude": float(blk.get("magnitude")
+                               or sig.get("magnitude", 1.0)),
+            "confidence": conf if conf in CONF else "medium",
+            "halflife_days": float(blk.get("halflife_days")
+                                   or sig.get("halflife_days", 14)),
+            "source": f"tony:{key}",
+            "valid_at": str(evd)[:10],
+            "raw": str(blk.get("note") or key)[:120],
+        })
+    return imps
+
+
 def apply_impulses(auto: dict, imps: list, asof: date) -> tuple[dict, list]:
     """Add decayed impulse contributions. Returns (dims, applied)."""
     dims = {k: dict(v) for k, v in auto.items()}
@@ -504,6 +585,9 @@ def main():
     imps = load_impulses(EVENT_STORE, since,
                          catalog_root if catalog_root.is_dir() else None)
     imps += derive_impulses(imps_cfg.get("derived"), asof, since)
+    mddb_base = __import__("os").environ.get(
+        "MDDB_BASE_URL", "http://100.102.134.91:11027/v1")
+    imps += load_manual_impulses(mddb_base, imps_cfg.get("signatures"))
     dims, applied = apply_impulses(auto, imps, asof)
     g = gauges(dims)
 

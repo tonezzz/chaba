@@ -12205,6 +12205,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/state.py --mddb
   - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/weaviate_index.py --index --since 2018-01-01
+  - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/obsidian_sync.py --push
   note: 'OPS-3666/MEM-3705 — daily state snapshot for the instrument-state
     pilot plus Weaviate analogy index. Runs after the 06:30
     gold-thb-usd-lab collect so xau/usd_thb/real10y/cot/gld/news CSVs are
@@ -12215,7 +12216,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     experiments/instrument-state/out/state-<date>.json. MEM-3705 adds a
     second exec: weaviate_index.py --index --since 2018-01-01 upserts
     signature-matched impulses into Weaviate InstrumentImpulse (gemini
-    embed proxy 127.0.0.1:11435, WEAVIATE_URL idc02:8084).'
+    embed proxy 127.0.0.1:11435, WEAVIATE_URL idc02:8084). OPS-3721 adds
+    a third exec: obsidian_sync.py --push renders the snapshot as a
+    Dataview-friendly note and rsyncs it to the idc03 Obsidian vault
+    (docs/ada-memory/instrument-state/, not bank-mapped). The reverse
+    channel — Tony''s manual impulses — is notes in ada-memory note/
+    with subject: instrument-impulse, read by state.py from MDDB
+    ada-ha-bank-note-tony.'
 - id: instrument-state-backtest
   name: Instrument state — monthly backtest refresh
   host: tony_dell
