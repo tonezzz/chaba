@@ -179,6 +179,11 @@ function draw(t) {
   const W = innerWidth, H = innerHeight;
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  if (sleeping) {
+    ctx.fillStyle = "#04060a";
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
   if (!vizOn || !analyser) {
     if (!mediaEl.paused) return;
     // idle breathing when paused
@@ -583,6 +588,28 @@ const DIR = P.get("dir");
 let lastAssign = "";
 let assignChain = Promise.resolve();
 
+/* OPS-3754 auto-hide: the director assignment may carry `playing`
+   (phone MusicPlayer state, posted by chaba-phone VizStateAgent).
+   - playing === false          -> sleep (pause media, blank canvas)
+   - playing === true           -> awake; but if playingAt is older
+     than SLEEP_AFTER_MS the poster is presumed dead -> sleep
+   - playing absent (legacy)    -> always show                     */
+const SLEEP_AFTER_MS = 180000;
+let sleeping = false;
+
+function updateSleepState(j) {
+  let want;
+  if (j.playing === false) want = true;
+  else if (j.playing === true) {
+    const at = Date.parse(j.playingAt || j.at || 0);
+    want = at > 0 && (Date.now() - at) > SLEEP_AFTER_MS;
+  } else want = false;
+  if (want === sleeping) return;
+  sleeping = want;
+  if (want) { try { mediaEl.pause(); } catch (_) {} }
+  else { mediaEl.play().catch(() => {}); }
+}
+
 function navidromeSpecToRef(spec) {
   if (typeof spec === "string")
     return spec.startsWith("nd://") ? spec : `nd://${spec}`;
@@ -629,6 +656,7 @@ if (DIR) {
     try {
       const r = await fetch(DIR + "?t=" + Date.now(), { cache: "no-store" });
       const j = await r.json();
+      updateSleepState(j);
       const assign = JSON.stringify(j);
       if (assign === lastAssign) return;
       lastAssign = assign;

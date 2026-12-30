@@ -797,8 +797,11 @@ const server = http.createServer(async (req, res) => {
     const themes = ["bars", "wave", "spectrum", "orb", "matrix"];
     const theme = themes.includes(body.theme) ? body.theme : null;
     const vizFlag = typeof body.viz === "boolean" ? body.viz : null;
-    if (!hasMedia && !action && !theme && vizFlag === null)
-      return json(res, 400, { error: "src, tracks, navidrome, preset, action, theme or viz required" });
+    // OPS-3754: `playing` is the phone-player state signal — displays
+    // sleep when false (or when a true goes stale via playingAt).
+    const playingFlag = typeof body.playing === "boolean" ? body.playing : null;
+    if (!hasMedia && !action && !theme && vizFlag === null && playingFlag === null)
+      return json(res, 400, { error: "src, tracks, navidrome, preset, action, theme, viz or playing required" });
     const at = new Date().toISOString();
     const by = clientIp(req);
     if (hasMedia) {
@@ -812,6 +815,7 @@ const server = http.createServer(async (req, res) => {
         ...(action ? { action, actionAt: at } : {}),
         ...(theme ? { theme } : {}),
         ...(vizFlag !== null ? { viz: vizFlag } : {}),
+        ...(playingFlag !== null ? { playing: playingFlag, playingAt: at } : {}),
         at, by,
       };
     } else {
@@ -822,6 +826,7 @@ const server = http.createServer(async (req, res) => {
         ...(action ? { action, actionAt: at } : {}),
         ...(theme ? { theme } : {}),
         ...(vizFlag !== null ? { viz: vizFlag } : {}),
+        ...(playingFlag !== null ? { playing: playingFlag, playingAt: at } : {}),
         at, by,
       };
     }
