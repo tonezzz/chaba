@@ -1,0 +1,82 @@
+id: embed-pool-upstream-hygiene-dead-unsuita-35635c
+title: 'embed-pool upstream hygiene: dead/unsuitable upstreams in race list'
+column: backlog
+updated: 2026-12-30 17:09
+autonomy: t2
+tags:
+- ops
+- embed
+- mddb
+- litellm
+spec: 'embed-pool-shim on idc03 (:11436) races EMBED_POOL_UPSTREAMS=127.0.0.1:11434,idc02:11434,omen:11434,con01:11434,127.0.0.1:11447
+  with DEFER_UPSTREAMS adding 11446,11440,idc03-tailnet:11440. Verified live 2026-12-30 probes: con01:11434=404
+  (ollama up but NO nomic-embed-text model - only qwen/bge-m3; bge-m3 is a DIFFERENT model/1024-dim vs nomic 768-dim
+  so it cannot substitute); 127.0.0.1:11447=kkmac-admission-shim->kk-mac:11434=503 (kk-mac unreachable - known);
+  127.0.0.1:11446=ssh fwd 503; :11440=embed-nest-bridge 503 on /api/embed; omen:11434=503 despite nomic-embed-text
+  present (load/wedge - transient). Healthy: idc03-local 0.49s, idc02 0.77s. TASK: (1) decide per-upstream: pull
+  nomic-embed-text on con01 (DONE inline 2026-12-30 if pull succeeded - verify) OR drop con01 from pool; move kk-mac-dependent
+  11447/11446 to DEFER-only while kk-mac is down (11447 is currently in the MAIN race list - every embed eats its
+  timeout); (2) fix upstream list in the declaring SSOT/unit source (check ssot.jobs.yml / service definition -
+  unit env says rendered, do not hand-edit); (3) re-run embed-upstream-watch and confirm able-count >=3. Context:
+  embed-lane-news failing 504 via LiteLLM during the flat window; pool redundancy is the exposure.'
+action:
+  type: dispatch
+  lane: free_lane
+  touched_paths:
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:kk-mac
+  - host:kk-mac-dependent
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3776
+comms:
+- at: 2026-12-30 17:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''roster-shim-idc03-install'' (backlog/queued shares 127, during,
+    shim, upstream)'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-reembed-legacy-768dim-collections'' (backlog/idle shares 768,
+    bge, dim)'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (review/done shares rendered,
+    text)'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares 404, drop, during, healthy)'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-timeout-vs-shim-budget-gap'' (review/idle shares defer,
+    shim, timeout, upstream)'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares local, main,
+    upstream)'
+- at: 2026-12-30 17:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares 127,
+    currently, ssh)'
