@@ -1,7 +1,7 @@
 id: phone-termux-sshd-flap-recurrence
 title: phone Termux sshd flap recurs — phoneapp/MCP down while app healthy (vc123)
-column: backlog
-updated: 2026-12-30 20:44
+column: review
+updated: 2026-12-30 21:16
 brief: '2026-12-30 14:05 +07: phone-watchdog reports ssh=fail (fail_since 1798614347, ~19min at check) while app
   heartbeat fresh (vc123, ws ready, battery 100%). phoneapp GET /apps/phoneapp/ -> 502, MCP endpoint times out.
   Same pattern as phone-termux-issue-2035-triage (closed done) — root cause unresolved; sshd dies <60s after each
@@ -238,6 +238,16 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:16
+  from: devin
+  text: 'Status 20:50: phone healthy — vc131 installed (includes vc128 protocol-aware probe fix + vc129 Tools UX),
+    ssh=ok, tailnet up, heartbeat fresh. Takeover probe fix verified working: native agent engaged during the 15:27
+    partial outage and auto-revived Termux. Residual: sshd still wedges occasionally (Termux-side root cause — doze/battery
+    on the Termux process itself, not the app). Keeping in backlog→review pending a few days of sustained uptime;
+    if flaps recur, next step is investigating Termux wa'
+- at: 2026-12-30 21:16
+  from: devin
+  text: moved backlog -> review
 spec_verified: '2026-12-30'
 ansible: 'na: app/phone-side work, no playbook change'
 action:
@@ -249,3 +259,4 @@ action:
   executor_source: queue
   lane: free_lane
 claim: {}
+review_kind: verify
