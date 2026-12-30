@@ -1,0 +1,60 @@
+id: opencode-lane-no-profile-admits-queue-ta-e3feb1
+title: 'opencode lane: no profile admits queue task_classes — pilot reroute fell back to devin x13'
+column: backlog
+updated: 2026-12-30 16:06
+priority: medium
+spec: '2026-12-30 pilot (OPS-3768 follow-up): re-routed all 13 queued executor=claude report_triage cards to lane=free_lane
+  via /card-set + hold + re-queue. All 13 hit lane_envelope_fallback reason=task-class-rejected and pinned executor=devin
+  — STAGED_LANE_CLASSES=(read_only,report) rejects the queue-side class report_triage, and /card-set does not admit
+  action.task_class so there is no door to clear it on an existing card. Deeper gap: even with task_class cleared,
+  ops-readonly rails only allow host-fact bash (hostname/df/journalctl-read/systemctl-read/host_snapshot.py) + 8
+  read MCP tools — triage EXECUTION (run a sweep script, read mail, drain reports) is impossible; the deliverable
+  would be a useless host-facts JSON. Improvement options: (a) new profile ops-bounded-execute — allowlisted script
+  runners (python3 scripts/<named-safe>.py pattern or per-card allowed_bash), write:false outside artifact dirs,
+  task_classes [read_only,report,verify_only,report_triage]; (b) class-mapping layer in lane_envelope_plan (report_triage->report
+  etc.) so queue classes stage without manual edits; (c) admit task_class in /card-set for author overrides. Eval
+  harness exists: evals/opencode-lane/profiles/*/fixture/{task.yaml,verify.py} pattern. Also note: 13 cards now
+  sit executor=devin queued — harmless (same effective executor as claude-dead fallback) but comms show the reroute
+  attempt.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - evals/opencode-lane/profiles
+ref: OPS-3770
+comms:
+- at: 2026-12-30 16:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 16:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admit, door,
+    edit, yaml)'
+- at: 2026-12-30 16:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares etc, mcp, outside)'
+- at: 2026-12-30 16:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/failed shares bounded, envelope,
+    exist, snapshot, staged, yaml)'
+- at: 2026-12-30 16:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    envelope, profile, reject, stage, staged)'
+- at: 2026-12-30 16:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares effective, hold, pinned, sit)'
+- at: 2026-12-30 16:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares door,
+    edit, safe, yaml)'
+- at: 2026-12-30 16:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/queued shares bounded, hit,
+    hold, side)'
+- at: 2026-12-30 16:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-executor-envelope-queue-gate'' (backlog/idle shares author,
+    door, envelope, pinned)'
