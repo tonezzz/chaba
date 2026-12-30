@@ -103,7 +103,11 @@ MAX_RESULTS_PER_SOURCE = 8
 # project tree
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__",
              "dist", "build", ".cache", ".next", ".idea", ".tox",
-             "coverage", ".mypy_cache"}
+             "coverage", ".mypy_cache",
+             # bundled/minified app assets (stacks/web/public/apps/*/
+             # assets/) — hundreds of term matches in generated JS
+             # drowned real implementation files in code searches
+             "assets"}
 SKIP_FILES_RE = re.compile(r"template.*\.yml$|\.min\.js$|package-lock"
                            r"|yarn\.lock|\.pyc$")
 
@@ -206,13 +210,16 @@ def classify(query: str, project: str = "") -> str:
     q = query.lower()
     if re.search(r"(\b|^)(mcp|mcp-call|mcp-tool|mcp server)(\b|$)", q):
         return "mcp"
+    # bare "inventory" is NOT ansible — host inventories live in SSOT;
+    # only ansible/playbook vocabulary routes here (OPS-3746 test: "fleet
+    # host inventory and tailscale addresses" misclassified as ansible)
     if re.search(
-        r"(\b|^)(ansible|playbook|playbooks|inventory|ansible-run)"
-        r"(\b|$)|ansible/playbooks|playbooks/", q):
+        r"(\b|^)(ansible|playbook|playbooks|ansible-run)(\b|$)"
+        r"|ansible/playbooks|playbooks/", q):
         return "ansible"
     if re.search(
         r"(\b|^)(service|down|restart|status|health|container|podman"
-        r"|docker|systemctl|logs)(\b|$)", q):
+        r"|docker|systemctl|systemd|logs)(\b|$)", q):
         return "service-health"
     web_terms = _WEB_GENERIC
     if project == "trade":
@@ -305,37 +312,123 @@ def _walk_files(root: Path, want) -> "list[Path]":
     return out
 
 
-def _scan(p: Path, rx, root: Path, hits: list) -> None:
+def _scan(p: Path, term_rxs, root: Path, hits: list,
+          per_file_cap: int = 80) -> None:
+    """Record matching lines with the SET of query terms each line
+    hits — distinct-term coverage is the relevance signal (a verbose
+    report mentioning 'deploy' 140x must not outrank the file that
+    implements deploy+lock)."""
     try:
         if p.stat().st_size > MAX_FILE_BYTES:
             return
+        n = 0
         with p.open("r", errors="replace") as f:
             for i, line in enumerate(f, 1):
-                if rx.search(line):
+                terms = [ti for ti, rx in term_rxs if rx.search(line)]
+                if terms:
                     hits.append({"path": str(p.relative_to(root)),
-                                 "line": i,
+                                 "line": i, "terms": terms,
                                  "excerpt": line.strip()[:300]})
+                    n += 1
+                    if n >= per_file_cap:
+                        break
     except (OSError, UnicodeError):
         return
 
 
+GIT_GREP_LINE_CAP = 200_000      # total parsed lines, memory bound
+
+
+def _git_grep_lines(root: Path, term: str) -> "dict | None":
+    """`git grep -n -i -F -e <term>` -> {path: [(lineno, text)]}.
+    One call per query term; git does the whole-repo scan in C, so
+    coverage is complete (no walk-order truncation) and no file is
+    re-read in python. None = git unavailable -> caller falls back."""
+    args = ["git", "-C", str(root), "grep", "-n", "-i", "-F",
+            "-e", term]
+    try:
+        r = subprocess.run(args, capture_output=True, text=True,
+                           timeout=60)
+    except Exception:
+        return None
+    if r.returncode == 1:
+        return {}                       # term absent repo-wide
+    if r.returncode != 0:
+        return None
+    out: dict = {}
+    for ln in r.stdout.splitlines():
+        m = re.match(r"^([^:]+):(\d+):(.*)$", ln)
+        if not m:
+            continue
+        path, num, text = m.group(1), int(m.group(2)), m.group(3)
+        out.setdefault(path, []).append((num, text))
+    return out
+
+
 def _grep_results(root: Path, want, query: str, max_results: int) -> list:
-    rx = _term_re(query)
+    terms = query_terms(query)
     hits: list = []
+    # git fast path: per-term grep -n gives file->lines directly;
+    # merge into per-file {terms, count, excerpt} with NO file reads
+    per_term = [_git_grep_lines(root, t) for t in terms]
+    if all(d is not None for d in per_term):
+        by_file: dict = {}
+        total_lines = 0
+        for ti, lines_map in enumerate(per_term):
+            for path, lines in (lines_map or {}).items():
+                p = root / path
+                try:
+                    if not p.is_file() or not want(p):
+                        continue
+                except (OSError, ValueError):
+                    continue
+                rel = path
+                d = by_file.setdefault(rel, {"path": rel, "count": 0,
+                                             "terms": set(), "lines": [],
+                                             "excerpt": ""})
+                d["terms"].add(ti)
+                for num, text in lines[:80]:
+                    d["count"] += 1
+                    total_lines += 1
+                    if len(d["lines"]) < 5:
+                        d["lines"].append(num)
+                    if not d["excerpt"]:
+                        d["excerpt"] = text.strip()[:300]
+                    if total_lines > GIT_GREP_LINE_CAP:
+                        break
+                if total_lines > GIT_GREP_LINE_CAP:
+                    break
+            if total_lines > GIT_GREP_LINE_CAP:
+                break
+        ranked = sorted(by_file.values(),
+                        key=lambda d: (-len(d["terms"]), -d["count"]))
+        for d in ranked:
+            d.pop("terms")
+        return ranked[:max_results]
+    # non-git fallback: bounded walk — the 400-hit cap keeps it cheap
+    # but truncates by walk order (known limitation)
+    term_rxs = [(ti, re.compile(re.escape(t), re.IGNORECASE))
+                for ti, t in enumerate(terms)]
     for p in _walk_files(root, want):
-        _scan(p, rx, root, hits)
+        _scan(p, term_rxs, root, hits)
         if len(hits) >= 400:
             break
-    # group by file: relevance = match count, keep first excerpt
+    # group by file: relevance = distinct terms covered, then match
+    # count; keep first excerpt + matched line numbers
     by_file: dict = {}
     for h in hits:
         d = by_file.setdefault(h["path"], {"path": h["path"],
                                            "excerpt": h["excerpt"],
-                                           "lines": [], "count": 0})
+                                           "lines": [], "count": 0,
+                                           "terms": set()})
         d["count"] += 1
+        d["terms"].update(h["terms"])
         if len(d["lines"]) < 5:
             d["lines"].append(h["line"])
-    ranked = sorted(by_file.values(), key=lambda d: -d["count"])
+    ranked = sorted(by_file.values(),
+                    key=lambda d: (-len(d["terms"]), -d["count"]))
+    for d in ranked:
+        d.pop("terms")
     return ranked[:max_results]
 
 
@@ -350,8 +443,15 @@ def ad_ssot(root: Path, query: str, plan: dict) -> dict:
 
 
 def ad_code(root: Path, query: str, plan: dict) -> dict:
-    res = _grep_results(root, lambda p: p.suffix in CODE_EXTS, query,
-                        plan["max_results"])
+    # docs/** is prose territory owned by ssot/health/mddb/fanout —
+    # reports and session dumps matching 'deploy|lock' by volume were
+    # drowning the actual implementation files (OPS-3746 test finding)
+    def want(p: Path) -> bool:
+        rel = p.relative_to(root).as_posix()
+        return (p.suffix in CODE_EXTS
+                and not rel.startswith("docs/")
+                and "/assets/" not in rel)   # bundled/minified apps
+    res = _grep_results(root, want, query, plan["max_results"])
     for r in res:
         r["citation"] = {"path": r["path"], "lines": r.pop("lines")}
     return _env("code", STATUS_OK, results=res, count=len(res))
