@@ -953,9 +953,18 @@ STAGED_LANE_CLASSES = ("read_only", "report")
 # S3_REMOTE_READ_PROFILES admission + author-staged door). proposal-only
 # / plan-route-only are S0 shadow_replay pilots; branch-code is
 # disabled below S5; artifact-write is S4-only — none fit this window.
+# ops-bounded-run joined 2026-12-30 (OPS-3770): ops-readonly plus a
+# verified read-only script-runner allowlist (host_snapshot /
+# video_queue_status / mddb_probe) and class_map report_triage->report
+# — the queue-class shape ops-readonly's host-facts ceiling can't
+# serve. Verified against every queue+claim gate: enabled+unattended,
+# task_classes ⊆ (read_only,report), stages reach S1 floor, mcp.allowed
+# ⊆ stage ceiling, artifact dirs inside STAGED_LANE_ROOTS, held_out_py
+# verifier + schema, cheap-tier model.
 STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
                         "paid-frontier-report", "doc-draft", "info-find",
-                        "mddb-sequence", "gs-capture-eval"}
+                        "mddb-sequence", "gs-capture-eval",
+                        "ops-bounded-run"}
 # lane_gate.STAGE_ALLOWED_ROOTS[S3] mirror — allowed_paths entries must
 # sit under these for admit() to pass.
 STAGED_LANE_ROOTS = ["evals/opencode-lane/out/", "reports/"]
@@ -1180,8 +1189,18 @@ def _lane_envelope_plan(card: dict, lane: str,
     env_stage = min(prof_stages, key=STAGED_STAGE_ORDER.index)
     # task_class: a declared class must already fit the staged window;
     # undeclared defaults to report (the lane's own output class).
-    tc = str(a.get("task_class") or "").strip()
+    # Queue-side executor classes (report_triage/verify_only/... stamped
+    # by claude_route/kk_mac_route) are routing vocabulary, not lane
+    # vocabulary — lane_gate only admits STAGED_LANE_CLASSES. A profile
+    # may declare class_map translating the queue classes it honestly
+    # serves into lane classes (OPS-3770); unmapped classes still
+    # reject. action.task_class keeps the author's declared class
+    # (provenance) — only the envelope declares the lane class the job
+    # actually runs as.
+    tc_decl = str(a.get("task_class") or "").strip()
     pclasses = prof.get("task_classes") or []
+    class_map = prof.get("class_map") or {}
+    tc = class_map.get(tc_decl, tc_decl) if tc_decl else ""
     if tc:
         if tc not in STAGED_LANE_CLASSES or tc not in pclasses:
             return None, "task-class-rejected"
@@ -1325,7 +1344,9 @@ def _lane_envelope_plan(card: dict, lane: str,
         return None, "no-allowed-paths"
     act = {"executor": "opencode",
            "agent_profile": prof_id,
-           "task_class": tc,
+           # author-declared queue class survives (provenance); only an
+           # undeclared card gets the resolved default stamped
+           "task_class": tc_decl or tc,
            "artifact": art,
            "lane_envelope": env}
     if subj or th_allowed:

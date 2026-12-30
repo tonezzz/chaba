@@ -32,6 +32,7 @@ Run: python3 scripts/board/lane-reclass-sweep.py [--dry-run] [--wave N]
 import fcntl
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -173,9 +174,14 @@ def resolved_executor(card: dict, budget: list | None = None):
         fb_fn = getattr(dr, "lane_envelope_fallback", None)
         fb = fb_fn(card, lane, REPO) if fb_fn else None
         fex = str((fb or {}).get("executor") or "")
+        # carry the plan refusal slug (task-class-rejected, mutating-
+        # intent, ...) — without it every fallback reads identically
+        # and the lane's real blocker is invisible in the ledger
+        fb_why = str((fb or {}).get("reason") or "")
+        ftag = f"({fb_why})" if fb_why else ""
         if fex in POOL_EXECUTORS:
-            return fex, why + f" fallback->{fex}"
-        return None, why + (f" fallback->{fex or 'held'}" if fb
+            return fex, why + f" fallback->{fex}{ftag}"
+        return None, why + (f" fallback->{fex or 'held'}{ftag}" if fb
                             else " no-envelope")
     lex = dr.LANE_EXECUTORS.get(lane)
     if lex in POOL_EXECUTORS:
@@ -229,6 +235,7 @@ def main() -> int:
     brakes = active_brakes()
 
     queued, skipped = [], {}
+    fallback_hist = {}   # lane-envelope refusal slugs -> count (OPS-3770)
     budget = [0]   # classify_lane calls (jevos fallback is network I/O)
     t0 = time.time()
     for c in cards:
@@ -242,6 +249,10 @@ def main() -> int:
                 and prev.get("result") != "queued":
             continue  # recently refused — don't churn the API
         ok, ex, why = eligible(c, budget)
+        fb_m = re.search(r"fallback->\S+\(([^)]+)\)", why or "")
+        if fb_m:
+            fallback_hist[fb_m.group(1)] = \
+                fallback_hist.get(fb_m.group(1), 0) + 1
         if not ok:
             skipped[why.split(" ")[0]] = skipped.get(why.split(" ")[0], 0) + 1
             continue
@@ -271,6 +282,7 @@ def main() -> int:
 
     d["last_run"] = now_str()
     d["last_summary"] = {"queued": len(queued), "skipped": skipped,
+                         "fallback_reasons": fallback_hist,
                          "dry": dry}
     # prune stale attempt entries (>7d)
     cutoff = now - 7 * 86400
