@@ -1,0 +1,134 @@
+title: 'SETtrade WS depth — protocol recon + gate decision (spec item 4)'
+subtitle: wss://<mmHost>/websocket/dispatch binary protocol mapped from the obfuscated bundle; 10-level book capture stays gated on depth-monitor proof
+icon: chart-line
+
+card: settrade-api-productize-recon-depth-moni-1a8efd-spec-gap
+parent_card: settrade-api-productize-recon-depth-moni-1a8efd
+sibling_duplicate: settrade-api-productize-the-recon-depth-670dab (same spec, still queued)
+parent_recon: docs/reports/settrade-api-recon-2026-12-30.md (PR #522)
+date: 2026-12-30
+dispatch: 20261230-130950-remainder-of-settrade-api-prod
+
+spec_item: '(4) WS DEPTH full 10-level book via bidsOffers page — only if monitor proves valuable'
+
+gate_assessment:
+  decision: NOT-BUILT — spec gate unmet, capture deferred by design
+  evidence:
+    - 'settrade-depth-monitor.timer + settrade-intraday-accumulate.timer are declared in ssot.jobs.yml and rendered under systemd/generated/tony_dell/, and the scripts reached the tony-dell exec checkout at 11:21 ICT via repo-sync — but NEITHER timer is installed (systemctl --user list-timers shows only settrade-flow-capture/aihub-portfolio/email-sync/flow-collect). Ansible jobs-converge has not run yet.'
+    - '~/set-eval/depth/ and ~/set-eval/intraday/ do not exist on tony-dell — zero scheduled monitor output. The only depth-monitor execution ever was the ~10:25 ICT manual 3-poll verification loop from dispatch 20261230-102412.'
+    - 'The monitor therefore has ZERO sessions of queue-drain data — "proves valuable" is not yet evaluable. First possible scheduled run is the next Mon-Fri 09:15 ICT after converge installs the timer (Persistent=true may fire a catch-up run on enablement since today'\''s slot was missed).'
+    - 'Circumstantial positive: the coarser sibling feed settrade-flow-capture.timer IS live (4 captures on 2026-12-30) and its snapshot+VBP data already feeds the OPS-3670 BANPU tranche-2 decision (flow buy%>55 uptick trigger). The data class has consumers; whether 90s top-of-book cadence — and a fortiori the 10-level WS book — adds enough is exactly what the monitor data must show.'
+  revisit_trigger: >
+    Revisit when ~/set-eval/depth/*/depth.jsonl shows the monitor producing
+    queue-drain signal worth a deeper book — suggested bar: >=5 sessions
+    AND evidence the top-of-book series misses drain dynamics the 10-level
+    book would catch (e.g. queue migrating between levels, multi-level
+    walls). Tracked on card settrade-ws-depth-revisit (filed 2026-12-30,
+    backlog, queue:false — conditional triage, not ready work).
+
+method: >
+  Live eval_js probes on the wma1.settrade.com tab via
+  scripts/ops/aihub-cmd.py (ssh transport from con01, ~7 round-trips
+  ~13:12-13:27 ICT). Direct curl to the chunk URLs hits Incapsula — all
+  bundle reads went through in-page sync XHR with withCredentials.
+  Chunk map: 6.5382b5c1.chunk.js = API client (market-data-auth module,
+  Streaming5 JSP providers, MarketDataService/WebsocketHostAction enums);
+  8.8bc63bfd.chunk.js = derivatives pages (redux webSocket.pushState
+  selectors); 9.bd36e1e9.chunk.js = binary payload readers (Ht reader:
+  readByte/readString/readShort, orderBookDigit) + bidsOffers table
+  component (module 865, bidsOffersRow:5); main.db3cf983.chunk.js (5.8MB)
+  = app core, OBFUSCATED — string literals are \xNN-escaped; decoded
+  in-page via .replace(/\\x([0-9a-fA-F]{2})/g, ...) before grepping
+  (decodes to ~2.5MB searchable text).
+
+protocol:
+  transport: >
+    WebSocket to wss://<host>/websocket/dispatch, binaryType='arraybuffer'.
+    <host> = mmCore.initData.primaryMMHost (failover secondaryMMHost),
+    populated by the SPA init call. initData fields observed:
+    primaryMMHost, secondaryMMHost, marketDataHost, appHost, servicesHost,
+    itpHost, derivHost, brokerId, userref, sessionId, isSuccess,
+    isEnableDispatcherPull, bidsOffersSymbolList, apiVersion, clientType.
+    TWO auth query variants found in decoded main:
+      A) dispatcher pull/push: {userref, brokerid, opentime=Date.now(),
+         clienttype, password=<token>, version=<apiVersion>}
+      B) PKCE: {userRef, brokerId, codeVerifier} — codeChallenge went to
+         market-data-auth getToken first; web-socket redux state carries
+         challengeCode + hashChallengeCode.
+  framing: >
+    Each WS message = sequence of frames:
+    [u16 length][u8 serviceType][payload]; the parser walks frames via
+    tell()<len+offset+2. Per frame the handler dispatches
+    pc(serviceType, binaryPayload). serviceType is a numeric enum
+    (pM['a']); seen members: NEW_MARKET_SUMMARY_SERVICE,
+    INSTRUMENT_TICKER_SERVICE, MARKET_TICKER_SERVICE, SNAPSHOT_SERVICE,
+    INSTRUMENT_INFO_SERVICE — full enum + the bidsOffers/book member NOT
+    yet extracted (next probe target).
+  auth_endpoints: >
+    chunk 6 MarketDataAuthV1 (axios, withCredentials):
+      GET  {marketDataHost}/api/market-data-auth/v1/host?brokerId=&userRef=
+      POST {marketDataHost}/api/market-data-auth/v1/host/check
+      GET  {marketDataHost}/api/market-data-auth/v1/token?service=&codeChallenge=&version=&clientType=
+    MarketDataService enum: DISPATCHER_OPEN_API, DISPATCHER,
+    TECHNICAL_CHART, MARKET_MAKER_CURRENCY_FUTURES.
+    MarketDataWebsocketHostAction enum: RECONNECT, NONE.
+  state_machine: >
+    redux 'web-socket' slice {pushState, socketState, pullDataHost,
+    websocketHost, challengeCode, hashChallengeCode}; action types
+    web-socket/EMIT_SOCKET_MESSAGE, CONNECT_SOCKET, CONNECT_FAILED,
+    PULL_SOCKET, DISCONNECT_SOCKET. socketState enum includes IDLE,
+    INITIAL_PRIMARY_PUSH, PRIMARY_PUSH, SECONDARY_BUFFER,
+    INITIAL_SECONDARY_PUSH, PRIMARY_BUFFER, PULL, RETRY (+ others).
+    pushState===PULL => client polls pullDataHost (=marketDataHost) REST
+    per serviceType instead of using the WS; PUSH => ws.send(payload).
+    Document title even reflects state ('(Connecting)'/'(Waiting)').
+  subscription: >
+    Server-side symbol subscription: SPA POSTs
+    {bidsOffersSymbolList:[...]} (urlencoded 'data' param) to
+    /realtime/<channel>/data/saveBidsOffersSymbolList.jsp — the list is a
+    user setting (mmCore.initData.bidsOffersSymbolList). Client->server
+    WS send exists (socket.send via the emit path when pushState!=PULL);
+    the exact subscribe frame bytes are NOT yet decoded.
+  bidsOffers_payload: >
+    redux slices: 'bidsOffers' (YW), 'pages.bidsOffersPage' (EL),
+    'marketPage'. The bidsOffers field on instruments is TOP-OF-BOOK only
+    {bidFlag,offerFlag,bidPrice,askPrice,bidVolume,askVolume} — same
+    shape as the REST snapshot bidOffer. The 10-level book table
+    (chunk 9 module 865) takes a bidsOffers prop; multi-level payload
+    decoding is the binary Ht reader in chunk 9 (orderBookDigit field
+    seen) — per-level layout NOT yet decoded.
+  caveats:
+    - 'isEnableDispatcherPull flag in initData may mean this deployment pulls via REST anyway — verify before assuming WS push carries the book.'
+    - 'The wma1 tab is production-shared (portfolio job ~30min cadence, flow-capture 6x/day): WS experiments must not navigate the tab or break eval_js.'
+    - 'eval_js is synchronous-only — a WS must be event-driven (onmessage -> window.__stDepth accumulator), never awaited inside an eval.'
+    - 'main chunk obfuscation: always decode \\xNN escapes in-page before grepping; naive keyword scans on raw text miss everything.'
+
+capture_design_when_gate_opens:
+  approach_a_standalone_ws: >
+    Preferred. (1) sync XHR GET market-data-auth/v1/token (variant A or B
+    params) -> token/codeVerifier; (2) open
+    wss://<primaryMMHost>/websocket/dispatch?<auth params> from page
+    context — the socket persists across eval_js calls on the same tab;
+    (3) onmessage -> frame-decode [u16][u8 svc][payload] -> accumulate
+    bidsOffers frames into window.__stDepth; (4) poll via eval_js and
+    append jsonl. Remaining reverse work: full serviceType enum, the
+    book serviceType byte, payload layout (Ht reader in chunk 9 is the
+    reference decoder), subscribe frame format, token->URL param mapping.
+  approach_b_drive_spa: >
+    Fallback. POST saveBidsOffersSymbolList.jsp with the watchlist, then
+    read the redux store via MAIN-world eval_js (aihub-cmd eval
+    --main-world / world:MAIN — store lives in page context, not the
+    isolated world) at pages.bidsOffersPage / bidsOffers. Less decode
+    work but couples to SPA internals and may disturb the shared tab's
+    UI state; also inherits whatever pushState the user session has.
+  est_remaining_work: >
+    Several more probe rounds to extract the serviceType enum + book
+    payload layout + subscribe frame; then a settrade-ws-depth.py capture
+    script + optional timer. Do it in a dedicated dispatch inside a
+    market-hours window; keep batches small (200KB eval cap).
+
+verification: >
+  Protocol claims verified by in-page chunk reads quoted above (decoded
+  main + chunks 6/8/9). Gate state verified live on tony-dell 13:1x ICT:
+  no depth/intraday dirs, no depth/intraday timers, scripts present at
+  ~/CascadeProjects/chaba/scripts/ops/ since 11:21.
