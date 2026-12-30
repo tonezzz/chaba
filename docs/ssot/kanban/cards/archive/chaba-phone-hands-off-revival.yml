@@ -1,7 +1,7 @@
 id: chaba-phone-hands-off-revival
 title: 'chaba-phone: hands-off revival — native revive verb + persistent wireless debugging'
 column: done
-updated: 2026-12-25 19:43
+updated: 2026-12-30 20:49
 brief: 'Make chaba-phone recovery hands-off except the unavoidable FBE first-unlock-after-reboot. Three layers:
   (1) Chaba App gains phone-cmd verb ''revive'' that fires a Termux launch intent directly (no adb) -> Termux session
   -> start-all.sh; (2) wireless debugging re-enabled once by Tony so idc03 phone-watchdog regains its adb poke-thaw
@@ -226,6 +226,12 @@ comms:
 - at: 2026-12-25 19:43
   from: tony
   text: archived (2d in done, board over card cap)
+- at: 2026-12-30 20:49
+  from: devin
+  text: 'Native reviveTermux focus-steal fix pushed on feat/debug-status-signals @29b8db4: device-in-use gate (isInteractive
+    && !keyguardLocked, watchdog v3.5 INUSE_GATE parity) — while in active use only background-safe attempts run
+    (widget shortcut, TermuxService probe) and fg paths defer; when idle/asleep FileReceiver poke + launcher/TermuxActivity
+    + HOME reset run. Watch for "fg-paths=deferred" in auto-revive comms on honor-phone-devnest-edge-eval.'
 ref: OPS-3119
 claim:
   since: 2026-12-23 09:13

@@ -1,0 +1,92 @@
+id: eval-blood-browser
+title: Evaluate Blood Browser (Context.dev) as scraping/automation engine
+column: backlog
+updated: 2026-12-30 20:49
+tags:
+- evaluation
+- tools
+- browser
+- scraping
+spec: 'Blood Browser (github.com/context-dot-dev/blood-browser, v0.1.13 tested 2026-12-30 on tony-dell via npx)
+  is a headless browser written from scratch in Blood — no Chromium, ~26MB single binary. Smoke test PASSED: html/text/markdown/screenshot/extract/eval
+  all render real pages incl. client-side JS (quotes.toscrape.com/js/); REST serve mode (/v1/* + /health + /metrics,
+  worker pool, ~40ms/render on example.com); MCP over stdio (tools: goto/search/markdown/html/click/fill/... with
+  browser-handle continuation); run mode executed a full login flow on the-internet.herokuapp.com (secret-bound
+  password fill, click submit, verified success flash). Notable: literal passwords refused — credentials must bind
+  via --secret NAME=origin to env vars; after secret use, evaluate/images/scripts disabled for the session (anti-exfiltration).
+  Caveats: TLS unaudited (pre-alpha), no ARMv8.0/8.1, Windows needs WSL, minor API papercuts (no page.url/page.text;
+  wait() not waitFor). EVAL TASKS: (1) trial on a real chaba scraping/monitoring job (candidates: cam snapshots,
+  market data pulls, board-api page checks) vs current Playwright/playlive path; (2) test Playwright/Puppeteer/Selenium
+  compat claims; (3) test MCP serve mode as an agent tool surface; (4) if adopted, catalog into docs/ssot/infrastructure/ssot.tools.yml
+  (catalog of record) and consider a fleet install path. Decision needed at end: adopt / watch / reject.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798638562
+  touched_paths:
+  - docs/ssot/infrastructure/ssot.tools.yml
+  - host:tony-dell
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-30 20:49
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-30 20:49
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-30 20:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 20:49
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
+    fix-chaba-archive-digest-lesson-body-exc-89b8a4 (host:tony-dell) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rust-cli-arsenal-runner-ux'' (backlog/idle shares adopt, binary,
+    dev)'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares handle,
+    mode, pull, wait)'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''playlive-chrome-dell-keyring-env-and-cf-relogin'' (backlog/idle
+    shares env, login, playlive)'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    env, executed, reject)'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (review/done shares image, surface,
+    text)'
+- at: 2026-12-30 20:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares bind, success,
+    written)'
+ref: DEV-3779
