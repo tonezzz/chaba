@@ -3,12 +3,14 @@
 
 Runs inside Termux on the Honor X5d. Three jobs:
 
-1. WATCHDOG — every 60s make sure sshd / phoneapp.py / dcim-sync-loop are
-   alive; restart via start-all.sh when missing. Also probes the
-   opencode-proxy loopback health (127.0.0.1:4096/global/health) and
-   restarts ~/opencode-proxy.sh directly after 3 consecutive non-200s.
-   This is the "get control back" path: even if services die, the agent
-   revives them on its own tick as long as Termux itself survives.
+1. LAST-RESORT SUPERVISOR CHECK — every 60s verify the svc.sh supervisor
+   daemon is alive (it holds ~/.svc-daemon.lock for life, plus a pgrep
+   fallback); if dead, run start-all.sh which respawns it under flock.
+   svc.sh owns ALL leaf services (sshd, phoneapp.py, telemetry.py,
+   opencode-proxy AND this agent — see ~/.chaba-services.conf); this
+   agent deliberately does NOT heal() leaf services itself — that was
+   the split-brain restart-storm this reconcile removed (OPS-3008).
+   opencode-proxy health-watching also moved into svc.sh.
 
 2. HEARTBEAT — every 15 min POST a one-line status to board-api
    /report (ada-cms-pages session log, slug honor-x5d). Includes last
@@ -21,9 +23,12 @@ Runs inside Termux on the Honor X5d. Three jobs:
    allowlisted; "exec:" runs arbitrary Termux shell for full control —
    card comms are the audit log, so every remote action is recorded.
 
-Usage: python3 ~/nest-agent.py   (nohup; see start-all.sh / boot)
+Usage: spawned by svc.sh per ~/.chaba-services.conf (it is a LEAF —
+svc.sh owns this agent's respawn; this agent only watches that svc.sh
+itself stays alive). Manual run for debugging: python3 ~/nest-agent.py
+(pidfile guard prevents doubles).
 """
-import json, os, re, subprocess, sys, time, urllib.request, urllib.error
+import json, os, subprocess, sys, time, urllib.request, urllib.error
 from datetime import datetime, timezone
 
 from nest_outbox import Outbox
@@ -45,22 +50,9 @@ MAX_OUT = 3500
 # in order with idempotency keys. Survives kill -9 / CachedFreezer.
 outbox = Outbox()
 
-SERVICES = [
-    ("sshd", ["pgrep", "-f", "sshd"]),
-    ("phoneapp.py", ["pgrep", "-f", "phoneapp.py"]),
-    ("dcim-sync-loop.sh", ["pgrep", "-f", "dcim-sync-loop.sh"]),
-]
-
-# opencode-proxy (card opencode-phone-termux-proxy-durable): ~/opencode-proxy.sh
-# fronts 127.0.0.1:4096 -> idc02 opencode-serve through the ssh chain
-# con01 -> idc02 -> nc 100.123.163.11 4096 (tailnet ACL only lets idc02
-# originate :4096, so the final hop must run there). It is a single cheap
-# socat process — restarted directly here rather than via full start-all.sh.
-PROXY_URL = "http://127.0.0.1:4096/global/health"
-PROXY_FAILS_BEFORE_RESTART = 3
-proxy_fail_count = 0
-proxy_last_code = ""
-proxy_script_warned = False
+# svc.sh supervisor daemon (OPS-3008 reconcile): single process owning
+# every leaf service; holds flock on ~/.svc-daemon.lock for life.
+SVC_LOCK = os.path.join(HOME, ".svc-daemon.lock")
 
 
 def log(msg):
@@ -108,56 +100,35 @@ def save_state(st):
         pass
 
 
-def heal():
-    dead = []
-    for name, pgrep in SERVICES:
-        out = sh(" ".join(pgrep) + " | head -1", 5)
-        if not out or out.startswith("__ERR__"):
-            dead.append(name)
-    if dead:
-        log(f"watchdog: restarting dead services {dead}")
+def supervisor_alive():
+    """Last-resort check: is the svc.sh supervisor daemon running?
+
+    Primary signal: pgrep for the daemon cmdline (bracket pattern so the
+    probing sh -c wrapper can't self-match). Fallback: flock test on
+    ~/.svc-daemon.lock — the daemon holds it for life, so a successful
+    non-blocking flock means NO daemon holds it. Either positive => alive.
+    """
+    out = sh("pgrep -f 'svc[.]sh' | head -1", 5)
+    if out and not out.startswith("__ERR__"):
+        return True
+    # flock -n succeeds (rc 0, empty output) only when the lock is FREE.
+    out = sh(f"bash -c 'exec 9>>{SVC_LOCK}; flock -n 9 || exit 1; exit 0'", 5)
+    return out.startswith("__ERR__")
+
+
+def ensure_supervisor():
+    """If svc.sh is dead, run start-all.sh (flock-serialized -> spawns the
+    daemon, which re-adopts any surviving leaves). This is the ONLY
+    restart path left in this agent — leaf services belong to svc.sh."""
+    if not supervisor_alive():
+        log("watchdog: svc.sh supervisor dead — running start-all.sh")
         sh("bash ~/start-all.sh", 20)
-    return dead
-
-
-def ensure_opencode_proxy():
-    """Restart ~/opencode-proxy.sh after consecutive health failures.
-
-    The health URL exercises the whole chain (socat -> ssh con01 ->
-    ssh idc02 -> nc -> opencode-serve), so a non-200 can mean a dead
-    listener OR a dead upstream hop; a few consecutive misses before
-    restarting avoids churn on transient ssh/upstream blips. When the
-    script file is absent (proxy never provisioned on this device) we
-    warn once and stay quiet."""
-    global proxy_fail_count, proxy_last_code, proxy_script_warned
-    code = sh(f"curl -s -m 8 -o /dev/null -w '%{{http_code}}' {PROXY_URL} || true", 15).strip()
-    proxy_last_code = code or "?"
-    if code == "200":
-        proxy_fail_count = 0
-        return
-    if not os.path.exists(os.path.join(HOME, "opencode-proxy.sh")):
-        if not proxy_script_warned:
-            proxy_script_warned = True
-            log("watchdog: ~/opencode-proxy.sh absent — proxy watch disabled")
-        return
-    proxy_fail_count += 1
-    if proxy_fail_count < PROXY_FAILS_BEFORE_RESTART:
-        return
-    log(f"watchdog: opencode-proxy health {proxy_fail_count}x non-200 "
-        f"(last={proxy_last_code}) — restarting")
-    proxy_fail_count = 0
-    # Bracket-glob patterns: pkill -f matches full cmdlines, and the
-    # sh -c wrapper running these very commands contains the literal
-    # target text — unescaped patterns would kill the wrapper mid-run.
-    sh("pkill -f 'opencode-prox[y].sh' 2>/dev/null; true", 10)
-    sh("pkill -f 'socat.*40[9]6' 2>/dev/null; true", 10)
-    sh("sleep 1; nohup bash ~/opencode-proxy.sh >>~/opencode-proxy.log 2>&1 &", 10)
 
 
 def last_gps():
     try:
         if time.time() - os.path.getmtime(TELEMETRY) > 3600:
-            return None, None  # telemetry.py retired 2026-12-23
+            return None, None  # stale telemetry = treat as no fix
         with open(TELEMETRY, "rb") as f:
             f.seek(0, 2)
             size = f.tell()
@@ -200,7 +171,7 @@ def status_blob():
         "uptime": up,
         "last_gps": gps,
         "last_telemetry": gts,
-        "opencode_proxy_http": proxy_last_code or None,
+        "svc_supervisor": "alive" if supervisor_alive() else "dead",
         "outbox": outbox.stats(),
     }
 
@@ -254,15 +225,34 @@ def run_cmd(text):
         return out[-MAX_OUT:]
     if c == "restart":
         name = arg.strip()
-        if name in ("all", ""):
+        if name == "":
             return sh("bash ~/start-all.sh", 20)
-        if name == "agent":
+        if name in ("all", "svc", "supervisor"):
+            # Bounce the whole supervisor: kill daemon -> start-all.sh
+            # respawns it (flock-serialized; leaves are re-adopted).
+            # Bracket pattern: the probing sh -c wrapper must not
+            # self-match and die before start-all.sh runs.
+            sh("pkill -f 'svc[.]sh' 2>/dev/null; true", 5)
+            time.sleep(1)
+            return sh("bash ~/start-all.sh", 20)
+        if name in ("agent", "nest"):
+            # Self-restart in place (execv keeps the pid -> pidfile stays
+            # valid). Cheaper and more reliable than kill+svc.sh-respawn,
+            # and this command can still post its result.
             os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
-        pat = {"sshd": "ssh", "telemetry": "telemetry.py", "phoneapp": "phoneapp.py",
-               "dcim": "dcim-sync-loop.sh"}.get(name, name)
-        sh(f"pkill -f '{pat}'", 5)
+        # Leaf restart: kill it; svc.sh owns the respawn (~10s tick,
+        # backoff/cooldown per ~/.chaba-services.conf). We only ensure
+        # the supervisor itself is alive via start-all.sh.
+        pat = {"sshd": "sshd", "telemetry": "telemetry[.]py",
+               "phoneapp": "phoneapp[.]py",
+               "dcim": "dcim-sync-loop[.]sh",
+               "proxy": "opencode-proxy"}.get(name, name)
+        if not pat:
+            return "restart: empty pattern refused"
+        sh(f"pkill -f '{pat}' 2>/dev/null; true", 5)
         time.sleep(1)
-        return sh("bash ~/start-all.sh", 20)
+        sh("bash ~/start-all.sh", 20)
+        return f"killed '{name}' — svc.sh respawns leaves on its next tick"
     if c == "wake":
         return sh("termux-wake-lock", 5) or "wake-lock held"
     if c == "exec":
@@ -333,8 +323,7 @@ def main():
     last_cmd = 0
     while True:
         try:
-            heal()
-            ensure_opencode_proxy()
+            ensure_supervisor()
             now = time.time()
             if now - last_cmd >= CMD_EVERY_S:
                 poll_commands(st)
