@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-30 10:27
+updated: 2026-12-30 11:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,33 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-28 04:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (consecutive-failures:3), now green.'
-  req: jhs-idc03-kanban-sync-rec-e40
-- at: 2026-12-28 05:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
-    approval -> prod deploy)) — timer-no-next-elapse — journal: 453 attempt(s), 453 success(es), consec-fail=0'
-  req: jhs-idc03-deploy-preflight-new-e35
-- at: 2026-12-28 05:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — consecutive-failures:4
-    — journal: 165 attempt(s), 51 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "kanban-sync",
-    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
-    "mddb_error": "'''
-  req: jhs-idc03-kanban-sync-new-e40
-- at: 2026-12-28 05:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: news-flood (Hourly flood-news refresh) — consecutive-failures:3
-    — journal: 41 attempt(s), 13 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "news-flood", "service_result":
-    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "H'''
-  req: jhs-idc03-news-flood-new-e12
-- at: 2026-12-28 05:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: yomi-update-all (Yomi Update All) — timer-no-next-elapse — journal:
-    41 attempt(s), 41 success(es), consec-fail=0'
-  req: jhs-idc03-yomi-update-all-new-e10
 - at: 2026-12-28 05:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: device-telemetry-prune — was failing (timer-no-next-elapse), now
@@ -1079,6 +1052,28 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: chaba-nag — was failing (consecutive-failures:5), now green.'
   req: jhs-idc03-chaba-nag-rec-e16
+- at: 2026-12-30 11:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-nag (Chaba nag — repeat pending-decision pushes) — consecutive-failures:3
+    — journal: 44 attempt(s), 33 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "chaba-nag", "service_result":
+    "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb 200"}'''
+  req: jhs-idc03-chaba-nag-new-e16
+- at: 2026-12-30 11:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-cam-wall-pull-vps-rec-e58
+- at: 2026-12-30 11:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: jev-lane-probe — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-jev-lane-probe-rec-e27
+- at: 2026-12-30 11:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-kanban-sync-rec-e49
+- at: 2026-12-30 11:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: prune-old-docs — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-prune-old-docs-rec-e13
 action:
   status: done
 spec_verified: '2026-12-29'
