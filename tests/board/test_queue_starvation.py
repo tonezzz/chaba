@@ -615,12 +615,13 @@ class FleetCapabilitiesTest(unittest.TestCase):
         self.assertIn("ada", fleet["idc03"]["labels"])
         self.assertIn("container", fleet["idc03"]["types"])
         self.assertIn("push:chaba", fleet["tony-dell"]["labels"])
-        # macbook declares script only — dispatch suspended 2026-12-06
-        # (card macbook-dispatch-push-guard: no push:chaba creds)
+        # macbook re-enabled dispatch+script 2026-12-30 (#564 — the
+        # 2026-12-06 push-guard suspension outlived its creds fix);
+        # still no podman so no container lane
         self.assertNotIn("container",
                          fleet["tony-macbook"]["types"])
-        self.assertNotIn("dispatch",
-                         fleet["tony-macbook"]["types"])
+        self.assertIn("dispatch",
+                      fleet["tony-macbook"]["types"])
 
     def test_kkmac_is_declared(self):
         """OPS-0220: the kk-mac launchd runner was provisioned and
