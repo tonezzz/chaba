@@ -1052,6 +1052,50 @@ mn01:
     purpose: Ada Pi PWA local assistant for mn-home
     status: planned
     note: "Could mirror tony-dell ada-voice for local RK600/weather, HA, and PWA access."
+  bitnet-server:
+    service: bitnet-server.service
+    host: mn01
+    port: 11680
+    host_port: 100.106.196.22:11680
+    purpose: >-
+      BitNet b1.58 2B4T 1.58-bit CPU inference — bitnet.cpp llama-server
+      fork (isHuangXin/llama.cpp submodule of microsoft/BitNet). Serves
+      OpenAI-compatible /v1/chat/completions + /completion for the
+      nestcode stage-1 small-model eval (card
+      nestcode-bitnet-cpp-unit). Eval/lab lane, not a production model.
+    status: active (created 2026-12-31 via ansible apply, linger on)
+    unit_scope: user (systemd --user; WantedBy=default.target + linger)
+    binary: "~/.local/bin/bitnet-llama-server <- ~/src/BitNet/build/bin/llama-server"
+    model: "~/models/bitnet/ggml-model-i2_s.gguf (microsoft/BitNet-b1.58-2B-4T-gguf I2_S, 1,187,801,280B)"
+    ansible: >-
+      ansible/playbooks/mn01-bitnet-server.yml — read-only report by
+      default; apply gated: scripts/ansible-run.sh
+      playbooks/mn01-bitnet-server.yml --limit mn01
+      -e mn01_bitnet_apply=true -e card_id=<card>
+    limits: >-
+      MemoryMax=3G Nice=10 CPUWeight=50 — mn01 is 7.1GiB RAM / NO swap
+      (card's "14GB" premise stale); mmap model pages are evictable and
+      the unit is the preferred earlyoom victim. Restart=always heals
+      SIGTERM.
+    perf_2026_12_31: >-
+      i5-7400T (AVX2, no AVX-512/AMX), -t 2 -c 2048: ~8-10.5 tok/s
+      generation, ~38-41 tok/s prompt ingest.
+    consumers: >-
+      evals/nestcode/stage1_screen.py --backend openai
+      (--openai http://100.106.196.22:11680) and run_eval.py
+      --backend openai / NESTCODE_OPENAI.
+    caveats: >-
+      GGUF is a BASE model — chat template is Human:/BITNETAssistant:
+      (no system role, no instruct tuning); JSON/instruction adherence
+      is poor by design-limitation, measured by the stage-1 screen.
+      "missing pre-tokenizer type" load warning is benign here
+      (gpt2-model BPE, default pretokenizer).
+    rollback: >-
+      ssh mn01 'systemctl --user disable --now bitnet-server.service;
+      rm -f ~/.config/systemd/user/bitnet-server.service
+      ~/.local/bin/bitnet-llama-server; systemctl --user daemon-reload'
+      then optionally rm -rf ~/src/BitNet ~/models/bitnet
+      ~/.local/opt/cmake-*-linux-x86_64*
   ada-ha-tony:
     service: ada-ha-tony.service
     host: idc03

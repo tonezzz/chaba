@@ -1,0 +1,321 @@
+---
+# mn01-bitnet-server.yml — converge the BitNet b1.58 CPU inference
+# server (bitnet.cpp llama-server, OpenAI-compatible /v1/*) on mn01.
+# Card: nestcode-bitnet-cpp-unit — nestcode stage-1 small-model eval
+# infra (evals/nestcode/stage1_screen.py --backend litellm).
+#
+# What it manages (all user-space, no apt/sudo needed):
+#   ~/.local/opt/cmake-<ver>-linux-x86_64/   pinned cmake binary tarball
+#   ~/src/BitNet                            microsoft/BitNet clone
+#                                            (+ 3rdparty/llama.cpp submodule,
+#                                            isHuangXin bitnet fork)
+#   ~/src/BitNet/build/bin/llama-server
+#       -> ~/.local/bin/bitnet-llama-server  (installed copy the unit runs)
+#   ~/models/bitnet/ggml-model-i2_s.gguf     BitNet-b1.58-2B-4T I2_S GGUF
+#                                            (1,187,801,280 B)
+#   ~/.config/systemd/user/bitnet-server.service
+#       tailnet-bound http://100.106.196.22:11680
+#
+# Host choice (card said "mn01 preferred, 14GB RAM" — verified 2026-12-31:
+# mn01 actually has 7.1GiB total / ~1.5GiB available / NO swap; the 1.13GiB
+# model fits only via mmap page-cache + a MemoryMax cgroup cap that makes
+# the unit the preferred OOM victim. idc03 was the alternative but is a
+# prod-approval host with an embedding-only ollama policy + saturation
+# shed — held as fallback if mn01 cannot sustain the workload).
+#
+# Default run is a READ-ONLY report (artifact presence + unit state +
+# MemAvailable). Apply builds + installs + enables — gated:
+#   scripts/ansible-run.sh playbooks/mn01-bitnet-server.yml --limit mn01 \
+#     -e mn01_bitnet_apply=true -e card_id=nestcode-bitnet-cpp-unit
+#
+# Rollback:
+#   ssh mn01 'systemctl --user disable --now bitnet-server.service;
+#     rm -f ~/.config/systemd/user/bitnet-server.service
+#        ~/.local/bin/bitnet-llama-server;
+#     systemctl --user daemon-reload'
+#   Optional full removal: rm -rf ~/src/BitNet ~/models/bitnet
+#     ~/.local/opt/cmake-<ver>-linux-x86_64*
+
+- name: mn01 bitnet.cpp inference server — build, model, unit
+  hosts: mn01
+  gather_facts: true
+  become: false
+
+  vars:
+    mn01_bitnet_apply: false
+    mn_home: /home/tony
+    mn01_src_dir: "{{ mn_home }}/src/BitNet"
+    mn01_build_dir: "{{ mn01_src_dir }}/build"
+    mn01_model_dir: "{{ mn_home }}/models/bitnet"
+    mn01_model_file: "{{ mn01_model_dir }}/ggml-model-i2_s.gguf"
+    mn01_model_url: "https://huggingface.co/microsoft/bitnet-b1.58-2B-4T-gguf/resolve/main/ggml-model-i2_s.gguf"
+    mn01_cmake_ver: "3.31.8"
+    mn01_cmake_tar: "{{ mn_home }}/.local/opt/cmake-{{ mn01_cmake_ver }}-linux-x86_64.tar.gz"
+    mn01_cmake_dir: "{{ mn_home }}/.local/opt/cmake-{{ mn01_cmake_ver }}-linux-x86_64"
+    mn01_cmake_bin: "{{ mn01_cmake_dir }}/bin/cmake"
+    mn01_cmake_url: "https://github.com/Kitware/CMake/releases/download/v{{ mn01_cmake_ver }}/cmake-{{ mn01_cmake_ver }}-linux-x86_64.tar.gz"
+    mn01_bin_dest: "{{ mn_home }}/.local/bin/bitnet-llama-server"
+    mn01_unit_dir: "{{ mn_home }}/.config/systemd/user"
+    mn01_unit_name: bitnet-server.service
+    mn01_files: "{{ playbook_dir }}/../files/mn01"
+    # mn01 has ~1.6GiB MemAvailable and NO swap — -j4 cc1plus instances
+    # get earlyoom-killed mid-build (verified 2026-12-31, died at 92%).
+    # 2 keeps peak compiler RSS ~1-1.5GiB; incremental rebuilds make the
+    # slow first pass a one-time cost.
+    mn01_build_jobs: 2
+    # tools/ui/dist stub — see "Stub UI dist" task below.
+    mn01_ui_dist: "{{ mn01_src_dir }}/3rdparty/llama.cpp/tools/ui/dist"
+
+  tasks:
+    - name: Scope guard — apply requires --limit mn01
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'mn01'
+          - (not (mn01_bitnet_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit mn01; apply additionally requires
+          -e mn01_bitnet_apply=true.
+
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e mn01_bitnet_apply=true) requires
+          traceability: re-run with -e card_id=<card> or
+          -e card_ref=<ref> (ssot.ansible-change-procedure gated_apply
+          var contract).
+      when:
+        - mn01_bitnet_apply | bool
+        - not ansible_check_mode
+      tags: [always]
+
+    - name: Read MemAvailable (kB)
+      ansible.builtin.command: awk '/MemAvailable/ {print $2}' /proc/meminfo
+      register: mn01_memavail_kb
+      changed_when: false
+      check_mode: false
+
+    - name: Stat provisioning artifacts (read-only report)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: mn01_stat
+      loop:
+        - "{{ mn01_cmake_tar }}"
+        - "{{ mn01_cmake_bin }}"
+        - "{{ mn01_src_dir }}/.git"
+        - "{{ mn01_build_dir }}/bin/llama-server"
+        - "{{ mn01_model_file }}"
+        - "{{ mn01_bin_dest }}"
+        - "{{ mn01_unit_dir }}/{{ mn01_unit_name }}"
+      loop_control:
+        label: "{{ item }}"
+      check_mode: false
+
+    - name: Report provisioning state
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item }} ->
+          {{ 'present' if item.stat.exists else 'MISSING' }}
+          ({{ item.stat.size | default(0) }}B)
+      loop: "{{ mn01_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Report memory headroom vs model footprint
+      ansible.builtin.debug:
+        msg: >-
+          MemAvailable={{ (mn01_memavail_kb.stdout | int) / 1024 | round(0) }}MiB
+          — model 1.13GiB (mmap, evictable) + ~0.8GiB anon @ ctx4096;
+          unit MemoryMax=3G makes bitnet the preferred OOM victim.
+
+    # ------------------------------------------------------------------
+    # Apply path — every heavy step is guarded so re-runs converge fast.
+    # ------------------------------------------------------------------
+
+    - name: Ensure user opt dir exists
+      ansible.builtin.file:
+        path: "{{ mn_home }}/.local/opt"
+        state: directory
+        mode: "0755"
+      when: mn01_bitnet_apply | bool
+
+    - name: Stat cmake tarball (apply guard)
+      ansible.builtin.stat:
+        path: "{{ mn01_cmake_tar }}"
+      register: mn01_cmake_tar_stat
+      when: mn01_bitnet_apply | bool
+
+    - name: Download pinned cmake tarball (~50MB)
+      ansible.builtin.get_url:
+        url: "{{ mn01_cmake_url }}"
+        dest: "{{ mn01_cmake_tar }}"
+        mode: "0644"
+      when:
+        - mn01_bitnet_apply | bool
+        - not (mn01_cmake_tar_stat.stat.exists | default(false))
+
+    - name: Extract cmake tarball
+      ansible.builtin.unarchive:
+        src: "{{ mn01_cmake_tar }}"
+        dest: "{{ mn_home }}/.local/opt/"
+        remote_src: true
+        creates: "{{ mn01_cmake_bin }}"
+      when: mn01_bitnet_apply | bool
+
+    - name: Clone microsoft/BitNet (depth 1)
+      ansible.builtin.command: >-
+        git clone --depth 1
+        https://github.com/microsoft/BitNet.git "{{ mn01_src_dir }}"
+      args:
+        creates: "{{ mn01_src_dir }}/.git"
+      when: mn01_bitnet_apply | bool
+
+    - name: Init llama.cpp submodule (shallow)
+      ansible.builtin.command: >-
+        git -C "{{ mn01_src_dir }}"
+        submodule update --init --depth 1
+      when: mn01_bitnet_apply | bool
+
+    - name: Ensure model dir exists
+      ansible.builtin.file:
+        path: "{{ mn01_model_dir }}"
+        state: directory
+        mode: "0755"
+      when: mn01_bitnet_apply | bool
+
+    - name: Download BitNet b1.58 I2_S GGUF (1.13GB, resumable)
+      ansible.builtin.shell: |
+        set -e
+        curl -fL --retry 3 -C - -o "{{ mn01_model_file }}.part" "{{ mn01_model_url }}"
+        mv "{{ mn01_model_file }}.part" "{{ mn01_model_file }}"
+      args:
+        creates: "{{ mn01_model_file }}"
+      when: mn01_bitnet_apply | bool
+
+    - name: Verify GGUF size matches HF index (1187801280B)
+      ansible.builtin.stat:
+        path: "{{ mn01_model_file }}"
+      register: mn01_model_stat
+      when: mn01_bitnet_apply | bool
+
+    - name: Assert model download completed
+      ansible.builtin.assert:
+        that:
+          - mn01_model_stat.stat.size == 1187801280
+        fail_msg: >-
+          {{ mn01_model_file }} is {{ mn01_model_stat.stat.size }}B,
+          expected 1187801280B — delete the file and re-run apply.
+      when: mn01_bitnet_apply | bool
+
+    # The fork's tools/server links llama-ui unconditionally and
+    # llama-ui-embed REQUIRES the old-UI asset names (loading.html,
+    # bundle*.js/css, workbox*.js, manifest, sw.js, build/version.json).
+    # No published ggml-org/llama-ui dist (b9500..latest, verified
+    # 2026-12-31) ships loading.html, so HF provisioning always fails.
+    # tools/ui/dist/ is the script's Priority-1 source — drop stub
+    # files with the required names; the API server is all we use, the
+    # embedded web UI is a cosmetic stub on a tailnet-bound eval port.
+    - name: Ensure stub UI dist dir exists
+      ansible.builtin.file:
+        path: "{{ mn01_ui_dist }}"
+        state: directory
+        mode: "0755"
+      when: mn01_bitnet_apply | bool
+
+    - name: Stub UI dist (embed-required asset names, API-only use)
+      ansible.builtin.copy:
+        dest: "{{ mn01_ui_dist }}/{{ item.name }}"
+        content: "{{ item.content }}"
+        mode: "0644"
+      loop:
+        - {name: index.html, content: "<!doctype html><title>bitnet.cpp</title><p>API-only build — web UI not embedded.</p>"}
+        - {name: loading.html, content: "<!doctype html><title>bitnet.cpp</title>"}
+        - {name: manifest.webmanifest, content: "{}"}
+        - {name: sw.js, content: "// stub service worker\n"}
+        - {name: build.json, content: "{}"}
+        - {name: version.json, content: "{}"}
+        - {name: bundle-stub.js, content: "// stub bundle\n"}
+        - {name: bundle-stub.css, content: "/* stub bundle */\n"}
+        - {name: workbox-stub.js, content: "// stub workbox\n"}
+      loop_control:
+        label: "{{ item.name }}"
+      when: mn01_bitnet_apply | bool
+
+    # No creates-guard: reconfigure every apply so these flags stay the
+    # source of truth. NOTE: the fork gates tools/ on
+    # LLAMA_BUILD_COMMON AND LLAMA_BUILD_TOOLS — LLAMA_BUILD_SERVER=ON
+    # alone (what the root CMakeLists forces) produces NO llama-server
+    # target. All three are required.
+    - name: Configure bitnet.cpp build (Release)
+      ansible.builtin.command: >-
+        "{{ mn01_cmake_bin }}" -S "{{ mn01_src_dir }}"
+        -B "{{ mn01_build_dir }}" -DCMAKE_BUILD_TYPE=Release
+        -DLLAMA_BUILD_COMMON=ON -DLLAMA_BUILD_TOOLS=ON
+        -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_UI=OFF
+      when: mn01_bitnet_apply | bool
+
+    - name: Build llama-server target
+      ansible.builtin.command: >-
+        "{{ mn01_cmake_bin }}" --build "{{ mn01_build_dir }}"
+        --target llama-server -- -j{{ mn01_build_jobs }}
+      when: mn01_bitnet_apply | bool
+
+    - name: Install server binary to ~/.local/bin (remote->remote copy)
+      ansible.builtin.copy:
+        src: "{{ mn01_build_dir }}/bin/llama-server"
+        dest: "{{ mn01_bin_dest }}"
+        remote_src: true
+        owner: tony
+        group: tony
+        mode: "0755"
+      register: mn01_bin_copy
+      when: mn01_bitnet_apply | bool
+
+    - name: Install bitnet-server user unit
+      ansible.builtin.copy:
+        src: "{{ mn01_files }}/user-units/{{ mn01_unit_name }}"
+        dest: "{{ mn01_unit_dir }}/{{ mn01_unit_name }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      register: mn01_unit_copy
+      when: mn01_bitnet_apply | bool
+
+    - name: Enable bitnet-server (daemon-reload + enable; start below)
+      ansible.builtin.systemd:
+        name: "{{ mn01_unit_name }}"
+        scope: user
+        enabled: true
+        daemon_reload: true
+      when: mn01_bitnet_apply | bool
+
+    - name: Start bitnet-server (restart when unit/binary changed)
+      ansible.builtin.systemd:
+        name: "{{ mn01_unit_name }}"
+        scope: user
+        state: >-
+          {{ 'restarted' if (mn01_unit_copy is changed
+                              or mn01_bin_copy is changed)
+             else 'started' }}
+      when: mn01_bitnet_apply | bool
+
+    - name: Report unit + endpoint state
+      ansible.builtin.shell: |
+        printf 'unit: '
+        systemctl --user is-enabled "{{ mn01_unit_name }}" 2>/dev/null | tr -d '\n'
+        printf ' / '
+        systemctl --user is-active "{{ mn01_unit_name }}" 2>/dev/null
+        printf '\nhealth: '
+        curl -fsS -m 5 -o /dev/null -w '%{http_code}' \
+          http://100.106.196.22:11680/health 2>/dev/null || printf 'unreachable'
+        printf '\n'
+      register: mn01_bitnet_state
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show bitnet-server state
+      ansible.builtin.debug:
+        msg: "{{ mn01_bitnet_state.stdout_lines | default([]) | join(' | ') }}"
