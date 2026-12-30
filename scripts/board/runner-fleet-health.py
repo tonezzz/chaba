@@ -59,6 +59,7 @@ import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import yaml
@@ -617,6 +618,23 @@ def probe(host: str) -> dict | None:
                           f"{r.stdout[:160]}"}
 
 
+def probe_all(hosts: list) -> list:
+    """Probe every fleet host concurrently, results in `hosts` order.
+
+    Sequential probing stacks len(hosts) x SSH_TIMEOUT — under tailnet
+    congestion the ssh connect timeouts alone can exceed kanban-sync's
+    10min TimeoutStartSec (the 2026-12 cap-kill pattern). The probes are
+    independent read-only ssh calls, so a thread per host is safe; judge
+    + card writes stay serial in main()."""
+    def safe(host):
+        try:
+            return probe(host)
+        except Exception as e:
+            return {"_error": f"probe crashed: {type(e).__name__}: {e}"}
+    with ThreadPoolExecutor(max_workers=max(1, len(hosts))) as ex:
+        return list(ex.map(safe, hosts))
+
+
 def salvage_ok(host: str, chaba_path: str) -> bool:
     """merge-sweep's actual mechanism: git fetch <host>:<path> over
     tailnet ssh from tony-dell. ls-remote probes it without writing."""
@@ -1060,10 +1078,8 @@ def main() -> int:
               if p.exists() else None for k, p in REFS.items()}
     hosts = fleet()
     n_bad = n_ok = n_close = 0
-    probes = []
-    for host in hosts:
-        d = probe(host)
-        probes.append(d)
+    probes = probe_all(hosts)
+    for host, d in zip(hosts, probes):
         try:
             violations, notes = judge(host, d or {"_error": "no probe"},
                                       refsha)
