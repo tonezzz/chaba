@@ -1,7 +1,7 @@
 id: conformance-triage-door-undeclared-ungated-unit
 title: 'idc03-triage-advice-door.yml: declare expected state and route mutating runs through ansible-run.sh'
 column: backlog
-updated: 2026-12-30 19:24
+updated: 2026-12-30 20:18
 brief: 'Conformance drift from sweep 20261229: live read-only triage door is not declared in expected-state SSOT
   and plain runs mutate the user unit outside the run ledger.'
 priority: medium
@@ -342,5 +342,12 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 20:18
+  from: devin
+  text: 'Fixed via PR #575 (merged 2026-12-30). (1) triage-advice-door.service declared in ssot.audit.hosts.yml
+    idc03 expected_services (user scope, active, non-critical) + playbook_registry entry in ssot.ansible-change-procedure.yml.
+    (2) Playbook header documents ansible-run.sh as the mutating path; --check/--diff stays read-only. (3) Health
+    verify now asserts HTTP 200 with 5x3s retries (failed_when:false removed) — a gated apply fails if the door
+    stays down. Verified: --syntax-check rc=0, --check --lim'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
