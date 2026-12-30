@@ -1,7 +1,7 @@
 id: fleet-status-mddb-growth-metric-likely-b-198301
 title: 'fleet-status mddb growth metric likely bogus: cms +72G/wk on a 5.3G DB'
 column: backlog
-updated: 2026-12-30 14:58
+updated: 2026-12-30 15:02
 autonomy: t2
 tags:
 - ops
@@ -67,5 +67,12 @@ comms:
     via freelist bloat (job-runs collection alone = 708k docs of churn), then a scheduled compactor reclaimed it.
     A compaction cadence mechanism ALREADY EXISTS: mddb-compact-latest-{cms,ops,leader}.json state files show runs
     on 12-29/12-30, all ''skipped - below size floor'' (cms floo'
+- at: 2026-12-30 15:02
+  from: devin
+  text: 'RE-SCOPE (supersedes ''likely bogus'' in title - metric verified real): work items in priority order. (1)
+    CHURN SOURCE: job-runs collection = 708k docs rewritten constantly is the likely bloat driver - investigate
+    doc TTL/pruning or write-batching to cut peak DB size at source. (2) REGRESSION DISCONTINUITY: fleet-status.py
+    mddb_growth() least-squares is meaningless across compaction drops - reset slope window on >50% single-step
+    decrease so it stops false-alarming between compactions. (3) COMPACT '
 spec_verified: '2026-12-30'
 ansible: 'na: metric-source code investigation + fix, no infra mutation'
