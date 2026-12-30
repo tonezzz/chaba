@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-30 08:01
+updated: 2026-12-30 08:02
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,24 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-25 09:05
-  from: devin
-  text: 'phone-cmd: exec echo SD1+Ly5jYWNoZTtjZCAkSC9odWdnaW5nZmFjZS9odWI7eGFyZ3MgLXIgcm0gLWYgPC90bXAvaGZvcnBoYW5zMjtweXRob24zIC1tIHBpcCBjYWNoZSBwdXJnZSA+L2Rldi9udWxsIDI+JjE7dHJpdnkgY2xlYW4gLS1hbGwgPi9kZXYvbnVsbCAyPiYxO2R1IC1zaCAkSC9waXAgJEgvdHJpdnkgfi8ubnBtICRIL2h1Z2dpbmdmYWNlL2h1Yi9ibG9icyAyPi9kZXYvbnVsbDtkZiAtaCAvaG9tZXx0YWlsIC0x|ssh
-    -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.75.102.88 ''base64 -d|bash''" 2>&1;echo
-    RC:$?;true'
-- at: 2026-12-25 09:05
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec echo Y2Qgfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHVifHxleGl0O2ZpbmQgbW9kZWxzLS0qIC10eXBlIGwgLWV4ZWMgcmVhZGxpbmsge30gXDsgMj4vZG`:
-
-    45 /tmp/hfrefs
-
-    RC:0'
-  req: 7302cfb3c7dd4cf694f929c54315839a
-- at: 2026-12-25 09:05
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec echo cm0gLXJmIH4vLm5wbS9fbnB4O2VjaG8gTlBYOiQ/O1VWX0xPQ0tfVElNRU9VVD01IH4vLmxvY2FsL2Jpbi91diBjYWNoZSBjbGVhbiAyPiYxfH`:\nNPX:0\nClearing
-    cache at: .cache/uv\nNo cache entries found\nUVRC:0\n8.0K\t/home/tony/.cache/uv\nRC:1"
-  req: 61a724f4823444f588d4061699543b38
 - at: 2026-12-25 09:06
   from: chaba
   text: "[honor-x5d] phone-cmd `exec echo Y2Qgfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHViO3hhcmdzIC1yIHJtIC1mIDwvdG1wL2hmb3JwaGFuczI7cHl0aG9uMyAtbSBwaXAgY2FjaGUgcH`:\n9.1M\t/home/tony/.cache/pip\n4.0K\t/home/tony/.cache/trivy\n20M\t/home/tony/.npm\n5.6G\t/home/tony/.cache/huggingface/hub/blobs\n/dev/nvme0n1p3
@@ -1211,6 +1193,26 @@ comms:
     appops get com.termux SYSTEM_ALERT_WINDOW 2>&1 | head -4; echo ==POWER==; /system/bin/dumpsys power 2>&1 | grep
     -iE "wakefulness=" | head -2; echo ==SETTINGS==; /system/bin/settings get global wifi_on; /system/bin/settings
     get global airplane_mode_on; echo ==UIA==; /system/bin/uiautomator dump /sdcard/window.xml 2>&1 | head -3'
+- at: 2026-12-30 08:02
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec: echo NEST-ALIVE $(date +%s); id -un; curl -s -m 5 http://127.0.0.1:8001/ping`:
+
+    unknown command ''exec:'' — allowlist: status location photo mic nmap restart wake exec'
+  req: c6dde01286c946ad9b7c14fa0d399d82
+- at: 2026-12-30 08:02
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec /system/bin/am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+    --es open_module diagnostics 2>&1; echo `:\nException occurred while executing 'start':\njava.lang.SecurityException:
+    Permission Denial: package=com.android.shell does not belong to uid=10218\n\tat com.android.server.wm.ActivityTaskManagerService.assertPackageMatchesCallingUid(ActivityTaskManagerService.java:2736)\n\tat
+    com.android.server.wm.ActivityTaskManagerService.startActivityAsUser(ActivityTask"
+  req: 17e4be61e133406aa2786211df6271ff
+- at: 2026-12-30 08:02
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec echo ==CONN==; /system/bin/cmd connectivity 2>&1 | head -25; echo ==APPOPS==;
+    /system/bin/cmd appops get com.termux`:\n==CONN==\n==APPOPS==\n\nException occurred while executing 'get':\njava.lang.SecurityException:
+    uid 10218 does not have android.permission.GET_APP_OPS_STATS.\n\tat android.app.ContextImpl.enforce(ContextImpl.java:2533)\n==POWER==\n==SETTINGS==\n\nException
+    occurred while executing 'get':\njava.lang.SecurityException: Permission Denial: getCurrentUser() from pid=2"
+  req: e6428e0af6a34a83b4454d984dfd8135
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
