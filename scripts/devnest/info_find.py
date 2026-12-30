@@ -48,6 +48,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -57,15 +58,18 @@ REPO = Path(__file__).resolve().parents[2]
 
 # all sources the capability knows; local = runnable inside this
 # process, agent = need the invoking agent's own tools
-SOURCES_LOCAL = ("ssot", "code", "health", "mddb", "mcp", "fanout")
+SOURCES_LOCAL = ("ssot", "code", "health", "mddb", "mcp", "fanout",
+                 "ansible")
 SOURCES_AGENT = ("web", "github")
 SOURCES_ALL = SOURCES_LOCAL + SOURCES_AGENT
 
 # rank order (SKILL step 12): semantic docs first, official web second,
 # github precedent third, SSOT fourth, code last. fanout sits with web —
-# it is the broad declared-source recall layer (OPS-2428).
-RANK = {"mddb": 0, "web": 1, "github": 2, "fanout": 1, "ssot": 3,
-        "health": 3, "mcp": 4, "code": 5}
+# it is the broad declared-source recall layer (OPS-2428); ansible sits
+# with it — the board-api playbook catalog is a live structured index,
+# not a repo grep (OPS-3657/OPS-3746).
+RANK = {"mddb": 0, "web": 1, "github": 2, "fanout": 1, "ansible": 1,
+        "ssot": 3, "health": 3, "mcp": 4, "code": 5}
 
 STATUS_OK = "ok"
 STATUS_SKIPPED = "skipped"       # planner did not route to it
@@ -74,7 +78,7 @@ STATUS_UNAVAILABLE = "unavailable"  # reachable check failed / denied
 STATUS_ERROR = "error"           # adapter raised
 
 INTENTS = ("mcp", "service-health", "ssot", "code", "web", "explore",
-           "general-doc")
+           "ansible", "general-doc")
 
 DEFAULT_MDDB_URL = os.environ.get(
     "INFO_FIND_MDDB_URL", "http://100.102.134.91:11027").rstrip("/")
@@ -83,6 +87,12 @@ DEFAULT_MDDB_COLLECTIONS = [
         "INFO_FIND_MDDB_COLLECTIONS",
         "infrastructure-ssot,chaba-docs,chaba-lessons,devin-kb"
     ).split(",") if c.strip()]
+
+# board-api base — the unified mutation+discovery door (OPS-3657). The
+# ansible catalog adapter is read-only; override for other deployments.
+BOARD_API_URL = os.environ.get(
+    "INFO_FIND_BOARD_API",
+    "https://idc03.taila0626a.ts.net:10000").rstrip("/")
 
 MDDB_HEALTH_TIMEOUT = 5
 MDDB_SEARCH_TIMEOUT = 15
@@ -178,22 +188,36 @@ def _term_re(query: str):
 
 # ------------------------------------------------------------ intent
 
-def classify(query: str) -> str:
+# Trade-specific terms only route to `web` inside the trade project —
+# the trade app retired 2026-12-12 and these words ("split", "swap",
+# "dividend") misfire on ordinary chaba queries (OPS-3746).
+_TRADE_TERMS = (r"stock|swap|restructuring|corporate action|dividend"
+                r"|split|amalgamation|settrade|banpu|ptt|price jump")
+_WEB_GENERIC = (r"news|current event|google|web search|web|external")
+
+
+def classify(query: str, project: str = "") -> str:
     """query -> intent. Same routing table as the original
     .devin/skills/info-find planner plus the documented `explore`
     intent (feature/option expansion -> internal first, then the
-    GitHub precedent rung, then generic web)."""
+    GitHub precedent rung, then generic web) and the `ansible`
+    intent (playbook/inventory discovery -> board-api catalog first,
+    OPS-3657). `project` gates the retired-trade terms."""
     q = query.lower()
     if re.search(r"(\b|^)(mcp|mcp-call|mcp-tool|mcp server)(\b|$)", q):
         return "mcp"
     if re.search(
+        r"(\b|^)(ansible|playbook|playbooks|inventory|ansible-run)"
+        r"(\b|$)|ansible/playbooks|playbooks/", q):
+        return "ansible"
+    if re.search(
         r"(\b|^)(service|down|restart|status|health|container|podman"
         r"|docker|systemctl|logs)(\b|$)", q):
         return "service-health"
-    if re.search(
-        r"(\b|^)(stock|swap|restructuring|corporate action|dividend"
-        r"|split|amalgamation|settrade|price jump|news|current event"
-        r"|google|web search|web|external)(\b|$)", q):
+    web_terms = _WEB_GENERIC
+    if project == "trade":
+        web_terms = _TRADE_TERMS + "|" + _WEB_GENERIC
+    if re.search(r"(\b|^)(" + web_terms + r")(\b|$)", q):
         return "web"
     if re.search(
         r"(\b|^)(ssot|config/ssot|docs/ssot|focus|jobs|infrastructure"
@@ -217,16 +241,19 @@ def classify(query: str) -> str:
 def build_plan(query: str, session: str, project: str, *,
                quick: bool = False, force_web: bool = False,
                max_results: int = 5) -> dict:
-    intent = "web" if force_web else classify(query)
+    intent = "web" if force_web else classify(query, project)
+    doc_intents = ("ssot", "general-doc", "code", "explore", "ansible")
     use = {
-        "use_mddb": not quick and intent in ("ssot", "general-doc",
-                                             "code", "explore"),
+        "use_mddb": not quick and intent in doc_intents,
         "use_ssot": intent in ("ssot", "general-doc", "service-health",
-                               "code", "explore"),
+                               "code", "explore", "ansible"),
         "use_grep": intent in ("code", "general-doc", "service-health",
-                               "explore"),
+                               "explore", "ansible"),
         "use_health": intent == "service-health",
         "use_mcp": intent == "mcp",
+        # the board-api playbook catalog is the authoritative index for
+        # ansible-discovery queries (OPS-3657); remote -> quick skips it
+        "use_ansible": intent == "ansible" and not quick,
         # fanout is the declared-source recall layer — every non-quick
         # intent benefits (OPS-2428); quick stays local-only
         "use_fanout": not quick,
@@ -253,6 +280,7 @@ def build_plan(query: str, session: str, project: str, *,
                                         for e in CODE_EXTS) + "}",
         "health_glob": "**/ssot*health*.yml",
         "mcp_policy_glob": "**/ssot.mcp-tools.yml",
+        "board_api": BOARD_API_URL,
         "mddb_url": DEFAULT_MDDB_URL,
         "mddb_collections": list(DEFAULT_MDDB_COLLECTIONS),
     }
@@ -356,6 +384,9 @@ def mddb_health(url: str = DEFAULT_MDDB_URL,
 
 
 def ad_mddb(root: Path, query: str, plan: dict) -> dict:
+    if plan.get("offline"):
+        return _env("mddb", STATUS_UNAVAILABLE,
+                    reason="offline mode — remote probes skipped")
     h = mddb_health(plan["mddb_url"])
     if h["status"] != STATUS_OK:
         return _env("mddb", STATUS_UNAVAILABLE,
@@ -483,6 +514,97 @@ def ad_fanout(root: Path, query: str, plan: dict) -> dict:
                 count=len(results), sources=per_source)
 
 
+ANSIBLE_TIMEOUT = 15
+# Meta-terms that substring-match nearly every catalog entry — drop them
+# from the term-by-term fallback or the result is just "all playbooks".
+ANSIBLE_META_TERMS = {
+    "ansible", "playbook", "playbooks", "host", "hosts", "inventory",
+    "which", "does", "run", "runs", "running", "use", "used", "the",
+    "for", "with", "from", "into", "any", "all", "our", "we", "can",
+}
+
+
+def _ansible_terms(query: str) -> list:
+    """Ordered probe terms for /ansible/catalog `q` (substring match):
+    depluralized stem first ("reboots" -> "reboot" matches blobs that
+    only carry the singular), then the raw term."""
+    out = []
+    for t in query_terms(query):
+        if t in ANSIBLE_META_TERMS:
+            continue
+        if t.endswith("s") and len(t) > 4:
+            out.append(t[:-1])
+        out.append(t)
+    return out
+
+
+def ad_ansible(root: Path, query: str, plan: dict) -> dict:
+    """board-api GET /ansible/catalog — the structured playbook index
+    (OPS-3657). The endpoint's `q` is a substring match over
+    name+description+hosts, so a natural-language query is retried
+    term-by-term when the full string misses."""
+    if plan.get("offline"):
+        return _env("ansible", STATUS_UNAVAILABLE,
+                    reason="offline mode — remote probes skipped")
+    base = plan.get("board_api") or BOARD_API_URL
+
+    def fetch(q: str) -> list:
+        url = (f"{base}/ansible/catalog?q="
+               f"{urllib.parse.quote(q)}&limit=25")
+        req = urllib.request.Request(url, headers={
+            "accept": "application/json",
+            "user-agent": "info-find/1.0"})
+        with urllib.request.urlopen(req, timeout=ANSIBLE_TIMEOUT) as r:
+            data = json.loads(r.read())
+        return data.get("playbooks") or [] if data.get("ok") else []
+
+    try:
+        pbs = fetch(query)
+        if not pbs:
+            seen = set()
+            for term in _ansible_terms(query):
+                for pb in fetch(term):
+                    name = pb.get("name") or pb.get("path")
+                    if name not in seen:
+                        seen.add(name)
+                        pbs.append(pb)
+                    if len(pbs) >= plan["max_results"] * 2:
+                        break
+                if len(pbs) >= plan["max_results"] * 2:
+                    break
+    except urllib.error.HTTPError as e:
+        return _env("ansible", STATUS_UNAVAILABLE,
+                    reason=f"board-api http {e.code}")
+    except Exception as e:
+        return _env("ansible", STATUS_UNAVAILABLE,
+                    reason=f"{type(e).__name__}: {e}")
+    results = []
+    for pb in pbs[:plan["max_results"] * 2]:
+        plays = pb.get("plays") or []
+        hosts = ", ".join(sorted(
+            {str(p.get("hosts") or "") for p in plays} - {""}))
+        # catalog paths are ansible/-relative ("playbooks/x.yml") —
+        # normalize to repo-relative so citations resolve in a checkout
+        raw = str(pb.get("path") or pb.get("name") or "")
+        repo_path = raw if raw.startswith(("ansible/", "/")) \
+            else f"ansible/{raw}"
+        results.append({
+            "path": repo_path,
+            "title": pb.get("name"),
+            "excerpt": ((pb.get("description") or "") +
+                        (f" — hosts: {hosts}" if hosts else ""))[:300],
+            "citation": {"endpoint": "/ansible/catalog",
+                         "name": pb.get("name"),
+                         "path": repo_path}})
+    hints = {"run": "scripts/ansible-run.sh playbooks/<name>.yml "
+                    "--limit <host> [--check --diff]",
+             "controller": "tony-dell ~/CascadeProjects/chaba",
+             "ledger": "ansible-ledger.py tail — controller-local "
+                       "~/.local/state/chaba/ansible-runs.jsonl"}
+    return _env("ansible", STATUS_OK, results=results,
+                count=len(results), hints=hints)
+
+
 def find_policy_file(root: Path) -> Path | None:
     for p in _walk_files(root, lambda p: p.name == "ssot.mcp-tools.yml"):
         return p
@@ -568,6 +690,7 @@ ADAPTERS = {
     "mddb": ad_mddb,
     "mcp": ad_mcp,
     "fanout": ad_fanout,
+    "ansible": ad_ansible,
 }
 
 AGENT_SPECS = {
@@ -586,6 +709,7 @@ def wanted_sources(plan: dict) -> list:
     flag = {"mddb": plan["use_mddb"], "ssot": plan["use_ssot"],
             "code": plan["use_grep"], "health": plan["use_health"],
             "mcp": plan["use_mcp"], "fanout": plan["use_fanout"],
+            "ansible": plan["use_ansible"],
             "web": plan["use_web"], "github": plan["use_github"]}
     return [s for s in SOURCES_ALL if flag.get(s)]
 

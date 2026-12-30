@@ -43,7 +43,11 @@ override endpoints via `INFO_FIND_MDDB_URL`,
    `general-doc`, `explore` (feature/option expansion — internal
    sources first, then the GitHub precedent rung, then generic web;
    write precedent findings onto the kanban card via board-api, not
-   chat memory).
+   chat memory), `ansible` (playbook/inventory discovery — the
+   board-api catalog adapter answers before any repo grep; execution
+   stays on `scripts/ansible-run.sh`). Trade-specific web terms
+   (stock/swap/dividend/split/…) only route inside the `trade`
+   project — they are gated out everywhere else (OPS-3746).
 
 3. **Run local sources** —
    `python3 scripts/devnest/info_find.py run --query "<q>"` executes
@@ -57,7 +61,10 @@ override endpoints via `INFO_FIND_MDDB_URL`,
    index concurrently: MDDB live-discovery, repo, board, gdrive,
    hotmail-meta, pdf-index FTS, bank-alerts, bank-txns, yomi LINE —
    with per-source freshness; when it returns hits it supersedes the
-   narrow `mddb` leg, which is skipped).
+   narrow `mddb` leg, which is skipped), `ansible` (board-api
+   `GET /ansible/catalog` — structured playbook index over
+   `ansible/playbooks/`; substring `q` with term/stem fallback;
+   override base via `INFO_FIND_BOARD_API`).
    `--sources a,b,c` restricts; `--offline` marks agent-tool sources
    `unavailable` instead of `deferred`.
 
@@ -75,9 +82,9 @@ override endpoints via `INFO_FIND_MDDB_URL`,
      (`mcp-policy <domain>` prints it), then `mcp_list_tools` +
      `mcp_call_tool` on that server only — the policy domain is the
      allowlist boundary.
-   - `mddb` semantic search may ALSO be served by an MCP docs server
-     when the direct HTTP bank is unreachable — an equivalent source,
-     record which path produced the result.
+   - `mddb` semantic search may ALSO be served by the `mddb` MCP
+     server's search tools when the direct HTTP bank is unreachable —
+     an equivalent source, record which path produced the result.
    If you lack the tool a deferred source needs, report it
    `unavailable` — never fake results.
 
@@ -89,7 +96,8 @@ override endpoints via `INFO_FIND_MDDB_URL`,
    and say so.
 
 6. **Answer with citations** — results are pre-ranked (mddb > web >
-   github precedent > ssot/health > mcp > code), deduped by citation.
+   github precedent > fanout/ansible > ssot/health > mcp > code),
+   deduped by citation.
    Every claim carries its citation: `{path, lines}` for repo files,
    `{collection, id, path}` for mddb, `{url}` for web. If nothing
    matches, say so and offer: rephrase, broaden, or `--web`.
