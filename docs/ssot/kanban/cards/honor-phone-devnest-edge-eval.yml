@@ -29,15 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-25 09:03
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec echo cm0gLXJmIH4vLm5wbS9fbnB4O2VjaG8gTlBYOiQ/O1VWX0xPQ0tfVElNRU9VVD01IH4vLmxvY2FsL2Jpbi91diBjYWNoZSBjbGVhbiAyPiYxfH`:\nNPX:0\nClearing
-    cache at: .cache/uv\nNo cache entries found\nUVRC:0\n8.0K\t/home/tony/.cache/uv\nRC:1"
-  req: 8a60233c48334560a4d0d0c5a0a4705b
-- at: 2026-12-25 09:03
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec echo Y2Qgfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHVifHxleGl0O2ZpbmQgYmxvYnMgLXR5cGUgZiAhIC1uYW1lICIqLmxvY2siICEgLW5hbWUgIioucm`:\nO:1\n2\ttotal\nRC:0"
-  req: 04e45d0cd2a54d9786d991d0a7c0579a
 - at: 2026-12-25 09:04
   from: devin
   text: 'phone-cmd: exec echo Y2Qgfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHViO3hhcmdzIC1yIHJtIC1mIDwvdG1wL2hmb3JwaGFuczI7cHl0aG9uMyAtbSBwaXAgY2FjaGUgcHVyZ2UgPi9kZXYvbnVsbCAyPiYxO2NvbW1hbmQgLXYgdHJpdnkgPi9kZXYvbnVsbCYmdHJpdnkgY2xlYW4gLS1hbGwgPi9kZXYvbnVsbCAyPiYxO2R1IC1zaCB+Ly5jYWNoZS9waXAgfi8uY2FjaGUvdHJpdnkgfi8ubnBtIH4vLmNhY2hlL2h1Z2dpbmdmYWNlL2h1Yi9ibG9icyAyPi9kZXYvbnVsbDtkZiAtaCAvaG9tZXx0YWlsIC0x|ssh
@@ -1205,6 +1196,20 @@ comms:
 
     unknown command ''exec:'' — allowlist: status location photo mic nmap restart wake exec'
   req: d9159a4f805a44858387ca8e91784b85
+- at: 2026-12-30 08:00
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec /system/bin/am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+    --es open_module diagnostics 2>&1; echo `:\nStarting: Intent { cmp=dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+    (has extras) }\n\nException occurred while executing 'start':\njava.lang.SecurityException: Permission Denial:
+    package=com.android.shell does not belong to uid=10218\n\tat com.android.server.wm.ActivityTaskManagerService.assertPackageMatchesCallingUid(ActivityTaskManagerService.java:2"
+  req: 858fbc16d5924673a05061071d8c92c8
+- at: 2026-12-30 08:00
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec /system/bin/cmd activity start-activity -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+    --es open_module diag`:\nStarting: Intent { cmp=dev.chaba.phone.debug/dev.chaba.phone.MainActivity (has extras)
+    }\n\nException occurred while executing 'start-activity':\njava.lang.SecurityException: Permission Denial: package=com.android.shell
+    does not belong to uid=10218\n\tat com.android.server.wm.ActivityTaskManagerService.assertPackageMatchesCallingUid(ActivityTaskManagerServi"
+  req: 901b4648e25846d5b6727541ff4fc976
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
