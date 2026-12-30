@@ -1,7 +1,7 @@
 id: litellm-or-credits-poll-spend-hook-dedup
 title: 'litellm: or-credits-poll.py vs spend-hook.py — dedup/ownership decision'
 column: backlog
-updated: 2026-12-30 20:22
+updated: 2026-12-30 20:30
 spec: 'or-credits-poll.py (committed 2026-12-30, fixes 100% ENOENT fails) and spend-hook.py both write/consume or-credits
   data on idc03. Decide: keep poll as scheduled truth, or fold into spend-hook path; document owner in ssot.jobs.yml
   litellm section. Follow-up from fleet-chronic-job-failures-triage.'
@@ -361,10 +361,13 @@ comms:
 - at: 2026-12-30 20:22
   from: chaba
   text: 'con01 defers: {"error": "not claimable (status=failed)"}'
+- at: 2026-12-30 20:30
+  from: devin
+  text: retry requested
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798636953
+  status: queued
+  queued_at: 1798637452
   task_class: report_triage
   lane: free_lane
   agent_profile: ops-bounded-report
@@ -373,7 +376,7 @@ action:
     required_fields:
     - decision
     - owner
-  attempts: 2
+  attempts: 0
   executor: opencode
   artifact: evals/opencode-lane/out/litellm-or-credits-poll-spend-hook-dedup.json
   lane_envelope:
@@ -422,9 +425,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  result: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
-  runner: idc02
 claim:
   since: 2026-12-30 20:22
 ansible: 'na: repo decision + ssot.jobs.yml ownership doc only; job units already ansible-rendered'
