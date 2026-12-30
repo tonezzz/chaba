@@ -11,9 +11,13 @@
 # Script (repo, not copied): scripts/board/triage-advice-door.py in
 # the served checkout (%h/CascadeProjects/chaba-tony-dell).
 #
-# --check is a read-only report. Plain run converges the unit file.
-# Enabling/starting the service is gated and requires card traceability:
-#   ansible-playbook playbooks/idc03-triage-advice-door.yml \
+# Converge model: the unit-file copy IS the converge (idempotent,
+# content-pinned) — same contract as deploy-mcp-scripts.yml /
+# immich-converge.yml file copies. Enable/start/daemon-reload stay
+# gated. --check/--diff is the read-only report. ANY mutating run
+# (plain ansible-playbook copies the unit) MUST go through the run
+# ledger — use scripts/ansible-run.sh, never bare ansible-playbook:
+#   scripts/ansible-run.sh playbooks/idc03-triage-advice-door.yml \
 #     --limit idc03 -e triage_door_apply=true -e card_id=<card>
 #
 # Rollback: systemctl --user disable --now triage-advice-door.service
@@ -89,7 +93,9 @@
         status_code: 200
       register: triage_door_health
       changed_when: false
-      failed_when: false
+      retries: 5
+      delay: 3
+      until: triage_door_health.status == 200
       when:
         - triage_door_apply | bool
         - not ansible_check_mode
