@@ -1,0 +1,133 @@
+---
+# xrdp-disable-dynamic-resizing.yml — apply the approved xrdp reconnect
+# SIGSEGV workaround (card xrdp-sigsegv-reconnect-tony-dell OPS-2968 /
+# spec-gap OPS-3640; Tony's approved board answer 2026-12-30 04:28:
+# "Apply enable_dynamic_resizing=false to [Xorg] in /etc/xrdp/xrdp.ini +
+# restart xrdp.service only").
+#
+# What apply mode does:
+#   - Ensures `enable_dynamic_resizing=false` inside the [Xorg] stanza of
+#     /etc/xrdp/xrdp.ini (lineinfile, backup: true). This disables the
+#     DRDYNVC DisplayControl channel for Xorg sessions — removes the
+#     resize_queue NULL-deref crash class behind the intermittent child
+#     SIGSEGV on reconnect (upstream neutrinolabs/xrdp#3672, fixed in
+#     0.10.5; Ubuntu resolute still ships 0.10.1-4.1ubuntu0.1). Keeps
+#     egfx/GFX. Reversible: delete the line (xrdp.ini.<ts> backup also
+#     written by lineinfile).
+#   - Restarts xrdp.service ONLY — never xrdp-sesman.service (a sesman
+#     restart orphans live X sessions; there are none to orphan anyway,
+#     but the approved scope is xrdp.service only).
+#   - Verifies the option landed under [Xorg], xrdp.service is active,
+#     and tcp/3389 is listening again.
+#
+# Safety model (same as remote-access-xrdp-tailscale.yml):
+#   - Probe-only by default: reports the current stanza, no mutation.
+#   - Mutation requires -e xrdp_resize_apply=true, -e card_id=<card>,
+#     and an explicit --limit.
+#
+# Usage from the Ansible controller (tony-dell works — vault become):
+#   scripts/ansible-run.sh playbooks/xrdp-disable-dynamic-resizing.yml \
+#     --check --diff --limit tony-dell
+#   scripts/ansible-run.sh playbooks/xrdp-disable-dynamic-resizing.yml \
+#     --limit tony-dell -e xrdp_resize_apply=true \
+#     -e card_id=xrdp-sigsegv-reconnect-tony-dell-spec-gap
+# Rollback: lineinfile state=absent for the option (or restore
+# /etc/xrdp/xrdp.ini.<ts>) then `systemctl restart xrdp.service`.
+
+- name: Apply approved xrdp dynamic-resizing workaround
+  hosts: "{{ xrdp_resize_hosts | default('tony-dell') }}"
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    xrdp_resize_apply: false
+    xrdp_ini_path: /etc/xrdp/xrdp.ini
+    xrdp_resize_section: Xorg
+    xrdp_service_name: xrdp.service
+
+  tasks:
+    - name: Validate playbook variables
+      ansible.builtin.assert:
+        that:
+          - xrdp_ini_path is match('/etc/xrdp/xrdp\.ini$')
+          - xrdp_resize_section | length > 0
+          - xrdp_service_name == 'xrdp.service'
+        fail_msg: >-
+          refusing unsafe targets: ini={{ xrdp_ini_path }}
+          section={{ xrdp_resize_section }} service={{ xrdp_service_name }}
+          (sesman must never be restarted by this playbook — it orphans
+          live X sessions).
+
+    - name: Read current [{{ xrdp_resize_section }}] stanza
+      ansible.builtin.shell: >-
+        sed -n '/^\[{{ xrdp_resize_section }}\]/,/^\[/p' {{ xrdp_ini_path }}
+      register: xrdp_section_before
+      changed_when: false
+      check_mode: false
+
+    - name: Report current stanza
+      ansible.builtin.debug:
+        msg:
+          - "{{ inventory_hostname }} apply={{ xrdp_resize_apply | bool }} section=[{{ xrdp_resize_section }}]"
+          - "{{ xrdp_section_before.stdout_lines }}"
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          xrdp-disable-dynamic-resizing apply requires
+          -e xrdp_resize_apply=true, -e card_id=<CARD>, and an explicit
+          --limit <host>.
+      when: xrdp_resize_apply | bool
+
+    - name: Ensure enable_dynamic_resizing=false in [{{ xrdp_resize_section }}]
+      ansible.builtin.lineinfile:
+        path: "{{ xrdp_ini_path }}"
+        regexp: '^enable_dynamic_resizing='
+        line: 'enable_dynamic_resizing=false'
+        insertafter: '^\[{{ xrdp_resize_section }}\]'
+        backup: true
+      register: xrdp_ini_change
+      when: xrdp_resize_apply | bool
+
+    - name: Restart xrdp.service only (never sesman)
+      ansible.builtin.systemd_service:
+        name: "{{ xrdp_service_name }}"
+        state: restarted
+      when:
+        - xrdp_resize_apply | bool
+        - xrdp_ini_change is changed
+
+    - name: Verify option landed inside [{{ xrdp_resize_section }}]
+      ansible.builtin.shell: >-
+        set -o pipefail;
+        sed -n '/^\[{{ xrdp_resize_section }}\]/,/^\[/p' {{ xrdp_ini_path }}
+        | grep -c '^enable_dynamic_resizing=false'
+        | grep -qx '1'
+      changed_when: false
+      when:
+        - xrdp_resize_apply | bool
+        - not ansible_check_mode
+
+    - name: Verify xrdp.service active and tcp/3389 listening
+      ansible.builtin.shell: >-
+        set -e;
+        systemctl is-active --quiet {{ xrdp_service_name }};
+        ss -ltn | grep -q ':3389\b'
+      changed_when: false
+      when:
+        - xrdp_resize_apply | bool
+        - not ansible_check_mode
+
+    - name: Report result
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: apply={{ xrdp_resize_apply | bool }}
+          section=[{{ xrdp_resize_section }}]
+          ini_changed={{ xrdp_ini_change.changed | default('n/a') }}
+          rollback: remove the line (or restore xrdp.ini.<ts>) +
+          systemctl restart {{ xrdp_service_name }}
