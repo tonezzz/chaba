@@ -214,10 +214,23 @@ domains:
                            # offline mid-first-pull ~06:50 (OPS-3704,
                            # recovered ~09:11); /home now 100% full —
                            # disk-auto-tony-omen-home tracks it.
+                           # BITNET SCREEN 2026-12-31
+                           # (nestcode-bitnet-cpp-unit): infra DELIVERED
+                           # — bitnet-server.service on mn01 via
+                           # ansible/playbooks/mn01-bitnet-server.yml
+                           # (user unit, tailnet :11680, OpenAI-compat,
+                           # declared ssot.services+audit.hosts); NEW
+                           # --backend openai in run_eval/stage1_screen.
+                           # Screen 0/9 parse_ok (pc arm, partial —
+                           # stopped: mn01 memory thrash + unit SIGKILL
+                           # x2; signal decisive vs 80% gate). Model is
+                           # the BASE checkpoint — no instruct tuning;
+                           # needs a BitNet-instruct GGUF to re-screen.
                            # Reports: evals/nestcode/reports/
                            # 2026-12-29-p0-rust-ablation.md,
                            # 2026-12-30-p0-followup-reps-ref-tests.md,
-                           # 2026-12-30-qwen25coder-stage1-screen.md
+                           # 2026-12-30-qwen25coder-stage1-screen.md,
+                           # 2026-12-31-bitnet-stage1-screen.md
                            # PYTHON SUBSET SWEEP 2026-12-29/30
                            # (BEN-3570, OPS-3605/3631/3663):
                            # --backend litellm added (OpenAI-compat
@@ -268,6 +281,9 @@ domains:
       suites (synthesized once per task_key from prompt+
       reference_diff, cached in heldout/, shared across arms),
       --store-raw persists stage2_raw for offline rescoring.
+      EXTENDED 2026-12-31 (nestcode-bitnet-cpp-unit): --backend openai
+      (NESTCODE_OPENAI, no-auth /v1/chat/completions — mn01
+      bitnet-server llama.cpp fork at http://100.106.196.22:11680).
     eval_home: >-
       evals/nestcode/ for arm packets (manifest/results/report/verdict
       per docs/kb/ncm-jev-nest-exploration-procedure.md packet
@@ -277,7 +293,7 @@ domains:
       ncm-coarse-to-fine:      {status: "eval'd",     evidence: 'ncm-code-blocks OPS-1325 — NCM proper retired (tokenizer collapse, packet-util-ext); composition lane watch +0.33..+0.53', next: 'reframe as stage-1 pseudocode artifact; NCM reopens only with working multiscale tokenizer'}
       slm-prompt-strategies:   {status: candidate,   evidence: 'S5 §5 — role/few-shot/CoT/constraint blocks', next: 'prompt-arm ablation in nestcode suite'}
       rust-models-compiler-loop: {status: "eval'd",     evidence: 'OPS-3636 reps=3 (n=33/arm): pc beats direct (+16pp 1st-pass 64% vs 48%, -31% fix-iters 0.73 vs 1.06, 70% vs 67% held-out, fewer total tokens); pct worse than pc; qwen2.5-coder:7b failed 80% parse gate (59%)', next: 'JSON-mode/grammar constraint for stage-1 + OPS-3745 synthetic Python corpus'}
-      bitnet-b1.58-cpu:        {status: candidate,   evidence: 'Verified 2026-12-30: microsoft/bitnet-b1.58-2B-4T (+bf16/gguf) + BitRL (arxiv 2604.24273)', next: 'bitnet.cpp host build/perf test on mn01/idc03 (Ansible) + stage-1 screen'}
+      bitnet-b1.58-cpu:        {status: "eval'd",     evidence: '2026-12-31 (nestcode-bitnet-cpp-unit): bitnet.cpp llama-server unit LIVE on mn01 (ansible/playbooks/mn01-bitnet-server.yml, OpenAI-compat :11680, ~8-10 tok/s idle); stage1_screen --backend openai (NEW) scored 0/9 parse_ok — HF GGUF is the BASE checkpoint (Human:/BITNETAssistant: template, no instruct tuning) + mn01 7.1GiB/no-swap thrashes under sustained load (SIGKILL x2, tg 8.4->0.5 t/s). GATE FAILED, no eval arm', next: 'only revisit with a BitNet INSTRUCT/finetuned GGUF; --backend openai adapter stays for tailnet-local endpoints'}
       laya-395m-decision:      {status: "eval'd",     evidence: 'Verified convaiinnovations/laya (421M/395M Apache-2.0); KNB-3614 zero-shot CPU torch scored 0.372/0.308 acc @ 39-51s p50', next: 'only revisit with ONNX + task fine-tuning (RLCD)'}
       jev-vs-open-weight:      {status: "eval'd",     evidence: 'jevos live + KNB-3614: jaredpalmer/kev-0.8b CUDA beat jevos (0.660 vs 0.638 acc, 0 parse fails, 0.65-1.0s vs 16.7s p50; ECE 0.19-0.21); baselabs/* and nimble-9b VRAM-blocked locally', next: 'calibrate kev-0.8b (temp refit) or gate hosted baselabs/* spend'}
       cicd-test-strategy:      {status: reference,   evidence: 'S5 §1-4 — Semgrep/SonarQube/GHA; maps to existing tier+packet gates', next: 'nothing to adopt; optional Semgrep in dispatch close-out (separate card if wanted)'}
@@ -298,9 +314,10 @@ domains:
       rosters. Ecosystem is bigger than inventoried: also Bison-1,
       Groundhog-1 (Baseten), Clef family (Cloudflare), Sage-2,
       Gemini Decision 1/2, Microsoft Decision-1, d1-ultra/d1.1,
-      Aplomb-1, GPT-6 Luna Decisions, Alibaba Decision. STILL OPEN:
-      BitNet 2B checkpoint + bitnet.cpp build on mn01/idc03 (hardware
-      test, not a claim check). List lives at the bottom of
+      Aplomb-1, GPT-6 Luna Decisions, Alibaba Decision. RESOLVED
+      2026-12-31: BitNet 2B checkpoint + bitnet.cpp build on mn01
+      DONE (nestcode-bitnet-cpp-unit — unit live, screened 0/9
+      parse_ok, base-model rejected). List lives at the bottom of
       docs/kb/nestcode-research-corpus.md.
 
 # future domains named in nest-collective-bench, parked until a corpus
