@@ -1,7 +1,7 @@
 id: conformance-openchamber-update-ungated-patch-loss
 title: 'openchamber-update.yml: ungated npm install/restart can drop managed OpenChamber patches'
 column: doing
-updated: 2026-12-31 00:15
+updated: 2026-12-31 00:20
 brief: 'Conformance drift from sweep 20261229: playbook bypasses the governed openchamber-update.service patch chain
   and has no approval/card gate.'
 priority: medium
@@ -430,6 +430,13 @@ comms:
     in this repo converge on a gated-apply pattern (`*_ap; [config-drift-audit] tony-macbook apport-autoreport.service:
     confirmed failing —; "On hosts without ~/.config/secrets/ansible-vault-password, ansible-playbook fai; Ungated-mutation
     playbooks keep surfacing in this sweep famil'
+- at: 2026-12-31 00:20
+  from: devin
+  text: 'done: openchamber-update.yml rewritten as gated wrapper — no npm/restart/patch tasks remain; apply requires
+    openchamber_update_apply=true + card_id/card_ref + --limit, then starts the host''s own openchamber-update.service
+    (npm + fail-loud models.status/error-hints re-apply + restart). Verified live on idc02: --syntax-check rc=0,
+    --check rc=0 changed=0, apply-without-card and apply-without-limit both fail their asserts. Also registered
+    in playbook_registry, declared node capability for idc02 (+pr'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
 claim:
