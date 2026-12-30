@@ -1,7 +1,7 @@
 id: instrument-state-obsidian-projection-das-49d25c
 title: 'instrument-state: Obsidian projection — dashboard notes + manual impulse input channel'
 column: doing
-updated: 2026-12-30 09:29
+updated: 2026-12-30 10:25
 tags:
 - instrument-state
 - obsidian
@@ -10,9 +10,9 @@ note: 'Follow-on OPS-3666/MEM-3705. Two surfaces, two sync directions:
 
 
   READ (vault <- model): daily/weekly render of instrument-state snapshots as Obsidian notes — instruments/goldTHB.md
-  with YAML frontmatter (dims, gauges, impulses applied, links to impulse notes), Dataview-friendly. Vault
-  on idc03 ~/obsidian-app/vault syncs from docs/ada-memory — FIRST verify which repo dir maps to the vault
-  before choosing output path (check sync config/cron).
+  with YAML frontmatter (dims, gauges, impulses applied, links to impulse notes), Dataview-friendly. Vault on idc03
+  ~/obsidian-app/vault syncs from docs/ada-memory — FIRST verify which repo dir maps to the vault before choosing
+  output path (check sync config/cron).
 
 
   WRITE (model <- vault): the unique value — Tony''s d...'
@@ -33,25 +33,32 @@ comms:
   text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares channel)'
 - at: 2026-12-30 09:29
   from: chaba
-  text: 'possible duplicate/overlap: live card ''or-key-rotation-jan21-ada-ha-tony'' (backlog/idle shares
-    dashboard)'
+  text: 'possible duplicate/overlap: live card ''or-key-rotation-jan21-ada-ha-tony'' (backlog/idle shares dashboard)'
 - at: 2026-12-30 09:29
   from: devin
   text: wave 2 — queue after OPS-3720 merges (state.py + impulses.yaml collision). OPS-3722 parallel-safe.
-spec: "OPS-3721 — Obsidian projection for instrument-state (follow-on OPS-3666/MEM-3705/OPS-3720).\n\n\
-  == INPUT CONTRACT (core deliverable) — Tony manual impulses ==\nLocation: docs/ada-memory/note/impulse-<instrument>-<yyyymmdd>-<slug>.md\
-  \ — FLAT .md directly in note/ (vault->MDDB sync glob is non-recursive; subdirs invisible).\nFrontmatter\
-  \ (only managed fields survive vault->MDDB): kind: note, subject: instrument-impulse, status: active,\
-  \ source: manual.\nBody: free-text reasoning + fenced ```impulse YAML block:\n  instrument: goldTHB\n\
-  \  event_date: YYYY-MM-DD   # default note date\n  signature: <name>        # optional — reuse impulses.yaml\
-  \ signature dims\n  magnitude/confidence/halflife_days: optional overrides\n  dims: {dim: delta}   \
-  \    # optional free-form deltas (alternative to signature)\n  note: \"reasoning\"\nTransport: Obsidian\
-  \ edit on idc03 -> hourly ada-memory-sync -> MDDB ada-ha-bank-note-tony -> state.py load_manual_impulses()\
-  \ (/search, filter meta.subject==instrument-impulse, parse block) -> impulse source tony:<key>, valid_at=event_date.\n\
-  Lifecycle: retraction = set status: retracted|expired in frontmatter (vault file deletion does NOT delete\
-  \ the MDDB doc — sync lacks --delete-remote).\n\n== READ surface ==\nobsidian_sync.py renders out/obsidian/instrument-state/goldTHB.md\
-  \ with YAML frontmatter (dims map, gauges, as_of, applied impulses) -> rsync to idc03:~/CascadeProjects/chaba-vault/docs/ada-memory/instrument-state/.\
-  \ Folder NOT bank-mapped -> ada-memory-sync ignores it -> pure Obsidian surface. Dataview-friendly keys.\
-  \ Third exec on instrument-state-daily job.\n\n== Done ==\n- [ ] state.py applies a manual impulse end-to-end\
-  \ (test note -> MDDB -> snapshot)\n- [ ] dashboard note visible in Obsidian at idc03:8443 after daily\
-  \ run\n- [ ] contract documented in experiments/instrument-state/README.md\n- [ ] card comms updated"
+- at: 2026-12-30 10:25
+  from: devin
+  text: 'OPS-3721 shipped — PR #536 merged, unit converged (3 execs live on tony-dell).
+
+
+    INPUT CONTRACT (live): impulse notes = flat .md in docs/ada-memory/note/ with frontmatter subject: instrument-impulse
+    + fenced ```impulse YAML block {instrument, event_date, signature?|dims?, magnitude?, confidence?, halflife_days?,
+    note?}. Path: Obsidian edit idc03 -> hourly ada-memory-sync -> MDDB ada-ha-bank-note-tony -> state.py load_manual_impulses()
+    next 07:15 run. Retract via status: retracted (file delete doe'
+spec: "OPS-3721 — Obsidian projection for instrument-state (follow-on OPS-3666/MEM-3705/OPS-3720).\n\n== INPUT CONTRACT
+  (core deliverable) — Tony manual impulses ==\nLocation: docs/ada-memory/note/impulse-<instrument>-<yyyymmdd>-<slug>.md
+  — FLAT .md directly in note/ (vault->MDDB sync glob is non-recursive; subdirs invisible).\nFrontmatter (only managed
+  fields survive vault->MDDB): kind: note, subject: instrument-impulse, status: active, source: manual.\nBody: free-text
+  reasoning + fenced ```impulse YAML block:\n  instrument: goldTHB\n  event_date: YYYY-MM-DD   # default note date\n
+  \ signature: <name>        # optional — reuse impulses.yaml signature dims\n  magnitude/confidence/halflife_days:
+  optional overrides\n  dims: {dim: delta}       # optional free-form deltas (alternative to signature)\n  note:
+  \"reasoning\"\nTransport: Obsidian edit on idc03 -> hourly ada-memory-sync -> MDDB ada-ha-bank-note-tony -> state.py
+  load_manual_impulses() (/search, filter meta.subject==instrument-impulse, parse block) -> impulse source tony:<key>,
+  valid_at=event_date.\nLifecycle: retraction = set status: retracted|expired in frontmatter (vault file deletion
+  does NOT delete the MDDB doc — sync lacks --delete-remote).\n\n== READ surface ==\nobsidian_sync.py renders out/obsidian/instrument-state/goldTHB.md
+  with YAML frontmatter (dims map, gauges, as_of, applied impulses) -> rsync to idc03:~/CascadeProjects/chaba-vault/docs/ada-memory/instrument-state/.
+  Folder NOT bank-mapped -> ada-memory-sync ignores it -> pure Obsidian surface. Dataview-friendly keys. Third exec
+  on instrument-state-daily job.\n\n== Done ==\n- [ ] state.py applies a manual impulse end-to-end (test note ->
+  MDDB -> snapshot)\n- [ ] dashboard note visible in Obsidian at idc03:8443 after daily run\n- [ ] contract documented
+  in experiments/instrument-state/README.md\n- [ ] card comms updated"
