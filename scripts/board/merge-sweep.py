@@ -3209,6 +3209,14 @@ def _maybe_card_spec_gap(card: dict, gap: dict | None,
             "tags": ["process", "dispatch", "spec-gap"],
             "action": {"type": "dispatch", "repo": repo_name},
             "queue": True}
+    # OPS-3150: inherit the parent's ansible-first disposition — the
+    # remainder does the same class of work, and an absent field makes
+    # the child an A1/A2 wound the moment it queues (2026-12-30 drain:
+    # half the offenders were spec-gap children of already-stamped
+    # parents). /card create accepts `ansible` (board-api _ansible_value).
+    pa = str(card.get("ansible") or "").strip()
+    if pa:
+        body["ansible"] = pa[:300]
     r = api_post("/card", body)
     err = str(r.get("error") or "")
     if err and "already exists" not in err.lower():
