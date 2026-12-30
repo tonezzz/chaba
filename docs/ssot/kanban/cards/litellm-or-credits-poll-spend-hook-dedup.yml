@@ -1,7 +1,7 @@
 id: litellm-or-credits-poll-spend-hook-dedup
 title: 'litellm: or-credits-poll.py vs spend-hook.py — dedup/ownership decision'
 column: backlog
-updated: 2026-12-30 15:18
+updated: 2026-12-30 16:05
 spec: 'or-credits-poll.py (committed 2026-12-30, fixes 100% ENOENT fails) and spend-hook.py both write/consume or-credits
   data on idc03. Decide: keep poll as scheduled truth, or fold into spend-hook path; document owner in ssot.jobs.yml
   litellm section. Follow-up from fleet-chronic-job-failures-triage.'
@@ -159,12 +159,22 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 16:05
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: opencode pilot reroute — claude lane billing-dead
+    (OPS-3768)'
+- at: 2026-12-30 16:05
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 16:05
+  from: devin
+  text: put on hold — re-route to opencode staged lane
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798608018
   task_class: report_triage
-  executor: claude
-  executor_source: queue
+  lane: free_lane
 claim: {}
 ansible: 'na: repo decision + ssot.jobs.yml ownership doc only; job units already ansible-rendered'
