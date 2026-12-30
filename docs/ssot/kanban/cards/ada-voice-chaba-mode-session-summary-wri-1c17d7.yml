@@ -1,7 +1,7 @@
 id: ada-voice-chaba-mode-session-summary-wri-1c17d7
 title: 'ada-voice: CHABA_MODE session summary writes hit missing personal bank (KeyError spam)'
 column: doing
-updated: 2026-12-31 01:31
+updated: 2026-12-31 01:33
 spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary()
   (backend/conversation_memory.py ~line 961) still tries to write the session summary to bank personal and raises
   KeyError unknown-or-unassigned memory bank as an unretrieved task exception at every session end. Non-fatal but
@@ -9,14 +9,6 @@ spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 gue
   (edit on tony-dell, push origin main). Evidence: journalctl --user -u ada-guest.service on idc03.'
 ref: ADA-3238
 comms:
-- at: 2026-12-24 21:02
-  from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
-- at: 2026-12-24 21:02
-  from: chaba
-  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
-    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 - at: 2026-12-24 21:02
   from: chaba
   text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
@@ -714,6 +706,16 @@ comms:
 - at: 2026-12-31 01:31
   from: idc02
   text: claimed
+- at: 2026-12-31 01:33
+  from: chaba
+  text: started devin-task-20261231-013254-found-2026-12-24-provisioning- on idc02 (dispatch executor=devin)
+- at: 2026-12-31 01:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): pwa_server in CHABA_MODE still runs ConversationMemory._update_summary ->
+    KeyErr; [ada-voice-chaba-mode-session-summary-wri-1c17d7] landing status for answered re; [ada-voice-chaba-mode-session-summary-wri-1c17d7]
+    primer injected 8 lesson(s): p; [ada-voice-chaba-mode-session-summary-wri-1c17d7] primer injected 8 lesson(s):
+    p; `journalctl --user -u <unit>` on idc03 only retains recent boots — verify "every; [ada-guest-lane-phone-reachability]
+    primer injected 8 lesson('
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
@@ -733,8 +735,10 @@ action:
     stale_running: 2026-12-30 12:29
     close_held: 2026-12-30 12:45
   runner: idc02
+  task_id: 20261231-013254-found-2026-12-24-provisioning-
 claim:
   since: 2026-12-31 01:31
+  session: 20261231-013254-found-2026-12-24-provisioning-
 requests:
 - id: fix-is-committed-on-tony-dell-ada-voice-a6593c
   ask: Fix is committed on tony-dell ada-voice branch dispatch/20261229-203200-chaba-mode-session-summary (bfe62e5b,
