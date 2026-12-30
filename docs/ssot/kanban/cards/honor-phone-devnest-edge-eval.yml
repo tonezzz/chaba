@@ -31,11 +31,6 @@ ref: OPS-0061
 comms:
 - at: 2026-12-25 09:00
   from: chaba
-  text: "[honor-x5d] phone-cmd `exec echo cm0gLXJmIH4vLm5wbS9fbnB4O2VjaG8gTlBYOiQ/O1VWX0xPQ0tfVElNRU9VVD01IH4vLmxvY2FsL2Jpbi91diBjYWNoZSBjbGVhbiAyPiYxfH`:\nNPX:0\nClearing
-    cache at: .cache/uv\nNo cache entries found\nUVRC:0\n8.0K\t/home/tony/.cache/uv\nRC:1"
-  req: 37a12d7b63dc458eb75af7d01a2be18c
-- at: 2026-12-25 09:00
-  from: chaba
   text: '[honor-x5d] phone-cmd `exec echo Y2Qgfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHViO2Y9JChmaW5kIGJsb2JzIC10eXBlIGYgISAtbmFtZSAiKi5sb2NrIiAhIC1uYW1lICIqLnJlZn`:
 
     F:blobs/bf/bf8c455a4edf7b98c47b11db2762a8426b9bc14f2572423fff7d3807507058de
@@ -1208,6 +1203,11 @@ comms:
     (has extras) }\n\nException occurred while executing 'start':\njava.lang.SecurityException: Permission Denial:
     package=com.android.shell does not belong to uid=10218\n\tat com.android.server.wm.ActivityTaskManagerService.assertPackageMatchesCallingUid(ActivityTaskManagerService.java:2"
   req: 113f8767062e422b8e33dde3fd9ff51e
+- at: 2026-12-30 07:56
+  from: devin
+  text: 'phone-cmd: exec /system/bin/cmd activity 2>&1 | head -40; echo ===APPOPS===; /system/bin/cmd appops get
+    com.termux SYSTEM_ALERT_WINDOW 2>&1 | head -5; echo ===POWER===; /system/bin/dumpsys power 2>&1 | grep -iE "wakefulness|mWakeLock"
+    | head -4'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
