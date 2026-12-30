@@ -1,7 +1,7 @@
 id: nestcode-bitnet-cpp-unit
 title: bitnet.cpp CPU inference unit on mn01/idc03 via ansible (nestcode infra revisit)
 column: backlog
-updated: 2026-12-31 02:03
+updated: 2026-12-31 02:06
 brief: 'Deferred-infra revisit item 2 (card nestcode-p0-followup-reps-ref-tests spec item 5 — gate MET on pc arm).
   Stand up bitnet.cpp CPU inference (BitNet b1.58 ~1.3GB) as a declared unit on mn01/idc03 via ansible, then evaluate
   as nestcode stage-1 candidate. CAUTION from follow-up data: stage-1 needs reliable JSON emission — llama3.2:3b
@@ -512,6 +512,13 @@ comms:
 - at: 2026-12-31 02:03
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 02:06
+  from: devin
+  text: 'dispatch started (tony-dell worktree). Recon: mn01 = Ubuntu 26.04, 4c/7.1GiB RAM ~1.5GiB avail, NO swap
+    — card 14GB premise stale; GGUF is 1.13GiB so mn01 is borderline (mmap + MemoryMax cgroup cap, earlyoom-safe
+    victim ordering). idc03 = prod-approval host + embedding-only ollama policy + saturation-shed — held as fallback.
+    Plan: bitnet.cpp llama-server (OpenAI /v1/chat/completions) as user unit on mn01:11680 tailnet-bound, ansible
+    playbook mn01-bitnet-server.yml (cmake tarball, no apt), then s'
 ref: SYS-3694
 claim:
   since: 2026-12-31 01:59
