@@ -18,10 +18,20 @@ scripts/devin/runner-tooling.manifest.json the SINGLE catalog for managed
   external   — pointers (NOT copies) into
                docs/ssot/infrastructure/ssot.software-versions.yml for the
                five versioned tools whose probe/policy lives there.
+  catalog_only — rendered/inline/host-local installs with no single
+               byte-checkable repo source (OPS-3186): ansible template
+               renders, copy content:-inline blocks, archived one-off
+               playbooks, deliberate host-local files. Presence is
+               cataloged per declared hosts; the uncataloged audit
+               subtracts dest WITHOUT any hash check.
 
 package_managed declares names/prefixes/globs/link-target markers that
 the uncataloged-binary audit subtracts from ~/.local/bin listings so
 pip/npm/pipx/ansible-installed console scripts don't drown the signal.
+classify_bin_head() adds the content-based half of that detection —
+ELF binaries, shebang-into-tool-dir scripts, and pip entry-point stubs
+are recognized by file shape so package_managed.names doesn't have to
+list every installed tool (OPS-3186).
 
 Consumers:
   ansible/playbooks/audit-runner-tools.yml — `lookup('pipe', ... --audit-context)`
@@ -186,6 +196,30 @@ def iter_external(doc: dict) -> list:
     return out
 
 
+def iter_catalog_only(doc: dict) -> list:
+    """Catalog-only entries: presence cataloged, bytes never checked.
+
+    For installs no deploys entry can express — per-host template
+    renders, copy content:-inline bodies, archived one-off playbooks,
+    deliberate host-local files (OPS-3186, report bucket catalog_only).
+    """
+    out = []
+    for key, val in (doc.get("catalog_only") or {}).items():
+        if not isinstance(val, dict):
+            continue
+        out.append({
+            "key": key,
+            "kind": "catalog-only",
+            "dest": val.get("dest") or "",
+            "hosts": _as_list(val.get("hosts")),
+            "source": val.get("source") or "",
+            "delivery": _as_list(val.get("delivery")) or ["manual"],
+            "class": "catalog-only",
+            "note": val.get("note") or "",
+        })
+    return out
+
+
 def package_filters(doc: dict) -> dict:
     """Package-manager exclusion sets for the uncataloged audit."""
     pkg = doc.get("package_managed") or {}
@@ -213,10 +247,58 @@ def known_bins(doc: dict, host: str | None = None) -> set:
             names.add(d["dest"])
     for e in iter_external(doc):
         names.update(e["bins"])
+    for e in iter_catalog_only(doc):
+        if e["dest"] and (host is None or host in e["hosts"]):
+            names.add(e["dest"])
     return names
 
 
-def _is_package_managed(name: str, pkg: dict, is_pkg_link=None) -> bool:
+ELF_MAGIC = b"\x7fELF"
+BIN_HEAD_BYTES = 8192
+
+
+def classify_bin_head(head: bytes, link_markers=()) -> str | None:
+    """Content-based package-managed verdict for one ~/.local/bin file.
+
+    `head` is the first bytes of the file (BIN_HEAD_BYTES is enough).
+    Returns 'elf' | 'shebang-marker' | 'pip-stub' | None:
+
+      elf            — ELF magic: a compiled tool binary (restic, uv,
+                       node, ollama, ...). Not a script the catalog can
+                       meaningfully byte-compare anyway.
+      shebang-marker — #! line whose interpreter path contains a
+                       package_managed.link_markers entry (tool-dir
+                       venvs: uv tools/python, esphome, hermes, node).
+      pip-stub       — pip/distlib console-script shape: shebang +
+                       `import re` + `import sys` + `re.sub(` +
+                       `sys.exit(` loader (pip --user / pipx-style
+                       entry points installed as real files).
+
+    Pure: callers supply bytes. The remote audit block in
+    ansible/playbooks/audit-runner-tools.yml mirrors this logic inline
+    (it cannot import this file) — keep the two in sync.
+    """
+    if not head:
+        return None
+    if head[:4] == ELF_MAGIC:
+        return "elf"
+    if not head.startswith(b"#!"):
+        return None
+    shebang = head.split(b"\n", 1)[0].decode("utf-8", "replace")
+    if any(m in shebang for m in link_markers):
+        return "shebang-marker"
+    lines = [ln.strip() for ln in
+             head[:BIN_HEAD_BYTES].decode("utf-8", "replace").splitlines()[:60]]
+    if (any(ln == "import re" for ln in lines)
+            and any(ln == "import sys" for ln in lines)
+            and any("re.sub(" in ln for ln in lines)
+            and any(ln.startswith("sys.exit(") for ln in lines)):
+        return "pip-stub"
+    return None
+
+
+def _is_package_managed(name: str, pkg: dict, is_pkg_link=None,
+                        is_pkg_content=None) -> bool:
     if name in pkg["names"]:
         return True
     if any(name.startswith(p) for p in pkg["prefixes"]):
@@ -225,16 +307,19 @@ def _is_package_managed(name: str, pkg: dict, is_pkg_link=None) -> bool:
         return True
     if is_pkg_link is not None and is_pkg_link(name):
         return True
+    if is_pkg_content is not None and is_pkg_content(name):
+        return True
     return False
 
 
 def uncataloged(names, doc: dict, host: str | None = None,
-                is_pkg_link=None) -> list:
+                is_pkg_link=None, is_pkg_content=None) -> list:
     """~/.local/bin names the catalog does not account for, sorted.
 
-    Pure: `names` is an iterable of basenames, `is_pkg_link(name)` is an
-    optional callable for the symlink-into-package-dir heuristic (the
-    remote audit supplies one backed by os.path.realpath).
+    Pure: `names` is an iterable of basenames. `is_pkg_link(name)` and
+    `is_pkg_content(name)` are optional callables for the symlink-into-
+    package-dir and file-content heuristics (the remote audit supplies
+    both, backed by os.path.realpath and a head-bytes read).
     """
     known = known_bins(doc, host=host)
     pkg = package_filters(doc)
@@ -245,10 +330,35 @@ def uncataloged(names, doc: dict, host: str | None = None,
             continue
         if name in known:
             continue
-        if _is_package_managed(name, pkg, is_pkg_link):
+        if _is_package_managed(name, pkg, is_pkg_link, is_pkg_content):
             continue
         out.append(name)
     return sorted(set(out))
+
+
+def _audit_ctx(doc: dict, repo_root) -> dict:
+    tools = [{k: t[k] for k in ("key", "dest", "sha256", "class",
+                              "delivery", "scope")}
+             for t in iter_tools(doc)]
+    deploys = [{k: d[k] for k in ("key", "dest", "source", "hosts",
+                                "required", "class", "delivery",
+                                "want_sha256")}
+               for d in iter_deploys(doc, repo_root=repo_root)]
+    external = [{"key": e["key"], "bins": e["bins"],
+                 "catalog": e["catalog"]} for e in iter_external(doc)]
+    catalog_only = [{"key": e["key"], "dest": e["dest"],
+                     "hosts": e["hosts"], "source": e["source"],
+                     "delivery": e["delivery"]}
+                    for e in iter_catalog_only(doc)]
+    return {
+        "schemaVersion": schema_version(doc),
+        "tools": tools,
+        "deploys": deploys,
+        "external": external,
+        "catalog_only": catalog_only,
+        "package": {k: sorted(v) if isinstance(v, set) else v
+                    for k, v in package_filters(doc).items()},
+    }
 
 
 def audit_context(repo_root) -> dict:
@@ -257,27 +367,12 @@ def audit_context(repo_root) -> dict:
     One lookup('pipe') call on the controller produces everything the
     per-host python needs: pinned tools (want=pin), deploys (want=sha256
     of the controller's repo source — the same bytes deploy playbooks
-    would copy), external bin names, and the package-managed filters.
+    would copy), external bin names, catalog-only presence entries
+    (rendered/inline installs — subtracted from UNCATALOGED, never
+    byte-checked), and the package-managed filters.
     """
     repo = Path(repo_root)
-    doc = load_manifest(repo / MANIFEST_REL)
-    tools = [{k: t[k] for k in ("key", "dest", "sha256", "class",
-                              "delivery", "scope")}
-             for t in iter_tools(doc)]
-    deploys = [{k: d[k] for k in ("key", "dest", "source", "hosts",
-                                "required", "class", "delivery",
-                                "want_sha256")}
-               for d in iter_deploys(doc, repo_root=repo)]
-    external = [{"key": e["key"], "bins": e["bins"],
-                 "catalog": e["catalog"]} for e in iter_external(doc)]
-    return {
-        "schemaVersion": schema_version(doc),
-        "tools": tools,
-        "deploys": deploys,
-        "external": external,
-        "package": {k: sorted(v) if isinstance(v, set) else v
-                    for k, v in package_filters(doc).items()},
-    }
+    return _audit_ctx(load_manifest(repo / MANIFEST_REL), repo)
 
 
 def main() -> int:
@@ -297,23 +392,7 @@ def main() -> int:
         doc = load_manifest(manifest)
         # audit_context re-loads from the canonical path; for --manifest
         # overrides build the same shape from the loaded doc.
-        if args.manifest:
-            tools = [{k: t[k] for k in ("key", "dest", "sha256", "class",
-                                      "delivery", "scope")}
-                     for t in iter_tools(doc)]
-            deploys = [{k: d[k] for k in ("key", "dest", "source", "hosts",
-                                        "required", "class", "delivery",
-                                        "want_sha256")}
-                       for d in iter_deploys(doc, repo_root=repo)]
-            external = [{"key": e["key"], "bins": e["bins"],
-                         "catalog": e["catalog"]}
-                        for e in iter_external(doc)]
-            ctx = {"schemaVersion": schema_version(doc), "tools": tools,
-                   "deploys": deploys, "external": external,
-                   "package": {k: sorted(v) if isinstance(v, set) else v
-                               for k, v in package_filters(doc).items()}}
-        else:
-            ctx = audit_context(repo)
+        ctx = _audit_ctx(doc, repo)
         json.dump(ctx, sys.stdout)
         sys.stdout.write("\n")
         return 0

@@ -1,7 +1,7 @@
 id: ada-persona-split-leftovers-spec-gap
 title: 'ada-persona-split-leftovers: spec-gap remainder (1 item(s))'
-column: doing
-updated: 2026-12-30 13:42
+column: review
+updated: 2026-12-30 14:00
 brief: 'Auto-carded by merge-sweep: dispatch 25691229-230139-1-chaba-phone-app-chaba-person covered only part of
   ada-persona-split-leftovers''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -37,13 +37,20 @@ action:
   touched_paths:
   - docs/ssot/kanban/cards/ada-persona-split-leftovers.yml
   - host:idc03
-  status: running
+  status: done
   queued_at: 1798562688
   lane: devin
   lane_source: fallback
   runner: con01
   attempts: 1
   task_id: 20261230-134202-remainder-of-ada-persona-split
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261230-134202-remainder-of-ada-persona-split/transcript.json
+    | devin-task-20261230-134202-remainder-of-ada-persona-split.service: Consumed 1min 12.457s CPU time, 723.5M
+    memory peak, 0B memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-30 13:59
+    spec_cov_carded: ada-persona-split-leftovers-spec-gap-spec-gap
 comms:
 - at: 2026-12-29 23:45
   from: chaba
@@ -329,8 +336,76 @@ comms:
     alre; Spec-gap remainder cards for deploy items go stale fast — the parent card''s LATE; [chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap]
     primer injected 8 les; [chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap] primer injected 8 lesson; [chaba-phone-termux-offload-spec-gap-spec-gap]
     primer injected 8 lesson(s): Spec; [vi-turnover-target-spec-gap] primer injected 8 lesson(s): "A'
+- at: 2026-12-30 13:48
+  from: devin
+  text: 'progress: item 3 verified live on idc03 — no ada-tg-relay-chaba unit/env exists; parent request household-chaba-8008-has-no-telegram-rel-49175a
+    still OPEN (Tony decision pending). Staging repo-side deliverables: setup script + stack manifest + runbook
+    corrections (found stale TG_WHISPER_URL + missing ada-chaba restart step). Will re-raise the decision on this
+    card.'
+- at: 2026-12-30 13:50
+  from: devin
+  text: 'raised request re-raise-of-parent-request-household-cha-6a4979: Re-raise of parent request household-chaba-8008-has-no-telegram-rel-49175a
+    (parent card now done; tracking moved here). '
+- at: 2026-12-30 13:50
+  from: devin
+  text: 'OUTCOME (dispatch 20261230-134202, con01, commit e3c41bac9de on dispatch branch, not pushed): item 3 verified
+    live — no ada-tg-relay-chaba unit/env on idc03, :8008 has no TG relay, port 8915 free. Decision still Tony''s:
+    parent request household-chaba-8008-has-no-telegram-rel-49175a still OPEN (parent card done) — re-raised here
+    as re-raise-of-parent-request-household-cha-6a4979 with same options+recommendation. Staged everything agent-side:
+    scripts/ada/setup-tg-relay-chaba.sh (dry-run default; -'
+- at: 2026-12-30 13:58
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261230-134202-remainder-of-ada-persona-split/transcript.json
+    | devin-task-2'
+- at: 2026-12-30 13:58
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 13:58
+  from: chaba
+  text: pushed dispatch/20261230-134202-remainder-of-ada-persona-split to origin
+- at: 2026-12-30 13:58
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-30 13:58
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-30 13:58
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-30 13:58
+  from: chaba
+  text: auto-merged 0411dee1 (dispatch/20261230-134202-remainder-of-ada-persona-split) → origin/master
+- at: 2026-12-30 13:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-134202-remainder-of-ada-persona-split,
+    branch dispatch/20261230-134202-remainder-of-ada-persona-split'
+- at: 2026-12-30 13:59
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''re-raise-of-parent-request-hou''] block close)'
+- at: 2026-12-30 14:00
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-persona-split-leftovers-spec-gap-spec-gap
+    (1 item(s): 3) Telegram: ada-tg-relay variant fronts :8008 if household Chaba should be on TG)'
 ref: OPS-3680
 ansible: 'na: repo-code-work, no infra mutation'
 claim:
   since: 2026-12-30 13:41
-  session: 20261230-134202-remainder-of-ada-persona-split
+requests:
+- id: re-raise-of-parent-request-household-cha-6a4979
+  ask: 'Re-raise of parent request household-chaba-8008-has-no-telegram-rel-49175a (parent card now done; tracking
+    moved here). Household Chaba (:8008) has no Telegram relay — every other lane has one (main->:8002, kk->:8007,
+    mn->:8003). A relay needs a dedicated bot token (one bot = one relay; none spare). Should household Chaba be
+    reachable on TG? Everything agent-side is now staged: scripts/ada/setup-tg-relay-chaba.sh wires it end-to-end
+    once the token lands; runbook docs/ssot/jobs/ada/2026-12-29-chaba-tg-relay.yml; stack manifest stacks/idc03/ada-tg-relay-chaba
+    (blocked-prereq).'
+  status: open
+  at: 2026-12-30 13:50
+  from: devin
+  options:
+  - Yes — I create @ChabaBot via BotFather + group; you wire ada-tg-relay-chaba -> :8008
+  - No — LINE @chaba + PWA /apps/ha/ada-chaba is enough; document :8008 as TG-excluded
+  - Reuse @ChabaGoldBot token for the :8008 relay (no BotFather step, but mixes gold-surface bot with household
+    chat)
+  suggested: Yes — I create @ChabaBot via BotFather + group; you wire ada-tg-relay-chaba -> :8008
+review_kind: verify

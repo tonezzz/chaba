@@ -31,6 +31,7 @@ class LoadAndIterate(unittest.TestCase):
         self.assertEqual(len(tc.iter_tools(DOC)), 12)
         self.assertGreater(len(tc.iter_deploys(DOC)), 40)
         self.assertEqual(len(tc.iter_external(DOC)), 5)
+        self.assertEqual(len(tc.iter_catalog_only(DOC)), 6)
 
     def test_v1_manifest_still_reads(self):
         v1 = {"schemaVersion": 1,
@@ -109,8 +110,93 @@ class UncatalogedClassifier(unittest.TestCase):
                              is_pkg_link=lambda n: n == "shim")
         self.assertEqual(out, [])
 
+    def test_pkg_content_heuristic(self):
+        doc = {"package_managed": {"link_markers": [".local/share/uv"]}}
+        out = tc.uncataloged(["tool-a", "tool-b"], doc,
+                             is_pkg_content=lambda n: n == "tool-a")
+        self.assertEqual(out, ["tool-b"])
+
+    def test_catalog_only_names_subtracted_per_host(self):
+        # OPS-3186: rendered/inline installs are cataloged by presence —
+        # subtracted on declared hosts, still flagged elsewhere.
+        entries = tc.iter_catalog_only(DOC)
+        self.assertTrue(entries)
+        jev = next(e for e in entries
+                   if e["dest"] == "jevos-swap-reclaim.sh")
+        self.assertEqual(jev["hosts"], ["idc03"])
+        self.assertEqual(tc.uncataloged([jev["dest"]], DOC, host="idc03"),
+                         [])
+        # idc03-only entry: the same name on another host is still noise.
+        self.assertEqual(tc.uncataloged([jev["dest"]], DOC,
+                                        host="tony-dell"),
+                         ["jevos-swap-reclaim.sh"])
+
+    def test_rendered_names_no_longer_uncataloged(self):
+        # The five OPS-3186 rendered/inline names from the classification
+        # report's catalog_only bucket (+ git-cred-github-pat.sh) must be
+        # subtracted on every host they were observed on.
+        observed = {
+            "ocb-converge.sh": ["con01", "tony-dell"],
+            "fleet-converge.sh": ["idc02", "tony-dell"],
+            "mcp-health-ssh.sh": ["idc02"],
+            "chaba-session-capture": ["idc03", "tony-dell", "tony-omen"],
+            "jevos-swap-reclaim.sh": ["idc03"],
+            "git-cred-github-pat.sh": ["tony-omen"],
+        }
+        cat_dests = {e["dest"]: e["hosts"] for e in tc.iter_catalog_only(DOC)}
+        for name, hosts in observed.items():
+            self.assertIn(name, cat_dests, name)
+            for host in hosts:
+                self.assertIn(host, cat_dests[name], f"{name}@{host}")
+                self.assertEqual(tc.uncataloged([name], DOC, host=host),
+                                 [], f"{name} still UNCATALOGED on {host}")
+
     def test_dotfiles_and_empty_skipped(self):
         self.assertEqual(tc.uncataloged([".hidden", ""], DOC), [])
+
+
+class ClassifyBinHead(unittest.TestCase):
+    """Content-based package detection (OPS-3186) — the pure half of the
+    remote audit's is_pkg_content; the playbook heredoc mirrors it."""
+
+    MARKERS = tuple(tc.package_filters(DOC)["link_markers"])
+
+    def test_elf_binary(self):
+        self.assertEqual(tc.classify_bin_head(b"\x7fELF\x02\x01\x01\x00rest"),
+                         "elf")
+
+    def test_shebang_into_tool_dir(self):
+        head = (b"#!/home/tony/.local/share/uv/tools/ruff/bin/python\n"
+                b"import sys\n")
+        self.assertEqual(tc.classify_bin_head(head, self.MARKERS),
+                         "shebang-marker")
+        head = b"#!/opt/node-v22.1.0-linux-x64/bin/node\n"
+        self.assertEqual(tc.classify_bin_head(head, self.MARKERS),
+                         "shebang-marker")
+
+    def test_pip_entry_point_stub(self):
+        head = (b"#!/usr/bin/python3\n"
+                b"# -*- coding: utf-8 -*-\n"
+                b"import re\n"
+                b"import sys\n"
+                b"from pytest import console_main\n"
+                b"if __name__ == '__main__':\n"
+                b"    sys.argv[0] = re.sub(r'(-script\\.pyw|\\.exe)?$', '',"
+                b" sys.argv[0])\n"
+                b"    sys.exit(console_main())\n")
+        self.assertEqual(tc.classify_bin_head(head, self.MARKERS),
+                         "pip-stub")
+
+    def test_plain_scripts_not_package_managed(self):
+        for head in (b"#!/bin/bash\necho hi\n",
+                     b"#!/usr/bin/env python3\nprint('hi')\n",
+                     b"#!/usr/bin/python3\nimport sys\nsys.exit(0)\n",
+                     b"plain text, no shebang\n"):
+            self.assertIsNone(tc.classify_bin_head(head, self.MARKERS), head)
+
+    def test_empty_and_non_bytes_safe(self):
+        self.assertIsNone(tc.classify_bin_head(b""))
+        self.assertIsNone(tc.classify_bin_head(b"\x00\x01\x02\x03"))
 
 
 class AuditContext(unittest.TestCase):
@@ -123,6 +209,10 @@ class AuditContext(unittest.TestCase):
             self.assertIn(t["class"], ("required", "leaf"))
         self.assertTrue(all("want_sha256" in d for d in ctx["deploys"]))
         self.assertEqual(len(ctx["external"]), 5)
+        self.assertEqual(len(ctx["catalog_only"]), 6)
+        for e in ctx["catalog_only"]:
+            self.assertTrue(e["dest"])
+            self.assertTrue(e["hosts"])
         for section in ("names", "prefixes", "patterns", "link_markers"):
             self.assertIn(section, ctx["package"])
 

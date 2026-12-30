@@ -17,6 +17,11 @@ probes added for card fleet-status-host-vitals-heartbeat
                        uptime/load/mem/disk/failed-units; snapshots
                        append to ~/.local/state/fleet-vitals.jsonl
                        (30d) for a linear disk-full forecast
+  * phone                chaba-phone lane (card fleet-status-phone-
+                       vitals-lane): phoneapp :8000/status.json
+                       telemetry snapshot + board-api /phone-status
+                       live app-heartbeat/watchdog — one '- phone:'
+                       line; unreachable/stale is data, never a crash
   * mddb stores         idc03's three mddb instances' /v1/stats
                        databaseSize (parallel HTTP, fail-soft); sizes
                        ride the same jsonl snapshot ('m' key) and a
@@ -200,6 +205,251 @@ MDDB_TIMEOUT = 12
 MDDB_GROWTH_PCT_WEEK = 20.0    # flag when weekly growth exceeds either
 MDDB_GROWTH_ABS_WEEK_GIB = 5.0
 GIB = 1024 ** 3
+
+# ---- chaba-phone vitals lane (card fleet-status-phone-vitals-lane) -----
+# The Honor phone can't join the ssh VITALS_HOSTS lane. Two fail-soft
+# HTTP probes, rendered as ONE '- phone:' line under host-vitals:
+#   * PHONE_STATUS_URL — phoneapp :8000/status.json, the spec endpoint.
+#     NOTE (verified 2026-12-30): telemetry.py was retired 2026-12-23
+#     (OPS-3149) so this file is a FROZEN snapshot — the requested
+#     fields (battery_temp_c, wifi_rssi, mem_avail_mb, storage_free,
+#     net_type) only exist as stale data; telemetry age is rendered so
+#     the staleness is explicit, never hidden. CachedFreezerManager
+#     blackholes the endpoint when locked+asleep — unreachable is data.
+#   * board-api /phone-status — the LIVE channel: app{} = Chaba App
+#     /phone-heartbeat (5min: battery_pct/net/ws_state/uptime_s/age_s),
+#     watchdog{} = freeze-recovery state (observability only — the
+#     idc03 watchdog owns alerting/recovery).
+PHONE_STATUS_URL = os.environ.get(
+    "PHONE_STATUS_URL", "http://100.92.65.6:8000/status.json")
+PHONE_TIMEOUT = 8          # per-probe budget; blackhole -> connect timeout
+PHONE_STALE_H = 26         # status.json older than a day = frozen snapshot
+
+
+def _http_json(url: str, timeout: float):
+    """(doc, err) — one fail-soft JSON GET."""
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "fleet-status/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read() or b"{}"), ""
+    except Exception as e:  # noqa: BLE001 - unreachable is data
+        return None, f"{type(e).__name__}: {e}"[:100]
+
+
+# status.json timestamp candidates — telemetry.py is on-device only, so
+# accept epoch (s/ms) or ISO under any of these keys, top level or one
+# dict deep (telemetry/status/sensors wrappers).
+_PHONE_TS_KEYS = ("ts", "at", "timestamp", "time", "updated", "date")
+_PHONE_NEST = ("telemetry", "status", "sensors", "vitals")
+
+
+def _phone_ts_candidates(doc: dict):
+    yield doc
+    for k in _PHONE_NEST:
+        v = doc.get(k)
+        if isinstance(v, dict):
+            yield v
+
+
+def _parse_phone_ts(v) -> float | None:
+    """epoch seconds or None."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        ts = float(v)
+        if ts > 1e12:      # ms epoch
+            ts /= 1000.0
+        return ts if ts > 1e9 else None
+    s = str(v).strip()
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=ICT)
+    return dt.timestamp()
+
+
+def _phone_field(doc: dict, *names):
+    """First present field across top level + one dict deep."""
+    for c in _phone_ts_candidates(doc):
+        for n in names:
+            v = c.get(n)
+            if v is not None and not isinstance(v, (dict, list)):
+                return v
+    return None
+
+
+def _phone_tel_age_h(doc: dict) -> float | None:
+    now = datetime.now(ICT).timestamp()
+    for c in _phone_ts_candidates(doc):
+        for k in _PHONE_TS_KEYS:
+            ts = _parse_phone_ts(c.get(k))
+            if ts is not None:
+                return max(0.0, (now - ts) / 3600.0)
+    return None
+
+
+def collect_phone() -> dict:
+    """Fail-soft phone lane: status.json snapshot + live /phone-status.
+    Every failure lands in an 'err'-style key — the render degrades to
+    a one-line note, never a crash."""
+    out = {"host": "chaba-phone"}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        f_tel = ex.submit(_http_json, PHONE_STATUS_URL, PHONE_TIMEOUT)
+        f_ps = ex.submit(_http_json, f"{BACKUP_API}/phone-status",
+                         BACKUP_TIMEOUT)
+        tel, tel_err = f_tel.result()
+        ps, ps_err = f_ps.result()
+    if tel_err:
+        out["tel_err"] = tel_err
+    elif isinstance(tel, dict):
+        out["tel"] = tel
+        out["tel_age_h"] = _phone_tel_age_h(tel)
+    else:
+        out["tel_err"] = "not a json object"
+    if ps_err:
+        out["ps_err"] = ps_err
+    elif isinstance(ps, dict):
+        app = ps.get("app")
+        if isinstance(app, dict):
+            out["app"] = app
+        wd = ps.get("watchdog")
+        if isinstance(wd, dict):
+            out["watchdog"] = wd
+    else:
+        out["ps_err"] = "not a json object"
+    return out
+
+
+def _fmt_age_h(h: float | None) -> str:
+    if h is None:
+        return "?"
+    if h * 3600 < 60:
+        return "<1m"
+    if h < 1:
+        return f"{h * 60:.0f}m"
+    if h < 48:
+        return f"{h:.1f}h"
+    return f"{h / 24:.1f}d"
+
+
+def _fmt_uptime_s(s) -> str:
+    try:
+        sec = int(s)
+    except (TypeError, ValueError):
+        return ""
+    if sec < 0:
+        return ""
+    d, rem = divmod(sec, 86400)
+    hh, rem = divmod(rem, 3600)
+    mm = rem // 60
+    if d:
+        return f"{d}d{hh}h"
+    if hh:
+        return f"{hh}h{mm}m"
+    return f"{mm}m"
+
+
+def _fmt_phone_gb(v) -> str:
+    """storage_free is unit-ambiguous on-device — bytes/MB/GB/human."""
+    if isinstance(v, str):
+        return v.strip()
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return ""
+    if f >= 1e9:
+        return f"{f / 1e9:.1f}G".replace(".0G", "G")
+    if f >= 1e6:
+        return f"{f / 1e6:.1f}G".replace(".0G", "G")
+    return f"{int(f)}"
+
+
+def render_phone(p: dict) -> list[str]:
+    """One '- phone:' summary line (plus a wrapped fields line when the
+    status.json snapshot carries vitals). Fail-soft: missing pieces
+    render as 'unreachable'/'?' — never raise."""
+    if not p:
+        return []
+    parts = []
+    # live app heartbeat (board-api /phone-status app{})
+    app = p.get("app") or {}
+    if app.get("available"):
+        age_s = app.get("age_s")
+        age = (_fmt_age_h(age_s / 3600.0) if isinstance(age_s, (int, float))
+               else "?")
+        seg = f"app hb {age} ago"
+        bp = app.get("battery_pct")
+        if bp is not None:
+            seg += f" batt {bp}%"
+            if app.get("battery_status"):
+                seg += f" {app['battery_status']}"
+        if app.get("net"):
+            seg += f" net {app['net']}"
+        if app.get("ws_state"):
+            seg += f" ws {app['ws_state']}"
+        up = _fmt_uptime_s(app.get("uptime_s"))
+        if up:
+            seg += f" up {up}"
+        parts.append(seg)
+    elif app:
+        parts.append("app hb unavailable"
+                     + (f" ({app.get('note') or app.get('error')})"
+                        if (app.get("note") or app.get("error")) else ""))
+    # status.json telemetry snapshot (spec fields; age exposes freeze)
+    if p.get("tel_err"):
+        parts.append(f"status.json unreachable ({p['tel_err']})")
+    else:
+        tel = p.get("tel") or {}
+        seg = f"status.json {_fmt_age_h(p.get('tel_age_h'))} old"
+        fields = []
+        bp = _phone_field(tel, "battery_pct", "batt_pct")
+        if bp is not None:
+            fields.append(f"batt {bp}%")
+        bt = _phone_field(tel, "battery_temp_c", "batt_temp_c")
+        if bt is not None:
+            fields.append(f"{bt}°C")
+        rssi = _phone_field(tel, "wifi_rssi", "rssi")
+        if rssi is not None:
+            fields.append(f"rssi {rssi}")
+        mem = _phone_field(tel, "mem_avail_mb", "mem_free_mb")
+        if mem is not None:
+            fields.append(f"mem {mem}MB")
+        free = _phone_field(tel, "storage_free", "disk_free")
+        fg = _fmt_phone_gb(free)
+        if fg:
+            fields.append(f"free {fg}")
+        nt = _phone_field(tel, "net_type", "net")
+        if nt is not None:
+            fields.append(str(nt))
+        if fields:
+            seg += " — " + ", ".join(str(f) for f in fields)
+        parts.append(seg)
+    if p.get("ps_err") and not p.get("app"):
+        parts.append(f"/phone-status unreachable ({p['ps_err']})")
+    # watchdog clause only when degraded — healthy state needs no noise
+    wd = p.get("watchdog") or {}
+    wd_bits = []
+    ssh = str(wd.get("ssh") or "")
+    if ssh and ssh != "ok":
+        age_s = wd.get("ssh_fail_age_s")
+        wd_bits.append(f"ssh {ssh}"
+                       + (f" {_fmt_age_h(age_s / 3600.0)}"
+                          if isinstance(age_s, (int, float)) else ""))
+    if wd.get("outage_active"):
+        wd_bits.append("outage")
+    if str(wd.get("locked") or "") == "yes":
+        wd_bits.append("locked")
+    if wd_bits:
+        parts.append("watchdog: " + ", ".join(wd_bits))
+    if not parts:
+        return []
+    return ["- phone chaba-phone: " + " · ".join(parts)]
+
 
 # ---- dead-man heartbeat (independent of idc03) --------------------------
 # Each render host merges its own pulse entry into a shared doc stored on
@@ -1060,13 +1310,14 @@ def stale_mark(ts_str: str, kind: str) -> str:
 
 def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
            hb=None, mddb=None, mddb_growth=None, backup=None,
-           ansible_gate=None) -> str:
+           phone=None, ansible_gate=None) -> str:
     vitals = vitals or []
     forecast = forecast or {}
     hb = hb or {}
     mddb = mddb or []
     mddb_growth = mddb_growth or {}
     backup = backup or {}
+    phone = phone or {}
     ansible_gate = ansible_gate or {}
     now = datetime.now(ICT).strftime("%Y-%m-%d %H:%M")
     lines = [f"## Fleet status — {now} +07", ""]
@@ -1123,6 +1374,11 @@ def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
                 lvl = "down"
             lines.append(f"  | {r['host']} | {r.get('up', '?')} | {load} "
                          f"| {mem} | {disk} | {fc} | {upd} | {lvl} |")
+
+    # ---- chaba-phone vitals lane (card fleet-status-phone-vitals-lane)
+    # One informational line — observability, not alerting (the idc03
+    # phone-watchdog owns freeze recovery). Unreachable/stale is data.
+    lines.extend(render_phone(phone))
 
     # ---- mddb store sizes (idc03; card fleet-vitals-mddb-collection-
     # growth). One line under host-vitals: 'mddb: cms 24G (+12G/wk!)
@@ -1411,6 +1667,7 @@ def main() -> int:
     backup = collect_backup()
     vitals = collect_vitals()
     mddb = collect_mddb()
+    phone = collect_phone()
     forecast = disk_forecast()
     mddb_g = mddb_growth()
     ansible_gate = collect_ansible_gate()
@@ -1428,13 +1685,14 @@ def main() -> int:
            + (1 if isinstance(nest, dict) and "doc" in nest else 0)
            + (1 if backup.get("repos") else 0)
            + sum(1 for r in vitals if r.get("ok"))
-           + (1 if any(r.get("bytes") for r in mddb) else 0))
+           + (1 if any(r.get("bytes") for r in mddb) else 0)
+           + (1 if phone.get("tel") or phone.get("app") else 0))
     text = render(jhs, drift, mcp, nest, vitals=vitals,
                   forecast=forecast,
                   hb={"summary": hb_summary, "stale": hb_stale,
                       "store_errs": hb_errs},
                   mddb=mddb, mddb_growth=mddb_g, backup=backup,
-                  ansible_gate=ansible_gate)
+                  phone=phone, ansible_gate=ansible_gate)
 
     if args.check:
         sys.stdout.write(text)

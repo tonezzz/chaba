@@ -1,0 +1,79 @@
+id: runner-agent-ready-verdicts-claim-eligib-f6a805
+title: runner-agent /ready verdicts claim eligible on hosts board-api rejects (served-classes mismatch)
+column: backlog
+updated: 2026-12-30 14:13
+priority: medium
+spec: 'Found 2026-12-30 fleet-panel assessment: tony-macbook runner-agent reports ok=true /ready verdicts for ~61
+  dispatch cards every pass, then claim_pass POSTs /action and board-api rejects each with "not claimable — host
+  tony-macbook serves [script], not dispatch" (dispatch suspended per ssot.kanban.yml macbook-dispatch-push-guard).
+  Result: /queue shows macbook eligible for cards it can never win, and every ~60s pass burns ~20 doomed claim POSTs
+  + 15min claim-reject backoff churn. Fix options: (a) verdict_pass mirrors the served-classes contract — read the
+  same host-class declaration board-api do_claim enforces and report ok=false reason="dispatch suspended on this
+  host"; (b) board-api exposes served classes in /ready or heartbeat so runners self-throttle; (c) cheap stopgap
+  — macbook runner env flag to skip dispatch-typed cards entirely while suspended. Same class of gap likely applies
+  to any future partially-suspended host. Evidence: tony-macbook journalctl runner-agent 14:08:54 — 20x claim POST
+  failed in one pass.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - host:tony-macbook
+ref: OPS-3758
+comms:
+- at: 2026-12-30 14:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-lib-bench-ungated-staging (host:tony-macbook);
+    ssot-audit-hosts-yml-declare-earlyoom-se-09d0af (host:tony-macbook) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    env, mismatch, reject)'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares 60s, backoff)'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-offline-20261230'' (backlog/idle shares heartbeat, likely,
+    true)'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-adaptive-heartbeat-cadence-d-316910'' (review/done
+    shares 15min, heartbeat)'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares cheap,
+    push)'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lane-gate-review-weight-failure-reasons'' (review/idle shares contract,
+    reason)'
+- at: 2026-12-30 14:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (review/idle
+    shares churn, post)'

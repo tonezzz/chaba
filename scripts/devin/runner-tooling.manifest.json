@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "updated": "2026-12-30",
-  "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
+  "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). catalog_only = ansible-rendered/content:-inline/host-local installs with no single byte source to hash (OPS-3186) — presence cataloged per declared hosts, bytes intentionally unchecked, never a deploy target. class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
       "source": "scripts/board/runner-agent.py",
@@ -1601,6 +1601,83 @@
       "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
       "bins": [],
       "note": ".deb via windsurf-stable apt repo; approval-gated update \u2014 pointer only"
+    }
+  },
+  "catalog_only": {
+    "ocb_converge": {
+      "dest": "ocb-converge.sh",
+      "hosts": [
+        "con01",
+        "idc02",
+        "idc03",
+        "mn01",
+        "tony-dell",
+        "tony-macbook",
+        "tony-omen"
+      ],
+      "source": "ansible/playbooks/templates/ocb-converge.sh.j2 via converge-ocb-services.yml",
+      "delivery": [
+        "ansible"
+      ],
+      "note": "per-host render from ssot.audit.hosts.yml (content differs per host \u2014 observed con01 8KB vs dell 41KB); playbook targets all:!macos:!disabled:!phones. Presence cataloged, bytes intentionally unchecked \u2014 no single repo source to hash."
+    },
+    "fleet_converge": {
+      "dest": "fleet-converge.sh",
+      "hosts": [
+        "idc02",
+        "tony-dell"
+      ],
+      "source": "ansible/playbooks/templates/fleet-converge.sh.j2 via converge-fleet-services.yml (playbook retired 2a6aff8dfff, superseded by converge-ocb-services.yml; template never committed)",
+      "delivery": [
+        "ansible"
+      ],
+      "note": "frozen leftover per-host renders from the retired fleet converge \u2014 no live writer remains. Presence cataloged; removal is a separate ops decision, not drift."
+    },
+    "mcp_health_ssh_bin": {
+      "dest": "mcp-health-ssh.sh",
+      "hosts": [
+        "idc02"
+      ],
+      "source": "ansible/playbooks/templates/mcp-health-ssh.sh.j2 via converge-fleet-services.yml (playbook retired 2a6aff8dfff)",
+      "delivery": [
+        "ansible"
+      ],
+      "note": "~/.local/bin leftover render on idc02 from the retired fleet converge. Canonical mcp-health-ssh.sh lives at ansible/files/mcp-scripts/ and deploys to ~/.config/devin/mcp-scripts/ via deploy-mcp-scripts.yml \u2014 different dest dir, not this bin."
+    },
+    "chaba_session_capture": {
+      "dest": "chaba-session-capture",
+      "hosts": [
+        "idc03",
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "ansible/playbooks/session-capture.yml (copy content: inline, session_capture group)",
+      "delivery": [
+        "ansible"
+      ],
+      "note": "content:-inline helper \u2014 body embeds per-host chaba_repo_path_resolved so bytes legitimately differ across hosts (idc03 1870B vs dell/omen 1860B observed). Presence cataloged, bytes unchecked."
+    },
+    "jevos_swap_reclaim": {
+      "dest": "jevos-swap-reclaim.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "source": "ansible/playbooks/archive/idc03-swap-placement.yml (content:-inline; playbook archived, jevos-swap-reclaim.service/.timer still live on idc03)",
+      "delivery": [
+        "ansible"
+      ],
+      "note": "one-off incident playbook, archived 2026-12; installed copy is do-not-edit per header and the live timer ExecStarts it. Presence cataloged, bytes unchecked."
+    },
+    "git_cred_github_pat": {
+      "dest": "git-cred-github-pat.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source by design)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "git credential helper for github.com; canonical token slot documented in its header (ssot.secrets.yml). Security-sensitive \u2014 deliberately host-local, never a repo deploy."
     }
   },
   "package_managed": {

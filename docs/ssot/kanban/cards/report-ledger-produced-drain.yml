@@ -1,0 +1,55 @@
+id: report-ledger-produced-drain
+title: 'report-ledger: 94 produced-undelivered + 34 open — drain or tune status logic'
+column: backlog
+updated: 2026-12-30 14:26
+brief: 'docs/ssot/generated/report-ledger.yml (2026-12-30): 218 requests, 128 not-delivered (94 produced, 34 open).
+  ''produced'' is heuristic artifact-match — many are likely false positives or cards legitimately still open. No
+  recurring drain job; lab-report-delivery-digest card is archived. Either schedule a sweep that verifies artifact->delivery
+  and closes/moves cards, or tighten report-ledger.py status rules (e.g. produced only when artifact_link resolves
+  AND requester acked).'
+priority: low
+tags:
+- report-ledger
+spec: 'Audit sample of the 94 ''produced'' rows: classify true-delivered-but-open vs heuristic-false-positive vs
+  genuinely-undelivered. Then either (a) one-off sweep posting comms+moving cards, or (b) improve generator: status=delivered
+  only on explicit ack/close evidence; add --min-age filter usage in digest. Do NOT hand-edit generated yml.'
+ref: KNB-3761
+comms:
+- at: 2026-12-30 14:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares archived,
+    improve)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/queued shares positive, sample)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, hand, still)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    filter, match, still)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, hand)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares filter, match)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mail-tidy-ai-triage-junk'' (backlog/idle shares false, positive)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares filter,
+    genuinely)'
+- at: 2026-12-30 14:26
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-30, ansible=na: app/phone-side work, no playbook change by devin: gap-sweep
+    carding: verified refs live today'
+spec_verified: '2026-12-30'
+ansible: 'na: app/phone-side work, no playbook change'

@@ -1,7 +1,7 @@
 id: embed-path-outage-mddb-vector-search-fai-0eebca
 title: 'embed-path outage: mddb vector-search failing'
 column: backlog
-updated: 2026-12-30 13:43
+updated: 2026-12-30 13:52
 priority: high
 tags:
 - mddb
@@ -85,4 +85,11 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 13:52
+  from: devin
+  text: 'Live probe 2026-12-30 13:52 +07: ollama :11434 embed answers but takes ~10s (400 after 10s cancel — model
+    loaded, llama-server warm; qwen3:8b chat load gone). Shim listens on 100.102.134.91:11436 only (tailscale IP,
+    not localhost). Both legs still lose: ollama 10s >> defer_after 2.5s, upstream gemini-primary 504s. mddb still
+    logging ~171 embedding failures/6h. Root remaining problem = no healthy fast embed leg, not the shim budget
+    (MEM-3515 fix holding).'
 ansible: ansible/playbooks/embed-pool-converge.yml

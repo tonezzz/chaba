@@ -1,7 +1,7 @@
 id: fix-verify-docs-empty-lesson-audit-artifacts
 title: 'verify-docs fails weekly: remove 0-byte lesson-audit JSONs + harden writers'
 column: review
-updated: 2026-12-30 00:00
+updated: 2026-12-30 14:02
 priority: high
 tags:
 - timer-alert
@@ -208,6 +208,13 @@ comms:
   from: chaba
   text: 'merge-sweep: spec coverage incomplete — held in review; identical remainder already carded as fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
     (1 item(s)) — not re-carded'
+- at: 2026-12-30 14:02
+  from: devin
+  text: 'spec-gap remainder verified (dispatch 20261230-140025): verify-docs.service on tony-omen run manually post-merge+repo-sync
+    -> Result=success, ExecMainStatus=0, MDDB envelope rc=0 at 2026-12-30T14:01+07 (job-runs: scripts/ops/job-runs.py
+    list --job verify-docs --host tony_omen). Note for auto_done_when: job_green needs trailing-3 envelopes all
+    non-failure; current tail is [2026-12-20 rc1, 2026-12-27 rc1, 2026-12-30 rc0] so it flips green only after the
+    2027-01-03 and 2027-01-10 weekly runs — expe'
 spec_verified: '2026-12-29'
 ansible: 'na: repo-only change — git rm of 2 generated artifacts + lessons-audit.py/verify-docs.sh hardening in
   chaba; no host mutation beyond normal repo-sync + one manual systemctl --user start verify-docs.service on tony-omen
