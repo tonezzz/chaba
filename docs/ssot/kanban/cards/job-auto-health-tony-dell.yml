@@ -20,21 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-26 12:05
-  from: chaba
-  text: 'review-sweep(job-auto-health): still failing — job-health-sweep @tony-dell last_run=2026-12-26T11:24:51+07:00
-    109 job(s), 6 failing: ansible-ssh-mesh-verify, chaba-served-mirror-sync, devin-vacuum-idle, devnest-capacity-broker,
-    set50-factsheet-collect, timer-health-converge. Card stays in review.'
-- at: 2026-12-26 12:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-verify (OpenCode models live-verify - probe
-    picker maps, auto-toggle dead models) — timer-no-next-elapse — journal: 42 attempt(s), 42 success(es), consec-fail=0'
-  req: jhs-tony_dell-opencode-models-verify-new-e55
-- at: 2026-12-26 13:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
-    now green.'
-  req: jhs-tony_dell-opencode-models-verify-rec-e56
 - at: 2026-12-26 14:27
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: cms-h3-publish (Publish public CMS pages to chaba.h3 every
@@ -1085,6 +1070,23 @@ comms:
   text: '[job-health-sweep] NEW failure on tony_dell: log-shipper-severe (Log shipper — severe kinds fast lane)
     — timer-no-next-elapse — journal: 27 attempt(s), 25 success(es), consec-fail=0'
   req: jhs-tony_dell-log-shipper-severe-new-e7
+- at: 2026-12-30 07:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: network-scan-tony (Tony LAN Network Scan) — consecutive-failures:3
+    — journal: 111 attempt(s), 104 success(es), consec-fail=3 — last error: ''subprocess.CalledProcessError: Command
+    ''[''/home/tony/CascadeProjects/chaba/venv/bin/python3'', ''/home/tony/CascadeProjects/chaba/scripts/build-dossier-devices.py'''
+  req: jhs-tony_dell-network-scan-tony-new-e13
+- at: 2026-12-30 07:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-mcp-health (Query tony-omen mcp-health critical
+    score (every 5min)) — consecutive-failures:7 — journal: 331 attempt(s), 298 success(es), consec-fail=7 — last
+    error: ''{"timestamp":"2026-12-30T00:20:54Z","mcp-health":"failed"}'''
+  req: jhs-tony_dell-tony-dell-mcp-health-new-e21
+- at: 2026-12-30 07:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: global-index-bars — was failing (zero-successes:2 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-tony_dell-global-index-bars-rec-e4
 action:
   status: done
 spec_verified: '2026-12-29'
