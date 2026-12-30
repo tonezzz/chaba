@@ -498,12 +498,34 @@ model_list:
       api_key: os.environ/GEMINI_API_KEY_PAID
   # vision: was openrouter/google/gemma-4-31b-it:free — same dead OR
   # upstream as or-free-gemma31b (API_KEY_INVALID). Repointed 2026-12-30
-  # to paid gemini-3.5-flash-lite (vision-capable, cheap); free keys are
-  # daily-capped and flash-lite-free legs can't be pinned per-request.
+  # to gemini-3.5-flash-lite. Paid key hit its MONTHLY spend cap same
+  # day (verified live 429 RESOURCE_EXHAUSTED), so two free-key sibling
+  # deployments ride the same model_name — the router fails over across
+  # them instead of dying on the capped paid project. Free keys are
+  # per-project daily-capped; _01/_09 chosen from the proven-healthy
+  # lite-free pool.
   - model_name: vision
     litellm_params:
       model: gemini/gemini-3.5-flash-lite
       api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: vision
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_01
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
+  - model_name: vision
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_09
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
   - model_name: embedding
     litellm_params:
       model: openrouter/google/gemini-embedding-2
