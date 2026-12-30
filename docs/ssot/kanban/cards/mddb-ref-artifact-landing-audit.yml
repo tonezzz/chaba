@@ -311,9 +311,16 @@ comms:
 - at: 2026-12-30 20:22
   from: chaba
   text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 20:52'
+- at: 2026-12-30 20:22
+  from: con01
+  text: claimed
+- at: 2026-12-30 20:22
+  from: con01
+  text: 'finished (failed): start failed: staged profile admission contract: lane envelope differs from the declared
+    executor/card/host/model/class — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 action:
   type: dispatch
-  status: queued
+  status: failed
   queued_at: 1798636952
   task_class: report_triage
   lane: free_lane
@@ -323,7 +330,7 @@ action:
     required_fields:
     - missing_paths
     - collections_scanned
-  attempts: 1
+  attempts: 2
   executor: opencode
   artifact: evals/opencode-lane/out/mddb-ref-artifact-landing-audit.json
   lane_envelope:
@@ -374,5 +381,6 @@ action:
   repo: chaba
   result: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
+  runner: con01
 claim:
   since: 2026-12-30 20:22
