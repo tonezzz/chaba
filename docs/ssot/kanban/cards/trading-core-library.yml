@@ -1,7 +1,7 @@
 id: trading-core-library
 title: Trading core library — extract shared market-data/ledger/registry package
 column: backlog
-updated: 2026-12-30 08:02
+updated: 2026-12-30 08:04
 brief: Extract the duplicated market-data fetchers, ledger IO, and registry loading scattered across ~90 trading
   scripts into one importable package so every track and job shares a single client.
 priority: high
@@ -122,6 +122,11 @@ comms:
 - at: 2026-12-30 08:02
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:04
+  from: devin
+  text: 'live-state note (verified 2026-12-30): shadow-alerts runtime state lives OUTSIDE the repo at ~/set-eval/shadow-alerts/
+    — state.json, journal.jsonl, marks.jsonl, loop_state.json. Ledger core must keep writing there (path is job-env
+    dependent, not repo-relative); check how shadow_alerts.py resolves state_dir before hardcoding anything.'
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
 action:
