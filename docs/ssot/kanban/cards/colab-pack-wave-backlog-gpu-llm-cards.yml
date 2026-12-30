@@ -1,7 +1,7 @@
 id: colab-pack-wave-backlog-gpu-llm-cards
 title: Colab pack wave — convert backlog GPU/LLM cards into queue packs for T4 efficiency
 column: backlog
-updated: 2026-12-30 14:58
+updated: 2026-12-30 17:06
 brief: 'Backlog scan 2026-12-29 found ~8 cards shaped for the Colab T4 lane. Plan: package them as ada-nest packs
   so the batch lane drains them during idle windows (keepalive amortizes reprovision; est_ccu tracked per pack).'
 priority: medium
@@ -97,3 +97,10 @@ comms:
     /tmp/set_corpus, resumable slices, ~hours under GDELT throttle). run_sentiment_set.py + pack.yml staged — will
     upload to gdrive:ada-nest/packs/set-news-sentiment-llm/ once corpus.jsonl lands; pack demand arms automatically
     on next arbiter tick.'
+- at: 2026-12-30 17:06
+  from: devin
+  text: 'SET fetch status 2026-12-30: GDELT DOC API is heavily rate-limiting both tony-dell and macbook egress right
+    now (persistent 429s even on single calls — ''limit requests to one every 5 seconds''). fetch_set_news_corpus.py
+    has a 40-try escalating-backoff budget (~hours per slice) and is still running on tony-dell (fetch3.log). Fixed
+    a real bug found mid-flight: bad-json GDELT responses were being cached as empty slices (poisoned window) —
+    now skipped, fix on both fetchers (95a4561). Watcher auto-pub'
