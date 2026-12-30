@@ -1,0 +1,54 @@
+---
+title: "mddb-cms MDDB_STATS_TTL live-vs-canonical drift — resolved, 86400 is intended"
+subtitle: >
+  2026-12-30: card mddb-cms-stats-ttl-live-canonical-drift (MEM-2943).
+  Live-verification dispatch: the drift the card describes was already
+  reconciled 9 days before carding — commit 5b2943400a1 deliberately set
+  BOTH canonical and live to MDDB_STATS_TTL=86400 on 2026-12-21 19:15-19:16
+  +07. Verified live==canonical==running-container on idc03 2026-12-30
+  ~07:06 +07. No prod mutation required.
+icon: database-check
+date: 2026-12-30
+card: mddb-cms-stats-ttl-live-canonical-drift
+ref: MEM-2943
+status: verified-noop
+owner: devin
+
+summary: |
+  Card spec (written 2026-12-21 ~19:59 by dispatch 20261221-194344) claimed
+  live quadlet MDDB_STATS_TTL=86400 vs canonical 3600, calling the live
+  value a possible accidental hand-edit. In fact the 19:15 live edit and
+  canonical commit 5b2943400a1 (19:16, "ops(mddb-cms): MDDB_STATS_TTL
+  3600 -> 86400 (stats walk 24x -> ~1/day)") were the SAME deliberate ops
+  change, staged live ahead of the vectorskip-deploy restart at 19:48:51.
+  The dispatch outcome doc's "canonical 3600" observation was taken from a
+  stale view — 5b2943400a1 was already on master.
+
+  86400 is the intended value: the hourly ~6.5min full-DB stats walk
+  (~300MB/s fuse-overlayfs reads on the 61GB mddb.db) was the top
+  recurring wedge co-factor on mddb-cms :11027
+  (card ops-mddb-cms-stats-walk-db-growth-20261221). Commit 5b2943400a1
+  documents a consumer audit: every /v1/stats consumer tolerates day-old
+  counts (fleet-status reads databaseSize live, fanout uses live
+  collection list, data-asset-catalog records statsComputedAt,
+  collection-set churn triggers refreshWalk regardless of TTL,
+  /v1/vector-stats indexProgress/queue are live fields).
+
+verification_2026-12-30:
+  host: idc03
+  live_quadlet: "~/.config/containers/systemd/mddb-cms.container:35 Environment=MDDB_STATS_TTL=86400 (mtime 2026-12-29 20:42 — last touched by the 2.19.16-deletebatch pin, not by hand)"
+  running_container: "podman inspect mddb-cms .Config.Env -> MDDB_STATS_TTL=86400 (ground truth; container created 2026-12-29 22:12, image localhost/mddb:2.19.16-deletebatch, up ~9h)"
+  canonical: "stacks/idc03/mddb-cms/mddb-cms.container:35 Environment=MDDB_STATS_TTL=86400 @ HEAD (pin a36eb38c6d0 2026-12-29)"
+  full_diff: "live vs canonical quadlet: only a 4-line comment block present in canonical, absent live — zero runtime drift"
+  backup: "idc03:/tmp/mddb-cms.container.bak-20261221 no longer exists (/tmp cleaned; no longer needed — change is canonical)"
+
+decision: |
+  Keep MDDB_STATS_TTL=86400. Rationale: (a) deliberate, audited ops
+  decision on 2026-12-21 targeting the stats-walk wedge co-factor;
+  (b) strictly less CPU than 3600 (1 walk/day vs 24); (c) all known
+  consumers tolerate day-old stats per the commit's audit; (d) reverting
+  to 3600 would re-introduce ~2h/day of stats-walk CPU for no consumer
+  benefit. If fresher stats are ever needed, the fix is a cheaper
+  incremental stats walk (MEM-0132 follow-up), not a lower TTL.
+
+followups: []
