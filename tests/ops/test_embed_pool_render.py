@@ -53,7 +53,7 @@ class EmbedPoolRenderTest(unittest.TestCase):
         # raw tailnet binds of kk-mac/tony-dell (tony-dell renders via
         # its loopback tunnel upstream instead) stay out of the drop-in.
         for dead in ("100.108.217.17", "100.102.134.91:11434",
-                     "100.77.76.112", "100.68.142.13",
+                     "127.0.0.1:11454", "100.77.76.112", "100.68.142.13",
                      "127.0.0.1:11447"):
             self.assertNotIn(dead, content)
 

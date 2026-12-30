@@ -27,7 +27,7 @@
 #
 # Host fields:
 #   tailnet_ip:   host tailnet IP (matches ssot.audit.hosts.yml)
-#   port:         ollama port — 11434 everywhere today
+#   port:         ollama port — normally 11434; idc03 is disabled and pinned to loopback/upstream :11454
 #   models:       embed-capable models pulled on the host
 #   gpu:          true when ollama can offload to a GPU today
 #                 (tony-omen's GTX 1650 came back with the 2026-12-06
@@ -210,7 +210,8 @@ hosts:
 
   idc03:
     tailnet_ip: 100.102.134.91
-    port: 11434
+    port: 11454
+    upstream: http://127.0.0.1:11454   # loopback-only embedding fallback; never the Colab :11434 data plane
     models: [bge-m3:latest, nomic-embed-text:latest]
     gpu: false                   # cpu-only VPS, also the shim host
     role: overflow
@@ -220,7 +221,15 @@ hosts:
       took ~16s/embed on this 15 GiB hot box and lost 21397 races vs
       1239 remote wins. bge-m3 IS pulled locally — stays out of the pool
       by policy, not capability. Revisit only if the box gets headroom.
-    note: Local ollama also serves mcp-llama + gemini-ollama-proxy fallback.
+      If ever re-enabled, the upstream MUST remain loopback :11454; the
+      old tailnet :11434 path is reserved for the ephemeral Colab reverse
+      tunnel and must never re-enter the pool (OPS-3744).
+    note: >-
+      Local ollama is embedding-only fallback capacity (bge-m3 /
+      nomic-embed-text) on loopback :11454, deliberately outside the pool.
+      Generative serving is retired (OPS-3744); llama/moondream consumers moved to
+      tony-omen in ADA-1697, and ollama-generative-guard unloads any
+      non-embedding model that becomes resident.
 
   tony-dell:
     tailnet_ip: 100.68.142.13

@@ -447,7 +447,7 @@ tony-dell:
     dimensions: 768
     ollama_compatible: true
     ollama_fallback:
-      env: OLLAMA_FALLBACK_BASE=http://100.102.134.91:11434, OLLAMA_FALLBACK_MODEL=nomic-embed-text, OLLAMA_CIRCUIT_COOLDOWN_MS=3600000
+      env: OLLAMA_FALLBACK_BASE=http://127.0.0.1:11454 when explicitly enabled, OLLAMA_FALLBACK_MODEL=nomic-embed-text, OLLAMA_CIRCUIT_COOLDOWN_MS=3600000 (live fallback env currently unset — verified OPS-3744)
       behaviour: >-
         Per-chunk fallback after Gemini retries exhaust; circuit breaker opens
         on failure and routes straight to Ollama for the cooldown window.
@@ -455,33 +455,35 @@ tony-dell:
         outage only fallback-embedded docs are searchable; force
         /v1/vector-reindex per collection once Gemini quota recovers.
   ollama:
-    service: Ollama local inference (embedding fallback)
+    service: Ollama local inference (embedding-only fallback)
     runtime: rootless podman
     host: idc03
-    port: 11434
-    host_port: 127.0.0.1:11434
+    port: 11454
+    host_port: 127.0.0.1:11454
     quadlet:
       container_unit: ~/.config/containers/systemd/ollama.container
       service_unit: ~/.config/systemd/user/ollama.service
       repo: stacks/idc03/ollama/ollama.container
-    models: [qwen3:8b]
+    models: [bge-m3:latest, nomic-embed-text:latest]
+    cold_non_serving_blobs: [llama3.2:3b, moondream:latest]
     consumers:
-      - gemini-ollama-proxy OLLAMA_FALLBACK_BASE (localhost only)
-      - litellm ollama legs repointed to tony-omen 2026-12-04 (ADA-1697);
-        embed leg now enters via embed-pool-shim :11436 (SYS-3598)
-      - mcp-llama RETIRED to LiteLLM 2026-10-31 (OPS-0890) — phi3-gguf no
-        longer pulled or needed here
+      - gemini-ollama-proxy OLLAMA_FALLBACK_BASE only when explicitly enabled
+        (currently unset in the live env, verified OPS-3744)
+      - litellm generative legs repointed to tony-omen 2026-12-04 (ADA-1697);
+        embed leg enters via embed-pool-shim :11436 (SYS-3598)
+      - mcp-llama repointed to tony-omen Ollama 2026-12-30 (OPS-3744)
     note: >-
-      Loopback-only since 2026-12-29 (SYS-3598): the tailnet :11434 bind let
-      interactive eval/bench sessions aim >=8B generative loads at a 4-core
-      VPS — every request hit client timeouts while ollama kept generating
-      server-side (zombie runners ~91% CPU). Tailnet embed traffic uses
-      embed-pool-shim :11436; local consumers use 127.0.0.1:11434.
-      Declared model list was stale — only qwen3:8b is actually pulled
-      (eval landing zone, no declared consumer).
-    status: running on idc03 — localhost inference; embed fallback role
-      superseded by embed-pool-shim pool (open-notebook consumer retired
-      2026-10-04; idc01 ollama masked warm-standby)
+      Embedding-only since OPS-3744. The 2026-12-29 loopback move closed the
+      direct tailnet :11434 bind, but upstream-fwd-11448 still proxied tailnet
+      callers into the same local daemon and the Colab reverse tunnel also
+      expects loopback :11434 — an unsafe port collision. The local daemon
+      therefore listens on dedicated loopback :11454; :11434 is reserved for
+      the ephemeral Colab worker, and ollama-generative-guard unloads any
+      non-embedding model that becomes resident. llama/moondream blobs are
+      cold reproducible data only, not declared serving capacity.
+    status: running on idc03 — localhost embedding fallback; generative
+      serving retired (open-notebook consumer retired 2026-10-04; idc01
+      ollama masked warm-standby)
   open-notebook-backup:
     service: Open Notebook SurrealDB nightly export
     host: idc03
@@ -518,7 +520,7 @@ tony-dell:
       service_unit: ~/.config/systemd/user/open-notebook.service
       repo: stacks/idc01/open-notebook/
     env_notes:
-      - OLLAMA_API_BASE=http://100.102.134.91:11434 (idc03-local ollama, tailnet IP; repointed from tony-omen 2026-09-28)
+      - OLLAMA_API_BASE was http://100.102.134.91:11434 while active (retired app; idc03 local Ollama is now loopback-only :11454 — if ever revived, re-evaluate against the current embed-pool/proxy routing rather than resurrecting this endpoint)
       - OPEN_NOTEBOOK_CHUNK_SIZE=1500, OPEN_NOTEBOOK_WORKER_MAX_TASKS=2
       - EnvironmentFile=~/.config/secrets/open-notebook.env (password/encryption/google key)
     access: tailnet-only via tailscale serve (UI :8444, API :8445)
@@ -778,7 +780,7 @@ tony-omen:
       - embed-pool-shim primary upstream (bge-m3)
       - voice-miniapp (hermes3:8b), gh-radar + gpu-llama-worker (llama3.2:3b)
       - model-bench weekly cheap-tier targets
-    status: slimmed 2026-09-28 — tailnet-only bind (was 0.0.0.0 LAN-exposed); no production consumers (ONB embeddings + mcp-llama moved to the VPS ollama, now idc03:11434); keep for GPU/local use when laptop is home
+    status: active production local/GPU lane — tailnet-only bind (was 0.0.0.0 LAN-exposed); carries LiteLLM llama3.2/moondream legs, embed-pool upstream traffic, voice-miniapp, and mcp-llama after idc03 generative serving retired (OPS-3744)
   openclaw-gateway:
     service: OpenClaw agent gateway (travel-mode agent)
     runtime: systemd user service (openclaw-gateway.service) + npm user prefix ~/.npm-global

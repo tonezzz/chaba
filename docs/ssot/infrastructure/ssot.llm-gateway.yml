@@ -290,7 +290,9 @@ providers:
     raced pool; sibling = gated tony-dell leg :11451). Repointed off direct
     idc03 :11434 on 2026-12-29 (SYS-3598): idc03 ollama is now
     loopback-only — the tailnet bind was the entry point for unplanned
-    generative eval traffic that saturated the 4-core host. History: briefly
+    generative eval traffic that saturated the 4-core host. OPS-3744 moved
+    that embedding-only daemon to loopback :11454 because
+    upstream-fwd-11448 otherwise still exposed it through the Colab forward. History: briefly
     wired through llm-admission-shim :11450 on 2026-12-07 then reverted
     same day (card llm-admission-shim-prod-wiring): idc03 is chronically
     load1/core >1.5 so the gate denies ~always, and LiteLLM surfaces a
@@ -377,7 +379,9 @@ providers:
     -> idc03 loopback :11434, where the ephemeral Colab T4 worker is
     reverse-SSH'd by eval-colab-qwen3-serve-worker.ipynb (stable key
     embedded in cell 3; idc03 authorized_keys permitlisten :11434 +
-    sshd Match User colabtun AllowTcpForwarding remote — OPS-3166).
+    sshd Match User colabtun AllowTcpForwarding remote — OPS-3166). Since
+    OPS-3744, idc03's local embedding daemon no longer squats on :11434 —
+    if this chain answers it must be the real Colab worker, not idc03 CPU.
     Model colab-gemma3 was chained just before ollama-llama3.2 — REMOVED
     from model_list + all chains 2026-12-30 (card
     litellm-opencode-free-lane-cleanup-prune-61e43d): tunnel dead, ollama

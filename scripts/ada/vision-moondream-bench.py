@@ -6,9 +6,11 @@ Mirrors ada-voice backend/vision_describe.py exactly: OpenAI-compat
 POST {base}/v1/chat/completions, model=moondream, max_tokens=80, the
 same describe prompt, image shrunk to <=800px JPEG q65 base64.
 
-Endpoints (tailnet):
-  omen GPU : http://100.75.102.88:11434/v1   (ollama 0.40.3, GTX 1650)
-  idc03 CPU: http://100.102.134.91:11434/v1  (ollama quadlet, 4vCPU)
+Endpoint (tailnet):
+  omen GPU : http://100.75.102.88:11434/v1   (ollama, GTX 1650)
+
+idc03 CPU was removed as a target 2026-12-30 (OPS-3744): moondream
+serving is retired there and the local daemon is embedding-only.
 
 Usage:
   python3 vision-moondream-bench.py --images /tmp/cam-*.jpg \
@@ -35,7 +37,6 @@ PROMPT = (
 
 TARGETS = {
     "omen":  "http://100.75.102.88:11434",
-    "idc03": "http://100.102.134.91:11434",
 }
 MODEL = "moondream"
 

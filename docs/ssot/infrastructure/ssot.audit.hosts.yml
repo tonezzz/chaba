@@ -2273,8 +2273,9 @@ hosts:
           (card llm-local-admission-shim, 2026-12-07) — one tailnet
           listener per enabled upstream from
           docs/ssot/infrastructure/ssot.llm-admission.yml:
-          100.102.134.91:11450 idc03-ollama (probe local), :11451
-          tony-dell-ollama (probe ssh:tony-dell), :11452 omen-ollama
+          100.102.134.91:11450 idc03-ollama (declared-disabled since
+          OPS-3744; upstream would be embedding-only loopback :11454),
+          :11451 tony-dell-ollama (probe ssh:tony-dell), :11452 omen-ollama
           (probe ssh:tony-omen). 503s fast with reason (load_high,
           mem_low, disk_low, temp_*, upstream_unreachable,
           too_many_resident_models, force_deny) so LiteLLM legs fall to
@@ -2296,8 +2297,9 @@ hosts:
         scope: user
         expected_state: active
         critical: false
-        note: "Local models on tailnet :11434 (llama3.2, phi3, nomic-embed-text,
-          moondream) — mcp-llama + gemini-ollama-proxy fallback"
+        note: "Embedding-only local fallback on loopback 127.0.0.1:11454
+          (bge-m3, nomic-embed-text) — generative serving retired OPS-3744;
+          :11434 is reserved for the ephemeral Colab reverse tunnel"
       - name: gemini-ollama-proxy.service
         type: service
         scope: user
@@ -2743,8 +2745,8 @@ hosts:
       - {name: upstream-fwd-11446.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
       - {name: upstream-fwd-11447.socket, type: socket, scope: user, note: "OPS-1930 — tailnet :11447 -> kkmac-admission-shim :11447; LIVE upstream leg for litellm ollama-kkmac/qwen3:8b chains"}
       - {name: upstream-fwd-11447.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
-      - {name: upstream-fwd-11448.socket, type: socket, scope: user, note: "OPS-1930 — tailnet :11448 -> idc03 localhost :11434 (colab-ollama-loopback); colab-gemma3 tail leg"}
-      - {name: upstream-fwd-11448.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
+      - {name: upstream-fwd-11448.socket, type: socket, scope: user, note: "OPS-1930/3166 — tailnet :11448 -> ollama-l7-proxy :11449 -> idc03 loopback :11434 (ephemeral Colab reverse tunnel only after OPS-3744); colab-gemma3 tail leg"}
+      - {name: upstream-fwd-11448.service, type: service, scope: user, note: "socket-activated proxyd to 127.0.0.1:11449 — stays disabled until socket activation"}
       - {name: ada-relay-fwd.socket, type: socket, scope: user, note: "MEM-1879 — tailnet :8912 -> ada-line-relay :8912; litellm-budget-watch on idc02 reaches the relay through this"}
       - {name: ada-relay-fwd.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
       - {name: jevos.service, type: service, scope: user, expected_state: active,

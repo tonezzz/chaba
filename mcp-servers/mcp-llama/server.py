@@ -23,7 +23,8 @@ MODEL_DIR = Path(
     )
 ).expanduser()
 
-DEFAULT_OLLAMA_MODEL = os.environ.get("LLAMA_OLLAMA_MODEL", "phi3-gguf:latest")
+ENV_OLLAMA_MODEL = os.environ.get("LLAMA_OLLAMA_MODEL")
+DEFAULT_OLLAMA_MODEL = ENV_OLLAMA_MODEL or "phi3-gguf:latest"
 
 
 def _request(path: str, method: str = "GET", payload: dict[str, Any] | None = None, timeout: int = 120) -> tuple[int, dict[str, Any] | str]:
@@ -65,6 +66,8 @@ OLLAMA_MODE = _is_ollama()
 def _ollama_model(model: str | None) -> str:
     if model:
         return model
+    if ENV_OLLAMA_MODEL:
+        return ENV_OLLAMA_MODEL
     status, body = _request("/api/tags", timeout=5)
     if status == 200 and isinstance(body, dict) and body.get("models"):
         names = [m["name"] for m in body["models"] if "embed" not in m.get("name", "")]

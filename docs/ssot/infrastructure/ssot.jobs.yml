@@ -14,6 +14,28 @@ config:
   failure_policy:
     backoff_factor: 2
     backoff_cap: 4h
+  saturation_shed:
+    idc03:
+      enabled: true
+      flag_path: '%h/var/chaba/state/saturation-shed.active'
+      state_path: '%h/var/chaba/state/saturation-shed-state.json'
+      report_dir: '%h/var/chaba/reports/saturation-shed'
+      load_per_core_enter: 1.5
+      load_per_core_exit: 1.0
+      enter_samples: 2
+      exit_samples: 5
+      exempt_jobs:
+        - saturation-shed
+        - ollama-generative-guard
+        - board-api-watchdog
+        - litellm-liveliness-watchdog
+        - mddb-cms-wedge-watchdog
+        - mddb-memory-guard
+        - mddb-memory-sampler
+        - embed-upstream-watch
+        - embed-pool-capacity-kk-mac
+        - ada-nest-heartbeat-idc03
+        - chaba-repo-sync
   repo:
     tony_dell: '%h/CascadeProjects/chaba'
     tony_omen: '%h/CascadeProjects/chaba'
@@ -814,6 +836,50 @@ jobs:
     'podman restart' — same banks, adds post-restart verification.
     Skips while mddb-backup runs. Complements mddb-ops-daily-restart
     (daily 04:30, ops bank only).
+- id: saturation-shed
+  name: Host saturation load shedding — activation gate for non-essential jobs
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 1min
+  persistent: true
+  timeout: 30s
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/saturation-shed.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/saturation-shed.py --host idc03
+  emit_metrics: [active, load1, cores, load_per_core, event]
+  emit_metrics_from: '%h/var/chaba/reports/saturation-shed/latest.json'
+  note: >-
+    OPS-3744 / SYS-3598 residual. Maintains
+    %h/var/chaba/state/saturation-shed.active using load-per-core
+    hysteresis (enter >=1.5 for 2 consecutive minutes, clear <=1.0 for
+    5 consecutive minutes). render-jobs.py wires
+    ConditionPathExists=!<flag> into non-exempt idc03 systemd job units,
+    so saturated periods skip new batch starts cleanly instead of failing
+    units or stopping timers. Already-running jobs are not killed; bounded
+    TimeoutStartSec drains them. The exempt set is the control plane that
+    must keep observing or protecting datastore/embed/repo-sync state.
+    This is activation shedding, not a cgroup/kill mechanism.
+- id: ollama-generative-guard
+  name: Ollama generative guard — keep idc03 embedding-only
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 30s
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/ollama-generative-guard.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/ollama-generative-guard.py
+  emit_metrics: [ok, violations]
+  emit_metrics_from: '%h/var/chaba/reports/ollama-generative-guard/latest.json'
+  note: >-
+    OPS-3744 / SYS-3598 residual. idc03 Ollama remains installed only as
+    the local nomic-embed-text/bge-m3 last-resort embedding fallback;
+    generative serving is retired (llama3.2/moondream consumers moved to
+    tony-omen in ADA-1697 and the service is loopback-only since
+    SYS-3598). The guard unloads any resident model outside the embedding
+    allowlist but never deletes reproducible model blobs. Cold
+    llama/moondream blobs may remain on disk until an explicit cleanup
+    decision; they consume no CPU/RAM while unloaded.
 - id: mddb-cms-wedge-watchdog
   name: mddb-cms wedge watchdog (:11027 health + write-canary probes -> alert + gated auto-restart)
   host: idc03
@@ -4101,7 +4167,9 @@ jobs:
   every: 5m
   timeout: 30s
   exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
-  env: {NEST_ROLE: control-plane}
+  env:
+    NEST_ROLE: control-plane
+    OLLAMA_VERSION_URL: http://127.0.0.1:11454/api/version
 - id: ada-nest-heartbeat-tony-omen
   name: Ada Nest heartbeat — tony-omen
   host: tony_omen

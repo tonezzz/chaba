@@ -177,6 +177,79 @@ class PodmanPreclean(unittest.TestCase):
             "ExecStartPre=-/usr/bin/podman rm -f yomi-update-all", svc)
 
 
+class SaturationShed(unittest.TestCase):
+    """OPS-3744: rendered activation shedding for saturated job hosts."""
+
+    def _man(self, **policy):
+        pol = {
+            "enabled": True,
+            "flag_path": "%h/var/chaba/state/saturation-shed.active",
+            "load_per_core_enter": 1.5,
+            "load_per_core_exit": 1.0,
+            "enter_samples": 2,
+            "exit_samples": 5,
+            "exempt_jobs": ["control"],
+        }
+        pol.update(policy)
+        return {
+            "config": {
+                "repo": {"h1": "%h/x", "h2": "%h/x"},
+                "saturation_shed": {"h1": pol},
+            },
+            "jobs": [
+                base_job("batch", host="h1", emit_run=True),
+                base_job("control", host="h1", emit_run=True),
+                base_job("optout", host="h1", emit_run=True,
+                         saturation_shed=False),
+                base_job("remote", host="h2", emit_run=True),
+            ],
+        }
+
+    def test_non_exempt_job_gets_negative_flag_condition(self):
+        svc = mod.render_service(
+            self._man()["jobs"][0], self._man())
+        self.assertIn(
+            "ConditionPathExists=!%h/var/chaba/state/saturation-shed.active",
+            svc)
+
+    def test_exempt_optout_disabled_and_other_hosts_do_not(self):
+        man = self._man()
+        by_id = {j["id"]: j for j in man["jobs"]}
+        self.assertNotIn("saturation-shed.active",
+                         mod.render_service(by_id["control"], man))
+        self.assertNotIn("saturation-shed.active",
+                         mod.render_service(by_id["optout"], man))
+        self.assertNotIn("saturation-shed.active",
+                         mod.render_service(by_id["remote"], man))
+        disabled = self._man(enabled=False)
+        self.assertNotIn(
+            "saturation-shed.active",
+            mod.render_service(disabled["jobs"][0], disabled))
+
+    def test_job_condition_and_shed_condition_can_coexist(self):
+        man = self._man()
+        j = man["jobs"][0]
+        j["condition_path"] = "%h/some/script.py"
+        svc = mod.render_service(j, man)
+        self.assertIn("ConditionPathExists=!%h/var/chaba/state/saturation-shed.active", svc)
+        self.assertIn("ConditionPathExists=%h/some/script.py", svc)
+
+    def test_validate_rejects_bad_policy_and_unknown_exemption(self):
+        man = self._man(load_per_core_enter="bad", exempt_jobs=["missing"])
+        errs = mod.validate(man)
+        self.assertTrue(any("load_per_core_enter" in e for e in errs))
+        self.assertTrue(any("unknown exempt job missing" in e for e in errs))
+
+    def test_actual_idc03_policy_renders_guard_jobs_exempt(self):
+        man = manifest()
+        for jid in ("saturation-shed", "ollama-generative-guard",
+                    "ada-nest-heartbeat-idc03"):
+            svc = mod.render_service(job(man, jid), man)
+            self.assertNotIn("saturation-shed.active", svc, jid)
+        svc = mod.render_service(job(man, "kanban-sync"), man)
+        self.assertIn("ConditionPathExists=!%h/var/chaba/state/saturation-shed.active", svc)
+
+
 class ContractGuards(unittest.TestCase):
     def test_critical_true_still_rejected_on_systemd_jobs(self):
         man = {"config": {"repo": {"idc03": "%h/x"}},

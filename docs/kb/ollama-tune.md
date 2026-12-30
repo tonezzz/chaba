@@ -12,7 +12,7 @@ writer for the tune keys; drift shows up as `--check --diff` changes.
 | host | unit kind | bind | version (2026-12-04) | role |
 |------|-----------|------|----------------------|------|
 | tony-dell | system `ollama.service` (`User=ollama`) | `127.0.0.1:11434` loopback | 0.40.8 | chat-local lane: qwen2.5:7b-instruct + nomic-embed |
-| idc03 | rootless quadlet `~/.config/containers/systemd/ollama.container` (`Network=host`) | `100.102.134.91:11434` | **0.35.1 stale** | llama3.2:3b, moondream, bge-m3, nomic; LiteLLM ollama legs, mcp-llama, gemini-ollama-proxy fallback |
+| idc03 | rootless quadlet `~/.config/containers/systemd/ollama.container` (`Network=host`) | `127.0.0.1:11454` loopback | 0.40.21 (live-verified 2026-12-30) | embedding-only local fallback: bge-m3 + nomic; generative serving retired (OPS-3744), `:11434` reserved for the Colab reverse tunnel |
 | idc02 | rootless quadlet | `100.123.163.11:11434` | 0.40.4 | embed-only: bge-m3 + nomic-embed-text |
 | tony-omen | user `~/.config/systemd/user/ollama.service` | `0.0.0.0:11434` | 0.40.3 | 8-model keep-set after 2026-12-05 zoo dedupe (was 19/~60GB — see ssot.ollama-models.yml); GTX 1650 GPU live since OPS-1572 reboot (runners offload to CUDA0 after 2026-12-04 restart — KEEP_ALIVE=-1 had pinned pre-reboot CPU runners); bge-m3 embed primary + litellm llama3.2:3b/moondream legs + voice-miniapp hermes3:8b |
 | kk-mac | LaunchDaemon (KK sudo) | tailnet `100.108.217.17:11434` | 0.40.8 | **excluded** — member device; <0.40.17 MLX serializes (follow-up card) |
@@ -42,7 +42,7 @@ Unit-kind → managed surface:
 | `OLLAMA_FLASH_ATTENTION` | FA kernel | required for KV quant; bench-gated (`ollama_tune_kv_quant`) |
 | `OLLAMA_KV_CACHE_TYPE` | `q8_0` halves KV RAM | llama.cpp engine only — NOT MLX; CPU dequant can regress decode |
 | `OLLAMA_MAX_QUEUE` | request queue depth | left at default 512 |
-| `OLLAMA_HOST` | bind address | NOT managed by the tune keys (idc03 needs its tailnet IP) |
+| `OLLAMA_HOST` | bind address | managed only where port separation is load-bearing — idc03 is pinned to `127.0.0.1:11454` (OPS-3744) |
 
 `num_thread` has **no** env var — per-request `options.num_thread` or
 Modelfile only.
@@ -54,13 +54,14 @@ Modelfile only.
 | tony-dell | 2 | 30m | 2 |
 | idc03 | 2 | 30m | 3 |
 | idc02 | 2 | -1 | 2 |
-| tony-omen | 2 | -1 | 2 |
+| tony-omen | 2 | 15m | 2 |
 
-Deviation from the card draft: tony-omen KEEP_ALIVE stays `-1`, not
-`30m` — `10-keepalive.conf` documents the embed-pool cold-load race;
-30m would drop omen from embed rotation after 30 min idle (board
-request raised 2026-12-04). idc02 keeps `-1` per its live MEM-1576
-rationale (embed-only host).
+Current deviation notes: tony-omen KEEP_ALIVE is `15m` since the
+2026-12-08 VRAM-budget decision; the bge-m3 embed pin is request-level
+via `ollama-warm-bge.timer`, not env `-1`. idc02 keeps `-1` per its
+live MEM-1576 rationale (embed-only host). idc03 additionally carries
+`OLLAMA_HOST=127.0.0.1:11454` — permanent local embedding must never
+squat on the Colab reverse-tunnel port `:11434`.
 
 ## Runbook
 
@@ -85,7 +86,8 @@ ansible-playbook playbooks/ollama-tune.yml --limit idc03 \
 
 Restart cost: `systemctl restart ollama` = seconds of lane
 unavailability; every consumer has a fallback (chat-local →
-llama3.2:3b@ollama, embed LB → other leg, mcp-llama → LiteLLM chain).
+llama3.2:3b@omen via the admission shim, embed LB → other leg,
+mcp-llama → omen Ollama/LiteLLM chain).
 
 KV-quant (bench-gated, off by default): add
 `-e ollama_tune_kv_quant=true` to apply. When the flag is off the two
@@ -108,9 +110,10 @@ id is captured in the run for rollback
 All artifacts land in `reports/model-bench/` (repo-relative).
 
 ```bash
-# single-stream suite (TTFT, decode tok/s, RSS) — 3 cells:
-# tony-dell qwen2.5:7b-instruct (via ssh), idc03 llama3.2:3b,
-# tony-omen llama3.2:3b. idc02 is embed-only — /api/generate 400s.
+# single-stream suite (TTFT, decode tok/s, RSS) — generative cells are
+# tony-dell qwen2.5:7b-instruct (via ssh) and tony-omen llama3.2:3b.
+# idc02 and idc03 are embed-only — /api/generate is intentionally absent
+# from their benchmark target set.
 python3 scripts/bench/model-speed.py \
   --targets scripts/bench/targets.ollama-tune.yml --runs 3 \
   --label before        # then --label after
@@ -127,10 +130,13 @@ python3 scripts/bench/model-speed.py \
 # (systemctl [--user] show <unit> -p ControlGroup; host =
 # mem_ssh > rss_ssh > ssh > host_tag for remote base_urls).
 
-# concurrency sweep N=1,2,4 + TTFT, per host/model:
+# concurrency sweep N=1,2,4 + TTFT, per host/model. Do NOT run
+# generative probes against idc03 — it is embedding-only (OPS-3744).
+# Its loopback embed fallback can be measured over ssh:
 python3 scripts/bench/ollama-parallel-probe.py \
-  --base-url http://100.102.134.91:11434 --model llama3.2:3b \
-  --host-tag idc03 --parallel 1,2,4 --runs 2 --label before
+  --ssh idc03 --base-url http://127.0.0.1:11454 --embed \
+  --model bge-m3:latest --host-tag idc03 \
+  --embed-sweep 1,2 --runs 2 --label before
 # tony-dell is loopback-only — pipe via ssh:
 python3 scripts/bench/ollama-parallel-probe.py \
   --ssh tony-dell --base-url http://127.0.0.1:11434 \

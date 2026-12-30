@@ -1,0 +1,9 @@
+[Unit]
+Description=Host saturation load shedding — activation gate for non-essential jobs (job:saturation-shed, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/ops/saturation-shed.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=30
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/saturation-shed.py --host idc03
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job saturation-shed --host idc03 --unit %n

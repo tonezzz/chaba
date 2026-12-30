@@ -37,6 +37,7 @@ REPO = Path(os.environ.get(
     "CHABA_REPO",
     Path(__file__).resolve().parents[2])).expanduser()
 SSOT = REPO / "docs/ssot/infrastructure/ssot.ollama-models.yml"
+EMBED_POOL_SSOT = REPO / "docs/ssot/infrastructure/ssot.embed-pool.yml"
 LITELLM_CFG = REPO / "stacks/idc02/litellm/config.yaml"
 
 MODEL_NAME_RE = re.compile(r"model_name:\s*(\S+)")
@@ -49,6 +50,18 @@ def norm(name: str) -> str:
 
 def load_ssot():
     return yaml.safe_load(SSOT.read_text())
+
+
+def embed_pool_hosts() -> set[str]:
+    """Enabled upstream host names from the embed-pool control plane."""
+    try:
+        data = yaml.safe_load(EMBED_POOL_SSOT.read_text()) or {}
+    except Exception:
+        return set()
+    return {
+        name for name, spec in (data.get("hosts") or {}).items()
+        if isinstance(spec, dict) and spec.get("enabled") is not False
+    }
 
 
 def _parse_legs():
@@ -113,6 +126,19 @@ def main():
         if target == "colab":
             print(f"OLLAMA-CATALOG leg={leg['model_name']} model="
                   f"{leg['ollama_model']} -> colab (ephemeral, skipped)")
+            continue
+        if target == "embed-pool":
+            pool_hosts = embed_pool_hosts()
+            matches = [h for h in sorted(pool_hosts)
+                       if (h, norm(leg["ollama_model"])) in declared]
+            if matches:
+                print(f"OLLAMA-CATALOG leg={leg['model_name']} model="
+                      f"{leg['ollama_model']} -> embed-pool "
+                      f"({','.join(matches)}) OK")
+            else:
+                drift.append(
+                    f"leg {leg['model_name']}: {leg['ollama_model']} @ "
+                    f"{base} -> embed-pool NOT DECLARED on any enabled pool host")
             continue
         key = (target, norm(leg["ollama_model"]))
         if key not in declared:

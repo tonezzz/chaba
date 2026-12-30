@@ -321,24 +321,10 @@ def targets(suite):
     if suite in ("remote", "all"):
         gw = "http://100.102.134.91:4000/v1"
         orbase = "https://openrouter.ai/api/v1"
-        # -- idc03 local ollama (CPU tier) --------------------------------
-        for alias, model, vision in [
-            ("ollama-idc03-llama3.2-3b", "llama3.2:3b", False),
-            ("ollama-idc03-moondream", "moondream", True),
-        ]:
-            L.append({
-                "suite": "remote", "alias": alias, "provider": "openai",
-                "base": "http://100.102.134.91:11434/v1", "model": model,
-                "api_key_env": None, "supports_vision": vision,
-                "unload_cmd": ["ollama", "stop", model],
-                "timeout": 180,
-                "meta": _meta(
-                    "model-card license; self-hosted on idc03",
-                    "local tailnet inference — no public egress",
-                    "idc03 Ollama CPU tier; small models only",
-                    "electricity only; $0 marginal",
-                    "moondream is the vision leg on idc03"),
-            })
+        # idc03 local ollama generative legs removed 2026-12-30 (OPS-3744):
+        # the service is loopback-only embedding fallback, and llama3.2 /
+        # moondream are cold non-serving blobs there. Their live model legs
+        # are on tony-omen / LiteLLM admission paths, not direct idc03.
         # colab-gemma3 arm removed 2026-12-30 — colabtun tunnel dead,
         # LiteLLM leg pruned (card litellm-opencode-free-lane-cleanup-prune-61e43d)
         # -- OpenRouter pinned :free ---------------------------------------

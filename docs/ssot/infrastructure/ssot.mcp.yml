@@ -12,7 +12,7 @@ profiles:
       tony_omen: tony-omen.taila0626a.ts.net
       tony_dell: tony-dell.taila0626a.ts.net
     service_urls:
-      llama_url: http://idc03.taila0626a.ts.net:11434
+      llama_url: http://tony-omen.taila0626a.ts.net:11434
       llama_server_url: http://tony-omen.taila0626a.ts.net:8001
       imagen_url: http://tony-dell.taila0626a.ts.net:8080/apps/imagen2/api
       playlive_url: http://tony-dell.taila0626a.ts.net:9230
@@ -29,7 +29,7 @@ profiles:
       tony_omen: tony-omen.taila0626a.ts.net
       tony_dell: tony-dell.taila0626a.ts.net
     service_urls:
-      llama_url: http://idc03.taila0626a.ts.net:11434
+      llama_url: http://tony-omen.taila0626a.ts.net:11434
       llama_server_url: http://tony-omen.taila0626a.ts.net:8001
       imagen_url: http://tony-dell.taila0626a.ts.net:8080/apps/imagen2/api
       playlive_url: http://tony-dell.taila0626a.ts.net:9230
@@ -257,15 +257,17 @@ servers:
     filter: none
     env:
       LLAMA_URL: profile.service_urls.llama_url
+      LLAMA_OLLAMA_MODEL: llama3.2:3b
     single_instance: true
     status: operational
     scope: [tony_omen]
     config_files:
     - devin: true
     - windsurf: true
-    notes: 'Scoped to omen 2026-11-20 (OPS-0036): only omen configures it, pointed at
-      idc01 Ollama. Dell never carried it; full retirement to the LiteLLM gateway
-      (AUD-0886) remains a separate decision.'
+    notes: 'Scoped to omen 2026-11-20 (OPS-0036): only omen configures it.
+      Repointed to tony-omen Ollama 2026-12-30 (OPS-3744) after idc03 generative
+      serving was retired. Dell never carried it; full retirement to the LiteLLM
+      gateway (AUD-0886) remains a separate decision.'
   postgres:
     name: PostgreSQL Database
     description: Database operations and management
