@@ -1,0 +1,75 @@
+title: or-gemini-2.5-flash route removed — OR deprecated google/gemini-2.5-flash upstream
+subtitle: card or-gemini-25-flash-upstream-deprecated (ADA-2530) — option (b) remove, chain slot repointed to or-gemini-3.5-flash
+icon: "\U0001f9e1"
+
+decision:
+  summary: >
+    Chose spec option (b) — remove the dead paid or-* entry rather than
+    repoint (a) or leave documented-dead (c). OpenRouter's live /models
+    catalog (491 entries, probed 2026-12-30) contains
+    google/gemini-2.5-flash-lite but NO google/gemini-2.5-flash — the
+    non-lite 2.5 flash is gone entirely, so there is no "gemini-2.5
+    successor slug" to repoint to. The paid OR flash lane the fleet
+    actually uses is already wired as or-gemini-3.5-flash.
+  evidence: >
+    - Direct gateway probe 2026-12-30 (litellm-probe key):
+      model=or-gemini-2.5-flash -> litellm.NotFoundError
+      "google/gemini-2.5-flash is no longer available on OpenRouter:
+      no provider serves this model anymore" — key-independent.
+    - LiteLLM_SpendLogs: 6 calls in 30d, last 2026-12-05 — route was
+      already dead weight.
+    - LiteLLM_VerificationToken.models: ZERO restricted keys carry
+      'or-gemini-2.5-flash' (= ANY(models) empty) — the spec's
+      "drop it from virtual-key allowlists" is a no-op; unrestricted
+      keys (models={}) need no edit, the route simply 404s post-removal.
+    - Picker state: both ~/.config/opencode/opencode.json and
+      ~/.config/opencode-serve/opencode.json on idc02 already carry the
+      entry with "disabled": true (verify-opencode-models fails=1114);
+      serve picker row is pruned automatically by the hourly
+      opencode-models-sync --write pass once the exec checkout picks
+      up the merged config (serve_pass pops route-missing entries).
+    - Fallback/picker reference audit: the ONLY live-config reference
+      was the gemini-2.5-flash dead-name chain leg; no
+      evals/opencode-lane profile allowlists it; bench.py uses
+      or-gemini-2.5-flash-lite (still live — untouched).
+  changes: >
+    1. stacks/idc02/litellm/config.yaml — removed the
+       or-gemini-2.5-flash model_list entry (removal comment left per
+       or-free-north-code precedent); gemini-2.5-flash fallback chain
+       leg repointed or-gemini-2.5-flash -> or-gemini-3.5-flash so the
+       dead-name chain keeps its paid-OR tier ahead of the ollama tail
+       (or-gemini-3.5-flash is a bare leg — no recursion, same as in
+       the chat/gemini-3.5-flash chains).
+    2. scripts/devnest/verify-opencode-models.py — dropped
+       or-gemini-2.5-flash from SLOW_PROBE_MODELS (route no longer
+       exists to slow-probe).
+    3. docs/ssot/infrastructure/ssot.llm-gateway.yml — openrouter_bench_key
+       enumeration 7 -> 6 paid or-* entries + removal note;
+       real_name_deployments gemini-2.5-flash chain tag updated to
+       or-gemini-3.5-flash@openrouter.
+    4. stacks/idc03/litellm/config.yaml DELIBERATELY UNTOUCHED — it is
+       the FROZEN ROLLBACK-DO-NOT-CONVERGE snapshot; route truth is
+       idc02 only.
+  deploy: >
+    Repo-only change — live ~/.config/litellm/config.yaml on idc02
+    converges via ansible/playbooks/litellm-idc02-migration.yml
+    (gated apply: -e litellm_migration_approved=true -e card_id=...,
+    file copy only, NO restart). LiteLLM reads config.yaml at process
+    start, so the route removal takes effect on the next litellm
+    restart (weekly litellm-restart.timer Sun 06:30 +07, or a manual
+    systemctl --user restart litellm). Post-deploy verify:
+    GET /v1/models no longer lists or-gemini-2.5-flash and a
+    model=gemini-2.5-flash call still walks its chain onto
+    or-gemini-3.5-flash.
+  verified: >
+    - yaml.safe_load + fallback-leg resolution check: 55 model_names,
+      25 chains, zero unresolved legs.
+    - sync-opencode-models.py --from-config <edited> --check: only NEW
+      finding is the expected serve-route_missing for the picker row
+      the hourly --write job prunes post-merge; no profile_route_missing
+      (no profile referenced the route).
+    - verify-opencode-models.py live run on idc02 2026-12-30T02:18Z:
+      gateway_ok=true, counts ok=29 fail=15 key_denied=6 off=65,
+      toggled=[] — clean run, MDDB ocb-model-verify/idc02 refreshed.
+    - Live 404 probe above is the pre-deploy baseline; post-deploy the
+      route disappears from /v1/models entirely.
