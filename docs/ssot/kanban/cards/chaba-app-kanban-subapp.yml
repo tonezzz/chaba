@@ -1,0 +1,98 @@
+id: chaba-app-kanban-subapp
+title: 'Chaba App: Kanban subapp — swipe-column board'
+column: backlog
+updated: 2026-12-30 10:00
+brief: 'New Kanban tile in Chaba App: swipe left/right between Doing, Needs Tony, Backlog, Review, Lab, Done panels.
+  Tap a card for a detail sheet with answers/actions. All data via existing board-api reads; no backend changes.'
+priority: medium
+spec: "Add a 'kanban' module to the Chaba Android app (~/CascadeProjects/chaba-phone, package dev.chaba.phone).\n\nDecisions
+  (Tony, 2026-12-30): six swipe panels in this order — 1 Doing, 2 Needs Tony, 3 Backlog, 4 Review, 5 Lab, 6 Done;
+  full actions (not read-only); Done shows recent ~50 cards only.\n\nImplementation outline:\n1. modules/Modules.kt
+  — add ChabaModule(\"kanban\", \"Kanban\", \"board columns · swipe\", Icons.Filled.ViewKanban, \"live\").\n2. ui/ChabaHome.kt
+  — route module.id == \"kanban\" -> KanbanScreen(Modifier.padding(pad)).\n3. data/BoardApi.kt — add:\n   - cards(column,
+  limit): GET /cards?column=<col>&compact=2&comms_tail=0&limit=<n> (done -> limit=50 sorted by updated desc; others
+  limit=100)\n   - cardDetail(id): GET /card/<id>?compact=2&comms_tail=8\n   - move(id, column): POST /action {id,
+  do:\"move\", column, from:\"tony\"}\n   - reuse existing act()/respond*/verify()/needsYou().\n4. ui/KanbanScreen.kt
+  — HorizontalPager + TabRow page-indicator strip showing panel name + count badge per panel. Needs Tony panel reuses
+  the /board/needs-you feed (NyItem kinds) with existing NyCard/AnswerControls; column panels render compact card
+  rows: ref · title · priority chip · updated age · action_status chip · brief one-liner. Pull-to-refresh + ~60s
+  poll while open; inline error text like NeedsYouScreen.\n5. Card detail — tap card -> ModalBottomSheet (or detail
+  screen): brief, note, comms_tail, open requests/asks with AnswerControls, action row (queue/hold/retry/close +
+  move-to-column). Extract shared board composables (NyCard, AnswerControls, actionButtons, KindChip) from NeedsYouScreen.kt
+  into a shared ui/board file instead of duplicating.\n6. Done panel: GET /cards?column=done&compact=1&limit=50
+  — ~500 done cards exist; never fetch unbounded.\n\nConstraints: all writes go through board-api doors only (/action
+  /respond /comment) — same as NeedsYouScreen. Follow existing screen conventions (Surface/Column/LazyColumn, Material3,
+  rememberCoroutineScope). Verify: assembleDebug or unit-testable compile; manual smoke on device/emulator opening
+  each panel, answering a request, moving a card.\n\nDone-when: Kanban tile on home grid opens swipe panels; each
+  panel lists its cards with counts; card detail sheet answers requests and runs actions; moves persist (visible
+  after refresh)."
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798599605
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-30 10:00
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-30 10:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 10:00
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    feed, limit, panel, refresh, row)'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares boardapi,
+    door, instead, pull, respond, write)'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares ask, door, feed,
+    left, reuse, screen)'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares 60s, constraint, hold, limit, retry)'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares 60s, instead,
+    refresh, right)'
+- at: 2026-12-30 10:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (review/idle
+    shares between, compact, post)'
+note: 'Repo: ~/CascadeProjects/chaba-phone (dev.chaba.phone, Kotlin/Compose). NOT in devin-dispatch repos.conf whitelist
+  — manual/session work, not auto-dispatchable.'
+ref: KNB-3729
+awaiting_action: true
