@@ -1,0 +1,79 @@
+title: vcast flap metric — count abnormal closes, not all closes
+subtitle: >
+  vcast-auto-flap kept reopening (6+ resurrections): probe_flap counted
+  every registered ws close including clean 1001 browser closes, so any
+  human using a vcast display tripped the "want 0/24h" card every tick.
+  Investigation of the 2026-10-12 batch (40 events) found zero relay
+  defects — the metric itself was the bug.
+icon: activity
+
+planning:
+  goal: Make the flap lane measure the stale-socket regression it was
+    built for (the 2026-10-07 screen-9 supersede storm, 95/24h) without
+    flagging normal display lifecycle.
+  scope: scripts/ada/vcast-auto-health.py (probe_flap + help),
+    stacks/web/input-bridge/server.mjs (ws.remote XFF fix).
+  owner: devin (dispatch 20261012-221732, attempt 3 on vcast-auto-flap)
+
+processing:
+  status: done
+  steps:
+    - id: 1
+      label: forensics on the 40-event batch
+      status: done
+      notes: >
+        All 24h journal lines classified. ~34 events: screen-1 "Browser"
+        clean code=1001 closes — the page on Tony's Chrome on
+        tony-macbook (access log XFF 100.77.76.112, UA Chrome 155
+        Linux/X11), tab nav/reload/suspend; page reconnects cleanly
+        every time (reconnect backoff, display re-registers in-place via
+        rebind grace). 3 events: screen-1 code=1006 abnormal closes
+        (22:46, 06:29, 06:34 — laptop sleep/net-drop signature).
+        3 events at 21:15:18: ping-timeout on screens 6+7 (vcast-real,
+        edge-proxied) + screen-1 supersede on fast re-register — caused
+        by a tailscale path break tony-dell<->idc03 (caddy
+        `dial tcp 100.102.134.91:3010: i/o timeout` at 21:15:05). All
+        sockets re-registered within seconds. No relay defect.
+    - id: 2
+      label: probe_flap redefined to abnormal-events-only
+      status: done
+      notes: >
+        Counts 'superseded by new socket' + 'ws closed code=' with code
+        not in {1000,1001,1005}, per registered screen (screen=-
+        sockets never completed registration — excluded). Flag at >=5
+        events on one screen OR >=12 total. Yesterday's data under the
+        new metric: 6 abnormal (s1:4, s6:1, s7:1) + 34 clean ignored ->
+        PASS. Storm test (11 on one screen) -> FAIL. Fleet-wide 13
+        screens -> FAIL (real shared-fate outage still flags).
+    - id: 3
+      label: ws.remote uses XFF
+      status: done
+      notes: >
+        ws.remote was req.socket.remoteAddress — every edge-proxied
+        display logged remote=100.68.142.13 (tony-dell, the Caddy hop),
+        making close forensics blind. Now uses clientIp(req) (XFF first
+        hop, same helper the HTTP paths use). Lands on next relay
+        deploy; not deployed by this dispatch.
+
+decisions:
+  - id: d1
+    choice: abnormal-only counting + thresholds, not "want 0 of everything"
+    rationale: >
+      0/24h of ALL closes is unattainable while humans drive browser
+      displays — every tab lifecycle event counted. The regression the
+      lane guards (re-registration storms, half-open sockets, crash
+      loops) produces abnormal codes and per-screen churn; 5/screen and
+      12/total sit ~10x over observed daily noise (6) and ~8x under the
+      original incident (95).
+    revisit: if vcast displays become appliance-grade (always-on kiosks
+      with no humans), tighten to per-screen >=2.
+
+verification:
+  - >-
+    probe run against live idc03 journal: PASS "6 abnormal flap events
+    in 24h (34 clean closes ignored)"
+  - >-
+    storm/noise/blip unit checks on stubbed journal: FAIL/PASS/FAIL as
+    designed
+  - >-
+    node --check server.mjs, py_compile vcast-auto-health.py: clean
