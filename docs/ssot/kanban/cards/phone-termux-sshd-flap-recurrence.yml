@@ -1,7 +1,7 @@
 id: phone-termux-sshd-flap-recurrence
 title: phone Termux sshd flap recurs — phoneapp/MCP down while app healthy (vc123)
 column: backlog
-updated: 2026-12-30 15:34
+updated: 2026-12-30 16:05
 brief: '2026-12-30 14:05 +07: phone-watchdog reports ssh=fail (fail_since 1798614347, ~19min at check) while app
   heartbeat fresh (vc123, ws ready, battery 100%). phoneapp GET /apps/phoneapp/ -> 502, MCP endpoint times out.
   Same pattern as phone-termux-issue-2035-triage (closed done) — root cause unresolved; sshd dies <60s after each
@@ -120,13 +120,21 @@ comms:
 - at: 2026-12-30 15:34
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 16:05
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: opencode pilot reroute — claude lane billing-dead
+    (OPS-3768)'
+- at: 2026-12-30 16:05
+  from: devin
+  text: put on hold — re-route to opencode staged lane
 spec_verified: '2026-12-30'
 ansible: 'na: app/phone-side work, no playbook change'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798619031
   task_class: report_triage
   executor: claude
   executor_source: queue
+  lane: free_lane
 claim: {}
