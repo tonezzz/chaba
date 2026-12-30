@@ -4,7 +4,8 @@
 (card gemini-eval-judge-lane, 2026-11-26) Opt-in lane for NEW bulk
 eval/judge work. Calls the LiteLLM gateway model `eval-judge` — paid
 gemini-3.5-flash-lite primary, then paid-retry -> ollama-qwen38b-kkmac
--> colab-gemma3; deliberately NO free-tier legs (fail closed). Every call
+(colab-gemma3 leg removed 2026-12-30 — dead tunnel); deliberately NO
+free-tier legs (fail closed). Every call
 is checked against an app-level daily request ceiling BEFORE any provider
 request and appended to a local JSONL ledger on the caller host.
 

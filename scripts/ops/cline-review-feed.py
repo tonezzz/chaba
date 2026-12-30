@@ -60,7 +60,9 @@ ALLOWED_MODELS = {
     ("ollama", "qwen3:4b"),
     ("ollama", "qwen2.5:7b"),
     ("openrouter", "or-free-nemotron-nano"),
-    ("openrouter", "or-free-gemma31b"),
+    # or-free-gemma31b removed 2026-12-30 — dead OR upstream
+    # (API_KEY_INVALID); fallback silently served paid flash-lite
+    # (card litellm-opencode-free-lane-cleanup-prune-61e43d)
 }
 AUTO_INCIDENT_PREFIXES = (
     "logs-auto", "runner-auto", "cms-auto", "disk-auto", "vcast-auto")

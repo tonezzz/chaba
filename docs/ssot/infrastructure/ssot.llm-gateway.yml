@@ -170,7 +170,7 @@ budgets:
     coverage_notes:
       chaba: >-
         50 models after 2026-12-09 fix: all job classes, all gemini
-        real/free names it had, all ollama-*/colab-gemma3, all or-free-*,
+        real/free names it had, all ollama-*, all or-free-*,
         or-deepseek-v4-flash, or-gemini-embedding-2, cf family. STILL
         EXCLUDED BY DESIGN (paid-OR spend isolation, verified
         2026-11-07): or-gemini-*-chat names, or-claude-fable-5.1,
@@ -374,9 +374,11 @@ providers:
     reverse-SSH'd by eval-colab-qwen3-serve-worker.ipynb (stable key
     embedded in cell 3; idc03 authorized_keys permitlisten :11434 +
     sshd Match User colabtun AllowTcpForwarding remote — OPS-3166).
-    Model colab-gemma3, chain entry just before ollama-llama3.2 — dead
-    session falls through, zero regression. First verified end-to-end
-    2026-10-12; tunnel+proxy path re-verified live 2026-12-24.
+    Model colab-gemma3 was chained just before ollama-llama3.2 — REMOVED
+    from model_list + all chains 2026-12-30 (card
+    litellm-opencode-free-lane-cleanup-prune-61e43d): tunnel dead, ollama
+    404 / ~970 recorded fails. Colab worker path kept for other packs;
+    re-add the leg only if a live session is re-verified.
 
 free_key_pool:
   # GEMINI_FREE_KEYS_* slots in ~/.config/secrets/mddb-gemini.env on
@@ -440,16 +442,16 @@ google_ai_pro:
 # [summary] escape); shown unpinned here.
 job_classes:
   tool-call:
-    chain: [gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, gemini-3.5-flash-lite@openrouter, qwen3:8b@ollama-kkmac, qwen2.5:7b-instruct@ollama-tonydell, colab-gemma3, llama3.2:3b@ollama]
+    chain: [gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, gemini-3.5-flash-lite@openrouter, qwen3:8b@ollama-kkmac, qwen2.5:7b-instruct@ollama-tonydell, llama3.2:3b@ollama]
     note: ada decision/devteam/doc-check calls. Repointed off gemini-2.5-flash 2026-10-11 — Google retired 2.5-flash/2.5-flash-lite upstream (404 "no longer available to new users"). cf-* legs added 2026-12-04 after live tool_calls eval PASS.
   agent-local:
-    chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@paid, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, gemini-3.5-flash-lite@openrouter, qwen2.5:7b-instruct@ollama-tonydell, llama3.2:3b@ollama, colab-gemma3]
+    chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@paid, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, gemini-3.5-flash-lite@openrouter, qwen2.5:7b-instruct@ollama-tonydell, llama3.2:3b@ollama]
     note: "OPS-1363 free_lane agentic alias — kk-mac qwen3:8b primary via admission shim, 15s fail-fast (GATE PASS 16/16 @ $0). Paid flash-lite kept ahead of local 7B/3B (OPS-1363); cf pair added 2026-12-04 before paid or-*."
   eval-judge:
-    chain: [gemini-3.5-flash-lite@paid, qwen3:8b@ollama-kkmac, colab-gemma3]
+    chain: [gemini-3.5-flash-lite@paid, qwen3:8b@ollama-kkmac]
     note: "Paid-first bulk eval/judge lane, FAIL CLOSED — no :free/or-free/gemini-*-free legs (OPS-1255); dict legs pinned disable_fallbacks vs recursive fallback expansion. Untouched by 2026-12-04 reorder."
   summary:
-    chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-gemma31b@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@openrouter, colab-gemma3, llama3.2:3b@ollama]
+    chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@openrouter, llama3.2:3b@ollama]
     note: >-
       posture/cms/session summaries. kk-mac qwen32b leg-1 since 2026-11-13
       (free local compute); sits behind kkmac-admission-shim :11447 — the
@@ -457,16 +459,16 @@ job_classes:
       fails fast to the next leg instead of queueing a 120s call on a
       busy member device (card kk-mac-gateway-admission-shim).
   voice-aux:
-    chain: [gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-gemma31b@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@openrouter, colab-gemma3, llama3.2:3b@ollama]
+    chain: [gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@openrouter, llama3.2:3b@ollama]
     note: "lightweight classify around the voice path (Live API itself stays direct). 2026-12-04: $0 legs lead fallbacks (batch class); no paid-google leg needed — primary already is gemini-3.5-flash-lite@paid."
   chat:
-    chain: [gemini-3.5-flash@paid, gemini-3.5-flash@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, gemini-3.5-flash@openrouter, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@openrouter, summary, colab-gemma3, llama3.2:3b@ollama]
+    chain: [gemini-3.5-flash@paid, gemini-3.5-flash@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, gemini-3.5-flash@openrouter, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@openrouter, summary, llama3.2:3b@ollama]
     note: "ada text-mode sessions (ADA_TEXT_MODEL) — full 3.5-flash for voice/text quality parity; lite only as downstream fallback. Added 2026-10-13; virtual keys need 'chat' added to models allowlist. `summary` leg recurses into the reordered summary chain (lands on local qwen3:8b) — kept bare intentionally."
   classify:
-    chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-gemma31b@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@openrouter, colab-gemma3, llama3.2:3b@ollama]
+    chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@openrouter, llama3.2:3b@ollama]
     note: "doc ingest classify, cheap high-volume calls. kk-mac leg-1 since 2026-11-13 via the admission shim (see summary). 2026-12-04: $0 legs precede paid or-*."
   chat-local:
-    chain: [qwen2.5:7b-instruct@ollama-tonydell, qwen3:8b@ollama-kkmac, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-gemma31b@openrouter-free, or-free-nemotron-ultra@openrouter-free, llama3.2:3b@ollama, gemma3:12b@colab]
+    chain: [qwen2.5:7b-instruct@ollama-tonydell, qwen3:8b@ollama-kkmac, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-nemotron-ultra@openrouter-free, llama3.2:3b@ollama]
     note: >-
       FREE background-turn lane (card chat-local-free-lane, 2026-10-15/16) —
       EN summarize/classify work where local 7B quality suffices; Thai-facing
@@ -487,7 +489,7 @@ job_classes:
       kanban-brief caps total llm_why time at KANBAN_BRIEF_LLM_BUDGET=100s
       so a jammed lane can't starve the 300s unit; classify timeout 90s.
   bench:
-    chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-gemma31b@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@openrouter, colab-gemma3, llama3.2:3b@ollama]
+    chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@openrouter, llama3.2:3b@ollama]
     note: "benchmark traffic on its own virtual key — spend isolated by design. kk-mac leg-1 since 2026-11-13 via the admission shim (see summary). 2026-12-04: $0 legs precede paid or-*."
   cache-pilot:
     chain: [llama3.2:3b@ollama-omen]
@@ -516,14 +518,14 @@ real_name_deployments:
   # chains mirror router_settings.fallbacks post-2026-12-04 $0-first
   # reorder. Tags: @paid=GEMINI_API_KEY_PAID, @free=GEMINI_FREE_KEYS pool,
   # @openrouter=OPENROUTER_BENCH_API_KEY, cf-*=CF free neurons, or-free-*=OR :free.
-  gemini-2.5-flash: [paid(DEAD upstream 2026-10-11), gemini-3.5-flash@free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash@openrouter, qwen2.5:7b-instruct@ollama-tonydell, colab-gemma3, llama3.2:3b@ollama]   # DEAD upstream — Google retired; kept only for stale callers, $0 legs added 2026-12-04; OR leg was or-gemini-2.5-flash until OR deprecated it upstream — repointed to or-gemini-3.5-flash 2026-12-30
-  gemini-2.5-flash-lite: [paid(DEAD upstream), gemini-3.5-flash-lite@free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, qwen2.5:7b-instruct@ollama-tonydell, colab-gemma3, llama3.2:3b@ollama]  # DEAD upstream — same retirement
-  gemini-3.5-flash-lite: [paid, free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, qwen3:8b@ollama-kkmac, qwen2.5:7b-instruct@ollama-tonydell, colab-gemma3, llama3.2:3b@ollama]  # the live Gemini on both keys (verified 2026-10-11); agentic class — cf-* before paid or-* per tool-eval PASS 2026-12-04
+  gemini-2.5-flash: [paid(DEAD upstream 2026-10-11), gemini-3.5-flash@free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash@openrouter, qwen2.5:7b-instruct@ollama-tonydell, llama3.2:3b@ollama]   # DEAD upstream — Google retired; kept only for stale callers, $0 legs added 2026-12-04; OR leg was or-gemini-2.5-flash until OR deprecated it upstream — repointed to or-gemini-3.5-flash 2026-12-30
+  gemini-2.5-flash-lite: [paid(DEAD upstream), gemini-3.5-flash-lite@free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, qwen2.5:7b-instruct@ollama-tonydell, llama3.2:3b@ollama]  # DEAD upstream — same retirement
+  gemini-3.5-flash-lite: [paid, free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, qwen3:8b@ollama-kkmac, qwen2.5:7b-instruct@ollama-tonydell, llama3.2:3b@ollama]  # the live Gemini on both keys (verified 2026-10-11); agentic class — cf-* before paid or-* per tool-eval PASS 2026-12-04
   # Raw paid names gained fallbacks 2026-12-28 (card
   # litellm-router-fallbacks-for-raw-paid-ge-4e2ece) — they hard-failed
   # "no fallback model group was found" while job-class aliases degraded.
-  gemini-3.5-flash: [free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@openrouter, summary, colab-gemma3, llama3.2:3b@ollama]  # mirrors the chat-class chain verbatim (same paid primary deployment)
-  gemini-3.1-pro: [gemini-3.1-pro@free, cf-qwen38-27b, cf-gpt-oss-120b, gemini-3.1-pro@openrouter, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@openrouter, summary, colab-gemma3, llama3.2:3b@ollama]  # pro-tier raw name, no job class — same-model free/OR legs lead, chat-class degrade tail
+  gemini-3.5-flash: [free, cf-qwen38-27b, cf-gpt-oss-120b, openrouter, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@openrouter, summary, llama3.2:3b@ollama]  # mirrors the chat-class chain verbatim (same paid primary deployment)
+  gemini-3.1-pro: [cf-qwen38-27b, cf-gpt-oss-120b, gemini-3.1-pro@openrouter, gemini-3.5-flash-lite@free, gemini-3.5-flash-lite@openrouter, summary, llama3.2:3b@ollama]  # pro-tier raw name, no job class — chat-class degrade tail; gemini-3.1-pro@free pool REMOVED 2026-12-30 (all 10 free-key legs hard-403, free tier can't serve pro)
   gemini-3.1-flash-image: [paid, openrouter]  # nano-banana-2 gen+edit — paid-only
   gemini-3.1-flash-lite-image: [gemini-3.1-flash-image@paid (dict-pinned disable_fallbacks), google/gemini-3.1-flash-image@openrouter]  # image-class chain minus itself; pin prevents recursion back through flash-image's own [lite-image, or-image] entry
   gemini-embedding-2: [paid, openrouter]
@@ -657,10 +659,11 @@ free_lane_aliases:
   # whitelists updated same day.
   openrouter_free:  # verified through opencode host-health shadow fixture
     - or-free-nemotron-ultra   # nvidia/nemotron-3-ultra-550b-a55b:free, 1M ctx — PASS 26s
-    - or-free-north-code       # cohere/north-mini-code:free — PASS 36s
     - or-free-nemotron-35      # nvidia/nemotron-3.5-lightning:free — PASS 82s
     - or-free-nemotron-nano    # pre-existing: nemotron-3-nano-omni-30b reasoning:free
-    - or-free-gemma31b         # pre-existing: google/gemma-4-31b-it:free
+    # Removed legs: or-free-gemma31b (2026-12-30 — OR upstream
+    # API_KEY_INVALID + paid flash-lite fallback leak) and
+    # or-free-north-code (2026-11-20 — OR 404, no provider serves it).
   cloudflare_workers_ai:       # deployed, NOT yet opencode-verified
     note: >-
       OpenAI-compatible api_base .../accounts/<acct>/ai/v1, CF_API_WORKER_TOKEN.

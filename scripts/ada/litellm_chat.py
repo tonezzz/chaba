@@ -4,7 +4,8 @@ lane (card chat-local-free-lane).
 
 The LiteLLM gateway on idc03 owns routing: callers ask for a job-class
 alias (default `chat-local` -> qwen2.5:7b-instruct on idc02 ollama, with
-ollama-llama3.2 / colab-gemma3 fallbacks) and the gateway picks the
+ollama-llama3.2 fallbacks; colab-gemma3 leg removed 2026-12-30) and the
+gateway picks the
 upstream. Anything here is free/local — good for EN summarize/classify
 work; Thai-facing output stays on gemini (gemini_rest.py).
 

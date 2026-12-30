@@ -231,101 +231,13 @@ model_list:
       api_key: os.environ/OPENROUTER_BENCH_API_KEY
       api_base: https://openrouter.ai/api/v1
   # native Gemini strong-tier (OPS-1039 answered route: gemini-3-pro) —
-  # paid key primary, free key fallback variant, OR variant above.
+  # paid key primary, OR variant above. gemini-3.1-pro-free REMOVED
+  # 2026-12-30 (card litellm-opencode-free-lane-cleanup-prune-61e43d):
+  # all 10 free-key legs hard-403 — free-tier projects cannot serve pro.
   - model_name: gemini-3.1-pro
     litellm_params:
       model: gemini/gemini-3.1-pro-preview
       api_key: os.environ/GEMINI_API_KEY_PAID
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_01
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_02
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_03
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_04
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_05
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_06
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_07
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_08
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_09
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
-  - model_name: gemini-3.1-pro-free
-    litellm_params:
-      model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_FREE_KEYS_10
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
-      cache_creation_input_token_cost: 0
-      output_cost_per_reasoning_token: 0
 
   # ── local ollama (tailnet bind on idc03, host-net reachable) ─────
   # timeout:120 on both legs (2026-12-03): single-slot CPU ollama does
@@ -408,22 +320,14 @@ model_list:
       api_base: https://openrouter.ai/api/v1
       input_cost_per_token: 0
       output_cost_per_token: 0
-  - model_name: or-free-gemma31b
-    litellm_params:
-      model: openrouter/google/gemma-4-31b-it:free
-      api_key: os.environ/OPENROUTER_API_KEY
-      api_base: https://openrouter.ai/api/v1
-      input_cost_per_token: 0
-      output_cost_per_token: 0
+  # or-free-gemma31b REMOVED 2026-12-30 (card
+  # litellm-opencode-free-lane-cleanup-prune-61e43d): OR upstream dead —
+  # Google provider returns API_KEY_INVALID for gemma-4-31b-it:free, and
+  # its [summary] fallback silently served PAID gemini-3.5-flash-lite,
+  # so "free" calls were burning paid spend invisibly.
 
-  # ── colab GPU worker (scripts/colab/colab-serve-worker.ipynb) ─────
-  # ollama on a Colab T4, reverse-SSH'd onto idc03 loopback :11434 by
-  # colabtun@ (nologin, permitopen-only). Ephemeral by design — when the
-  # session dies the chain falls through to ollama-llama3.2.
-  - model_name: colab-gemma3
-    litellm_params:
-      model: ollama_chat/gemma3:12b
-      api_base: http://100.102.134.91:11448
+  # colab-gemma3 REMOVED 2026-12-30 (same card): tunnel dead, ollama
+  # 404 "model not found" / hard fails — ~970 recorded failures.
 
   # ── image gen/edit (nano-banana) — paid-only upstreams, no free ──
   - model_name: gemini-3.1-flash-image
@@ -559,13 +463,14 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.1-flash-image
       api_key: os.environ/GEMINI_API_KEY_PAID
+  # vision: was openrouter/google/gemma-4-31b-it:free — same dead OR
+  # upstream as or-free-gemma31b (API_KEY_INVALID). Repointed 2026-12-30
+  # to paid gemini-3.5-flash-lite (vision-capable, cheap); free keys are
+  # daily-capped and flash-lite-free legs can't be pinned per-request.
   - model_name: vision
     litellm_params:
-      model: openrouter/google/gemma-4-31b-it:free
-      api_key: os.environ/OPENROUTER_API_KEY
-      api_base: https://openrouter.ai/api/v1
-      input_cost_per_token: 0
-      output_cost_per_token: 0
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY_PAID
   - model_name: embedding
     litellm_params:
       model: openrouter/google/gemini-embedding-2
@@ -694,13 +599,14 @@ router_settings:
   # into its own [summary] escape mid-chain and short-circuit the
   # explicit order (same reason eval-judge pins its legs). gemini-3.5-
   # flash-lite legs are pinned likewise so they don't drag their own
-  # chain (lite-free/or-gemini/colab/llama3.2) forward. `summary` stays
+  # chain (lite-free/or-gemini/llama3.2) forward. `summary` stays
   # bare inside chat + or-free-* chains — the recursion into the
   # reordered summary chain IS the intended escape hatch.
-  # ollama-llama3.2 stays dead last (~4 tok/s CPU, 120s cap); colab-
-  # gemma3 stays second-to-last (ephemeral, usually dead).
+  # ollama-llama3.2 stays dead last (~4 tok/s CPU, 120s cap). colab-
+  # gemma3 leg removed 2026-12-30 — tunnel dead, ~970 recorded fails
+  # (card litellm-opencode-free-lane-cleanup-prune-61e43d).
   fallbacks:
-    - gemini-2.5-flash: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
+    - gemini-2.5-flash: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, ollama-qwen7b, ollama-llama3.2]
     # ADA_TEXT_MODEL trial 2026-11-27: or-free-nemotron-35 is a
     # standalone $0 alias with no native chain. On OR :free cap/errors,
     # fall back to the existing `summary` chain — local qwen3:8b
@@ -709,13 +615,13 @@ router_settings:
     - or-free-nemotron-35: [summary]
     # The OpenRouter :free daily cap (`free-models-per-day-high-balance`)
     # is account-wide, so every or-free-* alias hard-fails together until
-    # 00:00Z. Give the other deployed free aliases the same `summary`
+    # 00:00Z. Give the remaining deployed free aliases the same `summary`
     # escape hatch: local qwen3:8b (:11447) first, then its own chain
-    # through colab-gemma3 / ollama-llama3.2 — no paid-first assumption.
-    - or-free-gemma31b: [summary]
+    # through ollama-llama3.2 — no paid-first assumption. or-free-
+    # gemma31b alias removed 2026-12-30 (dead OR upstream + paid-leak).
     - or-free-nemotron-nano: [summary]
     - or-free-nemotron-ultra: [summary]
-    - tool-call: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash-lite, ollama-qwen38b-kkmac, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
+    - tool-call: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash-lite, ollama-qwen38b-kkmac, ollama-qwen7b, ollama-llama3.2]
     # eval-judge: paid-first, local last, FAIL CLOSED — deliberately NO
     # :free / or-free-* / gemini-*-free legs (the OPS-1255 429 path this
     # lane exists to avoid). Dict legs carry disable_fallbacks:true:
@@ -723,13 +629,11 @@ router_settings:
     # `gemini-3.5-flash-lite` leg would expand into ITS OWN chain
     # (gemini-3.5-flash-lite-free first) on failure — a silent free-tier
     # retry. Pinning each leg disables nested expansion; the effective
-    # chain is exactly these three hops, then the caller errors out.
+    # chain is exactly these two hops, then the caller errors out.
     - eval-judge:
       - model: gemini-3.5-flash-lite
         disable_fallbacks: true
       - model: ollama-qwen38b-kkmac
-        disable_fallbacks: true
-      - model: colab-gemma3
         disable_fallbacks: true
     - agent-local:
       - gemini-3.5-flash-lite-free
@@ -739,15 +643,14 @@ router_settings:
       - cf-gpt-oss-120b
       - or-gemini-3.5-flash-lite
       - ollama-qwen7b
-      - ollama-llama3.2
-      - colab-gemma3  # paid flash-lite ahead of local 7B/3B: local legs 265s+ / no S1 tool-call artifact (OPS-1363); cf pair inserted 2026-12-04 ahead of paid or-* only
+      - ollama-llama3.2  # paid flash-lite ahead of local 7B/3B (OPS-1363): local legs 265s+ / no S1 tool-call artifact; cf pair inserted 2026-12-04 ahead of paid or-*; colab-gemma3 leg removed 2026-12-30 (dead tunnel)
     # `chat` is a class alias: virtual keys allowlist classes, not the raw
     # legs below. Keys that omit the free/local legs (ada-dev-2, bench)
     # 403 on every hop, so the paid primary's monthly cap ends the turn at
     # 429. Insert `summary` — a class both keys allow, landing on local
-    # qwen3:8b — ahead of the colab/ollama terminal legs. Keep it behind
+    # qwen3:8b — ahead of the ollama terminal leg. Keep it behind
     # the paid/free tiers so chat service tier is preserved.
-    - chat: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
+    - chat: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, ollama-llama3.2]
     # Raw paid model_names had NO fallbacks -> "no fallback model group
     # was found" hard-fails while the job-class aliases degraded
     # (evidence 2026-12-23 gemini-paid-cap-pause-assessment, card
@@ -756,14 +659,13 @@ router_settings:
     # reordered summary chain is the intended escape, same as chat).
     # gemini-3.5-flash = chat's primary deployment, so it inherits the
     # chat-class $0-first ordering verbatim.
-    - gemini-3.5-flash: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
-    # gemini-3.1-pro: pro-tier raw name (no job class). Same-model legs
-    # first — gemini-3.1-pro-free ($0 pool, daily-capped but cooldown-
-    # parked) then or-gemini-3.1-pro-preview (paid OR pro) — then the
-    # chat-class degrade tail. gemini-3.1-pro-free leg is bare: it has
-    # no fallbacks entry of its own, so nothing recurses.
-    - gemini-3.1-pro: [gemini-3.1-pro-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.1-pro-preview, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
-    - gemini-3.5-flash-lite: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash-lite, ollama-qwen38b-kkmac, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
+    - gemini-3.5-flash: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, ollama-llama3.2]
+    # gemini-3.1-pro: pro-tier raw name (no job class). $0 CF legs then
+    # paid OR pro — the gemini-3.1-pro-free pool was REMOVED 2026-12-30
+    # (all 10 free-key legs hard-403; free-tier projects can't serve
+    # pro) — then the chat-class degrade tail.
+    - gemini-3.1-pro: [cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.1-pro-preview, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, ollama-llama3.2]
+    - gemini-3.5-flash-lite: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash-lite, ollama-qwen38b-kkmac, ollama-qwen7b, ollama-llama3.2]
     - summary:
       - gemini-3.5-flash-lite-free
       - ollama-qwen3-14b-omen
@@ -774,14 +676,11 @@ router_settings:
         disable_fallbacks: true
       - model: or-free-nemotron-nano
         disable_fallbacks: true
-      - model: or-free-gemma31b
-        disable_fallbacks: true
       - model: or-free-nemotron-ultra
         disable_fallbacks: true
       - model: gemini-3.5-flash-lite
         disable_fallbacks: true
       - or-gemini-3.5-flash-lite
-      - colab-gemma3
       - ollama-llama3.2
     - voice-aux:
       - gemini-3.5-flash-lite-free
@@ -792,14 +691,11 @@ router_settings:
         disable_fallbacks: true
       - model: or-free-nemotron-nano
         disable_fallbacks: true
-      - model: or-free-gemma31b
-        disable_fallbacks: true
       - model: or-free-nemotron-ultra
         disable_fallbacks: true
       - or-gemini-3.5-flash-lite
-      - colab-gemma3
       - ollama-llama3.2
-    - gemini-2.5-flash-lite: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-2.5-flash-lite, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
+    - gemini-2.5-flash-lite: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-2.5-flash-lite, ollama-qwen7b, ollama-llama3.2]
     - classify:
       - gemini-3.5-flash-lite-free
       - cf-qwen38-27b
@@ -809,14 +705,11 @@ router_settings:
         disable_fallbacks: true
       - model: or-free-nemotron-nano
         disable_fallbacks: true
-      - model: or-free-gemma31b
-        disable_fallbacks: true
       - model: or-free-nemotron-ultra
         disable_fallbacks: true
       - model: gemini-3.5-flash-lite
         disable_fallbacks: true
       - or-gemini-3.5-flash-lite
-      - colab-gemma3
       - ollama-llama3.2
     - chat-local:
       - ollama-qwen38b-kkmac
@@ -826,12 +719,9 @@ router_settings:
         disable_fallbacks: true
       - model: or-free-nemotron-nano
         disable_fallbacks: true
-      - model: or-free-gemma31b
-        disable_fallbacks: true
       - model: or-free-nemotron-ultra
         disable_fallbacks: true
       - ollama-llama3.2
-      - colab-gemma3
     # voice-free: free-first interactive fallback (ada-voice degraded text turns).
     # Independent $0 pools first; OR :free pinned (shared daily cap); paid lite
     # pinned as last-resort safety net; slow/ephemeral tail.
@@ -844,13 +734,10 @@ router_settings:
         disable_fallbacks: true
       - model: or-free-nemotron-nano
         disable_fallbacks: true
-      - model: or-free-gemma31b
-        disable_fallbacks: true
       - model: or-free-nemotron-ultra
         disable_fallbacks: true
       - model: gemini-3.5-flash-lite
         disable_fallbacks: true
-      - colab-gemma3
       - ollama-llama3.2
     - bench:
       - gemini-3.5-flash-lite-free
@@ -861,14 +748,11 @@ router_settings:
         disable_fallbacks: true
       - model: or-free-nemotron-nano
         disable_fallbacks: true
-      - model: or-free-gemma31b
-        disable_fallbacks: true
       - model: or-free-nemotron-ultra
         disable_fallbacks: true
       - model: gemini-3.5-flash-lite
         disable_fallbacks: true
       - or-gemini-3.5-flash-lite
-      - colab-gemma3
       - ollama-llama3.2
     - image: [gemini-3.1-flash-lite-image, or-gemini-3.1-flash-image]
     - gemini-3.1-flash-image: [gemini-3.1-flash-lite-image, or-gemini-3.1-flash-image]
