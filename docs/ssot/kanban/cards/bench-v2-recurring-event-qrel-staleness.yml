@@ -1,0 +1,86 @@
+id: bench-v2-recurring-event-qrel-staleness
+title: 'bench v2: recurring-event qrels go stale under newest-sibling dedupe'
+column: backlog
+updated: 2026-12-31 02:01
+priority: medium
+tags:
+- bench
+- weaviate
+- retrieval
+- knb-3664
+spec: 'Follow-up from OPS-3762 (weaviate-search-recency-dedup-recurring-titles). search_kb + bench weaviate arm
+  now collapse same-normalized-title hits to the NEWEST sibling (scripts/weaviate/hit_dedupe.py). Bench v2 fixtures/bench-retrieval-weaviate-corpus-v2.json
+  known-item qrels pin SPECIFIC sibling paths of recurring events: i01=focus-inbox/2026-12-29-190713-retry-storm
+  (1000+ siblings, qrel absent from hybrid top-30), i02=focus-inbox/2026-12-29-234705-dead-edge-on-idc02 (newer
+  siblings outrank it), k05=archive spec-gap-238a7a (live sibling a36937 is newer + different dir). These misses
+  are permanent under keep-newest semantics regardless of retrieval quality — the bench now measures qrel-staleness,
+  not recall. OPTIONS: (a) group-aware qrels — bench score() treats any docref whose hit_dedupe.normalize_title+parent-dir
+  matches the qrel doc as relevant (mirrors consumer semantics exactly); (b) resolve qrel to newest sibling at run
+  time (needs corpus walk or weaviate path-query per qrel — heavier); (c) periodically re-pin qrels to newest (whack-a-mole).
+  RECOMMENDED: (a) — implement in weaviate_docrefs/score layer of scripts/bench-retrieval-mddb-weaviate.py: expand
+  rel_refs to include all fixture-corpus paths sharing the qrel normalized title+dir (precompute map once from git
+  ls-files, no live calls). DONE WHEN: bench v2 rerun shows i01/i02/k05 scoring as hits-or-explicitly-grouped, no
+  fixture query changes, and the grouping rule is documented in the fixture comment.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798657270
+  touched_paths:
+  - host:idc02
+  - scripts/bench-retrieval-mddb-weaviate.py
+  - scripts/weaviate/hit_dedupe.py
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-31 02:01
+  from: chaba
+  text: classified as devin (kw:compare conf 1.00)
+- at: 2026-12-31 02:01
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): checkout-untracked-artifact-hygiene (host:idc02);
+    claude-lane-billing-dead-queue-keeps-rou-918b44 (host:idc02); conformance-ollama-models-gated-apply-idc02-fold
+    (host:idc02); dispatch-wt-clean-tony-omen-daily-cadence (host:idc02) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-search-recency-dedup-recurring-titles'' (doing/running
+    shares dedup, dedupe, hit, recency, recurring, weaviate)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    git, parent, storm)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, group)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-cms-pages-bench-arm-mddb-export'' (backlog/failed shares
+    arm, hybrid, recall, recurring, retrieval, weaviate)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-ada-cms-pages-coverage-dual-sto-5c5a49'' (backlog/queued
+    shares arm, corpu, hybrid, retrieval, weaviate)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/queued shares archive,
+    layer, newest, show)'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares arm, call,
+    dir, git)'
+ref: BEN-3793
