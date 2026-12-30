@@ -43,6 +43,12 @@ lanes:
       type: exec
       cwd_template: "{state_dir}/workspaces/nest/{chat_id}"
       timeout_s: 180
+      env:
+        # litellm-chaba.env (chaba virtual key) — the mddb-gemini.env
+        # LITELLM_KEY 403s on chat-local at the idc02 gateway
+        # (key_model_access_denied, verified 2026-12-31 card
+        # roster-shim-idc03-install); the chaba key answers 200.
+        LITELLM_ENV_FILE: "${HOME}/.config/secrets/litellm-chaba.env"
       argv:
         - python3
         - "{here}/nest-ask.py"
