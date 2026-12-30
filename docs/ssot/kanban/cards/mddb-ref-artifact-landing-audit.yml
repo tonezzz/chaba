@@ -1,7 +1,7 @@
 id: mddb-ref-artifact-landing-audit
 title: 'Audit: mddb */ref/* docs whose meta.path is missing from repo (artifact-landing gap)'
 column: backlog
-updated: 2026-12-30 19:24
+updated: 2026-12-30 20:15
 brief: '2026-12-30 incident: OpenChamber wrote benchnest/ref/2026-12-30-devin-assessment pointing at docs/reports/nestbot-kanban-processing-assessment-ref-2026-12-30.md
   which never landed in git — stranded uncommitted on idc02 for ~12h until manual rescue (PR #530). Session-start
   memory never saw it.'
@@ -245,11 +245,25 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 20:15
+  from: devin
+  text: 'routing edited: executor cleared, agent_profile=ops-bounded-report, artifact_contract set (missing_paths,collections_scanned)
+    by devin: OPS-3770/KNB-3778 canary: author-pin report_triage card to ops-bounded-report (read-only mddb audit
+    fits; build/schedule part stays for follow-up)'
+- at: 2026-12-30 20:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 action:
   type: dispatch
   status: queued
   queued_at: 1798621517
   task_class: report_triage
   lane: free_lane
-  executor: devin
+  agent_profile: ops-bounded-report
+  artifact_contract:
+    format: json
+    required_fields:
+    - missing_paths
+    - collections_scanned
 claim: {}

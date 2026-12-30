@@ -1,7 +1,7 @@
 id: litellm-or-credits-poll-spend-hook-dedup
 title: 'litellm: or-credits-poll.py vs spend-hook.py — dedup/ownership decision'
 column: backlog
-updated: 2026-12-30 19:24
+updated: 2026-12-30 20:15
 spec: 'or-credits-poll.py (committed 2026-12-30, fixes 100% ENOENT fails) and spend-hook.py both write/consume or-credits
   data on idc03. Decide: keep poll as scheduled truth, or fold into spend-hook path; document owner in ssot.jobs.yml
   litellm section. Follow-up from fleet-chronic-job-failures-triage.'
@@ -278,12 +278,26 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 20:15
+  from: devin
+  text: 'routing edited: executor cleared, agent_profile=ops-bounded-report, artifact_contract set (decision,owner)
+    by devin: OPS-3770/KNB-3778 canary: author-pin report_triage card to ops-bounded-report (read-only decision
+    report fits the lane contract)'
+- at: 2026-12-30 20:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 action:
   type: dispatch
   status: queued
   queued_at: 1798621507
   task_class: report_triage
   lane: free_lane
-  executor: devin
+  agent_profile: ops-bounded-report
+  artifact_contract:
+    format: json
+    required_fields:
+    - decision
+    - owner
 claim: {}
 ansible: 'na: repo decision + ssot.jobs.yml ownership doc only; job units already ansible-rendered'
