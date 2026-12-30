@@ -1,7 +1,7 @@
 id: opencode-doc-draft-pool-proof-20261228
 title: 'doc-draft staged-lane proof: pool host table (OPS-3530)'
 column: backlog
-updated: 2026-12-30 10:58
+updated: 2026-12-30 11:15
 brief: Live proof that doc-draft admission + 4-host pool work end-to-end. Draft a short markdown note listing the
   opencode staged-lane pool hosts and their stage.
 priority: low
@@ -24,7 +24,7 @@ action:
   - idc02
   - con01
   - S3
-  status: queued
+  status: failed
   queued_at: 1798602905
   executor: opencode
   task_class: report
@@ -59,25 +59,15 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 1
+  attempts: 2
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
   sweep:
     stale_running: 2026-12-28 16:13
     session_gone: 2026-12-28 16:13
   result: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
+  runner: mn01
 ref: OPS-3540
 comms:
-- at: 2026-12-28 16:04
-  from: chaba
-  text: 'tony-dell defers: lane_envelope dispatch is served only by the opencode lane pool (con01, idc02, mn01,
-    tony-omen) — this host is not a member (no attempt burned)'
-- at: 2026-12-28 16:04
-  from: kk-mac
-  text: claimed
-- at: 2026-12-28 16:04
-  from: kk-mac
-  text: 'finished (failed): start failed: opencode executor: list indices must be integers or slices, not str —
-    attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-28 16:04
   from: chaba
   text: 'kk-mac retry backoff: fail 1/3 — next claim not before 12-28 16:34'
@@ -754,7 +744,17 @@ comms:
 - at: 2026-12-30 10:55
   from: chaba
   text: 'tony-dell defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-30 11:15
+  from: mn01
+  text: claimed
+- at: 2026-12-30 11:15
+  from: mn01
+  text: 'finished (failed): start failed: staged profile admission contract: lane envelope differs from the declared
+    executor/card/host/model/class — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-30 11:15
+  from: chaba
+  text: 'mn01 retry backoff: fail 2/3 — next claim not before 12-30 12:15'
 spec_verified: '2026-12-28'
 ansible: 'na: read-only opencode lane proof artifact under evals/opencode-lane/out/; no host configuration'
 claim:
-  since: 2026-12-30 10:55
+  since: 2026-12-30 11:15
