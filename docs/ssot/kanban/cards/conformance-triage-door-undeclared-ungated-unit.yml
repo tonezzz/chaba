@@ -1,7 +1,7 @@
 id: conformance-triage-door-undeclared-ungated-unit
 title: 'idc03-triage-advice-door.yml: declare expected state and route mutating runs through ansible-run.sh'
-column: backlog
-updated: 2026-12-30 20:18
+column: done
+updated: 2026-12-30 20:19
 brief: 'Conformance drift from sweep 20261229: live read-only triage door is not declared in expected-state SSOT
   and plain runs mutate the user unit outside the run ledger.'
 priority: medium
@@ -51,7 +51,7 @@ action:
   - docs/ssot/infrastructure/ssot.jobs.yml
   - host:idc03
   - scripts/ansible-run.sh
-  status: queued
+  status: done
   queued_at: 1798600979
 ref: AUD-3736
 comms:
@@ -349,5 +349,8 @@ comms:
     (2) Playbook header documents ansible-run.sh as the mutating path; --check/--diff stays read-only. (3) Health
     verify now asserts HTTP 200 with 5x3s retries (failed_when:false removed) — a gated apply fails if the door
     stays down. Verified: --syntax-check rc=0, --check --lim'
+- at: 2026-12-30 20:19
+  from: tony
+  text: closed by tony
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
