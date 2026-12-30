@@ -1,7 +1,7 @@
 id: fleet-status-mddb-growth-metric-likely-b-198301
 title: 'fleet-status mddb growth metric likely bogus: cms +72G/wk on a 5.3G DB'
 column: backlog
-updated: 2026-12-30 15:02
+updated: 2026-12-30 16:12
 autonomy: t2
 tags:
 - ops
@@ -20,6 +20,9 @@ spec: 'fleet-status rollup (ssot.chaba.memory fleet-status / host-vitals produce
 action:
   type: dispatch
   lane: free_lane
+  status: queued
+  queued_at: 1798621950
+  executor: devin
 ref: OPS-3753
 comms:
 - at: 2026-12-30 13:31
@@ -74,5 +77,12 @@ comms:
     doc TTL/pruning or write-batching to cut peak DB size at source. (2) REGRESSION DISCONTINUITY: fleet-status.py
     mddb_growth() least-squares is meaningless across compaction drops - reset slope window on >50% single-step
     decrease so it stops false-alarming between compactions. (3) COMPACT '
+- at: 2026-12-30 16:12
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-30 16:12
+  from: devin
+  text: queued for processing
 spec_verified: '2026-12-30'
 ansible: 'na: metric-source code investigation + fix, no infra mutation'
+claim: {}
