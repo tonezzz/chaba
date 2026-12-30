@@ -1,7 +1,7 @@
 id: trade-mcp-server
 title: trade-mcp — MCP server exposing the trading system to agents
 column: backlog
-updated: 2026-12-30 08:01
+updated: 2026-12-30 13:27
 brief: 'Build an MCP server (mcp-servers/trade-mcp/) giving agents one door into the trading system: status, strategies,
   signals/journal, scores, paper books, reports, and gated job runs.'
 priority: medium
@@ -94,5 +94,12 @@ comms:
   from: devin
   text: 'card stamped: ansible=na: repo code refactor, no host/service/inventory change by devin: ansible-first
     triage — code-only card'
+- at: 2026-12-30 13:27
+  from: devin
+  text: 'Design input from trace-MCP audit (PR #547 merged): scripts/ops/ssot-ref-sweep.py now exists — resolves
+    every ${ssot()}/__ref__/!ssot_ref in docs/ssot via mcp_debug.ssot''s own path. trade-mcp should resolve canonical
+    values (registry path, state dirs) through SSOT refs where ssot.values.yml defines them, and can call mcp_query_ssot
+    trace=true for debugging. First sweep: zero real dangling refs; one malformed job YAML + one bad doc example
+    fixed. KB: docs/kb/ssot-dynamic-ref-sweep.md.'
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
