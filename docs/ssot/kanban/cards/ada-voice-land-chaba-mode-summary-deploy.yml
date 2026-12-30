@@ -1,0 +1,144 @@
+id: ada-voice-land-chaba-mode-summary-deploy
+title: 'ada-voice: land CHABA_MEMORY session-summary fix + prod deploy gate'
+column: backlog
+updated: 2026-12-30 11:12
+brief: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane). Lands stranded commit bfe62e5b
+  (CHABA_MEMORY=1 guest lanes skip _update_summary MDDB/bank writes — kills the KeyError ''personal'' bank spam
+  on ada-guest :8011) onto ada-voice origin/main, then deploy-preflight owns the idc03 prod deploy on approve.'
+priority: medium
+spec_verified: '2026-12-30'
+ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
+  approves (OPS-1116), no host/service config by the dispatch'
+tags:
+- ada-voice
+- deploy
+- ops
+- reliability
+spec: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane).
+
+
+  Context: card ada-voice-chaba-mode-session-summary-wri-1c17d7 fixed a guest-lane journal spam bug (OPS-3126 /
+  ADA-3238). In CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary() (backend/conversation_memory.py
+  ~line 961) still ran the full MDDB summary / session-doc / candidate-extraction pass at every session end; with
+  no memory banks configured for the guest instance the bank resolution raised KeyError ''unknown or unassigned
+  memory bank personal'' as an unretrieved task exception — non-fatal but log-spam on ada-guest.service (idc03,
+  :8011). The fix already exists as commit bfe62e5b on branch dispatch/20261229-203200-chaba-mode-session-summary,
+  stranded LOCAL-ONLY in tony-dell''s ada-voice clone (dispatch-guard blocks session pushes — same shape as the
+  zombie-session-reaper strand). Tony already answered the parent''s landing request 2026-12-29: ''push branch,
+  merge to main, run canonical ada deploy on idc03 (restart ada-guest)'' — this card operationalizes exactly that
+  through the standard repo=ada-voice close-out + deploy gate.
+
+
+  Delivery material, in order of preference:
+
+
+  1. PRIMARY: git am the attached patch — docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt
+  (git format-patch of bfe62e5b, parent 3579cb55; verified clean apply onto origin/main 4b42784 — backend/conversation_memory.py
+  untouched upstream since the base). It lands on chaba master via this dispatch''s close-out merge; read it from
+  your chaba exec checkout (git -C ~/CascadeProjects/chaba fetch origin master && git -C ~/CascadeProjects/chaba
+  show origin/master:docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt
+  > /tmp/chaba-mode-summary.patch) — if your chaba clone is stale, ssh idc03 cat ~/CascadeProjects/chaba-tony-dell/docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt
+  works too.
+
+
+  2. FALLBACK: fetch the original commit — git -c core.sshCommand=ssh fetch tony-dell:/home/tony/CascadeProjects/ada-voice
+  bfe62e5b65c51ef646d0aeee2abeab29a21c4be8 then cherry-pick it (only if ssh tony-dell reaches from your host).
+
+
+  Your job:
+
+
+  1. In your ada-voice dispatch worktree (cut from origin/main): apply via `git am --3way /tmp/chaba-mode-summary.patch`
+  (or the fallback fetch+cherry-pick). If origin/main moved past 4b42784 and the patch needs fuzz, sanity-check
+  the result: python3 -c "import ast; ast.parse(open(''backend/conversation_memory.py'').read())".
+
+
+  2. Verify scope: `git show --stat HEAD` lists ONLY backend/conversation_memory.py (+8 lines: chaba_memory.enabled()
+  early return at the top of _update_summary) — nothing else.
+
+
+  3. Gates: `python3 scripts/tool-lint.py`; `.venv/bin/python -m pytest tests/test_memory_pending.py tests/test_memory_banks.py
+  -q` (117 passed on tony-dell at commit time). Do NOT chase unrelated suite flakes — the full suite already ran;
+  note any failure honestly in the outcome. Smoke if quick: CHABA_MEMORY=1 python3 -c "import asyncio; from backend.conversation_memory
+  import ConversationMemory; asyncio.run(ConversationMemory(''smoke'')._update_summary())" returns immediately with
+  no MDDB/bank access.
+
+
+  4. Write your dispatch outcome doc inside the ada-voice worktree per dispatch protocol (repo=ada-voice dispatches
+  carry the outcome doc on the session branch — it merges to ada-voice main). spec_coverage: patch-apply=done, gates=done,
+  deploy=not-done (the deploy: gate on THIS card fires at review — deploy-preflight owns it).
+
+
+  HARD RULES: do NOT run deploy-ada.sh or any deploy-* script (dispatch-guard blocks it by design — promotion needs
+  the operator gate); do NOT run git push (close-out pushes your session branch — that IS the delivery); do NOT
+  systemctl/restart anything on idc03; do NOT edit other cards'' YAML. Work only inside your dispatch worktree.
+
+
+  Done-when: your session branch carries the fix commit on top of origin/main; merge-sweep lands it on ada-voice
+  main; deploy-preflight raises the ada-voice-prod approve request when this card hits review — approving it runs
+  deploy-ada.sh on idc03 which ff-merges main, runs the mass-delete/tool-lint/pytest gates, drains live /ws sessions,
+  and restarts ALL pwa_server lanes including ada-guest (:8011) where the KeyError spam originated. Post-merge live
+  check for the next session: journalctl --user -u ada-guest.service on idc03 should show no ''unknown or unassigned
+  memory bank'' KeyError at session end.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  touched_paths:
+  - docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt
+  - host:idc03
+  - host:tony-dell
+  - scripts/tool-lint.py
+  - tests/test_memory_banks.py
+  - tests/test_memory_pending.py
+deploy:
+  target: ada-voice-prod
+  note: 'Carries the deploy: gate for the CHABA_MEMORY session-summary landing (parent ada-voice-chaba-mode-session-summary-wri-1c17d7;
+    Tony approved ''push branch, merge to main, run canonical ada deploy on idc03 (restart ada-guest)'' 2026-12-29).
+    On approve deploy-preflight runs ~/.local/bin/deploy-ada.sh on'
+ref: OPS-3738
+comms:
+- at: 2026-12-30 11:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:idc03, host:tony-dell); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell) —
+    auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-chaba-mode-session-summary-wri-1c17d7'' (backlog/queued
+    shares 1c17d7, hit, keyerror, mode, personal, spam)'
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares approve, branch,
+    coverage, enabled, pending, pick)'
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares apply, else, list,
+    pending, ran, task)'
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap'' (doing/running
+    shares 1c17d7, 203200, mode, wri)'
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares material, tmp, txt, upstream)'
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares fetch, guard, home, list, mass, quick)'
+- at: 2026-12-30 11:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares fetch, import, post, scope, worktree, write)'
