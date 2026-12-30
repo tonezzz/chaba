@@ -90,9 +90,10 @@ def _load(name: str, path: Path):
 
 
 def load_modules():
+    from trading_core.market_data import bars as cb
     return (_load("vi_us_edgar", ROOT / "scripts" / "vi-us-edgar.py"),
             _load("vi_score", ROOT / "scripts" / "vi-score.py"),
-            _load("cb", ROOT / "scripts" / "candle-backtest.py"))
+            cb)
 
 
 def run2_us_symbols() -> list[str]:

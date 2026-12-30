@@ -52,6 +52,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent.parent
+sys.path.insert(0, str(REPO / "scripts"))  # trading_core (OPS-3707)
 ICT = ZoneInfo("Asia/Bangkok")
 
 HORIZONS = (1, 5, 20)

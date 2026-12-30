@@ -16,6 +16,7 @@ can run it without adding PyYAML.
 import argparse
 import hashlib
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,6 +27,7 @@ import stress_replay  # frozen episode catalog + replay harness (same dir)
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent.parent
+sys.path.insert(0, str(REPO / "scripts"))  # trading_core (OPS-3707)
 REGISTRY = ROOT / "strategy-registry.json"
 IDX = {"SET", "SET50", "SET100", "SETHD", "MAI"}
 COST_BASKET = 0.0015
@@ -87,11 +89,17 @@ def r2(x, nd=2):
 
 
 def load_registry(path=REGISTRY):
-    return json.loads(Path(path).read_text())
+    from trading_core import registry as _treg
+    return _treg.load_registry(path)
 
 
 def strategy_def(registry, sid):
-    return next(s for s in registry["strategies"] if s["id"] == sid)
+    # preserves the historical next() StopIteration on unknown sid
+    from trading_core import registry as _treg
+    s = _treg.strategy_def(registry, sid)
+    if s is None:
+        raise StopIteration(sid)
+    return s
 
 
 def def_hash(defn):
