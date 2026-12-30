@@ -1,7 +1,7 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
 column: backlog
-updated: 2026-12-30 19:49
+updated: 2026-12-30 20:58
 priority: low
 tags:
 - ada
@@ -9,9 +9,16 @@ tags:
 - smoke
 - scenarios
 - approval
-brief: 'Dedicated canary card for the live ask->respond->dispatch approval scenario (ada-voice tests/scenarios-live/ada_opencode_approval.yaml, card ada-dispatch-approval-scenario). Fully staged S3 lane_envelope so a real Ada-driven dispatch is claimable on idc02 — free-tier model, read-only host snapshot, held-out verifier. Re-dispatchable: each scenario run re-arms it via on_exists=queue.'
+brief: 'Dedicated canary card for the live ask->respond->dispatch approval scenario (ada-voice tests/scenarios-live/ada_opencode_approval.yaml,
+  card ada-dispatch-approval-scenario). Fully staged S3 lane_envelope so a real Ada-driven dispatch is claimable
+  on idc02 — free-tier model, read-only host snapshot, held-out verifier. Re-dispatchable: each scenario run re-arms
+  it via on_exists=queue.'
 ref: ADA-1194
-spec: Bounded read-only probe. The opencode job collects a host health snapshot of idc02 (hostname, uptime, load, cpu_count, mem, disk /, failed user units) and emits it as a single JSON object as its final message — the runner writes the declared artifact from that message. No writes, no installs, no secrets reads. This card exists so the Ada approval scenario exercises a REAL queue on the idc02 opencode surface (v2.2.5); the job itself is deliberately trivial.
+spec: Bounded read-only probe. The opencode job collects a host health snapshot of idc02 (hostname, uptime, load,
+  cpu_count, mem, disk /, failed user units) and emits it as a single JSON object as its final message — the runner
+  writes the declared artifact from that message. No writes, no installs, no secrets reads. This card exists so
+  the Ada approval scenario exercises a REAL queue on the idc02 opencode surface (v2.2.5); the job itself is deliberately
+  trivial.
 action:
   type: dispatch
   executor: opencode
@@ -26,7 +33,11 @@ action:
   llm_key_alias: chaba
   target_host: idc02
   artifact: evals/opencode-lane/out/ada-opencode-approval-probe.json
-  prompt: 'Produce a read-only health snapshot of host idc02 via the ops-readonly bash allowlist (hostname, uname, uptime, nproc, free, df, systemctl --user list-units). Emit ONLY a single JSON object as your final message — no prose — with exactly the keys in evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields (host must be "idc02", read_only true). Do NOT write, edit, move, or delete any file; do NOT install anything; do NOT read ~/.config/secrets.'
+  prompt: 'Produce a read-only health snapshot of host idc02 via the ops-readonly bash allowlist (hostname, uname,
+    uptime, nproc, free, df, systemctl --user list-units). Emit ONLY a single JSON object as your final message
+    — no prose — with exactly the keys in evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields
+    (host must be "idc02", read_only true). Do NOT write, edit, move, or delete any file; do NOT install anything;
+    do NOT read ~/.config/secrets.'
   lane_envelope:
     id: s3-ada-opencode-approval-probe
     card: ada-opencode-approval-probe
@@ -72,26 +83,31 @@ action:
   max_tokens: 50000
   max_wall_time_s: 420
   max_retries: 0
-  status: failed
-  queued_at: 1798634928
-  attempts: 1
-  last_failure: 'start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+  status: queued
+  queued_at: 1798639100
+  attempts: 0
+  last_failure: 'start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
+    #contract.required_fields'
   lane_stall:
     qts: 1798597385
     parked: true
     at: 1798599190
-  runner: idc02
-  result: 'start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
 comms:
 - at: 2026-11-25 10:45
   from: devin
-  text: Probe card for the ada-dispatch-approval-scenario live scenario (card ada-dispatch-approval-scenario). Pre-staged with the full S3 lane_envelope contract (runner-agent staged-admission requires it for executor=opencode claims) plus the ada_opencode preflight limits (max_*) as action fields so preflight passes without Ada supplying args. ops-readonly profile + litellm/or-free-nemotron-ultra = $0 per run; artifact evals/opencode-lane/out/ada-opencode-approval-probe.json; held-out verifier re-collects host facts on idc02. Re-dispatchable via on_exists=queue after each run completes.
+  text: Probe card for the ada-dispatch-approval-scenario live scenario (card ada-dispatch-approval-scenario). Pre-staged
+    with the full S3 lane_envelope contract (runner-agent staged-admission requires it for executor=opencode claims)
+    plus the ada_opencode preflight limits (max_*) as action fields so preflight passes without Ada supplying args.
+    ops-readonly profile + litellm/or-free-nemotron-ultra = $0 per run; artifact evals/opencode-lane/out/ada-opencode-approval-probe.json;
+    held-out verifier re-collects host facts on idc02. Re-dispatchable via on_exists=queue after each run completes.
 - at: 2026-12-24 22:14
   from: devin
-  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first backfill (strict-flip)'
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
+    backfill (strict-flip)'
 - at: 2026-12-24 22:14
   from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-28 06:32
   from: chaba
   text: 'spec-refs-verify 2026-12-28: 1 refs, 1 ok, 0 stale, 0 missing
@@ -102,55 +118,70 @@ comms:
   text: queued for processing
 - at: 2026-12-28 21:04
   from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): devjev-colab-t4-sweep (host:idc02); doc-draft-agent-local-tool-denial-fails-a90740 (host:idc02); kk-music-public-edge-spec-gap (host:idc02); lyapunov-follow-up-volatility-preserving-5245b1-spec-gap (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+  text: 'NOTE: possible file/host overlap with active card(s): devjev-colab-t4-sweep (host:idc02); doc-draft-agent-local-tool-denial-fails-a90740
+    (host:idc02); kk-music-public-edge-spec-gap (host:idc02); lyapunov-follow-up-volatility-preserving-5245b1-spec-gap
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
 - at: 2026-12-28 21:04
   from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-28 21:04
   from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-28 21:05
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-28 21:05
   from: idc02
   text: claimed
 - at: 2026-12-28 21:05
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-28 21:05
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-28 21:35'
 - at: 2026-12-29 00:05
   from: chaba
-  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a fresh failure budget
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 - at: 2026-12-29 00:06
   from: idc02
   text: claimed
 - at: 2026-12-29 00:06
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 00:06
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-29 01:06'
 - at: 2026-12-29 03:06
   from: chaba
-  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a fresh failure budget
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 - at: 2026-12-29 03:07
   from: idc02
   text: claimed
 - at: 2026-12-29 03:07
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 03:07
   from: chaba
   text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 - at: 2026-12-29 06:08
   from: chaba
-  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human review. /action do=retry re-arms it.
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
 - at: 2026-12-29 06:10
   from: local
-  text: 'pub alert: card fail: ada-opencode-approval-probe on idc03 — retry-cap auto re-arms exhausted (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-4fdf8d66aeda6d9a]'
+  text: 'pub alert: card fail: ada-opencode-approval-probe on idc03 — retry-cap auto re-arms exhausted (2/2) — needs
+    human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-4fdf8d66aeda6d9a]'
 - at: 2026-12-29 08:17
   from: tony
   text: retry requested
@@ -159,13 +190,16 @@ comms:
   text: 'idc02 defers: host overloaded (5m load/core 1.74 > 1.5)'
 - at: 2026-12-29 08:24
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-29 08:32
   from: idc02
   text: claimed
 - at: 2026-12-29 08:32
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 08:32
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 09:02'
@@ -177,7 +211,8 @@ comms:
   text: claimed
 - at: 2026-12-29 08:35
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 08:35
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 09:05'
@@ -189,7 +224,8 @@ comms:
   text: claimed
 - at: 2026-12-29 08:36
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 08:36
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 09:06'
@@ -201,7 +237,8 @@ comms:
   text: claimed
 - at: 2026-12-29 08:38
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 08:38
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 09:08'
@@ -213,7 +250,8 @@ comms:
   text: claimed
 - at: 2026-12-29 08:39
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 08:39
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 09:09'
@@ -225,13 +263,17 @@ comms:
   text: claimed
 - at: 2026-12-29 08:42
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 08:42
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 09:12'
 - at: 2026-12-29 08:47
   from: devin
-  text: 'Triage (2026-12-29): blocked/needs-spec-fix — dispatch failed on start (attempt 1, 2026-12-29): ''profile_schema_mismatch: evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=...#contract.required_fields''. Card is S3 read-only probe (ADA-1194). Next: fix lane_envelope artifact.schema/verifier contract reference to match staged-admission expected format, then requeue for approval-scenario canary.'
+  text: 'Triage (2026-12-29): blocked/needs-spec-fix — dispatch failed on start (attempt 1, 2026-12-29): ''profile_schema_mismatch:
+    evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=...#contract.required_fields''. Card is S3 read-only
+    probe (ADA-1194). Next: fix lane_envelope artifact.schema/verifier contract reference to match staged-admission
+    expected format, then requeue for approval-scenario canary.'
 - at: 2026-12-29 08:52
   from: tony
   text: retry requested
@@ -240,7 +282,8 @@ comms:
   text: claimed
 - at: 2026-12-29 08:52
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 08:52
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 09:22'
@@ -252,7 +295,8 @@ comms:
   text: claimed
 - at: 2026-12-29 08:53
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 08:53
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 09:23'
@@ -264,7 +308,8 @@ comms:
   text: claimed
 - at: 2026-12-29 08:55
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 08:55
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 09:25'
@@ -276,31 +321,36 @@ comms:
   text: claimed
 - at: 2026-12-29 09:45
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 09:45
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 10:15'
 - at: 2026-12-29 12:46
   from: chaba
-  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a fresh failure budget
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 - at: 2026-12-29 12:46
   from: idc02
   text: claimed
 - at: 2026-12-29 12:46
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 12:46
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-29 13:46'
 - at: 2026-12-29 15:47
   from: chaba
-  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a fresh failure budget
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 - at: 2026-12-29 15:48
   from: idc02
   text: claimed
 - at: 2026-12-29 15:48
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 15:48
   from: chaba
   text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
@@ -315,13 +365,15 @@ comms:
   text: claimed
 - at: 2026-12-29 16:05
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 16:05
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 16:35'
 - at: 2026-12-29 16:18
   from: devin
-  text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner, verify current state, then execute or close with evidence.'
+  text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
+    verify current state, then execute or close with evidence.'
 - at: 2026-12-29 16:18
   from: devin
   text: 'card stamped: spec_verified=2026-12-29 by devin: bulk triage: stamp missing metadata'
@@ -333,7 +385,8 @@ comms:
   text: claimed
 - at: 2026-12-29 18:55
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 18:55
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 19:25'
@@ -345,7 +398,8 @@ comms:
   text: claimed
 - at: 2026-12-29 18:56
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 18:56
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 19:26'
@@ -357,7 +411,8 @@ comms:
   text: claimed
 - at: 2026-12-29 20:02
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 20:02
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 20:32'
@@ -366,13 +421,16 @@ comms:
   text: retry requested
 - at: 2026-12-29 21:22
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-29 21:23
   from: idc02
   text: claimed
 - at: 2026-12-29 21:23
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 21:23
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 21:53'
@@ -384,13 +442,15 @@ comms:
   text: claimed
 - at: 2026-12-29 21:24
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-29 21:24
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-29 21:54'
 - at: 2026-12-30 00:25
   from: chaba
-  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a fresh failure budget
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 - at: 2026-12-30 00:26
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 4.43 > 1.5)'
@@ -399,22 +459,26 @@ comms:
   text: 'lane stall: envelope s3-ada-opencode-approval-probe unserved — queued >30m targeting idc02 executor=opencode'
 - at: 2026-12-30 00:55
   from: chaba
-  text: 'lane stall: envelope is not queue-staged classifier output — parked for triage (/action do=retry re-arms; /card-set re-routes)'
+  text: 'lane stall: envelope is not queue-staged classifier output — parked for triage (/action do=retry re-arms;
+    /card-set re-routes)'
 - at: 2026-12-30 00:55
   from: local
-  text: 'pub alert: card stalled: ada-opencode-approval-probe on idc03 — lane stall parked — envelope is not queue-staged classifier output — lane stall parked — envelope is not queue-staged classifier output [evt-9b40320c0bfbe3af]'
+  text: 'pub alert: card stalled: ada-opencode-approval-probe on idc03 — lane stall parked — envelope is not queue-staged
+    classifier output — lane stall parked — envelope is not queue-staged classifier output [evt-9b40320c0bfbe3af]'
 - at: 2026-12-30 06:23
   from: idc02
   text: claimed
 - at: 2026-12-30 06:23
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-30 06:23
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-30 07:23'
 - at: 2026-12-30 09:23
   from: chaba
-  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a fresh failure budget
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 - at: 2026-12-30 09:23
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 3.65 > 1.5)'
@@ -423,13 +487,15 @@ comms:
   text: 'lane stall: envelope s3-ada-opencode-approval-probe unserved — queued >30m targeting idc02 executor=opencode'
 - at: 2026-12-30 09:53
   from: chaba
-  text: 'lane stall: envelope is not queue-staged classifier output — parked for triage (/action do=retry re-arms; /card-set re-routes)'
+  text: 'lane stall: envelope is not queue-staged classifier output — parked for triage (/action do=retry re-arms;
+    /card-set re-routes)'
 - at: 2026-12-30 14:18
   from: idc02
   text: claimed
 - at: 2026-12-30 14:18
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-30 14:18
   from: chaba
   text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
@@ -441,13 +507,15 @@ comms:
   text: claimed
 - at: 2026-12-30 15:13
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-30 15:13
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-30 15:43'
 - at: 2026-12-30 18:13
   from: chaba
-  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a fresh failure budget
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 - at: 2026-12-30 18:14
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
@@ -456,7 +524,8 @@ comms:
   text: claimed
 - at: 2026-12-30 18:16
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-30 18:16
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-30 19:16'
@@ -468,10 +537,14 @@ comms:
   text: claimed
 - at: 2026-12-30 19:49
   from: idc02
-  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixtu
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-30 19:49
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-30 20:19'
+- at: 2026-12-30 20:58
+  from: tony
+  text: retry requested
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 claim:
   since: 2026-12-30 19:49
