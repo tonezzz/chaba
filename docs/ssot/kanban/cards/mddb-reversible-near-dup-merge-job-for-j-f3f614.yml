@@ -1,7 +1,7 @@
 id: mddb-reversible-near-dup-merge-job-for-j-f3f614
 title: mddb reversible near-dup merge job for job/* banks — devin-handoff/devin-tony
 column: doing
-updated: 2026-12-31 00:30
+updated: 2026-12-31 00:48
 priority: medium
 tags:
 - mddb
@@ -403,6 +403,13 @@ comms:
     server-side. Design: scripts/mddb/dedup-merge.py with exact-hash + client-side MinHash/LSH text tier over /v1/export
     (sub-quadratic, the scale path) + optional server vector tier for <=8k collections; merge = PATCH /v1/update
     meta stamp (status=superseded, merge_group'
+- at: 2026-12-31 00:48
+  from: devin
+  text: 'DONE (dispatch 20261231-001725): built scripts/mddb/dedup-merge.py — 3-tier near-dup detector (exact hash
+    / client-side shingle MinHash+LSH / server vector report-only), merge = reversible meta stamp only (status=superseded
+    + merge pointers + dedup_prev_status sentinel), subcommands scan/apply/revert/gate. Shakedown on ada-ha-bank-devin-tony
+    (4486 docs): 246 stamped, 18 skipped, 0 failed; recall gate unchanged (vector r@10 0.5, fts 1.0 before+after);
+    revert dry-run = exactly 246. 27 text + 450 v'
 ref: MEM-3646
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval follow-up — job script + mddb meta writes, no host/service changes'
