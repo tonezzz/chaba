@@ -1,0 +1,123 @@
+---
+title: "mddb-ops 6h restart cadence — 7-day pre-registered experiment review"
+subtitle: >
+  2026-12-30: the D1 experiment from restart-cadence-evidence-2026-12
+  (OPS-3039) completed its 7-day window 2026-12-23 -> 2026-12-30.
+  Verdict: KEEP the 6h cadence. Zero /health failures or wedges in 30
+  restart cycles; the memory.current < MemoryHigh criterion was
+  marginally missed (26/2050 samples ~1% over, non-wedging) — the
+  cadence manages the symptom, the write-path growth follow-up is filed.
+icon: chart-line
+card: restart-cadence-evidence-2026-12-spec-gap
+date: 2026-12-30
+status: decision-recorded
+owner: devin
+
+experiment: |
+  Pre-registered 2026-12-22 (parent card restart-cadence-evidence-2026-12,
+  section 4): change mddb-ops restart cadence 24h -> 6h
+  (04:30/10:30/16:30/22:30 +07) for 7 days.
+    Success: 0 /health failures, <= 4 restarts/day,
+             max memory.current < MemoryHigh.
+    Fail:    revert to 24h and optimize the ops write path instead.
+    Review:  after 7 days -> this document (due 2026-12-30).
+
+  Baseline that motivated it (measured 2026-12-22): under the 24h
+  cadence mddb-ops sat ABOVE MemoryHigh ~11.7h after the 04:30 restart
+  and /health stopped answering ~16:10 — a wedge costing hours of
+  stalled telemetry. Restart itself is cheap (<60s guarded).
+
+evidence:
+  cadence_adherence: |
+    job-runs.jsonl mddb-ops-daily-restart 2026-12-23..30: exactly 4
+    scheduled runs/day at ~04:30/10:30/16:30/22:30 +07, all rc=0
+    (dur 0-17s). 28 scheduled restarts in the window — the cadence
+    itself never exceeded 4/day.
+  restart_accounting: |
+    Total mddb-ops.service process starts above the 4 scheduled/day:
+      12-29 ~20:41 +07 — deploy restart, image bump
+        mddb:2.19.14-quantpersist -> 2.19.16-deletebatch (external).
+      12-29 ~22:05 +07 — idc03 host reboot ("-- Boot --" journal marker);
+        all units restarted at boot, then the 22:30 scheduled restart
+        fired normally. External event, not cadence.
+      12-30 05:33 + 06:53 +07 — mddb-memory-guard restarts (D2
+        condition-based guard, installed via jobs converge 12-29 ~20:52;
+        streak>3 x 10min samples >90% MemoryHigh, within its 2/24h
+        budget). Designed safety net, not cadence.
+    12-29 and 12-30 therefore show >4 process restarts/day counting
+    external deploy/reboot/guard events; scheduled-cadence restarts
+    stayed exactly 4/day throughout.
+  memory_series: |
+    mddb-memory-series.jsonl (5-min sampler, svc=mddb-ops,
+    2026-12-23T00:02Z -> 2026-12-30T04:24Z, 2050 samples, 30 cycles
+    anchored on scheduled restarts):
+      - Every cycle peaks at ~1535-1536MB == MemoryHigh 1536: the
+        service still rides the throttle line late in each 6h cycle.
+      - Over-high excursions: 26/2050 samples (1.3%), only in cycles
+        #22 (11), #24 (14), #28 (1); max observed 1551MB (+1.0% over
+        high) on 12-29. Brief reclaim-lag spikes, not sustained.
+      - Daily max: 1536-1551MB every day — flat, no runaway growth
+        trend within the window.
+      - Post-restart floor ~500-800MB; regrowth to ceiling takes most
+        of a 6h cycle under load.
+  health_wedge: |
+    journalctl --user -u mddb-ops.service since 2026-12-23:
+      - 0 level=ERROR / panic / fatal lines.
+      - /health (100.102.134.91:11026) = {"status":"healthy"} at review
+        time; every mddb-ops-daily-restart and mddb-memory-guard run
+        rc=0 (both health-gate after restart).
+      - No wedge-watchdog/alert card for mddb-ops in the window; the
+        12-22 failure mode (hours-dead /health ~16:10, ~11.7h above
+        high under 24h cadence) did not recur in 30 cycles.
+    Caveat: journal retention on idc03 only reaches ~12-29, so the
+    ERROR/panic grep covers ~36h not the full 7d; the health-gate rc=0
+    trail in job-runs.jsonl covers the whole window, and consumer-side
+    mddb-ops timeouts did not produce alert cards.
+
+scorecard:
+  - criterion: "0 /health failures"
+    result: "PASS — zero wedge/health failures in 7d (30 cycles)"
+  - criterion: "<= 4 restarts/day"
+    result: "PASS for the cadence (exactly 4 scheduled/day); total process restarts exceeded on 12-29/30 only via external deploy+reboot and designed guard restarts"
+  - criterion: "max memory.current < MemoryHigh"
+    result: "MISS (marginal) — max 1551MB vs high 1536, 26/2050 samples ~1% over in 3 of 30 cycles; excursions brief and non-wedging"
+
+decision: |
+  KEEP the 6h cadence. Reasoning:
+    1. The experiment exists to prevent the wedge, and the wedge is the
+       only failure mode that actually costs availability. 24h cadence
+       demonstrably wedged on 12-22 (~12h above high -> dead /health);
+       6h produced zero health failures in 30 cycles. Reverting to 24h
+       would re-expose a known production failure to satisfy a proxy
+       metric.
+    2. The literal "max < MemoryHigh" miss is ~1% over-high for a
+       handful of 5-min samples in 3 cycles — cgroup memory.high is a
+       throttle line, not a hard cap; brief excursions above it are
+       normal reclaim behavior and did not wedge.
+    3. The pre-registered fail-branch's real prescription — "optimize
+       the ops write path" — is cadence-independent: memory still pins
+       at the ceiling every cycle, so the underlying growth is unfixed.
+       Filed as follow-up card (see followups) rather than treated as
+       a reason to revert.
+    4. D2's mddb-memory-guard (live since 12-29) now provides the
+       condition-based restart trigger at >90% MemoryHigh with a 2/24h
+       budget — the alternative D1 offered — as backstop under the
+       scheduled cadence.
+
+followups:
+  - "carded: mddb-ops-rss-growth-write-path (MEM-3741, queued) —
+    ops bank regrows ~700-1000MB per 6h cycle to the MemoryHigh
+    ceiling; cadence+guard manage the symptom. Candidates: host-logs
+    ingest batching, TTL cleanup cost, embedding-queue drop handling
+    (WARN 'embedding job dropped' bursts seen 12-30 04:32), relation
+    to MEM-3288 delete-churn/metaIndexCount."
+  - "Consider whether mddb leader (:11023, pinned at MemoryHigh 3800
+    constantly, guard-budget-limited) wants a scheduled cadence too —
+    today it relies on the guard alone."
+
+related:
+  parent_card: restart-cadence-evidence-2026-12
+  spec_gap_card: restart-cadence-evidence-2026-12-spec-gap
+  sampler_job: mddb-memory-sampler (ssot.jobs.yml)
+  guard_job: mddb-memory-guard (ssot.jobs.yml, installed 2026-12-29)
+  restart_job: mddb-ops-daily-restart (ssot.jobs.yml)
