@@ -20,7 +20,7 @@ export class Assistant extends DurableObject<Env> {
 				context,
 			);
 		},
-		defaults: { model: this.ai("@cf/deepseek-ai/deepseek-v4.1-flash-1214") },
+		defaults: { model: this.ai("@cf/qwen/qwen3.8-27b") },
 	});
 
 	readonly lifecycle = Lifecycle.install(this).use(this.harness);
