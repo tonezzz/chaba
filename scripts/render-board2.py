@@ -2207,7 +2207,8 @@ function renderFleet() {
   if (claimed.length) {
     body += '<div class="mt-1">' + claimed.slice(0, 4).map(c => {
       const t = String(c.title || c.id || c.ref || '').slice(0, 42);
-      return `<div class="text-[11px] text-sky-200 truncate" title="${esc(c.id)} ${esc(c.unit || '')}">${esc(hostShort(c.host))} · ${esc(c.ref || c.id)} ${esc(t)}</div>`;
+      const age = c.at ? agoS(Date.now() / 1000 - c.at) : '';
+      return `<div class="text-[11px] text-sky-200 truncate" title="${esc(c.id)} ${esc(c.unit || '')}${age ? ' · running ' + age : ''}">${esc(hostShort(c.host))} · ${esc(c.ref || c.id)} ${esc(t)}${age ? ` <span class="text-slate-500">${age}</span>` : ''}</div>`;
     }).join('') +
       (claimed.length > 4
         ? `<div class="text-[10px] text-slate-600">+${claimed.length - 4} more</div>` : '') +
