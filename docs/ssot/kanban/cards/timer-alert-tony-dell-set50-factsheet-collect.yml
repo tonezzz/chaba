@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-set50-factsheet-collect
 title: Timer set50-factsheet-collect on tony-dell failing
 column: backlog
-updated: 2026-12-30 15:06
+updated: 2026-12-30 15:10
 priority: high
 tags:
 - timer-alert
@@ -96,6 +96,13 @@ comms:
     Incapsula request rate and stretched both past their windows (manual ran ~4.6h, systemd killed at 1h). Fixes:
     (1) timeout raised 60m->2h in ssot.jobs.yml + installed on dell ( TimeoutStartSec=7200 verified); (2) flock
     added to set50_collect_daily.sh (commit 22fc90dcfd8, deployed via r'
+- at: 2026-12-30 15:10
+  from: devin
+  text: 'Follow-up (2026-12-30): found the SECOND latent failure — QC gate hard-fail. check_xlsx_panel.py flagged
+    ''QTCG/9M2025: impossible revenue 0'' — root cause: QTCG''s 9M2025 filing books revenue under ''รายได้จากการก่อสร้าง''
+    (construction, 245.2M THB) + zero sales; parser only knew sales/contract/total labels. This has been failing
+    the unit nightly since the zip landed 12-28 (the ''exit-code'' alerts). Fix: added construction-revenue label
+    as tier-1 revenue line (commit 6ca00e04ec2, deployed). Repaired '
 spec: Investigate the failure of the `set50-factsheet-collect.service` timer on the host `tony-dell` by inspecting
   the systemd user journal logs. The target host is `tony-dell` and the matching repository for fleet operations,
   host services, and systemd timers is `chaba`. Constraints include relying strictly on existing host access and
