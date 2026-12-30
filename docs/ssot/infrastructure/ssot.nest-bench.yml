@@ -196,17 +196,24 @@ domains:
                            # target a code-tuned SMALL STAGE-1
                            # (pc needs JSON-emitting stage-1).
                            # STAGE-1 CODE-MODEL SCREEN 2026-12-30
-                           # (nestcode-qwen3-coder-8b-stage1):
-                           # BLOCKED — qwen3-coder:8b does not exist
+                           # (nestcode-qwen3-coder-8b-stage1 +
+                           # spec-gap): qwen3-coder:8b does not exist
                            # on ollama (30b/480b only); fallback
-                           # qwen2.5-coder:7b pull reached ~83% on
-                           # tony-omen when the host went OFFLINE
-                           # (~06:50, last heartbeat load_1m=102).
-                           # No viable alternate (con01 ollama is
-                           # saturated prod embed infra ~15s/token;
-                           # dell 1GB free; idc02 4-core embed host;
-                           # mn01 7GB; kk-mac gated). Outage carded
-                           # OPS-3704; pull resumes on recovery.
+                           # qwen2.5-coder:7b pulled on tony-omen and
+                           # screened 22/22 calls — parse_ok 13/22
+                           # (pc 6/11=55%, pct 7/11=64%), zero
+                           # transport errors, all misses genuine
+                           # JSON-adherence failures. GATE FAILED
+                           # (<80%) so the pc-arm eval was NOT run.
+                           # Code-tuning did NOT fix stage-1 JSON
+                           # discipline — qwen2.5-coder:7b (59%)
+                           # trails generalist or-free-gemma31b (86%);
+                           # next lever is prompt-side (JSON-mode /
+                           # grammar constraint) or BitNet-2B, not
+                           # another coder base model. tony-omen went
+                           # offline mid-first-pull ~06:50 (OPS-3704,
+                           # recovered ~09:11); /home now 100% full —
+                           # disk-auto-tony-omen-home tracks it.
                            # Reports: evals/nestcode/reports/
                            # 2026-12-29-p0-rust-ablation.md,
                            # 2026-12-30-p0-followup-reps-ref-tests.md,
