@@ -1,7 +1,7 @@
 id: mddb-reversible-near-dup-merge-job-for-j-f3f614
 title: mddb reversible near-dup merge job for job/* banks — devin-handoff/devin-tony
 column: doing
-updated: 2026-12-31 00:17
+updated: 2026-12-31 00:30
 priority: medium
 tags:
 - mddb
@@ -396,6 +396,13 @@ comms:
     http://100.102.134.91:11023/v1/add {collection,key,lang,c; "prune-old-docs.py is multi-bank (env-routed OPS_MDB/MDDB/CMS_URL)
     — matching on; The door stays the only write path so the MDDB chaba-lessons mirror and provenan; lp.build does
     a repo walk + a 10s-timeout MDDB bank fetch on '
+- at: 2026-12-31 00:30
+  from: devin
+  text: 'attempt 3 (tony-macbook) in progress. Recon confirmed prior findings + new: find-duplicates ignores filter/offset/cursor
+    (verified live — no server-side shard possible; maxDocs=lexicographic prefix only). minhash mode is also O(n²)
+    server-side. Design: scripts/mddb/dedup-merge.py with exact-hash + client-side MinHash/LSH text tier over /v1/export
+    (sub-quadratic, the scale path) + optional server vector tier for <=8k collections; merge = PATCH /v1/update
+    meta stamp (status=superseded, merge_group'
 ref: MEM-3646
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval follow-up — job script + mddb meta writes, no host/service changes'
