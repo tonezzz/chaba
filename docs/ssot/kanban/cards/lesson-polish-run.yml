@@ -1,7 +1,7 @@
 id: lesson-polish-run
 title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
-column: backlog
-updated: 2026-12-31 00:27
+column: doing
+updated: 2026-12-31 00:35
 brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
   each audit run (AUD-0831 loop).
 priority: medium
@@ -36,8 +36,8 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: queued
-  attempts: 0
+  status: running
+  attempts: 1
   sweep:
     stale_running: 2026-11-27 07:59
     dirty: 5
@@ -52,13 +52,9 @@ action:
   queued_at: 1798591510
   last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
     the slot'
+  runner: tony-macbook
 ref: OPS-1477
 comms:
-- at: 2026-12-29 02:27
-  from: chaba
-  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
-    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
-    — set ansible: <playbook path> or `na: <reason>` [starvation: 330 consecutive defers — needs a human look]'
 - at: 2026-12-29 03:07
   from: devin
   text: 'card stamped: ansible=na: lesson content rewrites via board-api/WP and repo reports; no host/service c
@@ -767,8 +763,11 @@ comms:
 - at: 2026-12-31 00:27
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-31 00:35
+  from: tony-macbook
+  text: claimed
 claim:
-  since: 2026-12-29 12:20
+  since: 2026-12-31 00:35
 review_kind: verify
 note: '[verify 2026-11-27] Polish logs had landed in MDDB but audit reports conflicted; re-ran audit (0 R1/R3/R4),
   regenerated reports + lesson-polish-after-2026-11-27.json (edd946f654), posted before/after to both cards.'
