@@ -1,7 +1,7 @@
 id: runner-tooling-manifest-schema-gaps
 title: Runner tooling manifest schema gaps — rendered-source class + audit-side package detection (OPS-3151 follow-up)
 column: doing
-updated: 2026-12-30 14:13
+updated: 2026-12-30 14:20
 brief: 'Close the manifest/audit schema gaps that regenerate catalog-gap noise every audit run: rendered/inline
   ansible installs have no deploys slot, and package_managed is becoming a dumping ground.'
 priority: low
@@ -355,6 +355,13 @@ comms:
     names (5 rendered + git-cred-github-pat.sh), tooling_catalog iter/known_bins/audit-context + classify_bin_head,
     audit-runner-tools.yml python gets catalog_only subtraction + ELF/shebang-marker/pip-stub content detection,
     tests extended. link_markers/patterns/names already landed via OPS-3185 apply.'
+- at: 2026-12-30 14:20
+  from: devin
+  text: 'DONE (commit e1cb9438f70 on dispatch branch, not pushed). (1) New manifest catalog_only section — 6 entries
+    covering all 5 rendered/inline names + git-cred-github-pat.sh (same report bucket); presence cataloged per hosts,
+    bytes never checked. (2) Audit content detection in both halves: tooling_catalog.classify_bin_head + playbook
+    is_pkg_content — ELF magic, shebang-into-link_markers tool dirs, pip/distlib stub shape; link_markers/patterns
+    were already extended by OPS-3185. Verified: 113 unittest'
 claim:
   since: 2026-12-30 14:08
   session: 20261230-140944-source-manifest-schema-gaps-se
