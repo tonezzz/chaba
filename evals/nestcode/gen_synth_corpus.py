@@ -142,10 +142,13 @@ def main() -> None:
             if len(out_rows) >= args.n:
                 break
             tid = str(t.get("id") or f"synth-{len(out_rows):03d}")
-            key = f"synth-{tid.replace('synth-', '')}"
+            prompt = (t.get("prompt") or "").strip()
+            # key from prompt hash — models renumber synth-001.. every
+            # batch, so id-based keys collide and stall generation
+            import hashlib
+            key = "synth-" + hashlib.sha1(prompt.encode()).hexdigest()[:8]
             if key in seen:
                 continue
-            prompt = (t.get("prompt") or "").strip()
             impl = (t.get("reference_impl") or "").strip()
             tests = (t.get("tests") or "").strip()
             if len(prompt) < 80 or not impl or not tests:
