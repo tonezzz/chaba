@@ -4,20 +4,20 @@ as_of: '2026-12-30'
 subject: instrument-state
 related:
 - impulse-log-2026-12-30
-composite: -0.384
+composite: -0.382
 macro_tailwind: -0.346
-accumulation_pressure: -0.261
+accumulation_pressure: -0.257
 crowdedness: 0.323
-coiled_anomaly: 0.121
+coiled_anomaly: 0.117
 dims:
   xauusd_trend: -0.14
   thb_fx: -0.118
   real_rate_proxy: -0.781
   positioning_cot: -0.253
   etf_flow: -0.226
-  sentiment_news: -0.304
+  sentiment_news: -0.292
   domestic_premium: -0.865
-generated: '2026-12-30T06:09:56+00:00'
+generated: '2026-12-30T07:51:17+00:00'
 source: instrument-state/obsidian_sync.py
 ---
 
@@ -30,22 +30,23 @@ source: instrument-state/obsidian_sync.py
 | real_rate_proxy | -0.78 | real10y=2.87 — nfp_hot w=0.017, nfp_cold w=0.115, fomc_hike w=0.645, derived.real_rate_shock w=0.015, derived.real_rate_shock w=0.016, derived.real_rate_shock w=0.02, derived.real_rate_shock w=0.021 |
 | positioning_cot | -0.25 | mm_net=105651 z=-0.76 |
 | etf_flow | -0.23 | GLD 30d=-4.3t z=-0.10 — central_bank_gold_sale w=0.636 |
-| sentiment_news | -0.30 | lexicon=-0.100 @ 2026-12-30 (news_sentiment_xau_lexicon.csv) — central_bank_gold_sale w=0.636, nfp_hot w=0.017, nfp_cold w=0.115, fomc_hike w=0.645 |
-| domestic_premium | -0.87 | premium=-3.33% bar_mid=57250 fix@2026-12-30T13:00 |
+| sentiment_news | -0.29 | lexicon=-0.100 @ 2026-12-30 (news_sentiment_xau_lexicon.csv) — central_bank_gold_sale w=0.636, nfp_hot w=0.017, nfp_cold w=0.115, fomc_hike w=0.645, tony.manual w=0.12 |
+| domestic_premium | -0.87 | premium=-3.33% bar_mid=57250 fix@2026-12-30T14:35 |
 
 ## gauges
-- **accumulation_pressure**: -0.261
+- **accumulation_pressure**: -0.257
 - **macro_tailwind**: -0.346
 - **crowdedness**: 0.323
-- **coiled_anomaly**: 0.121
-- **composite**: -0.384
+- **coiled_anomaly**: 0.117
+- **composite**: -0.382
 
-## impulses — 8 applied of 13 seen
+## impulses — 9 applied of 14 seen
 
 | impulse | weight | event | dims | source |
 |---|---|---|---|---|
 | fomc_hike | 0.645 | 2026-12-11 | real_rate_proxy-0.4, xauusd_trend-0.3, sentiment_news-0.1 | catalog.event-us-fomc-th:fomc_decision |
 | central_bank_gold_sale | 0.636 | 2026-12-15 | etf_flow-0.3, sentiment_news-0.2, xauusd_trend-0.1 | news_event:central_bank_gold_sale |
+| tony.manual | 0.120 | 2026-12-30 | sentiment_news+0.1 | tony:impulse-goldthb-20261230-e2e-test |
 | nfp_cold | 0.115 | 2026-12-04 | real_rate_proxy+0.2, xauusd_trend+0.2, sentiment_news-0.1 | catalog.event-us-cpi-nfp-th:nfp_release |
 | derived.real_rate_shock | 0.021 | 2026-11-17 | real_rate_proxy-0.4 | derived:real_rate_shock@2026-11-17 |
 | derived.real_rate_shock | 0.020 | 2026-11-16 | real_rate_proxy-0.4 | derived:real_rate_shock@2026-11-16 |

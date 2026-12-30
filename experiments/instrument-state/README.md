@@ -111,9 +111,11 @@ first-class impulses:
    ````
 
 4. Hourly `ada-memory-sync` on idc03 pushes the note to MDDB
-   `ada-ha-bank-note-tony`; the next `state.py` run reads it via
-   `load_manual_impulses()` and applies it as `tony.<signature|manual>`
-   with `valid_at = event_date`.
+   `ada-ha-bank-note-tony` on the **:11023 leader plane** (ada banks);
+   the next `state.py` run reads it via `load_manual_impulses()`
+   (`MDDB_BANKS_URL`, default :11023 — distinct from `MDDB_BASE_URL`
+   :11027 where snapshots are written) and applies it as
+   `tony.<signature|manual>` with `valid_at = event_date`.
 5. Graph visibility: `subject: instrument-impulse` is the scanner's
    detection field, so impulse notes cluster under their own
    `subject:instrument-impulse` hub in the vault graph once ≥2 exist —
