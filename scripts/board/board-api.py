@@ -4774,6 +4774,15 @@ def do_create(body: dict, frm: str) -> dict:
         dnote = str(dep.get("note") or "").strip()
         if dnote:
             card["deploy"]["note"] = dnote[:300]
+    # OPS-3150 follow-up: an infra-citing card born without an
+    # ansible: disposition used to land as invisible A2 debt until a
+    # drain sweep stamped it. Stamp the explicit 'triage on first
+    # touch' placeholder at the door instead — the field is never
+    # absent and the untriaged state is data, not silence. Cards
+    # that don't cite live infra are untouched. Must run before the
+    # warn computations below so they see the stamped disposition.
+    if "ansible" not in card and cschema.ansible_disposition_gap(card):
+        card["ansible"] = "na: uncategorized — triage on first touch"
     cmsg = None
     auto_armed = False
     want_queue = body.get("queue")

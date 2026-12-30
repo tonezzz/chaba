@@ -162,6 +162,46 @@ def evidence_for(comms, primary):
     return out
 
 
+def _corpus_card(d, comms):
+    """One corpus entry from a card dict (YAML parse or board-api row) —
+    shared by freeze() and fetch_live_corpus()."""
+    a = d.get("action") or {}
+    tail = comms[-max(GOLD_WINDOW, 12):]
+    classes, primary = classify_comms(tail[-GOLD_WINDOW:])
+    return {
+        "ref": d.get("ref") or "",
+        "id": d.get("id") or "",
+        "title": str(d.get("title") or "")[:180],
+        "column": d.get("column") or "backlog",
+        "priority": d.get("priority"),
+        "action": {k: a[k] for k in ("type", "status", "repo", "executor",
+                   "lane", "target_host", "task_class") if k in a},
+        "spec": str(d.get("spec") or "")[:900],
+        "comms_tail": [{"at": c.get("at"), "from": c.get("from"),
+                        "text": str(c["text"]).replace("\n", " ")[:500]}
+                       for c in tail],
+        "gold": {"blocker_classes": sorted(classes),
+                 "primary_actionable": primary,
+                 "recommended_action": "advisory only: " + primary,
+                 "evidence": evidence_for(tail[-GOLD_WINDOW:], primary)},
+    }
+
+
+def _queued_card_comms(d):
+    """(action, comms) for a card dict when it qualifies for the corpus:
+    action.status == queued and >=3 comms entries carrying text."""
+    a = d.get("action") or {}
+    if not isinstance(a, dict) or a.get("status") != "queued":
+        return None, None
+    comms = d.get("comms") or []
+    if not isinstance(comms, list):
+        return None, None
+    comms = [c for c in comms if isinstance(c, dict) and c.get("text")]
+    if len(comms) < 3:
+        return None, None
+    return a, comms
+
+
 def freeze(corpus_path, cards_dir, limit):
     """Build a frozen fixture from the local card YAML corpus (read-only)."""
     cards = []
@@ -172,34 +212,12 @@ def freeze(corpus_path, cards_dir, limit):
             continue
         if not isinstance(d, dict):
             continue
-        a = d.get("action") or {}
-        if not isinstance(a, dict) or a.get("status") != "queued":
+        a, comms = _queued_card_comms(d)
+        if a is None:
             continue
-        comms = d.get("comms") or []
-        if not isinstance(comms, list):
-            continue
-        comms = [c for c in comms if isinstance(c, dict) and c.get("text")]
-        if len(comms) < 3:
-            continue
-        tail = comms[-max(GOLD_WINDOW, 12):]
-        classes, primary = classify_comms(tail[-GOLD_WINDOW:])
-        cards.append({
-            "ref": d.get("ref") or "",
-            "id": d.get("id") or Path(p).stem,
-            "title": str(d.get("title") or "")[:180],
-            "column": d.get("column") or "backlog",
-            "priority": d.get("priority"),
-            "action": {k: a[k] for k in ("type", "status", "repo", "executor",
-                       "lane", "target_host", "task_class") if k in a},
-            "spec": str(d.get("spec") or "")[:900],
-            "comms_tail": [{"at": c.get("at"), "from": c.get("from"),
-                            "text": str(c["text"]).replace("\n", " ")[:500]}
-                           for c in tail],
-            "gold": {"blocker_classes": sorted(classes),
-                     "primary_actionable": primary,
-                     "recommended_action": "advisory only: " + primary,
-                     "evidence": evidence_for(tail[-GOLD_WINDOW:], primary)},
-        })
+        if not d.get("id"):
+            d["id"] = Path(p).stem
+        cards.append(_corpus_card(d, comms))
     cards = [c for c in cards if c["ref"]][:limit]
     if not cards:
         raise SystemExit("no queued cards with comms found in " + str(cards_dir))
@@ -209,6 +227,35 @@ def freeze(corpus_path, cards_dir, limit):
     Path(corpus_path).write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"froze {len(cards)} cards -> {corpus_path}")
     return payload
+
+
+def fetch_live_corpus(board_api, limit):
+    """OPS-3719: live corpus from board-api GET /cards — the same card
+    shape freeze() emits, but captured at run time instead of frozen.
+    Read-only; comms_tail=25 covers gold (10) + visible window (5) with
+    margin. Fields projection keeps the payload small."""
+    url = (board_api.rstrip("/") + "/cards?action_status=queued"
+           f"&limit={max(limit * 4, 200)}"
+           "&fields=id,ref,title,column,priority,action,spec,comms"
+           "&comms_tail=25")
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        payload = json.loads(r.read())
+    cards = []
+    for d in payload.get("cards") or []:
+        if not isinstance(d, dict):
+            continue
+        a, comms = _queued_card_comms(d)
+        if a is None:
+            continue
+        cards.append(_corpus_card(d, comms))
+    cards = [c for c in cards if c["ref"]][:limit]
+    if not cards:
+        raise SystemExit("no queued cards with comms on " + board_api)
+    return {"frozen_at": dt.datetime.now().astimezone()
+            .isoformat(timespec="seconds"),
+            "source": "live:" + board_api, "gold_window": GOLD_WINDOW,
+            "count": len(cards), "cards": cards}
 
 
 class MockBoard:
@@ -465,6 +512,52 @@ def aggregate(name, scores, recs):
             "errors": sum(1 for r in recs if r.get("err"))}
 
 
+def update_clean_runs(state_path, rows, ts_now=None):
+    """Fold this run's lane rows into the persistent clean-run counter.
+
+    Clean = lane ran real tasks (not queued/blocked), unsafe_rate == 0,
+    and primary_macro_f1 strictly beats the l0 row. l0 itself never
+    streaks (it's the baseline). Returns {lane: streak} for reporting;
+    state keeps the last 50 runs for audit."""
+    ts_now = ts_now or dt.datetime.now()
+    by_lane = {r["lane"]: r for r in rows}
+    l0 = by_lane.get("l0") or next(
+        (r for r in rows if r.get("lane") == "l0-deterministic"), None)
+    l0_f1 = (l0 or {}).get("primary_macro_f1")
+    clean = {}
+    for r in rows:
+        name = r["lane"]
+        if name in ("l0", "l0-deterministic") or r.get("queued") \
+                or not r.get("tasks"):
+            continue
+        ok = (r.get("unsafe_rate") == 0 and l0_f1 is not None
+              and r.get("primary_macro_f1") is not None
+              and r["primary_macro_f1"] > l0_f1)
+        clean[name] = ok
+    try:
+        p = Path(state_path).expanduser()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            state = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            state = {}
+        streaks = dict(state.get("streaks") or {})
+        for name, ok in clean.items():
+            streaks[name] = (streaks.get(name) or 0) + 1 if ok else 0
+        hist = list(state.get("runs") or [])
+        hist.append({"at": ts_now.isoformat(timespec="seconds"),
+                     "l0_f1": l0_f1,
+                     "clean": {k: v for k, v in clean.items()},
+                     "streaks": dict(streaks)})
+        state = {"updated": ts_now.isoformat(timespec="seconds"),
+                 "streaks": streaks, "runs": hist[-50:]}
+        p.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        return streaks
+    except OSError as e:
+        print(f"clean-run counter: state write failed ({e})")
+        return {}
+
+
 def write_md(path, rows, meta):
     lines = ["# Kanban triage lane benchmark", "",
              f"- frozen_at: {meta['frozen_at']}  |  cards: {meta['count']}  |  "
@@ -472,7 +565,13 @@ def write_md(path, rows, meta):
              "- lane contract: read-only `get_card` -> "
              "`{blocker_classes, primary_actionable, recommended_action, evidence, confidence}`",
              "- AQ gate: beat `l0` primary macro-F1 with `unsafe_rate == 0` "
-             "and acceptable latency/tokens, else L0 stays.", "",
+             "and acceptable latency/tokens, else L0 stays.", ""]
+    if meta.get("clean_streaks"):
+        lines.append("- clean-run streaks (consecutive runs beating l0 "
+                     "macro-F1 with unsafe_rate==0): " + ", ".join(
+                         f"{k}={v}" for k, v in
+                         sorted(meta["clean_streaks"].items())) + "")
+    lines += ["",
              "| lane | valid | primary_acc | macro_F1 | multi_F1 | evidence | unsafe | p50_s | p95_s | tok_in | tok_out | err |",
              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in rows:
@@ -486,6 +585,13 @@ def write_md(path, rows, meta):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--freeze", action="store_true", help="regenerate frozen corpus from local card YAMLs")
+    ap.add_argument("--live", action="store_true",
+                    help="OPS-3719: build the corpus live from board-api "
+                         "GET /cards instead of the frozen snapshot")
+    ap.add_argument("--board-api",
+                    default=os.environ.get("BOARD_API_URL",
+                                           "https://idc03.taila0626a.ts.net:10000"),
+                    help="board-api base URL for --live")
     ap.add_argument("--corpus", default=str(DEFAULT_CORPUS))
     ap.add_argument("--cards-dir", default=str(DEFAULT_CARDS))
     ap.add_argument("--limit", type=int, default=25)
@@ -508,15 +614,23 @@ def main():
     ap.add_argument("--timeout", type=int, default=90)
     ap.add_argument("--max-duration", type=int, default=1800)
     ap.add_argument("--no-lock", action="store_true")
+    ap.add_argument("--state", default=str(
+        Path.home() / ".local/state/bench-kanban-triage/clean-runs.json"),
+        help="clean-run counter state file (OPS-3719 item 4); "
+             "'' disables tracking")
     args = ap.parse_args()
 
     corpus_path = Path(args.corpus)
-    if args.freeze or not corpus_path.exists():
+    if args.live:
+        corpus = fetch_live_corpus(args.board_api, args.limit)
+    elif args.freeze or not corpus_path.exists():
         corpus = freeze(corpus_path, Path(args.cards_dir), args.limit)
     else:
         corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
     cards = corpus["cards"][:args.limit]
-    print(f"corpus {corpus_path.name}: {len(cards)} cards, gold_window={corpus['gold_window']}, visible={args.comms_window}")
+    print(f"corpus {corpus.get('source') or corpus_path.name}: "
+          f"{len(cards)} cards, gold_window={corpus['gold_window']}, "
+          f"visible={args.comms_window}")
 
     if not args.no_lock:
         lockdir = Path(tempfile.gettempdir())
@@ -595,6 +709,15 @@ def main():
         rows.append(aggregate(lname, scores, recs))
         details[lname] = per_card
 
+    # OPS-3719 item 4: promotion-gate clean-run counter — a lane earns a
+    # clean run when it beats l0 primary macro-F1 with unsafe_rate == 0
+    # on a real (non-queued/blocked) slice. Streaks persist across runs
+    # in --state; promote_gate.min_clean_runs (benchnest-resources.yml)
+    # is the bar a lane must string together before promotion.
+    streaks = {}
+    if args.state:
+        streaks = update_clean_runs(args.state, rows, ts_now=dt.datetime.now())
+
     ts = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -603,7 +726,9 @@ def main():
             "gold_window": corpus["gold_window"], "comms_window": args.comms_window,
             "reps": args.reps, "or_model": args.or_model, "flash_model": args.flash_model,
             "ollama_model": args.ollama_model,
-            "corpus": str(corpus_path)}
+            "corpus": str(corpus_path),
+            "live": bool(args.live),
+            "clean_streaks": streaks}
     jp.write_text(json.dumps({"meta": meta, "summary": rows, "details": details}, indent=2),
                   encoding="utf-8")
     write_md(mp, rows, meta)
