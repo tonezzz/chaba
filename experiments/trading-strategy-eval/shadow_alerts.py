@@ -71,7 +71,9 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT.parents[1] / "scripts"))  # trading_core (OPS-3707)
 import score_wave1 as sw  # noqa: E402
+from trading_core import ledger as _tledger  # noqa: E402
 import trendline_eval as te  # noqa: E402  (frozen T1 state machine —
 # the live Donchian adapter reuses donchian_position verbatim, never
 # re-implements the rules)
@@ -557,46 +559,23 @@ def _days_held(ep: dict | None, exit_date: str) -> int | None:
 
 
 # --- state / journal ------------------------------------------------------------
+# IO lives in trading_core.ledger (OPS-3707); these wrappers keep the
+# historical signatures so call sites are unchanged.
 
 def load_state(state_dir: Path) -> dict:
-    p = state_dir / "state.json"
-    if p.exists():
-        try:
-            st = json.loads(p.read_text())
-            if st.get("schema") == STATE_SCHEMA:
-                return st
-        except (OSError, ValueError):
-            pass
-    return {"schema": STATE_SCHEMA, "created_at": _now_iso(),
-            "strategies": {}, "wiki_journal": {}}
+    return _tledger.load_state(state_dir, schema=STATE_SCHEMA)
 
 
 def save_state(state_dir: Path, st: dict) -> None:
-    state_dir.mkdir(parents=True, exist_ok=True)
-    tmp = state_dir / "state.json.tmp"
-    tmp.write_text(json.dumps(st, indent=2, ensure_ascii=False) + "\n")
-    tmp.replace(state_dir / "state.json")
+    _tledger.save_state(state_dir, st)
 
 
 def journal_append(state_dir: Path, rec: dict) -> None:
-    state_dir.mkdir(parents=True, exist_ok=True)
-    with open(state_dir / "journal.jsonl", "a") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    _tledger.journal_append(state_dir, rec)
 
 
 def journal_read(state_dir: Path) -> list[dict]:
-    p = state_dir / "journal.jsonl"
-    if not p.exists():
-        return []
-    out = []
-    for ln in p.read_text().splitlines():
-        ln = ln.strip()
-        if ln:
-            try:
-                out.append(json.loads(ln))
-            except ValueError:
-                continue
-    return out
+    return _tledger.journal_read(state_dir)
 
 
 # --- daily marks (written by daily_loop.py reconcile; read here so the
@@ -604,39 +583,11 @@ def journal_read(state_dir: Path) -> list[dict]:
 # intraday-sourced mark landed) -----------------------------------------
 
 def marks_append(state_dir: Path, marks: list[dict]) -> None:
-    if not marks:
-        return
-    state_dir.mkdir(parents=True, exist_ok=True)
-    with open(state_dir / "marks.jsonl", "a") as f:
-        for m in marks:
-            f.write(json.dumps({"schema": MARKS_SCHEMA, **m},
-                               ensure_ascii=False) + "\n")
+    _tledger.marks_append(state_dir, marks, schema=MARKS_SCHEMA)
 
 
 def marks_latest(state_dir: Path) -> dict:
-    """{(strategy_id, ticker): record} — latest dated mark wins;
-    unmarked (close=None) records never shadow a real mark."""
-    p = state_dir / "marks.jsonl"
-    out = {}
-    if not p.exists():
-        return out
-    for ln in p.read_text().splitlines():
-        ln = ln.strip()
-        if not ln:
-            continue
-        try:
-            r = json.loads(ln)
-        except ValueError:
-            continue
-        if r.get("close") is None:
-            continue
-        key = (r.get("strategy_id"), r.get("ticker"))
-        if key[0] is None or key[1] is None:
-            continue
-        cur = out.get(key)
-        if cur is None or str(r.get("date")) >= str(cur.get("date")):
-            out[key] = r
-    return out
+    return _tledger.marks_latest(state_dir)
 
 
 def overlay_marks(panel_marks: dict, state_dir: Path,

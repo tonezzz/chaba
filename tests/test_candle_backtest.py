@@ -7,15 +7,20 @@ stats and the bar-cache coverage check. No network.
 from __future__ import annotations
 
 import importlib.util
+import sys
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "candle-backtest.py"
+sys.path.insert(0, str(REPO / "scripts"))
 
 spec = importlib.util.spec_from_file_location("candle_backtest", SCRIPT)
 cb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cb)
+
+# fetch-layer privates moved to trading_core.market_data.bars (OPS-3707)
+from trading_core.market_data import bars as _md_bars  # noqa: E402
 
 Bar = cb.Bar
 
@@ -203,28 +208,29 @@ class CacheTests(unittest.TestCase):
         meta = {"start": "2000-01-01",
                 "bars": [[946684800, 1, 2, 0, 1, 0],
                          [1767225600, 1, 2, 0, 1, 0]]}
-        start_ts = cb._iso_to_ts("2010-01-01")
+        start_ts = _md_bars._iso_to_ts("2010-01-01")
         # cached_start 2000 <= 2010, last bar 2026-01-01 >= end-10d
-        self.assertTrue(cb._cache_covers(meta, start_ts,
-                                         cb._iso_to_ts("2026-01-05")))
+        self.assertTrue(_md_bars._cache_covers(meta, start_ts,
+                                               _md_bars._iso_to_ts("2026-01-05")))
         # end too far past last bar -> stale
-        self.assertFalse(cb._cache_covers(meta, start_ts,
-                                          cb._iso_to_ts("2026-06-01")))
+        self.assertFalse(_md_bars._cache_covers(meta, start_ts,
+                                                _md_bars._iso_to_ts("2026-06-01")))
         # requested start earlier than cached start -> refetch
-        self.assertFalse(cb._cache_covers(
-            meta, cb._iso_to_ts("1999-01-01"),
-            cb._iso_to_ts("2026-01-05")))
+        self.assertFalse(_md_bars._cache_covers(
+            meta, _md_bars._iso_to_ts("1999-01-01"),
+            _md_bars._iso_to_ts("2026-01-05")))
 
     def test_cache_covers_missing_start_falls_back(self):
-        meta = {"bars": [[cb._iso_to_ts("2000-01-03"), 1, 2, 0, 1, 0],
-                         [cb._iso_to_ts("2026-01-02"), 1, 2, 0, 1, 0]]}
+        meta = {"bars": [[_md_bars._iso_to_ts("2000-01-03"), 1, 2, 0, 1, 0],
+                         [_md_bars._iso_to_ts("2026-01-02"), 1, 2, 0, 1, 0]]}
         # no "start" key: falls back to first bar ts; 2000-01-03 >
         # requested 2000-01-01 -> not covered (forces one refetch)
-        self.assertFalse(cb._cache_covers(
-            meta, cb._iso_to_ts("2000-01-01"), cb._iso_to_ts("2026-01-05")))
+        self.assertFalse(_md_bars._cache_covers(
+            meta, _md_bars._iso_to_ts("2000-01-01"),
+            _md_bars._iso_to_ts("2026-01-05")))
 
     def test_chart_url_quotes_symbol(self):
-        url = cb._chart_url("PTT.BK", 0, 100)
+        url = _md_bars._chart_url("PTT.BK", 0, 100)
         self.assertIn("/chart/PTT.BK?", url)
         self.assertIn("interval=1d", url)
 
