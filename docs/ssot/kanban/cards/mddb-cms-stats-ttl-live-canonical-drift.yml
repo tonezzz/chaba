@@ -1,7 +1,7 @@
 id: mddb-cms-stats-ttl-live-canonical-drift
 title: 'mddb-cms: reconcile MDDB_STATS_TTL live(86400) vs canonical(3600) drift'
 column: doing
-updated: 2026-12-30 07:06
+updated: 2026-12-30 07:17
 priority: low
 tags:
 - mddb
@@ -258,6 +258,13 @@ comms:
   text: 'Verified on idc03: drift already resolved — commit 5b2943400a1 (2026-12-21 19:16) deliberately set canonical
     AND live to MDDB_STATS_TTL=86400; live quadlet + running container (podman inspect) + canonical all agree. Card
     spec premise was stale. No prod mutation needed; writing trail + outcome.'
+- at: 2026-12-30 07:17
+  from: devin
+  text: 'DONE (verified no-op): MDDB_STATS_TTL drift already resolved — commit 5b2943400a1 (2026-12-21 19:16, Tony+Devin)
+    deliberately set canonical AND live to 86400 with a consumer audit (hourly ~6.5min stats walk was the top :11027
+    wedge co-factor). Verified 2026-12-30 on idc03: live quadlet=86400, podman inspect running container=86400,
+    canonical@HEAD=86400; full quadlet diff = comment-only. Kept 86400 — reverting to 3600 would re-add ~2h/day
+    walk CPU for no consumer benefit. Deliverables on dispatch'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
