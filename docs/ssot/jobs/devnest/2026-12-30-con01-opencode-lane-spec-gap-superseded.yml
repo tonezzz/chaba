@@ -1,0 +1,38 @@
+title: "con01 opencode-lane spec-gap remainder — organic ladder item resolved as superseded by operator fast-track decision"
+date: 2026-12-30
+card: opencode-lane-promote-con01-lane-stage-s-f4f0d3-spec-gap
+ref: KNB-2780 / OPS-3647 (parent opencode-lane-promote-con01-lane-stage-s-f4f0d3)
+session: "devin-dispatch 20261230-085920-remainder-of-opencode-lane-pro on con01"
+status: done — verification only, no code changes; spec item closed as superseded-by-decision
+
+finding: >-
+  merge-sweep auto-carded this remainder because dispatch
+  20261229-192526 declared the parent spec item "S0->S1->S2->S3 organic
+  ladder per PROCEDURE.md" not-done. Live verification on con01
+  (2026-12-30 ~09:00 +07) shows the item is not unfinished work but a
+  superseded path: S0->S1 executed organically 2026-12-19 (lane_gate
+  promote, jobs_completed S0:6, committed review
+  evals/opencode-lane/reports/2026-12-19-*), and S1->S3 was applied via
+  `lane_gate.py fast-track` on 2026-12-23 per Tony's recorded answer to
+  board request con01-s1-canary-or-fasttrack ("Choose operator-assisted
+  fast-track instead"). The organic S1->S2->S3 pilot sequence was
+  deliberately skipped by that decision; con01 now sits at S3 with
+  jobs_completed {S0:6, S3:6}, 6 real staged production jobs in
+  metrics.jsonl, review_due 2027-01-05 (last review HOLD 2026-12-29),
+  no KILLED/inflight, runner-agent + opencode-models-sync timers active.
+
+resolution: >-
+  Outcome doc marks the item done-with-delegation-note (evidence:
+  stage.json history, attestation
+  evals/opencode-lane/reports/2026-12-23-con01-operator-fast-track.json,
+  commit 07448e7bb83). Declaring not-done would auto-card an unclosable
+  gen-N spec-gap loop for rungs the operator chose to skip — and a
+  literal future dispatch could demote the healthy S3 lane to re-run
+  them. If Tony ever wants ladder-pure S3 evidence on con01, that is a
+  new explicit decision (requalify/demote + watched canary + pilots),
+  not a spec-gap remainder.
+
+verify:
+  - "ssh/localhost con01: python3 -c \"import json;s=json.load(open('$HOME/.local/state/opencode-lane/stage.json'));print(s['current_stage'],s['jobs_completed'])\" -> S3 {'S0': 6, 'S3': 6}"
+  - "stage.json history carries the by:tony fast-track entry (2026-12-23) with attestation sha256"
+  - "evals/opencode-lane/reports/2026-12-29-con01-promotion-review.{json,md} — HOLD, stage stays S3"

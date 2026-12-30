@@ -112,25 +112,38 @@ def autonomous_dims(reg: dict, asof: date) -> dict[str, dict]:
         .set_index("date")["tonnes"]
     gld = gld[gld.index.date <= asof].dropna()
     if len(gld) > 60:
-        d30 = gld.iloc[-1] - gld.iloc[-31]
-        hist = (gld.iloc[::-1].rolling(30).sum()).dropna()
-        raw = (d30 - hist.tail(252).mean()) / (hist.tail(252).std() + 1e-9)
-        out["etf_flow"] = {"value": clamp(raw / 3.0),
-                           "detail": f"GLD 30d={d30:+.1f}t z={raw:+.2f}"}
+        flow30 = gld.diff().rolling(30).sum().dropna()
+        flow30 = flow30[flow30.index.date <= asof]
+        if len(flow30) > 60:
+            raw = zscore(flow30, 252)
+            out["etf_flow"] = {
+                "value": clamp(raw / 3.0),
+                "detail": f"GLD 30d={flow30.iloc[-1]:+.1f}t "
+                          f"z={raw:+.2f}"}
 
-    try:
-        ns = load_csv("news_sentiment_xau_hist.csv")
-        datecol = ns.columns[0]
-        valcol = [c for c in ns.columns if c != datecol][0]
-        ns[datecol] = pd.to_datetime(ns[datecol])
-        ns = ns[ns[datecol].dt.date <= asof].sort_values(datecol)
-        if len(ns):
-            v = float(ns[valcol].iloc[-1])
-            out["sentiment_news"] = {
-                "value": clamp(v if abs(v) <= 1 else math.tanh(v)),
-                "detail": f"lexicon={v:+.3f} @ {ns[datecol].iloc[-1].date()}"}
-    except Exception as e:
-        print(f"warn: sentiment feed: {e}", file=sys.stderr)
+    # live sentiment first (daily job refreshes these); _hist is a
+    # static GDELT backfill that stops updating — using it pins the dim
+    for sname in ("news_sentiment_xau_lexicon.csv",
+                  "news_sentiment_xau.csv",
+                  "news_sentiment_xau_hist.csv"):
+        try:
+            ns = load_csv(sname)
+            datecol = ns.columns[0]
+            valcol = "score" if "score" in ns.columns else \
+                [c for c in ns.columns if c != datecol][0]
+            ns[datecol] = pd.to_datetime(ns[datecol])
+            ns = ns[ns[datecol].dt.date <= asof].sort_values(datecol)
+            if len(ns):
+                v = float(ns[valcol].iloc[-1])
+                out["sentiment_news"] = {
+                    "value": clamp(v if abs(v) <= 1 else math.tanh(v)),
+                    "detail": f"lexicon={v:+.3f} @ "
+                              f"{ns[datecol].iloc[-1].date()} ({sname})"}
+                break
+        except FileNotFoundError:
+            continue
+        except Exception as e:
+            print(f"warn: sentiment feed {sname}: {e}", file=sys.stderr)
 
     out.update(domestic_premium(xau_close, thb_close, asof))
     return out
@@ -159,7 +172,9 @@ def fetch_thai_gold_bar() -> dict | None:
     if not rows:
         return None
     t, bb, bs = rows[-1]
-    return {"as_time": t, "bar_buy": int(bb), "bar_sell": int(bs)}
+    return {"as_time": t,
+            "bar_buy": int(bb), "bar_sell": int(bs),
+            "bar_mid": (int(bb) + int(bs)) / 2}
 
 
 def domestic_premium(xau_close, thb_close, asof: date) -> dict:
@@ -177,21 +192,24 @@ def domestic_premium(xau_close, thb_close, asof: date) -> dict:
     except ValueError:
         pass
     implied_thb_g = xau_close * thb_close / TROY_G
-    thai_thb_g = fix["bar_sell"] / BAHT_G
+    thai_thb_g = fix["bar_mid"] / BAHT_G  # midpoint: less ask-bias
     prem = thai_thb_g / implied_thb_g - 1.0
     try:
         OUT.mkdir(exist_ok=True)
-        new = not PREM_HIST.exists()
-        with PREM_HIST.open("a") as fh:
-            if new:
-                fh.write("date,premium_pct,bar_sell,implied_thb_g\n")
-            fh.write(f"{asof.isoformat()},{prem:.5f},"
-                     f"{fix['bar_sell']},{implied_thb_g:.2f}\n")
+        rows = []
+        if PREM_HIST.exists():
+            rows = [ln for ln in PREM_HIST.read_text().splitlines()
+                    if ln.strip() and not ln.startswith(asof.isoformat())]
+        if not rows:
+            rows = ["date,premium_pct,bar_sell,implied_thb_g"]
+        rows.append(f"{asof.isoformat()},{prem:.5f},"
+                    f"{fix['bar_sell']},{implied_thb_g:.2f}")
+        PREM_HIST.write_text("\n".join(rows) + "\n")
     except Exception as e:
         print(f"warn: premium history: {e}", file=sys.stderr)
     return {"domestic_premium": {
         "value": clamp((prem - 0.01) / 0.05),
-        "detail": f"premium={prem:+.2%} bar_sell={fix['bar_sell']} "
+        "detail": f"premium={prem:+.2%} bar_mid={fix['bar_mid']:.0f} "
                   f"fix@{fix['as_time'][:16]}",
         "writable": True}}
 
@@ -290,6 +308,81 @@ def load_impulses(event_store: Path, since: date,
     return imps
 
 
+def _stat_series(df: pd.DataFrame, rule: dict) -> pd.Series:
+    """Derived-rule stat -> sorted datetime-indexed series."""
+    dcol = rule.get("date_col", "date")
+    val = df.set_index(pd.to_datetime(df[dcol]))[
+        rule["value_col"]].sort_index()
+    val = val[~val.index.duplicated(keep="last")]
+    kind = rule.get("stat", "pct_change")
+    if kind == "pct_change":
+        return val.pct_change(int(rule.get("periods", 1)))
+    if kind == "diff":
+        return val.diff()
+    if kind == "roll_sum_diff":
+        return val.diff().rolling(int(rule["window"])).sum()
+    raise ValueError(f"unknown derived stat: {kind}")
+
+
+def derive_impulses(rules: list, asof: date, since: date) -> list:
+    """OPS-3720 — synthesize impulses from extreme feed stats (impulses.yaml
+    `derived:` block). Emits one impulse per firing day in [since, asof];
+    dims delta = coef * sign(z)."""
+    imps = []
+    for rule in rules or []:
+        rid = rule.get("id", "derived")
+        try:
+            p = (HERE / rule["path"]) if rule.get("path") \
+                else (DATA / rule["csv"])
+            df = pd.read_csv(p)
+        except FileNotFoundError:
+            continue
+        except Exception as e:
+            print(f"warn: derived {rid} read: {e}", file=sys.stderr)
+            continue
+        try:
+            stat = _stat_series(df, rule)
+        except Exception as e:
+            print(f"warn: derived {rid} stat: {e}", file=sys.stderr)
+            continue
+        win = int(rule.get("sigma_window", 63))
+        minp = max(10, win // 4)
+        base = stat.shift(1)  # baseline excludes the event day itself
+        mu = base.rolling(win, min_periods=minp).mean()
+        sd = base.rolling(win, min_periods=minp).std() \
+            .replace(0, float("nan"))
+        z = (stat - mu) / sd
+        thr = rule.get("threshold")
+        abs_thr = rule.get("abs_threshold")
+        for ts, zv in z.items():
+            d = ts.date()
+            if d < since or d > asof:
+                continue
+            sv = float(stat.loc[ts])
+            if abs_thr is not None:
+                if not (pd.notna(sv) and abs(sv) >= abs_thr):
+                    continue
+                sgn = 1 if sv >= 0 else -1
+                ztxt = ""
+            else:
+                if pd.isna(zv) or abs(zv) < thr:
+                    continue
+                sgn = 1 if zv >= 0 else -1
+                ztxt = f" z={zv:+.2f}"
+            imps.append({
+                "type": f"derived.{rid}",
+                "dims": {dim: float(coef) * sgn
+                         for dim, coef in (rule.get("dims") or {}).items()},
+                "magnitude": rule.get("magnitude", 0.6),
+                "confidence": rule.get("confidence", "medium"),
+                "halflife_days": rule.get("halflife_days", 7),
+                "source": f"derived:{rid}@{d.isoformat()}",
+                "valid_at": d.isoformat(),
+                "raw": f"{rule.get('csv') or rule.get('path')}{ztxt}",
+            })
+    return imps
+
+
 def apply_impulses(auto: dict, imps: list, asof: date) -> tuple[dict, list]:
     """Add decayed impulse contributions. Returns (dims, applied)."""
     dims = {k: dict(v) for k, v in auto.items()}
@@ -304,6 +397,8 @@ def apply_impulses(auto: dict, imps: list, asof: date) -> tuple[dict, list]:
             continue
         decay = 0.5 ** (age / max(imp["halflife_days"], 0.5))
         w = imp["magnitude"] * CONF.get(imp["confidence"], 0.7) * decay
+        if w < 0.01:
+            continue  # fully decayed — noise, not signal
         for dim, delta in (imp.get("dims") or {}).items():
             if dim not in dims:
                 dims[dim] = {"value": 0.0, "detail": "impulse-only"}
@@ -405,8 +500,10 @@ def main():
     since = asof - timedelta(days=args.impulse_window)
     catalog_root = Path(__import__("os").environ.get(
         "INSTRUMENT_CATALOG", REPO / "experiments"))
+    imps_cfg = yaml.safe_load((HERE / "impulses.yaml").read_text())
     imps = load_impulses(EVENT_STORE, since,
                          catalog_root if catalog_root.is_dir() else None)
+    imps += derive_impulses(imps_cfg.get("derived"), asof, since)
     dims, applied = apply_impulses(auto, imps, asof)
     g = gauges(dims)
 

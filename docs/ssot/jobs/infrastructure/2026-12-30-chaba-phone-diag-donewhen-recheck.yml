@@ -1,0 +1,63 @@
+id: 2026-12-30-chaba-phone-diag-donewhen-recheck
+title: "chaba-phone diagnostics done-when — gen-2 spec-gap recheck: remote surface map on vc123"
+card: chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+parent_card: chaba-phone-in-app-diagnostics-screen-ws-1b2266
+dispatch: 25691230-085023-remainder-of-chaba-phone-in-ap
+host: tony-dell
+date: 2026-12-30
+status: verified-blocked — every remote read/trigger path on vc123 re-exhausted;
+  sole clean path is vc124 (branch dispatch/20261230-diag-cmd @ 0f159dc,
+  merge+publish operator-gated, tony-omen offline ~2h)
+
+summary: |
+  Gen-2 spec-gap dispatch for the diagnostics done-when. Re-verified live
+  state and re-mapped every remote channel to the Diagnostics ring on the
+  running build (vc123 = 0.9.123+7782250 = origin/main).
+
+  NEW this run — phoneapp :8000 is ALIVE over tailnet
+  (http://100.92.65.6:8000/status.json 200) even though sshd :8022 is dead.
+  phoneapp.py proxies /app/* -> app DebugServer 127.0.0.1:8001 with the
+  debug token baked in, so DebugServer IS remotely reachable:
+    GET  http://100.92.65.6:8000/app/ping     -> {"ok":true}
+    GET  http://100.92.65.6:8000/app/status   -> version 0.9.123+7782250,
+         persona=ada, input_mode=ptt, uptime_s~8.3k, ws_state=down
+         (voice disarmed by design — armed-only, stale-cleared >10min)
+    GET  /app/logs -> DebugLog ring has ONE entry since service start
+         (agents report to Diagnostics ring, not DebugLog)
+    GET  /app/screenshot -> 409 (no foreground activity; PixelCopy needs
+         the app UI in front)
+    POST /app/cmd -> allowlist status|location|photo|mic|wake|revive only
+    POST /app/persona -> debug lane switch; PersonaBus.arm() sets
+         voice_armed=true -> WOULD force a real voice ws reconnect but
+         arms the mic/session with NO remote disarm on vc123 — gated.
+
+  nest-agent.py exec channel confirmed alive (card
+  honor-phone-devnest-edge-eval, `phone-cmd: exec ...` -> [honor-x5d]
+  reply ~60s). Probe results (uid u0_a218):
+    - run-as: not found
+    - ls /data/data/dev.chaba.phone.debug/shared_prefs/ -> Permission denied
+      (persisted Diagnostics ring unreadable — app-private)
+    - logcat -d -> works but own-uid logs only (chaba app uid invisible)
+    - /system/bin/am start ... MainActivity -> SecurityException
+      assertPackageMatchesCallingUid (package=com.android.shell does not
+      belong to uid=10218) — no remote activity launch, confirmed again
+
+  Remote Diagnostics-ring read on vc123: IMPOSSIBLE via every channel
+  (DebugServer has no diag endpoint pre-0f159dc; prefs app-private;
+  logcat uid-scoped; no UI nav; screenshot needs foreground).
+  Remote forced reconnect on vc123: only /app/persona (arms voice —
+  side effects, no disarm) or network toggles (Termux svc/cmd = no-ops,
+  confirmed by prior dispatch). ControlAgent has no client kick on vc123.
+
+  vc124 branch state: dispatch/20261230-diag-cmd @ 0f159dc sits cleanly on
+  origin/main@7782250 (verified in ~/chaba-phone-dispatch on tony-dell and
+  mn01:~/chaba-phone-mn01 — zero drift). Adds phone-cmd `diag` (ring dump
+  via card comms) + `bounce` (ControlAgent.kick -> ~2s redial, free ctrl
+  ws — no voice arming) + sherpa-onnx R8 keep (fixes vc123 wake-mode
+  crash-loop). Merge+publish still gated on parent request
+  diag-bounce-branch-0f159dc-is-built-test-c72fb3 (open); omen offline.
+
+verify: |
+  curl -s http://100.92.65.6:8000/app/ping
+  curl -s http://100.92.65.6:8000/app/status
+  curl -s "https://idc03.taila0626a.ts.net:10000/card/honor-phone-devnest-edge-eval?comms_tail=5"

@@ -1,7 +1,7 @@
 id: fix-failing-daily-lanes-ansible-audit-dr-f40ded
 title: 'Fix failing daily lanes: ansible audit drift + idc03 job failures'
 column: backlog
-updated: 2026-12-30 08:19
+updated: 2026-12-30 09:41
 spec: 'Goal: reduce recurring failed-lane noise by fixing the concrete root causes found in the 2026-12-24 lane
   check.
 
@@ -251,6 +251,44 @@ comms:
 - at: 2026-12-30 08:19
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:54
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.02 > 0.7)'
+- at: 2026-12-30 08:59
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 09:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 09:22
+  from: tony-omen
+  text: claimed
+- at: 2026-12-30 09:27
+  from: chaba
+  text: started devin-task-20261230-092641-goal-reduce-recurring-failed-l on tony-omen (dispatch executor=claude)
+- at: 2026-12-30 09:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [config-drift-audit] [config-drift-audit 2026-12-06 06:47] drift signature
+    chang; [config-drift-audit] [config-drift-audit 2026-12-20 06:48] drift signature chang; [config-drift-audit]
+    [config-drift-audit 2026-12-21 06:48] drift signature chang; [config-drift-audit] [config-drift-audit 2026-12-22
+    06:49] drift signature chang; [config-drift-audit] [config-drift-audit 2026-12-23 06:50] drift signature chang;
+    [config-drift-audit] [config-drift-audit 2026-12-26 06:50] dr'
+- at: 2026-12-30 09:28
+  from: tony-omen
+  text: 'finished (failed): exit=1 vin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Failed with
+    result ''exit-code''. | devin-task-202 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-30 09:28
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 09:58'
+- at: 2026-12-30 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 3.26 > 0.8)'
+- at: 2026-12-30 09:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 09:41
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.42 > 1.5)'
 spec_verified: '2026-12-24'
 ansible: 'na: in-session code/script fixes in chaba worktree; host-key/drift/NLM queue are ops decisions tracked
   in card'
@@ -259,8 +297,17 @@ action:
     stalled_claim: 2026-12-25 20:30
   type: dispatch
   status: queued
-  queued_at: 1798552377
+  queued_at: 1798597689
   task_class: verify_only
   executor: claude
   executor_source: queue
-claim: {}
+  repo: chaba
+  attempts: 1
+  result: 'exit=1 vin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Failed with result ''exit-code''.
+    | devin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Consumed 5.948s CPU time over 28.099s wall
+    clock time, 300.3M memory peak.'
+  last_failure: 'exit=1 vin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Failed with result ''exit-code''.
+    | devin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Consumed 5.948s CPU time over 28.099s wall
+    clock time, 300.3M memory peak.'
+claim:
+  since: 2026-12-30 09:22

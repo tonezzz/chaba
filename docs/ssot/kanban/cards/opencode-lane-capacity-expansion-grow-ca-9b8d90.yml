@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-30 05:51
+updated: 2026-12-30 09:37
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -47,9 +47,9 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: failed
-  queued_at: 1798582001
-  attempts: 2
+  status: queued
+  queued_at: 1798595578
+  attempts: 0
   sweep:
     conflict_sig: 8b0a9951273d|scripts/devin/runner-tooling.manifest.json
     stale_running: 2026-12-29 03:24
@@ -59,53 +59,8 @@ action:
     spec_cov_carded: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
     zero_commit_streak: 0
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
-  verified: false
-  runner: mn01
-  task_id: 20261230-052850-phase-1-pool-expansion-no-code
-ref: OPS-3530
+ref: OPS-3725
 comms:
-- at: 2026-12-29 08:36
-  from: chaba
-  text: 'answer-sweep: ''mint — I''ll mint the 4 keys'' resolves gemini-free-keys-05-08 — no board action (option
-    ''mint'' action=none)'
-- at: 2026-12-29 08:36
-  from: chaba
-  text: 'answer-sweep: 1 answered request(s) still unmapped — stays flagged'
-- at: 2026-12-29 08:36
-  from: chaba
-  text: 'tony-omen defers: staggered release window (~108s left)'
-- at: 2026-12-29 08:36
-  from: mn01
-  text: claimed
-- at: 2026-12-29 08:37
-  from: chaba
-  text: started devin-task-20261229-083731-phase-1-pool-expansion-no-code on mn01 (dispatch executor=devin)
-- at: 2026-12-29 08:37
-  from: chaba
-  text: 'primer injected 8 lesson(s): [opencode-lane-capacity-expansion-grow-ca-9b8d90] merge-sweep: landing devin-tas;
-    [opencode-lane-capacity-expansion-grow-ca-9b8d90] primer injected 8 lesson(s): [; [timer-alert-idc03-fleet-jobs-report]
-    finished (failed): profile admission refus; lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane
-    card) m; [opencode-lane-profile-model-routing] primer injected 8 lesson(s): [opencode-doc; [timer-alert-idc03-fleet-jobs-report]
-    finished (failed): prof'
-- at: 2026-12-29 08:38
-  from: chaba
-  text: 'merge-sweep: dispatch/20261229-074159-phase-1-pool-expansion-no-code already in origin/master but verified
-    withheld — branch is merged (outcome doc dispatch-outcome-20261229-074159-phase-1-pool-expansion-no-code.md)
-    but the unit did not exit 0 (finish report ''failed'') — needs a human look'
-- at: 2026-12-29 08:38
-  from: local
-  text: 'pub alert: card unverified: opencode-lane-capacity-expansion-grow-ca-9b8d90 on idc03 — verified withheld
-    — branch is merged (outcome doc dispatch-outcome-20261229-074159-phase-1-pool-expansion-no-code.md) bu — verified
-    withheld — branch is merged (outcome doc dispatch-outcome-20261229-074159-phase-1-pool-expansion-no-code.md)
-    but the unit did not exit 0 (finish report [evt-37851cb0bf6b27ea]'
-- at: 2026-12-29 08:40
-  from: chaba
-  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
-    isn''t auto-merged; auto-retry queued (attempt 2/2) (column -> backlog)'
-- at: 2026-12-29 08:40
-  from: chaba
-  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
-    isn''t auto-merged; auto-retry queued (attempt 2/2)'
 - at: 2026-12-29 08:40
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -836,6 +791,38 @@ comms:
 - at: 2026-12-30 05:51
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-30 08:52
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-30 08:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.99 > 0.7)'
+- at: 2026-12-30 08:53
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.85 > 1.5)'
+- at: 2026-12-30 08:54
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:58
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 09:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 09:27
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 3.26 > 0.8)'
+- at: 2026-12-30 09:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 09:37
+  from: devin
+  text: 'card stamped: ref OPS-3530 -> OPS-3725 by devin: ref collision: OPS-3530 claimed by litellm-opencode-free-lane-cleanup-prune-61e43d
+    too — ci-gate kanban schema fails repo-wide (burn-in warn->error). Re-ref to next free OPS number.'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'

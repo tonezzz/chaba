@@ -1,0 +1,86 @@
+id: bench-triage-live-corpus-safe-close
+title: 'Triage bench: live /cards corpus + Safe-to-Close UI + daily job + clean-run gate'
+column: backlog
+updated: 2026-12-30 10:01
+brief: 'OpenChamber handoff 2026-12-30 — promote the kanban-triage bench from frozen corpus to a live assessment
+  loop that can drive a Safe-to-Close button in board2. Verified state: bench-kanban-triage.py still reads frozen
+  corpus (26 cards, 2026-12-28); no scheduled job; no clean-run counter; L0 already the production default.'
+priority: medium
+program: chaba-ci
+ansible: 'na: repo script + board-api reads + ssot.jobs.yml registry edit; rides render-jobs/converge path'
+tags:
+- dispatch
+- board
+- triage
+spec: 'Handoff from OpenChamber session (verified against repo 2026-12-30):
+
+
+  1. Wire the triage assessment to LIVE board data — actual script is scripts/bench-kanban-triage.py (handoff called
+  it assess-review-cards.py — that file does not exist). It still reads scripts/bench-kanban-triage-corpus.json
+  (26 cards frozen 2026-12-28T20:02, not 16) via in-process MockBoard. Add a live mode that fetches GET /cards (board-api)
+  instead of the frozen snapshot.
+
+  2. Board UI: render-board2.py already has a generic ''✓ close'' button in the detail panel POSTing /action do=close
+  on click — add the assessment-gated ''Safe to Close'' affordance in the card modal/detail panel, wired to the
+  live assessment verdict, user-click only.
+
+  3. Register a daily assessment job in ssot.jobs.yml once (1) lands.
+
+  4. Track the promotion-gate clean-run counter across benchmark runs (consecutive runs beating l0 with unsafe_rate==0).
+
+  5. Keep L0 as default until 3 clean runs beat l0 primary macro-F1 with unsafe_rate==0 — ALREADY TRUE today: kanban-triage-advice.py
+  + triage-advice-door.py default llm off (TRIAGE_LLM_LANE env required for flash-lite).
+
+
+  Context: 3 bench runs 2026-12-28 ~20:05-20:12; flash-lite multi_F1 0.688 vs l0 0.673 but unsafe_rate 0.080 — fails
+  the unsafe gate. Related but different: card triage-close-candidate-report (heuristic close-candidate report,
+  backlog).'
+ref: OPS-3719
+comms:
+- at: 2026-12-30 09:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_fomc'' (verdict/NULL owned by lab-event-calendar-analysis)'
+- at: 2026-12-30 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-30 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-30 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (review/done shares across, advice,
+    assess)'
+- at: 2026-12-30 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares beat,
+    doe)'
+- at: 2026-12-30 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares door, promote,
+    today)'
+- at: 2026-12-30 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares already,
+    benchmark, handoff)'
+- at: 2026-12-30 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares bench, benchmark,
+    wired)'
+- at: 2026-12-30 09:42
+  from: devin
+  text: 'VERIFY+EXPAND (2026-12-30 devin): the OpenChamber work is real but STRANDED on idc02 ~/CascadeProjects/chaba
+    — 28 ahead/90 behind origin/master. All benchnest artifacts are UNCOMMITTED there: assess-review-cards.py (new,
+    173 lines, still reads frozen corpus), bench-kanban-triage.py +29 (circuit-breaker), corpus regen, benchnest-resources.yml
+    +23, WIKI_Free_Model_Catalog.md, the card yml, the ref report, ~15 bench report files. WORSE: a rogue board-api.py
+    runs via nohup on idc02:8787 against that'
+- at: 2026-12-30 10:01
+  from: devin
+  text: 'RESCUE DONE (2026-12-30 devin): all stranded benchnest work recovered — PR #530 (branch rescue/benchnest-oc-20261230)
+    auto-merge armed, CI pending. Contains: bench-kanban-triage.py circuit-breaker, assess-review-cards.py, corpus
+    regen, benchnest-resources.yml promote_gate, evals reports, 13 bench run reports + mddb sidecars, nestbot ref
+    report (mddb meta.path now resolves post-merge), benchnest-pilot-triage-lane card, WIKI catalog, bench-edu-manage
+    devbot lane + cherry-picked BoardApiStore d1d6d'

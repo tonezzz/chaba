@@ -1,0 +1,97 @@
+id: set-sector-laggard-catchup-study
+title: Sector-laggard catch-up signal — first year-consistent positive (24/24yrs h5, 2003-2026)
+column: backlog
+updated: 2026-12-30 10:15
+priority: medium
+tags:
+- trading
+- sector
+- signal
+spec: 'Study: stock 5d ret lags sector median >3% while sector 5d >+2% -> fwd excess vs sector. 2003-2026, 169 liquid
+  syms, TR prices.
+
+
+  RESULT: h5 xs_sec +70bp mean (yr_pos 24/24), xs_uni +92bp (24/24); h10 +79/+119bp (24/24); h21 +134/+213bp (23/24).
+  Median ~0, p_pos~0.48 -> right-tail driven, needs diversification. Incremental vs universe ~+40-85bp over 1-4wk
+  vs ~30bp cost = thin net.
+
+
+  Caveats: overlapping events inflate n; liquidity floor crude; no jump-score/vol conditioning yet; sector-median
+  structural tilt.
+
+
+  NEXT: (a) non-overlap dedup + t-stat; (b) jump-score conditioning; (c) shadow paper variant in daily_loop before
+  real money; (d) flow-data version once SETtrade buy/sell% accumulates (SYS-3715).
+
+
+  Data: ~/set-eval/sector_divergence_study{,_2003plus}.json on tony-dell; script /tmp/set_divergence_study.py.'
+ref: OPS-3730
+comms:
+- at: 2026-12-30 10:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:tony-dell); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell); ada-voice-land-zombie-session-reaper-deploy-spec-gap
+    (host:tony-dell); conformance-lib-bench-ungated-staging (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/queued shares buy, excess,
+    paper, positive, sell, thin)'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares buy, liquidity, price,
+    shadow, signal, stock)'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tfex-options-chain-collect'' (review/done shares accumulate, real,
+    vol)'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-usd-pressure-rotation-portfolio-validation'' (backlog/idle
+    shares consistent, overlapping)'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares cost, signal,
+    thin, tilt)'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/queued shares driven, real)'
+- at: 2026-12-30 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''longer-horizon-jump-hazard-score-decay-a-49b3c6'' (backlog/idle
+    shares h21, jump)'
+- at: 2026-12-30 10:15
+  from: devin
+  text: 'V2 RESULT — FALSIFIED after dedup. Non-overlapping events (>=30d gap/sym): 23,880 -> 8,627 events (64%
+    were overlapping repeats of the same laggard regime — the v1 ''24/24 years'' was autocorrelation-inflated).
+
+
+    Deduped edge vs sector median: h5 +5bp (t=1.51, yr+ 0.583), h10 +6.5bp (t=1.38), h21 +9bp (t=1.33) — NULL. vs
+    universe: +36.5/+50/+99.9bp but universe baseline is +41/+68/+128bp — laggards do NOT beat the baseline either.
+
+
+    Only weak survivor: deep laggards (div<-6%) h21 +33bp vs sector (t='
