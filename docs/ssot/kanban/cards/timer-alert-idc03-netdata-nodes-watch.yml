@@ -1,0 +1,29 @@
+id: timer-alert-idc03-netdata-nodes-watch
+title: Timer netdata-nodes-watch on idc03 unarmed — no next elapse
+column: backlog
+updated: 2026-12-30 13:12
+priority: high
+auto_done_when:
+- job_green:netdata-nodes-watch@idc03
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`netdata-nodes-watch.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-30 12:58. Fix: `systemctl --user restart netdata-nodes-watch.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+ref: OPS-3749
+comms:
+- at: 2026-12-30 13:12
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 13:12
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 13:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares netdata)'
