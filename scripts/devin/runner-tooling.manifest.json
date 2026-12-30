@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
@@ -269,13 +269,15 @@
       "dest": "audit-cast.sh",
       "source": "ansible/files/tony-omen/local-bin/audit-cast.sh",
       "hosts": [
-        "tony-omen"
+        "tony-omen",
+        "tony-dell"
       ],
       "required": true,
-      "deploy": "ansible:tony-omen-base.yml",
+      "deploy": "ansible:tony-omen-base.yml (omen); manual on tony-dell",
       "class": "required",
       "delivery": [
-        "ansible"
+        "ansible",
+        "manual"
       ]
     },
     "omen_cast_browser_server": {
@@ -711,7 +713,8 @@
         "idc02",
         "tony-omen",
         "tony-macbook",
-        "mn01"
+        "mn01",
+        "con01"
       ],
       "required": true,
       "deploy": "ansible:fleet-restic.yml",
@@ -782,7 +785,8 @@
       "dest": "chrome-cdp-open.sh",
       "source": "ansible/files/playlive/chrome-cdp-open.sh",
       "hosts": [
-        "tony-macbook"
+        "tony-macbook",
+        "tony-dell"
       ],
       "required": true,
       "deploy": "ansible:deploy-playlive-browser.yml",
@@ -795,7 +799,8 @@
       "dest": "chrome-cdp-profile.sh",
       "source": "ansible/files/playlive/chrome-cdp-profile.sh",
       "hosts": [
-        "tony-macbook"
+        "tony-macbook",
+        "tony-dell"
       ],
       "required": true,
       "deploy": "ansible:deploy-playlive-browser.yml",
@@ -808,7 +813,8 @@
       "dest": "playlive-chrome-launch.sh",
       "source": "ansible/files/playlive/playlive-chrome-launch.sh",
       "hosts": [
-        "tony-macbook"
+        "tony-macbook",
+        "tony-dell"
       ],
       "required": true,
       "deploy": "ansible:deploy-playlive-browser.yml",
@@ -1072,6 +1078,494 @@
       "delivery": [
         "manual"
       ]
+    },
+    "backup_heartbeat_report": {
+      "dest": "backup-heartbeat-report.sh",
+      "source": "scripts/ops/backup-heartbeat-report.sh",
+      "hosts": [
+        "con01",
+        "idc02",
+        "idc03",
+        "mn01",
+        "tony-dell",
+        "tony-macbook",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "ansible:backup-heartbeat-converge.yml",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "con01_sidecar_collector": {
+      "dest": "sidecar-collector",
+      "source": "ansible/files/tony-omen/local-bin/sidecar-collector",
+      "hosts": [
+        "con01"
+      ],
+      "required": false,
+      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/sidecar-collector \u2014 no ansible/files/con01 source yet)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "dell_restic_offsite_prune": {
+      "dest": "dell-restic-offsite-prune.sh",
+      "source": "ansible/files/tony-dell/local-bin/dell-restic-offsite-prune.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "ansible:tony-dell-base.yml",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc03_mddb_backup_offload": {
+      "dest": "mddb-backup-offload.sh",
+      "source": "scripts/mddb/mddb-backup-offload.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/mddb/mddb-backup-offload.sh)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "idc03_phone_watchdog": {
+      "dest": "phone-watchdog.sh",
+      "source": "scripts/host/idc03/phone-watchdog.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "required": false,
+      "deploy": "ansible:phone-watchdog-deploy.yml",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "chaba_dell_health_agent": {
+      "dest": "chaba-dell-health-agent.py",
+      "source": "scripts/host/tony-dell/chaba-dell-health-agent.py",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/host/tony-dell/chaba-dell-health-agent.py)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "cms_h3_index": {
+      "dest": "cms-h3-index.py",
+      "source": "scripts/host/tony-dell/cms-h3-index.py",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/host/tony-dell/cms-h3-index.py)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "cms_h3_publish": {
+      "dest": "cms-h3-publish.sh",
+      "source": "scripts/host/tony-dell/cms-h3-publish.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/host/tony-dell/cms-h3-publish.sh)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "tony_dell_monitor": {
+      "dest": "tony-dell-monitor.sh",
+      "source": "scripts/tony-dell-monitor.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/tony-dell-monitor.sh)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_mcp_debug_h3_sync": {
+      "dest": "mcp-debug-h3-sync.sh",
+      "source": "ansible/files/tony-dell/local-bin/mcp-debug-h3-sync.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (cross-host copy of ansible/files/tony-dell/local-bin/mcp-debug-h3-sync.sh \u2014 canonical deploy is tony-dell-base.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_chaba_ask": {
+      "dest": "chaba-ask",
+      "source": "scripts/chaba-ask",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/chaba-ask)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "barrier_pin_vt": {
+      "dest": "barrier-pin-vt.sh",
+      "source": "scripts/barrier/barrier-pin-vt.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/barrier/barrier-pin-vt.sh)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_gpu_llama_worker": {
+      "dest": "gpu-llama-worker.py",
+      "source": "ansible/files/gpu-llama-worker.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (ansible/files/gpu-llama-worker.py; installer playbook archived \u2014 tony-omen-gpu-llama-worker.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "dell_restic_gdrive_mirror": {
+      "dest": "restic-gdrive-mirror.sh",
+      "source": "scripts/ops/restic-gdrive-mirror.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "ansible:restic-gdrive-mirror.yml",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "cast_desktop_run": {
+      "dest": "cast-desktop-run.sh",
+      "source": "stacks/services/cast-browser/cast-desktop-run.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical stacks/services/cast-browser/cast-desktop-run.sh)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_nbapi": {
+      "dest": "nbapi",
+      "source": "ansible/files/tony-dell/local-bin/nbapi",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (cross-host copy of ansible/files/tony-dell/local-bin/nbapi \u2014 canonical deploy is tony-dell-base.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_nlm": {
+      "dest": "nlm",
+      "source": "ansible/files/tony-dell/local-bin/nlm",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (cross-host copy of ansible/files/tony-dell/local-bin/nlm \u2014 canonical deploy is tony-dell-base.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_nlm_add": {
+      "dest": "nlm-add",
+      "source": "ansible/files/tony-dell/local-bin/nlm-add",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (cross-host copy of ansible/files/tony-dell/local-bin/nlm-add \u2014 canonical deploy is tony-dell-base.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_nlm_cite": {
+      "dest": "nlm-cite",
+      "source": "scripts/nlm-cite",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/nlm-cite)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_nlm_explain_log": {
+      "dest": "nlm-explain-log",
+      "source": "scripts/nlm-explain-log",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/nlm-explain-log)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_nlm_pr_draft": {
+      "dest": "nlm-pr-draft",
+      "source": "scripts/nlm-pr-draft",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/nlm-pr-draft)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_nlm_status": {
+      "dest": "nlm-status",
+      "source": "scripts/nlm-status",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/nlm-status)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_nlmq": {
+      "dest": "nlmq",
+      "source": "scripts/nlmq",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/nlmq)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_open_jev_reclaim": {
+      "dest": "open-jev-reclaim.sh",
+      "source": "ansible/files/tony-omen/local-bin/open-jev-reclaim.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (ansible/files/tony-omen/local-bin/open-jev-reclaim.sh; installer playbook archived \u2014 open-jev-guard.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "dell_plug_watch": {
+      "dest": "plug-watch.py",
+      "source": "ansible/files/tony-omen/local-bin/plug-watch.py",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/plug-watch.py \u2014 canonical deploy is tony-omen-base.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "dell_ha_stall_watchdog": {
+      "dest": "ha-stall-watchdog.sh",
+      "source": "ansible/files/tony-omen/local-bin/ha-stall-watchdog.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/ha-stall-watchdog.sh \u2014 canonical deploy is tony-omen-base.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "dell_cast_ha_selected": {
+      "dest": "cast-ha-selected.sh",
+      "source": "ansible/files/tony-omen/local-bin/cast-ha-selected.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/cast-ha-selected.sh \u2014 canonical deploy is tony-omen-base.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "dell_cast_browser_server": {
+      "dest": "cast-browser-server.mjs",
+      "source": "ansible/files/tony-omen/local-bin/cast-browser-server.mjs",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/cast-browser-server.mjs \u2014 canonical deploy is tony-omen-base.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "dell_phone_screen": {
+      "dest": "phone-screen",
+      "source": "ansible/files/phone-screen-launcher/phone-screen",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "ansible:phone-screen-launcher.yml",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "yomi_backup_failover": {
+      "dest": "yomi-backup.sh",
+      "source": "ansible/files/idc03/local-bin/yomi-backup.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (failover standby copy of ansible/files/idc03/local-bin/yomi-backup.sh \u2014 canonical deploy is idc03-base.yml)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "dell_yt_cast_detect": {
+      "dest": "yt-cast-detect.py",
+      "source": "scripts/ops/yt-cast-detect.py",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/yt-cast-detect.py)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "dell_yt_vtt_translate": {
+      "dest": "yt-vtt-translate.py",
+      "source": "scripts/ops/yt-vtt-translate.py",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/yt-vtt-translate.py)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "google_chrome_launcher": {
+      "dest": "google-chrome-launcher.sh",
+      "source": "ansible/files/mcp-scripts/google-chrome-launcher.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "ansible:deploy-mcp-scripts.yml (managed content under ~/.config/devin/mcp-scripts); manual ~/.local/bin symlink",
+      "class": "leaf",
+      "delivery": [
+        "ansible",
+        "manual"
+      ]
+    },
+    "crd_apply_wallpaper": {
+      "dest": "crd-apply-wallpaper.sh",
+      "source": "ansible/files/crd/crd-apply-wallpaper.sh",
+      "hosts": [
+        "tony-dell",
+        "mn01",
+        "tony-omen",
+        "tony-macbook"
+      ],
+      "required": false,
+      "deploy": "ansible:crd-host-wallpaper.yml",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "crd_host_overlay": {
+      "dest": "crd-host-overlay.py",
+      "source": "ansible/files/crd/crd-host-overlay.py",
+      "hosts": [
+        "tony-dell",
+        "mn01",
+        "tony-omen",
+        "tony-macbook"
+      ],
+      "required": false,
+      "deploy": "ansible:crd-host-wallpaper.yml",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc03_ollama_l7_proxy": {
+      "dest": "ollama-l7-proxy.py",
+      "source": "ansible/files/idc03/local-bin/ollama-l7-proxy.py",
+      "hosts": [
+        "idc03"
+      ],
+      "required": false,
+      "deploy": "ansible:idc03-base.yml",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
     }
   },
   "external": {
@@ -1145,7 +1639,61 @@
       "check-model",
       "eget",
       "python",
-      "python3"
+      "python3",
+      "pytest",
+      "py.test",
+      "black",
+      "blackd",
+      "hf",
+      "httpx",
+      "httpx2",
+      "idna",
+      "isympy",
+      "jsonschema",
+      "kernels",
+      "mcp",
+      "mcp-proxy",
+      "mcp-reverse-proxy",
+      "pip-audit",
+      "proton",
+      "proton-viewer",
+      "tiny-agents",
+      "torchrun",
+      "torchfrtrace",
+      "tqdm",
+      "transformers",
+      "typer",
+      "uvicorn",
+      "websockets",
+      "wsdump",
+      "yamllint",
+      "cffi-gen-src",
+      "doesitcache",
+      "dotenv",
+      "backend-test-tools",
+      "agy",
+      "barrierc",
+      "crush",
+      "deno",
+      "go2rtc",
+      "lazydocker",
+      "lnav",
+      "node",
+      "ollama",
+      "restic",
+      "python3.12",
+      "python3.13",
+      "corepack",
+      "pnpm",
+      "pnpx",
+      "esphome",
+      "esptool",
+      "esptool.py",
+      "py-spy",
+      "batch-transcribe",
+      "hermes",
+      "hermes-acp",
+      "hermes-agent"
     ],
     "prefixes": [
       "ansible-",
@@ -1158,7 +1706,9 @@
       "*.pre-*",
       "*~",
       "*.pyc",
-      "__pycache__*"
+      "__pycache__*",
+      "*.bak-*",
+      "*.old-*"
     ],
     "link_markers": [
       ".local/share/pipx",
@@ -1169,7 +1719,14 @@
       ".local/lib/python",
       ".nvm/",
       ".volta/",
-      ".local/share/mise"
+      ".local/share/mise",
+      ".local/share/esphome",
+      ".local/share/esp32-tools",
+      ".local/share/batch-transcribe",
+      ".local/share/uv/python",
+      ".local/node",
+      "opt/node-",
+      ".hermes"
     ]
   },
   "reference": {
