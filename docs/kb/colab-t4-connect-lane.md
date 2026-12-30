@@ -88,8 +88,14 @@ journalctl --user -u colab-t4-connect.service -f
   `md-dialog`/`[role=dialog]` selectors; it is found by label text
   `เชื่อมต่อ Google ไดรฟ์` / `Connect Google Drive`. Clicking opens an
   `accounts.google.com` OAuth popup (consent screen) — the script walks
-  popups and clicks through Continue/Allow. First mount per session
-  needs this; the grant persists for later mounts.
+  popups and clicks through Continue/Allow.
+  **Correction (2026-12-29):** the in-notebook grant is **per-RUNTIME,
+  not per-session** — every fresh Colab runtime re-asks on the first
+  `drive.mount`, so the clicker must run on every connect, not just the
+  first. The account-level OAuth grant does persist. The serve lane
+  (`colab-serve-connect.mjs`) got the same handler ported 2026-12-28 —
+  before that its keypair cell's `drive.mount` always failed headless
+  and the lane could never authenticate its tunnel.
   **Grant watch (2026-12-09):** every consent click is mirrored to Drive
   as `queue/oauth-consent/<ms>.json` (deduped per detail per 10 min) —
   count the files to see whether Google re-prompts periodically.
