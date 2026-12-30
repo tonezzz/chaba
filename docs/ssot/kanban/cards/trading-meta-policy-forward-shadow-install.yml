@@ -1,7 +1,7 @@
 id: trading-meta-policy-forward-shadow-install
 title: Install meta-policy forward shadow runner on tony-dell (monthly, after set-sector-paper)
 column: doing
-updated: 2026-12-31 00:57
+updated: 2026-12-31 01:00
 brief: PHASE-4 paper-promotion infrastructure from card trading-meta-policy-chess-layer-spec-gap-spec-gap (dispatch
   20261226-034057). experiments/trading-strategy-eval/meta_policy_forward.py shadows all six monthly-grid switching
   rules mark-only against the live set-sector-paper oos ledger. Needs a ssot.jobs.yml entry + systemd timer on tony-dell
@@ -200,6 +200,13 @@ comms:
     daily 09:40 chained marks+shadow), units rendered + committed on dispatch branch, jobs-render-drift clean, manual
     meta_policy_forward.py run on tony-dell rc=0 (graceful empty-ledger). Installing timers on tony-dell now for
     live verification.'
+- at: 2026-12-31 01:00
+  from: devin
+  text: 'DONE (dispatch 20261231-005211). Installed on tony-dell: meta-policy-forward.timer (monthly 2nd@08:30,
+    after set-sector-paper, After= ordering) + meta-policy-forward-daily.timer (daily 09:40, marks->shadow chain)
+    — both enabled+active, next fires 2026-12-31 09:40 / 2027-01-02 08:32. Verified live: meta_policy_forward.py
+    rc=0 via systemd (graceful empty-ledger until the 2026-12-31 oos decision lands Jan-2); meta-policy-forward-daily.service
+    rc=0 — 6-arm marks rebuilt through 2026-12-29, meta-vol-'
 spec_verified: '2026-12-26'
 ansible: 'na: install goes through the repo jobs-render pipeline (ssot.jobs.yml -> systemd/generated/tony_dell +
   render-drift check), not an ad-hoc ansible playbook'
