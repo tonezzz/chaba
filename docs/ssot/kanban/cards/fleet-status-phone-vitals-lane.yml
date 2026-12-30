@@ -1,7 +1,7 @@
 id: fleet-status-phone-vitals-lane
 title: 'fleet-status: add chaba-phone vitals lane via phoneapp /status.json'
 column: doing
-updated: 2026-12-30 14:40
+updated: 2026-12-30 14:45
 brief: The Honor phone is invisible in the daily fleet-status host-vitals rollup — VITALS_HOSTS only covers ssh-probeable
   Linux/macOS hosts and the phone's Telemetry (battery/temp/wifi/mem/storage) lives in phoneapp /status.json on
   :8000.
@@ -449,6 +449,10 @@ comms:
     (spec fields + telemetry age) AND board-api /phone-status (live app{} heartbeat + watchdog{} when degraded).
     KEY FINDING: status.json is a FROZEN snapshot — telemetry.py retired 2026-12-23 (OPS-3149); spec fields render
     as explicitly-aged stale data, live batt/net come from the 5-min app'
+- at: 2026-12-30 14:45
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-143417-scripts-chaba-fleet-status-py- no longer active on con01 but card
+    still says running — sweeping its branch'
 ansible: 'na: fleet-status.py producer change, not an ansible playbook'
 spec_verified: '2026-12-29'
 action:
@@ -466,6 +470,8 @@ action:
     the slot'
   runner: con01
   task_id: 20261230-143417-scripts-chaba-fleet-status-py-
+  sweep:
+    stale_running: 2026-12-30 14:45
 claim:
   since: 2026-12-30 14:33
   session: 20261230-143417-scripts-chaba-fleet-status-py-
