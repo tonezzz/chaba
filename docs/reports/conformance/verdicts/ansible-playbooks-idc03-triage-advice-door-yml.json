@@ -1,0 +1,31 @@
+{
+  "unit": "ansible/playbooks/idc03-triage-advice-door.yml",
+  "purpose": "Converge the read-only idc03 triage-advice-door user unit; a plain run installs the unit file, while gated apply enables/starts it and probes /health.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only advisory service: the unit runs scripts/board/triage-advice-door.py, which reports mutations_performed:[]; live GET http://100.102.134.91:8793/health returned {ok:true, read_only:true} on 2026-12-30.",
+    "Gated enable/start path is strong: triage_door_apply defaults false; apply requires --limit idc03 (inventory_hostname assert), card_id or card_ref (excluded under --check), and not ansible_check_mode; rollback is documented in the header.",
+    "ansible-playbook --syntax-check rc=0; yaml.safe_load OK; referenced unit ansible/files/idc03/user-units/triage-advice-door.service and scripts/board/triage-advice-door.py exist; py_compile OK for the door scripts.",
+    "User-scope, become:false, single-host play respects target_policy and avoids privilege escalation for a tony-owned user unit."
+  ],
+  "drift_or_risk": [
+    "Plain run is not read-only: the copy task installs ~/.config/systemd/user/triage-advice-door.service without triage_door_apply/card_id, and the usage header shows bare ansible-playbook rather than scripts/ansible-run.sh, conflicting with ssot.ansible-change-procedure.yml read-only-default + run_ledger.mandate for mutating runs.",
+    "Expected-state symmetry gap: the live user unit is not declared in ssot.audit.hosts.yml/ssot.jobs.yml and the playbook is not in playbook_registry, so drift/managed-coverage audits have no declared contract for it.",
+    "Post-apply health probe is failed_when:false — apply can report success while the door is unhealthy; consumer proof is report-only."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "conformance-triage-door-undeclared-ungated-unit (AUD-3736)",
+      "note": "Declare the idc03 user unit in expected-state SSOT, route/gate the unit-file copy through ansible-run.sh or triage_door_apply, and make /health verification fail on non-200."
+    }
+  ],
+  "children": [],
+  "at": "2026-12-30T10:23:32+07:00",
+  "evidence": "ansible-playbook --syntax-check -i inventory/hosts.yml playbooks/idc03-triage-advice-door.yml rc=0; yaml.safe_load OK; python3 -m py_compile scripts/board/triage-advice-door.py scripts/kanban-triage-advice.py scripts/triage_taxonomy.py OK; curl http://100.102.134.91:8793/health -> {ok:true,read_only:true}; compared against ssot.ansible-change-procedure.yml workflow/gates/run_ledger/var_contract and host-roles/host-software"
+}

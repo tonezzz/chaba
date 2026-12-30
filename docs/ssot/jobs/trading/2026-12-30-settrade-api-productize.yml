@@ -1,0 +1,109 @@
+title: 'SETtrade API productize — client lib + depth monitor + intraday accumulator (live-verified 2026-12-30)'
+subtitle: scripts/lib/settrade_api.py wraps the recon-verified endpoints; two new tony_dell jobs declared
+icon: chart-line
+
+card: settrade-api-productize-recon-depth-moni-1a8efd
+sibling: settrade-api-productize-the-recon-depth-670dab (duplicate spec, still queued)
+parent_recon: docs/reports/settrade-api-recon-2026-12-30.md (PR #522)
+date: 2026-12-30
+dispatch: 20261230-102412-recon-landed-docs-reports-sett
+
+method: >
+  Recon report + scripts/ops/settrade-flow-capture.py read from PR #522
+  head (not yet on master). Live probes driven through the AI Hub bridge
+  on tony-dell from con01 via scripts/ops/aihub-cmd.py (ssh transport)
+  and direct commands.json writes — eval_js sync XHR with
+  withCredentials on the wma1.settrade.com tab. Chunk-6 of the SPA
+  bundle fetched in-page and regex-mined for the ranking enums.
+
+artifacts:
+  - >-
+    scripts/lib/settrade_api.py — client lib: eval_js transport
+    (local commands.json on tony-dell, ssh via aihub-cmd.py elsewhere),
+    endpoint wrappers (snapshot/snapshot_compact, market_summary,
+    intraday_chart(s), historical_chart, historical_by_date,
+    volume_by_price(-details), static_data, quote, instrument_list(_page),
+    ranking(_types), fis/dgw turnover, client_account_info,
+    account_summary, portfolios, orders, order_deals).
+  - >-
+    scripts/ops/settrade-depth-monitor.py — in-session top-of-book
+    poller, ~90s cadence 09:30-16:50 ICT, appends compact jsonl to
+    ~/set-eval/depth/YYYY-MM-DD/depth.jsonl.
+  - >-
+    scripts/ops/settrade-intraday-accumulate.py — daily post-close
+    intraday-chart harvest for the 11-symbol watchlist, one bridge eval,
+    idempotent ~/set-eval/intraday/YYYY-MM-DD/<SYM>.json.
+  - >-
+    docs/ssot/infrastructure/ssot.jobs.yml — settrade-depth-monitor
+    (Mon..Fri 09:15, timeout 8h) + settrade-intraday-accumulate
+    (Mon..Fri 16:40, timeout 30m), both host tony_dell, condition_path
+    guarded until repo-sync lands the scripts.
+  - >-
+    systemd/generated/tony_dell/settrade-{depth-monitor,intraday-accumulate}.{service,timer}
+  - >-
+    scripts/ops/aihub-cmd.py — cmd passthrough gained --reload flag.
+
+decisions:
+  - >-
+    ranking endpoint FIXED (follow-up 5): RankingType enum = literal
+    display strings 'most active value|volume', 'top gainer|loser',
+    'top swing'; GroupType enum = equity|futures|options; ranking_type
+    goes URL-encoded in the path, groupType as query param. Live-verified
+    GET /api/marketdata/v4/016/instrument-list/ranking/most%20active%20value
+    ?groupType=equity -> 200 with instrumentList payload.
+  - >-
+    intraday-chart shape: array [{header fields, intradayChartList:
+    [{time 'HH:MM:SS', value, volume, dataType}]}]; full-day template
+    09:15->17:01, untraded slots DATATYPE_NONE/v=0 — consumers filter
+    on dt==DATATYPE_NORMAL. One post-close call captures the whole
+    session, so a single daily run builds history (no intraday polling
+    needed for accumulation).
+  - >-
+    instrument-list/equity is ~820KB — over the bridge's 200KB eval cap;
+    instrument_list_page() flattens+ slices in-page, instrument_list()
+    merges pages (~4 round-trips).
+  - >-
+    historical-by-date REQUIRES ?isExtended= (empty ok) — bare path 400s.
+  - >-
+    snapshot summary has NO previousClose field (fields: lastDone,
+    change, percentChange, totalVolume, marketPrice, status, totalValue,
+    settle*, theoricalPrice, underlyingPrice, impliedVolatility, delta).
+
+incident:
+  summary: >
+    ~10:36 ICT the wma1.settrade.com tab wedged: every eval_js (ours,
+    the other session's banpu-m monitor, AND production
+    settrade-aihub-portfolio 10:35 run) failed 'Cannot access contents
+    of the page. Extension manifest must request permission to access
+    the respective host.' — a chrome.scripting failure on a stuck
+    renderer, NOT a real permission loss (manifest has
+    https://*.settrade.com/*). Enqueueing eval_js with reload:true
+    (chrome.tabs.reload + waitForComplete) recovered the tab at
+    10:54 ICT; all lanes healthy since. settrade_api.eval_js now
+    auto-retries once with reload on this error; aihub-cmd.py cmd grew
+    a --reload passthrough. Other aihub consumers
+    (settrade_aihub_portfolio.py, ad-hoc monitors) still lack the
+    retry — follow-up carded.
+
+verification:
+  - >-
+    market_summary() via ssh transport from con01 -> SET index 1485.28.
+  - >-
+    intraday accumulate --once (2 symbols, then full 11) -> 135 bars
+    each, per-day JSON written.
+  - >-
+    depth monitor --once + 3-min loop run -> jsonl lines ~107s apart.
+  - >-
+    ranking live probe -> 200 + payload (see decisions).
+  - >-
+    render-jobs.py --check OK (600 jobs); units rendered for tony_dell.
+
+not_done:
+  - >-
+    WS DEPTH (follow-up 4): gated on the monitor proving valuable —
+    monitor ships first, evaluate after a few sessions.
+  - >-
+    Units are declared+rendered but NOT installed — install happens via
+    ansible jobs-units-converge after merge (dispatch close-out does not
+    deploy; condition_path keeps units inert until repo-sync lands the
+    scripts anyway).

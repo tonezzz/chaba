@@ -1,8 +1,8 @@
 id: set-anomaly-sector-media
 title: 'SET anomaly 2026-12-29: sector-momfit-cluster — 3 momentum-fit (mom6>0) gainer-entries (2 distinct symbols)
   in sector MEDIA across 2 runs'
-column: backlog
-updated: 2026-12-30 09:41
+column: done
+updated: 2026-12-30 11:18
 brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
   noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
 priority: low
@@ -59,8 +59,16 @@ action:
   lane: free_lane
   touched_paths:
   - docs/reports/set-anomaly-scan-2026-12-29
-  status: queued
+  status: done
   queued_at: 1798551242
+  runner: mn01
+  attempts: 1
+  task_id: 20261230-110522-recurring-set-anomaly-detected
+  result: 'exit=0 /share/devin-dispatch/tasks/20261230-110522-recurring-set-anomaly-detected/transcript.json | devin-task-20261230-110522-recurring-set-anomaly-detected.service:
+    Consumed 37.500s CPU time over 1min 45.081s wall clock time, 642.8M memory peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-30 11:17
 ref: MED-3656
 comms:
 - at: 2026-12-29 20:34
@@ -271,3 +279,86 @@ comms:
 - at: 2026-12-30 09:41
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 4.42 > 1.5)'
+- at: 2026-12-30 10:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:51
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 10:53
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-30 10:54
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:00
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:04
+  from: mn01
+  text: claimed
+- at: 2026-12-30 11:05
+  from: chaba
+  text: started devin-task-20261230-110522-recurring-set-anomaly-detected on mn01 (dispatch executor=devin)
+- at: 2026-12-30 11:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): "R1 sector-momfit-cluster counts TOP-25 gainer entries, not distinct stocks
+    — wh; "Scan ''momentum-fit gainers'' accumulate across runs — today''s top-gainer list ma; Sibling sector-momfit-cluster
+    cards (ENERG/INSUR/PROP filed 2026-12-23 alongside; These 5 units were already swept 3x (20261225/26/27 cards);
+    verdict files from t; "R1 cluster members are NOT always in today''s top-25 — reconstruct from the scan; "The
+    same single-name-repeat flaw had already filed set-anoma'
+- at: 2026-12-30 11:07
+  from: devin
+  text: 'VERDICT: close — already adjudicated. MEDIA per-sector cut of cluster_days: n=37 cluster-days, n=6 repeat;
+    repeat-up sec fwd21 -0.09% (only negative repeat cell of any adjudicated sector, vs +2.26% cross-sector). Members
+    PLANB x2 + MAJOR (2 distinct, both sector_laggard, sector 7/17 not top-tercile); VGI dead_cat not a member.
+    Regime FLAT gates all sims to zero. Deliverables: MEDIA addendum + media_clusters block in docs/reports/set-sector-momfit-cluster-2026-12-22.{md,json}
+    (commit 5dbbfb85fbe)'
+- at: 2026-12-30 11:15
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261230-110522-recurring-set-anomaly-detected/transcript.json
+    | devin-task-20261230-'
+- at: 2026-12-30 11:15
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-30 11:15
+  from: chaba
+  text: pushed dispatch/20261230-110522-recurring-set-anomaly-detected to origin
+- at: 2026-12-30 11:15
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 11:15
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-30 11:17
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-110522-recurring-set-anomaly-detected no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-30 11:18
+  from: chaba
+  text: 'merge-sweep: merged 1a517cda (dispatch/20261230-110522-recurring-set-anomaly-detected from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-110522-recurring-set-anomaly-detected.md)
+    — auto-closed'
+- at: 2026-12-30 11:18
+  from: local
+  text: 'pub milestone: card verified: set-anomaly-sector-media on idc03 — merged 1a517cda (dispatch/20261230-110522-recurring-set-anomaly-detected
+    from mn01) -> origin/master — verified — auto-c — merged 1a517cda (dispatch/20261230-110522-recurring-set-anomaly-detected
+    from mn01) -> origin/master — verified — auto-closed [evt-adb2c5f5aa3b23eb]'
+- at: 2026-12-30 11:18
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-110522-recurring-set-anomaly-detected,
+    branch dispatch/20261230-110522-recurring-set-anomaly-detected on mn01'
+claim:
+  since: 2026-12-30 11:04
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 11:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261230-110522-recurring-set-anomaly-detected.md

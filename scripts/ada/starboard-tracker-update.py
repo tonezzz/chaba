@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -76,21 +77,18 @@ def _post(path, payload, timeout=60):
     return _mddb_post(MDDB, path, payload, timeout=timeout)
 
 
-def _search_all(collection, page_size=500):
-    docs, offset = [], 0
-    while True:
-        page = _post("search", {"collection": collection, "query": "",
-                                "limit": page_size, "offset": offset})
-        docs += page
-        if len(page) < page_size:
-            return docs
-        offset += page_size
-
-
 def get_page(lang):
-    docs = _search_all(COLLECTION)
-    return next((d for d in docs
-                 if d.get("key") == PAGE and d.get("lang") == lang), None)
+    """Targeted /v1/get — the old _search_all(collection) scan ran once
+    per get_page call (4x per publish) plus once for the registry, so a
+    30-min tick did ~5 full collection scans and hit the job cap whenever
+    mddb-cms was congested. /get is O(1); 404 = page not published yet."""
+    try:
+        return _post("get", {"collection": COLLECTION, "key": PAGE,
+                             "lang": lang})
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
 
 
 # ---------- sources ----------
@@ -262,18 +260,22 @@ def save_registry(cfg, now):
 
 def load_registry():
     try:
-        docs = _search_all(REGISTRY)
+        d = _post("get", {"collection": REGISTRY, "key": PAGE,
+                          "lang": "en"})
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return {}, True
+        print(f"warn: registry unreachable (HTTP {e.code}) — running anyway",
+              file=sys.stderr)
+        return {}, False
     except Exception as e:
         print(f"warn: registry unreachable ({e}) — running anyway",
               file=sys.stderr)
         return {}, False
-    for d in docs:
-        if d.get("key") == PAGE:
-            try:
-                return json.loads(d.get("contentMd") or "{}"), True
-            except json.JSONDecodeError:
-                return {}, True
-    return {}, True
+    try:
+        return json.loads(d.get("contentMd") or "{}"), True
+    except json.JSONDecodeError:
+        return {}, True
 
 
 def gated(cfg, now, force):

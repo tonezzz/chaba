@@ -1,7 +1,7 @@
 id: nestcode-coding-subset-bench
 title: 'NestCode: coding-shaped corpus subset + first bench sweep'
 column: backlog
-updated: 2026-12-30 08:15
+updated: 2026-12-30 12:55
 brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
 priority: medium
 tags:
@@ -164,6 +164,22 @@ comms:
     wins held-out 7>5; haiku wins diff_f1 0.449>0.322 — haiku''s code is structurally closer to reference but fails
     behavioral tests more often. 2 haiku rows had stage2 errors (scored=23). NOTE: nemotron-ultra fix3 resweep crashed
     on relative corpus path overnight — relaunched wi'
+- at: 2026-12-30 12:55
+  from: devin
+  text: 'FINAL ARM RANKING (fix-iters 3, pct, n=25, trustworthy metrics):
+
+    | stage2 | self pytest | held-out | diff_f1 |
+
+    | gemini-3.5-flash-lite | 24/25 | 7/25 | 0.322 |
+
+    | or-free-nemotron-ultra | 12/25 | 7/25 | 0.435 |
+
+    | or-claude-haiku-5.5 | 21/25 | 5/23 | 0.449 |
+
+
+    KEY FINDING: gemini-lite and nemotron-ultra pass the IDENTICAL 7 task_keys on held-out tests — equivalent real
+    behavior. Nemotron''s low self-pytest (12/25) is pickier self-tests, not worse code; its diff_f1 0.435 shows
+    reference-closer style.'
 spec_verified: '2026-12-28'
 ansible: 'na: eval reads corpus + calls existing ollama endpoints; qwen3-coder pull is optional follow-up with disk
   check'

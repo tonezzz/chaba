@@ -1,7 +1,7 @@
 id: restart-cadence-evidence-2026-12-spec-gap
 title: 'restart-cadence-evidence-2026-12: spec-gap remainder (2 item(s))'
-column: backlog
-updated: 2026-12-30 09:41
+column: done
+updated: 2026-12-30 11:46
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-192536-method-lesson-d7fc08c0b3d0-evi covered only part of
   restart-cadence-evidence-2026-12''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -145,10 +145,16 @@ action:
   - host:idc03
   - host:tony-dell
   - host:tony-omen
-  status: queued
+  status: done
   queued_at: 1798548810
   lane: devin
   lane_source: fallback
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691230-111553-remainder-of-restart-cadence-e
+  result: 'exit=0 iners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691230-111553-remainder-of-restart-cadence-e.service:
+    Consumed 10min 40.265s CPU time over 20min 40.422s wall clock time, 1.9G memory peak, 1.1G memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-29 19:53
   from: chaba
@@ -414,5 +420,70 @@ comms:
 - at: 2026-12-30 09:41
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 4.42 > 1.5)'
+- at: 2026-12-30 10:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:42
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 10:51
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 11:15
+  from: tony-dell
+  text: claimed
+- at: 2026-12-30 11:16
+  from: chaba
+  text: started devin-task-25691230-111553-remainder-of-restart-cadence-e on tony-dell (dispatch)
+- at: 2026-12-30 11:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [restart-cadence-evidence-2026-12] merge-sweep: verified — held in review
+    (spec ; [restart-cadence-evidence-2026-12-spec-gap] auto-carded from restart-cadence-evi; memory.peak is since-boot
+    only; a threshold guard on memory.current/memory.high ; [ada-memory-search-bank-all-embed-query-o-bf4b39-spec-gap]
+    primer injected 8 les; [cms-auto-health-batch-staleness-cards-pe-ffbd50] primer injected 8 lesson(s): [; [set-pump-watch-tracker]
+    primer injected 8 lesson(s): "Spec-g'
+- at: 2026-12-30 11:36
+  from: devin
+  text: 'DONE — both uncovered items covered in dispatch 25691230-111553 (branch dispatch/25691230-111553-remainder-of-restart-cadence-e,
+    commits 3a496c822c0 + 70eb331993f). D4: cached-videos + starboard-tracker now use targeted /v1/get instead of
+    ~5 full collection scans per 30-min tick (verified via --force --dry-run on live :11027); runner-fleet-health
+    probes the fleet concurrently (was 8x120s sequential inside kanban-sync 10min cap); kanban-sync.sh unchanged
+    — remaining legs verified bounded. Experim'
+- at: 2026-12-30 11:41
+  from: tony-dell
+  text: 'finished (ok): exit=0 iners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691230-111553-remainder-of-restart-'
+- at: 2026-12-30 11:41
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 11:41
+  from: chaba
+  text: pushed dispatch/25691230-111553-remainder-of-restart-cadence-e to origin
+- at: 2026-12-30 11:41
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-30 11:41
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-30 11:41
+  from: chaba
+  text: auto-merged 89b6d555 (dispatch/25691230-111553-remainder-of-restart-cadence-e) → origin/master
+- at: 2026-12-30 11:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691230-111553-remainder-of-restart-cadence-e,
+    branch dispatch/25691230-111553-remainder-of-restart-cadence-e'
+- at: 2026-12-30 11:46
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 ref: OPS-3648
 ansible: 'na: repo-code-work, no infra mutation'
+claim:
+  since: 2026-12-30 11:15
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 11:46
+  note: verified — evidence checks green, closing itself

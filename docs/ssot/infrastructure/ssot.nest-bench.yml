@@ -196,21 +196,54 @@ domains:
                            # target a code-tuned SMALL STAGE-1
                            # (pc needs JSON-emitting stage-1).
                            # STAGE-1 CODE-MODEL SCREEN 2026-12-30
-                           # (nestcode-qwen3-coder-8b-stage1):
-                           # BLOCKED — qwen3-coder:8b does not exist
+                           # (nestcode-qwen3-coder-8b-stage1 +
+                           # spec-gap): qwen3-coder:8b does not exist
                            # on ollama (30b/480b only); fallback
-                           # qwen2.5-coder:7b pull reached ~83% on
-                           # tony-omen when the host went OFFLINE
-                           # (~06:50, last heartbeat load_1m=102).
-                           # No viable alternate (con01 ollama is
-                           # saturated prod embed infra ~15s/token;
-                           # dell 1GB free; idc02 4-core embed host;
-                           # mn01 7GB; kk-mac gated). Outage carded
-                           # OPS-3704; pull resumes on recovery.
+                           # qwen2.5-coder:7b pulled on tony-omen and
+                           # screened 22/22 calls — parse_ok 13/22
+                           # (pc 6/11=55%, pct 7/11=64%), zero
+                           # transport errors, all misses genuine
+                           # JSON-adherence failures. GATE FAILED
+                           # (<80%) so the pc-arm eval was NOT run.
+                           # Code-tuning did NOT fix stage-1 JSON
+                           # discipline — qwen2.5-coder:7b (59%)
+                           # trails generalist or-free-gemma31b (86%);
+                           # next lever is prompt-side (JSON-mode /
+                           # grammar constraint) or BitNet-2B, not
+                           # another coder base model. tony-omen went
+                           # offline mid-first-pull ~06:50 (OPS-3704,
+                           # recovered ~09:11); /home now 100% full —
+                           # disk-auto-tony-omen-home tracks it.
                            # Reports: evals/nestcode/reports/
                            # 2026-12-29-p0-rust-ablation.md,
                            # 2026-12-30-p0-followup-reps-ref-tests.md,
                            # 2026-12-30-qwen25coder-stage1-screen.md
+                           # PYTHON SUBSET SWEEP 2026-12-29/30
+                           # (BEN-3570, OPS-3605/3631/3663):
+                           # --backend litellm added (OpenAI-compat
+                           # proxy, fleet key resolution, ollama queue
+                           # saturation made raw ollama unusable).
+                           # 4-arm pct sweep on subset-coding (n=25,
+                           # fix-iters 3): self-pytest flash-lite 24,
+                           # haiku 21, nemotron-ultra 12 — but
+                           # HELD-OUT (heldout_tests.py, tests
+                           # synthesized from prompt+reference_diff,
+                           # cached per task_key) ALL arms converge:
+                           # flash-lite 7/25, nemotron-ultra 7/25
+                           # (IDENTICAL pass set), haiku 5/23.
+                           # diff_f1 (score_diff.py vs reference_diff):
+                           # haiku 0.449 > nemotron-ultra 0.435 >
+                           # flash-lite 0.322. Self-grade inflates
+                           # ~3.4x; fix-iters' +32 pytest transferred
+                           # ZERO to held-out. BENCH SATURATED —
+                           # only ~7/25 records are behaviorally
+                           # testable in isolation. Next: OPS-3745
+                           # selfcontained corpus (synthetic/
+                           # filtered self-contained coding tasks).
+                           # Infra: verifier subprocess timeouts now
+                           # return failure rows (d2657d3f991 —
+                           # infinite-loop generated tests used to
+                           # crash whole sweeps).
     scorer: >-
       LANDED 2026-12-28 (OPS-3566): evals/nestcode/run_eval.py — stage-1
       {pseudocode,tests[]} JSON -> stage-2 impl+tests -> pytest / cargo
@@ -228,6 +261,13 @@ domains:
       hidden reference-test suite (model #[cfg(test)] stripped,
       gold-validated heldout_ref module appended before cargo test —
       self-consistency no longer the only signal).
+      EXTENDED 2026-12-30 (OPS-3605/3631/3663): --backend litellm
+      (NESTCODE_LITELLM, fleet litellm_key() resolution,
+      --reasoning-effort, --stage1/2-tokens), score_diff.py
+      token-F1 vs reference_diff, heldout_tests.py python held-out
+      suites (synthesized once per task_key from prompt+
+      reference_diff, cached in heldout/, shared across arms),
+      --store-raw persists stage2_raw for offline rescoring.
     eval_home: >-
       evals/nestcode/ for arm packets (manifest/results/report/verdict
       per docs/kb/ncm-jev-nest-exploration-procedure.md packet
@@ -242,11 +282,26 @@ domains:
       jev-vs-open-weight:      {status: "eval'd",     evidence: 'S4 — jevos/v1/systemone live (idc03:8017) + jev-student + card-judgment T3 pass; Mammoth-1/Elephant-1 claims unverified', next: 'open-weight decision models as card-judgment scorer entities; hosted arms need spend gate'}
       cicd-test-strategy:      {status: reference,   evidence: 'S5 §1-4 — Semgrep/SonarQube/GHA; maps to existing tier+packet gates', next: 'nothing to adopt; optional Semgrep in dispatch close-out (separate card if wanted)'}
     verification_debt: >-
-      Gemini-summary claims need primary-source checks before arms are
-      built: existence/license/params of Mammoth-1, Elephant-1, Jev 1.14,
-      Laya, BitRL, Kev, Joey-1, Nimble, Perplexity Decider; BitNet 2B
-      checkpoint + bitnet.cpp build on mn01/idc03. List lives at the
-      bottom of docs/kb/nestcode-research-corpus.md.
+      RESOLVED 2026-12-30 (web-verified): Mammoth-1 (27B) + Elephant-1
+      (9B) REAL — Base Labs, 2026-10-21, open weights (Qwen3.5
+      post-trained), #1/top-9B on Jev Decision Index 0.4; served via
+      Baseten Model APIs / OpenRouter decisions. Laya REAL —
+      convaiinnovations/laya HF, ModernBERT-large 421M total
+      (395M encoder), choice/noul/score, ~33ms, RLCD; independent
+      audits exist (under-confident calibration, ECE 0.204->0.037
+      after temperature refit). BitRL REAL — arxiv 2604.24273,
+      frozen 2B BitNet b1.58 + ~50K-param heads, bitnet.cpp, claims
+      10-16x memory / 85-98% perf retention. Jev 1.14 REAL —
+      typesafe/jev-1.14 on OpenRouter /decisions. Perplexity Decider
+      REAL — pplx-decider-v1.2/v1.3 27B. Kev, Joey-1 (baselabs),
+      Nimble v4 Max (Bespoke) all real decision models on Opper/HF
+      rosters. Ecosystem is bigger than inventoried: also Bison-1,
+      Groundhog-1 (Baseten), Clef family (Cloudflare), Sage-2,
+      Gemini Decision 1/2, Microsoft Decision-1, d1-ultra/d1.1,
+      Aplomb-1, GPT-6 Luna Decisions, Alibaba Decision. STILL OPEN:
+      BitNet 2B checkpoint + bitnet.cpp build on mn01/idc03 (hardware
+      test, not a claim check). List lives at the bottom of
+      docs/kb/nestcode-research-corpus.md.
 
 # future domains named in nest-collective-bench, parked until a corpus
 # exists: kanban-triage, memory-bank routing, tool-selection, learned

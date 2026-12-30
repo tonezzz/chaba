@@ -1,7 +1,7 @@
 id: trading-core-library
 title: Trading core library — extract shared market-data/ledger/registry package
-column: backlog
-updated: 2026-12-30 09:28
+column: doing
+updated: 2026-12-30 10:34
 brief: Extract the duplicated market-data fetchers, ledger IO, and registry loading scattered across ~90 trading
   scripts into one importable package so every track and job shares a single client.
 priority: high
@@ -152,11 +152,41 @@ comms:
 - at: 2026-12-30 09:28
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 3.26 > 0.8)'
+- at: 2026-12-30 10:19
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-30 10:19
+  from: devin
+  text: put on hold — processing inline in Devin session — fleet dispatch saturated
+- at: 2026-12-30 10:19
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-30 10:19
+  from: devin
+  text: 'claimed inline by Devin session (fleet dispatch saturated ~2h: concurrency caps + host overload on all
+    lanes). Processing in worktree now; will push branch + PR when done. Held off the dispatch queue so no double-claim.'
+- at: 2026-12-30 10:32
+  from: devin
+  text: 'IMPLEMENTED inline (dispatch never claimed — fleet saturated). Branch devin/trading-core-library, PR #540.
+
+
+    Delivered: scripts/trading_core/{__init__,ledger,registry}.py + market_data/{yahoo,bars,vitseries}.py — verbatim
+    extractions of candle-backtest fetch layer, vi-backtest timeseries/div-bars fetchers, shadow_alerts state/journal/marks
+    IO, registry loader.
+
+
+    Migrations: candle-backtest re-exports (detectors stay for candle_screen); vi-backtest delegates via wrappers
+    preserving TS_DIR/BAR_DIR/L'
+- at: 2026-12-30 10:34
+  from: devin
+  text: 'MERGED: PR #540 squash-merged to master as 63eba34 (CI: ci-gate/syntax/tooling-contracts all pass). chaba-repo-sync.timer
+    picks it up on tony-dell exec checkout within ~15min; next live consumer is the 12:49 midday track — will verify
+    journal/loop_state after it fires. OPS-3709 + OPS-3710 unblocked for the parallel wave once this settles.'
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798592501
   task_class: verify_only
   executor: claude

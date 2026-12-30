@@ -1,0 +1,175 @@
+id: mddb-ops-rss-growth-write-path
+title: mddb-ops RSS regrows ~700-1000MB per 6h cycle to MemoryHigh — write-path/memory optimization (restart-cadence
+  experiment follow-up)
+column: backlog
+updated: 2026-12-30 13:05
+priority: medium
+tags:
+- mddb
+- idc03
+- memory
+- restart-cadence
+spec: 'Follow-up from the 7-day review of the mddb-ops 6h restart experiment (docs/ssot/jobs/mddb/2026-12-30-mddb-ops-6h-cadence-7d-review.yml,
+  parent card restart-cadence-evidence-2026-12 / OPS-3039).
+
+
+  Measured 2026-12-23..30 via mddb-memory-series.jsonl (5-min sampler, 2050 samples, 30 restart-anchored cycles):
+  mddb-ops memory.current regrows from ~500-800MB post-restart to the MemoryHigh ceiling (1536MB) within most of
+  each 6h cycle; 26/2050 samples poked ~1% over high (max 1551MB), never wedged. The 6h cadence + mddb-memory-guard
+  manage the symptom; the growth itself is unfixed.
+
+
+  Hypothesis space (investigate, do not assume): (a) bbolt freelist/page-cache growth tied to the same delete-churn
+  documented in MEM-3288 (mddb-ops-db-regrowth-delete-churn-bloat-20261225 — file-side bloat; RSS-side may share
+  the metaIndexCount ~4.6M on host-logs root cause); (b) host-logs ingest volume (~88k docs/day, TTL cleanup every
+  30s observed in journal); (c) embedding-queue pressure — WARN bursts of dropped embedding jobs seen 12-30 04:32;
+  (d) Go runtime heap retention vs live set — check whether a GOMEMLIMIT (the restart script already exports GOMEMLIMIT=2000MiB
+  per ssot.jobs.yml) or debug.FreeOSMemory periodic call would smooth the sawtooth.
+
+
+  Done-when: a written analysis of what drives the per-cycle regrowth (with the top contributor named), plus either
+  a landed mitigation (config/code change with before/after sampler evidence) or a decision record ruling each hypothesis
+  in/out. Related: MEM-3288 (DB file regrowth — disk side), mddb-memory-guard job (condition-based backstop).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798604932
+  touched_paths:
+  - config/code
+  - docs/day
+  - docs/ssot/jobs/mddb/2026-12-30-mddb-ops-6h-cadence-7d-review.yml
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-30 11:28
+  from: chaba
+  text: classified as devin (kw:experiment* conf 1.00)
+- at: 2026-12-30 11:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 11:28
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 11:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 11:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (review/idle
+    shares 20261225, bbolt, bloat, cadence, cause, churn)'
+- at: 2026-12-30 11:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares based, cadence,
+    ceiling, condition, measured, memoryhigh)'
+- at: 2026-12-30 11:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares drive,
+    investigate, pressure, symptom)'
+- at: 2026-12-30 11:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares already,
+    embedding, growth, measured, mem)'
+- at: 2026-12-30 11:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares jsonl, post, record, rss, side)'
+- at: 2026-12-30 11:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/queued shares high, max,
+    sample, side)'
+- at: 2026-12-30 11:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-research-corpus'' (review/done shares export, ingest)'
+- at: 2026-12-30 11:28
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.53 > 1.5)'
+- at: 2026-12-30 11:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:29
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:29
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1450MB < 2048MB floor'
+- at: 2026-12-30 11:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.25 > 0.7)'
+- at: 2026-12-30 11:29
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 11:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:35
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:45
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-30 11:52
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 11:53
+  from: chaba
+  text: 'tony-omen defers: disk headroom 197MB < 2048MB floor'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~233s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~135s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'mn01 defers: staggered release window (~10s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'con01 defers: staggered release window (~53s left)'
+- at: 2026-12-30 12:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:12
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'tony-omen defers: disk headroom 17MB < 2048MB floor'
+- at: 2026-12-30 12:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:27
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 13:05
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+note: Filed by dispatch 25691230-111553-remainder-of-restart-cadence-e (experiment 7-day review, verdict KEEP-6h).
+ref: MEM-3741

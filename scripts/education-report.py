@@ -557,6 +557,41 @@ def api_comment(base: str, card_id: str, frm: str, text: str) -> dict:
     return json.loads(urllib.request.urlopen(req, timeout=30).read())
 
 
+def atomic_write_text(p: Path, text: str) -> None:
+    """Replace `p` with `text` atomically — same contract as
+    scripts/board/card_io.py:atomic_write_text (kept local so report
+    emission never gains a hard dep: load_exceptions tolerates a
+    missing yaml, and holds must still write artifacts). Serialize ->
+    <name>.<pid>.tmp in the SAME dir -> flush + fsync -> os.replace ->
+    fsync dir. A kill mid-write leaves an orphan *.tmp (gitignored
+    under docs/reports/education-maintenance/), never a torn or 0-byte
+    artifact — the kanban-commit sweep would otherwise propagate it
+    (card fix-education-report-atomic-writes, follow-up to the
+    lesson-audit 0-byte incident)."""
+    p = Path(p)
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
+    try:
+        with tmp.open("w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        tmp.replace(p)
+        try:
+            dfd = os.open(p.parent, os.O_RDONLY)
+            try:
+                os.fsync(dfd)
+            finally:
+                os.close(dfd)
+        except OSError:
+            pass
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out-dir", default=str(DEFAULT_OUT))
@@ -611,8 +646,8 @@ def main() -> int:
                   file=sys.stderr)
             return 2
     if a.dump_fixture:
-        Path(a.dump_fixture).write_text(json.dumps(data, indent=1,
-                                                 ensure_ascii=False))
+        atomic_write_text(Path(a.dump_fixture),
+                          json.dumps(data, indent=1, ensure_ascii=False))
 
     exc_path = Path(a.exceptions)
     if exc_path.exists():
@@ -628,22 +663,27 @@ def main() -> int:
         and not report["verify"]["holds"]
 
     # --- artifacts always land (even on hold — the failed report IS
-    #     the evidence); notify is the only thing gated on pass
+    #     the evidence); notify is the only thing gated on pass.
+    #     Serialize once, write atomically — latest/ and --dated share
+    #     the same bytes; a kill mid-write can only orphan a gitignored
+    #     *.tmp, never tear a tracked artifact.
     if a.post and ok:
         report["notify"] = post(report, a.post, a.post_card, a.api)
     elif a.post:
         report["notify"] = {"skipped": "hold/verify — see holds"}
     else:
         report["notify"] = {"skipped": "audit mode"}
-    (out_dir / "latest.json").write_text(
-        json.dumps(report, indent=1, ensure_ascii=False) + "\n")
-    (out_dir / "latest.md").write_text(render_md(report))
+    report_json = json.dumps(report, indent=1, ensure_ascii=False) + "\n"
+    report_md = render_md(report)
+    atomic_write_text(out_dir / "latest.json", report_json)
+    atomic_write_text(out_dir / "latest.md", report_md)
     if a.dated:
-        (out_dir / f"{today}-education-maintenance.json").write_text(
-            json.dumps(report, indent=1, ensure_ascii=False) + "\n")
-        (out_dir / f"{today}-education-maintenance.md").write_text(
-            render_md(report))
-    # history: one line per run, dedup same-day re-runs to the latest
+        atomic_write_text(out_dir / f"{today}-education-maintenance.json",
+                          report_json)
+        atomic_write_text(out_dir / f"{today}-education-maintenance.md",
+                          report_md)
+    # history: one line per run, dedup same-day re-runs to the latest —
+    # read + filter + append, then atomic rewrite (never torn)
     hline = history_line(report)
     hist = out_dir / "history.jsonl"
     old = []
@@ -654,7 +694,7 @@ def main() -> int:
                     old.append(ln)
             except ValueError:
                 continue
-    hist.write_text("\n".join(old + [json.dumps(hline)]) + "\n")
+    atomic_write_text(hist, "\n".join(old + [json.dumps(hline)]) + "\n")
 
     t = report["totals"]
     print(f"education-report[{report['source']}]: {t['lessons']} "

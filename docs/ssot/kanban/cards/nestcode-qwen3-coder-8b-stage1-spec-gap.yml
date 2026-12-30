@@ -1,7 +1,7 @@
 id: nestcode-qwen3-coder-8b-stage1-spec-gap
 title: 'nestcode-qwen3-coder-8b-stage1: spec-gap remainder (3 item(s))'
-column: doing
-updated: 2026-12-30 09:33
+column: done
+updated: 2026-12-30 13:16
 brief: 'Auto-carded by merge-sweep: dispatch 20261230-064527-context-evals-nestcode-two-sta covered only part of
   nestcode-qwen3-coder-8b-stage1''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -60,13 +60,20 @@ action:
   - evals/nestcode/rust-tasks.jsonl
   - evals/nestcode/stage1_screen.py
   - host:tony-omen
-  status: running
-  queued_at: 1798592547
+  status: done
+  queued_at: 1798602679
   lane: devin
   lane_source: fallback
+  attempts: 2
+  result: 'exit=0 l/share/devin-dispatch/tasks/20261230-130054-remainder-of-nestcode-qwen3-co/transcript.json |
+    devin-task-20261230-130054-remainder-of-nestcode-qwen3-co.service: Consumed 56.489s CPU time over 3min 8.079s
+    wall clock time, 660.3M memory peak.'
+  last_failure: 'exit=1 0261230-093208-remainder-of-nestcode-qwen3-co.service: Failed with result ''exit-code''.
+    | devin-task-20261230-093208-remainder-of-nestcode-qwen3-co.service: Consumed 29.262s CPU time over 1h 18min
+    10.354s wall clock time, 411.2M memory peak.'
   runner: mn01
-  attempts: 1
-  task_id: 20261230-093208-remainder-of-nestcode-qwen3-co
+  task_id: 20261230-130054-remainder-of-nestcode-qwen3-co
+  verified: true
 comms:
 - at: 2026-12-30 08:02
   from: chaba
@@ -197,8 +204,149 @@ comms:
   from: devin
   text: tony-omen back (rebooted ~09:11, load ~30 settling). qwen3-coder:8b verified nonexistent -> fallback qwen2.5-coder:7b
     re-pulling (~23MB/s, prior 83% lost in crash). Screen next.
+- at: 2026-12-30 10:22
+  from: devin
+  text: 'qwen2.5-coder:7b pulled on omen (4.68GB). Screen running: pc arm done 6/11 parse_ok (55%) — failures are
+    array-style pseudocode breaking JSON. pct arm in progress; gate math: max overall = 17/22 = 77% < 80%, so pc-arm
+    eval will NOT run per spec — will document.'
+- at: 2026-12-30 10:51
+  from: mn01
+  text: 'finished (failed): exit=1 0261230-093208-remainder-of-nestcode-qwen3-co.service: Failed with result ''exit-code''.
+    | devin-task-20261230-0932 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-30 10:51
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-30 11:21'
+- at: 2026-12-30 10:51
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 11:22
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:24
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1766MB < 2048MB floor'
+- at: 2026-12-30 11:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:36
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:45
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-30 11:52
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~230s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~132s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'mn01 defers: staggered release window (~8s left)'
+- at: 2026-12-30 12:03
+  from: chaba
+  text: 'con01 defers: staggered release window (~28s left)'
+- at: 2026-12-30 12:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:12
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'tony-omen defers: disk headroom 17MB < 2048MB floor'
+- at: 2026-12-30 12:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 13:00
+  from: mn01
+  text: claimed
+- at: 2026-12-30 13:01
+  from: chaba
+  text: started devin-task-20261230-130054-remainder-of-nestcode-qwen3-co on mn01 (dispatch)
+- at: 2026-12-30 13:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nestcode-qwen3-coder-8b-stage1-spec-gap] primer injected 8 lesson(s): "Spec-gap;
+    "Spec-gap remainder cards can be fully covered by cards the parent dispatch alre; [nestcode-pseudocode-rust-eval]
+    P0 pilot DONE + committed (dba6f8d): harness arm; "A spec-gap remainder whose uncovered item is already verified+merged
+    resolves a; "Gen-N spec-gap cards go stale fast: this gen-2 card was auto-created from attem; Spec-gap remainder
+    cards for deploy items go stale fast — the'
+- at: 2026-12-30 13:04
+  from: devin
+  text: 'DONE (attempt 2): all 3 items resolved. (1) qwen3-coder:8b verified nonexistent -> fallback qwen2.5-coder:7b
+    pulled on tony-omen (4.7GB, ollama list verified). (2) Screen COMPLETE — attempt 1 finished all 22/22 rows before
+    dying at close-out; recovered results-stage1-screen-qwen2.5-coder-7b.jsonl: pc 6/11=55%, pct 7/11=64%, overall
+    59% parse_ok, zero transport errors. (3) Gate FAILED (59% < ~80%) -> pc-arm eval correctly NOT run per spec.
+    Verdict + leaderboard in evals/nestcode/reports/2026-12-3'
+- at: 2026-12-30 13:08
+  from: mn01
+  text: 'finished (ok): exit=0 l/share/devin-dispatch/tasks/20261230-130054-remainder-of-nestcode-qwen3-co/transcript.json
+    | devin-task-20261230'
+- at: 2026-12-30 13:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 13:08
+  from: chaba
+  text: pushed dispatch/20261230-130054-remainder-of-nestcode-qwen3-co to origin
+- at: 2026-12-30 13:08
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 13:08
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-30 13:16
+  from: chaba
+  text: 'merge-sweep: merged 85979bd5 (dispatch/20261230-130054-remainder-of-nestcode-qwen3-co from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-130054-remainder-of-nestcode-qwen3-co.md)
+    — auto-closed'
+- at: 2026-12-30 13:16
+  from: local
+  text: 'pub milestone: card verified: nestcode-qwen3-coder-8b-stage1-spec-gap on idc03 — merged 85979bd5 (dispatch/20261230-130054-remainder-of-nestcode-qwen3-co
+    from mn01) -> origin/master — verified — auto-c — merged 85979bd5 (dispatch/20261230-130054-remainder-of-nestcode-qwen3-co
+    from mn01) -> origin/master — verified — auto-closed [evt-422a8a8b077b6b22]'
+- at: 2026-12-30 13:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-130054-remainder-of-nestcode-qwen3-co,
+    branch dispatch/20261230-130054-remainder-of-nestcode-qwen3-co on mn01'
 ref: OPS-3712
 ansible: 'na: repo-code-work, no infra mutation'
 claim:
-  since: 2026-12-30 09:31
-  session: 20261230-093208-remainder-of-nestcode-qwen3-co
+  since: 2026-12-30 13:00
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 13:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261230-130054-remainder-of-nestcode-qwen3-co.md

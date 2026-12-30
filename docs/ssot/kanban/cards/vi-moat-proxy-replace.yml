@@ -1,7 +1,7 @@
 id: vi-moat-proxy-replace
 title: 'VI moat: replace flat 0.33 with measurable proxies (capex/rev, R&D/rev, margin CV)'
 column: backlog
-updated: 2026-12-30 10:06
+updated: 2026-12-30 11:13
 priority: medium
 tags:
 - vi
@@ -334,22 +334,69 @@ comms:
 - at: 2026-12-30 10:06
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-30 10:24
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-30 10:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.19 > 0.7)'
+- at: 2026-12-30 11:05
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 11:11
+  from: tony-omen
+  text: claimed
+- at: 2026-12-30 11:13
+  from: chaba
+  text: started devin-task-20261230-111314-problem-vi-score-v1-moat-pilla on tony-omen (dispatch executor=claude)
+- at: 2026-12-30 11:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): "Shadow rollout ≠ soak data: gates armed on 5 sessions produced ZERO frames
+    beca; [vi-moat-proxy-replace] primer injected 8 lesson(s): "Shadow rollout ≠ soak data; [vi-moat-proxy-replace]
+    primer injected 8 lesson(s): "Shadow rollout ≠ soak data; [vi-shadow-race-wait] dispatch 25691228-144718: root
+    cause confirmed — 2026-12-2; "host_vars dicts REPLACE group_vars (no hash merge) — a fleet-wide runner_lane_d;
+    [mddb-data-consolidation-eval] primer injected 8 lesson(s): ['
+- at: 2026-12-30 11:13
+  from: tony-omen
+  text: 'finished (failed): exit=1 vin-task-20261230-111314-problem-vi-score-v1-moat-pilla.service: Failed with
+    result ''exit-code''. | devin-task-202 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-30 11:13
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 action:
   sweep:
     stalled_claim: 2026-12-26 09:51
   type: dispatch
-  status: queued
+  status: failed
   queued_at: 1798577815
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
-  last_failure: 'exit=1 i-score-v1-moat-pilla.service: Failed with result ''exit-code''. | devin-task-25691230-034636-problem-vi-score-v1-moat-pilla.service:
-    Consumed 1min 14.784s CPU time over 10min 5.395s wall clock time, 1.4G memory peak, 221.7M memory swap peak.'
-  result: 'exit=1 i-score-v1-moat-pilla.service: Failed with result ''exit-code''. | devin-task-25691230-034636-problem-vi-score-v1-moat-pilla.service:
-    Consumed 1min 14.784s CPU time over 10min 5.395s wall clock time, 1.4G memory peak, 221.7M memory swap peak.'
+  attempts: 2
+  last_failure: 'exit=1 vin-task-20261230-111314-problem-vi-score-v1-moat-pilla.service: Failed with result ''exit-code''.
+    | devin-task-20261230-111314-problem-vi-score-v1-moat-pilla.service: Consumed 4.135s CPU time over 14.071s wall
+    clock time, 200.9M memory peak.'
+  result: 'exit=1 vin-task-20261230-111314-problem-vi-score-v1-moat-pilla.service: Failed with result ''exit-code''.
+    | devin-task-20261230-111314-problem-vi-score-v1-moat-pilla.service: Consumed 4.135s CPU time over 14.071s wall
+    clock time, 200.9M memory peak.'
+  runner: tony-omen
+  task_id: 20261230-111314-problem-vi-score-v1-moat-pilla
 spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 claim:
-  since: 2026-12-30 03:45
+  since: 2026-12-30 11:11

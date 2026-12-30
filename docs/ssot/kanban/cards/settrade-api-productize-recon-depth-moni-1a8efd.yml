@@ -1,7 +1,7 @@
 id: settrade-api-productize-recon-depth-moni-1a8efd
 title: SETtrade API productize recon — depth monitor, intraday accumulation, client lib
-column: backlog
-updated: 2026-12-30 09:32
+column: review
+updated: 2026-12-30 11:32
 priority: medium
 tags:
 - trading
@@ -16,13 +16,25 @@ spec: 'Recon landed: docs/reports/settrade-api-recon-2026-12-30.md (PR #522). Ve
   groupType enum from c6.js call sites. First used live 2026-12-30 for OPS-3670 BANPU book read.'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798593986
   touched_paths:
   - docs/reports/settrade-api-recon-2026-12-30.md
   - scripts/lib/settrade_api.py
   lane: devin
   lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261230-102412-recon-landed-docs-reports-sett
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261230-102412-recon-landed-docs-reports-sett/transcript.json
+    | devin-task-20261230-102412-recon-landed-docs-reports-sett.service: Consumed 7min 3.502s CPU time, 324.6M memory
+    peak, 0B memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-30 11:18
+    close_held: 2026-12-30 11:31
+    spec_cov_carded: settrade-api-productize-recon-depth-moni-1a8efd-spec-gap
 comms:
 - at: 2026-12-30 08:26
   from: chaba
@@ -113,4 +125,97 @@ comms:
 - at: 2026-12-30 09:32
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 10:23
+  from: con01
+  text: claimed
+- at: 2026-12-30 10:24
+  from: chaba
+  text: started devin-task-20261230-102412-recon-landed-docs-reports-sett on con01 (dispatch)
+- at: 2026-12-30 10:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A ''month-end'' is only knowable once the next month''s first trading day
+    exists —; "aihub eval_js is synchronous-only — async/await returns ''async results unsuppor; [opencode-lane-promote-con01-lane-stage-s-f4f0d3]
+    primer injected 8 lesson(s): [; "A cheap live check for ledger-driven gates: scp a production metrics.jsonl
+    read; [settrade-aihub-coverage-expansion] primer injected 8 lesson(s): Phase C "which ; [trading-skill-gym-tools-for-clawbot-herm-2eef71]
+    SLICE 3 DON'
+- at: 2026-12-30 10:25
+  from: devin
+  text: 'PROGRESS 2026-12-30 pm: (1) scripts/ops/settrade-flow-capture.py shipped on docs/settrade-api-map (PR #522)
+    — one-eval capture of snapshot+volume-by-price for 12-symbol watchlist -> ~/set-eval/flow/YYYY-MM-DD/flow.jsonl;
+    validated post-close. (2) All-symbol historical-by-date sweep done: 224/288 syms, 12,930 rows (PE/mcap/yield/totalValue,
+    Oct1-Dec29) -> ~/set-eval/settrade-valpanel-58d.csv. (3) Recon doc updated: bidOffer ATO/NORMAL_PRICE auction
+    flags, vbp stock/sector/market buy-sell%, 58d hi'
+- at: 2026-12-30 10:26
+  from: devin
+  text: 'dispatch started on con01: recon report + flow-capture read from PR #522 head. Plan: client lib scripts/lib/settrade_api.py,
+    depth-monitor + intraday-accumulator scripts, groupType enum fix from c6.js, jobs.yml entries for tony_dell.
+    WS depth deferred per spec gate.'
+- at: 2026-12-30 10:31
+  from: devin
+  text: 'TIMER INSTALLED 2026-12-30 ~10:31 ICT: settrade-flow-capture.timer (user unit on tony-dell) fires Mon-Fri
+    09:35/09:55 (tag=auction) + 10:30/12:00/14:30/16:45 (tag=ses) -> ~/set-eval/flow/YYYY-MM-DD/. First scheduled
+    run 10:30 succeeded (snap=11 vbp=11). Script canonical copy in repo at scripts/ops/settrade-flow-capture.py
+    (PR #522); unit runs interim copy at ~/.local/share/chaba-ops/ — repoint to exec-checkout path after PR #522
+    merges. SSOT jobs declaration still TODO (host-hygiene rule).'
+- at: 2026-12-30 11:06
+  from: devin
+  text: 'progress: all 5 follow-ups resolved or deferred-with-reason. (3) client lib scripts/lib/settrade_api.py
+    done+verified live via ssh transport. (5) ranking FIXED: groupType=equity|futures|options + literal RankingType
+    strings, live-verified 200. (1) depth monitor script done, loop-verified ~107s cadence; (2) intraday accumulator
+    done, 11 symbols x 135 bars in one eval. jobs.yml entries + rendered units committed (install via ansible converge
+    post-merge). (4) WS depth deferred per spec gate. INCIDE'
+- at: 2026-12-30 11:07
+  from: devin
+  text: 'DONE — dispatch-outcome-20261230-102412-recon-landed-docs-reports-sett.md in worktree root. Commits 485a85a7a6c
+    + f391263e603 on dispatch/20261230-102412-recon-landed-docs-reports-sett (2 ahead of master, left for merge-sweep).
+    Deliverables: scripts/lib/settrade_api.py (all verified endpoints, live-tested via ssh transport), scripts/ops/settrade-depth-monitor.py
+    (~90s in-session poll -> ~/set-eval/depth jsonl, loop-verified), scripts/ops/settrade-intraday-accumulate.py
+    (post-close harvest -> ~/s'
+- at: 2026-12-30 11:17
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261230-102412-recon-landed-docs-reports-sett/transcript.json
+    | devin-task-'
+- at: 2026-12-30 11:17
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 11:17
+  from: chaba
+  text: pushed dispatch/20261230-102412-recon-landed-docs-reports-sett to origin
+- at: 2026-12-30 11:17
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-30 11:17
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-30 11:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-102412-recon-landed-docs-reports-sett no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-30 11:19
+  from: chaba
+  text: 'merge-sweep: merged 3928ed56 (dispatch/20261230-102412-recon-landed-docs-reports-sett from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-102412-recon-landed-docs-reports-sett.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261230-102412-recon-landed-docs-reports-sett.md
+    declares not-done/partial: "(4) WS DEPTH full 10-level book via bidsOffers page — only i")'
+- at: 2026-12-30 11:19
+  from: local
+  text: 'pub milestone: card verified: settrade-api-productize-recon-depth-moni-1a8efd on idc03 — merged 3928ed56
+    (dispatch/20261230-102412-recon-landed-docs-reports-sett from con01) -> origin/master — verified — held — merged
+    3928ed56 (dispatch/20261230-102412-recon-landed-docs-reports-sett from con01) -> origin/master — verified —
+    held in review (spec coverage incomplete — di [evt-1a4871402b5e5676]'
+- at: 2026-12-30 11:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-102412-recon-landed-docs-reports-sett,
+    branch dispatch/20261230-102412-recon-landed-docs-reports-sett on con01'
+- at: 2026-12-30 11:31
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261230-102412-recon-landed-docs-reports-sett.md
+    declares not-done/partial: "(4) WS DEPTH full 10-level book via bidsOffers page — only i")'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as settrade-api-productize-recon-depth-moni-1a8efd-spec-gap
+    (1 item(s): (4) WS DEPTH full 10-level book via bidsOffers page — only if monitor proves valuable)'
 ref: SYS-3715
+claim:
+  since: 2026-12-30 10:23
+review_kind: verify

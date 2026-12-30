@@ -370,10 +370,14 @@ def verify_python(workdir: str, blocks: list[str]) -> dict:
     sol, test = blocks[0], blocks[1]
     open(os.path.join(workdir, "solution.py"), "w").write(sol)
     open(os.path.join(workdir, "test_solution.py"), "w").write(test)
-    p = subprocess.run(
-        [sys.executable, "-m", "pytest", "-x", "-q", "--tb=short", "test_solution.py"],
-        cwd=workdir, capture_output=True, text=True, timeout=120,
-    )
+    try:
+        p = subprocess.run(
+            [sys.executable, "-m", "pytest", "-x", "-q", "--tb=short", "test_solution.py"],
+            cwd=workdir, capture_output=True, text=True, timeout=120,
+        )
+    except subprocess.TimeoutExpired:
+        return {"check": "pytest", "ok": False,
+                "detail": "pytest timeout 120s (likely infinite loop in generated tests)"}
     tail = (p.stdout + p.stderr).strip().splitlines()
     return {
         "check": "pytest",
@@ -432,9 +436,13 @@ def verify_rust(workdir: str, blocks: list[str],
         env = dict(os.environ)
         env.setdefault("CARGO_TARGET_DIR",
                        os.path.join(SCRATCH, "rust-target"))
-        p = subprocess.run(
-            ["cargo", "test", "--lib", "--quiet"], cwd=crate,
-            capture_output=True, text=True, timeout=600, env=env)
+        try:
+            p = subprocess.run(
+                ["cargo", "test", "--lib", "--quiet"], cwd=crate,
+                capture_output=True, text=True, timeout=600, env=env)
+        except subprocess.TimeoutExpired:
+            return {"check": "cargo", "ok": False,
+                    "detail": "cargo test timeout 600s"}
         out = p.stdout + p.stderr
         rc = p.returncode
     else:
@@ -446,11 +454,15 @@ def verify_rust(workdir: str, blocks: list[str],
         open(lib_path, "w").write(code)
         _rsync(host, lib_path, f"{host}:{rdir}/src/lib.rs")
         cargo = "$HOME/.cargo/bin/cargo"
-        p = _ssh(
-            host,
-            f"cd {rdir} && CARGO_TARGET_DIR={target} "
-            f"{cargo} test --lib --quiet 2>&1",
-            timeout=600)
+        try:
+            p = _ssh(
+                host,
+                f"cd {rdir} && CARGO_TARGET_DIR={target} "
+                f"{cargo} test --lib --quiet 2>&1",
+                timeout=600)
+        except subprocess.TimeoutExpired:
+            return {"check": "cargo", "ok": False,
+                    "detail": "remote cargo test timeout 600s"}
         out = p.stdout + (p.stderr or "")
         rc = p.returncode if p.returncode is not None else 1
 
