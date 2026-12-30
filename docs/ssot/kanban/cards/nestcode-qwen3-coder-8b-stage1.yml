@@ -1,7 +1,7 @@
 id: nestcode-qwen3-coder-8b-stage1
 title: Pull Qwen3-Coder-8B to tony-omen + stage-1 screen (nestcode infra revisit)
 column: doing
-updated: 2026-12-30 07:05
+updated: 2026-12-30 07:26
 brief: 'Deferred-infra revisit item 1 (card nestcode-p0-followup-reps-ref-tests spec item 5 — gate MET: pc arm beat
   direct 1st-pass 64% vs 48%, fix_mean 0.73 vs 1.06 at n=33). Pull a code-tuned <=8B model (Qwen3-Coder-8B first
   choice; Qwen2.5-Coder-7B fallback) to tony-omen ollama and run the stage-1 format screen + a pc-arm eval — the
@@ -210,6 +210,12 @@ comms:
   text: 'tony-omen went OFFLINE ~06:50 (tailnet last-seen, was load 102/12core at last heartbeat) — mid-pull at
     ~83%. Fallback per card intent: pulled qwen2.5-coder:7b to con01 ollama (100.72.146.39:11434, CPU) and running
     stage-1 screen there; parse_ok metric is host-independent. Will document substitution in report.'
+- at: 2026-12-30 07:26
+  from: devin
+  text: 'con01 substitute tested + rejected: qwen2.5-coder:7b pulled fine but CPU inference ~15s/token under existing
+    load (embed lane already ~75% failing pre-test — con01 ollama is saturated prod infra). Screen aborted, model
+    unloaded. tony-omen still offline (~40min). Polling; if it stays down this dispatch ends blocked — pull resumes
+    cleanly on recovery (OPS-3704 filed for the outage).'
 ref: OPS-3693
 claim:
   since: 2026-12-30 06:44
