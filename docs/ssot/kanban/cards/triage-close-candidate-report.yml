@@ -1,7 +1,7 @@
 id: triage-close-candidate-report
 title: 'Board triage: auto-surface close-candidate backlog cards (read-only report)'
-column: backlog
-updated: 2026-12-30 14:18
+column: doing
+updated: 2026-12-30 14:46
 brief: Add a read-only report/script that scores backlog cards for likely-safe closure using evidence signals (done/merged/verified
   comms, cleared alerts, superseded rollouts/spec-gaps) with negative filters; output evidence + proposed close
   commands for confirmation only.
@@ -136,13 +136,20 @@ comms:
 - at: 2026-12-30 14:18
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 14:46
+  from: idc02
+  text: claimed
 spec_verified: '2026-12-29'
 ansible: 'na: read-only board report script in repo; no host/service configuration'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798554137
   target_host: idc02
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-30 14:46
