@@ -1,0 +1,77 @@
+id: cf-agents-platform-pilot
+title: 'Cloudflare Agents platform: catalog + pilot deploy'
+column: backlog
+updated: 2026-12-30 13:29
+brief: 'Fleet uses CF Workers AI models via LiteLLM (cf-* aliases) but the Agents platform (Durable Objects, Pi/OpenCode/Think
+  harnesses, channels, tools) is unexplored. Recon done 2026-12-30: both cloudflare.env tokens on idc03 can read
+  /accounts/<acct>/workers/scripts (empty — no workers deployed). Card the exploration + a minimal pilot.'
+priority: medium
+tags:
+- cloudflare,agents
+spec: '1) Catalog: Agents SDK surface (harnesses Pi/OpenCode/Think, tools workspace/sandbox/browser/web-search/MCP/payments,
+  channels chat/email/voice/slack/webhook, DO SQLite state, scheduling, observability/OTLP). 2) Verify token scopes
+  can deploy workers + DO (write test or wrangler deploy dry-run). 3) Pilot candidates ranked: (a) edge fallback
+  responder for board/ada when idc03 down, (b) always-on scheduled digest/triage agent (cron, no VPS), (c) decision-model
+  scorer entity for card-judgment bench, (d) LiteLLM upstream for cf-agent aliases. 4) Deploy hello-world Durable
+  Object agent on free tier, measure cold-start/latency/neuron burn. Gate: deploying to Tony''s CF account = new
+  external service; confirm pilot choice first.'
+ref: OPS-3752
+comms:
+- at: 2026-12-30 13:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-host-roles-missing-fleet-servers-20261230'' (backlog/idle
+    shares alway, browser, web)'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-coverage-expansion'' (review/done shares account,
+    acct)'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''guacamole-browser-remote-desktop-pilot'' (backlog/idle shares browser,
+    deployed, pilot)'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-bitnet-cpp-unit'' (backlog/queued shares candidate, exploration,
+    latency)'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares cloudflare,
+    durable)'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares mcp, scope)'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares empty, entity)'
+- at: 2026-12-30 13:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-qwen3-coder-8b-stage1'' (review/done shares choice, fallback)'
+awaiting_action: true
