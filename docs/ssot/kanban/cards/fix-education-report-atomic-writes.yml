@@ -1,7 +1,7 @@
 id: fix-education-report-atomic-writes
 title: 'education-report.py: atomic writes for generated report artifacts'
-column: doing
-updated: 2026-12-30 12:20
+column: review
+updated: 2026-12-30 12:26
 brief: Follow-up to fix-verify-docs-empty-lesson-audit-artifacts. scripts/education-report.py writes docs/reports/education-maintenance/{latest.json,latest.md,<date>-education-maintenance.json,.md}
   via Path.write_text and appends history.jsonl non-atomically — the same kill-mid-write 0-byte/torn-file risk that
   produced the lesson-audit-2026-12-17/18 incident (kanban-bot 87a91d59520). The verify-docs exemption now covers
@@ -28,11 +28,14 @@ action:
   - scripts/board/card_io.py
   - scripts/education-report.py
   - scripts/lessons-audit.py
-  status: running
+  status: done
   queued_at: 1798561401
   runner: tony-dell
   attempts: 1
   task_id: 25691230-121700-harden-scripts-education-repor
+  result: 'exit=0 ub-mcp-server, org.opencontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691230-121700-harden-scripts-education-repor.service:
+    Consumed 1min 1.870s CPU time over 3min 59.934s wall clock time, 1.4G memory peak.'
+  verified: true
 ref: KNB-3677
 comms:
 - at: 2026-12-29 23:23
@@ -312,6 +315,33 @@ comms:
     via new local atomic_write_text (card_io contract: <name>.<pid>.tmp + fsync file/dir + os.replace + tmp cleanup)
     — local copy keeps emission yaml-optional. history.jsonl = read+dedup+append then atomic rewrite. .gitignore
     covers docs/reports/education-maintenance/*.tmp (check-igno'
+- at: 2026-12-30 12:26
+  from: tony-dell
+  text: 'finished (ok): exit=0 ub-mcp-server, org.opencontainers.image.url=https://github.com/github/github-mcp-server)
+    | devin-task-25691230-12'
+- at: 2026-12-30 12:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 12:26
+  from: chaba
+  text: pushed dispatch/25691230-121700-harden-scripts-education-repor to origin
+- at: 2026-12-30 12:26
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-30 12:26
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-30 12:26
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-30 12:26
+  from: chaba
+  text: auto-merged 50426fc1 (dispatch/25691230-121700-harden-scripts-education-repor) → origin/master
+- at: 2026-12-30 12:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691230-121700-harden-scripts-education-repor,
+    branch dispatch/25691230-121700-harden-scripts-education-repor'
 claim:
   since: 2026-12-30 12:16
-  session: 25691230-121700-harden-scripts-education-repor
+review_kind: verify
