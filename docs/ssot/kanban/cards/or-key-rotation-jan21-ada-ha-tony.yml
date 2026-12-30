@@ -1,0 +1,75 @@
+id: or-key-rotation-jan21-ada-ha-tony
+title: 'OR key rotation: ada-ha-tony-2 (…efe) expires 2027-01-21'
+column: backlog
+updated: 2026-12-30 07:51
+brief: idc03 ~/.config/secrets/ada-ha-tony.env holds sk-or-v1-96f…efe (dashboard 'ada-ha-tony-2',  limit) expiring
+  2027-01-21 — live key for ada-ha-tony.service. or-key-watch 14d warn fires ~Jan 7; rotate before then.
+priority: medium
+tags:
+- openrouter,secrets
+spec: 'Verified via OR management API 2026-12-30: sk-or-v1-96f…efe expires_at=2027-01-21T09:05Z, usage bash, limit
+  . Slot: idc03 ~/.config/secrets/ada-ha-tony.env OPENROUTER_API_KEY (consumer: ada-ha-tony.service, active). Rotation
+  path: mint new key in OR dashboard -> drop in ~/.config/secrets/or-next-key on tony-dell -> ~/.local/bin/rotate-or-key
+  (verify store list covers ada-ha-tony.env) -> restart ada-ha-tony.service -> e2e check. Related near-expiry keys
+  on same date: or-next-key-mddb-gemini …3c3 and or-next-key-ncm-code-blocks …fe1 (both pre-minted drops, $0 usage
+  — deploy or let expire). mn01 ada-ha-tony.env key …a3d expires 2027-02-22 (follow-up).'
+ref: ADA-3706
+comms:
+- at: 2026-12-30 07:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap (host:idc03, host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-key-rotation-dell-slot'' (backlog/idle shares before, expiry,
+    rotation, slot)'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/queued shares
+    gemini, mint, openrouter)'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares config, gemini, rotate, rotation, secret)'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares config, hold, related)'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares block, ncm, pre)'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (review/idle
+    shares pre, rotation, warn)'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/queued shares bin,
+    local, pre)'
+- at: 2026-12-30 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-education-report-atomic-writes'' (backlog/queued shares cover,
+    date)'
+awaiting_action: true
