@@ -3,6 +3,7 @@ Description=Instrument state vector — daily goldTHB snapshot -> MDDB (job:inst
 
 [Service]
 Type=oneshot
-TimeoutStartSec=300
+TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/state.py --mddb
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/weaviate_index.py --index --since 2018-01-01
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job instrument-state-daily --host tony_dell --unit %n
