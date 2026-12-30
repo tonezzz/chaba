@@ -1,0 +1,90 @@
+id: trading-core-library
+title: Trading core library — extract shared market-data/ledger/registry package
+column: backlog
+updated: 2026-12-30 08:00
+brief: Extract the duplicated market-data fetchers, ledger IO, and registry loading scattered across ~90 trading
+  scripts into one importable package so every track and job shares a single client.
+priority: high
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- refactor
+spec: 'Context (assessed 2026-12-30): the trade system spans experiments/trading-strategy-eval/ (~80 files, ~41k
+  lines), scripts/vi-*.py (49 files), scripts/set-*.sh/py, scripts/gold-*, experiments/gold-thb-usd-causality/.
+  Every script re-implements Yahoo crumb auth, bar fetching/caching, siamchart EOD zip parsing, and JSONL ledger
+  IO; 31 scripts load candle-backtest.py via importlib.util.spec_from_file_location hacks. daily_loop.py is a single
+  150KB/107-function file; shadow_alerts.py 70KB; strategy-registry.json is a 166KB blob with no query layer.
+
+
+  Work: create ONE importable package (proposed: scripts/trading_core/ or trading/ at repo root — pick per repo
+  conventions, keep it importable from both scripts/ and experiments/ trees via the existing sys.path pattern).
+  Modules: market_data/ (Yahoo chart+quoteSummary crumb session, siamchart set-archive zip, set.or.th feeds, disk
+  cache with TTL), ledger/ (journal.jsonl/marks.jsonl/state.json read-write — the ONLY writers, schema consts from
+  shadow_alerts.py STATE_SCHEMA/JOURNAL_SCHEMA/MARKS_SCHEMA), registry/ (strategy-registry.json loader + status/asset_class/horizon
+  queries). Then migrate the importlib.util loaders in scripts/vi-score.py, vi-paper.py, vi-evaluate.py and experiments/trading-strategy-eval/{shadow_alerts,daily_loop,score_wave1}.py
+  to the package WITHOUT changing job behavior — systemd ExecStart paths and outputs stay identical.
+
+
+  Constraints: jobs run daily from ~/CascadeProjects/chaba exec checkout — changes must be backward compatible;
+  no job spec changes in this card; no data format changes; keep scripts/vi-*.py CLI entry points working.
+
+
+  Done condition: zero importlib.util.spec_from_file_location hacks remain for candle-backtest/shared fetchers;
+  a new script can import trading_core.market_data without copying auth/cache code; all existing trading jobs still
+  run (verify at least vi-score-incremental-weekly + trading-daily-brief dry paths).'
+ref: OPS-3707
+comms:
+- at: 2026-12-30 08:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'spec-refs: 1 refs — 0 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): gold-sell-side-mtf-cap-oos (experiments/gold-thb-usd-causality);
+    vi-moat-proxy-replace (scripts/vi-score.py) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares format, pattern, shadow,
+    siamchart, thb, trade)'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares asset, feed, import, jsonl, write)'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares client, library, still)'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/queued shares package,
+    schema)'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-forward-shadow-install'' (backlog/idle shares
+    entry, experiment, layer, mark, paper, shadow)'
+awaiting_action: true
