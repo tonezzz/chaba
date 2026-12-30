@@ -42,6 +42,21 @@ for d in $CHECKOUTS; do
               || printf '0\t0')"
     behind="${counts%%[[:space:]]*}"; ahead="${counts##*[[:space:]]}"
     inbox_dirty="$(git -C "$d" status --porcelain -- docs/ssot/focus-inbox/ 2>/dev/null | wc -l)"
+    # Untracked durable artifacts under docs/ssot/ outside focus-inbox/
+    # (which has its own inbox_dirty metric): session job reports, card
+    # files, job specs — files a readonly/exec checkout can never commit
+    # (2026-12-30: 3 job reports stranded ~6 weeks in this mirror, found
+    # by scripts/ops/ssot-ref-sweep.py). *.local-*/.bak-* suffixes are
+    # git-safe-pull collision litter — counted separately.
+    ssot_ut_n=0; ssot_ut_junk=0
+    while IFS= read -r p; do
+        [ -z "$p" ] && continue
+        case "$p" in
+            *.local-*|*.bak-*) ssot_ut_junk=$((ssot_ut_junk+1)) ;;
+            *) ssot_ut_n=$((ssot_ut_n+1)) ;;
+        esac
+    done <<< "$(git -C "$d" status --porcelain -- docs/ssot/ 2>/dev/null \
+        | awk '$1=="??" && $2 !~ /^docs\/ssot\/focus-inbox\// {print $2}')"
     hooks="$(git -C "$d" config core.hooksPath 2>/dev/null || echo '-')"
     role="$(cat "$(git -C "$d" rev-parse --absolute-git-dir 2>/dev/null)/chaba-role" 2>/dev/null || echo '-')"
     tag=""; [ "$top_real" = "$SERVED_REAL" ] && tag=" [served]"
@@ -49,6 +64,10 @@ for d in $CHECKOUTS; do
     msgs=()
     [ "$top_real" != "$SERVED_REAL" ] && [ "${inbox_dirty:-0}" -gt 0 ] \
         && msgs+=("$inbox_dirty uncommitted focus-inbox file(s) — not swept here")
+    [ "${ssot_ut_n:-0}" -gt 0 ] \
+        && msgs+=("$ssot_ut_n untracked docs/ssot file(s) outside focus-inbox — stranded artifacts")
+    [ "${ssot_ut_junk:-0}" -gt 0 ] \
+        && msgs+=("$ssot_ut_junk untracked .local-*/.bak-* collision litter under docs/ssot")
     [ "${behind:-0}" -gt "$N" ] && msgs+=("$behind commits behind $up")
     { [ "$branch" = "master" ] && [ "${ahead:-0}" -gt "$N" ]; } \
         && msgs+=("$ahead unpushed commits on master")

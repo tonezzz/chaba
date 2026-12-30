@@ -1,0 +1,108 @@
+title: edge-HA restructure — design B+C (cloudflared active-active + subdomain-per-service)
+subtitle: >-
+  Repo-side implementation of the decided card
+  edge-ha-restructure-subdomain-cloudflare-4ff3ad: registry schema,
+  generated artifacts, connector stack, runbook. Live tunnel/DNS/Access
+  changes remain operator-approved edge work.
+icon: route
+
+planning:
+  goal: >-
+    Land everything that can be prepared in the repo for design B+C:
+    routes.json failover alternates + public subdomain map, generated
+    origin vhosts, a portable cloudflared-edge connector stack, and a
+    phased migration runbook.
+  decision: >-
+    B+C (Tony, session 2026-10-07): one remotely-managed cloudflared
+    tunnel `edge-ha`, connectors on idc02 AND idc03 (idc01 later) with
+    identical ingress -> CF auto-fails between connectors; zero inbound
+    ports. Subdomain-per-service public surface, services at root path.
+    Tailnet serve unchanged internally; routes.json gains an optional
+    failover list per route. cloudflared rolls in alongside Caddy —
+    sslip/Caddy DNS stays as rollback until soak.
+  scope: >-
+    docs/ssot/infrastructure/ssot.routes.yml, scripts/render-routes.py,
+    stacks/web/public/apps/routes.json, stacks/web/Caddyfile(.generated),
+    stacks/tony-dell/tony-ha/www/ada-{voice,chat}-card.js,
+    stacks/services/cloudflared-edge/, stacks/idc03/caddy-edge/
+    Caddyfile.subdomains. No pushes, no deploys, no live edge changes.
+
+processing:
+  status: completed
+  started_at: "2026-10-07T18:45:00+07:00"
+  findings:
+    - >-
+      SSOT drift fixed (probe-verified from tony-dell): services
+      camwall-idc02/camwall-idc03 had their tailnet IPs swapped, and
+      input-bridge was labeled host:idc02 while answering on idc03's
+      tailnet IP (100.102.134.91:3010 -> HTTP; 100.123.163.11:3010 ->
+      refused).
+    - >-
+      ssot.security.idc03.yml does not exist — idc03's listener inventory
+      is undocumented; worth a host-audit card when the tunnel retires
+      its public :80/:443 binds.
+    - >-
+      idc01 standby edge confirmed warm: tailscale serve mount
+      /apps/ha/ada-tony answers 502 (mount present, backend stopped) —
+      failover entries are valid but only carry traffic after the
+      standby ada-* bundle is started on idc01.
+  changes:
+    - >-
+      ssot.routes.yml: new `cf-tunnel` edge (kind cloudflared,
+      connectors idc02+idc03); new top-level `public:` map — zone,
+      tunnel name, connectors, per-host {upstream, serves, access,
+      edge/vhost_root/vhost_routes}; `failover:` on ada-tony and
+      ada-michael pointing at the idc01 standby edge; drift fixes above.
+    - >-
+      render-routes.py: emits `failover: [{http, ws}]` per route and the
+      `public` map verbatim into routes.json; validates failover URLs,
+      public host fields, edge/route references; emits `http://<name>
+      .surf-thailand.com` vhost site blocks into the generated Caddyfile
+      for hosts with edge: tony-dell-web (board.*, monitor.*) — service
+      at root path, legacy /apps/<x>/* prefix still served, vhost_routes
+      re-emit their API handles inside the vhost.
+    - >-
+      ada-voice-card.js / ada-chat-card.js: resolver now returns an
+      ordered endpoint list (instance-aware: ada-<instance> route with
+      ada-tony fallback) including failover alternates; on a socket that
+      closes before open (unreachable edge vs 403 are indistinguishable
+      in ws) the card walks alternates BEFORE the key re-mint path — a
+      dead edge no longer wipes a good device key. Sticky index:
+      last-good endpoint is reused for the session.
+    - >-
+      stacks/services/cloudflared-edge/: portable connector stack —
+      quadlet (cloudflared run --token, EnvironmentFile secrets),
+      install.sh, stack.yml, README runbook (dashboard ingress table,
+      migration order, rollback, gotchas). Remotely-managed tunnel keeps
+      ingress identical across connectors by construction.
+    - >-
+      stacks/idc03/caddy-edge/Caddyfile.subdomains: reference snippet —
+      refactor api.* into an `ada_public` snippet imported by both
+      api.* and ada.* (paths to verify against the live on-host
+      Caddyfile before applying).
+
+verification:
+  - "python3 scripts/render-routes.py --caddy -> 47 routes, only pre-existing shadow warnings; routes.json gains failover[] + public{}"
+  - "caddy validate stacks/web/Caddyfile -> Valid (board.*/monitor.* vhosts appended; committed Caddyfile re-synced byte-identical to generated)"
+  - "node --check on both cards -> OK"
+  - "python3 -c json load routes.json -> ada-tony.failover[0].ws = wss://idc01.taila0626a.ts.net/apps/ha/ada-tony/ws"
+
+outcome:
+  result: >-
+    All repo-side deliverables for B+C are staged in the worktree. Live
+    work that remains is operator-approved: create the `edge-ha`
+    remotely-managed tunnel, place TUNNEL_TOKEN on idc02+idc03, run
+    install.sh on both, apply the ada.* vhost on idc03 caddy-edge, deploy
+    the regenerated dell Caddyfile (adds board.*/monitor.* vhosts),
+    create/verify CF Access apps per host, then repoint DNS last.
+  runbook: >-
+    stacks/services/cloudflared-edge/README.md carries the step-by-step:
+    ingress table (hostname -> tailnet upstream + httpHostHeader),
+    Access policy per host, per-connector install + verify, DNS repoint
+    order, webhook repoint (LINE needs stable https — after ada.*
+    verifies), rollback = DNS back to Caddy edge + stop connector.
+  followups:
+    - "Operator: create tunnel edge-ha + Access apps, install.sh on idc02/idc03, verify per-host, repoint DNS."
+    - "Repoint LINE/TG webhook URLs to ada.surf-thailand.com after ada.* verified."
+    - "Post-soak: retire public :80/:443 binds on caddy-edge hosts; add idc01 as 3rd connector; retire api.*/tony-ha.* names."
+    - "Start the idc01 standby ada-* bundle before relying on the failover path; ssot.security.idc03.yml still missing."
