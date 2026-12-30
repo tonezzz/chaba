@@ -1,0 +1,58 @@
+id: fleet-status-mddb-growth-metric-likely-b-198301
+title: 'fleet-status mddb growth metric likely bogus: cms +72G/wk on a 5.3G DB'
+column: backlog
+updated: 2026-12-30 13:31
+autonomy: t2
+tags:
+- ops
+- mddb
+- metrics
+- bug
+spec: 'fleet-status rollup (ssot.chaba.memory fleet-status / host-vitals producer) reports ''mddb cms 5.2G (+72G/wk!)''
+  and warns growth exceeds 5G/wk. Verified live 2026-12-30: mddb-cms data dir is 5.3G total, mddb.db=5.3G, disk
+  40% - a +72G/wk rate is physically impossible for the DB file itself. Likely measuring the wrong thing: mddb.db.ann/
+  vector-index churn, embed-queue write amplification, WAL, or a derivative-of-derivative bug in the growth calc.
+  TASK: find the metric source (probably scripts/ producing fleet-status or ssot.health vitals), fix the measurement
+  to track mddb.db file size (or dir du) over a real window, and re-evaluate whether ANY mddb bank has genuine runaway
+  growth. Context: mddb-cms compaction on 2026-11-30 shrank 37.6G->1.4G but swap failed mid-run (mv: cannot stat
+  inside container) - current 5.3G DB provenance is post-incident regrowth; verify integrity was already done (collections
+  healthy, checksums present).'
+action:
+  type: dispatch
+  lane: free_lane
+ref: OPS-3753
+comms:
+- at: 2026-12-30 13:31
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 13:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-30 13:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (review/idle
+    shares churn, collection, compaction, growth, post, regrowth)'
+- at: 2026-12-30 13:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares metric, swap,
+    wrong)'
+- at: 2026-12-30 13:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/queued shares rollup,
+    vital)'
+- at: 2026-12-30 13:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares swap,
+    total)'
+- at: 2026-12-30 13:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stale-quantized-ann-checkpoint-db70e3'' (backlog/idle
+    shares ann, bug, collection, vector)'
+- at: 2026-12-30 13:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares exceed, healthy, real)'
+- at: 2026-12-30 13:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares bug,
+    container)'
