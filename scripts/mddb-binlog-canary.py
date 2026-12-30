@@ -350,7 +350,7 @@ def main():
                     # inbox_dir is <repo>/docs/ssot/focus-inbox — only a
                     # writable checkout may hold the file; elsewhere the
                     # /inbox door lands it on the served checkout.
-                    inbox_repo = inbox_dir.parents[3]
+                    inbox_repo = inbox_dir.parents[2]
                     if not local_writable(inbox_repo):
                         res = emit_doc(
                             make_inbox_item(reasons, metrics, breach_secs,
