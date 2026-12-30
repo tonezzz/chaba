@@ -1,7 +1,7 @@
 id: board4-fleet-table-mark-suspended-claim-3e6f56
 title: 'board4 fleet table: mark suspended/claim-denied hosts so +elig stops lying'
 column: backlog
-updated: 2026-12-30 16:40
+updated: 2026-12-30 17:04
 priority: medium
 tags:
 - board
@@ -117,4 +117,10 @@ comms:
   text: 'Done inline (not dispatched) — PR #567 merged: runner_suspend map in ssot.kanban.yml, claim_suspended_hosts()
     in dispatch_repos, /queue hosts[].avail flags, fleet table ⊘ badges. Suspended/denied hosts no longer vote in
     eligible/blocked/unreported.'
+- at: 2026-12-30 17:04
+  from: devin
+  text: 'Correction (PR #572): tony-macbook suspension was stale — #564 re-enabled dispatch 2026-12-30 (push:chaba
+    verified, labels.conf live, timer firing 60s, 59 ok verdicts). runner_suspend entry removed; host now counts
+    as claim capacity again. Lesson: check runner_fleet re-enable provenance before adding suspend entries — suspension
+    state has TWO sources (runner_claim_deny + runner_suspend) and both need the same freshness check.'
 ref: KNB-3773
