@@ -2534,6 +2534,44 @@ class SpecGapAutoCardTest(unittest.TestCase):
         self.assertEqual(
             saved["action"]["sweep"]["spec_cov_carded"], child)
 
+    def test_child_inherits_parent_ansible_disposition(self):
+        # OPS-3150: a spec-gap remainder does the same class of work as
+        # its parent — an absent `ansible:` makes the child an instant
+        # A1/A2 wound when it queues (2026-12-30 drain: half the
+        # offenders were spec-gap children of stamped parents)
+        card = self._parent("ansible-parent-card")
+        card["ansible"] = "ansible/playbooks/jobs-units-converge.yml"
+        self._write(card)
+        posts = []
+
+        def fake_post(path, body):
+            posts.append((path, dict(body)))
+            return {"message": "ok"}
+
+        with mock.patch.object(ms, "api_post", fake_post):
+            ms._maybe_card_spec_gap(card, self.GAP, dry=False,
+                                    by_id={card["id"]: card})
+        card_posts = [b for p, b in posts if p == "/card"]
+        self.assertEqual(len(card_posts), 1)
+        self.assertEqual(card_posts[0]["ansible"],
+                         "ansible/playbooks/jobs-units-converge.yml")
+
+    def test_child_omits_ansible_when_parent_has_none(self):
+        card = self._parent("no-ansible-parent")
+        self._write(card)
+        posts = []
+
+        def fake_post(path, body):
+            posts.append((path, dict(body)))
+            return {"message": "ok"}
+
+        with mock.patch.object(ms, "api_post", fake_post):
+            ms._maybe_card_spec_gap(card, self.GAP, dry=False,
+                                    by_id={card["id"]: card})
+        card_posts = [b for p, b in posts if p == "/card"]
+        self.assertEqual(len(card_posts), 1)
+        self.assertNotIn("ansible", card_posts[0])
+
     def test_identical_live_spec_gap_dedupes_by_signature(self):
         # the -spe card's two items are identical to the live
         # -spec-gap parent's — a second auto-card is a duplicate
