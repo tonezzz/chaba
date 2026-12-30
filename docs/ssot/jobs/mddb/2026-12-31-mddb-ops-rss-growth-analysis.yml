@@ -1,0 +1,231 @@
+---
+title: "mddb-ops per-cycle RSS regrowth — root-cause analysis + GOMEMLIMIT revert"
+subtitle: >
+  2026-12-31: follow-up to the 7-day 6h-cadence review. What actually
+  drives memory.current from ~500-800MB post-restart to the 1536MB
+  MemoryHigh ceiling each cycle, hypothesis-by-hypothesis ruling, and
+  the landed mitigation (GOMEMLIMIT 4096->1300MiB revert).
+icon: chart-line
+card: mddb-ops-rss-growth-write-path
+ref: MEM-3741
+date: 2026-12-31
+status: analysis-recorded + mitigation-landed
+owner: devin
+
+question: |
+  Card mddb-ops-rss-growth-write-path (MEM-3741): the 6h cadence +
+  mddb-memory-guard manage the symptom; name what drives the per-cycle
+  regrowth and either land a mitigation or rule each hypothesis out.
+  Hypotheses: (a) bbolt freelist/page-cache tied to MEM-3288 delete
+  churn, (b) host-logs ingest ~88k docs/day + 30s TTL cleanup,
+  (c) embedding-queue pressure (WARN 'embedding job dropped' bursts
+  12-30 04:32), (d) Go runtime heap retention vs live set
+  (GOMEMLIMIT/GOGC vs cgroup).
+
+evidence:
+  live_metrics_2026-12-31: |
+    GET http://100.102.134.91:11026/metrics + /v1/stats + /health,
+    ~2.1h into the 22:30 +07 cycle (uptime 7663s), three /metrics
+    samples 20s apart:
+      - go_memstats_alloc_bytes    310MB -> 364MB -> 640MB  (live+floating)
+      - go_memstats_heap_inuse     325MB -> 379MB -> 655MB  (GC sawtooth
+        caught live: heap_inuse doubled in 40s under ingest churn,
+        ~8MB/s alloc bursts)
+      - go_memstats_sys_bytes      960.1MB stable across samples
+        (~916MiB — memory obtained from OS, incl. free spans the
+        background scavenger has not yet returned)
+      - go_goroutines 18-22 — flat, no goroutine leak
+      - mddb_embedding_provider_configured 0 — embedding OFF
+      - mddb_db_write_transactions_total 2,415,5xx->2,415,9xx (~12/s at
+        sample time; ~2.4M cumulative since restart — heavy early-cycle
+        burst then settle, consistent with post-restart catch-up)
+      - /v1/stats: databaseSize 17,482,412,032 (17.5GB — regrown from
+        4.3G post-compact 12-29, ~+13G in ~2d, MEM-3288 trajectory);
+        host-logs 296,684 docs / 1,495,202 idxmeta entries,
+        device-telemetry 8,877 docs / 61,395 idxmeta
+      - countsPending=true on all collections (stats walk not yet run)
+  memory_stat_split_2026-12-30: |
+    Card comms [data 2026-12-30]: at ceiling memory.stat shows
+    anon=832MB (Go heap+runtime+freelist map) + file=728MB (page
+    cache — bbolt mmap reads) + kernel~50MB. ~52/46 anon/file split.
+  code_facts: |
+    mddb-fork services/mddbd (github.com/tonezzz/mddb @ f080ccb):
+      - bbolt v1.5.0, FreelistType=FreelistMapType (in-heap
+        map[pgid]struct{} for the whole process lifetime),
+        MDDB_FREELIST_SYNC=true on ops -> freelist persisted per
+        commit AND held in memory; InitialMmapSize=100MB, file mmap
+        grows to cover the 17.5GB DB -> faulted pages = file page
+        cache (reclaimable clean pages).
+      - TTLManager.StartCleanup(30s) — main.go:536; reaper deletes
+        expired docs via deleteDocumentInternal (bbolt write tx each).
+      - Embedding worker dropJob() warns + drops on queue_full /
+        provider_circuit_open; provider_configured=0 now.
+      - In-memory caches are all bounded: search cache
+        MDDB_SEARCH_CACHE_SIZE=500, collection-config + api-key maps
+        small. No doc cache. Live heap ~310-650MB is working set +
+        tx/node churn, not an unbounded structure.
+      - metaIndexCount = count of idxmeta bucket keys
+        (meta|<coll>|<key>|<value>|<docID>, stats_cache.go) — file-side
+        bbolt data (~5-9 entries/doc on host-logs), drives DB size and
+        page-cache working set, not heap directly.
+  config_history: |
+    stacks/idc03/mddb-ops/mddb-ops.container GOMEMLIMIT:
+      2026-12-04 GOMEMLIMIT=2000MiB (2G-container era)
+      2026-12-12 -> 1300MiB (commit 661311c9f98): ops wedged ~19h in
+        memcg reclaim at current 1.65G > high 1.5G; "GOMEMLIMIT sat
+        above the guard's MemoryHigh=1536M so the Go GC target lived
+        inside the throttle zone" — IDENTICAL failure signature.
+      2026-12-28 -> 4096MiB (commit ec803f77c8c, MEM-3288): claimed
+        "cgroup MemoryMax is now ~16.7GB" — stale/wrong: the
+        idc03-memory-guard drop-in (MemoryHigh=1536M/MemoryMax=2048M,
+        ansible/playbooks/idc03-memory-guard.yml) was already live.
+        Motivation was GC thrash on delete-path collapse (~2.6 docs/s);
+        that was fixed at source by mddb:2.19.16-deletebatch
+        (BatchDeleter + batched afterDelete, ~2800 docs/s live bench
+        12-29) — the comment's own "revisit if delete-batch latency
+        stays high" condition resolved toward revert.
+      Leader quadlet documents the intended invariant: GOMEMLIMIT
+      2800MiB < MemoryHigh 3800M, "non-heap (bbolt page cache, vector
+      index) rides on top of the Go heap target".
+    Deploy path for the revert: mddb-ops-maintenance.yml converge lane
+    (untagged tasks: copy stacks quadlet -> daemon-reload -> restart on
+    change -> health gate) runs via scheduled ansible-converge-check;
+    container-quadlet-converge is digest-only for this file. Next
+    mddb-ops restart (6h cadence) applies the env regardless.
+
+regrowth_model: |
+  Per 6h cycle memory.current climbs ~500-800MB -> ~1536MB ceiling.
+  Component deltas (post-restart floor -> at-ceiling, from the 12-30
+  memory.stat split + live Go metrics):
+    anon  ~400MB -> ~832-960MB   (+~450-550MB)
+      = Go runtime arena at GOGC=150 equilibrium. heap_inuse
+        oscillates ~325->655MB+ between GCs (live alloc ~310-640MB);
+        sys stabilizes ~916MiB because the background scavenger repays
+        free-span debt on its own clock and never catches up under
+        sustained ~8MB/s alloc churn -> ~300-600MB of the anon figure
+        is freed-but-unreturned spans. GOMEMLIMIT=4096MiB is ~4x the
+        cgroup high, so neither GC goal nor scavenger feels the real
+        ceiling; the kernel's memory.high does the enforcing by
+        reclaiming page cache first (why the service never wedges
+        under 6h cadence — there is always ~400-500MB of clean cache
+        to reclaim).
+      + bbolt FreelistMapType heap map grows with DB file bloat
+        (17.5GB file, est. free-page count in the low millions ->
+        order ~50-200MB) — a slow multi-day drift on top of the fast
+        sawtooth, shared root cause with MEM-3288 file regrowth.
+    file  ~100MB -> ~728MB       (+~600MB, largest single delta)
+      = bbolt mmap page cache: idxmeta (1.5M host-logs entries), docs,
+        rev, freelist and meta pages faulted in progressively as
+        ingest/TTL/delete/search touch them. Reclaimable — the kernel
+        lets it fill whatever anon leaves under memory.high, which is
+        why memory.current pins AT the ceiling rather than below it.
+    kernel ~50MB constant.
+  So the sawtooth top is structural (memory.high + demand > high),
+  not a leak: goroutines flat at ~20, live heap bounded, all caches
+  bounded. What is actually wrong is the anon side running ~2-3x its
+  live set with the GC limit pointed at 4GB while the cgroup throttles
+  at 1.5GB — the exact inversion behind the 12-12 wedge, and the
+  reason a large transient alloc burst (prune-old-docs /v1/export of
+  ~300k-doc host-logs, stats walks, compaction-adjacent ops) can push
+  anon toward the high and leave no reclaim room.
+
+hypothesis_rulings:
+  - id: a
+    verdict: IN (partial — page-cache side confirmed, freelist heap secondary)
+    note: >-
+      file=728MB at ceiling IS the bbolt mmap working set on a 17.5GB
+      delete-churned file — the largest single component of the
+      regrowth delta. metaIndexCount/idxmeta is file-side (feeds page
+      cache size, not heap). RSS-side share: FreelistMapType holds the
+      freelist as an in-heap Go map that grows with file bloat —
+      est. tens-to-~200MB, a multi-day drift rather than the fast
+      sawtooth. Shares the MEM-3288 churn root cause; the durable fix
+      stays file-side (compact cadence + fork delete path, both
+      shipped 12-29).
+  - id: b
+    verdict: IN as workload driver (not a defect)
+    note: >-
+      ~88k docs/day host-logs ingest + TTL reaper every 30s
+      (main.go:536 StartCleanup(30s), per-doc deleteDocumentInternal
+      write tx) + delete-batch churn is the engine producing the
+      ~8MB/s alloc bursts and ~12-300 bbolt write tx/s that keep both
+      heap arena and page-cache working set expanded. It sets the
+      slope; nothing here is broken — reducing ingest/retention would
+      lower the ceiling pressure but is a capacity decision, not this
+      card's fix.
+  - id: c
+    verdict: OUT (was a transient contributor 12-29/30, now inert)
+    note: >-
+      mddb_embedding_provider_configured=0 verified live 12-31;
+      MDDB_EMBEDDING_AUTODETECT=0 pinned 12-30 11:38 (fe0d10bd7de)
+      after the 04:32 WARN bursts — those were the pre-pin autodetect
+      backlog drain (ollama on :11434, ~1 embed/s + 2 embed workers,
+      the idc03 CPU-saturation driver). Queue is bounded
+      (MDDB_EMBEDDING_QUEUE_SIZE) and dropJob only warns+drops. No
+      embedding RSS pressure remains.
+  - id: d
+    verdict: IN — top actionable contributor (config defect, precedented)
+    note: >-
+      GOMEMLIMIT=4096MiB > MemoryHigh=1536M inverts the invariant the
+      leader quadlet documents and that fixed the identical 12-12
+      wedge at 1300MiB. Live proof: sys=916MiB vs heap_inuse
+      325-655MB — ~300-600MB scavenger-held free spans; heap_inuse
+      doubled in 40s under churn. The 12-28 raise to 4096 rested on a
+      stale "cgroup ~16.7GB" premise and targeted the delete-path
+      collapse that 2.19.16-deletebatch then fixed at source.
+
+top_contributor: |
+  Named: Go runtime heap retention under a mis-set GOMEMLIMIT (d).
+  Rationale: the file page cache (~728MB) is the largest raw
+  component, but it is reclaimable clean cache the kernel manages —
+  it is why the service never wedges, not why it is at risk. The anon
+  side (~832-960MB, ~2-3x the ~310-650MB live heap) is the part that
+  can crowd out reclaim room during transient bursts; it is inflated
+  by GOGC=150 pacing plus scavenger debt, and unbounded above by a
+  GOMEMLIMIT pointing at 4GB against a 1.5GB cgroup. Secondary
+  contributors: bbolt page-cache working set (a, unavoidable demand)
+  and FreelistMapType heap growth tracking MEM-3288 file bloat.
+
+mitigation: |
+  Landed: stacks/idc03/mddb-ops/mddb-ops.container GOMEMLIMIT
+  4096MiB -> 1300MiB (the exact value that resolved the identical
+  2026-12-12 wedge), comment rewritten to record the invariant
+  (GOMEMLIMIT < MemoryHigh) and why the 4096 bump is reverted.
+  GOGC=150 left unchanged (matches leader; a GOGC experiment is a
+  separate CPU-vs-RSS tradeoff on an already saturated host).
+  Deploys via the existing converge lane (mddb-ops-maintenance.yml
+  untagged run / container-quadlet path) and applies at the next
+  mddb-ops restart — the 6h cadence bounds time-to-live at <=6h even
+  if converge lags.
+  Expected effect: steady-state memory.current still rides ~MemoryHigh
+  (page cache refills whatever anon frees — that is memory.high working
+  as designed, not a regression); the change caps anon during transient
+  alloc bursts (exports, stats walks) so clean cache always has reclaim
+  room — i.e. it buys wedge margin and should trim the 26/2050
+  over-high excursion samples, it will NOT pull memory.current below
+  the ceiling.
+  Before/after sampler evidence: before = this doc's live /metrics
+  (sys 916MiB, heap_inuse 325-655MB) + 12-30 memory.stat split;
+  after = mddb-memory-series.jsonl post-deploy (sampler job already
+  records current/peak/high/max every 5min — no new instrumentation
+  needed). Verification: after next restart following converge, check
+  /metrics go_memstats_sys_bytes during a burst window and the
+  sampler series for over-high sample count vs the 26/2050 baseline.
+
+followups:
+  - "If post-deploy series still shows anon-driven over-high spikes,
+    next lever is GOGC (150 -> ~100) at a measured GC-CPU cost, or a
+    fork change to fadvise/madvise the bbolt mmap — both need their
+    own card."
+  - "MEM-3288 file-side regrowth remains the durable driver of both
+    page-cache working set and freelist-map heap; compact cadence +
+    deletebatch already shipped — watch mddb-ops-growth-check."
+
+related:
+  parent_card: restart-cadence-evidence-2026-12
+  review_doc: docs/ssot/jobs/mddb/2026-12-30-mddb-ops-6h-cadence-7d-review.yml
+  disk_side_card: mddb-ops-db-regrowth-delete-churn-bloat-20261225 (MEM-3288)
+  prior_wedge_fix: commit 661311c9f98 (2026-12-12, GOMEMLIMIT 2000->1300MiB)
+  reverted_bump: commit ec803f77c8c / PR #469 (2026-12-28, ->4096MiB)
+  sampler_job: mddb-memory-sampler (ssot.jobs.yml)
+  guard_job: mddb-memory-guard (ssot.jobs.yml)
