@@ -1,7 +1,7 @@
 id: conformance-openchamber-update-ungated-patch-loss
 title: 'openchamber-update.yml: ungated npm install/restart can drop managed OpenChamber patches'
 column: doing
-updated: 2026-12-31 00:14
+updated: 2026-12-31 00:15
 brief: 'Conformance drift from sweep 20261229: playbook bypasses the governed openchamber-update.service patch chain
   and has no approval/card gate.'
 priority: medium
@@ -53,6 +53,7 @@ action:
   queued_at: 1798600978
   runner: tony-macbook
   attempts: 1
+  task_id: 20261231-001459-context-conformance-audit-of-a
 ref: AUD-3735
 comms:
 - at: 2026-12-30 10:22
@@ -419,7 +420,18 @@ comms:
 - at: 2026-12-31 00:14
   from: tony-macbook
   text: claimed
+- at: 2026-12-31 00:15
+  from: chaba
+  text: started devin-task-20261231-001459-context-conformance-audit-of-a on tony-macbook (dispatch executor=devin)
+- at: 2026-12-31 00:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): "ansible-playbook exists on con01 (~/.local/bin, core 2.21.7) and ~/.config/secr;
+    [conformance-sweep-20261226] attempt 2 running on tony-dell: prior attempt never; Mutating ansible playbooks
+    in this repo converge on a gated-apply pattern (`*_ap; [config-drift-audit] tony-macbook apport-autoreport.service:
+    confirmed failing —; "On hosts without ~/.config/secrets/ansible-vault-password, ansible-playbook fai; Ungated-mutation
+    playbooks keep surfacing in this sweep famil'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
 claim:
   since: 2026-12-31 00:14
+  session: 20261231-001459-context-conformance-audit-of-a
