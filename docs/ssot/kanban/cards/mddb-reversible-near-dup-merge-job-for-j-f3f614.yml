@@ -1,7 +1,7 @@
 id: mddb-reversible-near-dup-merge-job-for-j-f3f614
 title: mddb reversible near-dup merge job for job/* banks — devin-handoff/devin-tony
-column: doing
-updated: 2026-12-31 00:48
+column: review
+updated: 2026-12-31 00:55
 priority: medium
 tags:
 - mddb
@@ -20,7 +20,7 @@ spec: 'Follow-up from mddb-data-consolidation-eval (MEM-3012, report docs/report
   batch through the recall eval golden set before/after.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798613311
   touched_paths:
   - docs/call
@@ -35,6 +35,9 @@ action:
     session_gone: 2026-12-29 20:53
   runner: tony-macbook
   task_id: 20261231-001725-follow-up-from-mddb-data-conso
+  result: 'exit=0 /devin-dispatch/tasks/20261231-001725-follow-up-from-mddb-data-conso/transcript.json | devin-task-20261231-001725-follow-up-from-mddb-data-conso.service:
+    Consumed 12min 4.842s CPU time over 31min 32.148s wall clock time, 759.8M memory peak.'
+  verified: true
 comms:
 - at: 2026-12-29 19:35
   from: chaba
@@ -410,10 +413,36 @@ comms:
     + merge pointers + dedup_prev_status sentinel), subcommands scan/apply/revert/gate. Shakedown on ada-ha-bank-devin-tony
     (4486 docs): 246 stamped, 18 skipped, 0 failed; recall gate unchanged (vector r@10 0.5, fts 1.0 before+after);
     revert dry-run = exactly 246. 27 text + 450 v'
+- at: 2026-12-31 00:55
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261231-001725-follow-up-from-mddb-data-conso/transcript.json
+    | devin-task-20261231-001725'
+- at: 2026-12-31 00:55
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 00:55
+  from: chaba
+  text: pushed dispatch/20261231-001725-follow-up-from-mddb-data-conso to origin
+- at: 2026-12-31 00:55
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 00:55
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-31 00:55
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 00:55
+  from: chaba
+  text: auto-merged 847c111a (dispatch/20261231-001725-follow-up-from-mddb-data-conso) → origin/master
+- at: 2026-12-31 00:55
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-001725-follow-up-from-mddb-data-conso,
+    branch dispatch/20261231-001725-follow-up-from-mddb-data-conso'
 ref: MEM-3646
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval follow-up — job script + mddb meta writes, no host/service changes'
 claim:
   since: 2026-12-31 00:16
-  session: 20261231-001725-follow-up-from-mddb-data-conso
 review_kind: verify
