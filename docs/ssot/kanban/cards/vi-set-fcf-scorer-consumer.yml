@@ -1,0 +1,76 @@
+id: vi-set-fcf-scorer-consumer
+title: 'VI: set_fcf derived-FCF cache field has zero consumers — pick a scorer consumer or retire'
+column: backlog
+updated: 2026-12-30 15:25
+priority: low
+tags:
+- vi
+- cashflow
+- scorer-v2
+- advisory
+spec: 'Problem: scripts/vi-fcf-derive.py (card vi-thai-cashflow-fix, merged 2026-12-29) writes a set_fcf field into
+  all 88 TH fundamentals cache records on tony-dell (per-year fcf_derived/fcf_literal, disclosed pre_fin_cf/ocf/icf,
+  latest_fcf/latest_pre_fin_cf; 94.3% coverage, median APE 31% vs disclosed). Code-verified 2026-12-30 (docs/reports/vi-moat-proxies-2026-12-30.md):
+  NOTHING reads set_fcf — vi-score.py, vi-paper.py, vi-backtest.py all ignore it. The FCF-fed score legs (balance_sheet.fcf_s,
+  valuation fcf_yield/iv_fcf) still read Yahoo annualFreeCashFlow timeseries, which is spotty for a few .BK names.
+
+  Task: decide the consumer. Options: (a) v2-only fallback in compute_metrics — when annualFreeCashFlow/annualCapitalExpenditure
+  series are missing for a .BK name, substitute set_fcf latest disclosed_pre_fin_cf (FI) / fcf_derived (non-FI)
+  for fcf legs, and -disclosed_icf for capex_rev (needs validation: ICF includes M&A, != capex); (b) leave cached
+  for the PIT/backtest lane only; (c) retire the field if no consumer materialises. Evidence input: vi-moat-proxies-2026-12-30.md
+  coverage table + next refresh moat.coverage block.
+
+  Acceptance: decision recorded (card comment or docs/ssot/jobs note); if (a), implemented scorer-v2-only with tests
+  and documented error bounds; live v1 untouched.
+
+  Constraints: advisory only — MUST NOT touch live vi-score.py v1 paths or live vi-paper.py selection. Cross-refs:
+  vi-thai-cashflow-fix, vi-moat-proxy-replace, vi-bank-scorecard.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3765
+comms:
+- at: 2026-12-30 15:25
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
+    conformance-lib-bench-ungated-staging (host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-moat-proxy-replace'' (doing/running shares capex, moat, proxy,
+    replace, rev, scorer)'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-bank-scorecard'' (review/done shares coverage, moat, scorecard,
+    scorer)'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares field, validation)'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-heldout-tests'' (review/queued shares derive, derived)'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares advisory, coverage,
+    yahoo, zero)'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares compute, coverage, pick, pit)'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares nothing, paper,
+    pit, table)'
+- at: 2026-12-30 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares sery, untouched,
+    yahoo)'
