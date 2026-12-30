@@ -1,7 +1,7 @@
 id: fleet-status-mddb-growth-metric-likely-b-198301
 title: 'fleet-status mddb growth metric likely bogus: cms +72G/wk on a 5.3G DB'
-column: backlog
-updated: 2026-12-30 19:24
+column: done
+updated: 2026-12-30 20:14
 autonomy: t2
 tags:
 - ops
@@ -20,7 +20,7 @@ spec: 'fleet-status rollup (ssot.chaba.memory fleet-status / host-vitals produce
 action:
   type: dispatch
   lane: free_lane
-  status: queued
+  status: done
   queued_at: 1798621950
   executor: devin
 ref: OPS-3753
@@ -208,6 +208,14 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 20:14
+  from: chaba
+  text: '[verified 2026-12-30] Already fixed by e42671578 (OPS-3753, PR #569): mddb_growth() now resets the regression
+    epoch on >50% single-step drops (compaction discontinuity) — the +72G/wk was least-squares slope across a compaction
+    boundary. Code verified in master; job hosts pick it up via chaba-repo-sync. Closing.'
+- at: 2026-12-30 20:14
+  from: chaba
+  text: closed by chaba
 spec_verified: '2026-12-30'
 ansible: 'na: metric-source code investigation + fix, no infra mutation'
 claim: {}
