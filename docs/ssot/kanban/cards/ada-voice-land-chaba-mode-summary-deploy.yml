@@ -1,7 +1,7 @@
 id: ada-voice-land-chaba-mode-summary-deploy
 title: 'ada-voice: land CHABA_MEMORY session-summary fix + prod deploy gate'
 column: review
-updated: 2026-12-31 00:19
+updated: 2026-12-31 00:29
 brief: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane). Lands stranded commit bfe62e5b
   (CHABA_MEMORY=1 guest lanes skip _update_summary MDDB/bank writes — kills the KeyError ''personal'' bank spam
   on ada-guest :8011) onto ada-voice origin/main, then deploy-preflight owns the idc03 prod deploy on approve.'
@@ -108,6 +108,22 @@ deploy:
   note: 'Carries the deploy: gate for the CHABA_MEMORY session-summary landing (parent ada-voice-chaba-mode-session-summary-wri-1c17d7;
     Tony approved ''push branch, merge to main, run canonical ada deploy on idc03 (restart ada-guest)'' 2026-12-29).
     On approve deploy-preflight runs ~/.local/bin/deploy-ada.sh on'
+  status: preflight
+  preflight:
+    at: 2026-12-31 00:29
+    merge_sha: null
+    files: '?'
+    tests: see card comms (close-out gate)
+    comms_tail:
+    - 'done: git am of chaba-mode-summary-bfe62e5b.patch.txt clean on origin/main 8fc7fd0 -> fix commit 31e95c3
+      (+8 backend/con'
+    - 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261231-001621-land-deploy-dispatch-carries-d/transcript.json
+      | devin'
+    - ran under executor=devin provider=devin
+    - pushed dispatch/20261231-001621-land-deploy-dispatch-carries-d to origin
+    - 'test gate failed — merge held: tests/test_ada_consult.py'
+    - 'worktree kept: unmerged commits — HEAD not in origin/main'
+  request_id: deploy-ada-voice-land-chaba-mode-summary-deploy
 ref: OPS-3738
 comms:
 - at: 2026-12-30 11:12
@@ -483,6 +499,40 @@ comms:
 - at: 2026-12-31 00:19
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/main'
+- at: 2026-12-31 00:29
+  from: chaba
+  text: 'raised request deploy-ada-voice-land-chaba-mode-summary-deploy: Deploy ada-voice-land-chaba-mode-summary-deploy
+    to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/deploy'
+- at: 2026-12-31 00:29
+  from: chaba
+  text: 'deploy gate: preflight done — approval request deploy-ada-voice-land-chaba-mode-summary-deploy raised (default
+    hold)'
 claim:
   since: 2026-12-31 00:15
 review_kind: verify
+requests:
+- id: deploy-ada-voice-land-chaba-mode-summary-deploy
+  ask: 'Deploy ada-voice-land-chaba-mode-summary-deploy to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/deploy-ada.sh
+
+    rollback: git revert the merge commit on ada-voice (see comms)
+
+    verify: GET http://127.0.0.1:8002/api/health must return ok
+
+
+    Preflight: merge=? files=? tests=see card comms (close-out gate)'
+  status: open
+  at: 2026-12-31 00:29
+  from: chaba
+  options:
+  - approve — run the deploy now
+  - hold — keep merged, do not deploy
+  - abort — do not deploy
+  suggested: hold — keep merged, do not deploy
