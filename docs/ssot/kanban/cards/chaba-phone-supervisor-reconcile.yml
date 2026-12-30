@@ -1,7 +1,7 @@
 id: chaba-phone-supervisor-reconcile
 title: 'chaba-phone: reconcile nest-agent.py + svc.sh into asymmetric supervisor hierarchy'
 column: backlog
-updated: 2026-12-30 20:29
+updated: 2026-12-30 20:58
 spec: 'Two supervisors now coexist on the Honor X5d (chaba-phone): nest-agent.py (watchdog+heartbeat+phone-cmd,
   built 2026-12-18) and ~/svc.sh (service manager added by a parallel session 2026-12-22). Reconcile into ONE hierarchy
   to avoid restart storms and split-brain.
@@ -466,24 +466,22 @@ comms:
 - at: 2026-12-30 20:23
   from: chaba
   text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-30 20:58
+  from: tony
+  text: retry requested
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798633215
+  status: queued
+  queued_at: 1798639125
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261230-202207-two-supervisors-now-coexist-on.service: Failed with result ''exit-code''.
     | devin-task-20261230-202207-two-supervisors-now-coexist-on.service: Consumed 4.688s CPU time over 5.024s wall
     clock time, 292.1M memory peak.'
-  result: 'exit=1 evin-task-20261230-202207-two-supervisors-now-coexist-on.service: Failed with result ''exit-code''.
-    | devin-task-20261230-202207-two-supervisors-now-coexist-on.service: Consumed 4.688s CPU time over 5.024s wall
-    clock time, 292.1M memory peak.'
-  runner: tony-omen
-  task_id: 20261230-202207-two-supervisors-now-coexist-on
 claim:
   since: 2026-12-30 20:20
