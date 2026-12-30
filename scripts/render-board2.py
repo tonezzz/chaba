@@ -2184,15 +2184,13 @@ def main():
     man = yaml.load(MANIFEST.read_text(), Loader=_rb._YAML_LOADER)
     card_dir = REPO / man["card_dir"]
     out_path = REPO / "stacks/web/public/apps/board2/index.html"
-    # board3 preview (OPS board3-action-viz): same render, same payload,
-    # template gated by __B3__ — board2 stays byte-comparable for
-    # before/after review. board3 reuses board2's archive page (its
-    # archive.json is 30MB+; not worth a second copy) via an absolute
-    # link rewrite before the version hash.
-    # board4 (feat/board4-fleet-telemetry): board3 + fleet telemetry —
+    # /apps/board/ IS the promoted board4 UI (2026-12-30) — it owns the
+    # archive page too. board2/3/4 stay emitted as experimentals for
+    # before/after comparison; their archive links point at /board's.
     # __B4__ gates the flag, __B4_BLOCK__ injects the fleet-dock JS so
-    # board2/board3 output stays byte-identical. Same archive reuse.
-    apps = [("board2", "0", "", True),
+    # board2/board3 output stays byte-identical.
+    apps = [("board", "1", B4_BLOCK_JS, True),
+            ("board2", "0", "", False),
             ("board3", "1", "", False),
             ("board4", "1", B4_BLOCK_JS, False)]
 
@@ -2259,7 +2257,7 @@ def main():
                     .replace("__B4_BLOCK__", b4block))
         if not own_archive:
             page = page.replace('href="archive.html"',
-                                'href="/apps/board2/archive.html"')
+                                'href="/apps/board/archive.html"')
 
         # page_version hashes the template BEFORE the self-referential
         # __PAGE_VER__/__GENERATED__ slots are filled — any markup/
@@ -2286,7 +2284,7 @@ def main():
     if state_hash is not None:
         STATE.write_text(state_hash + "\n")
     _rb._flush_mcache()
-    print(f"wrote board2 + board3 + board4 ({len(cards)} cards)"
+    print(f"wrote board (board4) + board2 + board3 + board4 ({len(cards)} cards)"
           + (f", {n_att_total} attachments mirrored" if n_att_total else ""))
     return 0
 

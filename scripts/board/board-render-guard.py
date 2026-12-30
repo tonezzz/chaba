@@ -60,6 +60,12 @@ THRESHOLD = 2
 # Markers must be strings that ONLY the removed feature emitted —
 # 'cp-rows'/'cp-rk'/'cp-rv' stay (detail Activity table still uses them).
 REMOVED_MARKERS = {
+    # /apps/board/index.html is the promoted board4 UI (render-board2.py)
+    # — same regression gate as the experimental copies
+    "stacks/web/public/apps/board/index.html": (
+        'id="control"', "renderControl(", "cpFetchLive", "cp-head",
+        "cpPane", "cpSection",
+    ),
     "stacks/web/public/apps/board2/index.html": (
         'id="control"', "renderControl(", "cpFetchLive", "cp-head",
         "cpPane", "cpSection",
