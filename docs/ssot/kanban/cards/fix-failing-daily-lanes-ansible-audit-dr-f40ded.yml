@@ -1,7 +1,7 @@
 id: fix-failing-daily-lanes-ansible-audit-dr-f40ded
 title: 'Fix failing daily lanes: ansible audit drift + idc03 job failures'
-column: doing
-updated: 2026-12-30 09:27
+column: backlog
+updated: 2026-12-30 09:28
 spec: 'Goal: reduce recurring failed-lane noise by fixing the concrete root causes found in the 2026-12-24 lane
   check.
 
@@ -273,6 +273,13 @@ comms:
     [config-drift-audit 2026-12-21 06:48] drift signature chang; [config-drift-audit] [config-drift-audit 2026-12-22
     06:49] drift signature chang; [config-drift-audit] [config-drift-audit 2026-12-23 06:50] drift signature chang;
     [config-drift-audit] [config-drift-audit 2026-12-26 06:50] dr'
+- at: 2026-12-30 09:28
+  from: tony-omen
+  text: 'finished (failed): exit=1 vin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Failed with
+    result ''exit-code''. | devin-task-202 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-30 09:28
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 09:58'
 spec_verified: '2026-12-24'
 ansible: 'na: in-session code/script fixes in chaba worktree; host-key/drift/NLM queue are ops decisions tracked
   in card'
@@ -280,15 +287,18 @@ action:
   sweep:
     stalled_claim: 2026-12-25 20:30
   type: dispatch
-  status: running
-  queued_at: 1798552377
+  status: queued
+  queued_at: 1798597689
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: tony-omen
   repo: chaba
   attempts: 1
-  task_id: 20261230-092641-goal-reduce-recurring-failed-l
+  result: 'exit=1 vin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Failed with result ''exit-code''.
+    | devin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Consumed 5.948s CPU time over 28.099s wall
+    clock time, 300.3M memory peak.'
+  last_failure: 'exit=1 vin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Failed with result ''exit-code''.
+    | devin-task-20261230-092641-goal-reduce-recurring-failed-l.service: Consumed 5.948s CPU time over 28.099s wall
+    clock time, 300.3M memory peak.'
 claim:
   since: 2026-12-30 09:22
-  session: 20261230-092641-goal-reduce-recurring-failed-l
