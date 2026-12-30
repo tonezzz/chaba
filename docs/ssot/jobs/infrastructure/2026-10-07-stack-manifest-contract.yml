@@ -1,0 +1,74 @@
+id: 2026-10-07-stack-manifest-contract
+title: Manifest contract + stack-preflight ports gate + idc01/idc02 retrofit
+date: "2026-10-07"
+domain: infrastructure
+card: service-onboarding-standard
+actor: devin (dispatch worktree dispatch/20261007-201223-manifest-contract-stacks-host-)
+status: done
+
+context: |
+  Card adopted 2026-10-07 ("Yes — adopt + start retrofit"). Prior sessions
+  had shipped the preflight skeleton (5d162142) and 14 manifests on
+  idc03/tony-dell/idc01-follower (b5681526). This session finished the
+  contract (ports gate — the one spec'd check the skeleton lacked) and
+  closed the remaining retrofit gaps: idc02 had NO repo stack dir at all,
+  idc01 caddy-edge and the retired idc01 mddb leader had no manifests.
+
+contract: |
+  stacks/<host>/<svc>/stack.yml fields: id, host, description, unit
+  (default <id>.service), status (deployed|retired), verify, secrets[],
+  requires[] (ssh:/tool:/remote-tool:/tcp:/vol:), state[] (dirs), ports[]
+  (addr:port[/udp]; PublishPort= in sibling *.container auto-derived),
+  restore. Deploy order: manifest first, preflight green, then units.
+  Canonical doc = docstring of scripts/stack-preflight.py.
+
+preflight_changes:
+  - "ports gate: ss -tlnH on host; free->ok, held by own unit (pid->cgroup
+     resolution)->ok, foreign unit/proc->FAIL naming the owner"
+  - "rootless-podman sockets hide owner (userns); conmon/rootlessport/podman
+     procs or unresolvable -> fallback to 'systemctl --user is-active <unit>'"
+  - "status: retired manifests gate that the unit stays down (is-active
+     must not be 'active') — tombstone for the masked idc01 mddb leader"
+  - "new requires type vol:<podman-volume> (ollama-data was listed under
+     state: — a literal 'mkdir -p podman volume ollama-data' stray dir had
+     been created on idc03 by the earlier sweep; removed)"
+  - "state gate now reports 'present' vs 'created' (was always 'created')"
+  - "--all sweep mode over stacks/*/*/stack.yml"
+  - "bug fix: loop var shadowed manifest path (crashed publish_ports)"
+
+retrofit_added:
+  - "stacks/idc02/mddb/ — repo quadlet copied from live with secret line
+     swapped for EnvironmentFile=%h/.config/secrets/mddb.env (idc01
+     convention: 'live file has it inline — do not copy back'); stale
+     live Description ('follower of idc01') noted, env correctly targets
+     idc03. Secret externalized on-host 2026-10-07 (value never printed)."
+  - "stacks/idc02/caddy-edge/ — quadlet + manifest (wildcard :80/:443,
+     tony-ha.surf-thailand.com -> tailnet backends)"
+  - "stacks/idc01/caddy-edge/stack.yml — standby twin (157.85.110.99 +
+     100.74.146.0)"
+  - "stacks/idc01/mddb/stack.yml — status: retired tombstone (masked
+     leader; do-not-redeploy documented)"
+  - "ports: backfilled on all 16 pre-existing manifests; state: pruned of
+     the non-path ollama volume entry -> vol: require"
+
+live_host_changes:
+  - "idc02: created ~/.config/secrets/mddb.env (600) by extracting
+     MDDB_REPLICATION_SECRET from the live quadlet on-host — enables the
+     EnvironmentFile repo copy; live unit untouched (next redeploy drops
+     the inline secret)"
+  - "idc03: rmdir stray '~/podman volume ollama-data' (empty, created by
+     earlier preflight sweep's mkdir-on-non-path bug)"
+
+sweep_result:
+  - "python3 scripts/stack-preflight.py --all -> 20/20 PASS"
+  - "negative test: fake manifest declaring 127.0.0.1:8001 on idc03 FAILs
+     'held by ada-pi-pwa.service' (exit 1)"
+
+not_done:
+  - "idc02 also runs camwall-edge, mddb-ops, open-jev, ada-lab — outside
+     card's retrofit list, no manifests yet"
+  - "live idc02 mddb.container still carries inline secret + stale
+     Description until a real redeploy"
+  - "7-gate standard's other legs (units-in-repo check, SSOT-row check,
+     drift-audit leg) not yet automated in preflight — ports/secrets/
+     requires/state/verify are"

@@ -1,0 +1,35 @@
+title: HA/michael worktree sync — verification + chaba-tony-dell lane addendum
+card: ha-michael-worktree-sync
+date: 2026-10-05
+dispatch: 20261005-132452-reconcile-ha-michael-related-w
+status: done
+
+summary: |
+  Duplicate dispatch of ha-michael-worktree-sync (132452, queued 3 min before
+  the completing session 132701). Independently reproduced the worktree/branch
+  classification, then verified the sibling's result on origin/master:
+  6 diverged dispatch branches merged, 4 archive-tagged, 15 worktrees+branches
+  removed, sunsynk battery-3/4 WIP snapshotted. See primary record:
+  docs/ssot/jobs/infrastructure/2026-10-05-ha-michael-worktree-sync.yml and
+  docs/ssot/audit/ha-michael-worktree-sync-20261005.md.
+
+additional_findings:
+  repo: /home/tony/CascadeProjects/chaba-tony-dell  # separate clone, not in dispatch whitelist
+  stuck_state:
+    - 'main checkout mid interactive-rebase onto 8182733f, "no commands remaining" — needs git rebase --continue/--abort; 22 modified kanban card files (live writer)'
+    - 'local master in ~/CascadeProjects/chaba behind origin/master, fast-forwardable, 1 dirty file'
+  diverged_lanes:
+    - {branch: tony-ha, ahead: 45, patch_equiv: 0, worktree: chaba-tony-dell-worktrees/tony-ha, dirty_files: 3, note: 'cast/desktop-caster dashboard lane, last commit 2026-09-11 — needs merge/archive decision'}
+    - {branch: test/ultralytics-yolo-ha, ahead: 24, patch_equiv: 1, note: 'mixed live-drift lane (cast-cam, vms move, mddb, devin lessons)'}
+    - {branch: experiment/tony-dell-task-runner, ahead: 11, patch_equiv: 4}
+    - {branch: chaba.h3, ahead: 1158, behind: 3519, note: 'ancient host lane — archive-tag candidate only'}
+  merged_dead:
+    branches: [iphone-dev, tmp_master_for_deploy, drift/tony-dell-live-2026-09-30]
+    detached_worktrees_merged: [chaba-kanban-sync, chaba-tony-dell-experiment, chaba-tony-dell-worktrees/master]
+    note: 'detached checkouts likely live workspaces for sync jobs — left in place'
+
+open_items:
+  - 'finish or abort the suspended rebase in ~/CascadeProjects/chaba-tony-dell'
+  - 'disposition decision for tony-ha / test-ultralytics-yolo-ha / experiment / chaba.h3 lanes'
+  - 'sunsynk: pick e52346e vs wip/bat34-uncommitted-snapshot-20261005, then npm build + tsc before merge'
+  - 'devin-dispatch dedupe: this card spawned two sessions 3 min apart'

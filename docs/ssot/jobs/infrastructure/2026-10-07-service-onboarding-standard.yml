@@ -1,0 +1,97 @@
+id: 2026-10-07-service-onboarding-standard
+title: Service onboarding standard adopted — manifest contract + stack-preflight gates
+date: "2026-10-07"
+domain: infrastructure
+card: service-onboarding-standard
+actor: devin (dispatch worktree dispatch/20261007-201019-manifest-contract-stacks-host-)
+status: done
+
+summary: >-
+  Tony adopted the onboarding standard 2026-10-07 ("Yes — adopt + start
+  retrofit"). This run closed the remaining gaps: the ports-free gate that
+  the spec required but the skeleton lacked, sweep mode for the drift-audit
+  leg, and the five manifests still missing from the retrofit list.
+
+standard:
+  gates:
+    - 1. manifest — stacks/<host>/<svc>/stack.yml exists before deploy
+    - 2. units in repo — quadlet/.service committed next to the manifest
+    - 3. secrets declared — every env/key path listed in secrets[] (existence
+         checked, contents never read; mddb quadlets keep
+         MDDB_REPLICATION_SECRET inline by convention)
+    - 4. health verify — verify: command that proves the service is live
+    - 5. SSOT row first — service registered in ssot.services.yml /
+         ssot.health.yml before traffic moves
+    - 6. deploy + verify — preflight green, then units, then --apply-verify
+    - 7. drift audit leg — `scripts/stack-preflight.py stacks` sweeps every
+         manifest; a gate regressing = drift caught
+
+manifest_contract:
+  path: stacks/<host>/<svc>/stack.yml
+  fields:
+    id: service id (default unit name is "<id>.service")
+    host: ssh alias the service runs on
+    description: what it is + migration context
+    verify: shell run on the host (only with --apply-verify)
+    secrets: paths that must exist on the host (" — note" suffix allowed)
+    requires: "ssh:<alias> | tool:<bin> | remote-tool:<host>:<bin> |
+               tcp:<host>:<port>; anything else prints as a manual note"
+    state: dirs that must exist (created if missing — the fix, not a fail)
+    ports: "host ports the service binds: '8080', 'ip:8080', '53/udp';
+            merged with PublishPort= from *.container in the same dir"
+    unit: systemd unit name override (default "<id>.service")
+    restore: restore/runbook text (documentation only)
+    status: deployed | standby | retired
+  status_semantics:
+    deployed: all gates run; bound port OK only if <unit> is active
+    standby: all gates run; ports expected free; verify skipped
+    retired: single gate — <unit> must NOT be active (masked is a pass)
+
+preflight:
+  script: scripts/stack-preflight.py
+  usage:
+    - "stack-preflight.py stacks/<host>/<svc>/stack.yml"
+    - "stack-preflight.py stacks/<host>/<svc>/stack.yml --apply-verify"
+    - "stack-preflight.py stacks          # sweep all manifests (drift audit)"
+    - "stack-preflight.py stacks/idc03    # sweep one host"
+  ports_gate:
+    sources: manifest ports[] + PublishPort= lines in dir's *.container files
+    semantics: >-
+      ss on the host: free -> ok (pre-deploy). Bound -> ok only when
+      <unit> is-active=active (re-deploy of a live service). Bound with the
+      unit down/inactive -> FAIL (port squatted by something else).
+  deploy_order: manifest first -> preflight green -> install units ->
+    --apply-verify. Never deploy a service with no manifest.
+
+retrofit_this_run:
+  added:
+    - >-
+      stacks/idc02/mddb/{stack.yml,mddb.container} — follower quadlet pulled
+      verbatim from live (repo convention — replication secret inline; the
+      deployed unit's Description still says "follower of idc01" — stale
+      string, leader addr is correct; noted in the manifest)
+    - stacks/idc01/caddy-edge/stack.yml — standby edge, ports 80/443
+    - >-
+      stacks/idc01/mddb/stack.yml — status retired for the masked old
+      leader; documents "never unmask" (dual leaders fork the stream)
+    - >-
+      stacks/mn01/ada-ha-tony/stack.yml — status standby (units installed,
+      disabled+inactive; caddy proxies to idc03)
+    - stacks/mn01/ada-ha-michael/stack.yml — same
+  sweep_result: 21/21 manifests green (2026-10-07, --apply-verify)
+
+observed_drift:
+  - idc02 mddb quadlet Description says "follower of idc01" — cosmetic,
+    leader addr correct; fix on next unit touch
+  - idc02 :11025 bound by rootlessport — not declared by the mddb unit;
+    publisher unidentified, flagged in the manifest for follow-up
+
+not_retrofitted:
+  reason: outside the card's named list (mddb x3, caddy-edge, ada stack,
+    secrets-backup, board-api, chaba-report-api)
+  candidates_next:
+    - idc01 camwall-edge, doc-archive, gemini-ollama-proxy, input-bridge,
+      mddb-panel, ollama, line-relay, tg-relay, open-notebook
+    - tony-dell chaba-guest, gev-gemini, michael-dev, node-red,
+      notebooklm-rest, tony-ha
+    - stacks/services/* shared stacks (xmeye-vms, cast-browser, ada-scenario)
