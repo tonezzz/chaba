@@ -84,3 +84,52 @@ EW +2.57% at fwd5 is likewise mostly beta.
 Re-check: mark the same 5 fire-date names (plus KTB/BAY as extended
 members) at fwd21 ~mid-Jan; if EW fwd21 ≥ +2% with hit ≥ 0.6 →
 persist confirmed; < +1% or majority negative → decay/noise.
+
+## Interim update — fwd21 progress (dispatch 20261230-154711, PM)
+
+Data unchanged since the morning mark — latest close is still
+2026-12-29 (12-30 session in progress at write time; tier panel
+thru 12-28 + Yahoo 12-29). **5 of 21 trading sessions elapsed.**
+Scan state (`data/set_anomaly_scan/state.json`, thru 12-29): no new
+BANK members since BAY joined 12-29 — 12-24/25/28 had zero BANK
+gainers; the 12-29 run re-qualified BAY+KKP+TTB.
+
+### Accrued vs fwd21 baselines (fire-5 EW = +2.72% at day 5)
+
+| basis | accrued @day5 | fwd21 reference |
+|---|---|---|
+| member fwd21 event mean — up regime | +2.72% | +2.90% (n=10888) |
+| member fwd21 event mean — dn regime | +2.72% | +1.12% (n=1330) |
+| BANK cluster-day sector fwd21 — up | sector EW +2.57% | +2.55% (n=100) |
+
+Read: the basket has already banked ~the full dn-regime fwd21
+expectation and ~94% of the up-regime mean with 16 sessions to go;
+sector-level accrued (+2.57%) already equals the typical BANK
+cluster-day *full-horizon* fwd21 (+2.55%).
+
+### Historical analog — sector fwd5 → fwd21 (`cluster_days`)
+
+Conditioning on the observed sector EW fwd5 (+2.57% ≈ the ≥+2.5%
+bucket):
+
+| cohort | n | mean fwd21 | median | p25 | hit>0 | frac ≥+2.55% |
+|---|---|---|---|---|---|---|
+| BANK cluster-days, fwd5 ≥ +2.5% | 23 | +7.33% | +6.99% | +1.78% | 0.83 | 0.75 |
+| all sectors, fwd5 ≥ +2.5% | 741 | +7.99% | +6.62% | +1.81% | 0.83 | 0.72 |
+| all sectors regime=dn, fwd5 ≥ +2.0% | 80 | +7.33% | +5.95% | +0.77% | 0.80 | — |
+
+Caveats: sector-level (`sec_fwd`) analog, not member-level; all 23
+BANK analogs were up-regime days — dn BANK cluster-days n=3, so no
+regime-matched sector analog exists (the dn pooled row is the
+honest regime proxy); dispersion is wide (BANK bucket min −8.8% /
+max +25.1%); ~77% of accrued gain is the 12-29 beta rally (SET
++2.11% fwd5). Treat as a momentum-persistence prior, not a forecast.
+
+### Verdict unchanged: persist — provisional (n=1)
+
+Nothing in the interim data argues decay; nothing yet distinguishes
+persist from a hot beta week. The fwd21 mark (~2027-01-21/22 —
+21st trading day after fire, only Jan-1 holiday assumed) remains
+the decider and is delegated to time-gated card
+`bank-momfit-cluster-fwd21-recheck-2027-01-21` (filed unarmed;
+release `do=queue` on/after 2027-01-21).
