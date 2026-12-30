@@ -1,0 +1,90 @@
+id: viz-auto-hide-show-only-while-phone-musi-0955ba
+title: 'viz auto-hide: show only while phone music plays'
+column: doing
+updated: 2026-12-30 13:32
+tags:
+- viz
+- phone
+- music
+spec: 'viz displays must show only while music is playing on the phone (Tony 2026-12-30). Design: (1) input-bridge
+  server.mjs POST /viz accepts a `playing` boolean merged into viz-now like action/theme; (2) viz app.js director
+  poll: playing===false -> idle/blank screen (pause media, stop canvas); playing===true -> normal; playing absent
+  -> legacy always-show. Staleness: phone re-posts {playing:true} every 60s while playing; display treats playing===true
+  with playingAt older than 180s as stale -> idle (covers phone death). (3) chaba-phone: new VizStateAgent (or MusicPlayer
+  hook) watches MusicPlayer.isPlaying — POST {playing:true} on start/resume + every 60s heartbeat while playing,
+  {playing:false} on pause/stop/end, to https://tony-dell.taila0626a.ts.net/api/input-bridge/viz (keyless, tailnet).
+  (4) send-viz.sh passes playing= through for manual override. Files: stacks/web/input-bridge/server.mjs, stacks/web/public/apps/viz/app.js,
+  chaba-phone agent/ + MusicPlayer.kt, scripts/viz/send-viz.sh. Done when: pause on phone -> physical viz blanks
+  within ~2min; play -> viz resumes; CRD :20 unaffected.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798612353
+  touched_paths:
+  - host:tony-dell
+  - scripts/viz/send-viz.sh
+  - stacks/web/input-bridge/server.mjs
+  - stacks/web/public/apps/viz/app.js
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-30 13:32
+  from: chaba
+  text: classified as devin (fallback conf 0.20)
+- at: 2026-12-30 13:32
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
+    conformance-lib-bench-ungated-staging (host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-offline-20261230'' (backlog/idle shares heartbeat, physical,
+    tailnet, true)'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares like, treat)'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (review/done shares http, music, public,
+    viz)'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares media, music, viz, while)'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''live-music-viz-apps-viz'' (review/done shares music, screen, viz)'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-host-roles-missing-fleet-servers-20261230'' (backlog/idle
+    shares alway, server, web)'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares death,
+    end, staleness)'
+- at: 2026-12-30 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares stack,
+    web)'
+ref: OPS-3754
+awaiting_action: true
