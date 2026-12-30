@@ -211,6 +211,32 @@ domains:
                            # 2026-12-29-p0-rust-ablation.md,
                            # 2026-12-30-p0-followup-reps-ref-tests.md,
                            # 2026-12-30-qwen25coder-stage1-screen.md
+                           # PYTHON SUBSET SWEEP 2026-12-29/30
+                           # (BEN-3570, OPS-3605/3631/3663):
+                           # --backend litellm added (OpenAI-compat
+                           # proxy, fleet key resolution, ollama queue
+                           # saturation made raw ollama unusable).
+                           # 4-arm pct sweep on subset-coding (n=25,
+                           # fix-iters 3): self-pytest flash-lite 24,
+                           # haiku 21, nemotron-ultra 12 — but
+                           # HELD-OUT (heldout_tests.py, tests
+                           # synthesized from prompt+reference_diff,
+                           # cached per task_key) ALL arms converge:
+                           # flash-lite 7/25, nemotron-ultra 7/25
+                           # (IDENTICAL pass set), haiku 5/23.
+                           # diff_f1 (score_diff.py vs reference_diff):
+                           # haiku 0.449 > nemotron-ultra 0.435 >
+                           # flash-lite 0.322. Self-grade inflates
+                           # ~3.4x; fix-iters' +32 pytest transferred
+                           # ZERO to held-out. BENCH SATURATED —
+                           # only ~7/25 records are behaviorally
+                           # testable in isolation. Next: OPS-3745
+                           # selfcontained corpus (synthetic/
+                           # filtered self-contained coding tasks).
+                           # Infra: verifier subprocess timeouts now
+                           # return failure rows (d2657d3f991 —
+                           # infinite-loop generated tests used to
+                           # crash whole sweeps).
     scorer: >-
       LANDED 2026-12-28 (OPS-3566): evals/nestcode/run_eval.py — stage-1
       {pseudocode,tests[]} JSON -> stage-2 impl+tests -> pytest / cargo
@@ -228,6 +254,13 @@ domains:
       hidden reference-test suite (model #[cfg(test)] stripped,
       gold-validated heldout_ref module appended before cargo test —
       self-consistency no longer the only signal).
+      EXTENDED 2026-12-30 (OPS-3605/3631/3663): --backend litellm
+      (NESTCODE_LITELLM, fleet litellm_key() resolution,
+      --reasoning-effort, --stage1/2-tokens), score_diff.py
+      token-F1 vs reference_diff, heldout_tests.py python held-out
+      suites (synthesized once per task_key from prompt+
+      reference_diff, cached in heldout/, shared across arms),
+      --store-raw persists stage2_raw for offline rescoring.
     eval_home: >-
       evals/nestcode/ for arm packets (manifest/results/report/verdict
       per docs/kb/ncm-jev-nest-exploration-procedure.md packet
