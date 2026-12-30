@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-30 08:29
+updated: 2026-12-30 08:31
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,11 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-25 09:52
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec echo SD1+Ly5jYWNoZTtjZCAkSC9odWdnaW5nZmFjZS9odWI7eGFyZ3MgLXIgcm0gLWYgPC90bXAvaGZvcnBoYW5zMjtweXRob24zIC1tIHBpcCBjYW`:\n9.1M\t/home/tony/.cache/pip\n4.0K\t/home/tony/.cache/trivy\n52M\t/home/tony/.npm\n5.6G\t/home/tony/.cache/huggingface/hub/blobs\n/dev/nvme0n1p3
-    \ 418G  287G  114G  72% /home\nRC:0"
-  req: fdb6ab5ac4634da8838f33e6a4d98001
 - at: 2026-12-25 09:52
   from: chaba
   text: '[honor-x5d] phone-cmd `status`:
@@ -1234,6 +1229,13 @@ comms:
     (has extras) }\n\nException occurred while executing 'start':\njava.lang.SecurityException: Permission Denial:
     package=com.android.shell does not belong to uid=10218\n\tat com.android.server.wm.ActivityTaskManagerService.assertPackageMatchesCallingUid(ActivityTaskManagerService.java:2"
   req: 01418a778d6d4b53a22a7e63c9370eb4
+- at: 2026-12-30 08:31
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec /system/bin/am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+    --es open_module diagnostics 2>&1; echo `:\nStarting: Intent { cmp=dev.chaba.phone.debug/dev.chaba.phone.MainActivity
+    (has extras) }\n\nException occurred while executing 'start':\njava.lang.SecurityException: Permission Denial:
+    package=com.android.shell does not belong to uid=10218\n\tat com.android.server.wm.ActivityTaskManagerService.assertPackageMatchesCallingUid(ActivityTaskManagerService.java:2"
+  req: 9a478036d6f94f46a3c3ad84a8cdbac2
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
