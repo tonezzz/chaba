@@ -1,7 +1,7 @@
 id: fleet-status-phone-vitals-lane
 title: 'fleet-status: add chaba-phone vitals lane via phoneapp /status.json'
 column: doing
-updated: 2026-12-30 14:37
+updated: 2026-12-30 14:40
 brief: The Honor phone is invisible in the daily fleet-status host-vitals rollup — VITALS_HOSTS only covers ssh-probeable
   Linux/macOS hosts and the phone's Telemetry (battery/temp/wifi/mem/storage) lives in phoneapp /status.json on
   :8000.
@@ -442,6 +442,13 @@ comms:
     + watchdog{}. Implementing phone lane probing both: status.json per spec (telemetry age exposes the freeze)
     + /phone-status for live vitals. Phone currently frozen (watchdog ssh=fail ~30m) — good live test of fail-soft
     path.'
+- at: 2026-12-30 14:40
+  from: devin
+  text: 'DONE (attempt 2, con01). Commit 9afbb057d4f on dispatch/20261230-143417-scripts-chaba-fleet-status-py-.
+    fleet-status.py gains a fail-soft phone lane: one - phone: line under host-vitals probing :8000/status.json
+    (spec fields + telemetry age) AND board-api /phone-status (live app{} heartbeat + watchdog{} when degraded).
+    KEY FINDING: status.json is a FROZEN snapshot — telemetry.py retired 2026-12-23 (OPS-3149); spec fields render
+    as explicitly-aged stale data, live batt/net come from the 5-min app'
 ansible: 'na: fleet-status.py producer change, not an ansible playbook'
 spec_verified: '2026-12-29'
 action:
