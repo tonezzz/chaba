@@ -2100,20 +2100,44 @@ function renderFleet() {
     body += `<div class="text-[11px] text-slate-600 italic">pipeline idle</div>`;
   }
 
-  // per-host rows: heartbeat + live claims + queue claimability,
+  // per-host table: heartbeat + live claims + queue claimability,
   // aggregated client-side from each queued item's eligible/blocked
-  const canClaim = {}, blk = {};
+  // verdicts (blocked values carry the runner's reason string).
+  const canClaim = {}, blk = {}, blkWhy = {}, nextPos = {}, runOn = {};
   for (const it of queued) {
-    for (const h of (it.eligible || [])) canClaim[h] = (canClaim[h] || 0) + 1;
-    for (const h of Object.keys(it.blocked || {})) blk[h] = (blk[h] || 0) + 1;
+    for (const h of (it.eligible || [])) {
+      canClaim[h] = (canClaim[h] || 0) + 1;
+      if (!nextPos[h] || (it.pos || 1e9) < nextPos[h]) nextPos[h] = it.pos;
+    }
+    for (const [h, reason] of Object.entries(it.blocked || {})) {
+      blk[h] = (blk[h] || 0) + 1;
+      const w = blkWhy[h] || (blkWhy[h] = {});
+      const key = String(reason || 'blocked').slice(0, 40);
+      w[key] = (w[key] || 0) + 1;
+    }
   }
+  for (const c of claimed) if (c.host) runOn[c.host] = (runOn[c.host] || 0) + 1;
   const hosts = (q && q.hosts && typeof q.hosts === 'object') ? q.hosts : {};
   const names = Object.keys(hosts).sort((a, b) =>
     ((hosts[b].active || []).length - (hosts[a].active || []).length)
     || ((canClaim[b] || 0) - (canClaim[a] || 0))
     || a.localeCompare(b));
   if (names.length) {
-    body += '<div class="mt-1.5">';
+    const topWhy = h => {
+      const w = blkWhy[h];
+      if (!w) return '';
+      return Object.entries(w).sort((a, b) => b[1] - a[1])[0][0];
+    };
+    body += '<div class="mt-1.5 overflow-x-auto"><table class="w-full text-[11px] leading-4">' +
+      '<thead><tr class="text-slate-500 text-left whitespace-nowrap">' +
+      '<th class="pr-2 font-normal">host</th><th class="pr-2 font-normal">hb</th>' +
+      '<th class="pr-2 font-normal text-right" title="live runner claims">▶</th>' +
+      '<th class="pr-2 font-normal text-right" title="queued cards this host can claim">+elig</th>' +
+      '<th class="pr-2 font-normal text-right" title="blocked verdicts">~blk</th>' +
+      '<th class="pr-2 font-normal text-right" title="running cards on host">run</th>' +
+      '<th class="pr-2 font-normal text-right" title="lowest queue pos this host can claim">next</th>' +
+      '<th class="font-normal" title="most common block reason">block reason</th>' +
+      '</tr></thead><tbody>';
     for (const h of names) {
       const hb = hosts[h] || {};
       const act = (hb.active || []).length;
@@ -2125,14 +2149,18 @@ function renderFleet() {
         `${canClaim[h] || 0} queued eligible`,
         `${blk[h] || 0} blocked verdicts`,
       ].join('\n');
-      body += `<div class="text-[11px] leading-4" title="${esc(tip)}">` +
-        `<span class="${dotc}">●</span> <b class="text-slate-200">${esc(hostShort(h))}</b>` +
-        (act ? ` <span class="text-sky-300">▶${act}</span>` : '') +
-        ` <span class="text-sky-200/80">+${canClaim[h] || 0}</span>` +
-        (blk[h] ? ` <span class="text-slate-500">~${blk[h]}</span>` : '') +
-        ` <span class="${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</span></div>`;
+      body += `<tr class="border-t border-slate-800/60" title="${esc(tip)}">` +
+        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="text-slate-200 font-normal">${esc(hostShort(h))}</b></td>` +
+        `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</td>` +
+        `<td class="pr-2 py-px text-right text-sky-300">${act || ''}</td>` +
+        `<td class="pr-2 py-px text-right text-sky-200/80">${canClaim[h] || 0}</td>` +
+        `<td class="pr-2 py-px text-right text-slate-500">${blk[h] || ''}</td>` +
+        `<td class="pr-2 py-px text-right text-violet-300">${runOn[h] || ''}</td>` +
+        `<td class="pr-2 py-px text-right text-amber-200/80">${nextPos[h] ? '#' + nextPos[h] : ''}</td>` +
+        `<td class="py-px text-slate-500 truncate max-w-[9rem]">${esc(topWhy(h))}</td>` +
+        `</tr>`;
     }
-    body += '</div>';
+    body += '</tbody></table></div>';
   }
 
   // running claims — card-level truth from /queue (host + unit + age)
