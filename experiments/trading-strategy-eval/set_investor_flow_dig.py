@@ -6,7 +6,8 @@ Spec asked for per-stock net foreign/institutional/local buy-sell pressure
 (level + change + z-score vs trailing year) vs fwd 1d/5d/10d returns on the
 set_pit_stocks panel, decile lift + Spearman IC, conditioned on jump scores.
 
-DATA REALITY (verified 2026-12-29 against the shared tier):
+DATA REALITY (verified 2026-12-31 against the shared tier + dispatch
+backfill):
   * set-foreign-trade.csv      — MONTHLY market-level foreign buy/sell on SET,
                                  Million Baht, 1995-01..2026-11 (~383 obs).
                                  Only adequately-powered flow series.
@@ -14,14 +15,25 @@ DATA REALITY (verified 2026-12-29 against the shared tier):
                                  snapshots in 4 clusters (2022-05, 2022-12,
                                  2023-02, 2023-03); no denominators for the
                                  chart5d rows -> net-share intensity only.
-  * set_nvdr_stock_daily.csv   — per-symbol NVDR buy/sell, but only
-                                 2026-12-18..2026-12-25 (6 sessions, ~490 syms).
-                                 Forward-only accumulation; no history.
-  * set_short_sales_daily.csv  — per-symbol short-sale stats, same 6 sessions.
+  * set_nvdr_stock_daily.csv   — per-symbol NVDR buy/sell. Forward accrual
+                                 began 2026-12-18; --backfill-nvdr reaches
+                                 the API's ~1-month wall -> 19 usable sessions
+                                 2026-11-30..2026-12-29 (9,113 symbol-days)
+                                 as of the 2026-12-31 gen-3 run. No deeper
+                                 history exists free.
+  * set_short_sales_daily.csv  — per-symbol short-sale stats, same window
+                                 family (~6mo API depth via --backfill-short,
+                                 not yet run — OPS-3588).
   * settrade_flow/*.jsonl      — settrade biglot + shortsales collector output,
                                  2 sessions (2026-12-24/25), job accruing daily.
   * set_jump_risk_scores{,_up,_dn}.csv — daily per-symbol jump-hazard scores
                                  2000-01..2026-12-25 (covers the NVDR window).
+  * NO per-stock investor-type endpoint exists on set.or.th (probed
+                                 2026-12-31: quote-page XHR sniff + 10
+                                 candidate paths all 404; market-level
+                                 /api/set/market/{mkt}/investor-type ignores
+                                 date params -> latest day only). NVDR flow
+                                 is the only per-stock pressure proxy.
 
 There is NO daily per-stock investor-flow history — the specced study cannot
 run as written. This script runs every feasible variant and emits the evidence
@@ -599,23 +611,24 @@ def main():
             "Specced per-stock daily investor-flow history does not exist "
             "beyond the ~1-month set.or.th API window (NVDR/short-sales "
             "accrue forward-only from 2026-12-18; --backfill-nvdr reaches "
-            "~1mo — 18 sessions 2026-11-30..12-28 as of 2026-12-29; "
-            "investor-type daily is market-level trailing-5d; wayback is "
-            "27 scattered days 2022-23). Only powered series = monthly "
-            "foreign trade 1995->2026-11: weak positive pooled IC at "
-            "realistic publication lag (fz24 pub15 IC +0.10/+0.10/+0.09 "
+            "~1mo — 19 sessions 2026-11-30..12-29 as of 2026-12-31; "
+            "investor-type daily is market-level trailing-5d and no "
+            "per-stock investor-type endpoint exists (probed 2026-12-31); "
+            "wayback is 27 scattered days 2022-23). Only powered series = "
+            "monthly foreign trade 1995->2026-11: weak positive pooled IC "
+            "at realistic publication lag (fz24 pub15 IC +0.10/+0.10/+0.09 "
             "at fwd1/5/10d) but per-year sign ~coin-flip and consistent "
             "with prior OPS-2625 finding that forward corr is return "
-            "autocorrelation, not flow information. 18-session NVDR "
-            "per-stock window: fwd1 IC ~0.00-0.04 nil, fwd5 weak +0.02, "
-            "fwd10 mixed; feat_z20 (trailing-20obs proxy for the "
-            "specced trailing-year z) +0.04/+0.08 on 6/2 daily ICs = "
-            "anecdote; flow does NOT resolve jump direction "
-            "(sign-agree 0.40-0.55 in high-jump subsets vs 0.5 null; "
-            "earlier 6d high-jump contrarian cell did not replicate). "
-            "Direction-signal candidate: UNPROVEN — needs ~60+ "
-            "sessions of accrued per-stock flow (OPS-3588 backfill + "
-            "forward accrual) before a real test."
+            "autocorrelation, not flow information. 19-session NVDR "
+            "per-stock window (9,113 symbol-days): fwd1 IC ~0.00-0.03 "
+            "nil, fwd5 weak +0.02..+0.11, fwd10 negative; feat_z20 "
+            "(trailing-20obs proxy for the specced trailing-year z) "
+            "+0.03/+0.11 on 7/3 daily ICs = anecdote; flow does NOT "
+            "resolve jump direction (sign-agree 0.41-0.52 in jump "
+            "subsets vs 0.5 null; earlier 6d high-jump contrarian cell "
+            "did not replicate). Direction-signal candidate: UNPROVEN — "
+            "needs ~60+ sessions of accrued per-stock flow (OPS-3588 "
+            "backfill + forward accrual) before a real test."
         ),
     }
 
