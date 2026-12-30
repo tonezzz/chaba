@@ -667,18 +667,39 @@ free_lane_aliases:
   cloudflare_workers_ai:       # deployed, NOT yet opencode-verified
     note: >-
       OpenAI-compatible api_base .../accounts/<acct>/ai/v1, CF_API_WORKER_TOKEN.
-      Free tier = 10k neurons/day (exhausted 2026-11-13 during eval).
+      Free tier = 10k neurons/day ACCOUNT-WIDE (Workers plan), shared by
+      LiteLLM cf-* aliases AND any Workers-AI/Agents binding on the account
+      (hello-agent pilot, OPS-3752). Exhausted 2026-11-13 during eval and
+      again 2026-12-30 ~09:20 UTC — LiteLLM spend attribution that day:
+      bench key 92 cf-mistral-small calls (all failures, ~48k prompt tok,
+      06:22-07:41 UTC loop) + litellm-probe health trickle; prior days show
+      ~200 calls/day per cf model (probe sweeps) and cf-qwen38-27b dominates
+      tokens (~330k/day, voice-free fallback + evals). 7-day LiteLLM total
+      ~8k calls / ~1.75M tokens. Failed calls still bill prompt neurons.
       model_info context caps set from CF catalog. Known limits:
       llama-3.3-70b ctx=24k (too small for opencode), gpt-oss-120b rejects
-      array content parts opencode sends. Retest after daily neuron reset.
-    models:
+      array content parts opencode sends. Retest after daily neuron reset
+      (00:00 UTC). Paid plan = $5/mo + $0.011/1k neurons overage.
+    models:                       # live model_list in stacks/idc02/litellm/config.yaml (2026-12-30)
       - cf-llama-70b            # @cf/meta/llama-3.3-70b-instruct-fp8-fast (24k ctx)
-      - cf-llama-8b             # @cf/meta/llama-3.1-8b-instruct-fp8 (32k)
-      - cf-qwen3-30b            # @cf/qwen/qwen3-30b-a3b-fp8 (32k, reasoning)
+      - cf-qwen38-27b           # @cf/qwen/qwen3.8-27b — heaviest token user (voice-free tail)
       - cf-gpt-oss-120b         # @cf/openai/gpt-oss-120b (128k, reasoning)
+      - cf-llama4-scout         # @cf/meta/llama-4-scout-17b-16e-instruct
       - cf-mistral-small        # @cf/mistralai/mistral-small-3.1-24b-instruct (128k)
-      - cf-nemotron-120b        # @cf/nvidia/nemotron-3-120b-a12b (256k, reasoning)
+      - cf-gemma4-26b           # @cf/google/gemma-4-26b-a4b-it
       - cf-embed-m3             # @cf/baai/bge-m3 embeddings (1024d)
+    agents_platform:            # OPS-3752 pilot findings (2026-12-30)
+      deploy: stacks/cloudflare/hello-agent/ -> chaba-hello-agent.tonezzzz.workers.dev
+      deploy_credential: >-
+        cloudflare.env deploy-scope credential (Workers Scripts Edit) —
+        value lives only in ~/.config/secrets/, never in SSOT
+      model_gate: >-
+        @cf/deepseek-ai/deepseek-v4.1-flash-1214 is PAID-GATED on Workers Free;
+        default model is @cf/qwen/qwen3.8-27b. Per-session model pinning means
+        fresh agent names are needed after a model change.
+      status: >-
+        plumbing verified end-to-end (POST->DO->transcript GET); inference
+        blocked by shared 10k-neuron daily cap until reset or Workers Paid.
   not_added:
     opencode_zen: >-
       Zen free models (opencode/big-pickle, deepseek-v4.1-flash-free,
