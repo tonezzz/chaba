@@ -1,7 +1,7 @@
 id: opencode-phone-termux-proxy-durable
 title: Make OpenCode phone proxy durable on chaba-phone
-column: backlog
-updated: 2026-12-30 10:55
+column: doing
+updated: 2026-12-30 11:10
 brief: 'OpenCode Android pairing proof 2026-12-21: Termux socat listens on 127.0.0.1:4096 and proxies through ssh
   con01 -> ssh idc02 -> nc 100.123.163.11 4096; /global/health returned 200. Helper $HOME/opencode-proxy.sh exists
   but must currently be rerun after Termux/reboot/process loss. No phone key remains authorized on idc02. Password
@@ -409,17 +409,20 @@ comms:
 - at: 2026-12-30 10:55
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:10
+  from: tony-omen
+  text: claimed
 ansible: 'na: Termux/phone bootstrap/watchdog config; no fleet ansible host provisioning'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798580196
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   result: 'exit=1 evin-task-20261229-213922-integrate-proxy-start-restart-.service: Failed with result ''exit-code''.
     | devin-task-20261229-213922-integrate-proxy-start-restart-.service: Consumed 4.303s CPU time over 5.107s wall
     clock time, 233.2M memory peak.'
@@ -431,8 +434,9 @@ action:
     close_held: 2026-12-30 04:16
     spec_cov_carded: opencode-phone-termux-proxy-durable-spec-gap
     apply_hold: 2026-12-30 04:31
+  runner: tony-omen
 claim:
-  since: 2026-12-30 03:30
+  since: 2026-12-30 11:10
 requests:
 - id: direct-phone-idc02-4096-path-keep-the-ss-552ad9
   ask: 'Direct phone->idc02:4096 path: keep the ssh-chain proxy or change the tailnet ACL? Verified 2026-12-30:
@@ -463,4 +467,3 @@ requests:
   suggested: I will unlock/wake the phone — resume this card for live verify after
   answer: I will unlock/wake the phone — resume this card for live verify after
 review_kind: verify
-awaiting_action: true
