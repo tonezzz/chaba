@@ -31,16 +31,20 @@ Environment=MDDB_AUTH_ENABLED=false
 Environment=MDDB_PRODUCTION=false
 Environment=MDDB_SEARCH_MAX_CONCURRENT=4
 Environment=MDDB_VERIFY_TIMEOUT=6h
-# GOMEMLIMIT 1300MiB -> 4096MiB (2026-12-28, card MEM-3288 / drain
-# evidence): stale from the 2G-container era — cgroup MemoryMax is now
-# ~16.7GB. GC thrash on large collection ops (export materialization,
-# delete-batch index churn) is the leading suspect for the collapsed
-# delete path (~2.6 docs/s vs ~23 docs/s baseline 2026-12-06). Live
-# quadlet already bumped + restarted 12-28 ~16:05; this commit keeps
-# converge from reverting it. Probe result inconclusive (backlog was
-# already drained); revisit if delete-batch latency stays high on the
-# next large collection.
-Environment=GOMEMLIMIT=4096MiB
+# GOMEMLIMIT must stay below the memory-guard cgroup MemoryHigh=1536M
+# (60-idc03-memory.conf via ansible/playbooks/idc03-memory-guard.yml) —
+# same rule the leader quadlet documents (2800MiB < 3800M). 1300MiB is
+# the value that fixed the identical 2026-12-12 wedge (GC target inside
+# the throttle zone). The 12-28 bump to 4096MiB rested on a stale
+# "cgroup ~16.7GB" premise — the guard cap was already live — and its
+# target symptom (delete-path collapse ~2.6 docs/s, MEM-3288) was fixed
+# at source by mddb:2.19.16-deletebatch (~2800 docs/s live bench
+# 12-29), so the revisit condition resolved toward revert. Live
+# /metrics 2026-12-31: sys=916MiB vs heap_inuse 325-655MB — ~300-600MB
+# scavenger-held free spans; the limit is a burst circuit-breaker
+# (export materialization, stats walks), not a steady-state pacer.
+# Applies on next mddb-ops restart (6h cadence or quadlet converge).
+Environment=GOMEMLIMIT=1300MiB
 Environment=GOGC=150
 # 2026-12-30 (card idc03-host-cpu-saturation-wedge-residual): pin embedding
 # OFF. mddb's autodetect probe found ollama on localhost:11434 at the
