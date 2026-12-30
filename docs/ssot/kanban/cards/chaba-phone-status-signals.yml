@@ -1,0 +1,77 @@
+id: chaba-phone-status-signals
+title: 'Chaba App: enrich debug /status + instrument silent agents'
+column: backlog
+updated: 2026-12-30 16:48
+brief: Debug /status emits only version/persona/ws_state/log_tail while the app knows far more. Merge DeviceOps.statusJson
+  fields, expose per-agent Diagnostics chips, control/hb/screen-capture/dcim state; add Diagnostics.status emitters
+  to agents that report nothing (dcim, location, wakeword, recorder, screencapture, debugserver).
+priority: medium
+spec_verified: '2026-12-30'
+ansible: 'na: local repo work in ~/CascadeProjects/chaba-phone — no live infra touched'
+spec: 'Two-part signal upgrade for the Chaba phone app debug plane.
+
+
+  1. Enrich GET /status on DebugServer (:8001): merge the fields DeviceOps.statusJson already produces (batt_pct/batt_status/batt_temp_c/wifi_ip/wifi_rssi/uptime/last_gps),
+  plus agents{} snapshot of every Diagnostics.statusOf entry {chip,detail,ts}, control channel state (isConnected/retries/lastPush
+  age), heartbeat last beat, screen_capture granted, mic_gated, earpiece, voice_armed/service running distinction
+  (ws_state currently conflates service-stopped vs voice-off — add service_running + voice_active fields), dcim
+  sync last result. Needs a Diagnostics.statusSnapshot() accessor returning all statuses.
+
+
+  2. Instrument zero-signal agents with Diagnostics.status() at start/tick/fail: DcimSync (run start/done/fail +
+  last Stats), LocationTracker (start/stop/fix accept), WakeWord (init/detect/fail), Recorder, ScreenCapture (consent
+  granted/denied/projection stopped/capture fail), DebugServer (start/stop/accept-loop death — rate-limit dropped-peer
+  logs), KeepAliveWorker. One-line emitters, no behavior change.
+
+
+  Done-when: GET /status returns the enriched JSON; every agent row on DiagnosticsScreen has a live chip; JVM suite
+  still green; assembleDebug builds.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798624134
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-30 16:48
+  from: chaba
+  text: classified as devin (kw:diagnos* conf 1.00)
+- at: 2026-12-30 16:48
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 16:48
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 16:48
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 16:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-debug-plane-v2'' (review/idle shares 8001, already,
+    capture, consent, debug, debugserver)'
+- at: 2026-12-30 16:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    death, limit, row)'
+- at: 2026-12-30 16:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares pct, row, tail)'
+- at: 2026-12-30 16:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-sector-source-switch-from-stale-le-dc4de7'' (review/idle
+    shares dropped, row, tail)'
+- at: 2026-12-30 16:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (review/done shares temp, wifi)'
+- at: 2026-12-30 16:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares change, field,
+    line)'
+- at: 2026-12-30 16:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-in-app-diagnostics-screen-ws-1b2266'' (review/done
+    shares diagnostic, heartbeat, stat)'
+note: Repo ~/CascadeProjects/chaba-phone. Follow-up to OPS-3760 debug server. Manual/session work — repo not in
+  dispatch whitelist.
+ref: OPS-3775
