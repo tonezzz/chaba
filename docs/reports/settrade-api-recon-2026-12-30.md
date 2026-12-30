@@ -18,12 +18,13 @@ run sync `XMLHttpRequest`s inside the SPA origin. Bridge polls ~60s.
 
 | Endpoint | Method | Returns |
 |---|---|---|
-| `apigw…/api/marketdata/v14/016/snapshot` | POST `{symbolList:[...]}` | per-symbol init/summary/**bidOffer**(best bid+ask+size)/projected — **top-of-book, works pre-market** |
+| `apigw…/api/marketdata/v14/016/snapshot` | POST `{symbolList:[...]}` | per-symbol init/summary/**bidOffer**/projected — **top-of-book, works pre-market**. `bidOffer`: `bidFlag`/`askFlag` ∈ `ATO`\|`NORMAL_PRICE` (ATO = auction-only order → **pre-open imbalance readable**), `bidPrice/bidVolume/askPrice/askVolume` |
+| `apigw…/api/marketdata/v14/016/historical-by-date/{SYM}?isExtended=` | GET | daily bars **~58 trading days only** (isExtended does not deepen) + per-day `pe`, `marketCap`, `dividendYield`, `avgPrice`, `totalValue`. 404 for delisted/renamed symbols |
 | `apigw…/api/marketdata/v3/016/quote/{SYM}?market=E` | GET | fundamentals: eps, pe, pbv, **percentYield**, marketStatus |
 | `apigw…/api/marketdata/v4/016/static-data/{SYM}?market=E` | GET | ceiling/floor circuit limits, tick size, firstBid/firstAsk, prev close |
 | `apigw…/api/marketdata/v14/016/historical-chart/{SYM}` | GET | daily OHLCV bars (observed back to ≥2026-08) |
 | `apigw…/api/marketdata/v14/016/intraday-chart/{SYM}` | GET | **current session only** (~135 bars, 3-min), pre-market skeleton before open |
-| `apigw…/api/marketdata/v14/016/volume-by-price/{SYM}` | GET | volume-by-price profile + sectorName (empty pre-market) |
+| `apigw…/api/marketdata/v14/016/volume-by-price/{SYM}` | GET | in-session aggregates: `percentBuyVol/SellVol/NoSideVol` at **stock + sector + market** level, `averageBuy/Sell`, sectorName, total buy/sell/noSide volume — **relative-flow feature in one call** |
 | `apigw…/api/marketdata/v14/016/volume-by-price-details/{SYM}?numberOfDays=N` | GET | same, N-day window (empty pre-market) |
 | `apigw…/api/marketdata/v14/016/market-summary` | GET | SET index + SET50/SET100/etc sub-indices |
 | `apigw…/api/marketdata/v4/016/instrument-list/equity` | GET | **full SET instrument list** (names TH/EN, ETF flags) |
@@ -86,6 +87,26 @@ failed with NetworkError (CORS/role). fis/v5 has portfolios/orders/deals
   5m panel gap if polled and accumulated daily.
 - WS depth capture at 10:00 open remains the path to real order-book stack.
 
+## Addendum — 2026-12-30 pm (first live session + sweep)
+
+- **Auction imbalance confirmed readable**: pre-open snapshot showed BANPU
+  `bidFlag=NORMAL_PRICE bidPrice=12.85 bidVolume=31,200` vs ~1.4k sell-side
+  ATO interest; the bid vanished before the bell (open flat 12.05–12.10).
+  Imbalances can be pulled — treat as context, not signal, until accumulated.
+- **All-symbol valuation sweep done**: `historical-by-date` over the 288-name
+  `set_pit_stocks_tr` universe → 224 symbols OK (59×404 delisted, 5 empty),
+  **12,930 daily rows** (2026-10-01→12-29) with close/totalValue/PE/marketCap/
+  dividendYield → `~/set-eval/settrade-valpanel-58d.csv` on tony-dell.
+  PE>0 coverage 81%, mcap 100%, yield>0 79%.
+- **Flow accumulator shipped**: `scripts/ops/settrade-flow-capture.py`
+  captures snapshot+volume-by-price for a 12-symbol watchlist in ONE bridge
+  eval (~75s round trip), appends to `~/set-eval/flow/YYYY-MM-DD/flow.jsonl`.
+  First capture validated post-close (BANPU: stock sell 54% vs sector buy
+  51% — relative-flow divergence persisted into the close).
+- **Rate-limit observation**: ~300 GETs across the sweep + ~40 monitor polls,
+  zero throttling/429s. Bridge queue serializes with the 30-min portfolio job
+  without conflict (all read-only evals).
+
 Caveats: undocumented/internal API — shapes may change without notice;
-rate limits unknown (we made ~15 calls in one eval, no throttling seen);
+rate limits unknown but none observed at sweep scale;
 all access is session-bound to Tony's logged-in Chrome on tony-dell.
