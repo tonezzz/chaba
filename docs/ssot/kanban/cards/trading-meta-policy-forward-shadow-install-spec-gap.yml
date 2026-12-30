@@ -1,0 +1,110 @@
+id: trading-meta-policy-forward-shadow-install-spec-gap
+title: 'trading-meta-policy-forward-shadow-install: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-31 01:32
+brief: 'Auto-carded by merge-sweep: dispatch 20261231-005211-install-experiments-trading-st covered only part of
+  trading-meta-policy-forward-shadow-install''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+ansible: 'na: install goes through the repo jobs-render pipeline (ssot.jobs.yml -> systemd/generated/tony_dell +
+  render-drift check), not an ad-hoc ansible playbook'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of trading-meta-policy-forward-shadow-install — spec_coverage gap declared by dispatch 20261231-005211-install-experiments-trading-st
+  (outcome doc dispatch-outcome-20261231-005211-install-experiments-trading-st.md).
+
+  Parent card: docs/ssot/kanban/cards/trading-meta-policy-forward-shadow-install.yml — read its spec and comms for
+  full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=trading-meta-policy-forward-shadow-install sig=980b915fe3af4d51 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - done-when: first real-mark run rc=0 after January ledger rows exist (or documented reason it has not fired)
+
+
+  --- parent spec (context) ---
+
+  Install experiments/trading-strategy-eval/meta_policy_forward.py as a monthly job on tony-dell, scheduled AFTER
+  set-sector-paper (monthly 2nd-of-month 07:40) so each run sees the newest oos ledger rows. Runner defaults already
+  match the tony-dell layout: --set-eval-dir ~/set-eval/paper, --data-dir experiments/gold-thb-usd-causality/data,
+  --out docs/reports/trading-strategy-eval/meta-policy/forward/, --state same dir/state.json (idempotent monthly
+  re-runs). Steps: (1) add ssot.jobs.yml entry + systemd unit pair under systemd/generated/tony_dell/ via the jobs
+  render pipeline; (2) first manual run to verify rc=0 — expected output is the graceful empty-ledger path until
+  the 2026-12-31 oos decision lands, then monthly shadow-<rule>.nav.csv marks accrue; (3) done-when: timer active
+  on tony-dell + first real-mark run rc=0 after January ledger rows exist (or documented reason it has not fired).
+  SECOND scope item: extend forward marks to DAILY granularity (set_sector_paper.py sibling or new job emitting
+  daily sector-mom12 marks) so the three deferred rules — meta-vol-target, meta-dd-breaker, meta-cadence-dual-mom
+  — can be shadowed too; until then meta_policy_forward.py documents them under deferred_rules.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/reports/trading-strategy-eval/meta-policy/forward
+  - docs/ssot/kanban/cards/trading-meta-policy-forward-shadow-install.yml
+  - experiments/gold-thb-usd-causality/data
+  - experiments/trading-strategy-eval/meta_policy_forward.py
+  - host:tony-dell
+  - systemd/generated/tony_dell
+  status: queued
+  queued_at: 1798655519
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-31 01:31
+  from: chaba
+  text: classified as devin (kw:experiment* conf 1.00)
+- at: 2026-12-31 01:31
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa
+    (host:tony-dell); checkout-untracked-artifact-hygiene (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_fomc'' (verdict/NULL owned by lab-event-calendar-analysis)'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-forward-shadow-install'' (review/done shares
+    accrue, entry, experiment, forward, install, mark)'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares dir, entry, them)'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, exist, shadow,
+    thb, them, until)'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares causality,
+    document, exist, experiment, thb, usd)'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nightly-report-ledger-refresh-timer-host-46758e'' (backlog/idle
+    shares entry, generated, install, rule, systemd)'
+- at: 2026-12-31 01:32
+  from: chaba
+  text: auto-carded from trading-meta-policy-forward-shadow-install's spec_coverage gap — dispatch 20261231-005211-install-experiments-trading-st
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261231-005211-install-experiments-trading-st.md)
+    carry the context
+ref: OPS-3791
