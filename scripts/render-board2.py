@@ -2103,12 +2103,16 @@ function renderFleet() {
   // per-host table: heartbeat + live claims + queue claimability,
   // aggregated client-side from each queued item's eligible/blocked
   // verdicts (blocked values carry the runner's reason string).
-  const canClaim = {}, blk = {}, blkWhy = {}, nextPos = {}, runOn = {};
+  const canClaim = {}, blk = {}, blkWhy = {}, nextPos = {}, runOn = {},
+        unr = {}, eligCards = {};
   for (const it of queued) {
+    const tag = '#' + (it.pos || '?') + ' ' + (it.ref || it.id || '');
     for (const h of (it.eligible || [])) {
       canClaim[h] = (canClaim[h] || 0) + 1;
+      (eligCards[h] || (eligCards[h] = [])).push(tag);
       if (!nextPos[h] || (it.pos || 1e9) < nextPos[h]) nextPos[h] = it.pos;
     }
+    for (const h of (it.unreported || [])) unr[h] = (unr[h] || 0) + 1;
     for (const [h, reason] of Object.entries(it.blocked || {})) {
       blk[h] = (blk[h] || 0) + 1;
       const w = blkWhy[h] || (blkWhy[h] = {});
@@ -2134,6 +2138,7 @@ function renderFleet() {
       '<th class="pr-2 font-normal text-right" title="live runner claims">▶</th>' +
       '<th class="pr-2 font-normal text-right" title="queued cards this host can claim">+elig</th>' +
       '<th class="pr-2 font-normal text-right" title="blocked verdicts">~blk</th>' +
+      '<th class="pr-2 font-normal text-right" title="queued cards this host sent no verdict for">?nrpt</th>' +
       '<th class="pr-2 font-normal text-right" title="running cards on host">run</th>' +
       '<th class="pr-2 font-normal text-right" title="lowest queue pos this host can claim">next</th>' +
       '<th class="font-normal" title="most common block reason">block reason</th>' +
@@ -2143,18 +2148,21 @@ function renderFleet() {
       const act = (hb.active || []).length;
       const stale = !!hb.stale;
       const dotc = stale ? 'text-red-400' : (act ? 'text-emerald-300' : 'text-slate-500');
+      const elig = (eligCards[h] || []).slice(0, 6);
       const tip = [
         `${h}: ${stale ? 'heartbeat STALE' : 'hb ' + agoS(hb.age_s)}`,
         act ? `${act} active: ` + hb.active.map(a => a.id || a.unit || '?').join(', ') : 'idle',
-        `${canClaim[h] || 0} queued eligible`,
+        `${canClaim[h] || 0} queued eligible` + (elig.length ? ': ' + elig.join(', ') + ((eligCards[h] || []).length > 6 ? ', …' : '') : ''),
         `${blk[h] || 0} blocked verdicts`,
-      ].join('\n');
+        unr[h] ? `${unr[h]} queued with no verdict from this host` : '',
+      ].filter(Boolean).join('\n');
       body += `<tr class="border-t border-slate-800/60" title="${esc(tip)}">` +
         `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="text-slate-200 font-normal">${esc(hostShort(h))}</b></td>` +
         `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</td>` +
         `<td class="pr-2 py-px text-right text-sky-300">${act || ''}</td>` +
         `<td class="pr-2 py-px text-right text-sky-200/80">${canClaim[h] || 0}</td>` +
         `<td class="pr-2 py-px text-right text-slate-500">${blk[h] || ''}</td>` +
+        `<td class="pr-2 py-px text-right ${unr[h] ? 'text-orange-300' : 'text-slate-600'}">${unr[h] || ''}</td>` +
         `<td class="pr-2 py-px text-right text-violet-300">${runOn[h] || ''}</td>` +
         `<td class="pr-2 py-px text-right text-amber-200/80">${nextPos[h] ? '#' + nextPos[h] : ''}</td>` +
         `<td class="py-px text-slate-500 truncate max-w-[9rem]">${esc(topWhy(h))}</td>` +
