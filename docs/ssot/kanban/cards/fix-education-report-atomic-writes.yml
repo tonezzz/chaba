@@ -1,7 +1,7 @@
 id: fix-education-report-atomic-writes
 title: 'education-report.py: atomic writes for generated report artifacts'
-column: backlog
-updated: 2026-12-30 12:15
+column: doing
+updated: 2026-12-30 12:16
 brief: Follow-up to fix-verify-docs-empty-lesson-audit-artifacts. scripts/education-report.py writes docs/reports/education-maintenance/{latest.json,latest.md,<date>-education-maintenance.json,.md}
   via Path.write_text and appends history.jsonl non-atomically — the same kill-mid-write 0-byte/torn-file risk that
   produced the lesson-audit-2026-12-17/18 incident (kanban-bot 87a91d59520). The verify-docs exemption now covers
@@ -28,8 +28,10 @@ action:
   - scripts/board/card_io.py
   - scripts/education-report.py
   - scripts/lessons-audit.py
-  status: queued
+  status: running
   queued_at: 1798561401
+  runner: tony-dell
+  attempts: 1
 ref: KNB-3677
 comms:
 - at: 2026-12-29 23:23
@@ -286,3 +288,8 @@ comms:
 - at: 2026-12-30 12:15
   from: chaba
   text: 'tony-omen defers: disk headroom 17MB < 2048MB floor'
+- at: 2026-12-30 12:16
+  from: tony-dell
+  text: claimed
+claim:
+  since: 2026-12-30 12:16
