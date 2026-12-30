@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Render the classic Kanban view alongside the default Board2 redirect.
+"""Render the classic Kanban view at /apps/board/classic.html.
 
 Layout follows the CMS page standard (ada-voice/pwa/cms/index.html):
 nav bar with EN/ไทย toggle + refresh, filterable card sidebar, main
 board pane, italic provenance footer. Document-first: edit a card file,
 re-run this script, commit.
 
-The classic page is dynamic: it fetches cards.json (served next to
-classic.html) on load and every POLL_SECONDS so card edits appear without a
-reload. index.html remains a redirect to Board2 for existing links.
-Buttons post to /apps/board-api/ (Caddy -> board-api.service on tony-dell),
-which writes back into the card YAML and re-runs this renderer.
+The classic page is dynamic: it fetches classic-cards.json (served next
+to classic.html — kept separate from the board4 payload so the
+page_version self-heal can't reload-loop) on load and every
+POLL_SECONDS so card edits appear without a reload. /apps/board/
+itself is owned by render-board2.py (the promoted board4 UI).
+Buttons post to /apps/board-api/ (Caddy -> board-api.service on idc03),
+which writes back into the card YAML and re-runs the renderers.
 
 Usage: render-board.py [--if-changed]   (--if-changed skips when the
 card-dir manifest hash is unchanged — cheap for the 60s timer run.)
@@ -53,20 +55,18 @@ def esc(v) -> str:
     return html.escape(str(v))
 
 
-BOARD2_REDIRECT_STUB = """<!doctype html><html><head>
-<meta http-equiv="refresh" content="0; url=/apps/board2/">
-<link rel="canonical" href="/apps/board2/"><title>Kanban</title></head>
-<body><p>Board moved to <a href="/apps/board2/">/apps/board2/</a>&hellip;</p>
-<script>location.replace("/apps/board2/" + location.search + location.hash);</script>
-</body></html>
-"""
+# /apps/board/ is owned by render-board2.py — it emits the promoted
+# board4 UI (index.html + cards.json + archive) at that path. This
+# script only publishes the legacy classic layout at classic.html with
+# its own classic-cards.json payload (kept separate so the classic
+# page's page_version self-heal never compares against the board4
+# payload and reload-loops).
 
 
-def write_board_pages(out_path: Path, classic_page: str) -> Path:
-    """Keep the classic view addressable while /board/ defaults to Board2."""
+def write_classic_page(out_path: Path, classic_page: str) -> Path:
+    """Publish the classic template at an explicit sibling URL."""
     classic_path = out_path.with_name("classic.html")
     classic_path.write_text(classic_page, encoding="utf-8")
-    out_path.write_text(BOARD2_REDIRECT_STUB, encoding="utf-8")
     return classic_path
 
 
@@ -574,8 +574,9 @@ def main():
     state_hash = None
     if "--if-changed" in sys.argv:
         state_hash = dir_hash(card_dir)
+        classic_path = out_path.with_name("classic.html")
         if STATE.exists() and STATE.read_text().strip() == state_hash \
-                and out_path.exists():
+                and classic_path.exists():
             return 0
         # STATE is advanced only AFTER the render lands (end of main) —
         # writing it here poisons the skip-set on crash: every later
@@ -642,7 +643,7 @@ def main():
     <span class="font-semibold i18n" data-en="Board" data-th="บอร์ด">Board</span>
     <span id="live-dot" class="w-2 h-2 rounded-full bg-emerald-400" title="live"></span>
     <div class="ml-auto flex items-center gap-1">
-      <a href="/apps/board2/" class="text-xs px-2 py-1 rounded text-sky-400 hover:text-sky-300">board2 &rarr;</a>
+      <a href="/apps/board/" class="text-xs px-2 py-1 rounded text-sky-400 hover:text-sky-300">board &rarr;</a>
       <button id="lang-en" class="text-xs px-2 py-1 rounded">EN</button>
       <button id="lang-th" class="text-xs px-2 py-1 rounded">ไทย</button>
     </div>
@@ -1349,7 +1350,7 @@ function applyFilter() {{
 
 async function load() {{
   try {{
-    const r = await fetch('cards.json?t=' + Date.now(), {{cache: 'no-store'}});
+    const r = await fetch('classic-cards.json?t=' + Date.now(), {{cache: 'no-store'}});
     DATA = await r.json();
     if (DATA.page_version && DATA.page_version !== BUILT) {{
       toast('board updated — reloading');
@@ -1430,19 +1431,19 @@ setInterval(load, POLL_MS);
         "cards": cards,
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path = out_path.with_name("cards.json")
+    json_path = out_path.with_name("classic-cards.json")
     json_path.write_text(json.dumps(payload, ensure_ascii=False,
                                     default=str))  # yaml scalars -> date/datetime
 
-    # The standard route remains Board2. Publish the classic template at an
-    # explicit sibling URL for dashboards that need the legacy layout.
-    classic_path = write_board_pages(out_path, page)
+    # index.html + cards.json at this path belong to render-board2.py
+    # (the promoted board UI) — this script only refreshes classic.html.
+    classic_path = write_classic_page(out_path, page)
     if state_hash is not None:
         STATE.write_text(state_hash + "\n")
     _flush_mcache()
     print(
-        f"wrote {out_path} (redirect stub -> board2), {classic_path}, "
-        f"+ cards.json ({len(cards)} cards, v{ver})"
+        f"wrote {classic_path} + classic-cards.json "
+        f"({len(cards)} cards, v{ver})"
     )
     return 0
 

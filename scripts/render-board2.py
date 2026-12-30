@@ -97,6 +97,9 @@ PAGE = r"""<!doctype html>
                                flex:1; justify-content:flex-start; align-items:center;
                                padding:10px 6px; gap:8px; }
     .col.collapsed .col-count { margin:0; }
+    /* board4: the fleet dock lives inside the doing column — hide it
+       with the column strip like the card list */
+    .col.collapsed #fleet-panel { display:none; }
     .col-tog { font-size:10px; color:#64748b; line-height:1; }
     .col.collapsed .col-tog { transform:rotate(90deg); }
 
@@ -287,6 +290,7 @@ const PAGE_VER = '__PAGE_VER__';
 const GENERATED = '__GENERATED__';
 const COLUMNS = __COLUMNS__;
 const B3 = '__B3__' === '1';
+const B4 = '__B4__' === '1';
 // slim poll projection (KNB-2976): the static cards.json dump is ~9MB —
 // every field the board chrome needs, comms capped at a 3-entry tail
 // (ticker + 💬/📎 counts). spec/verify/help/full comms load lazily via
@@ -325,11 +329,11 @@ let density = localStorage.getItem('b2-density') || 'normal';
 // dock-panel collapse state, persisted per panel (b2-panel-collapsed).
 // Defaults: needs-you open (ambient decisions signal) — it is the
 // rail's only dock and fills the height until collapsed.
-const panelCollapsed = {ny: false, lanes: false};
+const panelCollapsed = {ny: false, lanes: false, fleet: false};
 try {
   const pc = JSON.parse(localStorage.getItem('b2-panel-collapsed') || 'null');
   if (pc && typeof pc === 'object') {
-    for (const k of ['ny', 'lanes'])
+    for (const k of ['ny', 'lanes', 'fleet'])
       if (typeof pc[k] === 'boolean') panelCollapsed[k] = pc[k];
   } else if (localStorage.getItem('b2-ny-collapsed') === '1') {
     panelCollapsed.ny = true;   // legacy b2-ny-collapsed migration
@@ -479,7 +483,7 @@ const ACT_LIVE = ['queued', 'running', 'claimed', 'starting',
                   'verifying', 'stalled'];
 // board3: queue-position lookup from the lanes panel's /queue poll
 // (lanesData.q.queued carries {id,pos,...}); cached per poll object.
-let _qposCache = {q: null, map: null};
+let _qposCache = {q: null, map: new Map()};
 function qposOf(id) {
   if (!B3) return null;
   const q = lanesData && lanesData.q;
@@ -526,9 +530,14 @@ function actChip(c) {
   const qp = qposOf(c.id);
   const qpb = (st === 'queued' && qp != null)
     ? ` <span class="ex-lane">q#${qp}</span>` : '';
+  // board4: which hosts could claim this queued card (from /queue
+  // verdicts) — the "who can run it" half of the per-host picture
+  const eh = (typeof qeligOf === 'function') ? qeligOf(c.id) : null;
+  const ehb = (st === 'queued' && eh)
+    ? ` <span class="ex-lane">${esc(eh)}</span>` : '';
   const age = (st === 'running' || st === 'claimed' || st === 'starting')
     ? (claimAge(c) ? ` <span class="ex-lane">${claimAge(c)}</span>` : '') : '';
-  const extra = exBadge(a) + lane + att + qpb + age;
+  const extra = exBadge(a) + lane + att + qpb + ehb + age;
   if (st === 'queued')
     return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"></span>⏳ queued</span>${extra} `;
   if (['running', 'claimed', 'starting', 'verifying'].includes(st))
@@ -640,10 +649,16 @@ function colHtml(col) {
       if (auto >= 15) countHtml = countHtml.replace('col-count"', 'col-count warn"');
     }
   }
+  // board4: fleet dock mounts inside the doing column (between the
+  // col-head and the card list) — class seeded from persisted collapse
+  // state so board re-renders don't flicker it open for a poll cycle
+  const fleetDock = (B4 && col.id === 'doing')
+    ? `<div class="dock${panelCollapsed.fleet ? ' collapsed' : ''}" id="fleet-panel" style="margin:2px 6px 4px"></div>` : '';
   return `<div class="col${cl}${hot ? ' doing-hot' : ''}${col.id === 'lab' ? ' col-virtual' : ''}" data-col="${col.id}">` +
     `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
     countHtml + subHtml +
     `<span class="col-tog">${cl ? '▸' : '▾'}</span></div>` +
+    fleetDock +
     `<div class="col-list">${inner}</div></div>`;
 }
 
@@ -680,6 +695,7 @@ function dockHeadHtml(title, count, collapsed, tip, extra) {
 function dockKey(dock) {
   if (dock.id === 'needs-you') return 'ny';
   if (dock.id === 'lanes-panel') return 'lanes';
+  if (dock.id === 'fleet-panel') return 'fleet';
   return 'detail';
 }
 function toggleDock(dock) {
@@ -756,6 +772,10 @@ function renderBoard() {
   el.classList.toggle('hidden', !ny);
   renderNeedsYou();
   renderPanel();
+  // board4: the fleet dock lives inside the doing column — refill it
+  // after every board render (innerHTML swaps recreate the element)
+  // and on first paint, before the first 30s lanes poll lands
+  if (B4) renderFleet();
 }
 
 // column-head collapse — delegated once on #board so it survives poll
@@ -1077,11 +1097,16 @@ function nyItemHtml(it) {
 let lanesData = {q: null, dl: null, br: null, err: 0};
 async function pollLanes() {
   try {
-    const [q, dl, br] = await Promise.all([
-      getApi('/queue'), getApi('/devin-lane'), getApi('/brake')]);
-    lanesData = {q, dl, br, err: 0};
+    // board4 adds two cheap reads for the fleet dock: /health (api
+    // uptime + outbox/wp-write vitals) and /lock-stats (held locks)
+    const extra = B4 ? [getApi('/health'), getApi('/lock-stats')] : [];
+    const [q, dl, br, ...rest] = await Promise.all([
+      getApi('/queue'), getApi('/devin-lane'), getApi('/brake'), ...extra]);
+    lanesData = {q, dl, br, hlth: rest[0] || null,
+                 locks: rest[1] || null, err: 0};
   } catch (e) { lanesData.err++; }
   renderLanes();
+  if (B4) renderFleet();
 }
 function laneOf(c) {
   const a = c.action || {};
@@ -1138,8 +1163,17 @@ function renderLanes() {
       return `<div class="text-xs text-sky-200" title="${esc(cid)}">▶ ${esc(short)} <span class="text-slate-500">on ${esc(l.host || '?')}</span></div>`;
     }).join('') + '</div>';
   }
-  // per-lane depth rows
+  // per-lane depth rows — board4 prepends a stacked share bar (same
+  // data, shape-first); the host strip moved to the fleet dock
   const names = Object.keys(lanes).sort();
+  if (B4 && names.length) {
+    const lt = names.reduce((s, ln) => s + lanes[ln], 0);
+    const bar = names.map(ln => {
+      const hue = [...ln].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 360;
+      return `<div style="width:${(lanes[ln] / lt * 100).toFixed(1)}%;background:hsl(${hue} 60% 50%)" title="${esc(ln)} ${lanes[ln]}"></div>`;
+    }).join('');
+    html += `<div class="mb-0.5" style="display:flex;height:5px;border-radius:3px;overflow:hidden;background:#1e293b">${bar}</div>`;
+  }
   if (names.length) {
     html += '<div class="text-xs text-slate-400">' + names.map(ln =>
       `${esc(ln)} <b class="text-slate-200">${lanes[ln]}</b>`).join(' · ') + '</div>';
@@ -1148,8 +1182,9 @@ function renderLanes() {
   }
   if (leaks) html += `<div class="text-xs text-amber-300 mt-1">⚠ ${leaks} free_lane card${leaks > 1 ? 's' : ''} pinned executor=devin (KNB-2301 leak)</div>`;
   // per-host runner readiness strip — hosts{} ships in /queue already:
-  // heartbeat staleness + active dispatch count at a glance
-  if (q && q.hosts && typeof q.hosts === 'object') {
+  // heartbeat staleness + active dispatch count at a glance.
+  // board4: subsumed by the fleet dock's richer per-host rows.
+  if (!B4 && q && q.hosts && typeof q.hosts === 'object') {
     const hs = Object.entries(q.hosts).map(([name, h]) => {
       const act = (h.active || []).length;
       const stale = h.stale;
@@ -1160,7 +1195,21 @@ function renderLanes() {
     html += `<div class="text-[11px] mt-1 flex flex-wrap gap-x-2 gap-y-0.5">${hs}</div>`;
   }
   const hw = q && Array.isArray(q.human_waiting) ? q.human_waiting.length : 0;
-  if (hw) html += `<div class="text-[11px] text-slate-500 mt-1">${hw} human-waiting (see Needs Tony)</div>`;
+  if (hw) {
+    if (B4) {
+      // owner breakdown — 'human' waits on Tony, 'unserved' is a lane
+      // contract gap chaba owns (same _wait_kind split /queue uses)
+      const kinds = {};
+      for (const w of q.human_waiting) {
+        const k = w.owner || w.kind || '?';
+        kinds[k] = (kinds[k] || 0) + 1;
+      }
+      const det = Object.entries(kinds).map(([k, n]) => `${n} ${esc(k)}`).join(' · ');
+      html += `<div class="text-[11px] text-slate-500 mt-1">${hw} waiting — ${det} (see Needs Tony)</div>`;
+    } else {
+      html += `<div class="text-[11px] text-slate-500 mt-1">${hw} human-waiting (see Needs Tony)</div>`;
+    }
+  }
   if (lanesData.err) html += `<div class="text-[10px] text-slate-600 mt-1">lane read failing — showing last good</div>`;
   const total = queued.length + brakes.length;
   const full = dockHeadHtml('Lanes', total, collapsed,
@@ -1170,6 +1219,8 @@ function renderLanes() {
   el.dataset.lanesig = full;
   el.innerHTML = full;
 }
+
+__B4_BLOCK__
 
 function renderNeedsYou() {
   const el = document.getElementById('needs-you');
@@ -1983,16 +2034,165 @@ def _mirror_attachments(src: Path, dst: Path) -> int:
     return n
 
 
+# board4-only JS (card board4-fleet-telemetry): injected via the
+# __B4_BLOCK__ placeholder — board2/board3 renders substitute '' so
+# their output stays byte-identical. Everything here is read-only and
+# rides the existing 30s pollLanes cadence; the only extra fetches are
+# /health + /lock-stats (both cheap, no locks, no upstream calls).
+B4_BLOCK_JS = r"""
+// ---- board4 fleet dock: per-host action + api vitals ----
+function hostShort(h) { return String(h || '?').replace(/^tony-/, ''); }
+function agoS(s) {
+  s = Math.max(0, Math.round(s || 0));
+  return s < 90 ? s + 's' : Math.floor(s / 60) + 'm' + String(s % 60).padStart(2, '0');
+}
+function fmtUp(s) {
+  s = Math.max(0, Math.round(s || 0));
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600),
+        m = Math.floor(s % 3600 / 60);
+  return d ? d + 'd' + h + 'h' : (h ? h + 'h' + m + 'm' : m + 'm');
+}
+// queued-card -> eligible host list (cached per /queue poll object,
+// same trick as qposOf)
+let _qeligCache = {q: null, map: new Map()};
+function qeligOf(id) {
+  if (!B4) return null;
+  const q = lanesData && lanesData.q;
+  const arr = (q && Array.isArray(q.queued)) ? q.queued : [];
+  if (_qeligCache.q !== q) {
+    const m = new Map();
+    for (const it of arr) {
+      const cid = it.id || (it.card && it.card.id) || '';
+      if (cid && Array.isArray(it.eligible) && it.eligible.length && !m.has(cid))
+        m.set(cid, it.eligible);
+    }
+    _qeligCache = {q, map: m};
+  }
+  const e = _qeligCache.map.get(id);
+  if (!e) return null;
+  const short = e.slice(0, 4).map(hostShort);
+  return '→' + short.join(',') + (e.length > 4 ? '+' + (e.length - 4) : '');
+}
+function renderFleet() {
+  // the dock is emitted statically inside the doing column by colHtml —
+  // no rail insertion; absent when the board hasn't rendered yet
+  const el = document.getElementById('fleet-panel');
+  if (!el) return;
+  const collapsed = !!panelCollapsed.fleet;
+  const cls = 'dock' + (collapsed ? ' collapsed' : '');
+  if (el.className !== cls) el.className = cls;
+  const {q, hlth, locks} = lanesData;
+  const queued = (q && Array.isArray(q.queued)) ? q.queued : [];
+  const claimed = (q && Array.isArray(q.claimed)) ? q.claimed : [];
+  const waiting = (q && Array.isArray(q.human_waiting)) ? q.human_waiting : [];
+  let body = '';
+
+  // pipeline strip — the whole board's flow in one bar
+  const tot = queued.length + claimed.length + waiting.length;
+  if (tot) {
+    const seg = (n, c) => n
+      ? `<div style="width:${(n / tot * 100).toFixed(1)}%;background:${c}" title="${n}"></div>` : '';
+    body += `<div class="mb-0.5" style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:#1e293b">` +
+      seg(queued.length, '#f59e0b') + seg(claimed.length, '#38bdf8') +
+      seg(waiting.length, '#94a3b8') + `</div>` +
+      `<div class="text-[10px] text-slate-400">▸ ${queued.length} queued · ▶ ${claimed.length} claimed · ⏸ ${waiting.length} waiting</div>`;
+  } else {
+    body += `<div class="text-[11px] text-slate-600 italic">pipeline idle</div>`;
+  }
+
+  // per-host rows: heartbeat + live claims + queue claimability,
+  // aggregated client-side from each queued item's eligible/blocked
+  const canClaim = {}, blk = {};
+  for (const it of queued) {
+    for (const h of (it.eligible || [])) canClaim[h] = (canClaim[h] || 0) + 1;
+    for (const h of Object.keys(it.blocked || {})) blk[h] = (blk[h] || 0) + 1;
+  }
+  const hosts = (q && q.hosts && typeof q.hosts === 'object') ? q.hosts : {};
+  const names = Object.keys(hosts).sort((a, b) =>
+    ((hosts[b].active || []).length - (hosts[a].active || []).length)
+    || ((canClaim[b] || 0) - (canClaim[a] || 0))
+    || a.localeCompare(b));
+  if (names.length) {
+    body += '<div class="mt-1.5">';
+    for (const h of names) {
+      const hb = hosts[h] || {};
+      const act = (hb.active || []).length;
+      const stale = !!hb.stale;
+      const dotc = stale ? 'text-red-400' : (act ? 'text-emerald-300' : 'text-slate-500');
+      const tip = [
+        `${h}: ${stale ? 'heartbeat STALE' : 'hb ' + agoS(hb.age_s)}`,
+        act ? `${act} active: ` + hb.active.map(a => a.id || a.unit || '?').join(', ') : 'idle',
+        `${canClaim[h] || 0} queued eligible`,
+        `${blk[h] || 0} blocked verdicts`,
+      ].join('\n');
+      body += `<div class="text-[11px] leading-4" title="${esc(tip)}">` +
+        `<span class="${dotc}">●</span> <b class="text-slate-200">${esc(hostShort(h))}</b>` +
+        (act ? ` <span class="text-sky-300">▶${act}</span>` : '') +
+        ` <span class="text-sky-200/80">+${canClaim[h] || 0}</span>` +
+        (blk[h] ? ` <span class="text-slate-500">~${blk[h]}</span>` : '') +
+        ` <span class="${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</span></div>`;
+    }
+    body += '</div>';
+  }
+
+  // running claims — card-level truth from /queue (host + unit + age)
+  if (claimed.length) {
+    body += '<div class="mt-1">' + claimed.slice(0, 4).map(c => {
+      const t = String(c.title || c.id || c.ref || '').slice(0, 42);
+      return `<div class="text-[11px] text-sky-200 truncate" title="${esc(c.id)} ${esc(c.unit || '')}">${esc(hostShort(c.host))} · ${esc(c.ref || c.id)} ${esc(t)}</div>`;
+    }).join('') +
+      (claimed.length > 4
+        ? `<div class="text-[10px] text-slate-600">+${claimed.length - 4} more</div>` : '') +
+      '</div>';
+  }
+
+  // next-up — the head of the claim order with who can take it
+  if (queued.length) {
+    body += `<div class="mt-1.5"><div class="text-[9px] uppercase tracking-wide text-slate-600 mb-0.5">next up</div>` +
+      queued.slice(0, 3).map(it => {
+        const elig = (it.eligible || []).slice(0, 3).map(hostShort).join(',');
+        return `<div class="text-[11px] text-amber-100/90 truncate" title="${esc(it.id)}${it.blocked ? ' · blocked: ' + esc(Object.entries(it.blocked).slice(0,3).map(([h,r]) => hostShort(h)+'='+r).join(', ')) : ''}">#${it.pos} ${esc(it.ref || it.id)} → ${elig ? esc(elig) : '<span class="text-slate-500">no eligible host</span>'}</div>`;
+      }).join('') + '</div>';
+  }
+
+  // api vitals — /health + /lock-stats, warn-tinted only when bad
+  const vit = [];
+  if (hlth && hlth.ok !== false) {
+    vit.push('api up ' + fmtUp(hlth.uptime_s));
+    const ob = (hlth.commit_outbox_pending || 0) + (hlth.pub_outbox_pending || 0);
+    if (ob) vit.push(`<span class="text-amber-300">outbox ${ob}</span>`);
+    if (hlth.wp_write_fail_streak)
+      vit.push(`<span class="text-red-400">wp✗${hlth.wp_write_fail_streak}</span>`);
+  }
+  const held = (locks && locks.held_now) ? Object.keys(locks.held_now).length : 0;
+  if (held) vit.push(`<span class="text-amber-300">${held} lock${held > 1 ? 's' : ''} held</span>`);
+  if (vit.length)
+    body += `<div class="text-[10px] text-slate-500 mt-1.5">${vit.join(' · ')}</div>`;
+
+  const hostCount = names.length;
+  const full = dockHeadHtml('Fleet', hostCount, collapsed,
+    'fleet at one glance — pipeline flow, per-host claims + queue capacity, api vitals (read-only, 30s refresh)') +
+    `<div class="dock-body">${body || '<div class="text-[11px] text-slate-600 italic px-1 py-2">no queue data yet</div>'}</div>`;
+  if (el.dataset.fleetsig === full) return;
+  el.dataset.fleetsig = full;
+  el.innerHTML = full;
+}
+"""
+
+
 def main():
     man = yaml.load(MANIFEST.read_text(), Loader=_rb._YAML_LOADER)
     card_dir = REPO / man["card_dir"]
     out_path = REPO / "stacks/web/public/apps/board2/index.html"
-    # board3 preview (OPS board3-action-viz): same render, same payload,
-    # template gated by __B3__ — board2 stays byte-comparable for
-    # before/after review. board3 reuses board2's archive page (its
-    # archive.json is 30MB+; not worth a second copy) via an absolute
-    # link rewrite before the version hash.
-    apps = [("board2", "0", True), ("board3", "1", False)]
+    # /apps/board/ IS the promoted board4 UI (2026-12-30) — it owns the
+    # archive page too. board2/3/4 stay emitted as experimentals for
+    # before/after comparison; their archive links point at /board's.
+    # __B4__ gates the flag, __B4_BLOCK__ injects the fleet-dock JS so
+    # board2/board3 output stays byte-identical.
+    apps = [("board", "1", B4_BLOCK_JS, True),
+            ("board2", "0", "", False),
+            ("board3", "1", "", False),
+            ("board4", "1", B4_BLOCK_JS, False)]
 
     state_hash = None
     if "--if-changed" in sys.argv:
@@ -2046,16 +2246,18 @@ def main():
         "cards": cards,
     }
     n_att_total = 0
-    for app, b3, own_archive in apps:
+    for app, b3, b4block, own_archive in apps:
         app_path = REPO / f"stacks/web/public/apps/{app}/index.html"
         page = (PAGE.replace("__POLL_SECONDS__", str(POLL_SECONDS))
                     .replace("__COLUMNS__", json.dumps(man["columns"],
                                                      ensure_ascii=False))
                     .replace("__GENERATED__", ts)
-                    .replace("__B3__", b3))
+                    .replace("__B3__", b3)
+                    .replace("__B4__", "1" if b4block else "0")
+                    .replace("__B4_BLOCK__", b4block))
         if not own_archive:
             page = page.replace('href="archive.html"',
-                                'href="/apps/board2/archive.html"')
+                                'href="/apps/board/archive.html"')
 
         # page_version hashes the template BEFORE the self-referential
         # __PAGE_VER__/__GENERATED__ slots are filled — any markup/
@@ -2082,7 +2284,7 @@ def main():
     if state_hash is not None:
         STATE.write_text(state_hash + "\n")
     _rb._flush_mcache()
-    print(f"wrote {out_path} + board3 ({len(cards)} cards)"
+    print(f"wrote board (board4) + board2 + board3 + board4 ({len(cards)} cards)"
           + (f", {n_att_total} attachments mirrored" if n_att_total else ""))
     return 0
 
