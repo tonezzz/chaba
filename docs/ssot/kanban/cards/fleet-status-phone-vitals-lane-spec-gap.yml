@@ -1,7 +1,7 @@
 id: fleet-status-phone-vitals-lane-spec-gap
 title: 'fleet-status-phone-vitals-lane: spec-gap remainder (1 item(s))'
-column: doing
-updated: 2026-12-31 00:35
+column: review
+updated: 2026-12-31 00:40
 brief: 'Auto-carded by merge-sweep: dispatch 20261230-143417-scripts-chaba-fleet-status-py- covered only part of
   fleet-status-phone-vitals-lane''s spec — these items were declared not-done/partial in its outcome doc.'
 ansible: 'na: fleet-status.py producer change, not an ansible playbook'
@@ -40,13 +40,16 @@ action:
   - host:idc03
   - host:tony-dell
   - scripts/chaba/fleet-status.py
-  status: running
+  status: done
   queued_at: 1798617618
   lane: devin
   lane_source: fallback
   runner: mn01
   attempts: 1
   task_id: 20261231-002646-remainder-of-fleet-status-phon
+  result: 'exit=0 re/devin-dispatch/tasks/20261231-002646-remainder-of-fleet-status-phon/transcript.json | devin-task-20261231-002646-remainder-of-fleet-status-phon.service:
+    Consumed 1min 36.450s CPU time over 9min 6.202s wall clock time, 574.8M memory peak.'
+  verified: false
 comms:
 - at: 2026-12-30 15:00
   from: chaba
@@ -323,7 +326,23 @@ comms:
     — termux-api battery/wifi/telephony + /proc/meminfo + statvfs + /proc/uptime merged over the frozen telemetry.py
     snapshot; refreshable fields purged pre-overlay so stale values never render under fresh ts; fleet-status.py
     needed zero changes (already reads these names). Verified: 8 '
+- at: 2026-12-31 00:40
+  from: mn01
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261231-002646-remainder-of-fleet-status-phon/transcript.json
+    | devin-task-20261231-0026'
+- at: 2026-12-31 00:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 00:40
+  from: chaba
+  text: pushed dispatch/20261231-002646-remainder-of-fleet-status-phon to origin
+- at: 2026-12-31 00:40
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-31 00:40
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-3764
 claim:
   since: 2026-12-31 00:25
-  session: 20261231-002646-remainder-of-fleet-status-phon
+review_kind: verify
