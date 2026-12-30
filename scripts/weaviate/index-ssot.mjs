@@ -168,6 +168,28 @@ async function generateEmbedding(text) {
   });
 }
 
+// Batch embeddings via /embed — one HTTP call per group instead of one
+// /embed-single per chunk. The CPU embed service encodes the whole batch
+// in a single model.encode pass, which is ~5-10x cheaper per chunk than
+// sequential single-text calls over the tailnet proxy.
+async function generateEmbeddings(texts) {
+  return withRetry(async () => {
+    const response = await fetch("http://localhost:5000/embed", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texts, use_gpu: true }),
+      signal: AbortSignal.timeout(180000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Embedding service error: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.embeddings;
+  });
+}
+
 // Detect language (simple heuristic)
 function detectLanguage(text) {
   const thaiChars = text.match(/[\u0E00-\u0E7F]/g);
@@ -312,9 +334,13 @@ async function indexDocument(doc, prevChunkCount = 0) {
     size: stats.size,
   };
 
-  for (let i = 0; i < chunks.length; i++) {
-    const embedding = await generateEmbedding(chunks[i]);
-    await upsertChunk(doc.path, i, chunks.length, chunks[i], embedding, meta);
+  const EMBED_BATCH = 32;
+  for (let b = 0; b < chunks.length; b += EMBED_BATCH) {
+    const batch = chunks.slice(b, b + EMBED_BATCH);
+    const embeddings = await generateEmbeddings(batch);
+    for (let j = 0; j < batch.length; j++) {
+      await upsertChunk(doc.path, b + j, chunks.length, batch[j], embeddings[j], meta);
+    }
   }
 
   return chunks.length;
