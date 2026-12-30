@@ -1,7 +1,7 @@
 id: ada-voice-chaba-mode-session-summary-wri-1c17d7
 title: 'ada-voice: CHABA_MODE session summary writes hit missing personal bank (KeyError spam)'
-column: review
-updated: 2026-12-30 12:45
+column: backlog
+updated: 2026-12-30 12:54
 spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary()
   (backend/conversation_memory.py ~line 961) still tries to write the session summary to bank personal and raises
   KeyError unknown-or-unassigned memory bank as an unretrieved task exception at every session end. Non-fatal but
@@ -507,17 +507,26 @@ comms:
   from: chaba
   text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261230-122734-found-2026-12-24-provisioning-.md
     declares not-done/partial: "Repo: ada-voice (edit on tony-dell, push origin main)")'
+- at: 2026-12-30 12:54
+  from: tony
+  text: queued for processing
+- at: 2026-12-30 12:54
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03,
+    host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798554219
+  status: queued
+  queued_at: 1798610074
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 1
+  attempts: 0
   result: 'exit=0 20261229-203200-found-2026-12-24-provisioning-/transcript.json | devin-task-20261229-203200-found-2026-12-24-provisioning-.service:
     Consumed 1min 4.545s CPU time over 6min 15.364s wall clock time, 989.2M memory peak, 34.3M memory swap peak.'
   sweep:
@@ -525,9 +534,6 @@ action:
     spec_cov_carded: ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
     stale_running: 2026-12-30 12:29
     close_held: 2026-12-30 12:45
-  runner: con01
-  task_id: 20261230-122734-found-2026-12-24-provisioning-
-  verified: true
 claim:
   since: 2026-12-30 12:26
 requests:
@@ -544,4 +550,3 @@ requests:
   suggested: push branch, merge to main, run canonical ada deploy on idc03 (restart ada-guest)
   answer: push branch, merge to main, run canonical ada deploy on idc03 (restart ada-guest)
 review_kind: verify
-awaiting_action: true
