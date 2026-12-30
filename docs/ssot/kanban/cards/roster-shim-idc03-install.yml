@@ -1,7 +1,7 @@
 id: roster-shim-idc03-install
 title: Install roster-shim on idc03 — /apps/roster-shim mount 502s (upstream never deployed)
 column: doing
-updated: 2026-12-31 01:12
+updated: 2026-12-31 01:18
 brief: 'Found during ada-persona-split-leftovers serve-drift check: ssot.routes.yml idc03-serve.mounts declares
   /apps/roster-shim -> 127.0.0.1:8796 and the mount IS live in the node edge config, but nothing listens on :8796
   — roster page devin/nest lanes 502. Root cause: card roster-devin-nest-shims (done 2026-11-24) shipped stacks/services/roster-shim/
@@ -331,6 +331,13 @@ comms:
   text: 'dispatch started on tony-macbook -> idc03. Plan: run stacks/services/roster-shim/install.sh, mint 2 ada-*
     keys into ~/.config/secrets/roster-shim.env (idc03), extend roster-bootstrap.txt seed URL on tony-macbook, patch
     verify.sh to auto-load keys over ssh, run verify + edge-mount consumer proof, declare unit in ssot.audit.hosts.'
+- at: 2026-12-31 01:18
+  from: devin
+  text: 'DONE — roster-shim live on idc03. install.sh ran: roster-shim.service active+enabled on 127.0.0.1:8796
+    (lanes devin,nest). Keys: 2 minted into idc03 ~/.config/secrets/roster-shim.env (ROSTER_SHIM_KEYS, 0600, never
+    committed); seed URL updated in tony-macbook ~/.config/secrets/roster-bootstrap.txt (+key.devin/+key.nest) and
+    roster-keys.json annotated — values stay in secrets files only. verify.sh idc03 ALL GREEN after patching it
+    (its ws probe never worked: remote PORT expanded empty->:80 + ROSTE'
 spec_verified: '2026-12-29'
 ansible: 'na: self-contained install.sh in stacks/services/roster-shim (venv+user unit), no playbook covers it'
 claim:
