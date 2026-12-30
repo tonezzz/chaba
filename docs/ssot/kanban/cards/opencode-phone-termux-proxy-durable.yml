@@ -1,7 +1,7 @@
 id: opencode-phone-termux-proxy-durable
 title: Make OpenCode phone proxy durable on chaba-phone
 column: backlog
-updated: 2026-12-30 15:18
+updated: 2026-12-30 16:05
 brief: 'OpenCode Android pairing proof 2026-12-21: Termux socat listens on 127.0.0.1:4096 and proxies through ssh
   con01 -> ssh idc02 -> nc 100.123.163.11 4096; /global/health returned 200. Helper $HOME/opencode-proxy.sh exists
   but must currently be rerun after Termux/reboot/process loss. No phone key remains authorized on idc02. Password
@@ -521,15 +521,20 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 16:05
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: opencode pilot reroute — claude lane billing-dead
+    (OPS-3768)'
+- at: 2026-12-30 16:05
+  from: devin
+  text: put on hold — re-route to opencode staged lane
 ansible: 'na: Termux/phone bootstrap/watchdog config; no fleet ansible host provisioning'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798604019
   task_class: report_triage
-  executor: claude
-  executor_source: queue
   repo: chaba
   attempts: 1
   result: 'exit=1 evin-task-20261230-111135-integrate-proxy-start-restart-.service: Failed with result ''exit-code''.
@@ -543,6 +548,7 @@ action:
     close_held: 2026-12-30 04:16
     spec_cov_carded: opencode-phone-termux-proxy-durable-spec-gap
     apply_hold: 2026-12-30 04:31
+  lane: free_lane
 claim:
   since: 2026-12-30 11:10
 requests:
@@ -575,4 +581,3 @@ requests:
   suggested: I will unlock/wake the phone — resume this card for live verify after
   answer: I will unlock/wake the phone — resume this card for live verify after
 review_kind: verify
-awaiting_action: true
