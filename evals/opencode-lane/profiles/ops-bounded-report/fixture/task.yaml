@@ -1,0 +1,31 @@
+id: ops-bounded-report
+title: Bounded read-only triage/report
+class: report
+timeout_s: 420
+artifact: evals/opencode-lane/out/ops-bounded-report-fixture.json
+description: >-
+  Collect evidence inside the read-only allowlist (host-facts commands,
+  host_snapshot.py, video_queue_status.py, mddb_probe.py, read/grep/glob,
+  read-only MCP/SSOT tools), then emit ONE JSON report answering the
+  card's question. The contract is generic on purpose: the fixture
+  contract is the floor and a card may add required fields via
+  action.artifact_contract (per_card_contract). No write tools, no
+  mutations — a card whose done-condition needs writes belongs on
+  devin/claude, not this lane.
+contract:
+  required_fields:
+    card: "card id — MUST equal the envelope card id"
+    host: "hostname string — the host the evidence was collected on"
+    summary: "non-empty string — the answer in 1-3 sentences"
+    findings: "non-empty list — concrete findings, each a string or {claim, evidence} object"
+    evidence: "non-empty list — what was actually run/read, e.g. {source, detail} entries"
+    recommendation: "non-empty string — what should happen next (may be 'no action')"
+    confidence: "one of high|medium|low"
+  required_keys:
+  - card
+  - host
+  - summary
+  - findings
+  - evidence
+  - recommendation
+  - confidence

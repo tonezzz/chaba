@@ -1,0 +1,40 @@
+# S1 profile job — ops-bounded-report canary on idc02 (card KNB-3778).
+# Exercises the per-card contract path: artifact.contract.required_fields
+# adds card-declared fields on top of the fixture contract — the
+# contract_check verifier must union and enforce both. Supervised per
+# S1 (heartbeat required).
+id: p1-ops-bounded-report-idc02
+card: KNB-3778
+task_class: report
+stage: S1
+target_host: idc02
+executor: opencode
+profile: ops-bounded-report
+model: litellm/gemini-3.5-flash-lite
+provider: litellm
+unattended: true
+mcp_allowlist: []
+allowed_paths:
+- evals/opencode-lane/out/
+artifact:
+  path: evals/opencode-lane/out/p1-ops-bounded-report-health.json
+  schema: >-
+    evals/opencode-lane/profiles/ops-bounded-report/fixture/task.yaml
+    #contract.required_fields
+  # per-card contract demo: fields beyond the fixture floor
+  contract:
+    format: json
+    required_fields:
+    - disk_root_pct
+    - failed_unit_count
+verifier:
+  type: held_out_py
+  ref: evals/opencode-lane/verifiers/contract_check.py
+escalation:
+  on_fail: retry_then_manual
+  max_retries: 1
+rollback:
+  kind: none
+heartbeat:
+  required: true
+  stale_s: 300

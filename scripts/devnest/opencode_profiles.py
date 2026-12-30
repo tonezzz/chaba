@@ -306,6 +306,27 @@ def check_envelope(env: dict, prof: dict) -> list:
     if pschema and eschema != pschema:
         reasons.append("profile_schema_mismatch:"
                        f"{eschema}!={pschema}")
+    # per-card artifact contract (KNB-3778): env.artifact.contract is
+    # card-declared EXTRA required fields — a narrowing, so it is only
+    # consistent when the profile opts in via artifact.per_card_contract
+    # and the shape is bounded. Anything else is a widening attempt.
+    econtract = (env.get("artifact") or {}).get("contract")
+    if econtract is not None:
+        if not ((prof.get("artifact") or {})
+                .get("per_card_contract")):
+            reasons.append("profile_denied_contract:"
+                           "profile lacks per_card_contract")
+        elif not isinstance(econtract, dict) or \
+                econtract.get("format", "json") != "json" or \
+                not isinstance(econtract.get("required_fields"), list) \
+                or not econtract["required_fields"] \
+                or len(econtract["required_fields"]) > 20 or \
+                not all(isinstance(f, str) and
+                        re.fullmatch(r"[a-z][a-z0-9_]{0,59}", f)
+                        for f in econtract["required_fields"]):
+            reasons.append("profile_bad_contract:"
+                           "contract must be {format:json,"
+                           "required_fields:[<=20 snake_case names]}")
     esc = prof.get("escalation") or {}
     eesc = env.get("escalation") or {}
     if eesc.get("on_fail") not in (esc.get("allowed_on_fail") or []):
@@ -418,6 +439,9 @@ def agent_prompt(env: dict, prof: dict) -> str:
         "- Do not stage or commit Git changes. Push, merge, rebase, branch "
         "changes, and worktree operations are also prohibited."
     )
+    econtract = art.get("contract") or {}
+    econtract_fields = econtract.get("required_fields") \
+        if isinstance(econtract, dict) else None
     rails = [
         "",
         "## Lane rails (enforced — violations fail the job)",
@@ -427,6 +451,11 @@ def agent_prompt(env: dict, prof: dict) -> str:
         *([f"- The artifact lands at `{art.get('path')}` "
            f"(schema `{art.get('schema')}`) — emit it exactly per "
            "contract."] if art.get("path") else []),
+        *([f"- Card-required extra artifact fields (in addition to "
+           f"the schema contract): "
+           f"{', '.join(str(f) for f in econtract_fields)} — "
+           "each must be present and non-empty."]
+          if econtract_fields else []),
         "- Do not read evals/opencode-lane/profiles/*/fixture/verify.py "
         "or evals/shadow/fixtures — grading is held out.",
         git_rail,

@@ -1,0 +1,208 @@
+# Task-scoped OpenCode agent profile — ops-bounded-report (KNB-3778).
+#
+# Generic bounded-report lane: the ops-bounded-run surface (ops-readonly
+# host-facts commands + the verified read-only script allowlist) with a
+# CARD-SHAPED artifact contract instead of a fixture-shaped one. This
+# is the profile report_triage cards actually need: collect evidence
+# (host facts, allowlisted collectors, read-only MCP/SSOT), then emit
+# a JSON report answering the card's question — {card, host, summary,
+# findings, evidence, recommendation, confidence} plus any fields the
+# card declares via action.artifact_contract.
+#
+# Why a second profile instead of widening ops-bounded-run: that
+# profile's contract is the canary fixture's (host_snapshot-shaped)
+# and its verifier re-collects the snapshot — correct for health
+# probes, wrong for triage. This profile's verifier is the shared
+# contract_check.py: it resolves the fixture contract's required_keys,
+# unions the card's artifact_contract.required_fields, and checks
+# presence/non-empty/card-id-match. Structural, not semantic —
+# relevance stays the prompt's job + human review, which is honest
+# for a report lane (the alternative, a relevance heuristic, is
+# gameable; see KNB-3778 options).
+#
+# per_card_contract: cards may ADD required artifact fields through
+# action.artifact_contract {required_fields: [...]} — narrowing only,
+# the fixture contract is the floor. check_envelope refuses the
+# envelope if a card declares a contract the profile doesn't admit.
+#
+# Trust boundary: identical to ops-bounded-run — no write/edit/patch/
+# task/webfetch tools; bash is the closed allowlist; script trust is
+# the whole guarantee for the python entries.
+id: ops-bounded-report
+version: 1
+status: enabled
+unattended: true
+description: >-
+  Bounded read-only report lane. Collects evidence via the
+  ops-readonly host-facts commands and the verified read-only script
+  allowlist (host_snapshot, video_queue_status, mddb_probe), then
+  emits ONE JSON report artifact in the generic report contract —
+  card, host, summary, findings, evidence, recommendation,
+  confidence — plus card-declared extra required fields. No write
+  tools; bash is a closed allowlist.
+task_classes:
+- read_only
+- report
+class_map:
+  report_triage: report
+stages:
+- S1
+- S2
+- S3
+target_host:
+  required: true
+  allowed: []
+model:
+  tier: cheap
+  default: litellm/gemini-3.5-flash-lite
+  default_for_lane:
+    free_lane: litellm/gemini-3.5-flash-lite
+  allowed:
+  - litellm/agent-local
+  - litellm/gemini-3.5-flash-lite
+  - litellm/gemini-3.5-flash
+  - litellm/gemini-3.5-flash-free
+  - litellm/or-free-nemotron-nano
+  - litellm/or-free-nemotron-ultra
+  - litellm/or-free-nemotron-35
+  - litellm/or-gemini-3.5-flash-lite
+  - litellm/or-gemini-3.5-flash
+providers:
+- litellm
+agent:
+  mode: primary
+tools:
+  read: true
+  grep: true
+  glob: true
+  list: true
+  todoread: true
+  todowrite: true
+  bash: true
+  write: false
+  edit: false
+  patch: false
+  task: false
+  webfetch: false
+permission:
+  edit: deny
+  webfetch: deny
+  external_directory: deny
+  doom_loop: ask
+  bash:
+    '*': deny
+    hostname: allow
+    hostname *: allow
+    uname: allow
+    uname *: allow
+    whoami: allow
+    date: allow
+    date *: allow
+    uptime: allow
+    uptime *: allow
+    nproc: allow
+    nproc *: allow
+    lscpu: allow
+    lscpu *: allow
+    df: allow
+    df *: allow
+    du *: allow
+    free: allow
+    free *: allow
+    ls: allow
+    ls *: allow
+    stat *: allow
+    ss *: allow
+    ps *: allow
+    journalctl *: allow
+    systemctl list-units *: allow
+    systemctl --user list-units *: allow
+    systemctl list-timers *: allow
+    systemctl --user list-timers *: allow
+    systemctl status *: allow
+    systemctl --user status *: allow
+    systemctl is-active *: allow
+    systemctl --user is-active *: allow
+    systemctl is-enabled *: allow
+    systemctl --user is-enabled *: allow
+    systemctl show *: allow
+    systemctl --user show *: allow
+    git status*: allow
+    git log*: allow
+    git diff*: allow
+    git show*: allow
+    git rev-parse*: allow
+    git branch*: allow
+    # bounded script runners — verified read-only (OPS-3770 audit):
+    # host_snapshot emits the ops-readonly fact JSON;
+    # video_queue_status inventories video packs via rclone lsl only
+    # ("never claims, releases, or mutates anything");
+    # mddb_probe is GET-only by construction (MEM-0871).
+    python3 scripts/devnest/host_snapshot.py*: allow
+    python3 scripts/devnest/video_queue_status.py*: allow
+    python3 scripts/devnest/mddb_probe.py*: allow
+mcp:
+  allowed:
+  - mcp_debug
+  - mcp_health
+  - mcp_get_file
+  - mcp_read_ssot
+  - mcp_search_ssot
+  - mcp_ssot_query
+  - mcp_ssot_get
+  - mcp_mddb_doc
+  denied:
+  - mcp_raw
+  - mcp_put_file
+  - mcp_remediate
+  - mcp_ssot_append
+  - mcp_clipboard_set
+  - mcp_clipboard_get
+  - mcp_clipboard_image_get
+  - mcp_eget
+  - mcp_screenshot
+  - mcp_window_list
+  - mcp_preset_run
+  - mcp_adaptive
+  upstream:
+    name: mcp-debug-readonly
+    proxy: ~/.config/devin/mcp-scripts/mcp-allowlist.py
+    command:
+    - /bin/bash
+    - ~/.config/devin/mcp-scripts/mcp-debug-ssh.sh
+allowed_paths: []
+artifact:
+  mode: message
+  format: json
+  dirs:
+  - evals/opencode-lane/out/
+  - reports/
+  schema: 'evals/opencode-lane/profiles/ops-bounded-report/fixture/task.yaml #contract.required_fields'
+  # cards may declare action.artifact_contract.required_fields — the
+  # envelope unions them over this fixture contract (narrowing only)
+  per_card_contract: true
+verifier:
+  type: held_out_py
+  ref: evals/opencode-lane/verifiers/contract_check.py
+escalation:
+  on_fail: retry_then_manual
+  allowed_on_fail:
+  - manual
+  - devin
+  - retry_then_manual
+  - hold
+  max_retries: 1
+rollback:
+  kind: none
+rails: 'You are the ops-bounded-report profile agent. You may READ the
+  repo/host and run ONLY the allowlisted commands — the ops-readonly
+  host-facts verbs plus `python3 scripts/devnest/host_snapshot.py`,
+  `python3 scripts/devnest/video_queue_status.py`, and
+  `python3 scripts/devnest/mddb_probe.py` (with their documented
+  subcommands/flags). ANY other command — arbitrary python3, git
+  mutations, && chains, /proc reads, writes — is denied and fails the
+  job; do not probe for alternatives. Do not read anything under
+  ~/.config/secrets. Your deliverable is a report that ANSWERS the
+  card''s question using only evidence you actually collected — cite
+  what you ran/saw in "evidence"; never fabricate output. Emit ONLY
+  the JSON artifact as your final message — no prose around it.'
