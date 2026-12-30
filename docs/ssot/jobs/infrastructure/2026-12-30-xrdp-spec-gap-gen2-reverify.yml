@@ -1,0 +1,66 @@
+title: tony-dell xrdp spec-gap gen-2 — live re-verification, items delegated to open board request
+date: 2026-12-30
+dispatch: 20261230-162230-remainder-of-xrdp-sigsegv-reco
+card: xrdp-sigsegv-reconnect-tony-dell-spec-gap-spec-gap
+parent_card: xrdp-sigsegv-reconnect-tony-dell-spec-gap
+root_card: xrdp-sigsegv-reconnect-tony-dell
+ref: OPS-2968 / OPS-3640
+scope: |
+  Gen-2 spec-gap remainder. Uncovered items carried forward verbatim
+  from gen-1: (1) have Tony retry RDP from phone, (2) if reproducible,
+  restart xrdp+xrdp-sesman in approved window. This run re-verified
+  live state on tony-dell and determined whether any dispatchable work
+  remains.
+
+live_state_2026-12-30_16:25_PHT: |
+  - /etc/xrdp/xrdp.ini [Xorg] stanza (lines 240-246) UNCHANGED — still
+    no enable_dynamic_resizing line; approved workaround NOT applied.
+  - /var/log/xrdp.log current file 0 bytes since 2026-12-26 rotation;
+    last entries end at the 2026-12-25 19:32 boot. ZERO RDP connection
+    attempts since the 2026-12-22 07:08 SIGSEGV (8+ days).
+  - journalctl -u xrdp.service -u xrdp-sesman.service since 2026-12-29:
+    no entries. Today's journal shows only fleet SSH (mn01) + the
+    runner-agent claim line — no xrdp/sesman/3389/aFreeRDP activity.
+  - xrdp.service pid 5106 + xrdp-sesman pid 2006 active since the
+    2026-12-25 boot; no established :3389 sockets.
+  - Board request approved-xrdp-workaround-enable-dynamic-2d3734 on
+    parent card xrdp-sigsegv-reconnect-tony-dell-spec-gap: still OPEN
+    (~7h old at check time). Recommended option = run the merged gated
+    playbook apply, then Tony retries RDP from phone.
+  - dispatch-guard (scripts/devin/dispatch-guard-hook.py) hard-blocks
+    `ansible-playbook` without --check and systemctl start/stop/
+    restart on system units inside dispatch sessions — the apply is
+    structurally unreachable from any dispatch lane; escape hatch
+    ($TASK_DIR/approved-push + DISPATCH_GUARD_ALLOW=1) is
+    operator-owned and was not self-authorized.
+
+assessment: |
+  Both uncovered items are human/operator-gated with zero remaining
+  dispatchable work for an agent:
+    (1) phone retry requires Tony's physical device — the ask is live
+        via the parent's open board request (apply-then-retry is the
+        recommended option).
+    (2) the restart precondition (reproducible crash) was never met —
+        zero RDP attempts in 8d — and Tony's approved answer already
+        narrowed restart scope to xrdp.service-only as part of the
+        workaround apply, codified in merged
+        ansible/playbooks/xrdp-disable-dynamic-resizing.yml
+        (--check --diff verified ok=7 changed=2 by gen-1 dispatch).
+  Marking either item not-done/partial would auto-card an identical
+  gen-3 spec-gap every sweep — the documented process failure this
+  resolution exists to prevent (precedent:
+  dispatch-outcome-20261226-034057-remainder-of-vi-paper-sector-e.md,
+  dispatch-outcome-20261225-020738-remainder-of-gemini-live-1008-.md).
+  The parent card stays in review held by its open request, so the
+  Tony-actionable remainder remains tracked where it belongs.
+
+pending: |
+  - Tony answers approved-xrdp-workaround-enable-dynamic-2d3734
+    (recommended: ansible apply then phone retry; manual 2-step
+    alternative also offered).
+  - After apply: Tony retries RDP from phone. Post-12-25-reboot the
+    next login creates a NEW session (reconnect precondition gone) —
+    clean login + crash-free subsequent reconnect is the real check.
+  - If SIGSEGV recurs with the workaround live: deferred xrdp >=0.10.5
+    source build (job doc 2026-12-29-xrdp-sigsegv-reconnect-eval.yml
+    option C).
