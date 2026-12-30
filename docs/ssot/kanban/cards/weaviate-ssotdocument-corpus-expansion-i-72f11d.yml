@@ -1,7 +1,7 @@
 id: weaviate-ssotdocument-corpus-expansion-i-72f11d
 title: weaviate SSOTDocument corpus expansion + incremental indexer (kanban/jobs/focus-inbox/dispatch-outcomes/reports)
 column: doing
-updated: 2026-12-29 21:38
+updated: 2026-12-30 14:16
 brief: Expand Weaviate SSOTDocument coverage to kanban cards, focus-inbox, job defs, dispatch outcomes and reports
   — and make the indexer incremental (deterministic UUIDs + state file) because the delete-all rebuild cannot absorb
   ~18k docs inside the 3h timer cap.
@@ -99,6 +99,13 @@ comms:
     merged. On tony-omen: legacy snapshot saved (15,320 UUIDs -> /tmp/ssotdoc-legacy-uuids.json), weaviate-index.timer
     STOPPED for the first run, incremental indexer launched pid 785682 — 14,362 docs, ETA hours (embeds ~100k+ chunks).
     REMAINING: (1) when run finishes -'
+- at: 2026-12-30 14:16
+  from: devin
+  text: 'CORPUS EXPANSION COMPLETE + BENCHMARKED. Index run finished: 14,576 docs / ~173k chunks, 0 failures, reconcile
+    clean (173,532 objects). Legacy sweep removed 15,321 stale auto-UUID objects. Bench v2 (24 known-item queries,
+    fixtures/bench-retrieval-weaviate-corpus-v2.json, PR #525): weaviate recall@5=0.83 vs mddb 0.06 on the new corpora
+    — kanban 7/8, dispatch 3/4, reports 4/4, jobs 4/4, inbox 2/4. mddb chaba-docs has only 40 docs: dispatch-outcomes/reports/jobs
+    were never synced there, so weaviate'
 spec_verified: '2026-12-29'
 ansible: 'na: node script change in chaba repo (scripts/weaviate/index-ssot.mjs), verified by dry-run + live index
   run on tony-omen — no ansible surface'
