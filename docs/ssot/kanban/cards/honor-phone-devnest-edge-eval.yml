@@ -31,11 +31,6 @@ ref: OPS-0061
 comms:
 - at: 2026-12-25 09:00
   from: chaba
-  text: "[honor-x5d] phone-cmd `exec echo ZGYgLWggL2hvbWV8dGFpbCAtMTtkdSAtc2ggfi8ubnBtL19ucHggfi8uY2FjaGUvaHVnZ2luZ2ZhY2UvaHViL2Jsb2JzIH4vLmNhY2hlL3V2ID`:\n/dev/nvme0n1p3
-    \ 418G  288G  112G  73% /home\n5.6G\t/home/tony/.cache/huggingface/hub/blobs\n8.0K\t/home/tony/.cache/uv\nRC:1"
-  req: 67af6fe4c9a040b1b1ff2ded92fa72ab
-- at: 2026-12-25 09:00
-  from: chaba
   text: '[honor-x5d] phone-cmd `exec echo Y29tbWFuZCAtdiBoZjtjb21tYW5kIC12IGh1Z2dpbmdmYWNlLWNsaTtmdXNlciAtdiB+Ly5jYWNoZS91di8ubG9jayAyPiYxfGhlYWQgLTQ7cH`:
 
     RC:0'
@@ -1209,6 +1204,11 @@ comms:
 
     java.lang.SecurityException: Permission '
   req: 8864490f98f542f5912f6e2c386c16f8
+- at: 2026-12-30 07:54
+  from: devin
+  text: 'phone-cmd: exec /system/bin/am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity --es open_module
+    diagnostics 2>&1; echo ===RC=$?; /system/bin/cmd appops get com.termux SYSTEM_ALERT_WINDOW 2>&1; /system/bin/dumpsys
+    power 2>&1 | grep -iE "wakeful|mWakefulness=" | head -3'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
