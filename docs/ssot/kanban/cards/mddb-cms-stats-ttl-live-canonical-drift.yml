@@ -1,7 +1,7 @@
 id: mddb-cms-stats-ttl-live-canonical-drift
 title: 'mddb-cms: reconcile MDDB_STATS_TTL live(86400) vs canonical(3600) drift'
 column: doing
-updated: 2026-12-30 07:17
+updated: 2026-12-30 07:31
 priority: low
 tags:
 - mddb
@@ -265,6 +265,10 @@ comms:
     wedge co-factor). Verified 2026-12-30 on idc03: live quadlet=86400, podman inspect running container=86400,
     canonical@HEAD=86400; full quadlet diff = comment-only. Kept 86400 — reverting to 3600 would re-add ~2h/day
     walk CPU for no consumer benefit. Deliverables on dispatch'
+- at: 2026-12-30 07:31
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-070457-found-during-mddb-fork-vector- no longer active on idc02 but card
+    still says running — sweeping its branch'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
@@ -277,6 +281,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261230-070457-found-during-mddb-fork-vector-
+  sweep:
+    stale_running: 2026-12-30 07:31
 claim:
   since: 2026-12-30 07:03
   session: 20261230-070457-found-during-mddb-fork-vector-
