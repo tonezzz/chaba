@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-30 06:26
+updated: 2026-12-30 07:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,22 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-24 08:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    timer-no-next-elapse — journal: 47 attempt(s), 41 success(es), consec-fail=0'
-  req: jhs-idc02-log-shipper-new-e39
-- at: 2026-12-24 08:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-opencode-models-verify-rec-e50
-- at: 2026-12-24 09:03
-  from: tony
-  text: closed by tony
-- at: 2026-12-24 09:25
-  from: chaba
-  text: moved done -> review
 - at: 2026-12-24 09:25
   from: chaba
   text: '[job-health-sweep] 5 job(s) failing again on idc02 — card reopened.'
@@ -1036,6 +1020,27 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-log-shipper-rec-e60
+- at: 2026-12-30 07:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse; consecutive-failures:3 — journal: 42 attempt(s), 28 success(es), consec-fail=3 — last
+    error: ''idc02: 375 shipped (634 lines matched, 3669 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-new-e60
+- at: 2026-12-30 07:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: litellm-ledger — was failing (zero-successes:2 attempt(s), 0 success(es)
+    in journal window), now green.'
+  req: jhs-idc02-litellm-ledger-rec-e3
+- at: 2026-12-30 07:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify-publish — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc02-opencode-models-verify-publish-rec-e2
+- at: 2026-12-30 07:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: process-catalog — was failing (zero-successes:1 attempt(s), 0 success(es)
+    in journal window), now green.'
+  req: jhs-idc02-process-catalog-rec-e2
 action:
   status: done
 spec_verified: '2026-12-29'
