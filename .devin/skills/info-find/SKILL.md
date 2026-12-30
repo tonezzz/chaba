@@ -62,6 +62,17 @@ Unified information-finding flow for `chaba`, `trade`, and any other project in 
      research is card work, not chat memory.
    - Skip only when the question is purely internal (config, state, our own data).
 
+4b. Ansible discovery door (added 2026-12-29, OPS-3657)
+   For any ansible-shaped question — "which playbook does X", "what hosts does
+   Y target", "when did playbook Z last run", "is there a playbook for W" —
+   query the board-api catalog BEFORE grepping `ansible/playbooks/`:
+   `curl -s "https://idc03.taila0626a.ts.net:10000/ansible/catalog?q=<terms>&host=<h>&name=<n>"`
+   It returns all ~178 playbooks with play names, hosts patterns, vars keys,
+   and import chains, mtime-cached and read-only. Do NOT grep the repo first —
+   the catalog IS the index.
+   Execution stays on `scripts/ansible-run.sh`; the catalog is discovery-only.
+   (`/ansible/runs` ledger is not shipped off the controller yet.)
+
 5. MDDB health preflight (only if `use_mddb` is true)
    - `exec curl -s http://100.102.134.91:11023/health` (idc03, tailnet-only)
    - If the health check does not return 200, use `ask_user_question` to offer:
