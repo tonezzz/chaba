@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-30 11:24
+updated: 2026-12-30 11:31
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -61,13 +61,6 @@ action:
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
 ref: OPS-3725
 comms:
-- at: 2026-12-29 08:44
-  from: chaba
-  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
-    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_executor_capability_floor.py
-    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_claim_cycle_races.py
-    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
-    tests/test_ssot_validate_refs.py -x -q, 84.4s)
 - at: 2026-12-29 08:44
   from: chaba
   text: auto-merged 19a49e4a (dispatch/20261229-083731-phase-1-pool-expansion-no-code) → origin/master
@@ -820,6 +813,10 @@ comms:
 - at: 2026-12-30 11:24
   from: chaba
   text: 'tony-omen defers: disk headroom 1766MB < 2048MB floor'
+- at: 2026-12-30 11:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
