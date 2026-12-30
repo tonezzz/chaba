@@ -1,7 +1,7 @@
 id: fix-education-report-atomic-writes
 title: 'education-report.py: atomic writes for generated report artifacts'
 column: doing
-updated: 2026-12-30 12:17
+updated: 2026-12-30 12:20
 brief: Follow-up to fix-verify-docs-empty-lesson-audit-artifacts. scripts/education-report.py writes docs/reports/education-maintenance/{latest.json,latest.md,<date>-education-maintenance.json,.md}
   via Path.write_text and appends history.jsonl non-atomically — the same kill-mid-write 0-byte/torn-file risk that
   produced the lesson-audit-2026-12-17/18 incident (kanban-bot 87a91d59520). The verify-docs exemption now covers
@@ -305,6 +305,13 @@ comms:
 - at: 2026-12-30 12:17
   from: devin
   text: dispatch started — inspecting scripts/education-report.py write paths and atomic-write helpers
+- at: 2026-12-30 12:20
+  from: devin
+  text: 'DONE — commit abbbf312089 on dispatch/25691230-121700-harden-scripts-education-repor. education-report.py:
+    serialize report JSON+MD once; all 6 write sites (latest.json/.md, --dated pair, history.jsonl, --dump-fixture)
+    via new local atomic_write_text (card_io contract: <name>.<pid>.tmp + fsync file/dir + os.replace + tmp cleanup)
+    — local copy keeps emission yaml-optional. history.jsonl = read+dedup+append then atomic rewrite. .gitignore
+    covers docs/reports/education-maintenance/*.tmp (check-igno'
 claim:
   since: 2026-12-30 12:16
   session: 25691230-121700-harden-scripts-education-repor
