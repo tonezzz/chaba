@@ -511,6 +511,8 @@ def _emit_route(r: dict) -> str:
         inner = []
         if r.get("upstream_host"):
             inner.append(f"header_up Host {r['upstream_host']}")
+        for header in r.get("header_drops") or []:
+            inner.append(f"header_up -{header}")
         if r.get("lb"):
             inner += [f"lb_policy {r['lb']}", "lb_retries 2", "fail_duration 15s"]
         if inner:

@@ -13,6 +13,7 @@
 //   api      "/api/...     -> "/apps/gev/api/...     (string literals only,
 //            except the shared input-bridge service, which stays at /api/input-bridge)
 //   models   "/models/...  -> "/apps/gev/models/...  (string literals only)
+//   logo     "/logo.svg"     -> "/apps/gev/logo.svg"  (string literals only)
 //   msaa     legacy msaaSamples:4 -> UA-gated 1 on iPad/iPhone (WebGL crash);
 //            v0.4+ normally implements the same guard in source instead
 //   playback voice controller plays inbound binary PCM16@24k frames,
@@ -57,6 +58,11 @@ const PATCHES = [
     name: 'models prefix',
     appliedIf: s => !/['"`]\/models\//.test(s),
     apply: s => s.replace(/(['"`])\/models\//g, '$1/apps/gev/models/'),
+  },
+  {
+    name: 'logo prefix',
+    appliedIf: s => !/['"`]\/logo\.svg/.test(s),
+    apply: s => s.replace(/(['"`])\/logo\.svg/g, '$1/apps/gev/logo.svg'),
   },
   {
     name: 'msaaSamples iOS guard',
