@@ -1,0 +1,106 @@
+id: conformance-sweep-20261230
+title: 'conformance-sweep 20261230: 5 units vs SSOT (auto-queued)'
+column: backlog
+updated: 2026-12-30 21:33
+brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
+  record verdicts via conformance-frontier.py, card drift.
+priority: medium
+program: chaba-ci
+tags:
+- ssot
+- conformance
+- audit
+- scheduled
+spec: "SSOT-CONFORMANCE SWEEP — analyze contract (verbatim, do not paraphrase):\nYou are the conformance auditor
+  for the chaba repo. For EACH unit below:\n1. Read the unit's code/files in this worktree.\n2. Load the mapped
+  SSOT rubric file(s) listed for it (paths are\n   repo-relative under docs/ssot/).\n3. VERIFY where applicable:
+  python3 -m py_compile, shellcheck-ish read,\n   run the unit's own tests if cheap, ssot-validate for ssot.*.yml.\n4.
+  Write the verdict JSON (schema in scripts/ops/conformance-frontier.py\n   header) to docs/reports/conformance/verdicts/<slug>.json
+  AND record\n   it: python3 scripts/ops/conformance-frontier.py record <unit>\n   --verdict <conformant|drift|debt|skip>
+  --ref <verdict-file-path>\n   --actor devin [--child <new-unit-path> ...]\n5. drift/debt verdicts MUST file a
+  kanban card via\n   POST https://idc03.taila0626a.ts.net:10000/card (drift findings are real work). Reusable knowledge\n
+  \  -> POST https://idc03.taila0626a.ts.net:10000/lesson or MDDB chaba-lessons.\n6. Budget: ~15 min per unit, max
+  the units listed — quality over\n   coverage; the frontier guarantees eventual full coverage.\nUnits:\n- ansible/playbooks/network-speed-bench.yml\n
+  \   paths: ansible/playbooks/network-speed-bench.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/opencode-upgrade.yml\n    paths: ansible/playbooks/opencode-upgrade.yml\n
+  \   ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, docs/ssot/infrastructure/ssot.host-roles.yml,
+  docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role vs ansible change procedure + host roles/software
+  SSOT\n- ansible/playbooks/os-update.yml\n    paths: ansible/playbooks/os-update.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/phone-node.yml\n    paths: ansible/playbooks/phone-node.yml\n
+  \   ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, docs/ssot/infrastructure/ssot.host-roles.yml,
+  docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role vs ansible change procedure + host roles/software
+  SSOT\n- ansible/playbooks/phone-screen-launcher.yml\n    paths: ansible/playbooks/phone-screen-launcher.yml\n
+  \   ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, docs/ssot/infrastructure/ssot.host-roles.yml,
+  docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role vs ansible change procedure + host roles/software
+  SSOT"
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  touched_paths:
+  - ansible/playbooks/network-speed-bench.yml
+  - ansible/playbooks/opencode-upgrade.yml
+  - ansible/playbooks/os-update.yml
+  - ansible/playbooks/phone-node.yml
+  - ansible/playbooks/phone-screen-launcher.yml
+  - docs/reports/conformance/verdicts
+  - docs/ssot
+  - docs/ssot/infrastructure/ssot.ansible-change-procedure.yml
+  - docs/ssot/infrastructure/ssot.host-roles.yml
+  - docs/ssot/infrastructure/ssot.host-software.yml
+  - host:idc03
+  - scripts/ops/conformance-frontier.py
+  status: queued
+  queued_at: 1798641202
+ansible: 'na: uncategorized — triage on first touch'
+ref: AUD-3782
+comms:
+- at: 2026-12-30 21:33
+  from: chaba
+  text: auto-queued by conformance-sweep job (5 pending of 2254)
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares load, net,
+    network, playbook, reusable, speed)'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares contract,
+    max, min)'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares cheap,
+    playbook, upgrade)'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares cheap,
+    lesson)'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares node, procedure)'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool-spec-gap'' (backlog/queued shares
+    network, speed)'
