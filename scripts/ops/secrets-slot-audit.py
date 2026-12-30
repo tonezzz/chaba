@@ -197,16 +197,25 @@ def post_inbox(report: dict):
             f"dest-slots={c.get('dest_slots', 0)} "
             f"missing={len(miss)} mode-drift={len(md)} "
             f"undeclared={len(und)} archived={len(c.get('archived', []))}")
+        details = []
         for m in miss:
-            lines.append(f"  MISSING {m}")
+            details.append(f"  MISSING {m}")
         for m in dmiss:
-            lines.append(f"  DEST-MISSING {m}")
+            details.append(f"  DEST-MISSING {m}")
         for m in dmd:
-            lines.append(f"  DEST-MODE {m}")
+            details.append(f"  DEST-MODE {m}")
         for m in md:
-            lines.append(f"  MODE {m}")
+            details.append(f"  MODE {m}")
         for m in umd:
-            lines.append(f"  UNDECLARED+MODE {m}")
+            details.append(f"  UNDECLARED+MODE {m}")
+        # cap per-host detail — a host with dozens of missing slots used
+        # to dump the whole list into focus.text and trip the
+        # ssot-prose-smell CI check (2026-12-30 validate failure)
+        shown = details[:12]
+        lines.extend(shown)
+        if len(details) > len(shown):
+            lines.append(f"  ... +{len(details) - len(shown)} more "
+                         "(full list in job report/state)")
         if und and not umd:
             lines.append(f"  undeclared(0600-ok): {', '.join(und[:8])}"
                          + (" ..." if len(und) > 8 else ""))
