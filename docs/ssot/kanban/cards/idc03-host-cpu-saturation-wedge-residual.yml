@@ -1,7 +1,7 @@
 id: idc03-host-cpu-saturation-wedge-residual
 title: idc03 host CPU saturation — residual mddb wedge driver after MEM-3515
 column: backlog
-updated: 2026-12-30 09:17
+updated: 2026-12-30 10:21
 brief: idc03 (4c/16G) runs at load 14-24 with mddb leader+cms, ollama LLM (qwen3:8b at ~94% CPU for 10h+), and 49
   user services. mddb-cms wedged again overnight 12-28/29 from host contention even with the embed-store-park fix
   live — write handlers hit 19m vs 2m timeout, search slots 4/4 rejecting. The embed amplifier is fixed; host capacity
@@ -158,5 +158,15 @@ comms:
     25%. Suspects: (a) ollama embed/inference lane saturating cores the mddb embed deadline needs; (b) chaba render/job
     burst stacking on top. This saturation is also what keeps deferring queued dispatches (host overloaded >0.7
     load/core).'
+- at: 2026-12-30 10:21
+  from: devin
+  text: re-spawned from report page
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/idc03-memory-guard.yml
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: queued
+  queued_at: 1798600871
+claim: {}
