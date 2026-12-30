@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-30 20:51
+updated: 2026-12-30 23:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,18 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-28 09:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-deploy-preflight-rec-e37
-- at: 2026-12-28 09:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (consecutive-failures:9), now green.'
-  req: jhs-idc03-kanban-sync-rec-e41
-- at: 2026-12-28 09:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: ops-health-report — was failing (consecutive-failures:8), now green.'
-  req: jhs-idc03-ops-health-report-rec-e14
 - at: 2026-12-28 10:23
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
@@ -1053,6 +1041,21 @@ comms:
     04:44, wiki-talk-watch 20:37, wp-news-morning-brief 08:03 all success/mddb 200; sweep:probes + chaba-review-digest
     are unit:-kind pseudo-jobs with no jsonl rows). The 20:27 reopen looks like a stale-window false positive —
     sweep may be keying off a lagging signal. Flagging '
+- at: 2026-12-30 23:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: lane-reclass-sweep (Lane re-class sweep — non-devin pool drain
+    (hourly)) — timer-no-next-elapse — journal: 20 attempt(s), 20 success(es), consec-fail=0'
+  req: jhs-idc03-lane-reclass-sweep-new-e1
+- at: 2026-12-30 23:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-handoff-refs — was failing (units-missing:chaba-handoff-refs.service,chaba-handoff-refs.timer),
+    now green.'
+  req: jhs-idc03-chaba-handoff-refs-rec-e1
+- at: 2026-12-30 23:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: check-serve-config-idc03 — was failing (units-missing:check-serve-config-idc03.service,check-serve-config-idc03.timer),
+    now green.'
+  req: jhs-idc03-check-serve-config-idc03-rec-e1
 action:
   status: done
 spec_verified: '2026-12-29'
