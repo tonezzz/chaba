@@ -1,7 +1,7 @@
 id: settrade-api-productize-the-recon-depth-670dab
 title: SETtrade API — productize the recon (depth monitor, intraday accumulation, client lib)
-column: doing
-updated: 2026-12-30 21:28
+column: backlog
+updated: 2026-12-30 21:30
 priority: medium
 tags:
 - trading
@@ -30,17 +30,18 @@ spec: 'Recon landed: docs/reports/settrade-api-recon-2026-12-30.md (PR #522). Ve
   First used live 2026-12-30 for OPS-3670 BANPU book read.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798593949
+  status: queued
+  queued_at: 1798641001
   touched_paths:
   - docs/reports/settrade-api-recon-2026-12-30.md
   - host:tony-dell
   - scripts/lib/settrade_api.py
   lane: devin
   lane_source: fallback
-  runner: con01
   repo: chaba
   attempts: 1
+  result: 'start failed: devin-lane gate: devin-lane gate: daily_cap'
+  last_failure: 'start failed: devin-lane gate: devin-lane gate: daily_cap'
 comms:
 - at: 2026-12-30 08:26
   from: chaba
@@ -321,6 +322,13 @@ comms:
 - at: 2026-12-30 21:28
   from: con01
   text: claimed
+- at: 2026-12-30 21:30
+  from: con01
+  text: 'finished (failed): start failed: devin-lane gate: devin-lane gate: daily_cap — auto-retry queued (attempt
+    2/2) (column -> backlog)'
+- at: 2026-12-30 21:30
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-30 22:00'
 ref: SYS-3714
 ansible: ansible/playbooks/jobs-units-converge.yml
 claim:
