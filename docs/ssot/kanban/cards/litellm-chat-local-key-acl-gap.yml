@@ -1,7 +1,7 @@
 id: litellm-chat-local-key-acl-gap
 title: Audit chat-local callers still on mddb-gemini.env LITELLM_KEY (403 key_model_access_denied)
 column: backlog
-updated: 2026-12-31 01:17
+updated: 2026-12-31 01:23
 brief: 'Found during roster-shim-idc03-install (2026-12-31): nest-ask.py via mddb-gemini.env LITELLM_KEY got 403
   key_model_access_denied on model chat-local at the idc02 gateway; litellm-chaba.env (chaba virtual key) answers
   200. Fleet chat-local jobs already use litellm-chaba.env, but scripts/ada/litellm_chat.py still defaults LITELLM_ENV_FILE->mddb-gemini.env
@@ -24,6 +24,8 @@ action:
   - host:idc02
   - host:idc03
   - scripts/ada/litellm_chat.py
+  status: queued
+  queued_at: 1798654986
 ansible: 'na: uncategorized — triage on first touch'
 ref: SEC-3789
 comms:
@@ -73,3 +75,13 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''board4-fleet-table-mark-suspended-claim-3e6f56'' (backlog/queued
     shares denied)'
+- at: 2026-12-31 01:23
+  from: chaba
+  text: queued for processing
+- at: 2026-12-31 01:23
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); chaba-phone-persona-gated-claim-human-check (host:idc03) — auto-extracted hints, verify before
+    parallel dispatch'
+claim: {}
