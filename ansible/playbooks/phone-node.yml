@@ -16,7 +16,9 @@
 #
 # Verbs ( -e phone_action=... ):
 #   status            (default, read-only, ungated): watchdog unit state,
-#                      log tail, ssh probe, phoneapp /status.json probe.
+#                      log tail, ssh probe, phoneapp /status.json probe,
+#                      expected-services check (svc.sh supervisors +
+#                      sshd + opencode-proxy vs phone_expected_services).
 #   thaw              gated: ~/.local/bin/phone-watchdog.sh --once —
 #                      single-shot adb wake/poke-hold recovery (bounded
 #                      by PHONE_WATCHDOG_HOLD, default 300s).
@@ -31,6 +33,15 @@
 #                      idc03 chaba checkout to the phone (timestamped
 #                      .bak kept on-device), sha256-verify, then run the
 #                      app-restart sequence and poll :8000.
+#   deploy-services    gated: canonicalize the Termux supervisor set —
+#                      scp scripts/host/chaba-phone/{start-all.sh,svc.sh,
+#                      telemetry.py,opencode-proxy.sh,nest-agent.py} to
+#                      the phone (timestamped .bak kept), sha256-verify,
+#                      then restart nest-agent (svc.sh respawns ~5s) so
+#                      the proxy-watch build loads. start-all.sh/svc.sh
+#                      take effect on next boot/respawn — running
+#                      supervisors are untouched. Card
+#                      phone-node-service-drift-start-all.
 #   proxy-status      read-only: phone-side opencode-proxy probe —
 #                      process match, 127.0.0.1:4096/global/health code,
 #                      start-all.sh stanza presence, log tail.
@@ -82,6 +93,20 @@
     # starts ~/opencode-proxy.sh when nothing listens on 127.0.0.1:4096.
     phone_proxy_stanza_file: "{{ playbook_dir }}/../files/chaba-phone/start-all-opencode-proxy.snippet"
     phone_proxy_health_required: true
+    # Canonical Termux supervisor set on the phone (card
+    # phone-node-service-drift-start-all). svc.sh names + sshd listener +
+    # opencode-proxy are checked by the status verb; a MISSING entry means
+    # a declared service has no live supervisor.
+    phone_expected_services: "phoneapp telemetry nest-agent sshd opencode-proxy"
+    phone_svc_dir_candidates:
+      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba-tony-dell/scripts/host/chaba-phone"
+      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba/scripts/host/chaba-phone"
+    phone_svc_files:
+      - start-all.sh
+      - svc.sh
+      - telemetry.py
+      - opencode-proxy.sh
+      - nest-agent.py
 
   tasks:
     # ---------- shared probes (read-only, run for every verb) ----------
@@ -113,6 +138,22 @@
       changed_when: false
       failed_when: false
 
+    - name: Probe expected services on phone (svc.sh supervisors + sshd + proxy)
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'missing=""; for s in phoneapp telemetry nest-agent; do
+         pgrep -f "svc.sh $s" >/dev/null 2>&1 || missing="$missing $s"; done;
+         pgrep -f "bin/sshd -D" >/dev/null 2>&1 || missing="$missing sshd";
+         pgrep -f "opencode-proxy.sh|socat.*4096" >/dev/null 2>&1 ||
+         missing="$missing opencode-proxy";
+         echo "MISSING:${missing:- none}";
+         pgrep -af "svc\.sh |bin/sshd -D|opencode-proxy" | head -12; true'
+      register: phone_svc_probe
+      changed_when: false
+      failed_when: false
+      when: phone_action in ['status', 'deploy-services']
+
     - name: Report phone node status
       ansible.builtin.debug:
         msg:
@@ -121,6 +162,7 @@
           - "phoneapp={{ 'ok' if (phone_app_probe.rc | default(1)) == 0 else 'fail' }}"
           - "watchdog_log_tail:"
           - "{{ phone_wd_log.stdout_lines | default([]) | join('\n') }}"
+          - "services: {{ phone_svc_probe.stdout_lines | default(['(probe skipped)']) | join(' | ') }}"
 
     # ---------- apply gate for mutating verbs ----------
 
@@ -393,7 +435,100 @@
         - phone_proxy_health_required | bool
         - not ansible_check_mode
 
+    # ---------- deploy-services verb (card phone-node-service-drift-start-all) ----------
+
+    - name: Resolve canonical phone-services dir on idc03
+      ansible.builtin.shell: >-
+        for d in {{ phone_svc_dir_candidates | join(' ') }}; do
+        [ -f "$d/start-all.sh" ] && { echo "$d"; exit 0; }; done; exit 1
+      register: phone_svc_dir
+      changed_when: false
+      when: phone_action == 'deploy-services'
+
+    - name: Backup on-device supervisor files (timestamped)
+      ansible.builtin.command: >-
+        timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'for f in start-all.sh svc.sh telemetry.py opencode-proxy.sh nest-agent.py; do
+         cp ~/"$f" ~/"$f".bak-$(date +%Y%m%d-%H%M%S) 2>/dev/null || true; done; true'
+      changed_when: false
+      when: phone_action == 'deploy-services'
+
+    - name: Deploy canonical supervisor files to phone
+      ansible.builtin.command: >-
+        timeout 30 scp -i {{ phone_ssh_key }} -P {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} {{ phone_svc_dir.stdout }}/{{ item }}
+        tony@{{ phone_tailnet_ip }}:~/{{ item }}
+      loop: "{{ phone_svc_files }}"
+      changed_when: true
+      when: phone_action == 'deploy-services'
+
+    - name: sha256-verify deployed supervisor files on phone
+      ansible.builtin.shell: >-
+        set -e; ok=1;
+        for f in {{ phone_svc_files | join(' ') }}; do
+          src=$(sha256sum {{ phone_svc_dir.stdout }}/$f | cut -d' ' -f1);
+          dst=$(timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+          {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+          "sha256sum ~/\$f | cut -d' ' -f1");
+          if [ "$src" = "$dst" ]; then echo "OK $f"; else
+            echo "MISMATCH $f src=$src dst=$dst"; ok=0; fi;
+        done; [ "$ok" = 1 ]
+      register: phone_svc_sha
+      changed_when: false
+      when: phone_action == 'deploy-services'
+
+    - name: Show sha256 verification
+      ansible.builtin.debug:
+        var: phone_svc_sha.stdout_lines
+      when: phone_action == 'deploy-services'
+
+    - name: Restart nest-agent on phone (anchored pkill; svc.sh respawns)
+      ansible.builtin.command: >-
+        timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'pkill -f "^python3 .*nest-agent\.py";
+         pkill -f "files/usr/bin/python3 .*nest-agent\.py"; true'
+      changed_when: true
+      when: phone_action == 'deploy-services'
+
+    - name: Wait for nest-agent respawn on phone
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        "pgrep -af 'python.*nest-agent\\.py'"
+      register: phone_nestagent_up2
+      changed_when: false
+      retries: 8
+      delay: 8
+      until: phone_nestagent_up2.rc == 0
+      when: phone_action == 'deploy-services'
+
+    - name: Re-probe expected services after deploy-services
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'missing=""; for s in phoneapp telemetry nest-agent; do
+         pgrep -f "svc.sh $s" >/dev/null 2>&1 || missing="$missing $s"; done;
+         pgrep -f "bin/sshd -D" >/dev/null 2>&1 || missing="$missing sshd";
+         pgrep -f "opencode-proxy.sh|socat.*4096" >/dev/null 2>&1 ||
+         missing="$missing opencode-proxy";
+         echo "MISSING:${missing:- none}"; true'
+      register: phone_svc_post
+      changed_when: false
+      failed_when: false
+      when: phone_action == 'deploy-services'
+
+    - name: Report post-deploy service state
+      ansible.builtin.debug:
+        msg: >-
+          {{ phone_svc_post.stdout_lines | default(['(probe failed)']) | join(' ') }}
+          — opencode-proxy may show MISSING for ~3min while the new
+          nest-agent health-watch detects 3 consecutive non-200s before
+          starting ~/opencode-proxy.sh.
+      when: phone_action == 'deploy-services'
+
     - name: Reject unknown phone_action
       ansible.builtin.fail:
-        msg: "unknown phone_action={{ phone_action }} (status|proxy-status|thaw|watchdog-restart|app-restart|deploy-app|proxy-apply)"
-      when: phone_action not in ['status', 'proxy-status', 'thaw', 'watchdog-restart', 'app-restart', 'deploy-app', 'proxy-apply']
+        msg: "unknown phone_action={{ phone_action }} (status|proxy-status|thaw|watchdog-restart|app-restart|deploy-app|deploy-services|proxy-apply)"
+      when: phone_action not in ['status', 'proxy-status', 'thaw', 'watchdog-restart', 'app-restart', 'deploy-app', 'deploy-services', 'proxy-apply']

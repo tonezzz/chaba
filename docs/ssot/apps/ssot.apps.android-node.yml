@@ -41,15 +41,15 @@ software:
   - name: MacroDroid + Connectivity Helper
     role: LTE-failover automation — INSTALLED but untested until SIM provisions
 
-services:  # all supervised by ~/svc.sh restart-loop wrappers, launched by ~/start-all.sh on the phone (Termux home)
+services:  # supervised by ~/svc.sh restart-loop wrappers (phoneapp/telemetry/nest-agent) launched by ~/start-all.sh on the phone (Termux home); sshd self-daemonizes direct. Canonical copies: scripts/host/chaba-phone/{start-all.sh,svc.sh,telemetry.py,opencode-proxy.sh,nest-agent.py,phoneapp.py} — deploy via ansible/playbooks/phone-node.yml phone_action=deploy-services (card phone-node-service-drift-start-all, 2026-12-30)
   - name: sshd
     endpoint: "ssh -i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6 (from idc03)"
-    note: tailnet IP 100.92.65.6 is stable; LAN IP floats (192.168.2.x DHCP)
+    note: tailnet IP 100.92.65.6 is stable; LAN IP floats (192.168.2.x DHCP). Launched direct by start-all.sh (NOT svc.sh); port 8022 lives in sshd_config — `pgrep -f 'sshd.*8022'` never matches, use `pgrep -f 'bin/sshd -D'`
   - name: telemetry.py
-    status: RETIRED 2026-12-23 (OPS-3149 / card chaba-phone-telemetry-residual-port-or-descope — no consumers; runbook trail docs/ssot/jobs/infrastructure/2026-12-23-chaba-phone-telemetry-retire.yml)
-    endpoint: "http://<phone>:8000/status.json — FROZEN snapshot, still served by phoneapp.py; last telemetry.py write 2026-12-23. Fields below are historical, not live."
+    status: "LIVE — reinstated 2026-12-28 under svc.sh after a silent 5-day dead window (OPS-3567). The 2026-12-23 RETIRED mark (OPS-3149, 'no consumers') was wrong: ~/status.json is phoneapp.py's served snapshot AND the live input to scripts/chaba/fleet-status.py phone vitals lane + phone-watchdog consumer proof. Canonical copy scripts/host/chaba-phone/telemetry.py."
+    endpoint: "http://<phone>:8000/status.json — written by telemetry.py (~60s cycle), served read-only by phoneapp.py"
     fields: [battery_pct, battery_temp_c, wifi_ssid, wifi_ip, wifi_rssi, net_type, net_ip, data_state, tel_operator, sim_operator, mem_avail_mb, storage_free, accel, light, orientation, gps (every 10th cycle), uptime]
-    log: ~/telemetry.jsonl (frozen)
+    log: ~/telemetry.jsonl
     live_vitals: "Chaba App HeartbeatAgent -> POST /phone-heartbeat every 5min -> board-api GET /phone-status app{} (battery_pct, battery_status, net, ws_state, uptime_s, age_s); freeze/recovery state in watchdog{} — consumed by scripts/chaba/fleet-status.py phone lane (card fleet-status-phone-vitals-lane)"
   - name: phoneapp.py
     endpoint: "http://<phone>:8000/kanban (PWA) / :8000/api/* proxy -> board-api"
@@ -57,20 +57,22 @@ services:  # all supervised by ~/svc.sh restart-loop wrappers, launched by ~/sta
     features: [kanban columns doing/queued/backlog/review, card detail, request option buttons -> /respond, move/close/hold -> /action, comment -> /comment, focus inbox -> /inbox, attach -> /attach, voice -> /voice (qwen3-asr), vision -> /vision (gemini), newcard -> /api/newcard, viz -> /viznow /vizsend /vizplay, compose -> /compose page + /api/compose_status|_list|_audio|_play endpoints (KK music gen via ACE-Step API on kk-mac:8001, card OPS-2651, app doc ssot.apps.kk-compose.yml), manifest+icons for WebAPK install]
     note: deployed phoneapp.py is now 865 lines (compose slice added 2026-12-23, backup phoneapp.py.bak-compose-* on device) — canonical copy in repo; still NO /api/services or /api/svc_restart routes — svc.sh supervision exists but in-app restart chips were never actually deployed (card comms 2026-12-19 19:09 overstated)
   - name: dcim-sync-loop.sh
-    endpoint: "rsync /sdcard/DCIM -> con01:~/immich-import/android-honor/ every 30min"
+    status: RETIRED 2026-12-23 — superseded by the Immich Android app (app.alextran.immich, installed; own backup client). Last rsync run 2026-12-23 15:41; device script ~/dcim-sync-loop.sh remains but is unsupervised. Do NOT re-add a sup line.
+    endpoint: "rsync /sdcard/DCIM -> con01:~/immich-import/android-honor/ every 30min (historical)"
     path: "phone --ssh/rsync--> con01 ~/immich-import (rclone mount gdrive:iphone-dcim-import) --> Immich external library /import scan ~15min"
     key: ~/.ssh/id_ed25519 on phone, authorized on con01
   - name: board-watch.py
-    endpoint: "polls board-api /board/attention every 120s"
+    status: RETIRED/REMOVED — file absent on device, ~/board-watch.log ends 2026-12-23; notifications duty absorbed elsewhere. Kept here for history only.
+    endpoint: "polls board-api /board/attention every 120s (historical)"
     role: termux-notification on new open card requests (POST_NOTIFICATIONS granted)
   - name: nest-agent.py
-    role: DevNest pilot agent — 60s watchdog (sshd/phoneapp.py/dcim-sync-loop heal via start-all.sh + opencode-proxy health watch since 2026-12-30, card opencode-phone-termux-proxy-durable), 15min heartbeat to /report, 2min phone-cmd channel, store-and-forward outbox; canonical copy scripts/host/chaba-phone/nest-agent.py
+    role: DevNest pilot agent — 60s watchdog (sshd/phoneapp.py heal via start-all.sh + opencode-proxy health watch, card opencode-phone-termux-proxy-durable), 15min heartbeat to /report, 2min phone-cmd channel, store-and-forward outbox; canonical copy scripts/host/chaba-phone/nest-agent.py — deployed to device via phone-node.yml deploy-services 2026-12-30 (pre-proxy build had been live since 12-24)
   - name: opencode-proxy.sh
     endpoint: "http://127.0.0.1:4096/global/health (loopback only)"
     role: "phone -> idc02 opencode-serve bridge for the Android OpenCode app: socat :4096 -> ssh con01 -> ssh idc02 -> nc 100.123.163.11:4096. The tailnet ACL only lets idc02 itself originate :4096, so the phone cannot reach idc02:4096 directly (verified 2026-12-30). Started by the guarded stanza appended to ~/start-all.sh (idempotent port probe, card opencode-phone-termux-proxy-durable) AND health-restarted by nest-agent.py after 3 consecutive non-200s. Deploy/ops: ansible/playbooks/phone-node.yml phone_action=proxy-status|proxy-apply (gated); runbook docs/kb/opencode-phone-proxy.md"
-    note: "device-local file ~/opencode-proxy.sh (not yet canonical in repo — capture candidate); log ~/opencode-proxy.log"
-  - name: svc.sh (x5)
-    role: restart-loop supervisor — one per service (phoneapp/board-watch/telemetry/dcim-sync/nest-agent); sshd self-daemonizes
+    note: "canonical copy scripts/host/chaba-phone/opencode-proxy.sh (captured 2026-12-30); the guarded start stanza is inline in canonical start-all.sh — the legacy ansible/files/chaba-phone/start-all-opencode-proxy.snippet remains for the proxy-apply append path; log ~/opencode-proxy.log"
+  - name: svc.sh (x3)
+    role: "restart-loop supervisor — one per service (phoneapp/telemetry/nest-agent); sshd self-daemonizes. Canonical copies scripts/host/chaba-phone/{svc.sh,start-all.sh}; NOTE editing svc.sh does not affect already-running supervisor loops — they re-read it only on respawn"
 
 known_issues:
   - "BOOT_COMPLETED is withheld until first unlock under Android 15 FBE/direct-boot (verified 2026-12-22, OPS-2995): a reboot while the phone stays locked = zero Termux services indefinitely (no sshd/phoneapp/telemetry) even though tailscaled comes up — tailnet-alive + all-TCP-dead is the signature. Unlock once post-boot and the full chain (termux-boot -> 00-start.sh -> start-all.sh) self-restores in ~3min; no manual Termux open needed. Unfixable in Termux — platform constraint; mitigation is detection (watchdog prolonged-outage alert) + keeping battery off 0%."
