@@ -593,7 +593,8 @@ def main():
 
     snap = {"instrument": dims_cfg["instrument"], "as_of": asof.isoformat(),
             "dims": dims, "gauges": g,
-            "impulses_seen": len(imps), "impulses_applied": len(applied)}
+            "impulses_seen": len(imps), "impulses_applied": len(applied),
+            "impulses_detail": applied}
     snap["markdown"] = render(dims, g, asof)
 
     OUT.mkdir(exist_ok=True)
