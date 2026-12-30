@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ada-review-refresh
 title: Timer ada-review-refresh on tony-omen failing
 column: backlog
-updated: 2026-12-30 09:13
+updated: 2026-12-30 13:44
 priority: high
 auto_done_when:
 - job_green:ada-review-refresh@tony_omen
@@ -10,8 +10,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-30 08:49) of `ada-review-refresh.service` on `tony-omen` result=exit-code — investigate
-  journal: `journalctl --user -u ada-review-refresh.service` on the host. See CMS `timer-timeline-tony-omen`.'
+note: 'Last run (12-30 08:49) of `ada-review-refresh.service` on `tony-omen` result=exit-code — investigate journal:
+  `journalctl --user -u ada-review-refresh.service` on the host. See CMS `timer-timeline-tony-omen`.'
 ref: ADA-3716
 comms:
 - at: 2026-12-30 09:13
@@ -19,16 +19,25 @@ comms:
   text: card captured via board-api
 - at: 2026-12-30 09:13
   from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): chaba-pytest-suite-tony-omen-44-failures
-    (host:tony-omen); conformance-lib-bench-ungated-staging (host:tony-omen); fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
-    (host:tony-omen); live-music-viz-apps-viz-spec-gap (host:tony-omen) — auto-extracted hints, verify
-    before parallel dispatch'
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-pytest-suite-tony-omen-44-failures (host:tony-omen);
+    conformance-lib-bench-ungated-staging (host:tony-omen); fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
+    (host:tony-omen); live-music-viz-apps-viz-spec-gap (host:tony-omen) — auto-extracted hints, verify before parallel
+    dispatch'
 - at: 2026-12-30 13:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: Investigate the failure of `ada-review-refresh.service` on host `tony-omen` by inspecting the journal
-  via `journalctl --user -u ada-review-refresh.service` and referencing CMS `timer-timeline-tony-omen`.
-  The target host is `tony-omen` and the matching repo domain is `chaba` based on fleet ops and systemd
-  service keywords. Constraints include verifying potential file/host overlaps with active cards on `tony-omen`
-  prior to execution. The testable done-condition is a documented root cause of the timer failure and
-  a plan or fix applied to resolve the systemd service error.
+- at: 2026-12-30 13:44
+  from: devin
+  text: 'card stamped: ansible=ansible/playbooks/remediate-timer-alert.yml by devin: OPS-3150 ansible-first drain
+    sweep 2026-12-30'
+- at: 2026-12-30 13:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+spec: Investigate the failure of `ada-review-refresh.service` on host `tony-omen` by inspecting the journal via
+  `journalctl --user -u ada-review-refresh.service` and referencing CMS `timer-timeline-tony-omen`. The target host
+  is `tony-omen` and the matching repo domain is `chaba` based on fleet ops and systemd service keywords. Constraints
+  include verifying potential file/host overlaps with active cards on `tony-omen` prior to execution. The testable
+  done-condition is a documented root cause of the timer failure and a plan or fix applied to resolve the systemd
+  service error.
+ansible: ansible/playbooks/remediate-timer-alert.yml
