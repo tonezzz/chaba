@@ -972,6 +972,15 @@ class StagedProfileAdmissionTest(unittest.TestCase):
             with self.subTest(profile=pid):
                 self.assertEqual(self._try(pid, f, tc)["profile"], pid)
 
+    def test_ops_bounded_run_admitted(self):
+        """OPS-3770: ops-bounded-run joined S3_STAGED_PROFILES — the
+        script-runner profile (host_snapshot/video_queue_status/
+        mddb_probe allowlist) clears prepare_profile_dispatch with its
+        p1 canary envelope."""
+        self.assertEqual(
+            self._try("ops-bounded-run", "p1-ops-bounded-run-idc02.yaml",
+                      "report")["profile"], "ops-bounded-run")
+
     def test_info_find_admitted_at_declared_s1_floor(self):
         """info-find declares stages:[S1] only — queue staging writes
         the S1 floor and lane_gate.admit treats it as a minimum, so a

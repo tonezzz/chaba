@@ -953,9 +953,18 @@ STAGED_LANE_CLASSES = ("read_only", "report")
 # S3_REMOTE_READ_PROFILES admission + author-staged door). proposal-only
 # / plan-route-only are S0 shadow_replay pilots; branch-code is
 # disabled below S5; artifact-write is S4-only — none fit this window.
+# ops-bounded-run joined 2026-12-30 (OPS-3770): ops-readonly plus a
+# verified read-only script-runner allowlist (host_snapshot /
+# video_queue_status / mddb_probe) and class_map report_triage->report
+# — the queue-class shape ops-readonly's host-facts ceiling can't
+# serve. Verified against every queue+claim gate: enabled+unattended,
+# task_classes ⊆ (read_only,report), stages reach S1 floor, mcp.allowed
+# ⊆ stage ceiling, artifact dirs inside STAGED_LANE_ROOTS, held_out_py
+# verifier + schema, cheap-tier model.
 STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
                         "paid-frontier-report", "doc-draft", "info-find",
-                        "mddb-sequence", "gs-capture-eval"}
+                        "mddb-sequence", "gs-capture-eval",
+                        "ops-bounded-run"}
 # lane_gate.STAGE_ALLOWED_ROOTS[S3] mirror — allowed_paths entries must
 # sit under these for admit() to pass.
 STAGED_LANE_ROOTS = ["evals/opencode-lane/out/", "reports/"]

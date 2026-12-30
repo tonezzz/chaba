@@ -565,6 +565,26 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
         self.assertIsNotNone(plan)
         self.assertEqual(plan["envelope"]["stage"], "S1")
 
+    def test_ops_bounded_run_stages_report_triage_via_class_map(self):
+        """OPS-3770 end-to-end: the pilot scenario that fell back to
+        devin x13 — a report_triage card author-pinned to
+        ops-bounded-run now stages: the profile's class_map translates
+        the queue class to the lane class for the envelope while
+        action.task_class keeps the author's report_triage."""
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "ops-bounded-run",
+                             "task_class": "report_triage"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        env = plan["envelope"]
+        self.assertEqual(env["profile"], "ops-bounded-run")
+        self.assertEqual(env["task_class"], "report")
+        self.assertEqual(env["model"], "litellm/gemini-3.5-flash-lite")
+        self.assertEqual(plan["action"]["task_class"], "report_triage")
+        self.assertEqual(plan["action"]["executor"], "opencode")
+        card["action"].update(plan["action"])
+        self.assertTrue(self.dr.lane_envelope_queue_staged(card))
+
     def test_gs_capture_eval_pins_idc02_target_host(self):
         """gs-capture-eval's target_host.allowed=[idc02] (the kornia
         MCP upstream only exists there) — queue staging must pin

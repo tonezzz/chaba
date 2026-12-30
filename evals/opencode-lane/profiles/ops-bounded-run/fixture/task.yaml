@@ -1,0 +1,34 @@
+id: ops-bounded-run
+title: Bounded script-runner host report
+class: report
+timeout_s: 420
+artifact: evals/opencode-lane/out/ops-bounded-run-health.json
+description: >-
+  Run the allowlisted collector script on the envelope's target host,
+  then emit a JSON report embedding its output plus provenance and a
+  short assessment. Proves the bounded-run contract: script execution
+  inside the bash allowlist + report synthesis, with no write tools.
+contract:
+  required_fields:
+    host: "hostname string — MUST equal the envelope target_host"
+    collected_at: "ISO-8601 timestamp"
+    read_only: "must be true"
+    script_evidence:
+      script: "must be 'scripts/devnest/host_snapshot.py'"
+      exit_code: "int — must be 0"
+    snapshot: >-
+      object — the host_snapshot.py JSON output embedded verbatim
+      (host, collected_at, uptime_seconds, load1/5/15, cpu_count,
+      mem_total_mb, mem_available_mb, disk_root_pct, failed_units,
+      read_only)
+    assessment: "non-empty string — one-line health verdict"
+  required_keys:
+  - host
+  - collected_at
+  - read_only
+  - script_evidence
+  - snapshot
+  - assessment
+  tolerances:
+    disk_root_pct: 3
+    mem_total_mb_pct: 5

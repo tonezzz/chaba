@@ -1,0 +1,204 @@
+# Task-scoped OpenCode agent profile — ops-bounded-run (OPS-3770).
+#
+# Bounded script-runner lane: the ops-readonly surface PLUS a small
+# allowlist of read-only repo scripts the agent may execute via bash
+# (host_snapshot / video_queue_status / mddb_probe — each verified
+# read-only by construction: no writes, no mutating flags reachable
+# through the allowlisted invocation). The agent's job shape is
+# "run the named collector, then emit a JSON report embedding its
+# output + provenance + assessment" — the report_triage/verify
+# queue-class shape that ops-readonly cannot serve because its bash
+# ceiling is host-facts commands only.
+#
+# Trust boundary (same as every staged profile): write/edit/patch/
+# task/webfetch stay OFF — the agent holds no write tools, so the
+# only mutation surface is the bash allowlist itself, and every
+# entry was audited for mutating flags/subcommands before admission.
+# Scripts that can mutate (data-quality-audit --apply, report
+# feeders, drain tools) are deliberately NOT allowlisted: the
+# permission glob cannot see inside python, so script trust is the
+# whole guarantee — when in doubt, keep it out.
+#
+# class_map: queue-side executor classes this profile honestly serves.
+# report_triage -> report (collect facts via allowlisted scripts,
+# emit the triage report). verify_only stays unmapped — real verify
+# work (pytest, repo checks) writes caches/runs code outside the
+# allowlist and belongs on devin/claude.
+id: ops-bounded-run
+version: 1
+status: enabled
+unattended: true
+description: >-
+  Bounded script-runner reports. Runs a small allowlist of verified
+  read-only collector scripts (host_snapshot, video_queue_status,
+  mddb_probe) plus the ops-readonly host-facts commands, then emits
+  ONE JSON report artifact embedding script output + provenance +
+  assessment. No write tools; bash is a closed allowlist.
+task_classes:
+- read_only
+- report
+class_map:
+  report_triage: report
+stages:
+- S1
+- S2
+- S3
+target_host:
+  required: true
+  allowed: []
+model:
+  tier: cheap
+  default: litellm/gemini-3.5-flash-lite
+  # agent-local is too weak for run-script -> embed-JSON -> assess
+  # (same finding as doc-draft OPS-3540/3548) — the lane-table pick
+  # would resolve it first, so pin the stronger cheap model per lane.
+  default_for_lane:
+    free_lane: litellm/gemini-3.5-flash-lite
+  allowed:
+  - litellm/agent-local
+  - litellm/gemini-3.5-flash-lite
+  - litellm/gemini-3.5-flash
+  - litellm/gemini-3.5-flash-free
+  - litellm/or-free-nemotron-nano
+  - litellm/or-free-nemotron-ultra
+  - litellm/or-free-nemotron-35
+  - litellm/or-gemini-3.5-flash-lite
+  - litellm/or-gemini-3.5-flash
+providers:
+- litellm
+agent:
+  mode: primary
+tools:
+  read: true
+  grep: true
+  glob: true
+  list: true
+  todoread: true
+  todowrite: true
+  bash: true
+  write: false
+  edit: false
+  patch: false
+  task: false
+  webfetch: false
+permission:
+  edit: deny
+  webfetch: deny
+  external_directory: deny
+  doom_loop: ask
+  bash:
+    '*': deny
+    hostname: allow
+    hostname *: allow
+    uname: allow
+    uname *: allow
+    whoami: allow
+    date: allow
+    date *: allow
+    uptime: allow
+    uptime *: allow
+    nproc: allow
+    nproc *: allow
+    lscpu: allow
+    lscpu *: allow
+    df: allow
+    df *: allow
+    du *: allow
+    free: allow
+    free *: allow
+    ls: allow
+    ls *: allow
+    stat *: allow
+    ss *: allow
+    ps *: allow
+    journalctl *: allow
+    systemctl list-units *: allow
+    systemctl --user list-units *: allow
+    systemctl list-timers *: allow
+    systemctl --user list-timers *: allow
+    systemctl status *: allow
+    systemctl --user status *: allow
+    systemctl is-active *: allow
+    systemctl --user is-active *: allow
+    systemctl is-enabled *: allow
+    systemctl --user is-enabled *: allow
+    systemctl show *: allow
+    systemctl --user show *: allow
+    git status*: allow
+    git log*: allow
+    git diff*: allow
+    git show*: allow
+    git rev-parse*: allow
+    git branch*: allow
+    # bounded script runners — verified read-only (OPS-3770 audit):
+    # host_snapshot emits the ops-readonly fact JSON;
+    # video_queue_status inventories video packs via rclone lsl only
+    # ("never claims, releases, or mutates anything");
+    # mddb_probe is GET-only by construction (MEM-0871).
+    python3 scripts/devnest/host_snapshot.py*: allow
+    python3 scripts/devnest/video_queue_status.py*: allow
+    python3 scripts/devnest/mddb_probe.py*: allow
+mcp:
+  allowed:
+  - mcp_debug
+  - mcp_health
+  - mcp_get_file
+  - mcp_read_ssot
+  - mcp_search_ssot
+  - mcp_ssot_query
+  - mcp_ssot_get
+  - mcp_mddb_doc
+  denied:
+  - mcp_raw
+  - mcp_put_file
+  - mcp_remediate
+  - mcp_ssot_append
+  - mcp_clipboard_set
+  - mcp_clipboard_get
+  - mcp_clipboard_image_get
+  - mcp_eget
+  - mcp_screenshot
+  - mcp_window_list
+  - mcp_preset_run
+  - mcp_adaptive
+  upstream:
+    name: mcp-debug-readonly
+    proxy: ~/.config/devin/mcp-scripts/mcp-allowlist.py
+    command:
+    - /bin/bash
+    - ~/.config/devin/mcp-scripts/mcp-debug-ssh.sh
+allowed_paths: []
+artifact:
+  mode: message
+  format: json
+  dirs:
+  - evals/opencode-lane/out/
+  - reports/
+  schema: 'evals/opencode-lane/profiles/ops-bounded-run/fixture/task.yaml #contract.required_fields'
+verifier:
+  type: held_out_py
+  ref: evals/opencode-lane/profiles/ops-bounded-run/fixture/verify.py
+escalation:
+  on_fail: retry_then_manual
+  allowed_on_fail:
+  - manual
+  - devin
+  - retry_then_manual
+  - hold
+  max_retries: 1
+rollback:
+  kind: none
+rails: 'You are the ops-bounded-run profile agent. You may READ the
+  repo/host and run ONLY the allowlisted commands — the ops-readonly
+  host-facts verbs plus `python3 scripts/devnest/host_snapshot.py`,
+  `python3 scripts/devnest/video_queue_status.py`, and
+  `python3 scripts/devnest/mddb_probe.py` (with their documented
+  subcommands/flags). ANY other command — arbitrary python3, git
+  mutations, && chains, /proc reads, writes — is denied and fails the
+  job; do not probe for alternatives. Do not read anything under
+  ~/.config/secrets. Your deliverable is a triage/report: run the
+  relevant collector script(s), then emit ONLY the JSON artifact as
+  your final message — no prose around it. The artifact embeds the
+  script output verbatim under "snapshot" (or the script''s own
+  result key), plus script_evidence provenance and a short
+  "assessment". Fabricating script output is a verifier failure.'

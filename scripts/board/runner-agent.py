@@ -4610,7 +4610,8 @@ def finish_kk_mac_lane(cid: str, ent: dict, card: dict) -> tuple:
 # artifact-write is S4-only.
 S3_STAGED_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun",
                       "paid-frontier-report", "doc-draft", "info-find",
-                      "mddb-sequence", "gs-capture-eval"}
+                      "mddb-sequence", "gs-capture-eval",
+                      "ops-bounded-run"}
 # OPS-1025: ops-remote-read is admitted under its own bounds — the
 # subject may be a declared REMOTE host and the envelope MUST
 # allowlist the mcp_debug read surface (an empty allowlist renders no
