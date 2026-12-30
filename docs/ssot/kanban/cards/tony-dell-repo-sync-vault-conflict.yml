@@ -1,7 +1,7 @@
 id: tony-dell-repo-sync-vault-conflict
 title: tony-dell chaba-repo-sync failing every 15min — vault.yml merge conflict, exec checkout 500+ commits behind
-column: doing
-updated: 2026-12-30 10:51
+column: backlog
+updated: 2026-12-30 10:53
 tags:
 - tony-dell
 - git
@@ -27,14 +27,18 @@ spec: 'chaba-repo-sync.service on tony-dell (user unit, 15-min cadence, job:chab
 action:
   type: dispatch
   repo: chaba
-  status: running
-  queued_at: 1798554135
+  status: queued
+  queued_at: 1798602801
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: tony-omen
   attempts: 1
-  task_id: 20261230-105121-chaba-repo-sync-service-on-ton
+  result: 'exit=1 evin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''.
+    | devin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Consumed 3.879s CPU time over 4.349s wall
+    clock time, 251.7M memory peak.'
+  last_failure: 'exit=1 evin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''.
+    | devin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Consumed 3.879s CPU time over 4.349s wall
+    clock time, 251.7M memory peak.'
 ref: SYS-3047
 comms:
 - at: 2026-12-22 17:17
@@ -284,8 +288,14 @@ comms:
     tracked files are a loss surface, not just staleness: git-s; [ansible-repo-sync-recover] repo-sync-recover RECOVER:
     classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to;
     "The mddb-embed-verify-gated job''s ExecStart points at the id'
+- at: 2026-12-30 10:53
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-30 10:53
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 11:23'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 claim:
   since: 2026-12-30 10:49
-  session: 20261230-105121-chaba-repo-sync-service-on-ton
