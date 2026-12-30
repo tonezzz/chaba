@@ -178,6 +178,20 @@ hosts:
       #     partition /dev/nvme0n1p2; deployed during the devin-desktop
       #     earlyoom incident, card tony-dell-devin-earlyoom-startup-fix) ---
       - {name: zram-swap.service, type: service, scope: system}
+      # 2026-12-30 (card ssot-audit-hosts-yml-declare-earlyoom-se-09d0af):
+      # earlyoom was hand-installed fleet-wide but only declared on idc03 —
+      # declared here so a stop or exemption drift raises an audit delta.
+      - name: earlyoom.service
+        type: service
+        scope: system
+        expected_state: active
+        critical: false
+        note: "Userspace OOM early-warning daemon; EARLYOOM_ARGS='-r 3600
+          --avoid '(^|/)(devin-desktop|devin)$' in /etc/default/earlyoom
+          (OPS-1603 / card tony-dell-devin-earlyoom-startup-fix — exempts
+          Devin Desktop + the devin CLI/ACP backend, earlyoom's favourite
+          victim 2026-12-01). Fleet install via
+          ansible/playbooks/earlyoom-deploy.yml."
       - name: mddb.service
         type: service
         scope: user
@@ -1122,6 +1136,11 @@ hosts:
       # system-scope fleet units found live by the 2026-10-12 census
       - {name: caddy-mddb.service, type: service, scope: system}
       - {name: go2rtc-omen.service, type: service, scope: system}
+      # 2026-12-30 (card ssot-audit-hosts-yml-declare-earlyoom-se-09d0af):
+      # earlyoom was hand-installed fleet-wide but only declared on idc03 —
+      # declared here so a stop or exemption drift raises an audit delta.
+      - {name: earlyoom.service, type: service, scope: system, critical: false,
+         note: "Userspace OOM daemon; EARLYOOM_ARGS='-r 3600' in /etc/default/earlyoom (fleet parity, ansible/playbooks/earlyoom-deploy.yml — no --avoid/--prefer on omen)"}
       # yomi-api.service + yomi-process.service removed 2026-12-12 —
       # whole omen yomi stack retired (OPS-2193), moved to tony-dell
       # user units + idc03 job queue; see expected_absent.
@@ -1821,6 +1840,20 @@ hosts:
         scope: system
         expected_state: active
         critical: true
+      # 2026-12-30 (card ssot-audit-hosts-yml-declare-earlyoom-se-09d0af):
+      # earlyoom was hand-installed fleet-wide but only declared on idc03 —
+      # declared here so a stop or exemption drift raises an audit delta.
+      - name: earlyoom.service
+        type: service
+        scope: system
+        expected_state: active
+        critical: false
+        note: "Userspace OOM daemon; EARLYOOM_ARGS='-r 3600' in
+          /etc/default/earlyoom — no --avoid/--prefer (2026-11-25 mn01
+          earlyoom-kills analysis, docs/ssot/jobs/infrastructure/
+          2026-11-25-mn01-mn-ha-dev-earlyoom-kills.yml: exemptions just
+          relocate kills; mn01 still runs no swap so the swap arm stays
+          permanently true)."
       - {name: google-home-mcp.service, type: service, scope: user}
       - {name: mcp-link-monitor-mn.service, type: service, scope: user}
       - {name: notebooklm-mcp.service, type: service, scope: user}
@@ -2878,6 +2911,19 @@ hosts:
         type: service
         scope: system
         expected_state: active
+      # 2026-12-30 (card ssot-audit-hosts-yml-declare-earlyoom-se-09d0af):
+      # earlyoom was hand-installed fleet-wide but only declared on idc03 —
+      # declared here so a stop or exemption drift raises an audit delta.
+      - name: earlyoom.service
+        type: service
+        scope: system
+        expected_state: active
+        critical: false
+        note: "Userspace OOM daemon; EARLYOOM_ARGS='-r 3600 --avoid
+          '(^|/)(jev)$' in /etc/default/earlyoom (OPS-1516 — exempts the
+          jev process from victim selection). Fleet install via
+          ansible/playbooks/earlyoom-deploy.yml; re-running that playbook
+          blind would strip this --avoid (see its header)."
       - name: open-jev.service
         type: service
         scope: user
