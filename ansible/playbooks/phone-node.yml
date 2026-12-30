@@ -142,13 +142,13 @@
       ansible.builtin.command: >-
         timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
         {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-        'missing=""; for s in phoneapp telemetry nest-agent; do
-         pgrep -f "svc.sh $s" >/dev/null 2>&1 || missing="$missing $s"; done;
-         pgrep -f "bin/sshd -D" >/dev/null 2>&1 || missing="$missing sshd";
-         pgrep -f "opencode-proxy.sh|socat.*4096" >/dev/null 2>&1 ||
-         missing="$missing opencode-proxy";
+        'have(){ pgrep -f "$1" 2>/dev/null | grep -v "^$$\$" | grep -q .; }
+         missing=""; for s in phoneapp telemetry nest-agent; do
+         have "svc.sh $s" || missing="$missing $s"; done;
+         have "bin/sshd -D" || missing="$missing sshd";
+         have "opencode-proxy.sh|socat.*4096" || missing="$missing opencode-proxy";
          echo "MISSING:${missing:- none}";
-         pgrep -af "svc\.sh |bin/sshd -D|opencode-proxy" | head -12; true'
+         pgrep -af "svc\.sh |bin/sshd -D|opencode-proxy" | grep -v "^$$\$" | head -12; true'
       register: phone_svc_probe
       changed_when: false
       failed_when: false
@@ -508,11 +508,11 @@
       ansible.builtin.command: >-
         timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
         {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-        'missing=""; for s in phoneapp telemetry nest-agent; do
-         pgrep -f "svc.sh $s" >/dev/null 2>&1 || missing="$missing $s"; done;
-         pgrep -f "bin/sshd -D" >/dev/null 2>&1 || missing="$missing sshd";
-         pgrep -f "opencode-proxy.sh|socat.*4096" >/dev/null 2>&1 ||
-         missing="$missing opencode-proxy";
+        'have(){ pgrep -f "$1" 2>/dev/null | grep -v "^$$\$" | grep -q .; }
+         missing=""; for s in phoneapp telemetry nest-agent; do
+         have "svc.sh $s" || missing="$missing $s"; done;
+         have "bin/sshd -D" || missing="$missing sshd";
+         have "opencode-proxy.sh|socat.*4096" || missing="$missing opencode-proxy";
          echo "MISSING:${missing:- none}"; true'
       register: phone_svc_post
       changed_when: false
