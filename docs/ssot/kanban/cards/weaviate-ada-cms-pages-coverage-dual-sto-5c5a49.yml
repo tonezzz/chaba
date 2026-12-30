@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
-column: backlog
-updated: 2026-12-31 04:23
+column: doing
+updated: 2026-12-31 04:28
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -29,7 +29,7 @@ spec: 'Follow-up from retrieval bench (docs/reports/bench-retrieval-mddb-vs-weav
   now.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798652344
   touched_paths:
   - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
@@ -38,7 +38,7 @@ action:
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 evin-task-20261231-003348-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
     | devin-task-20261231-003348-follow-up-from-retrieval-bench.service: Consumed 4.239s CPU time over 4.488s wall
     clock time, 296.7M memory peak.'
@@ -48,6 +48,7 @@ action:
   result: 'exit=1 evin-task-20261231-003348-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
     | devin-task-20261231-003348-follow-up-from-retrieval-bench.service: Consumed 4.239s CPU time over 4.488s wall
     clock time, 296.7M memory peak.'
+  runner: tony-omen
 comms:
 - at: 2026-12-29 21:07
   from: chaba
@@ -528,9 +529,16 @@ comms:
 - at: 2026-12-31 04:23
   from: chaba
   text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:28
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-31 04:28
+  from: tony-omen
+  text: claimed
 ref: MEM-3665
 claim:
-  since: 2026-12-31 00:31
+  since: 2026-12-31 04:28
 requests:
 - id: dual-store-decision-for-weaviate-ada-cms-5f6034
   ask: 'Dual-store decision for weaviate ada-cms-pages (~2.3k mddb-only CMS docs). Verified: KNB-3664 code merged,
@@ -548,4 +556,3 @@ requests:
   suggested: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
   answer: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
 review_kind: verify
-awaiting_action: true
