@@ -1,6 +1,6 @@
 id: tony-dell-repo-sync-vault-conflict
 title: tony-dell chaba-repo-sync failing every 15min — vault.yml merge conflict, exec checkout 500+ commits behind
-column: doing
+column: backlog
 updated: 2026-12-30 18:22
 tags:
 - tony-dell
@@ -27,18 +27,18 @@ spec: 'chaba-repo-sync.service on tony-dell (user unit, 15-min cadence, job:chab
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: failed
   queued_at: 1798602801
   task_class: verify_only
   executor: claude
   executor_source: queue
   attempts: 2
-  result: 'exit=1 evin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''.
-    | devin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Consumed 3.879s CPU time over 4.349s wall
-    clock time, 251.7M memory peak.'
-  last_failure: 'exit=1 evin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''.
-    | devin-task-20261230-105121-chaba-repo-sync-service-on-ton.service: Consumed 3.879s CPU time over 4.349s wall
-    clock time, 251.7M memory peak.'
+  result: 'exit=1 evin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''.
+    | devin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Consumed 3.348s CPU time over 3.742s wall
+    clock time, 243.2M memory peak.'
+  last_failure: 'exit=1 evin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Failed with result ''exit-code''.
+    | devin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Consumed 3.348s CPU time over 3.742s wall
+    clock time, 243.2M memory peak.'
   runner: tony-omen
   task_id: 20261230-182208-chaba-repo-sync-service-on-ton
 ref: SYS-3047
@@ -482,8 +482,15 @@ comms:
     primer injected 8 lesson(s): "tony-dell exe; "Exec-checkout dirty tracked files are a loss surface, not just
     staleness: git-s; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover]
     repo-sync-recover RECOVER: classe'
+- at: 2026-12-30 18:22
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261230-182208-chaba-repo-sync-service-on-ton.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-30 18:22
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-30 19:22'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 claim:
   since: 2026-12-30 18:20
-  session: 20261230-182208-chaba-repo-sync-service-on-ton
