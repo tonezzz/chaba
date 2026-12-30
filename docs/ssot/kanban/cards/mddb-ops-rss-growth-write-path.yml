@@ -293,5 +293,12 @@ comms:
     but service drop-in 60-idc03-memory.conf caps MemoryHigh=1536M /
 
     MemoryMax=2048M. The GOMEMLIMIT comment claims ''cgroup MemoryMax'
+- at: 2026-12-30 20:15
+  from: chaba
+  text: '[data 2026-12-30] memory.stat at ceiling: anon=832MB (heap/live set) + file=728MB (page cache — bbolt reads)
+    + kernel~50MB. So ~52/46 split: heap is already ~830MB and page cache ~730MB. Even with perfect GC pacing, ~700MB
+    cache + working set presses the 1.5GB high — kernel reclaims file pages at the ceiling (why it never wedges).
+    Confirms (a) page-cache is a real secondary contributor; the GOMEMLIMIT experiment remains the primary lever
+    since anon 832MB >> what a trimmed GC would hold.'
 note: Filed by dispatch 25691230-111553-remainder-of-restart-cadence-e (experiment 7-day review, verdict KEEP-6h).
 ref: MEM-3741
