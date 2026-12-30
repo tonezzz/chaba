@@ -1,7 +1,7 @@
 id: bench-triage-live-corpus-safe-close
 title: 'Triage bench: live /cards corpus + Safe-to-Close UI + daily job + clean-run gate'
 column: backlog
-updated: 2026-12-30 20:26
+updated: 2026-12-31 00:02
 brief: 'OpenChamber handoff 2026-12-30 — promote the kanban-triage bench from frozen corpus to a live assessment
   loop that can drive a Safe-to-Close button in board2. Verified state: bench-kanban-triage.py still reads frozen
   corpus (26 cards, 2026-12-28); no scheduled job; no clean-run counter; L0 already the production default.'
@@ -103,3 +103,14 @@ comms:
     on idc03: hermes3:8b preflight FAIL 0.1 tok/s cold; warm measurement on tony-omen = 2.5 tok/s (GTX 1650 4GB,
     mostly CPU offload) — below the 8 tok/s preflight floor, lane correctly rejected. qwen3:14b same class (~9GB
     weights on 4GB VRAM). Verdicts stand: lanes are hardware-bound on om'
+- at: 2026-12-31 00:02
+  from: devin
+  text: 'Colab T4 bench complete (pack bench-kanban-triage-gpu, boot 2c5fc375, epoch 81, 2026-12-30 ~16:20-16:55
+    UTC). Both stalled lanes got their first real verdicts on the same 25-card live corpus:
+
+
+    - hermes3:8b (num_ctx 8192 Modelfile variant): acc/F1 0.04, unsafe_rate 0.88, valid_json 0.68, p50 17s — REJECTED.
+    Unsafe advice on 22/25 cards; also 32% invalid JSON.
+
+    - qwen3:14b (num_ctx 8192 variant): acc/F1 0.84, unsafe_rate 0.0, valid_json 1.0, p50 60.7s — safe but below
+    l0 baseline (0.92); verdict fa'
