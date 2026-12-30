@@ -1,7 +1,7 @@
 id: mddb-ops-db-regrowth-delete-churn-bloat-20261225
 title: mddb-ops DB regrows ~20-30G/day under delete churn — weekly compact can't keep up (+52G/wk fleet warn)
-column: review
-updated: 2026-12-29 20:52
+column: done
+updated: 2026-12-30 19:41
 brief: 'Post-compaction regrowth measured: 8.6G->38G in ~46h (pre-fix), 8.6G->28.6G in ~46h (post-fix, needed 2nd
   manual compact 12-24 18:41), now 12G and climbing again within hours. Delete-batch churn + metaIndexCount ~4.6M
   on host-logs scatters bbolt freelist pages; file never shrinks between compactions. Fleet growth warn: ops +52G/wk.
@@ -135,6 +135,9 @@ comms:
 - at: 2026-12-29 20:46
   from: tony
   text: moved backlog -> review
+- at: 2026-12-30 19:41
+  from: tony
+  text: closed by tony
 spec_verified: '2026-12-25'
 ansible: 'na: decision card — options span fork code change (mddb-fork), ansible cadence change (mddb-ops-maintenance.yml),
   and retention policy (ssot.mddb-retention.yml); needs Tony''s pick before any playbook applies'
@@ -154,4 +157,5 @@ requests:
   answer: Raise ops compact cadence to daily/size-triggered (e.g. compact when file >15G) — cheap, more downtime
     windows
 review_kind: verify
-awaiting_action: true
+action:
+  status: done
