@@ -1,7 +1,7 @@
 id: tony-omen-disk-full-zero-headroom
 title: tony-omen disk full — 0-17MB headroom blocking all dispatch claims
 column: backlog
-updated: 2026-12-30 14:11
+updated: 2026-12-30 14:13
 priority: high
 spec: 'Evidence 2026-12-30: queue defers repeatedly show tony-omen refusing claims with disk headroom 0MB/17MB <
   2048MB floor; fleet vitals list tony-omen down/unreachable. tony-omen is the embed-pool upstream + dev/GPU host
@@ -117,5 +117,12 @@ comms:
 - at: 2026-12-30 14:11
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 1.81 > 0.8)'
+- at: 2026-12-30 14:13
+  from: devin
+  text: 'Disk triage 2026-12-30 (tony-dell session): /home was 100% (71MB free) blocking all omen dispatch claims.
+    Cleared ~/.cache/tracker3 (17G GNOME thumbnail cache) + uv cache (~7G) -> 7.6G free, above the 2048MB floor;
+    omen verdict flipped from disk-blocked to load-gated (1.76 > 0.8 — transient post-cleanup churn). STILL 99%
+    used — deeper cleanup needs owner calls: CascadeProjects 150G (ACE-Step-1.5 18G, chaba 14G, WallDance 13G, archive
+    7.9G, chaba-omen 6.9G), model-bench 34G, .venvs 24G, .local/sh'
 spec_verified: '2026-12-30'
 ansible: 'na: emergency disk reclaim is investigative — host cleanup runbook, not repeatable config'
