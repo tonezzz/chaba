@@ -70,6 +70,11 @@ REMOVED_MARKERS = {
         'id="control"', "renderControl(", "cpFetchLive", "cp-head",
         "cpPane", "cpSection",
     ),
+    # board4 likewise (feat/board4-fleet-telemetry)
+    "stacks/web/public/apps/board4/index.html": (
+        'id="control"', "renderControl(", "cpFetchLive", "cp-head",
+        "cpPane", "cpSection",
+    ),
 }
 
 
