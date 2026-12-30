@@ -400,9 +400,27 @@ comms:
     live.m3u8, flag-gated ~/cast-hls.on, self-exits on flag loss, dep-idle-loop, janitor, timeout-wrapped rish),
     hls-serve.py (read-only GET/HEAD /hls/* :8010 on 127.0.0.1+LAN+tailnet, /healthz reports lan_ip, rebinds on
     DHCP change, exits on flag loss — SEC-3569-safe, phoneapp :8000 untou'
+- at: 2026-12-31 02:16
+  from: devin
+  text: 'raised request cast-lane-code-is-complete-locally-verif-b475dc: Cast lane code is complete + locally verified,
+    but live bring-up needs hands on the phone (it is tailnet-alive yet ssh/p'
 ref: MED-3756
 spec_verified: '2026-12-30'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
 claim:
   since: 2026-12-31 01:57
   session: 25691231-015820-goal-live-phone-screen-chromec
+requests:
+- id: cast-lane-code-is-complete-locally-verif-b475dc
+  ask: 'Cast lane code is complete + locally verified, but live bring-up needs hands on the phone (it is tailnet-alive
+    yet ssh/phoneapp/adb all dead — Termux frozen, needs unlock). Manual steps: (1) unlock phone to thaw Termux,
+    (2) install Shizuku APK + start via wireless debugging, (3) pkg install rish in Termux, (4) DHCP reservation
+    for phone WiFi MAC on router, (5) plug in TV. How should we proceed?'
+  status: open
+  at: 2026-12-31 02:16
+  from: devin
+  options:
+  - I will do the phone steps now — re-dispatch deploy-stack + live verify after
+  - Leave code as-is — card stays open until phone recovers on its own
+  - Split — merge code side, file a separate on-device bring-up card
+  suggested: I will do the phone steps now — re-dispatch deploy-stack + live verify after
