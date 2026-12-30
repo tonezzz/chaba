@@ -1,7 +1,7 @@
 id: chaba-phone-supervisor-reconcile
 title: 'chaba-phone: reconcile nest-agent.py + svc.sh into asymmetric supervisor hierarchy'
 column: doing
-updated: 2026-12-31 01:27
+updated: 2026-12-31 01:29
 spec: 'Two supervisors now coexist on the Honor X5d (chaba-phone): nest-agent.py (watchdog+heartbeat+phone-cmd,
   built 2026-12-18) and ~/svc.sh (service manager added by a parallel session 2026-12-22). Reconcile into ONE hierarchy
   to avoid restart storms and split-brain.
@@ -607,6 +607,13 @@ comms:
     leaf table (sshd via tcp:8022 banner — pgrep never matches; phoneapp/telemetry/nest-agent/opencode-proxy), nest-agent.py
     stripped to heartbeat+phone-cmd+last-resort svc.sh check, deploy-stack verb added to phone-node.yml. Live deploy
     BLOCKED: Termux still frozen (ssh :802'
+- at: 2026-12-31 01:29
+  from: devin
+  text: 'DONE (code) — dispatch 20261231-005628, commit 36b7b4de045 on dispatch/20261231-005628-two-supervisors-now-coexist-on.
+    Reconciled into ONE hierarchy: svc.sh is now a supervisor DAEMON (flock ~/.svc-daemon.lock, 10s tick, ~/.chaba-services.conf
+    leaf table, >=3 quick fails -> 300s cooldown, 60s health probes) owning sshd(tcp:8022 banner)/phoneapp/telemetry/nest-agent/opencode-proxy;
+    start-all.sh = flock launcher (boot chain unchanged); nest-agent.py stripped to heartbeat+phone-cmd+last-resort
+    svc.'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
