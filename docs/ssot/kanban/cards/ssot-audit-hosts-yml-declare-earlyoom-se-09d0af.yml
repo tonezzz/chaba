@@ -1,7 +1,7 @@
 id: ssot-audit-hosts-yml-declare-earlyoom-se-09d0af
 title: 'ssot.audit.hosts.yml: declare earlyoom.service + per-host EARLYOOM_ARGS on every host that runs it'
-column: doing
-updated: 2026-12-30 17:02
+column: review
+updated: 2026-12-30 17:08
 priority: low
 tags:
 - conformance
@@ -391,23 +391,40 @@ comms:
     --avoid devin-desktop|devin OPS-1603, idc02 --avoid jev OPS-1516, omen/mn01 bare -r 3600). Verified live via
     ssh + audit-hosts.py dry-run on all 4 — zero earlyoom deltas. con01/macbook have no earlyoom installed; kk-mac/chaba-phone/michael-ha/idc01
     out of audit scope. spec_co
+- at: 2026-12-30 17:08
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261230-165655-conformance-sweep-2026-12-13-e/transcript.json
+    | devin-task-20261230-16565'
+- at: 2026-12-30 17:08
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-30 17:08
+  from: chaba
+  text: pushed dispatch/20261230-165655-conformance-sweep-2026-12-13-e to origin
+- at: 2026-12-30 17:08
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 17:08
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798555795
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
   attempts: 2
-  result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
-    slot'
+  result: 'exit=0 e/devin-dispatch/tasks/20261230-165655-conformance-sweep-2026-12-13-e/transcript.json | devin-task-20261230-165655-conformance-sweep-2026-12-13-e.service:
+    Consumed 1min 17.270s CPU time over 5min 14.673s wall clock time, 785.9M memory peak.'
   last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
     the slot'
   runner: mn01
   task_id: 20261230-165655-conformance-sweep-2026-12-13-e
+  verified: false
 claim:
   since: 2026-12-30 16:56
-  session: 20261230-165655-conformance-sweep-2026-12-13-e
+review_kind: verify
