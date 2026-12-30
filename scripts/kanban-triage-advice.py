@@ -131,6 +131,8 @@ def main():
     ap.add_argument("ref", nargs="?")
     ap.add_argument("--all-queued", action="store_true", help="(compat) queued only")
     ap.add_argument("--all-issues", action="store_true", help="All cards with issue statuses (queued/failed/retry/blocked/error/stuck)")
+    ap.add_argument("--all-cards", action="store_true", help="Scan all cards (all columns/statuses), subject to --column/--status/--limit")
+    ap.add_argument("--column", action="append", default=[], help="Filter by column (repeatable): backlog,review,doing,done,...")
     ap.add_argument("--status", action="append", default=[], help="Filter action.status (repeatable). Use with --all-issues/--all-queued or alone.")
     ap.add_argument("--limit", type=int, default=30)
     ap.add_argument("--llm", default=os.environ.get("TRIAGE_LLM_LANE",""),
@@ -140,11 +142,13 @@ def main():
     if llm_lane and llm_lane != "flash-lite":
         print(json.dumps({"ok":False,"error":"unsupported llm lane","allowed":["flash-lite"]})); sys.exit(2)
     want_statuses = set(args.status or [])
+    want_columns = set(args.column or [])
     if args.all_queued:
         want_statuses.add("queued")
     if args.all_issues:
         want_statuses |= DEFAULT_ISSUE_STATUSES
-    if want_statuses:
+    scan_all = args.all_cards or bool(want_columns) or bool(want_statuses)
+    if scan_all:
         out = []
         for p in sorted(glob.glob(str(CARDS / "*.yml"))):
             try:
@@ -153,13 +157,19 @@ def main():
                 continue
             a = d.get("action") or {}
             st = a.get("status") if isinstance(a, dict) else None
-            if st in want_statuses:
-                out.append(triage_one(d, llm_lane=llm_lane))
+            col = d.get("column")
+            if want_columns and col not in want_columns:
+                continue
+            if want_statuses and st not in want_statuses:
+                continue
+            out.append(triage_one(d, llm_lane=llm_lane))
             if len(out) >= args.limit: break
-        print(json.dumps({"ok":True,"count":len(out),"items":out,"llm_lane":llm_lane,"statuses":sorted(want_statuses)}, indent=2))
+        print(json.dumps({"ok":True,"count":len(out),"items":out,"llm_lane":llm_lane,
+                          "statuses":sorted(want_statuses) if want_statuses else "all",
+                          "columns":sorted(want_columns) if want_columns else "all"}, indent=2))
         return
     if not args.ref:
-        ap.error("ref or --all-queued/--all-issues/--status required")
+        ap.error("ref or --all-queued/--all-issues/--status/--column/--all-cards required")
     d, p = load_card(args.ref)
     if not d:
         print(json.dumps({"ok":False,"error":"card not found","ref":args.ref})); sys.exit(1)
