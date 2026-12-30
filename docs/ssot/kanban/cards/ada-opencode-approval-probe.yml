@@ -1,7 +1,7 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
-column: doing
-updated: 2026-12-30 20:59
+column: backlog
+updated: 2026-12-30 21:00
 priority: low
 tags:
 - ada
@@ -83,17 +83,23 @@ action:
   max_tokens: 50000
   max_wall_time_s: 420
   max_retries: 0
-  status: running
+  status: failed
   queued_at: 1798639100
   attempts: 1
-  last_failure: 'start failed: staged profile admission contract: profile_schema_mismatch:evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml!=evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
-    #contract.required_fields'
+  last_failure: 'exit=2 e staged read-only profile. | devin-task-ada-opencode-approval-probe-1798639131.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-opencode-approval-probe-1798639131.service:
+    Failed with result ''exit-code''.'
   lane_stall:
     qts: 1798597385
     parked: true
     at: 1798599190
   runner: idc02
   task_id: ada-opencode-approval-probe-1798639131
+  result: 'exit=2 e staged read-only profile. | devin-task-ada-opencode-approval-probe-1798639131.service: Main
+    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-opencode-approval-probe-1798639131.service:
+    Failed with result ''exit-code''.'
+  sweep:
+    stale_running: 2026-12-30 21:00
 comms:
 - at: 2026-11-25 10:45
   from: devin
@@ -554,8 +560,18 @@ comms:
   from: chaba
   text: started devin-task-ada-opencode-approval-probe-1798639131 on idc02 (dispatch executor=opencode profile=ops-readonly
     model=litellm/or-free-nemotron-ultra)
+- at: 2026-12-30 21:00
+  from: idc02
+  text: 'finished (failed): exit=2 e staged read-only profile. | devin-task-ada-opencode-approval-probe-1798639131.service:
+    Main process exited, cod — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-30 21:30'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'merge-sweep: devin-task-ada-opencode-approval-probe-1798639131 no longer active on idc02 but card still
+    says running — sweeping its branch'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 claim:
   since: 2026-12-30 20:58
-  session: ada-opencode-approval-probe-1798639131
 spec_verified: '2026-12-29'
