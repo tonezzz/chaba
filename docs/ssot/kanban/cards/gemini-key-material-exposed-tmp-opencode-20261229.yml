@@ -1,7 +1,7 @@
 id: gemini-key-material-exposed-tmp-opencode-20261229
 title: Rotate Gemini/LiteLLM key material exposed in /tmp/opencode artifacts
 column: backlog
-updated: 2026-12-29 09:45
+updated: 2026-12-30 20:35
 brief: 2026-12-29 diagnosis of the Gemini key pool printed plaintext key material from idc02:/tmp/opencode helper
   scripts/JSONs and ~/.config/secrets/gemini_key_processing_log.txt. Files were redacted, but session/tool transcripts
   may retain values. Treat exposed Gemini upstream keys and any LiteLLM virtual keys shown as compromised.
@@ -89,5 +89,12 @@ comms:
   text: 'Triage (2026-12-29): blocked/needs-owner-action (high security) — plaintext Gemini/LiteLLM key material
     exposed in /tmp/opencode artifacts/log on idc02 (per spec). spec_verified 2026-12-29. Next: rotate/mint replacements
     in AI Studio, update secrets, purge artifacts, verify with read-only key check playbook.'
+- at: 2026-12-30 20:35
+  from: devin
+  text: '2026-12-30 update (gemini key-management session): /tmp/opencode was wiped by the tmp cleaner — the plaintext
+    key files that motivated this card no longer exist on idc02. Tracker rebuilt fingerprint-only (sha256_12+last4,
+    no key material) and moved to durable path idc02:~/.config/gemini/keys-structure.json (v3.5.0). Rotation decision
+    still open. Same session also completed fleet key hygiene: mddb09/mddb10 AI Studio projects created (10-project
+    cap reached), GEMINI_FREE_KEYS_06/...1Cng found dead'
 spec_verified: '2026-12-29'
 ansible: 'na: manual AI Studio credential rotation + secret-file update; verify-llm-keys.yml is the read-only check'
