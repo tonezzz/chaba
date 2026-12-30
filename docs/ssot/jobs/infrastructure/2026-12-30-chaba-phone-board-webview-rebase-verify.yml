@@ -1,0 +1,94 @@
+id: 2026-12-30-chaba-phone-board-webview-rebase-verify
+title: "chaba-phone — OPS-3127 item 4 re-verify + conflict-resolved rebase onto main@7782250"
+card: chaba-phone-termux-offload-spec-gap-spec-gap
+parent_card: chaba-phone-termux-offload-spec-gap
+root_card: chaba-phone-termux-offload
+ref: OPS-3127
+spec_item: "4. phoneapp.py kanban UI :8000 -> native screens or WebView"
+dispatch: 20261230-080618-remainder-of-chaba-phone-termu
+host: mn01 (verify + rebase artifact); read-only ssh to tony-dell chaba-phone checkout
+date: 2026-12-30
+status: verified-still-unmerged — rebase artifact produced; merge+publish remains the authorized next step (gen-3 card queued)
+
+summary: |
+  verify_only dispatch. Confirmed real state rather than re-doing work:
+
+  - chaba-phone origin/main = 7782250 (= vc123, the build the phone is
+    running). `git merge-base --is-ancestor` on tony-dell: board branch
+    commit bdd7c5d is NOT in origin/main; `git ls-remote origin` shows
+    NO dispatch/20261229-165006-board-webview branch — it was never
+    pushed (local-only: tony-dell worktree
+    ~/CascadeProjects/chaba-phone-board-wt-20261229 + omen
+    ~/chaba-phone-board-wt2).
+  - origin/main ui/ has NO BoardScreen.kt and Modules.kt has no 'board'
+    entry — but DOES have NeedsYouScreen/InboxScreen/DiagnosticsScreen/
+    DcimSyncScreen (native board-api surfaces landed since 8d22bc6).
+    The kanban board-columns UI is still Termux phoneapp.py :8000 only.
+  - Phone is BACK ON-NET (watchdog tailnet_up=yes, app heartbeat ~4-5min
+    fresh, vc123=7782250, batt 89% charging, wifi; Termux sshd still
+    fail ~1.5h but phoneapp post-recovery ok — /kanban serving again).
+  - Tony's answer on the gen-3 card request
+    ops-3127-item4-board-module-is-now-lande-ee38b9 (2026-12-29 17:05):
+    "Merge branch to chaba-phone main, then publish-apk.sh on omen —
+    phone self-updates via UpdateAgent when it wakes". Authorized but
+    unexecuted — gen-3 card sits queued in backlog.
+
+rebase_work: |
+  The 12-29 patch no longer applies cleanly: main gained modules and a
+  strict `expected live modules are registered` setOf test. Done in a
+  scratch clone (this worktree .dispatch-scratch/, gitignored) fetched
+  from tony-dell over ssh:
+
+  - cherry-pick bdd7c5d onto 7782250 -> conflicts ONLY in
+    Modules.kt (import block: main dropped Place/Settings/Monitor) and
+    ModulesTest.kt (same + Persona import). ChabaHome.kt + BoardScreen.kt
+    auto-merge clean.
+  - Resolution: keep ViewKanban import only; drop stale Persona import;
+    ADD "board" to the expected-live-modules setOf (the original patch
+    predates that test — without this the suite would FAIL even on a
+    clean apply).
+  - Result commit c1f331d (am round-trip 3b42483, identical tree).
+  - Artifact: docs/ssot/jobs/infrastructure/
+    2026-12-30-chaba-phone-board-webview-module-rebased.patch —
+    `git am` verified onto 7782250.
+
+verified: |
+  - tony-dell ~/CascadeProjects/chaba-phone: main == origin/main ==
+    77822507b63ee8d35c0b6e63f9559349c994a323 (fetched this session).
+  - merge-tree origin/main x board-webview: CONFLICT Modules.kt +
+    ModulesTest.kt only.
+  - board-api /phone-status: device chaba-phone vc123
+    0.9.123+7782250, heartbeat fresh, wifi, charging.
+  - MDDB chaba-phone/device-state updated (offload row + history +
+    access-path line) — /v1/add returned the doc.
+
+remaining: |
+  Executor path (gen-3 card or any dispatch landing on tony-dell):
+  1. cd ~/CascadeProjects/chaba-phone && git fetch origin
+  2. git am docs/ssot/jobs/infrastructure/
+     2026-12-30-chaba-phone-board-webview-module-rebased.patch  (from a
+     chaba checkout) — or cherry-pick the equivalent onto main; if main
+     moved again, expect the same two-file conflict pattern.
+  3. push origin main (tony-dell has github creds).
+  4. omen: fetch, scripts/publish-apk.sh (main-guard needs
+     HEAD==origin/main; omen debug.keystore keeps signature compatible
+     with installed vc123).
+  5. Phone self-updates via UpdateAgent; verify Board tile renders
+     board2 + a card action POSTs with Termux force-stopped; flip the
+     device-state offload row to DONE.
+  Caveat: only omen-signed builds update over vc123 — do NOT install a
+  mn01/dell-signed debug APK over it (signature mismatch, per
+  2026-12-30 diag-cmd outcome).
+
+not_verified: |
+  - No Kotlin compile of the rebased tree (mn01 RAM-constrained — same
+    reason the 12-30 diag dispatch built on tony-dell; conflicts were
+    import/list-level and diff-reviewed, but assembleDebug on omen is
+    still the executor's gate).
+  - On-device Board render — needs the merged+published build first.
+
+coordination: |
+  Sibling gen-3 card chaba-phone-termux-offload-spec-gap-spec-gap-
+  spec-gap-spec-gap is queued for the same item — this artifact is its
+  input. No code race: this dispatch only produced a patch file in the
+  chaba repo + MDDB note; nothing pushed anywhere.
