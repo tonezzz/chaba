@@ -1,7 +1,7 @@
 id: chaba-app-kanban-subapp
 title: 'Chaba App: Kanban subapp — swipe-column board'
-column: doing
-updated: 2026-12-30 22:45
+column: backlog
+updated: 2026-12-30 22:47
 brief: 'New Kanban tile in Chaba App: swipe left/right between Doing, Needs Tony, Backlog, Review, Lab, Done panels.
   Tap a card for a detail sheet with answers/actions. All data via existing board-api reads; no backend changes.'
 priority: medium
@@ -28,19 +28,19 @@ spec: "Add a 'kanban' module to the Chaba Android app (~/CascadeProjects/chaba-p
   after refresh)."
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798633213
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  last_failure: 'exit=1 evin-task-20261230-191620-add-a-kanban-module-to-the-cha.service: Failed with result ''exit-code''.
-    | devin-task-20261230-191620-add-a-kanban-module-to-the-cha.service: Consumed 3.548s CPU time over 3.937s wall
-    clock time, 239.5M memory peak.'
-  result: 'exit=1 evin-task-20261230-191620-add-a-kanban-module-to-the-cha.service: Failed with result ''exit-code''.
-    | devin-task-20261230-191620-add-a-kanban-module-to-the-cha.service: Consumed 3.548s CPU time over 3.937s wall
-    clock time, 239.5M memory peak.'
+  last_failure: 'exit=1 evin-task-20261230-224124-add-a-kanban-module-to-the-cha.service: Failed with result ''exit-code''.
+    | devin-task-20261230-224124-add-a-kanban-module-to-the-cha.service: Consumed 3.769s CPU time over 3.967s wall
+    clock time, 232.7M memory peak.'
+  result: 'exit=1 evin-task-20261230-224124-add-a-kanban-module-to-the-cha.service: Failed with result ''exit-code''.
+    | devin-task-20261230-224124-add-a-kanban-module-to-the-cha.service: Consumed 3.769s CPU time over 3.967s wall
+    clock time, 232.7M memory peak.'
   runner: tony-omen
   task_id: 20261230-224124-add-a-kanban-module-to-the-cha
   sweep:
@@ -401,6 +401,14 @@ comms:
   text: 'merge-sweep: dispatch/20261230-224124-add-a-kanban-module-to-the-cha already in origin/master but verified
     withheld — unit exited 228s ago, no delivered work visible yet — closeout push may still be in flight; re-evaluating
     next pass'
+- at: 2026-12-30 22:47
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261230-224124-add-a-kanban-module-to-the-cha.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-30 22:47
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 23:17'
 note: 'Repo: ~/CascadeProjects/chaba-phone (dev.chaba.phone, Kotlin/Compose). NOT in devin-dispatch repos.conf whitelist
   — manual/session work, not auto-dispatchable.'
 ref: KNB-3729
@@ -409,4 +417,3 @@ ansible: 'na: local repo work in ~/CascadeProjects/chaba-phone — no live infra
   is the read/write door'
 claim:
   since: 2026-12-30 22:39
-  session: 20261230-224124-add-a-kanban-module-to-the-cha
