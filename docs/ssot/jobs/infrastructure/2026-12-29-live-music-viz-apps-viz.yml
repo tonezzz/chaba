@@ -133,3 +133,32 @@ processing:
       code ready, deploys with next phoneapp sync).
     - tony-omen playback probe incomplete (ssh timeout after launch).
     - kk-viz.service (:8322) is KK's separate player — untouched.
+
+  remainder_2026-12-30: >
+    Spec-gap dispatch 20261230-122241 closed the last uncovered item
+    (chaba-phone trigger + end-to-end live playback). Deploys done this
+    pass: (1) input-bridge server.mjs -> idc03 ~/apps/input-bridge +
+    systemctl --user restart input-bridge (preset/action/navidrome
+    fields now native; action transient via actionAt/15s hide verified);
+    (2) phoneapp.py -> chaba-phone via ansible phone-node.yml
+    deploy-app (sha256-verified, svc.sh respawn) — /kanban 🎚 panel now
+    has preset select + ⏵/⏭/⏮/⏹ buttons and /api/vizsend passes
+    action/preset/navidrome natively. chaba-phone sshd had been dead
+    ~6h (nest-agent alive, phoneapp :8000 alive, adb endpoint down);
+    revived by posting `phone-cmd: exec ...sshd -D -e` to card
+    honor-phone-devnest-edge-eval — nest-agent's 2-min command channel
+    ran it, watchdog then detected ssh fail->ok and ran start-all.sh.
+    End-to-end verified live on REAL Navidrome playback (not samples):
+    both screens relaunched from tony-dell (only host with
+    ~/.config/secrets/navidrome.env — REQUIRED for the #auth fragment
+    bootstrap; launching from a host without it leaves displays on
+    DEFAULT_TRACKS samples + ndgate unlock overlay) playing "1/11 · KK —
+    Golden Hour" synced; phone /api/vizsend action=next -> both screens
+    advanced to "2/11 · KK — Peak Hour"; preset=night-drive -> "1/16 ·
+    KK — Night Freight". Earlier same-session matrix on the old
+    phoneapp build via nd:// src encoding also verified: preset, prev,
+    next, pause (position frozen), stop, play.
+    Ops notes: tony-omen /home is 100% full (~14MB) — viz-chrome runs
+    but disk pressure is a live risk; pair-screens.sh status/launch
+    must run where navidrome.env exists (tony-dell) or displays fall
+    back to samples.
