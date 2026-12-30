@@ -1,0 +1,72 @@
+id: phone-termux-sshd-flap-recurrence
+title: phone Termux sshd flap recurs — phoneapp/MCP down while app healthy (vc123)
+column: backlog
+updated: 2026-12-30 14:26
+brief: '2026-12-30 14:05 +07: phone-watchdog reports ssh=fail (fail_since 1798614347, ~19min at check) while app
+  heartbeat fresh (vc123, ws ready, battery 100%). phoneapp GET /apps/phoneapp/ -> 502, MCP endpoint times out.
+  Same pattern as phone-termux-issue-2035-triage (closed done) — root cause unresolved; sshd dies <60s after each
+  revive. phone-cmd: revive posted on honor-phone-devnest-edge-eval.'
+priority: high
+tags:
+- chaba-phone
+- termux
+spec: 'Evidence 2026-12-30: /phone-status watchdog ssh=fail ssh_fail_age_s=1144, app_heartbeat_age_s=273 stale=false,
+  phoneapp_post_recovery=ok (stale). phoneapp.py lives in Termux -> every sshd flap takes down /apps/phoneapp/*
+  incl. /mcp (14 tools) and /app/* debug proxy, even though the app FGS + debug plane (127.0.0.1:8001) stay alive.
+  Fix directions: (a) root-cause sshd death — check logcat/Termux wake-lock, battery exemption already set, try
+  sshd -d logging or termux-wake-lock persistence; (b) reduce blast radius — see chaba-phone-debug-plane-v2 card
+  (tailnet-direct debug server). Verify: ssh sustained >1h, phoneapp 200, MCP tools/call ok.'
+ref: SYS-3759
+comms:
+- at: 2026-12-30 14:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares 100,
+    127, 200, proxy, ssh, termux)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''roster-shim-idc03-install'' (backlog/queued shares 127, 502, cause,
+    root)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    death)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares call, post, stay, unresolved)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 100, cause, recur, root)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares 60s, healthy,
+    since)'
+- at: 2026-12-30 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares call,
+    cmd, devnest)'
+awaiting_action: true
