@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
-column: doing
-updated: 2026-12-31 00:09
+column: review
+updated: 2026-12-31 00:14
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -47,7 +47,7 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798595578
   attempts: 1
   sweep:
@@ -61,29 +61,11 @@ action:
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
   runner: tony-macbook
   task_id: 20261231-000101-phase-1-pool-expansion-no-code
+  result: 'exit=0 /share/devin-dispatch/tasks/20261231-000101-phase-1-pool-expansion-no-code/transcript.json | devin-task-20261231-000101-phase-1-pool-expansion-no-code.service:
+    Consumed 37.319s CPU time over 8min 13.228s wall clock time, 649.6M memory peak.'
+  verified: true
 ref: OPS-3725
 comms:
-- at: 2026-12-29 15:54
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 0.90 > 0.8)'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
-- at: 2026-12-29 15:57
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.98 > 1.5)'
 - at: 2026-12-29 16:00
   from: chaba
   text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -807,6 +789,30 @@ comms:
     probes showed gemini-3.5-flash healthy on ALL 10 free keys (_02/_03 recovered, _06 rotated valid); restored
     _02/_03 legs so flash-free=10/10 in repo stacks/idc02/litellm/config.yaml AND live idc02 (~/.config/litellm/config.yaml,
     backup .bak-ops3530-20261230-1715), litellm restarted, '
+- at: 2026-12-31 00:14
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261231-000101-phase-1-pool-expansion-no-code/transcript.json
+    | devin-task-20261231-'
+- at: 2026-12-31 00:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-31 00:14
+  from: chaba
+  text: pushed dispatch/20261231-000101-phase-1-pool-expansion-no-code to origin
+- at: 2026-12-31 00:14
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 00:14
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 00:14
+  from: chaba
+  text: auto-merged 4aa734e3 (dispatch/20261231-000101-phase-1-pool-expansion-no-code) → origin/master
+- at: 2026-12-31 00:14
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-000101-phase-1-pool-expansion-no-code,
+    branch dispatch/20261231-000101-phase-1-pool-expansion-no-code'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -942,5 +948,4 @@ requests:
   answer: tony-fasttrack — I run lane_gate fast-track S3->S4 on idc02 myself
 claim:
   since: 2026-12-31 00:00
-  session: 20261231-000101-phase-1-pool-expansion-no-code
 review_kind: verify

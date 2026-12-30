@@ -1,7 +1,7 @@
 id: conformance-openchamber-update-ungated-patch-loss
 title: 'openchamber-update.yml: ungated npm install/restart can drop managed OpenChamber patches'
-column: backlog
-updated: 2026-12-31 00:08
+column: doing
+updated: 2026-12-31 00:14
 brief: 'Conformance drift from sweep 20261229: playbook bypasses the governed openchamber-update.service patch chain
   and has no approval/card gate.'
 priority: medium
@@ -49,8 +49,10 @@ action:
   - host:idc02
   - stacks/idc02/openchamber/apply-models-status-patch.sh
   - stacks/idc02/openchamber/openchamber-models-status.patch
-  status: queued
+  status: running
   queued_at: 1798600978
+  runner: tony-macbook
+  attempts: 1
 ref: AUD-3735
 comms:
 - at: 2026-12-30 10:22
@@ -414,5 +416,10 @@ comms:
 - at: 2026-12-31 00:08
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:14
+  from: tony-macbook
+  text: claimed
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
+claim:
+  since: 2026-12-31 00:14
