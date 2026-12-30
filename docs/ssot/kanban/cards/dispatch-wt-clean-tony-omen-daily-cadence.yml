@@ -1,0 +1,173 @@
+id: dispatch-wt-clean-tony-omen-daily-cadence
+title: 'dispatch-wt-clean: tony_omen weekly->daily cadence (same fix idc02 got for disk-97)'
+column: backlog
+updated: 2026-12-30 14:54
+priority: medium
+spec: 'Root cause of OPS-3755 (tony-omen /home 100%, 3.3MB free): dispatch-wt-clean.timer on tony_omen runs WEEKLY
+  Sun 04:30 while dispatch churn is ~daily (~17G/day observed on idc02). Last run Dec 27; 111 worktrees accumulated
+  Mon-Wed before disk-full blocked everything. idc02 already runs this job DAILY (note cites idc02-disk-97 card).
+  FIX: in docs/ssot/infrastructure/ssot.jobs.yml change tony_omen dispatch-wt-clean on_calendar from Sun ada-voice-wt
+  dispatch-outcome-20261005-232048-disk-trend-watcher-tony-dell-h.md dispatch-outcome-20261006-101400-verify-after-act-for-gev-casts.md
+  dispatch-outcome-20261006-103616-inventory-remaining-hardcoded-.md dispatch-outcome-20261006-171703-gods-eye-view-app-work-held-re.md
+  dispatch-outcome-20261006-211751-vms-native-capture-one-shot-mu.md dispatch-outcome-20261006-215751-gods-eye-view-app-work-held-re.md
+  dispatch-outcome-20261007-180802-depends-on-yt-voice-dub-pipeli.md dispatch-outcome-20261007-184206-recommended-design-b-c-analysi.md
+  dispatch-outcome-20261007-201019-manifest-contract-stacks-host-.md dispatch-outcome-20261007-201223-manifest-contract-stacks-host-.md
+  dispatch-outcome-20261012-221732-vcast-flap-events-in-last-24h-.md dispatch-outcome-20261224-000716-report-only-findings-from-audi.md
+  dispatch-outcome-20261224-041739-report-only-findings-from-audi.md dispatch-outcome-20261224-060723-report-only-findings-from-audi.md
+  dispatch-outcome-20261224-081704-report-only-findings-from-audi.md dispatch-outcome-20261224-084115-recurring-set-anomaly-detected.md
+  dispatch-outcome-20261224-085400-recurring-set-anomaly-detected.md dispatch-outcome-20261224-100724-report-only-findings-from-audi.md
+  dispatch-outcome-20261224-120855-report-only-findings-from-audi.md dispatch-outcome-20261224-125839-audit-of-app-src-main-java-dev.md
+  dispatch-outcome-20261224-130926-found-2026-12-24-inline-sweep-.md dispatch-outcome-20261224-133930-remainder-of-chaba-app-ux-ui-i.md
+  dispatch-outcome-20261224-140822-report-only-findings-from-audi.md dispatch-outcome-20261224-151419-controlled-demo-tony-request-2.md
+  dispatch-outcome-20261224-151820-controlled-demo-tony-request-2.md dispatch-outcome-20261224-160447-remainder-of-chaba-phone-agent.md
+  dispatch-outcome-20261224-161858-remainder-of-chaba-phone-perso.md dispatch-outcome-20261224-162343-remainder-of-embed-path-boot-p.md
+  dispatch-outcome-20261224-183129-found-during-ops-mddb-cms-jobr.md dispatch-outcome-20261224-211331-found-during-ops-mddb-cms-jobr.md
+  dispatch-outcome-20261224-212948-experiments-gold-thb-usd-causa.md dispatch-outcome-20261224-220655-context-ops-3150-ansible-first.md
+  dispatch-outcome-20261224-224720-verified-2026-12-24-ada-flood-.md dispatch-outcome-20261224-232029-remainder-of-chaba-phone-perso.md
+  dispatch-outcome-20261224-235011-ssot-conformance-sweep-analyze.md dispatch-outcome-20261224-235519-define-a-frozen-episode-catalo.md
+  dispatch-outcome-20261225-000334-remainder-of-fleet-tooling-cat.md dispatch-outcome-20261225-001803-found-during-ops-mddb-ops-host.md
+  dispatch-outcome-20261225-002045-recurring-set-anomaly-detected.md dispatch-outcome-20261225-002827-repo-github-com-tonezzz-chaba-.md
+  dispatch-outcome-20261225-003424-remainder-of-gold-thb-usd-lab-.md dispatch-outcome-20261225-005451-remainder-of-chaba-phone-board.md
+  dispatch-outcome-20261225-005511-evidence-2026-12-19-23-00-ict-.md dispatch-outcome-20261225-010704-recurring-set-anomaly-detected.md
+  dispatch-outcome-20261225-011118-live-state-2026-12-19-22-30-ic.md dispatch-outcome-20261225-011859-data-etoro-instruments-csv-cat.md
+  dispatch-outcome-20261225-012730-remainder-of-mddb-embed-throug.md dispatch-outcome-20261225-012840-remainder-of-ops-mddb-ops-host.md
+  dispatch-outcome-20261225-014617-remainder-of-trading-stress-pu.md dispatch-outcome-20261225-015744-remainder-of-chaba-phone-perso.md
+  dispatch-outcome-20261225-020738-remainder-of-gemini-live-1008-.md dispatch-outcome-20261225-021150-remainder-of-kk-music-composer.md
+  dispatch-outcome-20261225-022457-port-dispatch-scratch-usdthb-d.md dispatch-outcome-20261225-023227-recurring-set-anomaly-detected.md
+  dispatch-outcome-20261225-024853-card-set-anomaly-sector-cons-2.md dispatch-outcome-20261225-025209-if-mid-cap-expansion-is-ever-r.md
+  dispatch-outcome-20261225-025449-report-only-findings-from-audi.md dispatch-outcome-20261225-031809-remainder-of-vi-score-recalibr.md
+  dispatch-outcome-20261225-041826-report-only-findings-from-audi.md dispatch-outcome-20261225-043153-report-only-findings-from-audi.md
+  dispatch-outcome-20261225-044857-remainder-of-chaba-phone-termu.md dispatch-outcome-20261225-061116-report-only-findings-from-audi.md
+  dispatch-outcome-20261225-074550-repo-github-com-tonezzz-chaba-.md dispatch-outcome-20261225-082026-report-only-findings-from-audi.md
+  dispatch-outcome-20261225-083749-repo-github-com-tonezzz-chaba-.md dispatch-outcome-20261225-090203-remainder-of-chaba-phone-store.md
+  dispatch-outcome-20261225-100451-repo-github-com-tonezzz-chaba-.md dispatch-outcome-20261225-104109-remainder-of-mddb-embed-throug.md
+  dispatch-outcome-20261225-105703-repo-github-com-tonezzz-chaba-.md dispatch-outcome-20261225-112920-found-during-ops-mddb-cms-jobr.md
+  dispatch-outcome-20261225-140319-repo-github-com-tonezzz-chaba-.md dispatch-outcome-20261225-143613-remainder-of-chaba-phone-store.md
+  dispatch-outcome-20261225-162146-problem-ada-answers-background.md dispatch-outcome-20261225-165732-phase-1-index-sector-level-abs.md
+  dispatch-outcome-20261225-192107-fix-the-verdict-logic-in-merge.md dispatch-outcome-20261225-210917-review-sweep-py-scripts-ops-cu.md
+  dispatch-outcome-20261225-214939-goal-open-https-photos-surf-th.md dispatch-outcome-20261225-221026-report-only-findings-from-audi.md
+  dispatch-outcome-20261225-222753-from-live-store-probe-of-the-l.md dispatch-outcome-20261225-230837-phase-0-unify-the-board-align-.md
+  dispatch-outcome-20261226-011609-live-verification-during-2026-.md dispatch-outcome-20261226-020344-remainder-of-settrade-aihub-co.md
+  dispatch-outcome-20261226-025058-follow-up-from-embed-pool-over.md dispatch-outcome-20261226-025331-remainder-of-trading-meta-poli.md
+  dispatch-outcome-20261226-030332-pit-evidence-card-vi-th-book-s.md dispatch-outcome-20261226-031805-goal-kk-opens-https-photos-sur.md
+  dispatch-outcome-20261226-033535-fix-the-tool-failures-within-t.md dispatch-outcome-20261226-034057-remainder-of-trading-meta-poli.md
+  dispatch-outcome-20261226-034057-remainder-of-vi-paper-sector-e.md dispatch-outcome-20261226-041552-remainder-of-trading-meta-poli.md
+  dispatch-outcome-20261226-041712-goal-harden-the-ai-hub-bridge-.md dispatch-outcome-20261226-043109-goal-implement-a-volatility-pr.md
+  dispatch-outcome-20261226-054429-follow-up-to-settrade-aihub-co.md dispatch-outcome-20261226-081455-goal-open-https-photos-surf-th.md
+  dispatch-outcome-20261226-082237-goal-kk-opens-https-photos-sur.md dispatch-outcome-20261226-083326-fix-the-tool-failures-within-t.md
+  dispatch-outcome-20261226-090001-goal-implement-a-volatility-pr.md dispatch-outcome-20261226-100245-follow-up-to-settrade-aihub-co.md
+  dispatch-outcome-20261228-100626-remainder-of-mddb-embed-throug.md dispatch-outcome-20261228-105404-conformance-verdict-drift-on-a.md
+  dispatch-outcome-20261228-112807-build-a-live-scorer-that-produ.md dispatch-outcome-20261228-120510-source-docs-google-drive-expor.md
+  dispatch-outcome-20261228-151934-found-during-gold-jump-hazard-.md dispatch-outcome-20261228-164841-re-test-the-session-intraday-s.md
+  dispatch-outcome-20261228-173335-two-changes-a-per-profile-mode.md dispatch-outcome-20261228-182453-evidence-2026-12-23-card-gemin.md
+  dispatch-outcome-20261228-184227-conformance-sweep-2026-12-24-c.md dispatch-outcome-20261228-185715-fix-the-tool-failures-within-t.md
+  dispatch-outcome-20261228-192742-remainder-of-vi-shadow-race-wa.md dispatch-outcome-20261228-194444-report-only-findings-from-audi.md
+  dispatch-outcome-20261228-200957-remainder-of-settrade-fills-bl.md dispatch-outcome-20261228-204534-recurring-set-anomaly-detected.md
+  dispatch-outcome-20261228-210435-follow-ups-a-decide-if-sandbox.md dispatch-outcome-20261228-225754-phase-1-pool-expansion-no-code.md
+  dispatch-outcome-20261229-002739-remainder-of-mddb-embed-throug.md dispatch-outcome-20261229-004032-verified-2026-12-22-systemctl-.md
+  dispatch-outcome-20261229-010128-optional-perf-item-carried-ove.md dispatch-outcome-20261229-012246-report-only-findings-from-audi.md
+  dispatch-outcome-20261229-015025-remainder-of-ada-memory-search.md dispatch-outcome-20261229-024018-remainder-of-set-investor-flow.md
+  dispatch-outcome-20261229-031402-phase-1-pool-expansion-no-code.md dispatch-outcome-20261229-033129-ssot-conformance-sweep-analyze.md
+  dispatch-outcome-20261229-041442-ssot-conformance-sweep-analyze.md dispatch-outcome-20261229-042600-ssot-conformance-sweep-analyze.md
+  dispatch-outcome-20261229-043109-remainder-of-ada-voice-zombie-.md dispatch-outcome-20261229-044419-remainder-of-chaba-phone-merge.md
+  dispatch-outcome-20261229-045732-remainder-of-lyapunov-follow-u.md dispatch-outcome-20261229-070712-remainder-of-chaba-phone-termu.md
+  dispatch-outcome-20261229-074159-phase-1-pool-expansion-no-code.md dispatch-outcome-20261229-083731-phase-1-pool-expansion-no-code.md
+  dispatch-outcome-20261229-084558-remainder-of-ada-voice-speaker.md dispatch-outcome-20261229-085601-goal-kk-opens-https-photos-sur.md
+  dispatch-outcome-20261229-093713-context-ada-guest-service-prov.md dispatch-outcome-20261229-094821-phase-1-pool-expansion-no-code.md
+  dispatch-outcome-20261229-095448-repo-chaba-phone-heartbeatagen.md dispatch-outcome-20261229-100900-remainder-of-chaba-phone-store.md
+  dispatch-outcome-20261229-102533-add-a-circuit-breaker-to-the-s.md dispatch-outcome-20261229-104012-repo-chaba-phone-android-kotli.md
+  dispatch-outcome-20261229-110824-phase-1-pool-expansion-no-code.md dispatch-outcome-20261229-112336-add-a-circuit-breaker-to-the-s.md
+  dispatch-outcome-20261229-113918-ssot-conformance-sweep-analyze.md dispatch-outcome-20261229-114858-goal-kk-opens-https-photos-sur.md
+  dispatch-outcome-20261229-120256-register-the-two-ada-3052-memo.md dispatch-outcome-20261229-120941-repo-chaba-phone-heartbeatagen.md
+  dispatch-outcome-20261229-122137-recurring-lesson-polish-pass-q.md dispatch-outcome-20261229-130305-remainder-of-set-investor-flow.md
+  dispatch-outcome-20261229-132952-remainder-of-ada-voice-speaker.md dispatch-outcome-20261229-135207-remainder-of-elapsed-timer-bli.md
+  dispatch-outcome-20261229-140835-fix-the-tool-failures-within-t.md dispatch-outcome-20261229-144537-remainder-of-mddb-embed-throug.md
+  dispatch-outcome-20261229-150634-remainder-of-kk-music-public-e.md dispatch-outcome-20261229-150837-conformance-verdict-docs-repor.md
+  dispatch-outcome-20261229-152501-remainder-of-gold-thb-usd-lab-.md dispatch-outcome-20261229-154149-remainder-of-ssot-jobs-yml-reg.md
+  dispatch-outcome-20261229-154251-remainder-of-ada-voice-speaker.md dispatch-outcome-20261229-154752-conformance-sweep-kk-mac-gdriv.md
+  dispatch-outcome-20261229-155919-remainder-of-conformance-sweep.md dispatch-outcome-20261229-160542-phase-1-pool-expansion-no-code.md
+  dispatch-outcome-20261229-161647-repo-chaba-phone-heartbeatagen.md dispatch-outcome-20261229-161852-phase-1-pool-expansion-no-code.md
+  dispatch-outcome-20261229-163315-remainder-of-chaba-phone-termu.md dispatch-outcome-20261229-165802-hypothesis-from-gemini-researc.md
+  dispatch-outcome-20261229-165930-conformance-verdict-docs-repor.md dispatch-outcome-20261229-172618-investigate-the-failure-of-ada.md
+  dispatch-outcome-20261229-172756-problem-the-live-vi-paper-quar.md dispatch-outcome-20261229-173256-investigate-the-failure-of-the.md
+  dispatch-outcome-20261229-175359-goal-investigate-the-timeout-f.md dispatch-outcome-20261229-180959-goal-resolve-the-red-ssot-ci-v.md
+  dispatch-outcome-20261229-181953-fix-gated-apply-conformance-on.md dispatch-outcome-20261229-183833-2026-12-29-global-index-bars-s.md
+  dispatch-outcome-20261229-184024-assessment-2026-12-23-tg-produ.md dispatch-outcome-20261229-184628-problem-vi-score-py-thai-cashf.md
+  dispatch-outcome-20261229-'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  touched_paths:
+  - docs/ssot/infrastructure/ssot.jobs.yml
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:kk-mac-gdriv
+  - host:kk-music-composer
+  - host:kk-music-public-e
+  - host:kk-opens-https-photos-sur
+  - host:tony-2026-12-14-we-have-explor
+  - host:tony-can-browse-act-on-th
+  - host:tony-dell-h
+  - host:tony-directive-2026-12-15-how
+  - host:tony-non
+  - host:tony-omen
+  - host:tony-request-2
+ref: OPS-3763
+comms:
+- at: 2026-12-30 14:54
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (review/done shares com, http, music, photo,
+    surf)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer-spec-gap'' (review/done shares
+    20261225, 230837, align, unify)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    24h, already, clean, ict, verification)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares align, port,
+    tooling)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares gev, main)'
+- at: 2026-12-30 14:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares define, god)'
+awaiting_action: true
