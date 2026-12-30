@@ -1,0 +1,58 @@
+id: vi-bank-scorecard-follow-up-bank-variant-5ec569
+title: 'vi-bank-scorecard follow-up: bank variant picks coincide with v1 (MOS gate)'
+column: backlog
+updated: 2026-12-30 16:10
+priority: low
+tags:
+- vi
+- banks
+- scorer
+- shadow
+spec: 'Finding (dispatch 20261230-160401, vi-bank-scorecard-spec-gap): the scorer=bank shadow variant (SHADOW_VARIANTS
+  id bank, seeded in ledger 2026-12-30) scores the 9 SET banks distinctly (68.3-76.2 vs v1 flat 56.7-61.9) but its
+  shadow book picks coincide with the v1 gated set (RCL/BBL/TOP/AP/SPALI). Two causes, both by-design: (1) non-bank
+  names fall back to v1 legs -> identical scores/gates; (2) only BBL passes the shared MOS gate (px <= 0.77*IV)
+  among banks — KBANK 76.2 / SCB 76.1 top the bank ranking but trade at/above earnings-IV (banks use the earnings-IV
+  leg only), so gate=False. px/iv_earn today: KBANK 1.12, SCB 1.03, KTB 1.23, TCAP 1.02, TISCO 1.30, KKP 1.48, TTB
+  0.99 — banks need PE<~10 to gate at the 8% earnings-yield bar. Effect: the bank variant cannot diverge from live
+  in the shadow race — it records scorer separation in comps but selection stays v1. Options: (a) accept — picks
+  diverge when bank valuations meet the bar; score separation already evidenced; (b) bank-aware MOS for the bank
+  variant only (e.g. px<=IV or 0.85-0.95) — but px/iv>1.0 for most banks means even that admits few names; (c) top-quintile
+  floor / min bank picks — changes variant semantics, weakens the pre-registered race. Recommendation: (a) — loosening
+  the gate post-hoc for one variant is the tuning the shadow-race design guards against; revisit if after 3-4 tracked
+  refreshes the bank book still never holds a bank. Evidence: docs/reports/vi-paper-ledger.json shadow.bank (date
+  2026-12-30); scripts/vi-bank-fundamentals.py; scripts/vi-score.py _bank_score; dispatch outcome dispatch-outcome-20261230-160401-remainder-of-vi-bank-scorecard.md.'
+ref: KNB-3772
+comms:
+- at: 2026-12-30 16:10
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 16:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-30 16:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''earnings_surprise'' (verdict/NULL owned by lab-set-pead-study)'
+- at: 2026-12-30 16:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 16:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares min, paper,
+    pre, registered, trade)'
+- at: 2026-12-30 16:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-bank-scorecard'' (review/done shares bbl, scorecard, scorer,
+    variant)'
+- at: 2026-12-30 16:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admit, change,
+    today)'
+- at: 2026-12-30 16:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (backlog/idle shares identical,
+    need, record)'
+- at: 2026-12-30 16:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-sector-source-switch-from-stale-le-dc4de7'' (review/idle
+    shares earn, ranking, top)'
