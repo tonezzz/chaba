@@ -74,8 +74,8 @@ vocab:
     devin: Devin CLI/Desktop + dispatch runners — ~/.config/devin/mcp_config.json + wrapper scripts
     antigravity: >-
       Google Antigravity IDE + agy CLI (1.6.4 on tony-dell, eval install on mn01);
-      global MCP store ~/.gemini/config/mcp_config.json carries 4 Tier-1 core servers
-      (ada-control, mcp-health, postgres, mcp-debug via read-only allowlist);
+      global MCP store ~/.gemini/config/mcp_config.json carries 5 Tier-1 core servers
+      (ada-control, kanban, mcp-health, postgres, mcp-debug via read-only allowlist);
       4 disabled-by-default Tier-2 domain plugins live under ~/.gemini/config/plugins/chaba-*
       (excluded from active coverage). Wiki: Education:Antigravity-MCP-Tools-Tony-Dell
     devnest: NOT a tool surface — the dispatch/router plane (runner-agent + lanes in ssot.devnest-lanes.yml); its executors inherit
@@ -124,7 +124,7 @@ inventory:
     ada_mcp.py: 30 FastMCP tools (stdio ada-control for ada-ocb/OpenCode; incl.
       ada_envelope_draft/ada_envelope_stage — rows backfilled 2026-12-06)
     devin mcp_config.json: 23 servers on tony_omen (22 operational + google-home disabled), 17 on tony_dell (2026-12-06 fleet probe)
-    antigravity agy: 4 Tier-1 servers configured on tony_dell (ada-control, mcp-health, postgres, mcp-debug-readonly); 4 disabled-by-default Tier-2 plugins under ~/.gemini/config/plugins/chaba-* (2026-12-25)
+    antigravity agy: 5 Tier-1 servers configured on tony_dell (ada-control, kanban, mcp-health, postgres, mcp-debug-readonly); 4 disabled-by-default Tier-2 plugins under ~/.gemini/config/plugins/chaba-* (2026-12-29)
   coverage: 132 registry rows covering 37 live tools.d manifest entries +
     37 native decls (+3 guest re-decls) + 30 ada_mcp + 23 devin providers +
     board.inbox HTTP door + 4 staged tools.d drops (asset_save, kk_places,
@@ -2277,6 +2277,27 @@ tools:
     run-postgres-mcp.sh prefers ~/.config/secrets/postgres-mcp-ro.env;
     pg_query kept — writes now fail at the DB layer. Allowlist also hoisted
     to top-level so tony-omen is filtered too (was unfiltered).
+- name: mcp.kanban
+  kind: provider
+  sig: per-tool via mcp_list_tools
+  policy: mixed
+  mutates: true
+  backend: board-api via scripts/board/board-cli.py
+  transport: stdio-mcp
+  agents:
+  - antigravity
+  surfaces:
+    antigravity: kanban
+  source: ~/.gemini/config/mcp_config.json
+  notes: >-
+    OPS-3630. Stdio JSON-RPC (scripts/kanban-mcp-server.py) behind
+    mcp-allowlist.py (allowlist.kanban-mcp.json, 8 tools): kanban_list,
+    kanban_get, kanban_next_untriaged, kanban_close_candidates (read),
+    kanban_create and kanban_move (confirm-gated; create refuses existing
+    ids and column=done; close refuses reopened/moved-back comms unless
+    force=true), kanban_comment and kanban_set_fields (dry_run supported,
+    no confirm gate). idc02 opencode also binds the read-only allowlist
+    (allowlist.kanban-mcp-readonly.json, 4 tools).
 - name: mcp.yomi
   kind: provider
   sig: per-tool via mcp_list_tools

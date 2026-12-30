@@ -3,7 +3,7 @@ from __future__ import annotations
 import json, sys, traceback
 from .tools import (
     kanban_list, kanban_get, kanban_next_untriaged, kanban_close_candidates,
-    kanban_comment, kanban_set_fields, kanban_move,
+    kanban_comment, kanban_set_fields, kanban_create, kanban_move,
 )
 
 TOOLS = [
@@ -60,6 +60,22 @@ TOOLS = [
         },"required":["id"]},
     },
     {
+        "name": "kanban_create",
+        "description": "Create a Kanban card via board-api POST /card. Mutation — requires confirm=true (dry_run supported); refuses existing ids and column=done.",
+        "inputSchema": {"type":"object","properties":{
+            "id":{"type":"string"},
+            "title":{"type":"string"},
+            "brief":{"type":"string"},
+            "spec":{"type":"string"},
+            "column":{"type":"string","enum":["backlog","doing","review"],"default":"backlog"},
+            "priority":{"type":"string","enum":["high","medium","low"]},
+            "tags":{"type":"array","items":{"type":"string"}},
+            "program":{"type":"string"},
+            "confirm":{"type":"boolean","default":False},
+            "dry_run":{"type":"boolean","default":False},
+        },"required":["id","title"]},
+    },
+    {
         "name": "kanban_move",
         "description": "Guarded card move/close via board-cli action verbs (close|queue|move|release|claim|retry). "
                        "move requires column (backlog|doing|review|done). Requires confirm=true. "
@@ -80,6 +96,7 @@ HANDLERS = {
     'kanban_close_candidates': kanban_close_candidates,
     'kanban_comment': kanban_comment,
     'kanban_set_fields': kanban_set_fields,
+    'kanban_create': kanban_create,
     'kanban_move': kanban_move,
 }
 

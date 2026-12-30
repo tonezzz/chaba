@@ -117,3 +117,79 @@ def test_close_candidates_never_mutates(calls):
     bad = [a for a in calls
            if a and a[0] in ("action", "comment", "card-set", "card")]
     assert bad == []
+
+
+def test_create_rejects_bad_id(calls):
+    r = tools.kanban_create("BAD_ID!", "Title", confirm=True)
+    assert r["ok"] is False and "invalid card id" in r["error"]
+    assert calls == []
+
+
+def test_create_rejects_done_column(calls):
+    r = tools.kanban_create("valid-card-id", "Title", column="done", confirm=True)
+    assert r["ok"] is False and "unsupported column" in r["error"]
+    assert calls == []
+
+
+def test_create_rejects_bad_priority(calls):
+    r = tools.kanban_create("valid-card-id", "Title", priority="urgent", confirm=True)
+    assert r["ok"] is False and "unsupported priority" in r["error"]
+    assert calls == []
+
+
+def test_create_requires_confirm(calls):
+    r = tools.kanban_create("valid-card-id", "Title")
+    assert r["ok"] is False and "confirm" in r["error"]
+    assert calls == []
+
+
+def test_create_dry_run_no_call(calls):
+    r = tools.kanban_create("valid-card-id", "Title", dry_run=True, tags=["a", "b"])
+    assert r["ok"] is True and r["dry_run"] is True
+    assert r["argv"] == ["card", "--id", "valid-card-id", "--title", "Title",
+                         "--column", "backlog", "--tag", "a", "--tag", "b"]
+    assert calls == []
+
+
+def test_create_comma_string_tags_split(calls, monkeypatch):
+    monkeypatch.setattr(tools, "kanban_get",
+                        lambda *a, **k: {"ok": False, "error": "not found"})
+    r = tools.kanban_create("valid-card-id", "Title", tags="net, ops, tooling",
+                            confirm=True)
+    assert r["ok"] is True
+    assert calls == [("card", "--id", "valid-card-id", "--title", "Title",
+                      "--column", "backlog", "--tag", "net", "--tag", "ops",
+                      "--tag", "tooling")]
+
+
+def test_create_refuses_existing_card(calls, monkeypatch):
+    monkeypatch.setattr(tools, "kanban_get",
+                        lambda *a, **k: {"ok": True, "card": {"id": "valid-card-id"}})
+    r = tools.kanban_create("valid-card-id", "Title", confirm=True)
+    assert r["ok"] is False and "card exists" in r["error"]
+    assert calls == []
+
+
+def test_create_existence_check_error(calls, monkeypatch):
+    def boom(*a, **k):
+        raise tools.BoardError("api down")
+    monkeypatch.setattr(tools, "kanban_get", boom)
+    r = tools.kanban_create("valid-card-id", "Title", confirm=True)
+    assert r["ok"] is False and "existence check failed" in r["error"]
+    assert calls == []
+
+
+def test_create_happy_path_argv(calls, monkeypatch):
+    monkeypatch.setattr(tools, "kanban_get",
+                        lambda *a, **k: {"ok": False, "error": "not found"})
+    r = tools.kanban_create(
+        "valid-card-id", "My Title", brief="b", spec="s", column="review",
+        priority="high", tags=["network", "ansible"], program="ops",
+        confirm=True)
+    assert r["ok"] is True
+    assert calls == [(
+        "card", "--id", "valid-card-id", "--title", "My Title",
+        "--column", "review", "--priority", "high", "--brief", "b",
+        "--spec", "s", "--program", "ops",
+        "--tag", "network", "--tag", "ansible",
+    )]

@@ -108,6 +108,57 @@ def kanban_set_fields(id: str, from_: str = 'devin', ansible: str | None = None,
 
 
 MOVE_COLUMNS = ('backlog', 'doing', 'review', 'done')
+CARD_ID_RE = re.compile(r'^[a-z0-9][a-z0-9-]{2,79}$')
+CREATE_COLUMNS = ('backlog', 'doing', 'review')
+PRIORITIES = ('high', 'medium', 'low')
+
+
+def kanban_create(id: str, title: str, brief: str | None = None,
+                  spec: str | None = None, column: str = 'backlog',
+                  priority: str | None = None,
+                  tags: list[str] | str | None = None,
+                  program: str | None = None, from_: str = 'devin',
+                  confirm: bool = False, dry_run: bool = False):
+    """Create a Kanban card via board-cli `card` (POST /card).
+    Requires confirm=true (unless dry_run); refuses existing ids and column=done."""
+    if not isinstance(id, str) or not CARD_ID_RE.match(id):
+        return {'ok': False, 'error': f'invalid card id: {id!r} (must match {CARD_ID_RE.pattern})'}
+    if not title or not str(title).strip():
+        return {'ok': False, 'error': 'title is required'}
+    if column not in CREATE_COLUMNS:
+        return {'ok': False, 'error': f'unsupported column: {column!r} (use {CREATE_COLUMNS})'}
+    if priority is not None and priority not in PRIORITIES:
+        return {'ok': False, 'error': f'unsupported priority: {priority!r} (use {PRIORITIES})'}
+    if tags is None:
+        tag_list: list[str] = []
+    elif isinstance(tags, str):
+        tag_list = [t.strip() for t in tags.split(',') if t.strip()]
+    elif isinstance(tags, list):
+        tag_list = [str(t).strip() for t in tags if str(t).strip()]
+    else:
+        return {'ok': False, 'error': 'tags must be a list of strings or comma-separated string'}
+    argv = ['card', '--id', id, '--title', title, '--column', column]
+    if priority is not None:
+        argv += ['--priority', priority]
+    if brief is not None:
+        argv += ['--brief', brief]
+    if spec is not None:
+        argv += ['--spec', spec]
+    if program is not None:
+        argv += ['--program', program]
+    for t in tag_list:
+        argv += ['--tag', t]
+    if not confirm and not dry_run:
+        return {'ok': False, 'error': 'confirm=true required for mutations', 'id': id}
+    if dry_run:
+        return {'ok': True, 'dry_run': True, 'argv': argv}
+    try:
+        existing = kanban_get(id, comms=0)
+    except BoardError as e:
+        return {'ok': False, 'error': f'existence check failed: {e}', 'id': id}
+    if existing.get('ok'):
+        return {'ok': False, 'error': f'card exists: {id}', 'id': id}
+    return run(*argv)
 
 
 def kanban_move(id: str, action: str, column: str | None = None,

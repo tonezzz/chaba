@@ -1094,17 +1094,18 @@ servers:
   kanban:
     name: Kanban Board Tools
     description: Structured kanban board ops (list/get/next_untriaged/
-      close_candidates reads; comment/set_fields/move guarded mutations)
+      close_candidates reads; comment/set_fields/create/move guarded mutations)
       wrapping scripts/board/board-cli.py — single-writer safe, auth
       inherited. Card OPS-3630.
     implementation: python3 scripts/kanban-mcp-server.py (cwd repo root;
       stdio JSON-RPC, zero deps)
     wrapper: >-
-      mcp-allowlist.py --allowfile allowlist.kanban.json (read-only
-      phase allows kanban_list|kanban_get|kanban_next_untriaged|
-      kanban_close_candidates; mutations filtered until enabled)
+      mcp-allowlist.py --allowfile allowlist.kanban-mcp-readonly.json on idc02
+      (read-only: kanban_list|kanban_get|kanban_next_untriaged|
+      kanban_close_candidates) or allowlist.kanban-mcp.json on tony-dell
+      (all 8 tools incl. guarded mutations)
     filter: allowlist
-    allowlist: allowlist.kanban.json
+    allowlist: allowlist.kanban-mcp.json
     filtered_tools:
     - kanban_list
     - kanban_get
@@ -1112,10 +1113,11 @@ servers:
     - kanban_close_candidates
     - kanban_comment
     - kanban_set_fields
+    - kanban_create
     - kanban_move
     single_instance: true
     status: pilot
-    scope: [idc02]
+    scope: [idc02, tony-dell]
     config_files:
     - devin: false
     - windsurf: false
@@ -1127,9 +1129,10 @@ servers:
       require confirm=true and support dry_run. Wired read-only on idc02
       opencode via ~/.config/opencode/opencode.json mcp.kanban ->
       mcp-allowlist.py proxy (idc02 is a job host — opencode.json is its
-      agent surface, not a devin/windsurf lane). Mutation enablement is a
-      follow-up: widen allowlist.kanban.json allow[] after guard tests
-      prove out.'
+      agent surface, not a devin/windsurf lane). 2026-12-29 kanban_create
+      added (confirm-gated, refuses existing ids/done); wired into
+      Antigravity on tony-dell via allowlist.kanban-mcp.json (full guarded
+      set) through deploy-mcp-scripts.yml + deploy-nesttools-surfaces.yml.'
 scripts:
   base_dir: ~/.config/devin/mcp-scripts
   wrappers:
