@@ -1,7 +1,7 @@
 id: runner-tooling-manifest-schema-gaps
 title: Runner tooling manifest schema gaps — rendered-source class + audit-side package detection (OPS-3151 follow-up)
-column: doing
-updated: 2026-12-30 14:20
+column: review
+updated: 2026-12-30 14:25
 brief: 'Close the manifest/audit schema gaps that regenerate catalog-gap noise every audit run: rendered/inline
   ansible installs have no deploys slot, and package_managed is becoming a dumping ground.'
 priority: low
@@ -39,11 +39,14 @@ action:
   type: dispatch
   repo: chaba
   lane: codemod
-  status: running
+  status: done
   queued_at: 1798552411
   runner: mn01
   attempts: 1
   task_id: 20261230-140944-source-manifest-schema-gaps-se
+  result: 'exit=0 /devin-dispatch/tasks/20261230-140944-source-manifest-schema-gaps-se/transcript.json | devin-task-20261230-140944-source-manifest-schema-gaps-se.service:
+    Consumed 1min 20.868s CPU time over 10min 29.534s wall clock time, 873.5M memory peak.'
+  verified: false
 ref: OPS-3186
 comms:
 - at: 2026-12-23 18:23
@@ -362,6 +365,22 @@ comms:
     bytes never checked. (2) Audit content detection in both halves: tooling_catalog.classify_bin_head + playbook
     is_pkg_content — ELF magic, shebang-into-link_markers tool dirs, pip/distlib stub shape; link_markers/patterns
     were already extended by OPS-3185. Verified: 113 unittest'
+- at: 2026-12-30 14:25
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261230-140944-source-manifest-schema-gaps-se/transcript.json
+    | devin-task-20261230-140944'
+- at: 2026-12-30 14:25
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 14:25
+  from: chaba
+  text: pushed dispatch/20261230-140944-source-manifest-schema-gaps-se to origin
+- at: 2026-12-30 14:25
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 14:25
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-30 14:08
-  session: 20261230-140944-source-manifest-schema-gaps-se
+review_kind: verify
