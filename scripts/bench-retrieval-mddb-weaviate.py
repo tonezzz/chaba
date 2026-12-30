@@ -64,6 +64,13 @@ TOPK_MERGE = 15         # per-collection candidates before doc-level merge
 WV_LIMIT = 30           # hybrid hits before doc-level dedupe
 ALPHA = 0.5
 
+# Subset -> which arms can score it. "cms" is mddb-only (weaviate has no
+# ada-cms-pages collection); "kanban" is weaviate-only (sync-ssot-to-mddb
+# EXCLUDE_PREFIXES drops kanban/cards + card-archive). Everything else
+# runs both arms.
+MDDB_ONLY_SUBSETS = {"cms"}
+WEAVIATE_ONLY_SUBSETS = {"kanban"}
+
 
 def post(url, payload, timeout=120):
     req = urllib.request.Request(
@@ -254,15 +261,20 @@ def main():
                "query": q["query"], "relevant": q["relevant"]}
         rel = qrel_refs(q)
 
-        m = mddb_arm(q["query"])
-        refs = mddb_docrefs(m, key2ref)
-        row["mddb"] = {"wall_ms": round(m["wall_ms"], 1),
-                       "server_ms_max": m["server_ms_max"],
-                       "score": score(refs, rel), "ranked": refs[:10],
-                       "per_collection": m["per_collection"]}
-        row["mddb"]["scored"] = True
+        if q["subset"] in WEAVIATE_ONLY_SUBSETS:
+            row["mddb"] = {"skipped": "corpus not in mddb", "scored": False}
+        else:
+            m = mddb_arm(q["query"])
+            refs = mddb_docrefs(m, key2ref)
+            row["mddb"] = {"wall_ms": round(m["wall_ms"], 1),
+                           "server_ms_max": m["server_ms_max"],
+                           "score": score(refs, rel), "ranked": refs[:10],
+                           "per_collection": m["per_collection"]}
+            row["mddb"]["scored"] = True
 
-        if q["subset"] == "shared":
+        if q["subset"] in MDDB_ONLY_SUBSETS:
+            row["weaviate"] = {"skipped": "no ada-cms-pages corpus", "scored": False}
+        else:
             try:
                 w = weaviate_arm(q["query"])
                 wrefs = weaviate_docrefs(w)
@@ -274,15 +286,13 @@ def main():
                 row["weaviate"]["scored"] = True
             except Exception as e:
                 row["weaviate"] = {"error": str(e), "scored": False}
-        else:
-            row["weaviate"] = {"skipped": "no ada-cms-pages corpus", "scored": False}
 
         rows.append(row)
-        ms = row["mddb"]["score"]
+        ms = (row.get("mddb") or {}).get("score") or {}
         ws = (row.get("weaviate") or {}).get("score") or {}
         print(f"[{i+1}/{len(queries)}] {q['id']} {q['subset']}/{q['lang']} "
-              f"mddb hit={ms['hit@5']} rank={ms['rank']} "
-              f"{row['mddb']['wall_ms']:.0f}ms | "
+              f"mddb hit={ms.get('hit@5','-')} rank={ms.get('rank','-')} "
+              f"{(row.get('mddb') or {}).get('wall_ms','-')}ms | "
               f"wv hit={ws.get('hit@5','-')} "
               f"{(row.get('weaviate') or {}).get('wall_ms','-')}ms",
               flush=True)
@@ -321,7 +331,8 @@ def main():
 
     # ---- markdown report ----
     o = result["overall"]
-    sh = result["by_subset"]["shared"]
+    sh = result["by_subset"].get("shared") or {
+        "mddb": summarize([], "mddb"), "weaviate": summarize([], "weaviate")}
     md = f"""# Retrieval bench — mddb-semantic vs weaviate-hybrid ({result['ran_at']})
 
 Card `retrieval-bench-mddb-semantic-vs-weaviat-896911` · fixture
@@ -387,7 +398,9 @@ def publish(result):
     from datetime import datetime
     now = datetime.now().astimezone()
     ts = now.strftime("%Y%m%d-%H%M%S")
-    o, sh = result["overall"], result["by_subset"]["shared"]
+    o = result["overall"]
+    sh = result["by_subset"].get("shared") or {
+        "mddb": summarize([], "mddb"), "weaviate": summarize([], "weaviate")}
     payload = {
         "card": result["card"], "n_queries": result["n_queries"],
         "mddb": o["mddb"], "weaviate": o["weaviate"],

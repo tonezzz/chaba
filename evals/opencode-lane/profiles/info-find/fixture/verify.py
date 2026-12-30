@@ -10,11 +10,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[5]
 INTENTS = {"mcp", "service-health", "ssot", "code", "web", "explore",
-           "general-doc"}
-SOURCES = {"ssot", "code", "health", "mddb", "mcp", "web", "github"}
+           "ansible", "general-doc"}
+SOURCES = {"ssot", "code", "health", "mddb", "mcp", "fanout", "ansible",
+           "web", "github"}
 STATUSES = {"ok", "skipped", "deferred", "unavailable", "error"}
-RANK = {"mddb": 0, "web": 1, "github": 2, "ssot": 3, "health": 3,
-        "mcp": 4, "code": 5}
+RANK = {"mddb": 0, "web": 1, "github": 2, "fanout": 1, "ansible": 1,
+        "ssot": 3, "health": 3, "mcp": 4, "code": 5}
 
 
 def verify(run_dir):

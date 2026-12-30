@@ -55,23 +55,24 @@ import json
 import math
 import statistics
 import sys
-import time
-import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # trading_core
+
+from trading_core.market_data import vitseries as _vts
+from trading_core.market_data import yahoo as _yahoo
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data" / "vi-backtest"
 TS_DIR = DATA_DIR / "timeseries"
 BAR_DIR = DATA_DIR / "bars"
-CHART_API = "https://query1.finance.yahoo.com/v8/finance/chart/"
-TS_API = ("https://query2.finance.yahoo.com/ws/fundamentals-timeseries/"
-          "v1/finance/timeseries/")
-USER_AGENT = "Mozilla/5.0"
-REQUEST_SLEEP = 0.3
-CHUNK_DAYS = 1826
+CHART_API = _yahoo.CHART_API
+TS_API = _yahoo.TS_API
+USER_AGENT = _vts.USER_AGENT
+REQUEST_SLEEP = _vts.REQUEST_SLEEP
+CHUNK_DAYS = _vts.CHUNK_DAYS
 WORKERS = 6
 # Cache freshness window for fetch_timeseries/fetch_bars (OPS-3203):
 # caches older than this are refetched on read. 400d covers an annual
@@ -79,13 +80,13 @@ WORKERS = 6
 # metrics_at gates on asOfDate+publication-lag, so newer rows are simply
 # ineligible at old score_dates. Pass max_age_days=None for the legacy
 # forever-cache behavior.
-CACHE_MAX_AGE_DAYS = 400
+CACHE_MAX_AGE_DAYS = _vts.CACHE_MAX_AGE_DAYS
 
 PUBLISH_LAG_DAYS = 150
 LAG_DAYS = PUBLISH_LAG_DAYS
 SCORE_START = "2022-06-30"
 SCORE_END = "2026-09-30"
-BAR_START = "2020-01-01"          # div history + 200d SMA warmup for layer-2
+BAR_START = _vts.BAR_START        # div history + 200d SMA warmup for layer-2
 HORIZONS_MONTHS = (3, 6, 12)
 MIN_COMPONENTS = 4
 WEIGHTS = {"profitability": 20, "consistency": 15, "balance_sheet": 20,
@@ -94,25 +95,7 @@ WEIGHTS = {"profitability": 20, "consistency": 15, "balance_sheet": 20,
 # Annual timeseries types needed for PIT metrics. Names verified against
 # the endpoint 2026-12-13 (annualOperatingRevenue + annualOrdinaryShares-
 # Number are the load-bearing additions vs vi-score.py's TS_TYPES).
-TS_TYPES = [
-    "annualNetIncome", "annualNetIncomeCommonStockholders",
-    "annualOperatingIncome", "annualTotalOperatingIncomeAsReported",
-    "annualGrossProfit", "annualEBIT", "annualPretaxIncome",
-    "annualDepreciationAndAmortization", "annualInterestExpense",
-    "annualInterestExpenseNonOperating", "annualInterestIncomeNonOperating",
-    "annualStockholdersEquity", "annualCommonStockEquity",
-    "annualTotalAssets", "annualTotalDebt", "annualLongTermDebt",
-    "annualCurrentDebt", "annualLongTermDebtAndCapitalLeaseObligation",
-    "annualCurrentDebtAndCapitalLeaseObligation",
-    "annualCashAndCashEquivalents",
-    "annualCashCashEquivalentsAndShortTermInvestments",
-    "annualFreeCashFlow", "annualOperatingCashFlow",
-    "annualCapitalExpenditure", "annualResearchAndDevelopment",
-    "annualSellingGeneralAndAdministrative", "annualOperatingRevenue",
-    "annualOrdinarySharesNumber", "annualShareIssued", "annualNetDebt",
-    "annualGoodwillAndOtherIntangibleAssets", "annualNetPPE",
-    "annualTreasuryStock", "annualTotalLiabilitiesNetMinorityInterest",
-]
+TS_TYPES = _vts.TS_TYPES
 
 # Canonical Phase-0 gated names for the Layer-2 secondary backtest
 # (docs/reports/2026-12-12-vi-score-phase0.md — the authoritative run).
@@ -129,14 +112,7 @@ def _load(name: str, path: Path):
     return mod
 
 
-def _raw(node) -> float | None:
-    if not isinstance(node, dict):
-        return None
-    v = node.get("raw")
-    try:
-        return float(v) if v is not None else None
-    except (TypeError, ValueError):
-        return None
+_raw = _vts._raw
 
 
 def _iso(s: str) -> datetime:
@@ -175,56 +151,30 @@ def add_months(dstr: str, months: int) -> str:
 
 
 # ------------------------------------------------------------- fetchers --
+# Fetch layer lives in trading_core.market_data.vitseries (OPS-3707);
+# these wrappers keep vi-backtest's historical signatures + DATA_DIR.
 
 def _get_json(url: str, tries: int = 4) -> dict:
-    last = None
-    for attempt in range(tries):
-        try:
-            req = urllib.request.Request(url, headers={
-                "User-Agent": USER_AGENT, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return json.load(r)
-        except urllib.error.HTTPError as e:
-            last = e
-            if e.code == 429:
-                time.sleep(4 * (attempt + 1))
-                continue
-            if e.code in (400, 404):
-                return {}
-            time.sleep(1.5 * (attempt + 1))
-        except Exception as e:  # noqa: BLE001
-            last = e
-            time.sleep(1.5 * (attempt + 1))
-    raise RuntimeError(f"GET failed {url[:100]}: {last}")
+    return _vts._get_json(url, tries)
 
 
+# TS_DIR/BAR_DIR are read at call time so callers can repoint the
+# caches (vi-th-pit-book patches them at the worktree cache root).
 def _ts_cache(sym: str) -> Path:
-    safe = "".join(c if c.isalnum() or c == "." else "_" for c in sym)
-    return TS_DIR / f"{safe}.json"
+    return _vts._ts_cache(TS_DIR.parent, sym)
+
+
+def _bar_cache(sym: str) -> Path:
+    return _vts._bar_cache(BAR_DIR.parent, sym)
 
 
 def _cache_age_days(path: Path) -> float | None:
-    try:
-        return (time.time() - path.stat().st_mtime) / 86400.0
-    except OSError:
-        return None
+    return _yahoo.cache_age_days(path)
 
 
 def _cache_hit(path: Path, max_age_days: int | None,
                sym: str, kind: str):
-    """Return parsed cache if fresh enough, else None. Age is file
-    mtime (write time = fetch time); None max_age = legacy forever-
-    cache. Stale hits are logged so silent staleness is visible
-    (OPS-3203 — same failure class as OPS-3154's vi-score freeze)."""
-    if max_age_days is None:
-        return True
-    age = _cache_age_days(path)
-    if age is not None and age <= max_age_days:
-        return True
-    print(f"cache stale: {sym} {kind} age="
-          f"{age if age is not None else 'unreadable'}d "
-          f"> {max_age_days}d — refetching", file=sys.stderr)
-    return False
+    return _vts._cache_hit(path, max_age_days, sym, kind)
 
 
 def fetch_timeseries(sym: str, refresh: bool,
@@ -233,103 +183,17 @@ def fetch_timeseries(sym: str, refresh: bool,
     """{type: {asOfDate: value}} for annual types, merged across a recent
     window and a legacy window (the endpoint caps ~4-5 latest points per
     response, so older FYs need an earlier period2)."""
-    path = _ts_cache(sym)
-    if path.exists() and not refresh \
-            and _cache_hit(path, max_age_days, sym, "timeseries"):
-        try:
-            return json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
-            pass
-    now = int(time.time())
-    windows = [
-        (_ts("2021-01-01"), now),          # recent FYs
-        (_ts("2000-01-01"), _ts("2023-07-01")),  # legacy FYs
-    ]
-    merged: dict[str, dict[str, float]] = {}
-    types = ",".join(TS_TYPES)
-    for p1, p2 in windows:
-        url = (TS_API + urllib.parse.quote(sym, safe="")
-               + f"?symbol={urllib.parse.quote(sym, safe='')}"
-               + f"&type={types}&period1={p1}&period2={p2}")
-        d = _get_json(url)
-        for r in (d.get("timeseries") or {}).get("result") or []:
-            t = ((r.get("meta") or {}).get("type") or [None])[0]
-            if not t:
-                continue
-            slot = merged.setdefault(t, {})
-            for e in r.get(t) or []:
-                aod = e.get("asOfDate")
-                v = _raw(e.get("reportedValue"))
-                if aod and v is not None:
-                    slot[aod] = v
-        time.sleep(REQUEST_SLEEP)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(merged))
-    return merged
-
-
-def _bar_cache(sym: str) -> Path:
-    safe = "".join(c if c.isalnum() or c == "." else "_" for c in sym)
-    return BAR_DIR / f"{safe}.json"
+    return _vts.fetch_timeseries(TS_DIR.parent, sym, refresh,
+                                 max_age_days)
 
 
 def fetch_bars(sym: str, refresh: bool,
                max_age_days: int | None = CACHE_MAX_AGE_DAYS) -> dict:
-    """Daily bars {t,o,h,l,c,v,adj} + dividend events, cached."""
-    path = _bar_cache(sym)
-    if path.exists() and not refresh \
-            and _cache_hit(path, max_age_days, sym, "bars"):
-        try:
-            return json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
-            pass
-    p1, p2 = _ts(BAR_START), int(time.time())
-    bars: dict[int, list] = {}
-    divs: dict[int, float] = {}
-    p = p1
-    while p < p2:
-        pe = min(p + CHUNK_DAYS * 86400, p2)
-        url = (CHART_API + urllib.parse.quote(sym, safe="")
-               + f"?period1={p}&period2={pe}&interval=1d"
-               + "&events=div,split")
-        try:
-            d = _get_json(url)
-            res = ((d.get("chart") or {}).get("result") or [None])[0]
-            if res:
-                ts = res.get("timestamp") or []
-                q = ((res.get("indicators") or {}).get("quote") or [{}])[0]
-                adj = (((res.get("indicators") or {}).get("adjclose")
-                        or [{}])[0]).get("adjclose") or []
-                for i, t in enumerate(ts):
-                    o = q.get("open", [None] * len(ts))[i]
-                    h = q.get("high", [None] * len(ts))[i]
-                    l = q.get("low", [None] * len(ts))[i]
-                    c = q.get("close", [None] * len(ts))[i]
-                    v = q.get("volume", [None] * len(ts))[i]
-                    a = adj[i] if i < len(adj) else None
-                    if None in (o, h, l, c):
-                        continue
-                    bars[int(t)] = [int(t), float(o), float(h), float(l),
-                                    float(c), float(v or 0),
-                                    float(a) if a is not None else float(c)]
-                for t, ev in ((res.get("events") or {}).get("dividends")
-                              or {}).items():
-                    try:
-                        divs[int(t)] = float(ev.get("amount") or 0)
-                    except (TypeError, ValueError):
-                        pass
-        except Exception as e:  # noqa: BLE001
-            print(f"warn: {sym} chunk [{p},{pe}]: {e}", file=sys.stderr)
-        p = pe
-        time.sleep(0.4)
-    if not bars:
-        raise RuntimeError(f"{sym}: no bars")
-    out = {"symbol": sym,
-           "bars": [bars[t] for t in sorted(bars)],
-           "divs": [[t, a] for t, a in sorted(divs.items())]}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out))
-    return out
+    """Daily bars {t,o,h,l,c,v,adj} + dividend events, cached.
+    BAR_START is read at call time so callers can patch it (e.g.
+    royal-group-study extends history to 2004)."""
+    return _vts.fetch_bars(BAR_DIR.parent, sym, refresh, max_age_days,
+                           bar_start=BAR_START)
 
 
 # ------------------------------------------------------------- PIT panel --

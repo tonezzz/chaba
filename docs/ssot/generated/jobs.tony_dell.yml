@@ -630,12 +630,20 @@ jobs:
   - id: settrade-aihub-portfolio
     schedule: "every 30m"
     dispatch: "systemd"
+  - id: settrade-depth-monitor
+    schedule: "Mon..Fri *-*-* 09:15:00"
+    dispatch: "systemd"
+    persistent: true
   - id: settrade-email-sync
     schedule: "*-*-* 06:45:00"
     dispatch: "systemd"
     persistent: true
   - id: settrade-flow-collect
     schedule: "*-*-* 17:45:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: settrade-intraday-accumulate
+    schedule: "Mon..Fri *-*-* 16:40:00"
     dispatch: "systemd"
     persistent: true
   - id: signal-screen-refresh

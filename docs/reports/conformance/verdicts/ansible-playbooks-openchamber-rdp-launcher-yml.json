@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/openchamber-rdp-launcher.yml",
+  "purpose": "Governed RDP-safe OpenChamber desktop launcher for tony-dell: probe-only by default, approval-gated apply installs an isolated-profile wrapper/desktop entry and removes only redundant generated PWA desktop copies.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Probe-only default with a real apply gate: openchamber_rdp_apply=false default; apply requires card_id, an explicit --limit, healthy backend (127.0.0.1:3000 -> 200), Chrome binary, icon source, and the application-menu rollback twins; it refuses to overwrite an unmanaged pre-existing OpenChamber.desktop.",
+    "Rollback is concrete: openchamber_rdp_enabled=false removes only managed artifacts and restores generated desktop launchers from the untouched ~/.local/share/applications twins; Chrome PWA registrations are deliberately not mutated.",
+    "Scope and safety are narrow: hosts default to tony-dell, serial:1, any_errors_fatal, become:false, user-owned paths only; usage routes through scripts/ansible-run.sh.",
+    "Post-apply validation runs bash -n on the wrapper and desktop-file-validate on the entry; ansible-playbook --syntax-check rc=0; yaml.safe_load OK.",
+    "Matches the OPS-2923 root cause (xrdp DISPLAY vs physical-seat Chrome singleton) with a per-display --user-data-dir wrapper rather than fighting Chrome's PWA handoff."
+  ],
+  "drift_or_risk": [
+    "Apply gate accepts card_id only, not the card_ref alias allowed by var_contract.gated_apply — stricter subset, minor.",
+    "No in-playbook consumer proof (cannot click a GUI icon from Ansible); prior governed-apply card recorded manual consumer proof, so this is acceptable but remains operator-verified.",
+    "Not registered in playbook_registry (one-off governed repair; curated registry — informational only)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "at": "2026-12-30T10:23:32+07:00",
+  "evidence": "ansible-playbook --syntax-check -i inventory/hosts.yml playbooks/openchamber-rdp-launcher.yml rc=0; yaml.safe_load OK; read full 302-line playbook + related archived governed-apply cards; compared apply/rollback gates and probes against ssot.ansible-change-procedure.yml and host-roles (tony-dell headless-primary)"
+}

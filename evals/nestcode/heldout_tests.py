@@ -111,9 +111,16 @@ def litellm_text(base: str, model: str, prompt: str,
 
 
 def ensure_tests(task_key: str, rec: dict, gen, model: str) -> str | None:
-    """Return path to cached held-out test file, synthesizing if needed."""
+    """Return path to cached held-out test file, synthesizing if needed.
+    Synthetic-corpus records carry ``heldout_tests`` directly — use them
+    verbatim (they were verified against the reference at generation)."""
     os.makedirs(HELDOUT_DIR, exist_ok=True)
     path = os.path.join(HELDOUT_DIR, f"{task_key}.py")
+    direct = rec.get("heldout_tests")
+    if direct:
+        with open(path, "w") as fh:
+            fh.write(direct)
+        return path
     if os.path.exists(path) and os.path.getsize(path) > 0:
         return path
     prompt = (rec.get("prompt") or "")[:6000]

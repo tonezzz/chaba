@@ -1,85 +1,120 @@
 # NestCode stage-1 screen — qwen2.5-coder:7b (code-tuned ≤8B candidate)
 
-Date: 2026-12-30 · Card: `nestcode-qwen3-coder-8b-stage1` ·
-Dispatch: `20261230-064527-context-evals-nestcode-two-sta` (con01)
+Date: 2026-12-30 · Card: `nestcode-qwen3-coder-8b-stage1` (+ spec-gap
+`nestcode-qwen3-coder-8b-stage1-spec-gap`) ·
+Dispatches: `20261230-064527-context-evals-nestcode-two-sta` (con01,
+initial attempt — blocked), `20261230-093208` + `20261230-130054`
+(mn01, completion + verdict)
 Follow-up to: `2026-12-30-p0-followup-reps-ref-tests.md`
 
-## Status: BLOCKED on host availability — screen not run
+## Status: COMPLETE — screen ran, parse gate FAILED, eval arm not run
 
 ### Spec deviation: model tag
 
 `qwen3-coder:8b` does **not exist** on the ollama registry — the
 qwen3-coder library only ships `30b` (30B-A3B MoE) and `480b`
 (480B-A35B) tags. Per the card's own fallback, the candidate is
-**`qwen2.5-coder:7b`** (Qwen2.5-Coder-7B-Instruct, ~4.7 GiB Q4_K_M),
-verified present on ollama.com.
+**`qwen2.5-coder:7b`** (Qwen2.5-Coder-7B-Instruct, 4.7 GiB Q4_K_M),
+verified present on ollama.com and now pulled on tony-omen
+(`ollama list`: `qwen2.5-coder:7b  dae161e27b0e  4.7 GB`).
 
-### What happened
+### Screen results (11 rust-tasks x {pc,pct} = 22 calls)
 
-1. **tony-omen pull started ~06:47** — `ollama pull
-   qwen2.5-coder:7b` via `/home/tony/ollama/bin/ollama` reached ~83%
-   (3.9/4.7 GB at ~25-70 MB/s).
-2. **~06:50 tony-omen went off the tailnet** mid-pull — 100% packet
-   loss, `tailscale status` shows offline. Confirmed host-down, not a
-   tailnet fault: from tony-dell (same LAN, 192.168.2.67) ping to all
-   three known omen addresses (.86 eno1, .84/.83 wlo1) gets 100% loss.
-   Last host-status heartbeat (~06:44, ada-nest-heartbeats) reported
-   load_1m=**102** on 12 cores,
-   ollama_ok=true, disk_free 55G. Prior context: `/home` was already
-   critical (card `disk-auto-tony-omen-home`, review) and
-   `nvidia-cdi-refresh` carries a pending-reboot action in
-   ssot.audit.hosts.yml. Ollama pull blobs are resumable — rerun
-   `ollama pull qwen2.5-coder:7b` after the host returns.
-3. Outage carded: **OPS-3704 `tony-omen-offline-20261230`** (needs
-   physical check if it doesn't self-recover).
+Endpoint: `http://tony-omen.taila0626a.ts.net:11434`,
+`stage1_screen.py --templates pc,pct`, num_predict=1024.
+Artifact: `evals/nestcode/results-stage1-screen-qwen2.5-coder-7b.jsonl`
+(gitignored data file; canonical copy in dispatch worktree
+`dispatch-wt-20261230-093208-remainder-of-nestcode-qwen3-co`).
 
-### Alternate-host survey (all rejected)
+| template | parse_ok | rate | latency mean/med/max (s) | has_pseudocode | n_tests (parsed) |
+|----------|----------|------|--------------------------|----------------|------------------|
+| pc       | 6/11     | 55%  | 200 / 154 / 467          | 6/6            | 0 (pc emits none by design) |
+| pct      | 7/11     | 64%  | 168 / 127 / 426          | 7/7            | ~5.9 avg         |
+| **all**  | **13/22**| **59%** | ~184 / ~140 / 467     | 13/13          | —                |
 
-| host | verdict |
-|------|---------|
-| con01 ollama (`100.72.146.39:11434`) | Pulled qwen2.5-coder:7b OK, but CPU inference measured **~15 s/token** under existing load (embed server + routers saturating 8 cores; embed lane already ~75% failing BEFORE the test — pre-existing). 22 screen calls ≈ 10+ h and degrades the prod embed upstream → aborted, model unloaded (`keep_alive=0`), blob left on disk (4.7 GB of 112 GB free). |
-| tony-dell ollama (`100.68.142.13:11446`) | 14 GB RAM ~1 GB free, no GPU — cannot fit 7B. |
-| idc02 ollama | 4 cores at load ~6, embed-role host — same contention class as con01, fewer cores. |
-| mn01 | No ollama; 7 GB RAM — too small. |
-| kk-mac | Gated lane host (heartbeat admission/memory guard/quiet-hours); tailnet :11434 not answering — out of scope for an eval pull. |
+- Zero transport errors — all 9 misses are genuine JSON-adherence
+  failures (model emits array-style pseudocode / prose that
+  `extract_json` cannot parse), same failure class as llama3.2:3b.
+- Every parsed row had non-empty pseudocode; pct rows averaged ~6
+  generated tests.
+- Throughput on omen (GTX 1650 4 GB, mostly CPU + partial offload,
+  host load ~18-30 during the run): ~2-7 min/call, 22 calls ≈ 75 min.
 
-### Commands (ready to run when omen returns)
+### Verdict vs gate
+
+Gate for the pc-arm eval: **stage1 parse_ok >= ~80%**. Best template
+here is pct at 64%; overall 59%. **Gate FAILED — the pc-arm eval
+(stage-1=qwen2.5-coder:7b@omen, stage-2=gemini-3.5-flash-lite-free,
+reps=2) was NOT run**, per spec ("eval run iff parse gate passed,
+else document and stop").
+
+### Screen leaderboard (rust-tasks.jsonl, parse_ok)
+
+| model | backend | parse_ok | notes |
+|-------|---------|----------|-------|
+| gemini-3.5-flash-lite-free | litellm | 22/22 (100%) | hosted frontier-lite |
+| or-free-gemma31b | litellm | 19/22 (86%) | clears gate |
+| hermes3:8b | ollama/omen | ~64% (pc only, partial) | below gate |
+| **qwen2.5-coder:7b** | **ollama/omen** | **13/22 (59%)** | **code-tuning did NOT fix JSON adherence** |
+| llama3.2:3b | ollama/omen | ~2/11 (8-18%) | floor |
+
+Code-specialization (qwen2.5-coder) underperforms the generalist
+or-free-gemma31b on *format adherence* — the stage-1 bottleneck is
+instruction-following/JSON discipline, not coding knowledge. The
+≤8B-local stage-1 path remains unproven; next candidates per
+ssot.nest-bench.yml: BitNet-2B (ternary, different failure profile)
+or a prompt-side fix (JSON-mode / grammar constraint) rather than
+another base model.
+
+### History (for the record)
+
+1. **~06:47** — parent dispatch `20261230-064527` started
+   `ollama pull qwen2.5-coder:7b` on tony-omen (after verifying
+   `qwen3-coder:8b` nonexistent), reached ~83%, then **tony-omen went
+   off the tailnet ~06:50** (host-down, not tailnet fault — 100%
+   packet loss to all addresses; last heartbeat load_1m=102).
+   Outage carded OPS-3704; this report first committed as BLOCKED.
+2. **~09:11** — tony-omen rebooted (back on tailnet, load ~30
+   settling). Spec-gap card `nestcode-qwen3-coder-8b-stage1-spec-gap`
+   claimed by dispatch `20261230-093208` (mn01).
+3. **09:33-10:48** — attempt 1 re-pulled qwen2.5-coder:7b (4.7 GB,
+   prior 83% blob lost in the crash) and ran the screen to completion:
+   22/22 rows in `results-stage1-screen-qwen2.5-coder-7b.jsonl`.
+   Session exited 1 at close-out before writing the verdict; the
+   gitignored results file survived in its worktree.
+4. **13:05** — attempt 2 (`20261230-130054`, this dispatch) recovered
+   the results file, computed the verdict (gate failed), and updated
+   this report + `ssot.nest-bench.yml`. No re-run needed — the screen
+   was already complete.
+
+### Commands (for reproduction)
 
 ```bash
-# 1. resume pull (blobs resume)
+# 1. model pull (done — qwen2.5-coder:7b on tony-omen)
 ssh tony-omen '/home/tony/ollama/bin/ollama pull qwen2.5-coder:7b'
 
-# 2. stage-1 screen — 11 tasks x {pc,pct} = 22 calls
+# 2. stage-1 screen — 11 tasks x {pc,pct} = 22 calls (~75 min on omen)
 python3 evals/nestcode/stage1_screen.py \
   --ollama http://tony-omen.taila0626a.ts.net:11434 \
   --models qwen2.5-coder:7b --templates pc,pct \
   --corpus evals/nestcode/rust-tasks.jsonl \
   --out evals/nestcode/results-stage1-screen-qwen2.5-coder-7b.jsonl
 
-# 3. iff parse_ok >= ~80% — pc-arm eval, stage-1 local / stage-2 litellm
-python3 evals/nestcode/run_eval.py --lang rust --arms pc \
-  --corpus evals/nestcode/rust-tasks.jsonl --limit 11 \
-  --backend ollama --stage1-backend ollama --stage2-backend litellm \
-  --ollama http://tony-omen.taila0626a.ts.net:11434 \
-  --stage1-model qwen2.5-coder:7b \
-  --stage2-model gemini-3.5-flash-lite-free \
-  --rust-host tony-dell \
-  --rust-dir "~/nestcode-eval-q25c/crate" \
-  --rust-target "~/nestcode-eval-q25c/target" \
-  --fix-iters 3 --reps 2 \
-  --out evals/nestcode/results-rust-p4-qwen25coder.jsonl
+# 3. pc-arm eval — SKIPPED, parse gate failed (59% < ~80%)
+#    command shape preserved in git history / card comms if a future
+#    model clears the gate:
+#    python3 evals/nestcode/run_eval.py --lang rust --arms pc ...
 ```
 
 ### Notes for the record
 
 - Screen baseline for comparison (parent report): llama3.2:3b ~8%,
   hermes3:8b 64% (pc only), or-free-gemma31b 86%,
-  gemini-3.5-flash-lite-free 100%. Gate for the eval arm: parse_ok
-  >= ~80%.
+  gemini-3.5-flash-lite-free 100%. qwen2.5-coder:7b lands at 59% —
+  below hermes3:8b and far below the 80% gate.
 - `or-free-north-code` (cohere/north-mini-code:free via litellm) is a
-  code-specialized free hosted model — NOT a substitute for the local
-  ≤8B question, noted only as a possible cheap probe if the local path
-  stays blocked.
-- tony-omen's GTX 1650 (4 GB) cannot fully hold a 7B Q4 — even on the
-  spec host this model runs largely CPU + partial offload; expect
-  screen-call latencies in the low minutes under load, not seconds.
+  code-specialized free hosted model — still NOT a substitute for the
+  local ≤8B question.
+- tony-omen disk note: `/home` hit 100% (26 MB free) during this
+  window — card `disk-auto-tony-omen-home` (review) already tracks
+  it; the screen itself is network-in/RAM-bound and completed fine.

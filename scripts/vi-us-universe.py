@@ -140,11 +140,8 @@ def union_universe(cons: dict[str, list[str]]) -> list[str]:
 
 
 def _load_cb():
-    spec = importlib.util.spec_from_file_location(
-        "candle_backtest", ROOT / "scripts" / "candle-backtest.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    from trading_core.market_data import bars as cb
+    return cb
 
 
 def dollar_volume(sym: str, days: int = 63,

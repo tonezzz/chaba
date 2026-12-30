@@ -1000,11 +1000,8 @@ def intrinsic_value(m: dict, region: str, scorer: str = "v1"
 # ------------------------------------------------------------ price/trend --
 
 def _load_backtester():
-    spec = importlib.util.spec_from_file_location(
-        "candle_backtest", ROOT / "scripts" / "candle-backtest.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    from trading_core.market_data import bars as cb
+    return cb
 
 
 def trend_metrics(bars) -> dict:

@@ -132,6 +132,33 @@ like `or-free-nemotron-35` spend `max_tokens` on thinking and return
 `content=null` — pass `--reasoning-effort low` and/or raise the stage-2
 budget; non-reasoning aliases (gemini-*-lite) need neither.
 
+## Scoring layers (2026-12-30)
+
+Three independent signals per results row — do not trust self-graded
+pytest alone (measured inflation ~3.4x on the coding subset):
+
+- **self pytest** — `verify.ok` in results rows; the model's own
+  generated tests vs its own code. Cheap, flattering.
+- **`score_diff.py`** — token-F1 between stage-2 output and the record's
+  `reference_diff` added-lines. Style-sensitive; needs
+  `--store-raw` on the producing run.
+- **`heldout_tests.py`** — synthesizes pytest suites once per task_key
+  from `prompt + reference_diff` (cached in `heldout/`, shared across
+  arms), runs them against `stage2_raw`. The strict behavior metric.
+
+```bash
+python3 evals/nestcode/run_eval.py ... --store-raw --out results-X.jsonl
+python3 evals/nestcode/score_diff.py results-X.jsonl \
+    --corpus evals/nestcode/corpus/subset-coding-20261228.jsonl
+python3 evals/nestcode/heldout_tests.py results-X.jsonl \
+    --corpus evals/nestcode/corpus/subset-coding-20261228.jsonl
+```
+
+Benchmark saturation note (BEN-3570, 2026-12-30): on the coding subset
+all stage-2 arms converge to the same ~7/25 held-out pass set — the
+corpus is the bottleneck, not the models. See OPS-3745 for the
+self-contained-corpus follow-up.
+
 ## Known biases (v1)
 
 - Survivorship: only merged dispatches appear → `column` is `done` for every

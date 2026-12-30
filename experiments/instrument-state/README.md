@@ -33,6 +33,8 @@ impulse contribution = delta × magnitude × confidence × 0.5^(age/halflife)
 - `weaviate_index.py` — indexes impulse episodes into Weaviate
   `InstrumentImpulse` (idc02:8084) for analogy retrieval; runs as
   second exec of the daily job.
+- `obsidian_sync.py` — Obsidian projection (OPS-3721); third exec of
+  the daily job, `--push` rsyncs rendered notes to the idc03 vault.
 
 ## Run
 
@@ -67,12 +69,59 @@ Caveat: bull-market beta inflates ICs. Rerun monthly via the timer;
 feed fixes (etf_flow z-score, live sentiment) landed 2026-12-30 so the
 next run's numbers will shift.
 
+## Obsidian contract (OPS-3721)
+
+Two surfaces, two directions:
+
+**READ — vault ← model.** `obsidian_sync.py --push` renders
+`out/state-<date>.json` as `instrument-state/goldTHB.md` (YAML
+frontmatter: dims map, gauges, as_of — Dataview-queryable) and rsyncs to
+`idc03:~/CascadeProjects/chaba-vault/docs/ada-memory/instrument-state/`.
+That folder is intentionally absent from
+`ssot.apps.ada-memory-banks.yml`, so `ada-memory-sync` never pushes the
+generated notes into Ada's MDDB banks.
+
+**WRITE — model ← vault (manual impulses).** Tony's judgment enters as
+first-class impulses:
+
+1. In Obsidian, create `note/impulse-<instrument>-<yyyymmdd>-<slug>.md`
+   — a **flat** `.md` directly inside `note/` (the vault→MDDB sync glob
+   is non-recursive; subdirectories are invisible).
+2. Frontmatter (only managed fields survive the sync):
+   `kind: note`, `subject: instrument-impulse`, `status: active`,
+   `source: manual`.
+3. Body = free-text reasoning + one fenced block:
+
+   ````markdown
+   ```impulse
+   instrument: goldTHB
+   event_date: 2026-12-30
+   signature: bot_cut          # optional — reuse impulses.yaml dims
+   magnitude: 1.2              # optional overrides
+   confidence: high
+   halflife_days: 30
+   dims: {thb_fx: 0.2}         # optional free-form deltas
+   note: "BOT likely to cut in Feb"
+   ```
+   ````
+
+4. Hourly `ada-memory-sync` on idc03 pushes the note to MDDB
+   `ada-ha-bank-note-tony`; the next `state.py` run reads it via
+   `load_manual_impulses()` and applies it as `tony.<signature|manual>`
+   with `valid_at = event_date`.
+
+**Lifecycle:** retract by setting `status: retracted` (or `expired`)
+in frontmatter. Deleting the vault file does **not** remove the MDDB
+doc — the sync runs without `--delete-remote`, so remote-only docs
+persist. `signature:` pulls dims/magnitude/confidence/halflife from
+`impulses.yaml`; `dims:` merges free-form deltas on top.
+
 ## Known gaps / next steps
 
 - `domestic_premium` ±1 mapping is a guess until premium_history.csv
   accumulates (~2 months for a z-score baseline).
-- Manual-impulse input channel + Obsidian projection: card OPS-3721
-  (input contract = notes in the ada-memory vault → MDDB → state.py).
 - US CPI/NFP event catalog missing: card OPS-3722.
+- Manual impulses reach state.py only via MDDB — a vault edit made
+  after ~06:15 ICT lands next morning (hourly sync cadence).
 - Before any signal claim, survivors must pass the edge-exhaust gate
   ladder (cost + FDR + tournament).

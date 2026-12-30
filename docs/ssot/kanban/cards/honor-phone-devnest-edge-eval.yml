@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-30 08:57
+updated: 2026-12-30 12:46
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,36 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-25 10:43
-  from: chaba
-  text: '[chaba-phone] music-cmd `status`: idle — no track (empty queue)'
-- at: 2026-12-25 10:44
-  from: devin
-  text: 'music-cmd: play'
-- at: 2026-12-25 10:44
-  from: chaba
-  text: '[chaba-phone] music-cmd `play`: starting random mix'
-- at: 2026-12-25 10:54
-  from: devin
-  text: 'music-cmd: status'
-- at: 2026-12-25 10:54
-  from: chaba
-  text: '[chaba-phone] music-cmd `status`: playback error — 24/69 - IV · KK (track 4/20)'
-- at: 2026-12-25 11:02
-  from: devin
-  text: 'music-cmd: play'
-- at: 2026-12-25 11:02
-  from: chaba
-  text: '[chaba-phone] music-cmd `play`: starting random mix'
-- at: 2026-12-25 11:03
-  from: devin
-  text: 'music-cmd: status'
-- at: 2026-12-25 11:03
-  from: chaba
-  text: '[chaba-phone] music-cmd `status`: playing — Highland Dawn · KK (track 1/20) -> HK SoundSticks 4'
-- at: 2026-12-25 11:23
-  from: devin
-  text: 'music-cmd: play'
 - at: 2026-12-25 11:24
   from: chaba
   text: '[chaba-phone] music-cmd `play`: starting random mix'
@@ -1258,6 +1228,98 @@ comms:
     12-30 08:57:29.119  1309  1309 W python3 : type=1400 audit(0.0:432312): avc:  granted  { execute_no_trans }
     for'
   req: 5e33562e98e140a49b588e055a7f2e47
+- at: 2026-12-30 12:34
+  from: devin
+  text: 'phone-cmd: exec echo NEST-ALIVE-1235 $(date +%s); pgrep -af sshd | head -3; pgrep -af phoneapp | head -2;
+    ss -tlnp 2>/dev/null | grep -E "8022|8000" | head -4'
+- at: 2026-12-30 12:35
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo NEST-ALIVE-1235 $(date +%s); pgrep -af sshd | head -3; pgrep -af phoneapp
+    | head -2; ss -tlnp 2>/dev/null | gr`:
+
+    NEST-ALIVE-1235 1798608940
+
+    1890 /data/data/com.termux/files/usr/bin/sh -c echo NEST-ALIVE-1235 $(date +%s); pgrep -af sshd | head -3; pgrep
+    -af phoneapp | head -2; ss -tlnp 2>/dev/null | grep -E "8022|8000" | head -4
+
+    1890 /data/data/com.termux/files/usr/bin/sh -c echo NEST-ALIVE-1235 $(date +%s); pgrep -af sshd | head -3; pgrep
+    -af phoneapp | head -2; '
+  req: f8a4aca604cb40be823b64d5cdef4022
+- at: 2026-12-30 12:37
+  from: devin
+  text: 'phone-cmd: exec echo ==SSHD==; pgrep -af "ss[h]d"; echo ==PHAPP==; pgrep -af "phoneap[p]"; echo ==PORTS==;
+    (ss -tln 2>/dev/null || netstat -tln 2>/dev/null) | grep -E ":8022|:8000"; echo ==SVC==; pgrep -af "sv[c].sh|nest-agen[t]"
+    | head -5; echo ==DONE=='
+- at: 2026-12-30 12:37
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo ==SSHD==; pgrep -af "ss[h]d"; echo ==PHAPP==; pgrep -af "phoneap[p]";
+    echo ==PORTS==; (ss -tln 2>/dev/null || `:
+
+    ==SSHD==
+
+    ==PHAPP==
+
+    5119 /data/data/com.termux/files/usr/bin/sh /data/data/com.termux/files/home/svc.sh phoneapp python3 /data/data/com.termux/files/home/phoneapp.py
+
+    5123 python3 /data/data/com.termux/files/home/phoneapp.py
+
+    ==PORTS==
+
+    ==SVC==
+
+    5119 /data/data/com.termux/files/usr/bin/sh /data/data/com.termux/files/home/svc.sh phoneapp python3 /data/data/c'
+  req: 011322764f66498fb78f1bc8526df5a3
+- at: 2026-12-30 12:39
+  from: devin
+  text: 'phone-cmd: exec echo ==WHICH==; which sshd; ls -la ~/../usr/bin/sshd /data/data/com.termux/files/usr/bin/sshd
+    2>&1 | head -3; echo ==STARTALL==; ls -la ~/start-all.sh ~/svc.sh 2>&1; echo ==NESTLOG==; tail -15 ~/nest-agent.log
+    2>/dev/null; echo ==DONE=='
+- at: 2026-12-30 12:39
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo ==WHICH==; which sshd; ls -la ~/../usr/bin/sshd /data/data/com.termux/files/usr/bin/sshd
+    2>&1 | head -3; echo `:
+
+    ==WHICH==
+
+    /data/data/com.termux/files/usr/bin/sh: 1: which: not found
+
+    -rwx------. 1 u0_a218 u0_a218 431840 Dec 14 02:55 /data/data/com.termux/files/home/../usr/bin/sshd
+
+    -rwx------. 1 u0_a218 u0_a218 431840 Dec 14 02:55 /data/data/com.termux/files/usr/bin/sshd
+
+    ==STARTALL==
+
+    -rwx------. 1 u0_a218 u0_a218 790 Dec 28 19:10 /data/data/com.termux/files/home/s'
+  req: 5087cdae57d640e58bdbd5451205199e
+- at: 2026-12-30 12:42
+  from: devin
+  text: 'phone-cmd: exec echo ==T1==; pgrep -af "ss[h]d"; echo ==T2==; /data/data/com.termux/files/usr/bin/sshd
+    -D -e 2>&1 | head -8 & sleep 3; pgrep -af "ss[h]d"; echo ==T3==; tail -5 ~/nest-agent.log; echo ==DONE=='
+- at: 2026-12-30 12:44
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo ==T1==; pgrep -af "ss[h]d"; echo ==T2==; /data/data/com.termux/files/usr/bin/sshd
+    -D -e 2>&1 | head -8 & sleep`:
+
+    ==T1==
+
+    7538 /data/data/com.termux/files/usr/bin/sh -c echo ==T1==; pgrep -af "ss[h]d"; echo ==T2==; /data/data/com.termux/files/usr/bin/sshd
+    -D -e 2>&1 | head -8 & sleep 3; pgrep -af "ss[h]d"; echo ==T3==; tail -5 ~/nest-agent.log; echo ==DONE==
+
+    ==T2==
+
+    7538 /data/data/com.termux/files/usr/bin/sh -c echo ==T1==; pgrep -af "ss[h]d"; echo ==T2==; /data/da'
+  req: 0586e32a22ee43928f85ca10aad79d27
+- at: 2026-12-30 12:44
+  from: devin
+  text: 'phone-cmd: exec pgrep -af "ss[h]d"; echo ==RC==$?'
+- at: 2026-12-30 12:46
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pgrep -af "ss[h]d"; echo ==RC==$?`:
+
+    7540 /data/data/com.termux/files/usr/bin/sshd -D -e
+
+    ==RC==0'
+  req: d6c90a2b0b4047f78791041a97977626
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,

@@ -11,10 +11,13 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -318,6 +321,122 @@ class EndToEnd(unittest.TestCase):
             self.assertEqual(len(hist), 1)
             self.assertIn("Education maintenance",
                           (out / "latest.md").read_text())
+
+
+class AtomicWrites(unittest.TestCase):
+    """Kill-mid-write safety (card fix-education-report-atomic-writes):
+    every artifact goes through tmp+fsync+os.replace, so a failure can
+    only orphan a gitignored *.tmp — never tear or 0-byte a tracked
+    file under docs/reports/education-maintenance/."""
+
+    def test_failure_at_rename_preserves_target_no_tmp(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td) / "latest.json"
+            target.write_text('{"old": true}\n')
+            with unittest.mock.patch("os.replace",
+                                     side_effect=OSError("kill")):
+                with self.assertRaises(OSError):
+                    er.atomic_write_text(target, '{"new": true}\n')
+            self.assertEqual(target.read_text(), '{"old": true}\n')
+            self.assertEqual(sorted(p.name for p in Path(td).iterdir()),
+                             ["latest.json"])
+
+    def test_failure_at_fsync_preserves_target_no_tmp(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td) / "history.jsonl"
+            target.write_text('{"old": true}\n')
+            with unittest.mock.patch("os.fsync",
+                                     side_effect=OSError("kill")):
+                with self.assertRaises(OSError):
+                    er.atomic_write_text(target, '{"new": true}\n')
+            self.assertEqual(target.read_text(), '{"old": true}\n')
+            self.assertEqual(sorted(p.name for p in Path(td).iterdir()),
+                             ["history.jsonl"])
+
+    def test_sigkill_mid_write_leaves_no_zero_byte_artifact(self):
+        """Real SIGKILL during the write window: the rename never runs,
+        so the target keeps its old bytes (or stays absent) and at most
+        a *.tmp orphan remains — matching the gitignored scratch
+        pattern. Run in a subprocess because SIGKILL can't be caught."""
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            child = textwrap.dedent(f"""
+                import importlib.util, os, sys, time
+                from pathlib import Path
+                spec = importlib.util.spec_from_file_location(
+                    "er", {str(REPO / "scripts" / "education-report.py")!r})
+                er = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(er)
+                target = Path({str(out / "latest.json")!r})
+                target.write_text('{{"old": true}}\\n')
+                real_sleep = time.sleep
+                def slow_replace(self, dst):
+                    print("READY", flush=True)
+                    real_sleep(60)
+                import pathlib
+                pathlib.Path.replace = slow_replace
+                er.atomic_write_text(target, "X" * 4096 + "\\n")
+            """)
+            proc = subprocess.Popen(
+                [sys.executable, "-c", child],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True)
+            try:
+                # skip any import-time noise; READY marks "tmp fully
+                # written + fsynced, parked inside the rename"
+                line = proc.stdout.readline()
+                while line and line.strip() != "READY":
+                    line = proc.stdout.readline()
+                self.assertEqual(line.strip(), "READY")
+            finally:
+                proc.send_signal(signal.SIGKILL)
+                proc.communicate(timeout=10)
+            names = sorted(p.name for p in out.iterdir())
+            # only the target and at most a *.tmp orphan — never a
+            # 0-byte file at a real artifact name
+            for p in out.iterdir():
+                if p.suffix != ".tmp":
+                    self.assertGreater(p.stat().st_size, 0, p)
+            self.assertIn("latest.json", names)
+            self.assertTrue(
+                all(n == "latest.json" or n.endswith(".tmp")
+                    for n in names), names)
+            self.assertEqual((out / "latest.json").read_text(),
+                             '{"old": true}\n')
+
+    def test_dated_run_writes_all_artifacts_atomically(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = make_repo(Path(td))
+            fx = Path(td) / "fx.json"
+            fx.write_text(json.dumps(data()))
+            exc = Path(td) / "exc.yml"
+            exc.write_text(
+                "exceptions:\n  lesson-nothai:\n"
+                "    topic: english only\n    reason: test\n")
+            out = Path(td) / "out"
+            old = sys.argv
+            sys.argv = ["education-report.py", "--fixture", str(fx),
+                        "--out-dir", str(out), "--repo", str(repo),
+                        "--exceptions", str(exc), "--date",
+                        "2026-10-27", "--dated"]
+            try:
+                er.main()
+            finally:
+                sys.argv = old
+            # latest and dated artifacts are the same serialized bytes
+            self.assertEqual((out / "latest.json").read_bytes(),
+                             (out / "2026-10-27-education-maintenance.json")
+                             .read_bytes())
+            self.assertEqual((out / "latest.md").read_bytes(),
+                             (out / "2026-10-27-education-maintenance.md")
+                             .read_bytes())
+            # history rewrite is atomic + dedups same-day reruns
+            hist = (out / "history.jsonl").read_text().splitlines()
+            self.assertEqual(len(hist), 1)
+            self.assertEqual(json.loads(hist[0])["date"], "2026-10-27")
+            # no scratch files survive a clean run
+            self.assertEqual([p.name for p in out.iterdir()
+                              if p.name.endswith(".tmp")], [])
 
 
 if __name__ == "__main__":

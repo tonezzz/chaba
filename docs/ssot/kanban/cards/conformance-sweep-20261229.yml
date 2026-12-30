@@ -1,7 +1,7 @@
 id: conformance-sweep-20261229
 title: 'conformance-sweep 20261229: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2026-12-30 10:16
+column: done
+updated: 2026-12-30 10:38
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -53,10 +53,13 @@ action:
   - docs/ssot/infrastructure/ssot.host-software.yml
   - host:idc03
   - scripts/ops/conformance-frontier.py
-  status: running
+  status: done
   queued_at: 1798554728
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-30 10:30
+  verified: true
 ref: AUD-3669
 comms:
 - at: 2026-12-29 21:32
@@ -266,6 +269,59 @@ comms:
 - at: 2026-12-30 10:16
   from: con01
   text: claimed
+- at: 2026-12-30 10:19
+  from: chaba
+  text: started devin-task-20261230-101827-ssot-conformance-sweep-analyze on con01 (dispatch executor=devin)
+- at: 2026-12-30 10:19
+  from: devin
+  text: 'Conformance sweep started: auditing 5 ansible playbooks against ansible-change-procedure/host-roles/host-software
+    SSOT; will write verdict JSONs and record via conformance-frontier.'
+- at: 2026-12-30 10:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [conformance-sweep-20261226] attempt 2 running on tony-dell: prior attempt
+    never; `conformance-frontier.py record` emits `verdict_file: null` when the agent pre-w; Conformance-sweep dispatches
+    re-queue the same units nightly; before re-auditing; Mutating ansible playbooks in this repo converge on a gated-apply
+    pattern (`*_ap; conformance-frontier.py `record` with `--ref docs/...json` but no `--verdict-fil; [conformance-sweep-20261227]
+    primer injected 8 lesson(s): [co'
+- at: 2026-12-30 10:26
+  from: devin
+  text: 'DONE — audited all 5 playbook units vs ansible-change-procedure/host-roles/host-software (+ollama-models/audit.hosts
+    where relevant). Verdicts: ollama-tune + openchamber-rdp-launcher conformant; idc03-triage-advice-door, ollama-models,
+    openchamber-update drift. ansible --syntax-check rc=0 on all 5 (con01, real inventory). Verdict JSONs committed
+    in dispatch-outcome-20261230-101827 worktree (commit 0e02efe6a8c); frontier records + cv| comms posted. Drift
+    carded: AUD-3734 ollama-models gated-apply'
+- at: 2026-12-30 10:30
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-101827-ssot-conformance-sweep-analyze no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-30 10:31
+  from: chaba
+  text: 'merge-sweep: merged e2e443da (dispatch/20261230-101827-ssot-conformance-sweep-analyze from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-101827-ssot-conformance-sweep-analyze.md)
+    — auto-closed'
+- at: 2026-12-30 10:31
+  from: local
+  text: 'pub milestone: card verified: conformance-sweep-20261229 on idc03 — merged e2e443da (dispatch/20261230-101827-ssot-conformance-sweep-analyze
+    from con01) -> origin/master — verified — auto- — merged e2e443da (dispatch/20261230-101827-ssot-conformance-sweep-analyze
+    from con01) -> origin/master — verified — auto-closed [evt-38de25f69718b4cd]'
+- at: 2026-12-30 10:31
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-101827-ssot-conformance-sweep-analyze,
+    branch dispatch/20261230-101827-ssot-conformance-sweep-analyze on con01'
+- at: 2026-12-30 10:38
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-30 10:38
+  from: chaba
+  text: pushed dispatch/20261230-101827-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-30 10:38
+  from: chaba
+  text: dispatch/20261230-101827-ssot-conformance-sweep-analyze already in origin/master (ancestor check after merge
+    failure)
 ansible: 'na: repo-code-work, no infra mutation'
 claim:
   since: 2026-12-30 10:16
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 10:31
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261230-101827-ssot-conformance-sweep-analyze.md

@@ -113,6 +113,37 @@ signatures:
     confidence: medium
     halflife_days: 7
 
+  cpi_hot:
+    match: {class: "catalog.event-us-cpi-nfp-th", subtype: "cpi_release", direction: "hot"}
+    dims: {real_rate_proxy: -0.4, xauusd_trend: -0.3, sentiment_news: -0.1}
+    magnitude: 0.9
+    confidence: high
+    halflife_days: 14
+    note: above-consensus CPI -> hawkish rates repricing
+
+  cpi_cold:
+    match: {class: "catalog.event-us-cpi-nfp-th", subtype: "cpi_release", direction: "cold"}
+    dims: {real_rate_proxy: +0.35, xauusd_trend: +0.25, sentiment_news: +0.1}
+    magnitude: 0.8
+    confidence: high
+    halflife_days: 14
+
+  nfp_hot:
+    match: {class: "catalog.event-us-cpi-nfp-th", subtype: "nfp_release", direction: "hot"}
+    dims: {real_rate_proxy: -0.3, xauusd_trend: -0.2, sentiment_news: -0.05}
+    magnitude: 0.7
+    confidence: high
+    halflife_days: 10
+    note: strong labor print -> hawkish tilt; fades fast vs CPI
+
+  nfp_cold:
+    match: {class: "catalog.event-us-cpi-nfp-th", subtype: "nfp_release", direction: "cold"}
+    dims: {real_rate_proxy: +0.25, xauusd_trend: +0.2, sentiment_news: -0.1}
+    magnitude: 0.7
+    confidence: high
+    halflife_days: 10
+    note: weak payrolls -> dovish tilt but growth-scare risk-off can bid gold anyway; sentiment dim carries that ambiguity
+
   tony_manual:
     match: null  # manual impulses only — source: tony notes
     dims: {}
