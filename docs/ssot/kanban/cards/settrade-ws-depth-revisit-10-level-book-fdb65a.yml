@@ -1,0 +1,89 @@
+id: settrade-ws-depth-revisit-10-level-book-fdb65a
+title: SETtrade WS depth — revisit 10-level book capture if depth monitor proves valuable
+column: backlog
+updated: 2026-12-30 13:27
+priority: low
+tags:
+- trading
+- infra
+- settrade
+- aihub
+spec: 'CONDITIONAL revisit — do NOT dispatch until the trigger holds.
+
+
+  Trigger (all must hold): (a) settrade-depth-monitor.timer installed on tony-dell and ~/set-eval/depth/*/depth.jsonl
+  has >=5 sessions of queue-drain data; (b) that data shows top-of-book series missing drain dynamics a 10-level
+  book would catch (queue migrating between levels, multi-level walls) — i.e. the monitor proved valuable but is
+  resolution-limited.
+
+
+  Work when triggered: capture full 10-level order book via the SPA bidsOffers/WS feed. Protocol already reconned
+  — READ FIRST: docs/ssot/jobs/trading/2026-12-30-settrade-ws-depth-protocol.yml (wss://<primaryMMHost>/websocket/dispatch,
+  binary frames [u16 len][u8 serviceType][payload], auth via market-data-auth token PKCE or password variant, server-side
+  symbol subscription via saveBidsOffersSymbolList.jsp). Remaining reverse work: full serviceType enum + book serviceType
+  byte + payload layout (binary Ht reader in chunk 9.bd36e1e9) + subscribe frame format. Then scripts/ops/settrade-ws-depth.py
+  + optional ssot.jobs.yml timer. Verify live in a market-hours window; the wma1 tab is production-shared — do not
+  navigate it.
+
+
+  Origin: spec item (4) of settrade-api-productize-recon-depth-moni-1a8efd, evaluated 2026-12-30 by dispatch 20261230-130950
+  — gate unmet (monitor had 0 scheduled runs), deferred per spec.'
+ref: SYS-3751
+comms:
+- at: 2026-12-30 13:27
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
+    conformance-lib-bench-ungated-staging (host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-api-productize-recon-depth-moni-1a8efd'' (review/done
+    shares 1a8efd, aihub, depth, moni, monitor, productize)'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-api-productize-recon-depth-moni-1a8efd-spec-gap'' (doing/running
+    shares 1a8efd, 20261230, depth, moni, productize, recon)'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares deferred, feed, jsonl, monitor, production, side)'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares hour, limited, sery,
+    symbol, window)'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-qwen3-coder-8b-stage1'' (review/done shares deferred,
+    format, revisit)'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-api-productize-the-recon-depth-670dab'' (backlog/queued
+    shares aihub, depth, monitor, productize, recon, settrade)'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares format, symbol, until)'
+- at: 2026-12-30 13:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-ops-db-regrowth-delete-churn-bloat-20261225'' (review/idle
+    shares between, hour)'
+awaiting_action: true
