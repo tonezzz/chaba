@@ -1,0 +1,115 @@
+id: conformance-ollama-models-gated-apply-idc02-fold
+title: 'ollama-models.yml: gated-apply card traceability + idc02 litellm fold bug'
+column: backlog
+updated: 2026-12-30 10:22
+brief: 'Conformance drift from sweep 20261229: model-pull apply lacks card_id/approval gate and the LiteLLM leg
+  check is folded on the wrong host.'
+priority: medium
+program: chaba-ci
+tags:
+- ssot
+- conformance
+- ansible
+- ollama
+- audit
+spec: 'Context: conformance audit of ansible/playbooks/ollama-models.yml + ansible/playbooks/tasks/ollama-models-converge.yml
+  (verdict docs/reports/conformance/verdicts/ansible-playbooks-ollama-models-yml.json).
+
+
+  Findings to fix:
+
+  1. tasks/ollama-models-converge.yml sets om_litellm_bad only when inventory_hostname == ''idc03'', but playbooks/ollama-models.yml
+  runs scripts/ops/ollama-catalog-check.py and sets om_litellm_drift only on idc02. The dangling-leg result therefore
+  never folds into the intended idc02 DRIFT-AUDIT verdict. Fix the host condition (idc02, or pass an explicit flag)
+  and add/adjust a focused test or static check if one exists.
+
+  2. Apply mode mutates remote Ollama state via POST /api/pull but only requires --limit + ollama_models_apply=true.
+  ssot.ansible-change-procedure.yml var_contract.gated_apply expects an approval-style var plus card_id/card_ref
+  for gated applies. Add an assert on real apply runs (not ansible_check_mode, so converge-check --check previews
+  keep working) requiring card_id or card_ref, update the header usage and any registry/docs wording. Keep report
+  mode read-only.
+
+  3. While in the area, sanity-check docs/ssot/infrastructure/ssot.ollama-models.yml litellm_endpoints against `python3
+  scripts/ops/ollama-catalog-check.py`: current output reports dangling legs for api_bases :11447/:11448/:11451/:11452/:11436
+  that are absent from litellm_endpoints. Either declare the missing endpoint mappings or adjust the checker/SSOT
+  so the idc02 fold is meaningful; do not silence drift without declaring the real mapping.
+
+
+  Done when: ansible-playbook --check --syntax-check rc=0 for ollama-models.yml; yaml.safe_load OK for touched YAML;
+  the idc02 fold condition is corrected; gated apply requires card traceability; catalog endpoint drift is either
+  fixed or explicitly carded with the remaining gap named.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  touched_paths:
+  - ansible/playbooks/ollama-models.yml
+  - ansible/playbooks/tasks/ollama-models-converge.yml
+  - docs/reports/conformance/verdicts/ansible-playbooks-ollama-models-yml.json
+  - docs/ssot/infrastructure/ssot.ollama-models.yml
+  - host:idc02
+  - host:idc03
+  - playbooks/ollama-models.yml
+  - scripts/ops/ollama-catalog-check.py
+  status: queued
+  queued_at: 1798600977
+ref: AUD-3734
+comms:
+- at: 2026-12-30 10:22
+  from: devin
+  text: filed by devin from conformance-sweep-20261229 (ollama-models drift verdict)
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-opencode-approval-probe (host:idc02); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares exist, procedure,
+    require)'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares apply, change, converge,
+    playbook, safe, task)'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-offline-20261230'' (backlog/idle shares context, load,
+    ollama, pull, true)'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-nvidia-driver-update-regenerate-roo-7241ee'' (backlog/idle
+    shares output, post, task, yaml)'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares converge, either, playbook)'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares load, playbook,
+    wrong)'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares post, require, while)'
+awaiting_action: true
