@@ -1,7 +1,7 @@
 id: weaviate-cms-pages-bench-arm-mddb-export
 title: weaviate CMSPage bench arm — mddb ada-cms-pages export + hybrid retrieval bench (decides dual-store a/b)
 column: backlog
-updated: 2026-12-31 05:01
+updated: 2026-12-31 05:02
 brief: 'Bench-before-build step from weaviate-ada-cms-pages-coverage-dual-sto-5c5a49: one-shot export of mddb ada-cms-pages
   banks into a weaviate CMSPage class, extend the retrieval bench with a cms-pages weaviate arm, and let recall@5/MRR
   decide whether the recurring sync job (option a) is worth building or we stay mddb-only (option b).'
@@ -81,6 +81,8 @@ action:
   result: 'exit=1 evin-task-20261231-045855-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
     | devin-task-20261231-045855-gate-first-do-not-start-ingest.service: Consumed 4.133s CPU time over 4.464s wall
     clock time, 239.6M memory peak.'
+  sweep:
+    stale_running: 2026-12-31 05:02
 ref: MEM-3691
 comms:
 - at: 2026-12-30 03:11
@@ -272,6 +274,10 @@ comms:
 - at: 2026-12-31 05:01
   from: chaba
   text: 'tony-omen defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-31 05:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261231-045855-gate-first-do-not-start-ingest no longer active on tony-omen but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-31 04:57
 awaiting_action: true
