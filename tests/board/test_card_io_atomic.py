@@ -114,6 +114,56 @@ class AtomicDumpCardTest(unittest.TestCase):
             self.assertEqual(_no_tmps(Path(td)), [])
 
 
+class AnsibleTriageStampTest(unittest.TestCase):
+    """OPS-3150: atomic_dump_card is the shared write door for the
+    file-writing card producers (runner-fleet-health, *-auto-health,
+    logs-kanban) that bypass /card — an infra-citing card missing
+    `ansible:` gets the triage placeholder stamped at dump time so it
+    never lands as silent A2 debt."""
+
+    INFRA_CARD = {"id": "c", "column": "backlog",
+                  "spec": "restart the embed-lane-news.service on idc03"}
+
+    def test_infra_card_gets_triage_placeholder(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "c.yml"
+            card = dict(self.INFRA_CARD)
+            card_io.atomic_dump_card(p, card)
+            saved = yaml.safe_load(p.read_text())
+            self.assertEqual(
+                saved["ansible"],
+                "na: uncategorized — triage on first touch")
+            self.assertEqual(card["ansible"], saved["ansible"])
+
+    def test_existing_disposition_untouched(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "c.yml"
+            card = dict(self.INFRA_CARD,
+                        ansible="ansible/playbooks/remediate-timer-alert.yml")
+            card_io.atomic_dump_card(p, card)
+            saved = yaml.safe_load(p.read_text())
+            self.assertEqual(
+                saved["ansible"],
+                "ansible/playbooks/remediate-timer-alert.yml")
+
+    def test_done_card_untouched(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "c.yml"
+            card = dict(self.INFRA_CARD, column="done")
+            card_io.atomic_dump_card(p, card)
+            saved = yaml.safe_load(p.read_text())
+            self.assertNotIn("ansible", saved)
+
+    def test_non_infra_card_untouched(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "c.yml"
+            card = {"id": "c", "column": "backlog",
+                    "spec": "tidy the report template wording"}
+            card_io.atomic_dump_card(p, card)
+            saved = yaml.safe_load(p.read_text())
+            self.assertNotIn("ansible", saved)
+
+
 class FileSinkAtomicTest(unittest.TestCase):
     """scripts/ci/card-pipeline.py FileSink — the last direct write_text
     on card YAML found in the 2026-11-19 audit. flush() must go through

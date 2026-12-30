@@ -102,6 +102,16 @@ def atomic_dump_card(p: Path, card: dict, **dump_kw) -> None:
     re-parse as a mapping BEFORE the file is touched (same contract as
     board-api.save — 2026-10-11 incident: 3 malformed cards wedged the
     render loop 2.5h)."""
+    # OPS-3150: file-writing producers (runner-fleet-health, *-auto-health,
+    # logs-kanban, merge-sweep card files) bypass the /card create door —
+    # stamp the same ansible triage placeholder here so infra-citing
+    # cards never land as silent A2 debt. Best-effort: a schema import
+    # failure must never block a card write.
+    try:
+        import card_schema as _cschema
+        _cschema.stamp_ansible_triage(card)
+    except Exception:  # noqa: BLE001
+        pass
     dump_kw.setdefault("allow_unicode", True)
     dump_kw.setdefault("sort_keys", False)
     dump_kw.setdefault("width", 110)
