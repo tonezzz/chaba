@@ -159,13 +159,17 @@
 
           mkdir -p "$(dirname "$LOG_FILE")"
 
-          # Single-instance check
+          # Single-instance check — verify the pidfile PID is really this
+          # script, not a recycled PID (post-reboot PID reuse wedged the
+          # service in a restart loop 2026-12-30, NRestarts>36k on omen).
           if [ -f "$PID_FILE" ]; then
               OLD_PID=$(cat "$PID_FILE" 2>/dev/null)
-              if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+              if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null \
+                 && tr '\0' ' ' < "/proc/$OLD_PID/cmdline" 2>/dev/null | grep -q "screen-timeout-daemon.sh"; then
                   echo "Already running (PID $OLD_PID). Exiting." >&2
                   exit 1
               fi
+              rm -f "$PID_FILE"
           fi
           echo $$ > "$PID_FILE"
 

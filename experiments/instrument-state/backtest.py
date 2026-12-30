@@ -70,6 +70,9 @@ def main():
     imps = S.load_impulses(
         S.EVENT_STORE, since,
         catalog if catalog.is_dir() else None)
+    imps_cfg = yaml.safe_load((HERE / "impulses.yaml").read_text())
+    imps += S.derive_impulses(
+        imps_cfg.get("derived"), xau.index[-1].date(), since)
     print(f"impulse candidates in window: {len(imps)}")
 
     # weekly asof grid; need +20 trading days of xau after asof

@@ -32,8 +32,12 @@ async def t():
 asyncio.run(t())"'
     exit 0 ;;
   free|paid)
-    KEY="$(cat "$HOME/.config/secrets/ada-$WHAT" 2>/dev/null)" \
-      || KEY="$(ssh "$HOST" "cat ~/.config/secrets/ada-$WHAT")" ;;
+    # slot naming drifted fleet-wide: some hosts keep ada-free, others
+    # ada-free.env (OPS-3731) — try both, local then remote
+    KEY="$(cat "$HOME/.config/secrets/ada-$WHAT" 2>/dev/null \
+        || cat "$HOME/.config/secrets/ada-$WHAT.env" 2>/dev/null)" \
+      || KEY="$(ssh "$HOST" "cat ~/.config/secrets/ada-$WHAT \
+          2>/dev/null || cat ~/.config/secrets/ada-$WHAT.env")" ;;
   *) KEY="$WHAT" ;;
 esac
 [[ "$KEY" == AQ.* ]] || { echo "key doesn't look like a Gemini key (AQ.*)" >&2; exit 2; }

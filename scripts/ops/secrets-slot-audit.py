@@ -77,21 +77,32 @@ def declared_slots(host: str):
 
 
 def live_files(host: str):
-    """-> {relpath: mode-octal-str} or None if secrets dir absent/unreachable."""
-    cmd = ("cd ~/.config/secrets 2>/dev/null && "
-           "find . -type f -printf '%m %P\\n' | sort")
+    """-> {relpath: mode-octal-str}, {} if secrets dir absent, None if probe failed.
+
+    The __DONE__ canary distinguishes a failed ssh/probe (-> None ->
+    host reported UNREACHABLE) from a legitimately absent/empty secrets
+    dir (-> {}). Without it an ssh failure read as files=0 and every
+    declared slot as MISSING — the 2026-12-30 idc03/tony-omen false
+    positive (OPS-3731).
+    """
+    cmd = ("if [ -d \"$HOME/.config/secrets\" ]; then "
+           "cd \"$HOME/.config/secrets\" && "
+           "find . -type f -printf '%m %P\\n' | sort; "
+           "else echo __NODIR__; fi; echo __DONE__")
     try:
         r = subprocess.run(
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, cmd],
             capture_output=True, text=True, timeout=30)
     except Exception:
         return None
-    if r.returncode != 0 or not r.stdout.strip():
-        # dir may legitimately not exist -> empty; distinguish via stderr?
-        # find prints nothing either way; treat empty as {} (no files)
+    if r.returncode != 0 or "__DONE__" not in r.stdout:
+        return None
+    if "__NODIR__" in r.stdout:
         return {}
     out = {}
     for line in r.stdout.splitlines():
+        if line.startswith("__"):
+            continue
         parts = line.split(None, 1)
         if len(parts) == 2:
             out[parts[1]] = parts[0]
@@ -110,17 +121,18 @@ def dest_files(host: str, dests: dict):
     paths = " ".join(shlex.quote(d) for d in dests.values())
     cmd = ("for f in " + paths + "; do "
            "if [ -f \"$f\" ]; then stat -c '%a' \"$f\"; else echo MISSING; fi; "
-           "done")
+           "done; echo __DONE__")
     try:
         r = subprocess.run(
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, cmd],
             capture_output=True, text=True, timeout=30)
     except Exception:
         return None
-    if r.returncode != 0:
+    if r.returncode != 0 or "__DONE__" not in r.stdout:
         return None
+    modes = [w for w in r.stdout.split() if w != "__DONE__"]
     out = {}
-    for (name, _), mode in zip(dests.items(), r.stdout.split()):
+    for (name, _), mode in zip(dests.items(), modes):
         out[name] = mode
     return out
 
@@ -197,16 +209,25 @@ def post_inbox(report: dict):
             f"dest-slots={c.get('dest_slots', 0)} "
             f"missing={len(miss)} mode-drift={len(md)} "
             f"undeclared={len(und)} archived={len(c.get('archived', []))}")
+        details = []
         for m in miss:
-            lines.append(f"  MISSING {m}")
+            details.append(f"  MISSING {m}")
         for m in dmiss:
-            lines.append(f"  DEST-MISSING {m}")
+            details.append(f"  DEST-MISSING {m}")
         for m in dmd:
-            lines.append(f"  DEST-MODE {m}")
+            details.append(f"  DEST-MODE {m}")
         for m in md:
-            lines.append(f"  MODE {m}")
+            details.append(f"  MODE {m}")
         for m in umd:
-            lines.append(f"  UNDECLARED+MODE {m}")
+            details.append(f"  UNDECLARED+MODE {m}")
+        # cap per-host detail — a host with dozens of missing slots used
+        # to dump the whole list into focus.text and trip the
+        # ssot-prose-smell CI check (2026-12-30 validate failure)
+        shown = details[:12]
+        lines.extend(shown)
+        if len(details) > len(shown):
+            lines.append(f"  ... +{len(details) - len(shown)} more "
+                         "(full list in job report/state)")
         if und and not umd:
             lines.append(f"  undeclared(0600-ok): {', '.join(und[:8])}"
                          + (" ..." if len(und) > 8 else ""))
