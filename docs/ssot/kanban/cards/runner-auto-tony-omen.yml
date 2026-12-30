@@ -8,14 +8,7 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: high
-note: 'Failing: ~/.local/bin/cms-h3-publish.sh sha db748c5406ebc4d4 != repo da362da8fe973f80 (scripts/host/tony-dell/cms-h3-publish.sh)
-  — installed copy drifted; redeploy via manual (repo-canonical scripts/host/tony-dell/cms-h3-publish.sh). If the
-  host copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/mcp-debug-h3-sync.sh sha dceaade637816725
-  != repo 6e77b91a563d63bf (ansible/files/tony-dell/local-bin/mcp-debug-h3-sync.sh) — installed copy drifted; redeploy
-  via manual (cross-host copy of ansible/files/tony-dell/local-bin/mcp-debug-h3-sync.sh — canonical deploy is tony-dell-base.yml).
-  If the host copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/chaba-ask sha 6791166c02e603ca
-  != repo 07e19abe6f12b965 (scripts/chaba-ask) — installed copy drifted; redeploy via manual (repo-canonical scripts/chaba-ask).
-  If the host copy is intentionally ahead, port it into '
+note: 'Failing: probe failed: ssh: connect to host 100.75.102.88 port 22: Connection timed out.'
 help: 'Per-check fixes:
 
   - local-bin: A ~/.local/bin script declared in the deploys section of scripts/devin/runner-tooling.manifest.json
@@ -59,7 +52,7 @@ help: 'Per-check fixes:
   entries, or scp the repo source for ''manual'' entries. If the installed copy is intentionally ahead of repo,
   port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07 desktop-standard.sh power-profile
   regression).'
-updated: '2026-12-29'
+updated: 2026-12-30 12:01
 comms:
 - at: 2026-12-25 21:15
   from: chaba
@@ -80,5 +73,12 @@ comms:
 - at: 2026-12-29 21:22
   from: devin
   text: closed by devin
+- at: 2026-12-30 12:01
+  from: chaba
+  text: 'review-sweep(runner-auto): still failing — 6 bootstrap violation(s) on tony-omen: local-bin: ~/.local/bin/cms-h3-publish.sh
+    sha db748c5406ebc4d4 != repo da362da8fe973f80 (sc; local-bin: ~/.local/bin/mcp-debug-h3-sync.sh sha dceaade637816725
+    != repo 6e77b91a563d63bf ; local-bin: ~/.local/bin/chaba-ask sha 6791166c02e603ca != repo 07e19abe6f12b965 (scripts/ch;
+    local-bin: ~/.local/bin/barrier-pin-vt.sh sha 0ef0178f9f57891c != repo 6de8b3e91e1b4ee5 (sc; local-bin: ~/.local/bin/gpu-llama-worker.py
+    sh'
 action:
   status: done
