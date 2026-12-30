@@ -1,7 +1,7 @@
 id: job-embed-lane-news-idc03-504
 title: 'embed-lane-news idc03: upstream embed lane HTTP 504 after 3 tries'
 column: backlog
-updated: 2026-12-30 19:24
+updated: 2026-12-30 20:14
 spec: 'Job embed-lane-news on idc03 fails chronically: 3 tries then HTTP 504 from the embed lane backend (~idc03:1144x).
   Service-side problem, not a job defect. Investigate embed-lane capacity/health (see embed-pool-capacity-producer);
   may need lane restart or upstream timeout raise. Found during fleet-chronic-job-failures-triage 2026-12-30.'
@@ -280,6 +280,12 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 20:14
+  from: chaba
+  text: '[verify 2026-12-30 20:15 +07] Last run 19:13 SUCCEEDED: 83/83 titles embedded in ~9s (3 batches), mddb
+    200, service_result=success. The 504s were upstream embed-lane contention during the same window as embed-path-outage
+    card — now recovered (shim probe 2.8s). Hourly cadence; watch next run. If 504s recur, check ollama embed runner
+    contention vs chat models on idc02.'
 action:
   type: dispatch
   status: queued
