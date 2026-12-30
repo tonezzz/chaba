@@ -1,0 +1,32 @@
+{
+  "unit": "ansible/playbooks/ollama-models.yml",
+  "purpose": "Read-only per-host Ollama /api/tags diff against ssot.ollama-models.yml with DRIFT-AUDIT output; apply mode pulls missing declared models via /api/pull.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Catalog is declared, not hardcoded: tasks load docs/ssot/infrastructure/ssot.ollama-models.yml, refuse hosts missing an endpoint, normalize :latest, and never auto-remove undeclared extras.",
+    "Emits canonical `DRIFT-AUDIT playbook=ollama-models.yml host=<h> drift=yes|no detail=...` lines consumed by scripts/ops/converge-check.py; CONVERGES rows exist for idc02/idc03/con01/tony-dell/tony-omen/kk-mac.",
+    "Default mode is read-only; apply requires --limit and uses async/poll uri pulls with a long timeout for GB-scale models.",
+    "idc02 additionally runs scripts/ops/ollama-catalog-check.py for static LiteLLM-leg validation; playbook and included tasks pass ansible-playbook --syntax-check rc=0 and yaml.safe_load; ollama-catalog-check.py py_compile OK."
+  ],
+  "drift_or_risk": [
+    "LiteLLM fold bug: tasks/ollama-models-converge.yml sets om_litellm_bad only when inventory_hostname == 'idc03', but the check/fact is produced only on idc02 — dangling legs never fold into the intended idc02 DRIFT-AUDIT verdict.",
+    "Apply lacks gated-apply traceability: pulls mutate remote Ollama state with only --limit + ollama_models_apply=true; ssot.ansible-change-procedure.yml var_contract.gated_apply expects an approval-style var plus card_id/card_ref for gated applies.",
+    "scripts/ops/ollama-catalog-check.py currently reports 14 dangling legs because several litellm api_bases (:11447/:11448/:11451/:11452/:11436) are absent from ssot.ollama-models.yml litellm_endpoints; once the idc02 fold is fixed this will correctly surface as idc02 drift and needs endpoint declarations or a checker/SSOT fix.",
+    "Not registered in playbook_registry (curated/non-exhaustive — discoverability gap only)."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "conformance-ollama-models-gated-apply-idc02-fold (AUD-3734)",
+      "note": "Fix the idc02 fold condition, add card_id/card_ref gated-apply asserts, and reconcile litellm_endpoints vs the catalog checker output."
+    }
+  ],
+  "children": [],
+  "at": "2026-12-30T10:23:32+07:00",
+  "evidence": "ansible-playbook --syntax-check -i inventory/hosts.yml playbooks/ollama-models.yml rc=0; yaml.safe_load OK for playbook + tasks/ollama-models-converge.yml; python3 -m py_compile scripts/ops/ollama-catalog-check.py OK; python3 scripts/ops/ollama-catalog-check.py -> verdict=drift with 14 dangling legs; read ssot.ollama-models.yml + converge-check.py CONVERGES rows + inventory ollama_managed/ollama_remote groups"
+}

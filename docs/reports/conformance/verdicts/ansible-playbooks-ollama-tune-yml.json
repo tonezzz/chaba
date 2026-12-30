@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/ollama-tune.yml",
+  "purpose": "Converge OLLAMA_* env across the Ollama fleet (system/user units and rootless quadlets) in snapshot/apply/verify modes with gated apply and post-change env asserts.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Mode separation is explicit: snapshot and verify are read-only; apply requires ollama_tune_approved=true plus card_id or card_ref and is skipped under --check, matching var_contract.gated_apply.",
+    "Per-host desired env is codified with card/decision lineage (tony-dell system drop-in, tony-omen user drop-in, idc02/idc03 quadlet Environment= lines) and kk-mac exclusion is deliberate and documented.",
+    "Verification is producer-side and specific: quadlet env is checked via `podman exec ollama printenv` (the documented systemctl-show blind spot), system/user units via systemctl show, then /api/version + /api/ps asserts and a 90s API wait after restart.",
+    "Mutation hygiene is good: timestamped backup_root, quadlet container-file backup plus pre-change image id for upgrade rollback, become only on tasks that need root, and rollback paths are stated in the header.",
+    "ansible-playbook --syntax-check rc=0; yaml.safe_load OK; inventory ollama_hosts matches the declared fleet."
+  ],
+  "drift_or_risk": [
+    "Drop-in hosts (tony-dell system, tony-omen user) do not get a timestamped backup of a pre-existing managed drop-in before copy overwrites it; rollback is delete-file documented, acceptable because the file is fully managed but weaker than the quadlet backup path.",
+    "Header says every change is paired with before/after bench artifacts, but apply mode does not itself emit bench results — bench pairing is external via scripts/bench/targets.ollama-tune.yml; operator must run snapshot/bench around apply.",
+    "Not registered in playbook_registry (curated/non-exhaustive — informational only)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "at": "2026-12-30T10:23:32+07:00",
+  "evidence": "ansible-playbook --syntax-check -i inventory/hosts.yml playbooks/ollama-tune.yml rc=0; yaml.safe_load OK; read full 631-line playbook + inventory ollama_hosts group + ssot.llm-gateway/ssot.ollama-models references; compared gated-apply asserts, backup/rollback, and verify tasks against ssot.ansible-change-procedure.yml"
+}
