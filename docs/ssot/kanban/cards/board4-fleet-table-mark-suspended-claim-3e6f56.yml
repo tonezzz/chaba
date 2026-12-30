@@ -1,0 +1,85 @@
+id: board4-fleet-table-mark-suspended-claim-3e6f56
+title: 'board4 fleet table: mark suspended/claim-denied hosts so +elig stops lying'
+column: backlog
+updated: 2026-12-30 16:11
+priority: medium
+tags:
+- board
+- fleet-dock
+- telemetry
+spec: 'Follow-up to board4 fleet dock (PRs #534/#544/#550/#558). Hosts that can never claim still show +eligible
+  counts: tony-macbook (dispatch SUSPENDED 2026-12-06, no push:chaba creds), kk-mac (runner_claim_deny — stale runner-agent
+  crash-loops on opencode claims).
+
+
+  Change: expose per-host availability state in GET /queue hosts{} — e.g. host_state: {suspended: bool, claim_denied:
+  bool, reason: str} sourced from ssot.kanban.yml runner_claim_deny + a structured suspended-hosts list (today macbook
+  suspension lives only in runner_fleet prose — promote it to a field). Fleet dock renders a badge (e.g. struck-through
+  name or ⊘) and zeroes/greys +elig for such hosts.
+
+
+  Done when: /apps/board/ fleet table visibly marks suspended/denied hosts and their +elig does not count toward
+  them; board2/3 unchanged.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798621907
+  touched_paths:
+  - host:kk-mac
+  - host:tony-macbook
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-30 16:11
+  from: chaba
+  text: classified as devin (fallback conf 0.31)
+- at: 2026-12-30 16:11
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 16:11
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-lib-bench-ungated-staging (host:tony-macbook);
+    fix-failing-daily-lanes-ansible-audit-dr-f40ded (host:kk-mac); ssot-audit-hosts-yml-declare-earlyoom-se-09d0af
+    (host:tony-macbook) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares change, field,
+    promote, today)'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board4-fleet-dock-add-per-host-vitals-co-390753'' (backlog/queued
+    shares board4, dock, telemetry)'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-ada-voice-push-cred-gap'' (backlog/idle shares cred, push)'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-mcp-board-tools'' (review/idle shares list, structured)'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228'' (backlog/failed shares
+    table, their)'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-coverage-expansion'' (review/done shares expose,
+    list)'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares them, through)'
+ref: KNB-3773
