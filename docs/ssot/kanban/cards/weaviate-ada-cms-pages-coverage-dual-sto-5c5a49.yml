@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
-column: review
-updated: 2026-12-30 14:54
+column: backlog
+updated: 2026-12-30 20:12
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -29,8 +29,8 @@ spec: 'Follow-up from retrieval bench (docs/reports/bench-retrieval-mddb-vs-weav
   now.'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798579916
+  status: queued
+  queued_at: 1798636373
   touched_paths:
   - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
   - host:kk-dev
@@ -47,7 +47,6 @@ action:
   sweep:
     close_held: 2026-12-30 03:51
     spec_cov_carded: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap
-  verified: true
 comms:
 - at: 2026-12-29 21:07
   from: chaba
@@ -312,6 +311,14 @@ comms:
     now covers all of them (14.5k docs, bench recall@5 0.83 vs mddb 0.06 on those corpora). Ada voice has NO weaviate
     tool — realtime_provider.py never calls :8084, so she is blind to the entire expanded corpus. The real decision
     is now: (a) dual-store everything to mddb (expensive, du'
+- at: 2026-12-30 20:12
+  from: tony
+  text: queued for processing
+- at: 2026-12-30 20:12
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap
+    (docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md, host:kk-dev) — auto-extracted hints, verify before
+    parallel dispatch'
 ref: MEM-3665
 claim:
   since: 2026-12-30 03:04
@@ -332,4 +339,3 @@ requests:
   suggested: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
   answer: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
 review_kind: verify
-awaiting_action: true
