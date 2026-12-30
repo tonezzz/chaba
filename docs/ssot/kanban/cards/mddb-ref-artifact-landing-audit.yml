@@ -1,7 +1,7 @@
 id: mddb-ref-artifact-landing-audit
 title: 'Audit: mddb */ref/* docs whose meta.path is missing from repo (artifact-landing gap)'
 column: backlog
-updated: 2026-12-30 20:22
+updated: 2026-12-30 20:30
 brief: '2026-12-30 incident: OpenChamber wrote benchnest/ref/2026-12-30-devin-assessment pointing at docs/reports/nestbot-kanban-processing-assessment-ref-2026-12-30.md
   which never landed in git — stranded uncommitted on idc02 for ~12h until manual rescue (PR #530). Session-start
   memory never saw it.'
@@ -324,10 +324,13 @@ comms:
 - at: 2026-12-30 20:22
   from: chaba
   text: 'idc02 defers: {"error": "not claimable (status=failed)"}'
+- at: 2026-12-30 20:30
+  from: devin
+  text: retry requested
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798636952
+  status: queued
+  queued_at: 1798637453
   task_class: report_triage
   lane: free_lane
   agent_profile: ops-bounded-report
@@ -336,7 +339,7 @@ action:
     required_fields:
     - missing_paths
     - collections_scanned
-  attempts: 2
+  attempts: 0
   executor: opencode
   artifact: evals/opencode-lane/out/mddb-ref-artifact-landing-audit.json
   lane_envelope:
@@ -385,8 +388,6 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  result: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
-  runner: con01
 claim:
   since: 2026-12-30 20:22
