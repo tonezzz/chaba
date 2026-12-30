@@ -1,7 +1,7 @@
 id: cf-agents-platform-pilot
 title: 'Cloudflare Agents platform: catalog + pilot deploy'
 column: backlog
-updated: 2026-12-30 16:24
+updated: 2026-12-30 16:47
 brief: 'Fleet uses CF Workers AI models via LiteLLM (cf-* aliases) but the Agents platform (Durable Objects, Pi/OpenCode/Think
   harnesses, channels, tools) is unexplored. Recon done 2026-12-30: both cloudflare.env tokens on idc03 can read
   /accounts/<acct>/workers/scripts (empty — no workers deployed). Card the exploration + a minimal pilot.'
@@ -99,5 +99,12 @@ comms:
     landed: default model deepseek-v4.1-flash is PAID-GATED on Workers Free plan -> switched to @cf/qwen/qwen3.8-27b
     (same model voice-free uses); per-session model pinning means old agent names keep old model. CURRENT BLOCKER:
     ''used up your daily free allocation of 10,000 neurons'
+- at: 2026-12-30 16:47
+  from: devin
+  text: 'CF free-credit dig (2026-12-30): 10k neurons/day is ACCOUNT-WIDE — shared by LiteLLM cf-* aliases AND the
+    Agents binding. LiteLLM spend attribution (idc02 litellm-db SpendLogs): today bench key made 92 cf-mistral-small
+    calls 06:22-07:41 UTC, ALL failures (0 completion tok, ~48.5k prompt tok still billed); litellm-probe health
+    trickle 12 calls. Dec 26-28 pattern ~200 calls/day per cf model (probe sweeps); cf-qwen38-27b dominates tokens
+    ~330k/day (voice-free tail). 7d total ~8k calls / 1.75M tok. '
 spec_verified: '2026-12-30'
 ansible: na:exploration/pilot — deploy gated on Tony picking a use case; no ansible surface until a worker exists
