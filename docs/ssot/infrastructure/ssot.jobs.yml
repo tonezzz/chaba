@@ -12212,7 +12212,24 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     event-store/*.jsonl + event-*/catalog/events.jsonl (FOMC/BOT MPC)
     for decayed impulses; stores snapshot in MDDB collection
     instrument-state. Output also lands in
-    experiments/instrument-state/out/state-<date>.json.'
+    experiments/instrument-state/out/state-<date>.json. MEM-3705 adds a
+    second exec: weaviate_index.py --index --since 2018-01-01 upserts
+    signature-matched impulses into Weaviate InstrumentImpulse (gemini
+    embed proxy 127.0.0.1:11435, WEAVIATE_URL idc02:8084).'
+- id: instrument-state-backtest
+  name: Instrument state — monthly backtest refresh
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-01 08:30:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/experiments/instrument-state/backtest.py
+  note: 'OPS-3666 — monthly point-in-time replay (weekly grid, n~300)
+    scoring gauge/dim IC vs forward XAU +5d/+20d. Output:
+    experiments/instrument-state/out/backtest-<date>.{json,md}.
+    Descriptive only — no cost/FDR gates; rerun after feed fixes
+    (etf_flow/sentiment corrected 2026-12-30).'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

@@ -172,7 +172,9 @@ def fetch_thai_gold_bar() -> dict | None:
     if not rows:
         return None
     t, bb, bs = rows[-1]
-    return {"as_time": t, "bar_buy": int(bb), "bar_sell": int(bs)}
+    return {"as_time": t,
+            "bar_buy": int(bb), "bar_sell": int(bs),
+            "bar_mid": (int(bb) + int(bs)) / 2}
 
 
 def domestic_premium(xau_close, thb_close, asof: date) -> dict:
@@ -190,7 +192,7 @@ def domestic_premium(xau_close, thb_close, asof: date) -> dict:
     except ValueError:
         pass
     implied_thb_g = xau_close * thb_close / TROY_G
-    thai_thb_g = fix["bar_sell"] / BAHT_G
+    thai_thb_g = fix["bar_mid"] / BAHT_G  # midpoint: less ask-bias
     prem = thai_thb_g / implied_thb_g - 1.0
     try:
         OUT.mkdir(exist_ok=True)
@@ -204,7 +206,7 @@ def domestic_premium(xau_close, thb_close, asof: date) -> dict:
         print(f"warn: premium history: {e}", file=sys.stderr)
     return {"domestic_premium": {
         "value": clamp((prem - 0.01) / 0.05),
-        "detail": f"premium={prem:+.2%} bar_sell={fix['bar_sell']} "
+        "detail": f"premium={prem:+.2%} bar_mid={fix['bar_mid']:.0f} "
                   f"fix@{fix['as_time'][:16]}",
         "writable": True}}
 
