@@ -2,7 +2,7 @@ id: mddb-ops-rss-growth-write-path
 title: mddb-ops RSS regrows ~700-1000MB per 6h cycle to MemoryHigh — write-path/memory optimization (restart-cadence
   experiment follow-up)
 column: doing
-updated: 2026-12-31 00:47
+updated: 2026-12-31 00:49
 priority: medium
 tags:
 - mddb
@@ -394,6 +394,13 @@ comms:
     DB file already regrown to 17.5GB. Root cause confirmed: GOMEMLIMIT=4096MiB sits ABOVE cgroup MemoryHigh=1536M
     — same inversion that wedged ops on 12-12 (fixed to 1300MiB then; re-broken 12-28 under stale 16.7GB-cgroup
     premise). Landing GOMEMLIMIT revert + writing an'
+- at: 2026-12-31 00:49
+  from: devin
+  text: 'DONE (dispatch 20261231-004101, branch dispatch/20261231-004101-follow-up-from-the-7-day-revie, commits
+    78bb4c8+e69bc6b — not pushed). TOP CONTRIBUTOR = hypothesis (d): GOMEMLIMIT=4096MiB sits ~2.7x ABOVE cgroup
+    MemoryHigh=1536M — identical inversion to the 12-12 wedge (fixed then to 1300MiB); the 12-28 bump rested on
+    a stale 16.7GB-cgroup premise and its delete-path target was fixed at source by 2.19.16-deletebatch. Live proof:
+    /metrics sys=916MiB vs heap_inuse 325-655MB (~300-600MB scavenger-h'
 note: Filed by dispatch 25691230-111553-remainder-of-restart-cadence-e (experiment 7-day review, verdict KEEP-6h).
 ref: MEM-3741
 claim:
