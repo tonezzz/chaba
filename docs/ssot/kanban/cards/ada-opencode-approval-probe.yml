@@ -1,7 +1,7 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
-column: backlog
-updated: 2026-12-30 21:01
+column: doing
+updated: 2026-12-31 00:10
 priority: low
 tags:
 - ada
@@ -83,8 +83,8 @@ action:
   max_tokens: 50000
   max_wall_time_s: 420
   max_retries: 0
-  status: failed
-  queued_at: 1798639100
+  status: running
+  queued_at: 1798650593
   attempts: 1
   last_failure: 'exit=2 e staged read-only profile. | devin-task-ada-opencode-approval-probe-1798639131.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-opencode-approval-probe-1798639131.service:
@@ -93,14 +93,10 @@ action:
     qts: 1798597385
     parked: true
     at: 1798599190
-  runner: idc02
-  task_id: ada-opencode-approval-probe-1798639131
-  result: 'exit=2 e staged read-only profile. | devin-task-ada-opencode-approval-probe-1798639131.service: Main
-    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-opencode-approval-probe-1798639131.service:
-    Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-30 21:00
     verify_hold: 2026-12-30 21:00
+  runner: idc02
 comms:
 - at: 2026-11-25 10:45
   from: devin
@@ -586,7 +582,14 @@ comms:
 - at: 2026-12-30 21:01
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2026-12-31 00:09
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-31 00:10
+  from: idc02
+  text: claimed
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 claim:
-  since: 2026-12-30 20:58
+  since: 2026-12-31 00:10
 spec_verified: '2026-12-29'
