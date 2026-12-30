@@ -1,7 +1,7 @@
 id: nestcode-coding-subset-bench
 title: 'NestCode: coding-shaped corpus subset + first bench sweep'
 column: backlog
-updated: 2026-12-29 21:45
+updated: 2026-12-30 08:15
 brief: Filter OPS-3547 corpus to coding-shaped records, run first real model-pair bench sweep, publish results.
 priority: medium
 tags:
@@ -157,6 +157,13 @@ comms:
     TOMORROW: score both with ''python3 evals/nestcode/heldout_tests.py <file> --corpus corpus/subset-coding-20261228.jsonl''
     (heldout/ suites already cached — no synthesis cost), then diff_f1 via score_diff.py. Results files are gitignored
     but'
+- at: 2026-12-30 08:15
+  from: devin
+  text: 'HAIKU ARM RESCORED (or-claude-haiku-5.5 stage2, fix-iters 3, n=25): self pytest 21/25, held-out 5/23, diff_f1
+    0.449. vs flash-lite pct arm: self 24/25, held-out 7/25, diff_f1 0.322. Ranking by trustworthy metrics: flash-lite
+    wins held-out 7>5; haiku wins diff_f1 0.449>0.322 — haiku''s code is structurally closer to reference but fails
+    behavioral tests more often. 2 haiku rows had stage2 errors (scored=23). NOTE: nemotron-ultra fix3 resweep crashed
+    on relative corpus path overnight — relaunched wi'
 spec_verified: '2026-12-28'
 ansible: 'na: eval reads corpus + calls existing ollama endpoints; qwen3-coder pull is optional follow-up with disk
   check'
