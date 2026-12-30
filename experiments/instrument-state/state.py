@@ -585,9 +585,12 @@ def main():
     imps = load_impulses(EVENT_STORE, since,
                          catalog_root if catalog_root.is_dir() else None)
     imps += derive_impulses(imps_cfg.get("derived"), asof, since)
-    mddb_base = __import__("os").environ.get(
-        "MDDB_BASE_URL", "http://100.102.134.91:11027/v1")
-    imps += load_manual_impulses(mddb_base, imps_cfg.get("signatures"))
+    # ada-ha-bank-* live on the MDDB leader plane (:11023), NOT the
+    # :11027 CMS plane where instrument-state snapshots are written.
+    banks_base = __import__("os").environ.get(
+        "MDDB_BANKS_URL", "http://100.102.134.91:11023/v1")
+    imps += load_manual_impulses(banks_base,
+                                 imps_cfg.get("signatures"))
     dims, applied = apply_impulses(auto, imps, asof)
     g = gauges(dims)
 

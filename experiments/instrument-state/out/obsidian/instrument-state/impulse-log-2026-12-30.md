@@ -10,12 +10,13 @@ generated_by: instrument-state/obsidian_sync.py
 
 # impulse log — goldTHB 2026-12-30
 
-8 applied of 13 seen; composite -0.384
+9 applied of 14 seen; composite -0.382
 
 | impulse | weight | event | confidence | halflife | dims | source |
 |---|---|---|---|---|---|---|
 | fomc_hike | 0.645 | 2026-12-11 | high | 30d | real_rate_proxy-0.4, xauusd_trend-0.3, sentiment_news-0.1 | catalog.event-us-fomc-th:fomc_decision |
 | central_bank_gold_sale | 0.636 | 2026-12-15 | high | 30d | etf_flow-0.3, sentiment_news-0.2, xauusd_trend-0.1 | news_event:central_bank_gold_sale |
+| tony.manual | 0.120 | 2026-12-30 | low | 2.0d | sentiment_news+0.1 | tony:impulse-goldthb-20261230-e2e-test |
 | nfp_cold | 0.115 | 2026-12-04 | high | 10d | real_rate_proxy+0.2, xauusd_trend+0.2, sentiment_news-0.1 | catalog.event-us-cpi-nfp-th:nfp_release |
 | derived.real_rate_shock | 0.021 | 2026-11-17 | medium | 10d | real_rate_proxy-0.4 | derived:real_rate_shock@2026-11-17 |
 | derived.real_rate_shock | 0.020 | 2026-11-16 | medium | 10d | real_rate_proxy-0.4 | derived:real_rate_shock@2026-11-16 |
