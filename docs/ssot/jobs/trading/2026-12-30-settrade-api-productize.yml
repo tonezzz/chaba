@@ -17,7 +17,8 @@ method: >
   bundle fetched in-page and regex-mined for the ranking enums.
 
 artifacts:
-  - scripts/lib/settrade_api.py — client lib: eval_js transport
+  - >-
+    scripts/lib/settrade_api.py — client lib: eval_js transport
     (local commands.json on tony-dell, ssh via aihub-cmd.py elsewhere),
     endpoint wrappers (snapshot/snapshot_compact, market_summary,
     intraday_chart(s), historical_chart, historical_by_date,
@@ -38,13 +39,15 @@ artifacts:
   - scripts/ops/aihub-cmd.py — cmd passthrough gained --reload flag.
 
 decisions:
-  - ranking endpoint FIXED (follow-up 5): RankingType enum = literal
+  - >-
+    ranking endpoint FIXED (follow-up 5): RankingType enum = literal
     display strings 'most active value|volume', 'top gainer|loser',
     'top swing'; GroupType enum = equity|futures|options; ranking_type
     goes URL-encoded in the path, groupType as query param. Live-verified
     GET /api/marketdata/v4/016/instrument-list/ranking/most%20active%20value
     ?groupType=equity -> 200 with instrumentList payload.
-  - intraday-chart shape: array [{header fields, intradayChartList:
+  - >-
+    intraday-chart shape: array [{header fields, intradayChartList:
     [{time 'HH:MM:SS', value, volume, dataType}]}]; full-day template
     09:15->17:01, untraded slots DATATYPE_NONE/v=0 — consumers filter
     on dt==DATATYPE_NORMAL. One post-close call captures the whole
@@ -54,7 +57,8 @@ decisions:
     instrument_list_page() flattens+ slices in-page, instrument_list()
     merges pages (~4 round-trips).
   - historical-by-date REQUIRES ?isExtended= (empty ok) — bare path 400s.
-  - snapshot summary has NO previousClose field (fields: lastDone,
+  - >-
+    snapshot summary has NO previousClose field (fields: lastDone,
     change, percentChange, totalVolume, marketPrice, status, totalValue,
     settle*, theoricalPrice, underlyingPrice, impliedVolatility, delta).
 
@@ -83,7 +87,8 @@ verification:
   - render-jobs.py --check OK (600 jobs); units rendered for tony_dell.
 
 not_done:
-  - WS DEPTH (follow-up 4): gated on the monitor proving valuable —
+  - >-
+    WS DEPTH (follow-up 4): gated on the monitor proving valuable —
     monitor ships first, evaluate after a few sessions.
   - Units are declared+rendered but NOT installed — install happens via
     ansible jobs-units-converge after merge (dispatch close-out does not
