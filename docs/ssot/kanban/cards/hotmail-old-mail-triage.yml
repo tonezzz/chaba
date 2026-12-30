@@ -1,7 +1,7 @@
 id: hotmail-old-mail-triage
 title: Hotmail old-mail triage — sibling of gmail-old-mail-triage-plan (OPS-2680)
 column: backlog
-updated: 2026-12-30 15:18
+updated: 2026-12-30 16:05
 brief: 'Tony asked for ''my mailboxes'' plural. Hotmail (hotmail-graph.py, hotmail-mail-watch/archive on idc03)
   has the same old-mail accumulation problem. After OPS-2680 proves the tier model on Gmail, replicate: census ->
   sample-first approval -> digest-then-trash for tier C. Do NOT start before Gmail plan lands — reuse its ssot.apps.mail-triage.yml
@@ -428,6 +428,13 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 16:05
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: opencode pilot reroute — claude lane billing-dead
+    (OPS-3768)'
+- at: 2026-12-30 16:05
+  from: devin
+  text: put on hold — re-route to opencode staged lane
 spec_verified: '2026-12-19'
 spec: 'Goal: Execute Hotmail old-mail triage as a sibling of the gmail-old-mail-triage-plan (OPS-2680). Host: idc02.
   Repo: chaba. Constraints: Perform triage sweep and re-verify infra identifiers following the verified specification.
@@ -436,11 +443,9 @@ spec: 'Goal: Execute Hotmail old-mail triage as a sibling of the gmail-old-mail-
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798603115
   task_class: report_triage
-  executor: claude
-  executor_source: queue
   repo: chaba
   attempts: 1
   last_failure: 'exit=1 evin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Failed with result ''exit-code''.
@@ -449,5 +454,6 @@ action:
   result: 'exit=1 evin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Failed with result ''exit-code''.
     | devin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Consumed 3.520s CPU time over 4.144s wall
     clock time, 296.5M memory peak.'
+  lane: free_lane
 claim:
   since: 2026-12-30 10:56
