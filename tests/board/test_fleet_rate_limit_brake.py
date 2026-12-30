@@ -241,6 +241,45 @@ class FleetBrakeRunnerTest(unittest.TestCase):
         self.assertEqual(len(acquires), 2)
         self.assertEqual(len(claims), 2)
 
+    def test_claim_post_error_backs_off_non_claimable_too(self):
+        """Transient claim-POST errors (timeout/500) must also record the
+        reject backoff — otherwise every pass re-acquires the devin-lane
+        lease and releases it: the 39k-claims/day churn signature."""
+        m = self.m
+        m.CLAIM_REJECT_FILE = m.STATE_DIR / "claim-rejects.json"
+        m.CLAIM_REJECT_TTL_S = 900
+        card = self._queued_card("c-err", ex="devin", lane="devin")
+        card["updated"] = "2026-12-28 10:00"
+        m._claimable = lambda c: ("dispatch", "")
+        m.DEVIN_LANE_ON = True
+        acquires = []
+        m.devin_lane_acquire = lambda cid: (acquires.append(cid) or (True, ""))
+        m.devin_lane_release = lambda cid, ok=None: None
+        claims = []
+
+        def fake_api(path, body=None):
+            if path == "/cards":
+                return {"cards": [card]}
+            if path == "/action" and isinstance(body, dict) and body.get("do") == "claim":
+                claims.append(body.get("id"))
+                return {"error": "TimeoutError: timed out"}
+            return {"ok": True}
+
+        m.api = fake_api
+        m.claim_pass({})
+        self.assertEqual(acquires, ["c-err"])
+        self.assertEqual(claims, ["c-err"])
+        # Second pass, unchanged `updated`: skipped BEFORE lane acquire —
+        # no claims++/ended++ churn on the semaphore.
+        m.claim_pass({})
+        self.assertEqual(len(acquires), 1)
+        self.assertEqual(len(claims), 1)
+        # Card updated -> backoff clears and claim is retried.
+        card["updated"] = "2026-12-28 10:05"
+        m.claim_pass({})
+        self.assertEqual(len(acquires), 2)
+        self.assertEqual(len(claims), 2)
+
 
 class FleetBrakeBoardApiTest(unittest.TestCase):
     """Board-api /brake state helpers (no HTTP server, direct calls)."""
