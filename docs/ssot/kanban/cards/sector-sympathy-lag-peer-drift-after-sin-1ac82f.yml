@@ -1,7 +1,7 @@
 id: sector-sympathy-lag-peer-drift-after-sin-1ac82f
 title: sector sympathy lag — peer drift after single-name jumps
-column: doing
-updated: 2026-12-30 16:51
+column: review
+updated: 2026-12-30 16:55
 priority: medium
 tags:
 - trading
@@ -14,7 +14,7 @@ spec: 'After name X realizes |ret|>2%, measure forward returns of same-sector pe
   than reversion. Data: set_jump_risk_scores.csv + sector classifications, all local.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798579517
   lane: codemod
   lane_source: kw
@@ -25,6 +25,9 @@ action:
     close_held: 2026-12-30 03:32
   runner: mn01
   task_id: 20261230-164050-after-name-x-realizes-ret-2-me
+  result: 'exit=0 /devin-dispatch/tasks/20261230-164050-after-name-x-realizes-ret-2-me/transcript.json | devin-task-20261230-164050-after-name-x-realizes-ret-2-me.service:
+    Consumed 2min 42.305s CPU time over 10min 18.534s wall clock time, 886.4M memory peak.'
+  verified: false
 comms:
 - at: 2026-12-29 20:57
   from: chaba
@@ -456,10 +459,25 @@ comms:
     looks like sympathy (up-jump peers +81.5bp h5, +29.8bp xs baseline, 23-27/27yrs pos) BUT momentum-matched baseline
     (non-event days where peers already moved >=0.5% with shock) gives IDENTICAL fwd returns — up excess vs matched
     = -0.2bp @h5, dn = -9.7bp. Co-move split: drift onl'
+- at: 2026-12-30 16:55
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261230-164050-after-name-x-realizes-ret-2-me/transcript.json
+    | devin-task-20261230-164050'
+- at: 2026-12-30 16:55
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 16:55
+  from: chaba
+  text: pushed dispatch/20261230-164050-after-name-x-realizes-ret-2-me to origin
+- at: 2026-12-30 16:55
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 16:55
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-3661
 claim:
   since: 2026-12-30 16:39
-  session: 20261230-164050-after-name-x-realizes-ret-2-me
 requests:
 - id: sympathy-gate-decision
   ask: 'You held this card 2026-12-29 20:59 (premise weakened by OPS-3660 yearly-stability null) but the auto-queue
