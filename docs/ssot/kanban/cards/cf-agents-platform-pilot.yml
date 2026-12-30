@@ -1,7 +1,7 @@
 id: cf-agents-platform-pilot
 title: 'Cloudflare Agents platform: catalog + pilot deploy'
 column: backlog
-updated: 2026-12-30 16:47
+updated: 2026-12-30 20:55
 brief: 'Fleet uses CF Workers AI models via LiteLLM (cf-* aliases) but the Agents platform (Durable Objects, Pi/OpenCode/Think
   harnesses, channels, tools) is unexplored. Recon done 2026-12-30: both cloudflare.env tokens on idc03 can read
   /accounts/<acct>/workers/scripts (empty — no workers deployed). Card the exploration + a minimal pilot.'
@@ -106,5 +106,12 @@ comms:
     calls 06:22-07:41 UTC, ALL failures (0 completion tok, ~48.5k prompt tok still billed); litellm-probe health
     trickle 12 calls. Dec 26-28 pattern ~200 calls/day per cf model (probe sweeps); cf-qwen38-27b dominates tokens
     ~330k/day (voice-free tail). 7d total ~8k calls / 1.75M tok. '
+- at: 2026-12-30 20:55
+  from: devin
+  text: 'UPDATE 2026-12-30 ~13:45 UTC: inference UNBLOCKED — rolling-24h neuron window drained enough. POST /agents/assistant/neuron-test-2
+    -> @cf/qwen/qwen3.8-27b replied correctly (89 tok, cost ~$0.0001). Latency: POST returns immediately (async),
+    transcript GET shows completed turn. Root cause of earlier 429s confirmed via dash usage page (aihub capture):
+    gate is rolling-24h not calendar-day; last-24h was 16.65k neurons ~97% qwen3.8-27b (voice-free tail). Failed
+    calls bill ~0. Catalog updated ssot.llm'
 spec_verified: '2026-12-30'
 ansible: na:exploration/pilot — deploy gated on Tony picking a use case; no ansible surface until a worker exists
