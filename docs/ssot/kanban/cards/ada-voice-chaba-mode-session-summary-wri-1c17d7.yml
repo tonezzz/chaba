@@ -1,7 +1,7 @@
 id: ada-voice-chaba-mode-session-summary-wri-1c17d7
 title: 'ada-voice: CHABA_MODE session summary writes hit missing personal bank (KeyError spam)'
 column: doing
-updated: 2026-12-31 01:33
+updated: 2026-12-31 01:34
 spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary()
   (backend/conversation_memory.py ~line 961) still tries to write the session summary to bank personal and raises
   KeyError unknown-or-unassigned memory bank as an unretrieved task exception at every session end. Non-fatal but
@@ -9,11 +9,6 @@ spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 gue
   (edit on tony-dell, push origin main). Evidence: journalctl --user -u ada-guest.service on idc03.'
 ref: ADA-3238
 comms:
-- at: 2026-12-24 21:02
-  from: chaba
-  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
-    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
-    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
 - at: 2026-12-24 21:02
   from: chaba
   text: 'possible duplicate/overlap: live card ''ada-guest-lane-provision-guest-chaba-bac-8ebc3d'' (doing/running
@@ -717,6 +712,13 @@ comms:
   text: 'dispatch 20261231-013254 (idc02): verified fix already landed — ada-voice origin/main @89638f8 contains
     31e95c3 (chaba_memory.enabled() early return in _update_summary). Deploy is gated on sibling card ada-voice-land-chaba-mode-summary-deploy
     (review, deploy request open, suggested=hold). Writing outcome doc; no code change needed this session.'
+- at: 2026-12-31 01:34
+  from: devin
+  text: 'final: no-op for code — fix 31e95c3 verified on ada-voice origin/main (89638f8) this session; byte-matches
+    stranded bfe62e5b patch (+8 backend/conversation_memory.py chaba_memory.enabled() early return). Deploy half
+    is gated on sibling card ada-voice-land-chaba-mode-summary-deploy (review; deploy request deploy-ada-voice-land-chaba-mode-summary-deploy
+    still open, suggested=hold — awaiting Tony). ada-guest KeyError spam will persist until that deploy is approved+run;
+    expected. Outcome doc: dispat'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
