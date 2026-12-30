@@ -1,7 +1,7 @@
 id: opencode-lane-per-card-artifact-contract-adde8d
 title: 'opencode-lane: per-card artifact contract — fixture schema is profile-wide, real cards false-pass or fail-verify'
 column: backlog
-updated: 2026-12-30 19:24
+updated: 2026-12-30 19:52
 spec: 'Found during OPS-3770 Phase-3 canary (PR #568, merged 4d4c9b9d487). The ops-bounded-run profile admits queue
   class report_triage via class_map, and every staged envelope inherits the PROFILE FIXTURE artifact contract (evals/opencode-lane/profiles/ops-bounded-run/fixture/task.yaml
   required_fields: host/collected_at/script_evidence/snapshot/assessment) with verifier=fixture verify.py. Dry-run
@@ -131,4 +131,11 @@ comms:
   from: chaba
   text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 19:52
+  from: devin
+  text: 'Implemented option (1)+(2) hybrid — PR #574 (CI green, auto-merge armed): action.artifact_contract declares
+    card-level extra required fields (narrowing only, profiles opt in via artifact.per_card_contract); shared verifier
+    evals/opencode-lane/verifiers/contract_check.py unions fixture required_keys + card extras and checks presence/non-empty/card-id;
+    new ops-bounded-report profile carries the generic report contract {card,host,summary,findings,evidence,recommendation,confidence}
+    + class_map repo'
 ref: KNB-3778
