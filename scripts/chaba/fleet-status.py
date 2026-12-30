@@ -1036,6 +1036,18 @@ def mddb_growth() -> dict:
     out = {}
     for name, pts in series.items():
         pts.sort()
+        # Compaction discontinuity: mddb compact rewrites the db file
+        # offline, so databaseSize drops ~80-95% in one step. A least-
+        # squares slope across that boundary is meaningless (the
+        # 2026-12-30 cms "+72G/wk" false alarm, OPS-3753). Treat a
+        # >50% single-step drop as a new epoch and regress only the
+        # post-compaction points; the epoch still needs its own
+        # >=2 points / >=18h span below.
+        epoch_start = 0
+        for i in range(1, len(pts)):
+            if pts[i][1] < pts[i - 1][1] * 0.5:
+                epoch_start = i
+        pts = pts[epoch_start:]
         if len(pts) < 2 or pts[-1][0] - pts[0][0] < 18 * 3600:
             continue
         n = len(pts)
