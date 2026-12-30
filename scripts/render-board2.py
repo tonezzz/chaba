@@ -2179,17 +2179,18 @@ function renderFleet() {
       const hb = hosts[h] || {};
       const act = (hb.active || []).length;
       const stale = !!hb.stale;
+      const unavail = hb.avail && hb.avail !== 'ok' ? hb.avail : '';
       const dotc = stale ? 'text-red-400' : (act ? 'text-emerald-300' : 'text-slate-500');
       const elig = (eligCards[h] || []).slice(0, 6);
       const tip = [
-        `${h}: ${stale ? 'heartbeat STALE' : 'hb ' + agoS(hb.age_s)}`,
+        `${h}: ${unavail ? unavail.toUpperCase() + (hb.avail_reason ? ' — ' + hb.avail_reason : '') : stale ? 'heartbeat STALE' : 'hb ' + agoS(hb.age_s)}`,
         act ? `${act} active: ` + hb.active.map(a => a.id || a.unit || '?').join(', ') : 'idle',
         `${canClaim[h] || 0} queued eligible` + (elig.length ? ': ' + elig.join(', ') + ((eligCards[h] || []).length > 6 ? ', …' : '') : ''),
         `${blk[h] || 0} blocked verdicts`,
         unr[h] ? `${unr[h]} queued with no verdict from this host` : '',
       ].filter(Boolean).join('\n');
       body += `<tr class="border-t border-slate-800/60" title="${esc(tip)}">` +
-        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="text-slate-200 font-normal">${esc(hostShort(h))}</b></td>` +
+        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ` <span class="text-orange-300">⊘${esc(unavail)}</span>` : ''}</td>` +
         `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</td>` +
         `<td class="pr-2 py-px text-right text-sky-300">${act || ''}</td>` +
         `<td class="pr-2 py-px text-right text-sky-200/80">${canClaim[h] || 0}</td>` +

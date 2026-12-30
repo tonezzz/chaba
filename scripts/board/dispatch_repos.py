@@ -2868,6 +2868,26 @@ def fleet_capabilities(ssot: Path | None = None) -> dict:
 
 
 _CLAIM_DENY_CACHE: dict = {}
+_CLAIM_SUSPEND_CACHE: dict = {}
+
+
+def _host_reason_map(key: str, cache: dict, ssot: Path | None = None) -> dict:
+    path = ssot or kanban_ssot_path()
+    try:
+        mtime = path.stat().st_mtime
+        import yaml  # lazy — same constraint as fleet_capabilities
+        raw = _find_key(yaml.safe_load(path.read_text()) or {}, key)
+    except Exception:
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    sig = tuple(sorted((str(k), str(v)) for k, v in raw.items()))
+    hit = cache.get(str(path))
+    if hit and hit[0] == (mtime, sig):
+        return hit[1]
+    out = {canon_host(h): str(r) for h, r in raw.items() if str(h).strip()}
+    cache[str(path)] = ((mtime, sig), out)
+    return out
 
 
 def claim_denied_hosts(ssot: Path | None = None) -> dict:
@@ -2882,23 +2902,18 @@ def claim_denied_hosts(ssot: Path | None = None) -> dict:
     mtime+signature-cached like fleet_capabilities; {} on any
     read/parse failure or a non-dict value — a schema hiccup must
     never wedge the claim fleet."""
-    path = ssot or kanban_ssot_path()
-    try:
-        mtime = path.stat().st_mtime
-        import yaml  # lazy — same constraint as fleet_capabilities
-        raw = _find_key(yaml.safe_load(path.read_text()) or {},
-                        "runner_claim_deny")
-    except Exception:
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    sig = tuple(sorted((str(k), str(v)) for k, v in raw.items()))
-    hit = _CLAIM_DENY_CACHE.get(str(path))
-    if hit and hit[0] == (mtime, sig):
-        return hit[1]
-    out = {canon_host(h): str(r) for h, r in raw.items() if str(h).strip()}
-    _CLAIM_DENY_CACHE[str(path)] = ((mtime, sig), out)
-    return out
+    return _host_reason_map("runner_claim_deny", _CLAIM_DENY_CACHE, ssot)
+
+
+def claim_suspended_hosts(ssot: Path | None = None) -> dict:
+    """{canon_host: reason} from execution.concurrency.runner_suspend
+    in ssot.kanban.yml — hosts whose runner is intentionally inactive
+    (dispatch suspended by policy, not broken). Unlike runner_claim_deny
+    nothing is refused at the claim door; the map exists so read
+    surfaces (/queue, fleet dock) stop counting the host's stale
+    verdicts as live claim capacity. Same caching/fail-soft contract
+    as claim_denied_hosts."""
+    return _host_reason_map("runner_suspend", _CLAIM_SUSPEND_CACHE, ssot)
 
 
 def blocker_released(card: dict | None) -> bool:
