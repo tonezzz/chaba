@@ -150,7 +150,7 @@ def cmd_command(a):
     cmd = {"id": f"aihub-cmd-{int(time.time())}", "action": a.action}
     for k in ("url", "tab_id", "selector", "text", "value", "code", "world",
               "new_tab", "active", "slug", "match", "keep_tab_id",
-              "keep_match", "dry_run", "tab_match", "limit"):
+              "keep_match", "dry_run", "tab_match", "limit", "reload"):
         v = getattr(a, k, None)
         if v is not None and v is not False:  # absent/False = bridge default; keep "" values
             cmd[k] = v
@@ -200,7 +200,7 @@ def main():
     for k in ("url", "tab_id", "selector", "text", "value", "code", "world", "slug",
               "match", "keep-tab-id", "keep-match", "tab-match", "limit"):
         sp.add_argument(f"--{k.replace('_', '-')}")
-    for k in ("new-tab", "active", "dry-run"):
+    for k in ("new-tab", "active", "dry-run", "reload"):
         sp.add_argument(f"--{k}", action="store_true")
     sp.add_argument("--timeout", type=int, default=180)
     a = ap.parse_args()

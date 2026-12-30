@@ -1,0 +1,10 @@
+[Unit]
+Description=SETtrade depth monitor — in-session top-of-book poll -> queue-drain jsonl (job:settrade-depth-monitor, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/ops/settrade-depth-monitor.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=28800
+Nice=10
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/settrade-depth-monitor.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job settrade-depth-monitor --host tony_dell --unit %n

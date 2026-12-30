@@ -9689,6 +9689,64 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     AIHUB_PAGE_URL, SETAHP_NO_MDDB, SETAHP_MOCK_JSON (replay).
     Install after merge + repo-sync: render-jobs.py --host tony_dell
     --ids settrade-aihub-portfolio --install.'
+- id: settrade-depth-monitor
+  name: SETtrade depth monitor — in-session top-of-book poll -> queue-drain jsonl
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Mon..Fri *-*-* 09:15:00
+  persistent: true
+  timeout: 8h
+  nice: 10
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/settrade-depth-monitor.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/settrade-depth-monitor.py
+  note: 'card settrade-api-productize-recon-depth-moni-1a8efd follow-up 1
+    (recon docs/reports/settrade-api-recon-2026-12-30.md). Long-running
+    oneshot: starts ~09:15 ICT Mon-Fri, polls POST
+    /marketdata/v14/016/snapshot for the 11-symbol watchlist every 90s
+    (spec band 60-120s; bridge round-trip ~60-75s is the floor) across
+    09:30-16:50 ICT — pre-open auction through closing auction — via
+    scripts/lib/settrade_api.py (eval_js sync XHR on the wma1.settrade.com
+    tab, session cookies, no tokens). Appends compact bid/offer+size
+    lines to ~/set-eval/depth/YYYY-MM-DD/depth.jsonl for queue-drain
+    timing (the 2026-12-30 BANPU 42k ask-queue read was one snapshot;
+    this makes it a series). Poll failures back off (cap 10min) and
+    never kill the run — a dead bridge/Chrome shows as timestamp gaps,
+    distinguishable from a quiet tape. Requires the AI Hub bridge +
+    logged-in SETtrade tab on tony-dell; dead feed shows as missing
+    days, not errors. Off switch:
+    ~/.config/settrade-depth-monitor.off. Env SETDEPTH_SYMBOLS,
+    SETDEPTH_INTERVAL, SETDEPTH_OUT_DIR. --once for a manual single
+    poll. Install after merge + repo-sync: ansible jobs-units-converge
+    (rendered manifest systemd/generated/tony_dell/).'
+- id: settrade-intraday-accumulate
+  name: SETtrade intraday accumulator — daily intraday-chart harvest -> per-day bars
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Mon..Fri *-*-* 16:40:00
+  persistent: true
+  timeout: 30m
+  nice: 10
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/settrade-intraday-accumulate.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/settrade-intraday-accumulate.py
+  note: 'card settrade-api-productize-recon-depth-moni-1a8efd follow-up 2
+    (recon docs/reports/settrade-api-recon-2026-12-30.md). GET
+    /marketdata/v14/016/intraday-chart/{SYM} returns the whole current
+    session as ~135 3-min bars (09:15 pre-market skeleton -> close)
+    but keeps only today in memory — the ~28d 5m panel cannot be
+    deepened server-side, so history is built by poll+persist. One
+    post-close run Mon-Fri 16:40 ICT fetches all 11 watchlist symbols
+    in a single bridge eval (~2min) and writes idempotent per-day files
+    ~/set-eval/intraday/YYYY-MM-DD/<SYM>.json (last write wins; bars
+    carry t/v/vol/dt — unfilled slots are DATATYPE_NONE/v=0, filter on
+    dt==DATATYPE_NORMAL for traded bars). If a post-close run ever
+    returns a pre-market skeleton instead of the session, move the
+    calendar earlier. Off switch:
+    ~/.config/settrade-intraday-accumulate.off. Env
+    SETINTRADAY_SYMBOLS, SETINTRADAY_OUT_DIR. Install after merge +
+    repo-sync: ansible jobs-units-converge (rendered manifest
+    systemd/generated/tony_dell/).'
 - id: portfolio-pulse
   name: Portfolio pulse — unified positions+signals daily report
   host: tony_dell
