@@ -1,7 +1,7 @@
 id: fleet-status-phone-vitals-lane-spec-gap
 title: 'fleet-status-phone-vitals-lane: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-31 00:26
+updated: 2026-12-31 00:31
 brief: 'Auto-carded by merge-sweep: dispatch 20261230-143417-scripts-chaba-fleet-status-py- covered only part of
   fleet-status-phone-vitals-lane''s spec — these items were declared not-done/partial in its outcome doc.'
 ansible: 'na: fleet-status.py producer change, not an ansible playbook'
@@ -309,6 +309,13 @@ comms:
     primer injected 8 lesson(s): Spec; [vi-turnover-target-spec-gap] primer injected 8 lesson(s): "A spec-gap remainder;
     [mddb-fork-route-http-v1-delete-batch-thr-904ac2-spec-gap] primer injected 8 les; "Gen-N spec-gap cards go stale
     fast: this gen-2 card was auto'
+- at: 2026-12-31 00:31
+  from: devin
+  text: 'progress: verified state — fleet-status.py already parses+renders all 6 spec fields, but :8000/status.json
+    is a FROZEN snapshot (telemetry.py retired OPS-3149) so 4/6 fields have no live source. Root-cause fix in this
+    repo: phoneapp.py (canonical copy here) will synthesize live vitals on GET via termux-api+/proc+statvfs, merged
+    over the static file — fleet-status needs zero changes. Deploy via phone-node.yml app-deploy once phone unfrozen
+    (currently Termux frozen ~3h, app heartbeat still fresh).'
 ref: OPS-3764
 claim:
   since: 2026-12-31 00:25
