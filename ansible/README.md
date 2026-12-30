@@ -32,7 +32,9 @@ playbooks/ada-ocb-verify.yml  # contract gate (producer + consumer), nonzero on 
 playbooks/ada-ocb-upgrade.yml # approval-gated write path (starts the host's update unit)
 playbooks/vars/ada-ocb-upgrade.yml  # safety defaults: ocb_change_approved=false
 playbooks/opencode-upgrade.yml     # upgrade ~/.opencode/bin/opencode on opencode_hosts (target: pinned ver or 'latest')
-playbooks/openchamber-update.yml   # npm @openchamber/web + @opencode/cli + patch + restart on openchamber_hosts
+playbooks/openchamber-update.yml   # gated wrapper: starts each host's openchamber-update.service
+                               # (npm + fail-loud patch re-apply + restart); apply needs
+                               # openchamber_update_apply+card_id/card_ref+--limit
 playbooks/tool-versions-probe.yml  # read-only fleet software-version probe -> reports + MDDB digest (daily via ansible-audit-board)
 playbooks/software-update.yml      # umbrella actuator: resolves latest, imports policy:auto playbooks
 playbooks/verify-host-software.yml # read-only R7 capability audit vs ssot.host-software.yml
