@@ -1,0 +1,76 @@
+id: trading-tracks-consolidation
+title: Collapse scripts/vi-*, set-*, gold-* into tracks/ CLIs on trading_core
+column: backlog
+updated: 2026-12-30 08:01
+brief: Move the ~61 flat trading scripts in scripts/ into a tracks/ layout where each track (vi-score, vi-paper,
+  set-*-paper, gold-*, settrade) is a thin CLI over the shared trading_core package.
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- refactor
+spec: 'Depends on trading-core-library (OPS-3707) — can run parallel with OPS-3709 (different tree: scripts/ vs
+  experiments/trading-strategy-eval/) once core merges.
+
+
+  Context: scripts/ holds 49 vi-*.py files plus set-*/gold-*/trade-* scripts flat among ~400 unrelated ops scripts;
+  each re-implements fetching, caching, and report writing. tracks already exist conceptually: vi-score/vi-paper/vi-evaluate
+  (VI quant), set-*-paper family (SET paper tracks), gold-thb-usd lab, settrade-aihub/email ingest.
+
+
+  Work: (1) group scripts into tracks — vi-quant (vi-score*, vi-paper*, vi-evaluate*, vi-us-*, vi-flags*, vi-backtest*,
+  vi-th-*, vi-set-*, vi-cohort/decay/div/fcf/observer/rank/scoreboard/skill-eval/verdict*), set-research (set-anomaly*,
+  set-cheap-basket*, set-dist-climax*, set-pump-watch*, set-ord100*, set-lowvol*, set-buyback*, set-sector*, set-timing*,
+  set-52whigh*, set-universe*, set-flow*, set-factsheet*, set-intraday*, set-stock-screen*, settrade_*), gold (gold-*,
+  gold_thb*), misc trading (candle-backtest.py stays shared or moves into core). (2) Each track gets ONE entry CLI
+  (e.g. scripts/trading/vi-paper.py or tracks/<name>.py) that imports trading_core; the per-experiment one-off scripts
+  move under experiments/<track>/ or scripts/trading/<track>/ and are invoked by the CLI, NOT copied. (3) Update
+  ssot.jobs.yml ExecStart paths and any commit-wrapper .sh scripts (vi-paper-commit.sh etc.) atomically with the
+  move — jobs must not break between merge and sync.
+
+
+  Constraints: docs/reports/*.json ledgers are committed artifacts — paths referenced by jobs/reports must keep
+  resolving (use symlinks or update refs in same commit); data/ dirs gitignored — no data moves; ssot.jobs.yml changes
+  need the job registry re-render if applicable.
+
+
+  Done condition: scripts/ top level has zero vi-*/set-*/gold-* loose trading scripts; every ssot.jobs.yml trading
+  ExecStart resolves; a dry-run of one job per track (vi-paper-refresh, set-paper-trade, gold-paper-trade) succeeds.'
+ref: OPS-3710
+comms:
+- at: 2026-12-30 08:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
+    (docs/reports); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157 (docs/reports) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''buyback'' (verdict/PROMOTE owned by lab-corporate-political-events)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-core-library'' (backlog/idle shares core, library, package,
+    refactor, registry, shared)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares exist, flag, screen,
+    stock, thb, thin)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares rank, screen, stock, universe)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-daily-loop-split'' (backlog/idle shares experiment, layout,
+    refactor, registry)'
