@@ -173,3 +173,25 @@ Config list on :11023 post-migration: `bge-m3-local` (default,
 http://100.102.134.91:11436), `gemini-proxy` (:11435 fallback),
 `nomic-local` (:11434 staged). Full runbook:
 `docs/ssot/jobs/mddb/2026-11-24-leader-11023-bge-m3-migration.yml`.
+
+## Autodetect can re-enable embedding on "no embedding" instances (2026-12-30)
+
+mddb probes `localhost:11434` at boot when no provider is configured
+and self-enables vector search (`source=autodetected` in `/v1/config`
+`vectorConfig`, boot log `"vector search enabled" ... url=http://
+localhost:11434`, model picked from whatever ollama has loaded). Env
+absence does NOT mean embedding is off — same lesson as stored configs,
+one layer down. On 2026-12-29 22:30 this fired on **mddb-ops :11026**
+(declared no-embedding): the host-logs embed backlog then drained
+~1 embed/s into idc03's local llama-server (~134% CPU on 4 cores) —
+a top driver of the host saturation wedge
+(card `idc03-host-cpu-saturation-wedge-residual`). Fix shipped:
+`Environment=MDDB_EMBEDDING_AUTODETECT=0` in
+`stacks/idc03/mddb-ops/mddb-ops.container` + restart; verified
+`vectorConfig: null` and zero `/api/embed` traffic to :11434.
+
+Rule: any mddb instance that must NOT embed needs BOTH no stored
+default config AND `MDDB_EMBEDDING_AUTODETECT=0` — check
+`GET /v1/config .vectorConfig.source` (`autodetected` / `stored
+config` / `environment`) after every boot that follows an ollama
+restart, since the probe only succeeds while :11434 answers.
