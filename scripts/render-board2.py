@@ -97,6 +97,9 @@ PAGE = r"""<!doctype html>
                                flex:1; justify-content:flex-start; align-items:center;
                                padding:10px 6px; gap:8px; }
     .col.collapsed .col-count { margin:0; }
+    /* board4: the fleet dock lives inside the doing column — hide it
+       with the column strip like the card list */
+    .col.collapsed #fleet-panel { display:none; }
     .col-tog { font-size:10px; color:#64748b; line-height:1; }
     .col.collapsed .col-tog { transform:rotate(90deg); }
 
@@ -480,7 +483,7 @@ const ACT_LIVE = ['queued', 'running', 'claimed', 'starting',
                   'verifying', 'stalled'];
 // board3: queue-position lookup from the lanes panel's /queue poll
 // (lanesData.q.queued carries {id,pos,...}); cached per poll object.
-let _qposCache = {q: null, map: null};
+let _qposCache = {q: null, map: new Map()};
 function qposOf(id) {
   if (!B3) return null;
   const q = lanesData && lanesData.q;
@@ -646,10 +649,16 @@ function colHtml(col) {
       if (auto >= 15) countHtml = countHtml.replace('col-count"', 'col-count warn"');
     }
   }
+  // board4: fleet dock mounts inside the doing column (between the
+  // col-head and the card list) — class seeded from persisted collapse
+  // state so board re-renders don't flicker it open for a poll cycle
+  const fleetDock = (B4 && col.id === 'doing')
+    ? `<div class="dock${panelCollapsed.fleet ? ' collapsed' : ''}" id="fleet-panel" style="margin:2px 6px 4px"></div>` : '';
   return `<div class="col${cl}${hot ? ' doing-hot' : ''}${col.id === 'lab' ? ' col-virtual' : ''}" data-col="${col.id}">` +
     `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
     countHtml + subHtml +
     `<span class="col-tog">${cl ? '▸' : '▾'}</span></div>` +
+    fleetDock +
     `<div class="col-list">${inner}</div></div>`;
 }
 
@@ -763,6 +772,10 @@ function renderBoard() {
   el.classList.toggle('hidden', !ny);
   renderNeedsYou();
   renderPanel();
+  // board4: the fleet dock lives inside the doing column — refill it
+  // after every board render (innerHTML swaps recreate the element)
+  // and on first paint, before the first 30s lanes poll lands
+  if (B4) renderFleet();
 }
 
 // column-head collapse — delegated once on #board so it survives poll
@@ -2041,7 +2054,7 @@ function fmtUp(s) {
 }
 // queued-card -> eligible host list (cached per /queue poll object,
 // same trick as qposOf)
-let _qeligCache = {q: null, map: null};
+let _qeligCache = {q: null, map: new Map()};
 function qeligOf(id) {
   if (!B4) return null;
   const q = lanesData && lanesData.q;
@@ -2060,21 +2073,10 @@ function qeligOf(id) {
   const short = e.slice(0, 4).map(hostShort);
   return '→' + short.join(',') + (e.length > 4 ? '+' + (e.length - 4) : '');
 }
-function ensureFleetDock() {
-  let el = document.getElementById('fleet-panel');
-  if (el) return el;
-  const rail = document.getElementById('rail');
-  const lanes = document.getElementById('lanes-panel');
-  if (!rail) return null;
-  el = document.createElement('div');
-  el.className = 'dock';
-  el.id = 'fleet-panel';
-  // sits between needs-you and lanes — the fleet glance comes first
-  rail.insertBefore(el, lanes || null);
-  return el;
-}
 function renderFleet() {
-  const el = ensureFleetDock();
+  // the dock is emitted statically inside the doing column by colHtml —
+  // no rail insertion; absent when the board hasn't rendered yet
+  const el = document.getElementById('fleet-panel');
   if (!el) return;
   const collapsed = !!panelCollapsed.fleet;
   const cls = 'dock' + (collapsed ? ' collapsed' : '');
