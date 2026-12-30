@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: doing
-updated: 2026-12-31 00:01
+updated: 2026-12-31 00:09
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -63,9 +63,6 @@ action:
   task_id: 20261231-000101-phase-1-pool-expansion-no-code
 ref: OPS-3725
 comms:
-- at: 2026-12-29 15:54
-  from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-29 15:54
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -803,6 +800,13 @@ comms:
     attempt 13 (con01) DONE — veri; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 9 (160542, con01):
     Pha; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile admission refus; lane_envelope stage/lane
     mismatch (S3 envelope staged on an S'
+- at: 2026-12-31 00:09
+  from: devin
+  text: 'attempt 15 (tony-macbook) DONE — commits 4524775+1ae2c57 on dispatch/20261231-000101. Recovered stranded
+    attempt-14 outcome doc (its config hunk was already in master). NEW WORK: Phase 5 COMPLETE — post-07:00Z-reset
+    probes showed gemini-3.5-flash healthy on ALL 10 free keys (_02/_03 recovered, _06 rotated valid); restored
+    _02/_03 legs so flash-free=10/10 in repo stacks/idc02/litellm/config.yaml AND live idc02 (~/.config/litellm/config.yaml,
+    backup .bak-ops3530-20261230-1715), litellm restarted, '
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
