@@ -130,7 +130,12 @@ def main() -> None:
     while len(out_rows) < args.n and attempts < max_attempts:
         attempts += 1
         want = min(args.batch, args.n - len(out_rows) + 2)
-        tasks = gen_batch(gen, args.model, want)
+        try:
+            tasks = gen_batch(gen, args.model, want)
+        except Exception as e:  # noqa: BLE001 — transient proxy errors
+            print(f"[gen {attempts}] batch failed: {e}", file=sys.stderr)
+            time.sleep(20)
+            continue
         print(f"[gen {attempts}] batch returned {len(tasks)} tasks",
               file=sys.stderr)
         for t in tasks:
