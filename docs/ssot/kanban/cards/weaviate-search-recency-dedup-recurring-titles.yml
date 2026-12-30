@@ -1,7 +1,7 @@
 id: weaviate-search-recency-dedup-recurring-titles
 title: 'search_kb: dedupe recurring-title hits + recency boost'
-column: doing
-updated: 2026-12-31 02:05
+column: review
+updated: 2026-12-31 02:13
 priority: high
 spec: 'Weakness found in KNB-3664 bench closeout: focus-inbox/dispatch-outcomes/kanban spec-gap producers emit N
   identical-title docs per recurring event (retry-storm, dead-edge, ada-hub-persona remainders). Hybrid search returns
@@ -14,7 +14,7 @@ spec: 'Weakness found in KNB-3664 bench closeout: focus-inbox/dispatch-outcomes/
   2026-12-29 item first (or collapsed single hit), bench v2 inbox subset improves without fixture changes.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798617255
   lane: codemod
   lane_source: kw
@@ -22,6 +22,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261231-014444-weakness-found-in-knb-3664-ben
+  result: 'exit=0 s/20261231-014444-weakness-found-in-knb-3664-ben/transcript.json | devin-task-20261231-014444-weakness-found-in-knb-3664-ben.service:
+    Consumed 4min 7.190s CPU time over 20min 44.209s wall clock time, 1.9G memory peak, 835M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-30 14:54
   from: chaba
@@ -288,7 +291,33 @@ comms:
     — over-fetch x3, dedup stats, new sort=recent param) and the bench weaviate arm (consumer-equivalent post-processing,
     not a query boost); api.mjs /search now returns lastModified. DONE WHEN verified: live wrapper probe collapses
     retry-storm 30->8 hits, family = single 2026-12-29'
+- at: 2026-12-31 02:13
+  from: tony-omen
+  text: 'finished (ok): exit=0 s/20261231-014444-weakness-found-in-knb-3664-ben/transcript.json | devin-task-20261231-014444-weakness-found-in-k'
+- at: 2026-12-31 02:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 02:13
+  from: chaba
+  text: 'session-end checkpoint 7f378ace: 1 leftover file(s) committed'
+- at: 2026-12-31 02:13
+  from: chaba
+  text: pushed dispatch/20261231-014444-weakness-found-in-knb-3664-ben to origin
+- at: 2026-12-31 02:13
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 02:13
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 02:13
+  from: chaba
+  text: auto-merged 9c16d155 (dispatch/20261231-014444-weakness-found-in-knb-3664-ben) → origin/master
+- at: 2026-12-31 02:13
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-014444-weakness-found-in-knb-3664-ben,
+    branch dispatch/20261231-014444-weakness-found-in-knb-3664-ben'
 ref: OPS-3762
 claim:
   since: 2026-12-31 01:42
-  session: 20261231-014444-weakness-found-in-knb-3664-ben
+review_kind: verify
