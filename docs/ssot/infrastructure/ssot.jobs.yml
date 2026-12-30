@@ -7413,6 +7413,95 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     warm and the 07:30 factor refresh; persistent=true catches missed
     days. State/journal: ~/set-eval/shadow-alerts/{state.json,
     journal.jsonl}; log ~/set-eval/shadow-alerts.log.'
+- id: meta-policy-forward
+  name: Meta-policy PHASE-4 monthly forward shadow books — 6 monthly-grid rules vs set-sector-paper oos ledger
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-02 08:30:00'
+  persistent: true
+  timeout: 10m
+  after: set-sector-paper.service
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba && experiments/gold-thb-usd-causality/.venv/bin/python experiments/trading-strategy-eval/meta_policy_forward.py >> %h/set-eval/meta-policy-forward.log 2>&1'
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/meta_policy_forward.py'
+  note: 'Trading Strategy Evaluation Program — PHASE 4 paper-promotion
+    infra (card trading-meta-policy-forward-shadow-install / OPS-3430
+    scope 1; parent trading-meta-policy-chess-layer; runner merged
+    2026-12-26 commit 7b0619a1d). Monthly mark-only shadow books for
+    the six MONTHLY-grid meta-policy switching rules
+    (always-sector-mom12, always-gold-thb-bh, ew3-sector-gold-cash,
+    meta-regime-gate-flat, meta-regime-gate-gold,
+    meta-dual-momentum) against the live set-sector-paper
+    forward-OOS ledger
+    (~/set-eval/paper/ledger_sector_sector-mom12-oos_mom12_regime6m*.csv).
+    No orders, no promotion — observation ledgers only; in-sample
+    found no rule beating always-sector-mom12 on Sharpe, so ALL
+    monthly-grid candidates accrue forward evidence in parallel and
+    the first to separate gets the TRL promotion path via
+    meta_policy_promotion.py. Schedule: 2nd-of-month 08:30 ICT, after
+    set-sector-paper (07:40, 15m cap + 5m rand) writes the just-closed
+    month-end oos row — after: is belt-and-braces ordering. Runner
+    defaults already match the tony-dell layout
+    (--set-eval-dir ~/set-eval/paper, --data-dir
+    experiments/gold-thb-usd-causality/data, --out
+    docs/reports/trading-strategy-eval/meta-policy/forward/). Idempotent
+    via state.json last_decision — re-runs skip processed decision
+    dates. Until the first oos decision lands (2026-12-31 close,
+    written by the 2027-01-02 set-sector-paper run) the runner takes
+    the graceful empty-ledger path: writes summary.json with
+    forward_rows=0 + deferred_rules and exits 0. The three
+    daily-grid rules (meta-vol-target, meta-dd-breaker,
+    meta-cadence-dual-mom) are shadowed by sibling job
+    meta-policy-forward-daily into the same forward dir, not this
+    runner. Outputs land in the exec checkout
+    docs/reports/trading-strategy-eval/meta-policy/forward/
+    {shadow-<rule>.nav.csv,state.json,summary.json}; log
+    ~/set-eval/meta-policy-forward.log.'
+- id: meta-policy-forward-daily
+  name: Meta-policy PHASE-4 daily forward marks + daily-grid shadow books (vol-target/dd-breaker/cadence-dual-mom)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 09:40:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  exec:
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/meta_policy_daily_marks.py >> %h/set-eval/meta-policy-daily.log 2>&1'
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/meta_policy_forward_daily.py >> %h/set-eval/meta-policy-daily.log 2>&1'
+  condition_path:
+  - '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/meta_policy_daily_marks.py'
+  - '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/meta_policy_forward_daily.py'
+  note: 'OPS-3430 scope 2 install (card
+    trading-meta-policy-forward-shadow-install; code landed
+    2026-12-26 commit 44b792ae9 — see job doc
+    docs/ssot/jobs/trading/2026-12-26-meta-policy-daily-marks.yml).
+    Daily 09:40 ICT — after the morning data refreshes
+    (gold-thb-usd-lab 06:30 xau_usd/usd_thb, thai-assets-lab 06:50
+    mai.csv, set-stock-screen 07:20 + set-factor-paper 07:30
+    set_pit_stocks) and clear of the 08:10-09:15 paper-ledger cluster
+    (set-lowvol/set-52whigh/set-buyback/set-flow/trading-daily-brief/
+    set50-review-watch). ExecStart chain (oneshot — step 2 runs only
+    if step 1 succeeds): (1) meta_policy_daily_marks.py rebuilds
+    per-arm daily nav marks for the 6 tradeable sleeve arms on the
+    sleeve-tapes common basis (set_pit_stocks_tr tr_close +
+    cost_model_v2 per-name costs — literally the Phase-0 tapes
+    extended by new data; MAI arms re-run score_wave1.run_mai on
+    live mai.csv; vi-quality-value reads the newest committed
+    vi-th-pit-book-tr artifact; mai-proxy-ew recorded unavailable —
+    no forward proxy) -> docs/reports/trading-strategy-eval/
+    meta-policy/forward/marks/<arm>.nav.csv + manifest.json
+    (gitignored regenerable intermediates); (2)
+    meta_policy_forward_daily.py accrues the three daily-grid shadow
+    books into the SAME forward dir as the monthly runner so
+    meta_policy_promotion.py consumes them unchanged. Seed state
+    committed 2026-12-26 (state-daily.json + shadow-*.nav.csv,
+    books reconstructed by decision-replay — no history backfill);
+    daily runs accrue new marks idempotently via state-daily.json
+    last_date. Cost convention identical to monthly books: flat
+    15bp/side |dw| + 5bp sleeve-switch. nice=10: the full-history
+    mark rebuild is the heavy step (equity arms load the TR panel +
+    cost panel); 1h cap. Log ~/set-eval/meta-policy-daily.log.'
 - id: set-intraday-collect
   name: SET intraday collector — Yahoo 5m/15m/1h forward accumulation
   host: tony_dell
