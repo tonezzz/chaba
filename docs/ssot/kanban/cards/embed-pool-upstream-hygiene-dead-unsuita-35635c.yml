@@ -1,7 +1,7 @@
 id: embed-pool-upstream-hygiene-dead-unsuita-35635c
 title: 'embed-pool upstream hygiene: dead/unsuitable upstreams in race list'
 column: backlog
-updated: 2026-12-30 17:09
+updated: 2026-12-30 17:11
 autonomy: t2
 tags:
 - ops
@@ -28,7 +28,7 @@ action:
   - host:idc03
   - host:kk-mac
   - host:kk-mac-dependent
-ansible: 'na: uncategorized — triage on first touch'
+ansible: 'na: ssot.jobs.yml unit-env edit + jobs-units-converge, no playbook mutation'
 ref: OPS-3776
 comms:
 - at: 2026-12-30 17:09
@@ -80,3 +80,14 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares 127,
     currently, ssh)'
+- at: 2026-12-30 17:11
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-30, ansible=na: ssot.jobs.yml unit-env edit + jobs-units-converge,
+    no playbook mutation by devin: spec verified against live probes + unit envs'
+- at: 2026-12-30 17:11
+  from: devin
+  text: 'Inline progress: nomic-embed-text PULLED on con01 (verified ''success''); first inference slow because
+    con01 ollama is saturated serving bge-m3 (client-cancel 400s while model loads) - it becomes a valid upstream
+    once loaded. Pool currently has 2 healthy upstreams (idc03-local 0.49s, idc02 0.77s); remaining work = move
+    kk-mac-dependent 11447/11446 to DEFER-only while kk-mac down + prune con01-if-unneeded, via declaring SSOT source.'
+spec_verified: '2026-12-30'
