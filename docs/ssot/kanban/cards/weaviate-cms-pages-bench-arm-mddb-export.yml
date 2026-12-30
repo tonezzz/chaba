@@ -1,7 +1,7 @@
 id: weaviate-cms-pages-bench-arm-mddb-export
 title: weaviate CMSPage bench arm — mddb ada-cms-pages export + hybrid retrieval bench (decides dual-store a/b)
-column: backlog
-updated: 2026-12-31 04:40
+column: doing
+updated: 2026-12-31 04:57
 brief: 'Bench-before-build step from weaviate-ada-cms-pages-coverage-dual-sto-5c5a49: one-shot export of mddb ada-cms-pages
   banks into a weaviate CMSPage class, extend the retrieval bench with a cms-pages weaviate arm, and let recall@5/MRR
   decide whether the recurring sync job (option a) is worth building or we stay mddb-only (option b).'
@@ -69,15 +69,16 @@ action:
   - scripts/bench-retrieval-mddb-weaviate.py
   - scripts/chunk-text.py
   - scripts/weaviate/schema.json
-  status: queued
+  status: running
   queued_at: 1798666107
   task_class: verify_only
   executor: claude
   executor_source: queue
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261231-012359-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
     | devin-task-20261231-012359-gate-first-do-not-start-ingest.service: Consumed 4.367s CPU time over 4.570s wall
     clock time, 283.6M memory peak.'
+  runner: tony-omen
 ref: MEM-3691
 comms:
 - at: 2026-12-30 03:11
@@ -246,5 +247,8 @@ comms:
 - at: 2026-12-31 04:40
   from: chaba
   text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:57
+  from: tony-omen
+  text: claimed
 claim:
-  since: 2026-12-31 01:22
+  since: 2026-12-31 04:57
