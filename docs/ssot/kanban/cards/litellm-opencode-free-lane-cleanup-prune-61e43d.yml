@@ -1,7 +1,7 @@
 id: litellm-opencode-free-lane-cleanup-prune-61e43d
 title: 'litellm/opencode free-lane cleanup: prune dead legs, repin default model, attribute served-model spend'
 column: backlog
-updated: 2026-12-30 13:48
+updated: 2026-12-30 15:14
 tags:
 - ops
 - litellm
@@ -105,5 +105,16 @@ comms:
     (OR upstream API_KEY_INVALID + silent paid flash-lite fallback leak), colab-gemma3 (dead tunnel, ~970 fails).
     All router_settings.fallbacks refs scrubbed; integrity check passes (52 model_names, 0 dangling refs). or-free-nemotron-ultra
     KEPT — recovered to 200 after 00:00Z OR :free'
+- at: 2026-12-30 15:14
+  from: devin
+  text: 'DEPLOYED + VERIFIED 2026-12-30 ~15:15 +07.
+
+    - PRs merged: #557 (leg prune + repin + attribution), #559 (flash-free live-reconcile — live had uncommitted
+    8-leg re-widening from 22:45Z; deploying without it would have reverted OPS-3530), #562 (vision free-key siblings).
+
+    - Deployed via litellm-idc02-migration.yml --limit idc02 (drift_ack for intended config.yaml delta); litellm.service
+    + litellm-spend-hook.service restarted on idc02.
+
+    - Live probes post-deploy: agent-local 200, or-free-nemotron-35 20'
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/litellm-idc02-migration.yml
