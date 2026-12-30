@@ -1,7 +1,7 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
-column: doing
-updated: 2026-12-31 03:22
+column: backlog
+updated: 2026-12-31 03:30
 priority: low
 tags:
 - ada
@@ -83,12 +83,12 @@ action:
   max_tokens: 50000
   max_wall_time_s: 420
   max_retries: 0
-  status: running
+  status: failed
   queued_at: 1798662090
   attempts: 1
-  last_failure: 'exit=1 , status=1/FAILURE | devin-task-ada-opencode-approval-probe-1798650631.service: Failed with
-    result ''exit-code''. | devin-task-ada-opencode-approval-probe-1798650631.service: Consumed 17.779s CPU time,
-    639.3M memory peak, 0B memory swap peak.'
+  last_failure: 'exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ada-opencode-approval-probe-1798662127.service:
+    Failed with result ''exit-code''. | devin-task-ada-opencode-approval-probe-1798662127.service: Consumed 18.447s
+    CPU time.'
   lane_stall:
     qts: 1798597385
     parked: true
@@ -98,6 +98,9 @@ action:
     verify_hold: 2026-12-30 21:00
   runner: idc02
   task_id: ada-opencode-approval-probe-1798662127
+  result: 'exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ada-opencode-approval-probe-1798662127.service:
+    Failed with result ''exit-code''. | devin-task-ada-opencode-approval-probe-1798662127.service: Consumed 18.447s
+    CPU time.'
 comms:
 - at: 2026-11-25 10:45
   from: devin
@@ -616,8 +619,11 @@ comms:
   from: chaba
   text: started devin-task-ada-opencode-approval-probe-1798662127 on idc02 (dispatch executor=opencode profile=ops-readonly
     model=litellm/or-free-nemotron-ultra)
+- at: 2026-12-31 03:30
+  from: idc02
+  text: 'finished (failed): exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ada-opencode-approval-probe-1798662127.s
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 claim:
   since: 2026-12-31 03:22
-  session: ada-opencode-approval-probe-1798662127
 spec_verified: '2026-12-29'
