@@ -1,7 +1,7 @@
 id: phone-termux-sshd-flap-recurrence
 title: phone Termux sshd flap recurs — phoneapp/MCP down while app healthy (vc123)
 column: backlog
-updated: 2026-12-30 16:22
+updated: 2026-12-30 16:53
 brief: '2026-12-30 14:05 +07: phone-watchdog reports ssh=fail (fail_since 1798614347, ~19min at check) while app
   heartbeat fresh (vc123, ws ready, battery 100%). phoneapp GET /apps/phoneapp/ -> 502, MCP endpoint times out.
   Same pattern as phone-termux-issue-2035-triage (closed done) — root cause unresolved; sshd dies <60s after each
@@ -146,6 +146,13 @@ comms:
 - at: 2026-12-30 16:22
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 16:53
+  from: devin
+  text: 'Update 15:35: native-agent takeover DID engage at 15:27 (queued revive+status executed, ''stack answering''),
+    Termux nest-agent replied — but sshd died again <15min later and now the whole phone tailnet is offline ~12min
+    (tailscale ping timeout, rx 0). Pattern is broader than sshd: MagicOS freezes the whole network stack intermittently
+    (Tailscale app + Termux + possibly Chaba FGS heartbeat all stall together, battery 97% discharging, wifi associated).
+    vc128+ probe fix ensures takeover engages duri'
 spec_verified: '2026-12-30'
 ansible: 'na: app/phone-side work, no playbook change'
 action:
