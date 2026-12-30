@@ -1,7 +1,7 @@
 id: tony-dell-repo-sync-vault-conflict
 title: tony-dell chaba-repo-sync failing every 15min — vault.yml merge conflict, exec checkout 500+ commits behind
-column: backlog
-updated: 2026-12-30 10:25
+column: doing
+updated: 2026-12-30 10:49
 tags:
 - tony-dell
 - git
@@ -27,11 +27,13 @@ spec: 'chaba-repo-sync.service on tony-dell (user unit, 15-min cadence, job:chab
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   queued_at: 1798554135
   task_class: verify_only
   executor: claude
   executor_source: queue
+  runner: tony-omen
+  attempts: 1
 ref: SYS-3047
 comms:
 - at: 2026-12-22 17:17
@@ -268,6 +270,10 @@ comms:
 - at: 2026-12-30 10:25
   from: chaba
   text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:49
+  from: tony-omen
+  text: claimed
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
-claim: {}
+claim:
+  since: 2026-12-30 10:49
