@@ -118,8 +118,12 @@ def main() -> int:
             try:
                 arts = json.loads(body).get("articles") or []
             except Exception as exc:
-                print(f"[bad json] {tag}: {exc}", flush=True)
-                arts = []
+                # Do NOT cache a bad-json slice — {"articles": []} would
+                # mark it fetched forever (same fix as the SET fetcher,
+                # 2026-12-30).
+                print(f"[bad json] {tag}: {exc} — slice NOT cached", flush=True)
+                time.sleep(30)
+                continue
             part.write_text(json.dumps({"articles": arts}))
             print(f"[ok] {tag}: {len(arts)} articles", flush=True)
             time.sleep(30)  # inter-slice pacing on top of retry backoff

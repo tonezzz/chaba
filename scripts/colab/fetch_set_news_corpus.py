@@ -139,8 +139,14 @@ def main() -> int:
             try:
                 arts = json.loads(body).get("articles") or []
             except Exception as exc:
-                print(f"[bad json] {tag}: {exc}", flush=True)
-                arts = []
+                # Do NOT cache a bad-json slice — writing {"articles": []}
+                # marks it fetched forever and silently zeroes the window
+                # (hit live 2026-12-30: GDELT returned a non-JSON body
+                # after 7x429 retries). Leave the slice absent so the
+                # next run retries it.
+                print(f"[bad json] {tag}: {exc} — slice NOT cached", flush=True)
+                time.sleep(30)
+                continue
             part.write_text(json.dumps({"articles": arts}))
             print(f"[ok] {tag}: {len(arts)} articles", flush=True)
             time.sleep(30)  # inter-slice pacing on top of retry backoff
