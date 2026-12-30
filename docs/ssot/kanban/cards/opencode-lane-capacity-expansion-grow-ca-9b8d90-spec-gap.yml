@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
 title: 'opencode-lane-capacity-expansion-grow-ca-9b8d90: spec-gap remainder (3 item(s))'
-column: backlog
-updated: 2026-12-31 04:23
+column: doing
+updated: 2026-12-31 04:30
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-110824-phase-1-pool-expansion-no-code covered only part of
   opencode-lane-capacity-expansion-grow-ca-9b8d90''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -72,12 +72,12 @@ action:
   - host:tony-omen
   - scripts/board/dispatch_repos.py
   - stacks/idc02/litellm/config.yaml
-  status: queued
+  status: running
   queued_at: 1798652358
   task_class: verify_only
   executor: claude
   executor_source: queue
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 evin-task-20261231-003837-remainder-of-opencode-lane-cap.service: Failed with result ''exit-code''.
     | devin-task-20261231-003837-remainder-of-opencode-lane-cap.service: Consumed 4.629s CPU time over 5.657s wall
     clock time, 287.7M memory peak.'
@@ -89,6 +89,7 @@ action:
   result: 'exit=1 evin-task-20261231-003837-remainder-of-opencode-lane-cap.service: Failed with result ''exit-code''.
     | devin-task-20261231-003837-remainder-of-opencode-lane-cap.service: Consumed 4.629s CPU time over 5.657s wall
     clock time, 287.7M memory peak.'
+  runner: tony-omen
 comms:
 - at: 2026-12-29 11:23
   from: chaba
@@ -678,10 +679,17 @@ comms:
 - at: 2026-12-31 04:23
   from: chaba
   text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:30
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-31 04:30
+  from: tony-omen
+  text: claimed
 ref: OPS-3619
 ansible: 'na: repo config/SSOT lane-pool expansion; host unit changes deploy via existing converge playbooks'
 claim:
-  since: 2026-12-31 00:36
+  since: 2026-12-31 04:30
 spec_verified: '2026-12-29'
 requests:
 - id: phase-3-s4-artifact-write-is-mechanicall-73ec2a
@@ -714,4 +722,3 @@ requests:
     re-target the 5 evidence + 2 drill envelopes to mn01, run the S4 evidence ladder there; idc02 stays S3 pending
     its own rollback/requalify decision
 review_kind: verify
-awaiting_action: true
