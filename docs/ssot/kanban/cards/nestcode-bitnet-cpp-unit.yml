@@ -1,7 +1,7 @@
 id: nestcode-bitnet-cpp-unit
 title: bitnet.cpp CPU inference unit on mn01/idc03 via ansible (nestcode infra revisit)
-column: doing
-updated: 2026-12-31 03:26
+column: review
+updated: 2026-12-31 03:31
 brief: 'Deferred-infra revisit item 2 (card nestcode-p0-followup-reps-ref-tests spec item 5 — gate MET on pc arm).
   Stand up bitnet.cpp CPU inference (BitNet b1.58 ~1.3GB) as a declared unit on mn01/idc03 via ansible, then evaluate
   as nestcode stage-1 candidate. CAUTION from follow-up data: stage-1 needs reliable JSON emission — llama3.2:3b
@@ -40,7 +40,7 @@ spec: 'Context: ssot.nest-bench.yml nestcode — stage-1 small model emits {pseu
   deferred with reason.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798657310
   touched_paths:
   - docs/kb/host-hygiene-rules.md
@@ -55,12 +55,14 @@ action:
     stale_running: 2026-12-31 02:01
     zero_commit: 2026-12-31 02:01
     zero_commit_streak: 1
-  verified: false
+  verified: true
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
     Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing'
   runner: tony-dell
   task_id: 25691231-022746-context-ssot-nest-bench-yml-ne
+  result: 'exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691231-022746-context-ssot-nest-bench-yml-ne.service:
+    Consumed 5min 40.487s CPU time over 58min 48.627s wall clock time, 1.2G memory peak, 572.8M memory swap peak.'
 comms:
 - at: 2026-12-30 03:15
   from: chaba
@@ -611,8 +613,34 @@ comms:
     declared ssot.services.yml + audit.hosts.yml. Fixed ctx bug (-c 2048 per-slot -> -c 4096 -np 1). Adapter: new
     --backend openai in run_eval/stage1_screen. SCREEN: 0/9 parse_ok (pc arm, partial — stopped on mn01 memory thrash
     + SIGKILL x2; decisive vs 80% gate). VERDICT: gate FAILED — HF GG'
+- at: 2026-12-31 03:31
+  from: tony-dell
+  text: 'finished (ok): exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691231-022746-context-ssot-nest-benc'
+- at: 2026-12-31 03:31
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 03:31
+  from: chaba
+  text: pushed dispatch/25691231-022746-context-ssot-nest-bench-yml-ne to origin
+- at: 2026-12-31 03:31
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 03:31
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-31 03:31
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 03:31
+  from: chaba
+  text: auto-merged 5ef23ed9 (dispatch/25691231-022746-context-ssot-nest-bench-yml-ne) → origin/master
+- at: 2026-12-31 03:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691231-022746-context-ssot-nest-bench-yml-ne,
+    branch dispatch/25691231-022746-context-ssot-nest-bench-yml-ne'
 ref: SYS-3694
 claim:
   since: 2026-12-31 02:26
-  session: 25691231-022746-context-ssot-nest-bench-yml-ne
 spec_verified: '2026-12-31'
+review_kind: verify
