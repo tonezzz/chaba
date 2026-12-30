@@ -12,7 +12,7 @@ note: 'idc02: systemctl --user is-active gev-gemini -> activating'
 help: 'Quadlet ~/.config/containers/systemd/gev-gemini.container on idc02 runs the Gemini Live bridge (image localhost/gev-gemini,
   Network=host, :8789 ws + :8790 cmd). Fix: ssh idc02 systemctl --user start gev-gemini. If the image is stale,
   rebuild on idc02 and restart the unit.'
-updated: '2026-12-30'
+updated: 2026-12-30 20:11
 comms:
 - at: 2026-12-23 06:34
   from: tony
@@ -30,5 +30,12 @@ comms:
 - at: 2026-12-30 19:41
   from: tony
   text: closed by tony
+- at: 2026-12-30 20:11
+  from: chaba
+  text: '[fix 2026-12-30] Root cause: stale podman containers in ''Created'' state blocked quadlet start — ''container
+    already exists / dependent containers'' error, restart counter 7,546. Removed stale gev-cmd-relay + restarted
+    gev-gemini.service/gev-cmd-relay.service on idc02; both active, containers Up, bridge listening ws://0.0.0.0:8789
+    + cmd endpoint 127.0.0.1:8790. Verified stable >60s. If quadlet recreates this state again, check for name/network
+    collision in ansible/files/idc02/containers/.'
 action:
   status: done
