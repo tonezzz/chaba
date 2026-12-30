@@ -1,7 +1,7 @@
 id: nestcode-bitnet-cpp-unit
 title: bitnet.cpp CPU inference unit on mn01/idc03 via ansible (nestcode infra revisit)
 column: doing
-updated: 2026-12-31 03:14
+updated: 2026-12-31 03:26
 brief: 'Deferred-infra revisit item 2 (card nestcode-p0-followup-reps-ref-tests spec item 5 — gate MET on pc arm).
   Stand up bitnet.cpp CPU inference (BitNet b1.58 ~1.3GB) as a declared unit on mn01/idc03 via ansible, then evaluate
   as nestcode stage-1 candidate. CAUTION from follow-up data: stage-1 needs reliable JSON emission — llama3.2:3b
@@ -604,6 +604,13 @@ comms:
   from: chaba
   text: 'stagnation gate: warn (noul p=0.27546425931617735 choice=warn backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-31 03:26
+  from: devin
+  text: 'DONE (attempt 2, commits 6aa4bb0f3d9 + 0df4bb8b49a). INFRA: bitnet-server.service live+enabled on mn01
+    via ansible/playbooks/mn01-bitnet-server.yml — OpenAI-compat http://100.106.196.22:11680, ~8-10 tok/s idle,
+    declared ssot.services.yml + audit.hosts.yml. Fixed ctx bug (-c 2048 per-slot -> -c 4096 -np 1). Adapter: new
+    --backend openai in run_eval/stage1_screen. SCREEN: 0/9 parse_ok (pc arm, partial — stopped on mn01 memory thrash
+    + SIGKILL x2; decisive vs 80% gate). VERDICT: gate FAILED — HF GG'
 ref: SYS-3694
 claim:
   since: 2026-12-31 02:26
