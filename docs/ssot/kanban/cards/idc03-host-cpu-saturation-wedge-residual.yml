@@ -1,7 +1,7 @@
 id: idc03-host-cpu-saturation-wedge-residual
 title: idc03 host CPU saturation — residual mddb wedge driver after MEM-3515
-column: doing
-updated: 2026-12-30 11:38
+column: review
+updated: 2026-12-30 11:43
 brief: idc03 (4c/16G) runs at load 14-24 with mddb leader+cms, ollama LLM (qwen3:8b at ~94% CPU for 10h+), and 49
   user services. mddb-cms wedged again overnight 12-28/29 from host contention even with the embed-store-park fix
   live — write handlers hit 19m vs 2m timeout, search slots 4/4 rejecting. The embed amplifier is fixed; host capacity
@@ -237,17 +237,36 @@ comms:
     embed backlog drained ~1/s into local llama-server 134% CPU + 2 embed workers in mddb-ops 74% CPU. Fix shipped+live:
     MDDB_EMBEDDING_AUTODETECT=0 in stacks/idc03/mddb-ops/mddb-ops.container (committed fe0d10b on dispatch branch),
     live quadlet updated, restarted 11:24. Verifi'
+- at: 2026-12-30 11:43
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261230-111821-evidence-2026-12-29-07-50-olla/transcript.json
+    | devin-task-20261230-1'
+- at: 2026-12-30 11:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 11:43
+  from: chaba
+  text: pushed dispatch/20261230-111821-evidence-2026-12-29-07-50-olla to origin
+- at: 2026-12-30 11:43
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 11:43
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/idc03-memory-guard.yml
 action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   queued_at: 1798600871
   runner: mn01
   attempts: 1
   task_id: 20261230-111821-evidence-2026-12-29-07-50-olla
+  result: 'exit=0 share/devin-dispatch/tasks/20261230-111821-evidence-2026-12-29-07-50-olla/transcript.json | devin-task-20261230-111821-evidence-2026-12-29-07-50-olla.service:
+    Consumed 32.280s CPU time over 20min 21.944s wall clock time, 491.9M memory peak.'
+  verified: false
 claim:
   since: 2026-12-30 11:17
-  session: 20261230-111821-evidence-2026-12-29-07-50-olla
+review_kind: verify
