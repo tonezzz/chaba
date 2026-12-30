@@ -2,7 +2,7 @@ id: mddb-ops-rss-growth-write-path
 title: mddb-ops RSS regrows ~700-1000MB per 6h cycle to MemoryHigh — write-path/memory optimization (restart-cadence
   experiment follow-up)
 column: doing
-updated: 2026-12-31 00:41
+updated: 2026-12-31 00:47
 priority: medium
 tags:
 - mddb
@@ -387,6 +387,13 @@ comms:
     go stale within hours — check parent-card LATER comm; "bbolt delete cost explodes with file bloat + meta-index
     size + host memory pres; mddb-fork is not checked out on dispatch hosts; clone into `.dispatch-scratch/` ; [conformance-drift-stale-unit-installers-20261221]
     primer inj'
+- at: 2026-12-31 00:47
+  from: devin
+  text: 'progress: live /metrics on :11026 (2.1h into 22:30 cycle) — go_memstats sys=916MiB vs heap_inuse 325-655MB
+    (alloc bursts ~8MB/s, GC sawtooth caught live: inuse 325->655MB in 40s), goroutines=18 flat, embedding_provider_configured=0.
+    DB file already regrown to 17.5GB. Root cause confirmed: GOMEMLIMIT=4096MiB sits ABOVE cgroup MemoryHigh=1536M
+    — same inversion that wedged ops on 12-12 (fixed to 1300MiB then; re-broken 12-28 under stale 16.7GB-cgroup
+    premise). Landing GOMEMLIMIT revert + writing an'
 note: Filed by dispatch 25691230-111553-remainder-of-restart-cadence-e (experiment 7-day review, verdict KEEP-6h).
 ref: MEM-3741
 claim:
