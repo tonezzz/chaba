@@ -1,0 +1,58 @@
+title: Sector-sympathy peer drift after single-name jumps — NULL for lagged propagation
+subtitle: Card sector-sympathy-lag-peer-drift-after-sin-1ac82f (OPS-3661) — research/sector_sympathy_peer_drift.py; research-only, no registry entry
+icon: target
+
+report:
+  status: completed
+  completed_at: "2026-12-30"
+  card: sector-sympathy-lag-peer-drift-after-sin-1ac82f
+  summary: |
+    Event study: 41,705 |ret|>2% events on the 29-name jump-score
+    universe (2000-01 -> 2026-12), peers = same-sector members of
+    set_pit_sectors.csv with set_pit_stocks_tr TR panels (188 panels,
+    delisted included), forward peer returns h=1,2,3,5 vs non-event
+    sector-day baseline (29,299 event / 38,080 baseline sector-day obs).
+    Pooled result LOOKS like sympathy: up-jump peers +81.5bp h5 (t=11.0),
+    +29.8bp excess vs unconditional baseline; dn-jump peers underperform
+    baseline by -24.3bp h5 — shock-direction propagation both ways, and
+    yearly-stable (23-27/27 yrs positive, unlike OPS-3660 own-name drift).
+    BUT the mechanism test kills the lead-lag interpretation: (1)
+    co-move split — drift is +39.5bp h5 (t=8.3) only when peers ALREADY
+    moved >=+0.5% with the shock on day d; peers that had not moved show
+    +15.3bp h5 (t=1.4, flat across h) — no reliable lagged catch-up.
+    (2) matched baseline — non-event sector-days whose peer basket
+    already moved >=+0.5% in the shock direction produce IDENTICAL
+    forward returns (up-event excess vs matched = -0.2bp at h5;
+    dn = -9.7bp). The jump adds nothing beyond sector co-movement +
+    ordinary sector momentum. (3) episode-collapse (>5d gap) drops
+    pooled t to ~1.5 — significance rides on clustered sector-shock days.
+    Verdict: post-jump peer drift exists vs unconditional baseline but
+    is fully explained by contemporaneous co-movement/momentum, NOT by
+    lagged cross-sectional propagation. No tradeable sympathy edge;
+    negative result documented. Corrects prior audit note: FIN/TRANS
+    scored names are singletons but their SECTORS have 20/15 map peers —
+    events on AEONTS/RCL do have peer baskets.
+  verification: |
+    - experiments/gold-thb-usd-causality/research/sector_sympathy_peer_drift.py
+      runs clean on the shared data tier ($DATA_DIR/gold-thb-usd-causality/data,
+      system python3 + numpy only, ~20s).
+    - JSON: docs/reports/2026-12-30-sector-sympathy-peer-drift.json
+      (pooled/by-sector/by-year/comove-split/episode robustness/matched
+      baseline per horizon).
+    - Report: docs/reports/2026-12-30-sector-sympathy-peer-drift.md.
+
+lessons:
+  - Event-study "sympathy/drift" results MUST include a momentum-matched
+    baseline (condition on the peer basket's own event-day move) —
+    unconditional-baseline excess can be 100% sector co-movement +
+    momentum; here +30bp pooled collapsed to ~0bp matched.
+  - set_jump_risk_scores.csv + set_pit_sectors.csv + set_pit_stocks_tr
+    ARE in the shared tier on mn01 (contrary to the older
+    satellite-gap note — tier has since been populated); 29 scored
+    names but sector map gives 3-33 peers per event sector.
+  - Sector-day aggregation is mandatory with 41.7k clustered events —
+    event-level t-stats overstate significance ~4x (t=11 -> t=1.5 after
+    episode collapse).
+  - sym_ret (sign-aligned) is misleading when the baseline itself drifts
+    (SET peer baskets +52bp/5d over sample) — report raw-vs-baseline
+    excess per sign, not just sign-aligned means.
