@@ -112,25 +112,38 @@ def autonomous_dims(reg: dict, asof: date) -> dict[str, dict]:
         .set_index("date")["tonnes"]
     gld = gld[gld.index.date <= asof].dropna()
     if len(gld) > 60:
-        d30 = gld.iloc[-1] - gld.iloc[-31]
-        hist = (gld.iloc[::-1].rolling(30).sum()).dropna()
-        raw = (d30 - hist.tail(252).mean()) / (hist.tail(252).std() + 1e-9)
-        out["etf_flow"] = {"value": clamp(raw / 3.0),
-                           "detail": f"GLD 30d={d30:+.1f}t z={raw:+.2f}"}
+        flow30 = gld.diff().rolling(30).sum().dropna()
+        flow30 = flow30[flow30.index.date <= asof]
+        if len(flow30) > 60:
+            raw = zscore(flow30, 252)
+            out["etf_flow"] = {
+                "value": clamp(raw / 3.0),
+                "detail": f"GLD 30d={flow30.iloc[-1]:+.1f}t "
+                          f"z={raw:+.2f}"}
 
-    try:
-        ns = load_csv("news_sentiment_xau_hist.csv")
-        datecol = ns.columns[0]
-        valcol = [c for c in ns.columns if c != datecol][0]
-        ns[datecol] = pd.to_datetime(ns[datecol])
-        ns = ns[ns[datecol].dt.date <= asof].sort_values(datecol)
-        if len(ns):
-            v = float(ns[valcol].iloc[-1])
-            out["sentiment_news"] = {
-                "value": clamp(v if abs(v) <= 1 else math.tanh(v)),
-                "detail": f"lexicon={v:+.3f} @ {ns[datecol].iloc[-1].date()}"}
-    except Exception as e:
-        print(f"warn: sentiment feed: {e}", file=sys.stderr)
+    # live sentiment first (daily job refreshes these); _hist is a
+    # static GDELT backfill that stops updating — using it pins the dim
+    for sname in ("news_sentiment_xau_lexicon.csv",
+                  "news_sentiment_xau.csv",
+                  "news_sentiment_xau_hist.csv"):
+        try:
+            ns = load_csv(sname)
+            datecol = ns.columns[0]
+            valcol = "score" if "score" in ns.columns else \
+                [c for c in ns.columns if c != datecol][0]
+            ns[datecol] = pd.to_datetime(ns[datecol])
+            ns = ns[ns[datecol].dt.date <= asof].sort_values(datecol)
+            if len(ns):
+                v = float(ns[valcol].iloc[-1])
+                out["sentiment_news"] = {
+                    "value": clamp(v if abs(v) <= 1 else math.tanh(v)),
+                    "detail": f"lexicon={v:+.3f} @ "
+                              f"{ns[datecol].iloc[-1].date()} ({sname})"}
+                break
+        except FileNotFoundError:
+            continue
+        except Exception as e:
+            print(f"warn: sentiment feed {sname}: {e}", file=sys.stderr)
 
     out.update(domestic_premium(xau_close, thb_close, asof))
     return out
