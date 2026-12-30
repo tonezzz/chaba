@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-30 20:24
+updated: 2026-12-30 21:22
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,11 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-27 06:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: chaba-cached-videos — was failing (consecutive-failures:6),
-    now green.'
-  req: jhs-tony_dell-chaba-cached-videos-rec-e4
 - at: 2026-12-27 07:24
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: ansible-converge-check (Ansible converge-check digest (--check
@@ -1080,6 +1075,13 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: set50-factsheet-collect — was failing (timer-no-next-elapse;
     zero-successes:1 attempt(s), 0 success(es) in journal window), now green.'
   req: jhs-tony_dell-set50-factsheet-collect-rec-e5
+- at: 2026-12-30 21:22
+  from: devin
+  text: 'Verified sweep 2026-12-30 ~21:30 (4 jobs): devnest-capacity-broker RECOVERED (green; chronic 561-failure
+    streak ended — PR #502 fix holding). data-census RECOVERED — manual run passed 25/25, reports published 2026-12-30T135436Z;
+    12-28 exit-1 was transient, next timer 01-04. aihub-credit-usage-sweep exits crit BY DESIGN: Devin on-demand
+    spend $3.83 flagged for awareness (dump 2026-12-30T13-42-27-554Z_devin_usage.json) — not a bug, spend decision
+    is Tony''s. wp-cam-snapshot success.'
 action:
   status: done
 spec_verified: '2026-12-29'
