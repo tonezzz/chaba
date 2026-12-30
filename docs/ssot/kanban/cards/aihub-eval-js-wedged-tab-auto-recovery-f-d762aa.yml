@@ -1,7 +1,7 @@
 id: aihub-eval-js-wedged-tab-auto-recovery-f-d762aa
 title: aihub eval_js wedged-tab auto-recovery for non-lib consumers
-column: doing
-updated: 2026-12-30 20:14
+column: backlog
+updated: 2026-12-30 20:15
 priority: medium
 tags:
 - aihub
@@ -21,8 +21,8 @@ spec: '2026-12-30 ~10:36-10:54 ICT the wma1.settrade.com tab wedged: every eval_
   next natural wedge OR inject test by reloading tab mid-run.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798603605
+  status: queued
+  queued_at: 1798636538
   touched_paths:
   - host:tony-dell
   - scripts/lib/settrade_api.py
@@ -32,9 +32,10 @@ action:
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: con01
   repo: chaba
   attempts: 1
+  result: 'start failed: devin-lane gate: devin-lane gate: daily_cap'
+  last_failure: 'start failed: devin-lane gate: devin-lane gate: daily_cap'
 comms:
 - at: 2026-12-30 11:06
   from: chaba
@@ -307,6 +308,10 @@ comms:
 - at: 2026-12-30 20:14
   from: con01
   text: claimed
+- at: 2026-12-30 20:15
+  from: con01
+  text: 'finished (failed): start failed: devin-lane gate: devin-lane gate: daily_cap — auto-retry queued (attempt
+    2/2) (column -> backlog)'
 ref: SYS-3737
 ansible: 'na: repo code change - eval_js retry/reload across scripts/lib consumers; no repeatable host provisioning'
 claim:
