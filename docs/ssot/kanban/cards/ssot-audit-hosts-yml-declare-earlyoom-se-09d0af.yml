@@ -1,7 +1,7 @@
 id: ssot-audit-hosts-yml-declare-earlyoom-se-09d0af
 title: 'ssot.audit.hosts.yml: declare earlyoom.service + per-host EARLYOOM_ARGS on every host that runs it'
 column: doing
-updated: 2026-12-30 16:57
+updated: 2026-12-30 17:02
 priority: low
 tags:
 - conformance
@@ -384,6 +384,13 @@ comms:
     excludes hosts with an active devin-task-* unit from BOTH; no chaba-audit.service/chaba-audit-full.service entries
     exist in ssot.audit.host; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be;
     [ansible-repo-sync-recover] repo-sync-recover RECOVER: classe'
+- at: 2026-12-30 17:02
+  from: devin
+  text: done on dispatch/20261230-165655-conformance-sweep-2026-12-13-e (acaffd7a + outcome doc). Declared earlyoom.service
+    (system/active/critical:false) on tony-dell, tony-omen, mn01, idc02 with per-host EARLYOOM_ARGS notes (dell
+    --avoid devin-desktop|devin OPS-1603, idc02 --avoid jev OPS-1516, omen/mn01 bare -r 3600). Verified live via
+    ssh + audit-hosts.py dry-run on all 4 — zero earlyoom deltas. con01/macbook have no earlyoom installed; kk-mac/chaba-phone/michael-ha/idc01
+    out of audit scope. spec_co
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
