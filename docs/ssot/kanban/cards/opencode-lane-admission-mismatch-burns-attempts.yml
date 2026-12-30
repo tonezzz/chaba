@@ -1,7 +1,7 @@
 id: opencode-lane-admission-mismatch-burns-attempts
 title: 'opencode lane: non-target hosts claim staged-envelope cards and burn attempts on admission mismatch'
 column: doing
-updated: 2026-12-31 00:55
+updated: 2026-12-31 01:03
 priority: high
 tags:
 - opencode-lane
@@ -189,6 +189,12 @@ comms:
     finished (failed): start failed: stag; [litellm-or-credits-poll-spend-hook-dedup] finished (failed): start failed:
     stag; [mddb-ref-artifact-landing-audit] finished (failed): start failed: staged profil; [mddb-ref-artifact-landing-audit]
     finished (failed): start fa'
+- at: 2026-12-31 01:03
+  from: devin
+  text: 'progress: reproduced — envelope pins model=litellm/agent-local (staged pre-OPS-3548) but doc-draft profile
+    default_for_lane.free_lane now resolves litellm/gemini-3.5-flash-lite, so every pool host fails prepare_profile_dispatch
+    expected-fields at start. Fix: extract the deterministic admission contract into a shared check and defer on
+    it at claim.'
 ref: KNB-3781
 claim:
   since: 2026-12-31 00:54
