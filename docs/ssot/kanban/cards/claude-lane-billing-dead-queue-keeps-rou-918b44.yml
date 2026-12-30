@@ -1,7 +1,7 @@
 id: claude-lane-billing-dead-queue-keeps-rou-918b44
 title: claude lane billing-dead — queue keeps routing verify/report cards to a broke executor
 column: doing
-updated: 2026-12-30 18:07
+updated: 2026-12-30 18:09
 priority: high
 spec: 'Found 2026-12-30 fleet assessment: ALL 28 executor=claude queued cards are unrunnable — tony-omen is the
   only CLAUDE_LANES=1 host and its claude CLI returns billing_error "Credit balance is too low" (apiKeySource /login
@@ -28,6 +28,7 @@ action:
   executor_source: queue
   runner: tony-omen
   attempts: 1
+  task_id: 20261230-180908-found-2026-12-30-fleet-assessm
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3768
 comms:
@@ -181,5 +182,16 @@ comms:
 - at: 2026-12-30 18:07
   from: tony-omen
   text: claimed
+- at: 2026-12-30 18:09
+  from: chaba
+  text: started devin-task-20261230-180908-found-2026-12-30-fleet-assessm on tony-omen (dispatch executor=claude)
+- at: 2026-12-30 18:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane card)
+    m; lane_envelope stage/lane mismatch (S3 envelope on an S2 free_lane card) makes ev; tony-omen claude executor
+    failed 2x in ~4s (infra, not task) — fallback to devin; [devin-lane-rate-limit-governance] tony-dell defers:
+    executor=claude declared bu; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 8 (110824, con01): re-;
+    [vi-shadow-race-wait] routing edited: lane=codemod, executor='
 claim:
   since: 2026-12-30 18:07
+  session: 20261230-180908-found-2026-12-30-fleet-assessm
