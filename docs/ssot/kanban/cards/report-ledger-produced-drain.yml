@@ -1,7 +1,7 @@
 id: report-ledger-produced-drain
 title: 'report-ledger: 94 produced-undelivered + 34 open — drain or tune status logic'
 column: backlog
-updated: 2026-12-30 15:34
+updated: 2026-12-30 16:05
 brief: 'docs/ssot/generated/report-ledger.yml (2026-12-30): 218 requests, 128 not-delivered (94 produced, 34 open).
   ''produced'' is heuristic artifact-match — many are likely false positives or cards legitimately still open. No
   recurring drain job; lab-report-delivery-digest card is archived. Either schedule a sweep that verifies artifact->delivery
@@ -91,14 +91,22 @@ comms:
 - at: 2026-12-30 15:34
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 16:05
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: opencode pilot reroute — claude lane billing-dead
+    (OPS-3768)'
+- at: 2026-12-30 16:05
+  from: devin
+  text: put on hold — re-route to opencode staged lane
 spec_verified: '2026-12-30'
 ansible: 'na: app/phone-side work, no playbook change'
-review_kind: verify
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798619068
   task_class: report_triage
   executor: claude
   executor_source: queue
+  lane: free_lane
 claim: {}
+review_kind: verify
