@@ -1,0 +1,97 @@
+id: bank-momfit-cluster-fwd21-recheck-2027-01-21
+title: BANK momfit-cluster fwd21 final mark (time-gated >=2027-01-21)
+column: backlog
+updated: 2026-12-30 15:54
+brief: TIME-GATED — do not run before 2027-01-21 ICT. Final fwd21 mark for the 2026-12-22 BANK sector-momfit-cluster
+  fire (parent bank-momfit-cluster-follow-through-is-th-b4ed92, closed 2026-12-30). Interim analysis + accrued marks
+  live in docs/reports/set-bank-momfit-cluster-followthrough-2026-12-30.{md,json}.
+priority: low
+tags:
+- trading
+- anomaly
+- bank
+- time-gated
+spec: 'TIME-GATED VERIFY — do not treat as runnable before 2027-01-21 ICT (fwd21 = 21st trading day after the 2026-12-22
+  fire; only Jan-1 holiday assumed; if Thai market calendar differs, use the 21st SET trading day on/after 2027-01-20).
+  If dispatched earlier: record whatever marks exist, post a comms note that the window has not elapsed, and leave
+  the card un-done — do NOT mark done on a partial window.
+
+
+  Parent: bank-momfit-cluster-follow-through-is-th-b4ed92 (OPS-3316). Prior dispatch 20261230-073513 merged fwd5
+  marks (fire-5 EW +2.72% at 12-29 close, 5/5 positive); this card owns ONLY the fwd21 mark.
+
+
+  Members (reconstructed from data/set_anomaly_scan/state.json runs 2026-12-21/12-22, tier $DATA_DIR/gold-thb-usd-causality/data):
+  fire-5 = TCAP, KKP, BBL, TTB, KBANK; extended-7 adds KTB (joined 12-23) and BAY (joined 12-29). Do NOT include
+  SCB/TISCO — BANK sector members that never qualified as momfit gainers.
+
+
+  Task: mark each member from 2026-12-22 close to the 2027-01-21 close using set_pit_stocks daily bars (tier path
+  above; if the tier lags the last session, top up with Yahoo .BK raw closes — same source/convention as experiments/gold-thb-usd-causality/live/set_anomaly_scan.py;
+  the 12-29 top-up method is documented in the followthrough report). Compute per-name fwd21 = close[mark]/close[fire]-1
+  plus EW mean/median/hit>0 for fire-5 and ext-7; also BANK sector EW (9 names: BAY BBL KBANK KKP KTB SCB TCAP TISCO
+  TTB) and SET index fwd21 over the same window (SET 12-22 close 1454.66 per report; derive later closes from panel/yahoo
+  as the morning dispatch did).
+
+
+  Baselines (docs/reports/set-sector-momfit-cluster-2026-12-22.json member_stats + followthrough report bank_cluster_days):
+  member fwd21 event means up +2.90% (n=10888) / dn +1.12% (n=1330) — fire-day regime was FLAT so dn is the honest
+  comp, up for reference; BANK cluster-day sector fwd21 up mean +2.55% (n=100), dn n<=3 not meaningful. Accrued-to-date
+  reference at 2026-12-29: fire-5 EW +2.72%, ext-7 +2.86%, sector +2.57%, SET +2.11%. Historical analog (sector
+  fwd5>=+2.5% -> fwd21): BANK n=23 mean +7.33%/median +6.99%; all-sector n=741 mean +7.99%; dn-regime pooled n=80
+  mean +7.33% — momentum-persistence prior only, wide dispersion.
+
+
+  Verdict rule (from parent report): EW fwd21 >= +2% with hit >= 0.6 -> persist confirmed; < +1% or majority negative
+  -> decay/noise; in between -> report numbers and keep provisional. Post the mark table + verdict as card comms
+  AND append a ''## fwd21 final mark (2027-01-21)'' section to docs/reports/set-bank-momfit-cluster-followthrough-2026-12-30.md
+  (or a new dated report file if cleaner) with a JSON sibling carrying per-name closes/marks.
+
+
+  Done-when: fwd21 marks computed from real closes on/after 2027-01-21 vs the baselines above, verdict persist/decay/noise
+  recorded on this card.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/reports/set-bank-momfit-cluster-followthrough-2026-12-30
+  - docs/reports/set-bank-momfit-cluster-followthrough-2026-12-30.md
+  - docs/reports/set-sector-momfit-cluster-2026-12-22.json
+  - experiments/gold-thb-usd-causality/live/set_anomaly_scan.py
+ref: OPS-3769
+comms:
+- at: 2026-12-30 15:54
+  from: tony
+  text: filed unarmed/time-gated by dispatch 20261230-154711 — release with do=queue on/after 2027-01-21 ICT (fwd21
+    mark date for the 12-22 BANK momfit-cluster fire)
+- at: 2026-12-30 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-30 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-30 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-follow-through-is-th-b4ed92-spec-gap'' (doing/running
+    shares 073513, 20261230, b4ed92, cluster, mark, member)'
+- at: 2026-12-30 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    ict, parent, recheck, recorded)'
+- at: 2026-12-30 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares bar, compute, panel, pit, stock, ttb)'
+- at: 2026-12-30 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-heldout-tests'' (review/queued shares derive, final, raw,
+    reference)'
+- at: 2026-12-30 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares bar, exist, honest,
+    mean, yahoo)'
+- at: 2026-12-30 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares between,
+    pit, regime, treat)'
