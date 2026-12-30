@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: done
-updated: 2026-12-30 12:15
+updated: 2026-12-30 12:16
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -529,6 +529,22 @@ comms:
   text: 'pub milestone: card verified: mddb-data-consolidation-eval on idc03 — merged f52e84ca (dispatch/20261230-120549-research-done-2026-12-22-githu
     from con01) -> origin/master — verified — auto- — merged f52e84ca (dispatch/20261230-120549-research-done-2026-12-22-githu
     from con01) -> origin/master — verified — auto-closed [evt-451457758707ba6e]'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-120549-research-done-2026-12-22-githu,
+    branch dispatch/20261230-120549-research-done-2026-12-22-githu on con01'
+- at: 2026-12-30 12:16
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-30 12:16
+  from: chaba
+  text: pushed dispatch/20261230-120549-research-done-2026-12-22-githu to origin
+- at: 2026-12-30 12:16
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-30 12:16
+  from: chaba
+  text: 'test gate timed out — docs-only diff merged anyway (gate: timeout-override)'
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
