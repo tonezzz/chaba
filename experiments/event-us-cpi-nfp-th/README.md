@@ -31,10 +31,10 @@ month), `direction` (hot|cold|inline), `direction_method`,
 
 ## Sources / rebuild
 
-`data/ziplime_macro_events.csv` — ZipLime/us-economic-events (HF):
+`sources/ziplime_macro_events.csv` — ZipLime/us-economic-events (HF):
 embargo-read release timestamps + actuals (CPI_ALL_MOM, CPI_ALL_YOY,
 NONFARM_PAYROLLS_CHANGE), coverage through Dec-2026.
-`data/consensus_occurrences.csv` — Investing.com calendar snapshot.
+`sources/consensus_occurrences.csv` — Investing.com calendar snapshot.
 
 ```bash
 python3 build_catalog.py   # rewrites catalog/events.jsonl

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build catalog/events.jsonl — US CPI + NFP releases 2021→now (OPS-3722).
 
-Sources (both committed under data/ for provenance):
+Sources (both committed under sources/ for provenance):
 - ziplime_macro_events.csv — ZipLime/us-economic-events (HF dataset):
   embargo-read release timestamps + actuals, BLS Employment Situation
   and CPI reports. Headline prints: CPI_ALL_MOM / CPI_ALL_YOY /
@@ -23,7 +23,7 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-DATA = HERE / "data"
+DATA = HERE / "sources"
 OUT = HERE / "catalog" / "events.jsonl"
 
 A2F = {"positive": "hot", "negative": "cold", "neutral": "inline"}
