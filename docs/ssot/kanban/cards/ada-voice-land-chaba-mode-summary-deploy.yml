@@ -1,7 +1,7 @@
 id: ada-voice-land-chaba-mode-summary-deploy
 title: 'ada-voice: land CHABA_MEMORY session-summary fix + prod deploy gate'
 column: review
-updated: 2026-12-31 00:30
+updated: 2026-12-31 00:45
 brief: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane). Lands stranded commit bfe62e5b
   (CHABA_MEMORY=1 guest lanes skip _update_summary MDDB/bank writes — kills the KeyError ''personal'' bank spam
   on ada-guest :8011) onto ada-voice origin/main, then deploy-preflight owns the idc03 prod deploy on approve.'
@@ -96,6 +96,7 @@ action:
   attempts: 2
   sweep:
     stale_running: 2026-12-30 17:15
+    close_held: 2026-12-31 00:45
   verified: true
   last_failure: unit did not exit 0 (exit_code=1) — unmerged partial work isn't auto-merged
   runner: tony-macbook
@@ -524,6 +525,9 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-001621-land-deploy-dispatch-carries-d,
     branch dispatch/20261231-001621-land-deploy-dispatch-carries-d on tony-macbook'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''deploy-ada-voice-land-chaba-mo''] block close)'
 claim:
   since: 2026-12-31 00:15
 review_kind: verify
