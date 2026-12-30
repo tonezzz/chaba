@@ -1,0 +1,183 @@
+id: phone-screen-to-tv-hls-cast-spec-gap
+title: 'phone-screen-to-tv-hls-cast: spec-gap remainder (4 item(s))'
+column: backlog
+updated: 2026-12-31 02:30
+brief: 'Auto-carded by merge-sweep: dispatch 25691231-015820-goal-live-phone-screen-chromec covered only part of
+  phone-screen-to-tv-hls-cast''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of phone-screen-to-tv-hls-cast — spec_coverage gap declared by dispatch 25691231-015820-goal-live-phone-screen-chromec
+  (outcome doc dispatch-outcome-25691231-015820-goal-live-phone-screen-chromec.md).
+
+  Parent card: docs/ssot/kanban/cards/phone-screen-to-tv-hls-cast.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=phone-screen-to-tv-hls-cast sig=b101173144d5c906 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - CAPTURE: Shizuku APK + rish shell-uid screenrecord on device
+
+  - MANUAL/TONY STEPS: Shizuku install, wireless-debug start, DHCP reservation, TV plug
+
+  - VERIFY: on-device h264 proof, LAN curl 200, play_media->TV, latency, clean stop, svc respawn
+
+  - Deploy via phone-node.yml deploy-stack
+
+
+  --- parent spec (context) ---
+
+  GOAL: live phone-screen -> Chromecast, phone-only infrastructure.
+
+
+  VERIFIED FINDINGS (do not re-litigate):
+
+  - Phone = HONOR NAA-LX2, Android 15/MagicOS 9, no root, tailnet 100.92.65.6, sshd :8022 (key id_ed25519_phone
+  from idc03, id_ed25519_phone_dell from tony-dell). SSOT: docs/ssot/apps/ssot.apps.android-node.yml.
+
+  - Termux uid u0_a218 CANNOT capture screen: /system/bin/screenrecord -> ''ERROR: no display''; /system/bin/screencap
+  -> ''Failed to take screenshot''. No adb binary in Termux. ffmpeg + python3 ARE installed.
+
+  - phoneapp.py (canonical: scripts/host/chaba-phone/phoneapp.py; deployed on phone :8000 binding 127.0.0.1 + tailnet
+  IP only — SEC-3569, write API unauthenticated, NEVER widen to 0.0.0.0/LAN) already serves files at /api/compose_audio
+  and demonstrates the phone-hosted-URL pattern (compose_cast POSTs {type:audio,url} to input-bridge /pub).
+
+  - Chromecast is on the HOME LAN (192.168.2.x) — it CANNOT reach the phone''s tailnet IP. The HLS URL must be served
+  on the phone''s LAN IP, which is DHCP-floats (currently 192.168.2.92). Needs a DHCP reservation on the router
+  (Tony step) OR mDNS hostname if Chromecast resolves it (verify; likely not — prefer reservation).
+
+  - tony-ha media_player.tony_tv_cast is the target; TV plug switch.plug_tv may be off (wake first). Verify-after-act:
+  is_playing/is_streaming after play_media, not just the service call.
+
+
+  DESIGN:
+
+  1. CAPTURE (needs shell UID): install Shizuku APK on phone, start via wireless debugging (survives reboot; Shizuku
+  starter app re-arms). Then ''pkg install rish'' in Termux -> rish gives shell-uid command exec. Test: rish -c
+  ''/system/bin/screenrecord --help'' and confirm --output-format=h264 (raw Annex-B to stdout) exists on MagicOS
+  Android 15 screenrecord. If h264 raw unsupported, fallback: screenrecord mp4 segments loop -> ffmpeg -f concat/hls.
+
+  2. PIPELINE: rish screenrecord --output-format=h264 --size 1280x720 --bit-rate 4000000 - | ffmpeg -f h264 -i pipe:0
+  -c copy -f hls -hls_time 2 -hls_list_size 6 -hls_flags delete_segments+append_list /sdcard/hls/live.m3u8 — all
+  inside a svc.sh-supervised script (e.g. ~/cast-hls.sh + svc wrapper). NOTE CachedFreezerManager freezes Termux
+  when screen off+locked — cast dies on lock; acceptable v1, document it (phone stays awake during cast via wake-lock
+  or accept limitation).
+
+  3. SERVE (SEC-3569-safe): separate tiny read-only HTTP server bound to the phone''s LAN IP serving ONLY /hls/*
+  (no write API) — e.g. python3 http.server subclass or a new route in a dedicated process; do NOT expose phoneapp
+  :8000 on LAN. Alternatively token-gate a /hls route — prefer the separate bind, simplest audit story.
+
+  4. CAST: HA side — rest_command/script or direct call: media_player.play_media on media_player.tony_tv_cast with
+  media_content_type ''video'' and URL http://<phone-lan-ip>:<port>/hls/live.m3u8. Provide scripts/phone/cast-tv.sh
+  {start|stop|status} on a host for manual + Ada use later. Stop = pkill capture/ffmpeg + media_player.turn_off
+  or play_media stop.
+
+  5. APP SURFACE (optional v1.1): /api/cast_start|cast_stop|cast_status on phoneapp.py so the WebAPK gets a cast
+  button; Ada tool later.
+
+
+  MANUAL/TONY STEPS (cannot be automated):
+
+  - Install Shizuku APK (github release) on the phone.
+
+  - Start Shizuku via wireless debugging (developer options already enabled; port ephemeral — starter app handles
+  discovery).
+
+  - DHCP reservation for the phone''s WiFi MAC on the router so LAN IP is stable.
+
+  - Plug in TV (switch.plug_tv) if off.
+
+
+  VERIFY:
+
+  - rish screenrecord produces h264 stream on-device (proof before building).
+
+  - ffmpeg produces live.m3u8 + segments; curl the LAN URL from tony-dell returns 200.
+
+  - media_player.play_media -> TV shows live screen; measure latency (screenrecord is live, ffmpeg hls ~2-4s glass-to-glass
+  is fine).
+
+  - Stop path clean; svc.sh respawns capture after kill.
+
+  - Update ssot.apps.android-node.yml services list + ssot.apps.vcast.yml cast-lane section when done.
+
+
+  OUT OF SCOPE: multiple TVs (only one Chromecast on tony-ha), web-page UI on TV (still needs omen cast-browser
+  renderer — Chromecast cannot render HTML), interactive control of the phone from TV.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/apps/ssot.apps.android-node.yml
+  - docs/ssot/kanban/cards/phone-screen-to-tv-hls-cast.yml
+  - host:idc03
+  - host:tony-dell
+  - host:tony-ha
+  - scripts/host/chaba-phone/phoneapp.py
+  - scripts/phone/cast-tv.sh
+  status: queued
+  queued_at: 1798659049
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 02:30
+  from: chaba
+  text: classified as devin (fallback conf 0.21)
+- at: 2026-12-31 02:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'spec-refs: 7 refs — 5 ok, 0 stale, 2 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:idc03, host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa
+    (host:tony-dell); chaba-phone-persona-gated-claim-human-check (host:idc03) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-screen-to-tv-hls-cast'' (review/done shares capture, cast,
+    chromecast, display, ffmpeg, hls)'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares 100,
+    127, 200, android, currently, exist)'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 100, 168, 192, fallback, reboot, root)'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-adb-ansible-connection-plugin'' (backlog/failed shares adb,
+    optional, raw, shell)'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, exist, flag,
+    format, likely, pattern)'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (backlog/queued shares capture, control,
+    debug, expose)'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, during, scope, sec)'
+- at: 2026-12-31 02:30
+  from: chaba
+  text: auto-carded from phone-screen-to-tv-hls-cast's spec_coverage gap — dispatch 25691231-015820-goal-live-phone-screen-chromec
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691231-015820-goal-live-phone-screen-chromec.md)
+    carry the context
+ref: OPS-3796
