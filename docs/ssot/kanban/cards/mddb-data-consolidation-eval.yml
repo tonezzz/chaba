@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
-column: backlog
-updated: 2026-12-30 12:02
+column: doing
+updated: 2026-12-30 12:04
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -495,24 +495,28 @@ comms:
 - at: 2026-12-30 12:02
   from: chaba
   text: 'con01 defers: staggered release window (~55s left)'
+- at: 2026-12-30 12:04
+  from: con01
+  text: claimed
 spec_verified: '2026-12-29'
 ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798579392
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 0
+  attempts: 1
   result: 'exit=0 5691230-020651-research-done-2026-12-22-githu/transcript.json | devin-task-25691230-020651-research-done-2026-12-22-githu.service:
     Consumed 1min 18.571s CPU time over 23min 49.598s wall clock time, 1.3G memory peak, 550.6M memory swap peak.'
   sweep:
     close_held: 2026-12-29 20:24
     spec_cov_carded: mddb-data-consolidation-eval-spec-gap
+  runner: con01
 claim:
-  since: 2026-12-30 02:05
+  since: 2026-12-30 12:04
 requests:
 - id: ops-plane-quantization-flip-needs-an-mdd-67bb56
   ask: Ops-plane quantization flip needs an mddb restart (quantized index only populates at startup for existing
@@ -532,4 +536,3 @@ requests:
   answer: 'Bundle: one restart sets quantization=int8 on devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS
     for sq4 eval (MEM-3645) — most efficient'
 review_kind: verify
-awaiting_action: true
