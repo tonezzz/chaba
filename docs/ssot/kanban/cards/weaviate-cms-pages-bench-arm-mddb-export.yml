@@ -1,7 +1,7 @@
 id: weaviate-cms-pages-bench-arm-mddb-export
 title: weaviate CMSPage bench arm — mddb ada-cms-pages export + hybrid retrieval bench (decides dual-store a/b)
-column: backlog
-updated: 2026-12-31 00:02
+column: doing
+updated: 2026-12-31 00:12
 brief: 'Bench-before-build step from weaviate-ada-cms-pages-coverage-dual-sto-5c5a49: one-shot export of mddb ada-cms-pages
   banks into a weaviate CMSPage class, extend the retrieval bench with a cms-pages weaviate arm, and let recall@5/MRR
   decide whether the recurring sync job (option a) is worth building or we stay mddb-only (option b).'
@@ -69,11 +69,13 @@ action:
   - scripts/bench-retrieval-mddb-weaviate.py
   - scripts/chunk-text.py
   - scripts/weaviate/schema.json
-  status: queued
+  status: running
   queued_at: 1798647917
   task_class: verify_only
   executor: claude
   executor_source: queue
+  runner: tony-omen
+  attempts: 1
 ref: MEM-3691
 comms:
 - at: 2026-12-30 03:11
@@ -170,4 +172,8 @@ comms:
 - at: 2026-12-31 00:02
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-claim: {}
+- at: 2026-12-31 00:12
+  from: tony-omen
+  text: claimed
+claim:
+  since: 2026-12-31 00:12
