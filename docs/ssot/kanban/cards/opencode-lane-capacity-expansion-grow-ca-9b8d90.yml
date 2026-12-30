@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-30 05:51
+updated: 2026-12-30 08:53
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -47,9 +47,9 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: failed
-  queued_at: 1798582001
-  attempts: 2
+  status: queued
+  queued_at: 1798595578
+  attempts: 0
   sweep:
     conflict_sig: 8b0a9951273d|scripts/devin/runner-tooling.manifest.json
     stale_running: 2026-12-29 03:24
@@ -59,18 +59,8 @@ action:
     spec_cov_carded: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
     zero_commit_streak: 0
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
-  verified: false
-  runner: mn01
-  task_id: 20261230-052850-phase-1-pool-expansion-no-code
 ref: OPS-3530
 comms:
-- at: 2026-12-29 08:36
-  from: chaba
-  text: 'answer-sweep: ''mint — I''ll mint the 4 keys'' resolves gemini-free-keys-05-08 — no board action (option
-    ''mint'' action=none)'
-- at: 2026-12-29 08:36
-  from: chaba
-  text: 'answer-sweep: 1 answered request(s) still unmapped — stays flagged'
 - at: 2026-12-29 08:36
   from: chaba
   text: 'tony-omen defers: staggered release window (~108s left)'
@@ -836,6 +826,13 @@ comms:
 - at: 2026-12-30 05:51
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-30 08:52
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-30 08:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.99 > 0.7)'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
