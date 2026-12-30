@@ -274,6 +274,22 @@ def ansible_disposition_gap(card: dict) -> str:
             "card OPS-3150)")
 
 
+# Stamped at the write doors (/card create, card_io.atomic_dump_card)
+# when an infra-citing card lacks a disposition — the untriaged state
+# is explicit data ('triage on first touch'), not silent A2 debt.
+ANSIBLE_TRIAGE_PLACEHOLDER = "na: uncategorized — triage on first touch"
+
+
+def stamp_ansible_triage(card: dict) -> bool:
+    """Set card['ansible'] to ANSIBLE_TRIAGE_PLACEHOLDER when the card
+    trips ansible_disposition_gap. -> True when stamped. Done cards and
+    cards already carrying a valid disposition are untouched."""
+    if not isinstance(card, dict) or not ansible_disposition_gap(card):
+        return False
+    card["ansible"] = ANSIBLE_TRIAGE_PLACEHOLDER
+    return True
+
+
 def card_warnings(card: dict, today: "date | None" = None) -> list:
     """Write-door warnings for one card dict — non-blocking by design
     during burn-in. Returns a list of human-readable strings."""

@@ -4783,7 +4783,7 @@ def do_create(body: dict, frm: str) -> dict:
     # that don't cite live infra are untouched. Must run before the
     # warn computations below so they see the stamped disposition.
     if "ansible" not in card and cschema.ansible_disposition_gap(card):
-        card["ansible"] = "na: uncategorized — triage on first touch"
+        card["ansible"] = cschema.ANSIBLE_TRIAGE_PLACEHOLDER
     cmsg = None
     auto_armed = False
     want_queue = body.get("queue")
