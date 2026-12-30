@@ -1,0 +1,10 @@
+[Unit]
+Description=Handoff refs rollup for chaba memory (mddb refs + inbox + reports -> ~/.local/share/chaba/handoff-refs.md) (job:chaba-handoff-refs, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/chaba/handoff-refs.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/handoff-refs.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-handoff-refs --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
