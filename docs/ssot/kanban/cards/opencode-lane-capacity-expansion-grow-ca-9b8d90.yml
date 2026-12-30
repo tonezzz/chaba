@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: doing
-updated: 2026-12-31 00:00
+updated: 2026-12-31 00:01
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -60,16 +60,9 @@ action:
     zero_commit_streak: 0
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
   runner: tony-macbook
+  task_id: 20261231-000101-phase-1-pool-expansion-no-code
 ref: OPS-3725
 comms:
-- at: 2026-12-29 15:54
-  from: tony
-  text: queued for processing
-- at: 2026-12-29 15:54
-  from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): ada-opencode-approval-probe (host:idc02); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
-    (host:tony-omen); chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap (host:con01); chaba-phone-termux-offload-spec-gap-spec-gap
-    (host:con01) — auto-extracted hints, verify before parallel dispatch'
 - at: 2026-12-29 15:54
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -800,6 +793,16 @@ comms:
 - at: 2026-12-31 00:00
   from: tony-macbook
   text: claimed
+- at: 2026-12-31 00:01
+  from: chaba
+  text: started devin-task-20261231-000101-phase-1-pool-expansion-no-code on tony-macbook (dispatch executor=devin)
+- at: 2026-12-31 00:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-lane-promote-con01-lane-stage-s-f4f0d3] primer injected 8 lesson(s):
+    [; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 12 (mn01) DONE — verif; [opencode-lane-capacity-expansion-grow-ca-9b8d90]
+    attempt 13 (con01) DONE — veri; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 9 (160542, con01):
+    Pha; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile admission refus; lane_envelope stage/lane
+    mismatch (S3 envelope staged on an S'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -935,4 +938,5 @@ requests:
   answer: tony-fasttrack — I run lane_gate fast-track S3->S4 on idc02 myself
 claim:
   since: 2026-12-31 00:00
+  session: 20261231-000101-phase-1-pool-expansion-no-code
 review_kind: verify
