@@ -288,7 +288,8 @@ Endpoints (after prefix strip):
       is re-armed to queued + comms 're-spawned from report page' — a
       second click on a report page's spawn button is safe. Response
       carries id (+ status when the card is armed).
-  POST /card-set {id, set:{lane?, executor?, model?, tags?, paid_approved?,
+  POST /card-set {id, set:{lane?, executor?, model?, task_class?, tags?,
+                           paid_approved?,
                            spec_verified?, priority?, auto_done_when?,
                            autonomy?, ref?, ansible?},
                   from, reason}
@@ -5129,7 +5130,7 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     s = body.get("set")
     if not isinstance(s, dict) or not s:
         raise ValueError("set must be a non-empty object "
-                         "{lane?, executor?, model?, tags?, "
+                         "{lane?, executor?, model?, task_class?, tags?, "
                          "paid_approved?, spec_verified?, priority?, "
                          "auto_done_when?, autonomy?, ref?}")
     # card-level metadata fields — admitted on ANY card (no dispatch
@@ -5144,11 +5145,12 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     # other edit here.
     meta_keys = {"spec_verified", "priority", "auto_done_when",
                  "autonomy", "ref", "ansible"}
-    bad = set(s) - meta_keys - {"lane", "executor", "model", "tags",
-                                "paid_approved"}
+    bad = set(s) - meta_keys - {"lane", "executor", "model", "task_class",
+                                "tags", "paid_approved"}
     if bad:
         raise ValueError(
-            f"set only admits lane|executor|model|tags|paid_approved|"
+            f"set only admits lane|executor|model|task_class|tags|"
+            f"paid_approved|"
             f"spec_verified|priority|auto_done_when|autonomy|ref|"
             f"ansible (got {sorted(bad)}) — "
             "workflow fields move via /action")
@@ -5268,6 +5270,13 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
                 f"model {mn!r} doesn't resolve for executor="
                 f"{eff_ex or 'devin'!r} — litellm/* ids need the "
                 "opencode executor; devin takes bare model ids")
+    ntc = None
+    if "task_class" in s:
+        ntc = str(s["task_class"] or "").strip()
+        if ntc and not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", ntc):
+            raise ValueError(
+                "action.task_class must be a slug "
+                "([a-z0-9_-], max 64)")
     pa = None
     if "paid_approved" in s:
         pv = s["paid_approved"]
@@ -5327,11 +5336,18 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         # classifier auto-route provenance (executor_source semantics
         # mirror lane_source above)
         a.pop("executor_source", None)
-    if "lane" in s or "executor" in s:
+    if "task_class" in s:
+        if ntc:
+            a["task_class"] = ntc
+            changed.append(f"task_class={ntc}")
+        else:
+            a.pop("task_class", None)
+            changed.append("task_class cleared")
+    if "lane" in s or "executor" in s or "task_class" in s:
         # OPS-2612: the staged lane_envelope is classifier output on
-        # the OLD routing — a lane/executor edit invalidates it (and
-        # its derived fields) or two contradictory routing decisions
-        # coexist and a stale-envelope claim can still fire.
+        # the OLD routing — a lane/executor/task_class edit invalidates
+        # it (and its derived fields) or two contradictory routing
+        # decisions coexist and a stale-envelope claim can still fire.
         dropped = _drop_stale_lane_envelope(a)
         if dropped:
             changed.append("stale envelope dropped ("

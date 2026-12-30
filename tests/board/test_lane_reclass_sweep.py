@@ -110,6 +110,21 @@ class TestResolution(unittest.TestCase):
         # 'manual' lane resolves to None executor -> not queued
         self.assertFalse(ok)
 
+    def test_free_lane_fallback_carries_reason_slug(self):
+        # OPS-3770: a free_lane card whose envelope can't stage must
+        # report WHY in the sweep reason — 'fallback->devin' alone
+        # hides whether it was task-class-rejected, mutating-intent,
+        # etc. Author-pinned lane keeps this deterministic (no
+        # classify_lane call).
+        c = card(title="weekly host health report",
+                 spec="collect the host facts and write the report",
+                 action={"type": "dispatch", "status": "idle",
+                         "lane": "free_lane",
+                         "task_class": "report_triage"})
+        ok, ex, why = swe.eligible(c)
+        self.assertFalse(ok)
+        self.assertIn("fallback->devin(task-class-rejected)", why)
+
     def test_brake_blocks_family(self):
         c = card(action={"type": "dispatch", "status": "idle",
                          "executor": "opencode",

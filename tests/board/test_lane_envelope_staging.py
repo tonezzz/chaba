@@ -929,6 +929,68 @@ class QueueEnvelopeFallbackQueueTest(_ApiCase):
         self.assertNotIn("lane_envelope", card["action"])
 
 
+class ProfileClassMapTest(_ApiCase):
+    """Profile-declared class_map (OPS-3770): queue-side executor
+    classes (report_triage/verify_only/...) are routing vocabulary,
+    not lane vocabulary. A profile translates the queue classes it
+    honestly serves into STAGED_LANE_CLASSES for the envelope while
+    action.task_class keeps the author's declared class."""
+
+    def _profile_with_map(self, class_map):
+        prof = dict(self.dr._lane_profile_yaml(REPO, "ops-readonly"))
+        prof["class_map"] = class_map
+        orig = self.dr._lane_profile_yaml
+        self.dr._lane_profile_yaml = (
+            lambda root, pid: dict(prof)
+            if pid == "ops-readonly" else orig(root, pid))
+        self.addCleanup(setattr, self.dr, "_lane_profile_yaml", orig)
+
+    def test_class_map_translates_queue_class(self):
+        self._profile_with_map({"report_triage": "report"})
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "task_class": "report_triage"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan["envelope"]["task_class"], "report")
+        # author's queue class survives on the action (provenance)
+        self.assertEqual(plan["action"]["task_class"], "report_triage")
+
+    def test_unmapped_queue_class_still_rejected(self):
+        # no class_map on the profile — report_triage is not a lane
+        # class and must keep falling back to devin
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "task_class": "report_triage"})
+        self.assertIsNone(
+            self.dr.lane_envelope_plan(card, "free_lane", REPO))
+        fb = self.dr.lane_envelope_fallback(card, "free_lane", REPO)
+        self.assertEqual(fb["reason"], "task-class-rejected")
+
+    def test_class_map_to_non_lane_class_rejected(self):
+        self._profile_with_map({"report_triage": "branch_code"})
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "task_class": "report_triage"})
+        self.assertIsNone(
+            self.dr.lane_envelope_plan(card, "free_lane", REPO))
+
+    def test_class_map_to_class_profile_lacks_rejected(self):
+        # paid-frontier-report declares task_classes:[report] only —
+        # a map landing on read_only must still reject: the profile
+        # ceiling wins over the translation
+        prof = dict(self.dr._lane_profile_yaml(
+            REPO, "paid-frontier-report"))
+        prof["class_map"] = {"report_triage": "read_only"}
+        orig = self.dr._lane_profile_yaml
+        self.dr._lane_profile_yaml = (
+            lambda root, pid: dict(prof)
+            if pid == "paid-frontier-report" else orig(root, pid))
+        self.addCleanup(setattr, self.dr, "_lane_profile_yaml", orig)
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "paid-frontier-report",
+                             "task_class": "report_triage"})
+        self.assertIsNone(
+            self.dr.lane_envelope_plan(card, "free_lane", REPO))
+
+
 class LaneTableLockstepTest(unittest.TestCase):
     """runner-agent's vendored lane tables must mirror dispatch_repos —
     the staged envelope's model/profile resolution depends on both
