@@ -1,7 +1,7 @@
 id: runner-tooling-catalog-apply-declare-leaf
 title: Apply runner-tooling declare_leaf + package_managed manifest additions (OPS-3174)
-column: doing
-updated: 2026-12-30 08:33
+column: review
+updated: 2026-12-30 08:44
 brief: Apply the classified declare_leaf (~45 names) and package_managed (~45 names) verdicts from the OPS-3174
   audit-gap classification into scripts/devin/runner-tooling.manifest.json as ONE additive commit.
 priority: low
@@ -34,11 +34,15 @@ action:
   type: dispatch
   repo: chaba
   lane: codemod
-  status: running
+  status: done
   queued_at: 1798552409
   runner: idc02
   attempts: 1
   task_id: 20261230-082047-source-of-truth-docs-reports-2
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261230-082047-source-of-truth-docs-reports-2/transcript.json
+    | devin-task-20261230-082047-source-of-truth-docs-reports-2.service: Consumed 1min 54.574s CPU time, 548.0M
+    memory peak, 0B memory swap peak.'
+  verified: false
 ref: OPS-3185
 comms:
 - at: 2026-12-23 18:22
@@ -286,9 +290,25 @@ comms:
     5 host extensions (fleet-restic+con01, audit-cast+tony-dell, playlive trio+dell). package_managed +54 names/+2
     patterns(*.bak-*,*.old-*)/+7 link_markers; mcp-debug excluded per report external-note rec; 6 catalog_only names
     untouched. Tests: 50 passed/327 subtests (contract test lives '
+- at: 2026-12-30 08:44
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261230-082047-source-of-truth-docs-reports-2/transcript.json
+    | devin-task-2'
+- at: 2026-12-30 08:44
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 08:44
+  from: chaba
+  text: pushed dispatch/20261230-082047-source-of-truth-docs-reports-2 to origin
+- at: 2026-12-30 08:44
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 08:44
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 spec_verified: '2026-12-23'
 ansible: 'na: repo-only manifest edit verified by pytest contract tests; optional read-only audit --limit spot check,
   no playbook apply'
 claim:
   since: 2026-12-30 08:19
-  session: 20261230-082047-source-of-truth-docs-reports-2
+review_kind: verify
