@@ -270,29 +270,44 @@ def main():
     td = date.today()
 
     from playwright.sync_api import sync_playwright
-    stats = {"symbols": 0, "items": 0, "skipped_kw": 0, "new": 0,
-             "merged": 0, "errors": 0, "total_items": 0}
     conn = None if a.dry_run else store.connect()
-    seen_ids = set()
-    with sync_playwright() as p:
-        b = p.chromium.launch(executable_path="/usr/bin/google-chrome",
-                              headless=False, args=["--no-sandbox"])
-        ctx = b.new_context(locale="th-TH")
-        pg = ctx.new_page()
-        warm(pg)
-        if not a.skip_names:
-            names = refresh_names(pg, symbols)
-            got = sum(1 for v in names.values() if v.get("name_th"))
-            print(f"names cache: {got}/{len(symbols)} with Thai names",
+    # Incursions: the warmed Chrome page can crash outright (TargetClosedError
+    # on goto/evaluate — seen 2026-12-30 06:52, renderer died on warm). The
+    # store upsert is idempotent on dedupe_key, so a full-session retry is
+    # safe; stats/seen_ids reset per attempt.
+    for attempt in range(2):
+        stats = {"symbols": 0, "items": 0, "skipped_kw": 0, "new": 0,
+                 "merged": 0, "errors": 0, "total_items": 0}
+        seen_ids = set()
+        try:
+            with sync_playwright() as p:
+                b = p.chromium.launch(executable_path="/usr/bin/google-chrome",
+                                      headless=False, args=["--no-sandbox"])
+                ctx = b.new_context(locale="th-TH")
+                pg = ctx.new_page()
+                warm(pg)
+                if not a.skip_names:
+                    names = refresh_names(pg, symbols)
+                    got = sum(1 for v in names.values() if v.get("name_th"))
+                    print(f"names cache: {got}/{len(symbols)} with Thai names",
+                          flush=True)
+                for i, t in enumerate(symbols):
+                    tot, wr = collect_symbol(pg, t, fd, td, conn, stats,
+                                             seen_ids)
+                    stats["symbols"] += 1
+                    stats["total_items"] += tot
+                    print(f"[{i + 1}/{len(symbols)}] {t}: news={tot} "
+                          f"stored+{wr} (cum new={stats['new']} kw-skip="
+                          f"{stats['skipped_kw']})", flush=True)
+                b.close()
+            break
+        except Exception as e:
+            if attempt == 1:
+                raise
+            print(f"SETNEWS browser session crashed ({type(e).__name__}: "
+                  f"{str(e)[:120]}); retrying once with a fresh browser",
                   flush=True)
-        for i, t in enumerate(symbols):
-            tot, wr = collect_symbol(pg, t, fd, td, conn, stats, seen_ids)
-            stats["symbols"] += 1
-            stats["total_items"] += tot
-            print(f"[{i + 1}/{len(symbols)}] {t}: news={tot} "
-                  f"stored+{wr} (cum new={stats['new']} kw-skip="
-                  f"{stats['skipped_kw']})", flush=True)
-        b.close()
+            time.sleep(5)
     if conn is not None:
         store.export_jsonl()
         conn.close()
