@@ -195,9 +195,22 @@ domains:
                            # Qwen3-Coder-8B) now motivated but should
                            # target a code-tuned SMALL STAGE-1
                            # (pc needs JSON-emitting stage-1).
+                           # STAGE-1 CODE-MODEL SCREEN 2026-12-30
+                           # (nestcode-qwen3-coder-8b-stage1):
+                           # BLOCKED — qwen3-coder:8b does not exist
+                           # on ollama (30b/480b only); fallback
+                           # qwen2.5-coder:7b pull reached ~83% on
+                           # tony-omen when the host went OFFLINE
+                           # (~06:50, last heartbeat load_1m=102).
+                           # No viable alternate (con01 ollama is
+                           # saturated prod embed infra ~15s/token;
+                           # dell 1GB free; idc02 4-core embed host;
+                           # mn01 7GB; kk-mac gated). Outage carded
+                           # OPS-3704; pull resumes on recovery.
                            # Reports: evals/nestcode/reports/
                            # 2026-12-29-p0-rust-ablation.md,
-                           # 2026-12-30-p0-followup-reps-ref-tests.md
+                           # 2026-12-30-p0-followup-reps-ref-tests.md,
+                           # 2026-12-30-qwen25coder-stage1-screen.md
     scorer: >-
       LANDED 2026-12-28 (OPS-3566): evals/nestcode/run_eval.py — stage-1
       {pseudocode,tests[]} JSON -> stage-2 impl+tests -> pytest / cargo
