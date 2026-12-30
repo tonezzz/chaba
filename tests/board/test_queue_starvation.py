@@ -412,6 +412,101 @@ class QueueViewHumanWaitingTest(unittest.TestCase):
         self.assertEqual(v["counts"]["human_waiting"], 4)
 
 
+class QueueViewAvailTest(unittest.TestCase):
+    """KNB-3773 — suspended/claim-denied hosts keep their heartbeat row
+    but stop voting in eligible/blocked/unreported; hosts[] carries an
+    avail flag + reason so surfaces can mark them."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("board-api.py")
+
+    def _view(self, cards, hosts, ssot_yml=None):
+        import time
+        import yaml
+        mod = self.mod
+        env = {}
+        if ssot_yml is not None:
+            with tempfile.TemporaryDirectory() as td:
+                p = Path(td) / "ssot.kanban.yml"
+                p.write_text(ssot_yml)
+                env["KANBAN_SSOT"] = str(p)
+                return self._view_env(cards, hosts, env, time)
+        return self._view_env(cards, hosts, env, time)
+
+    def _view_env(self, cards, hosts, env, time):
+        mod = self.mod
+        now = time.time()
+        hosts = {h: {"at": now, **hb} for h, hb in hosts.items()}
+        saved = (mod.load_cards, mod._ready_load)
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        mod.load_cards = lambda: {"cards": cards}
+        mod._ready_load = lambda: {"hosts": hosts}
+        try:
+            return mod.queue_view()
+        finally:
+            mod.load_cards, mod._ready_load = saved
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+    def test_suspended_host_excluded_from_verdicts(self):
+        cid = "c-avail"
+        cards = [{"id": cid, "title": "Avail", "column": "backlog",
+                  "updated": "2026-01-01 00:00",
+                  "action": {"type": "dispatch", "status": "queued"}}]
+        import time
+        now = time.time()
+        v = self._view(cards, {
+            "tony-macbook": {"verdicts": {cid: {"ok": True, "at": now}},
+                             "active": []},
+            "con01": {"verdicts": {cid: {"ok": True, "at": now}},
+                      "active": []},
+        }, ssot_yml="execution:\n  concurrency:\n    runner_suspend:\n"
+                   "      tony-macbook: suspended for test\n")
+        it = v["queued"][0]
+        self.assertEqual(it["eligible"], ["con01"])
+        self.assertEqual(v["hosts"]["tony-macbook"]["avail"], "suspended")
+        self.assertIn("suspended for test",
+                      v["hosts"]["tony-macbook"]["avail_reason"])
+        self.assertEqual(v["hosts"]["con01"]["avail"], "ok")
+
+    def test_denied_host_excluded_and_marked(self):
+        cid = "c-avail2"
+        cards = [{"id": cid, "title": "Avail2", "column": "backlog",
+                  "updated": "2026-01-01 00:00",
+                  "action": {"type": "dispatch", "status": "queued"}}]
+        import time
+        now = time.time()
+        v = self._view(cards, {
+            "kk-mac": {"verdicts": {cid: {"ok": True, "at": now}},
+                       "active": []},
+            "idc02": {"verdicts": {cid: {"ok": True, "at": now}},
+                      "active": []},
+        }, ssot_yml="execution:\n  concurrency:\n    runner_claim_deny:\n"
+                   "      kk-mac: denied for test\n")
+        it = v["queued"][0]
+        self.assertEqual(it["eligible"], ["idc02"])
+        self.assertEqual(v["hosts"]["kk-mac"]["avail"], "denied")
+
+    def test_no_ssot_map_all_ok(self):
+        cid = "c-avail3"
+        cards = [{"id": cid, "title": "Avail3", "column": "backlog",
+                  "updated": "2026-01-01 00:00",
+                  "action": {"type": "dispatch", "status": "queued"}}]
+        import time
+        now = time.time()
+        v = self._view(cards, {
+            "mn01": {"verdicts": {cid: {"ok": True, "at": now}},
+                     "active": []},
+        })
+        self.assertEqual(v["queued"][0]["eligible"], ["mn01"])
+        self.assertEqual(v["hosts"]["mn01"]["avail"], "ok")
+
+
 class DispatchSkipLogTest(unittest.TestCase):
     """kanban-dispatch prints a skip reason for a non-dispatch queued
     card instead of a silent continue."""

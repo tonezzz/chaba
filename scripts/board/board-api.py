@@ -10528,6 +10528,24 @@ def queue_view() -> dict:
                     "age_s": int(age),
                     "stale": age > READY_STALE_S,
                     "active": (hb or {}).get("active") or []}
+    # claim availability (KNB-3773): denied/suspended hosts keep their
+    # heartbeat + active rows but stop voting in eligible/blocked/
+    # unreported — their verdicts are not live claim capacity.
+    try:
+        deny = dr.claim_denied_hosts()
+        susp = dr.claim_suspended_hosts()
+    except Exception:
+        deny, susp = {}, {}
+    avail_ok = set()
+    for h, hb in hosts.items():
+        ch = dr.canon_host(h)
+        if ch in deny:
+            hb["avail"], hb["avail_reason"] = "denied", deny[ch]
+        elif ch in susp:
+            hb["avail"], hb["avail_reason"] = "suspended", susp[ch]
+        else:
+            hb["avail"], hb["avail_reason"] = "ok", ""
+            avail_ok.add(h)
 
     def verdicts_for(cid: str) -> dict:
         return {h: v for h, hb in hosts_in.items()
@@ -10574,7 +10592,8 @@ def queue_view() -> dict:
         a = _act(c)
         v = verdicts_for(cid)
         fresh = {h: x for h, x in v.items()
-                 if now_ts - (x.get("at") or 0) <= READY_STALE_S}
+                 if now_ts - (x.get("at") or 0) <= READY_STALE_S
+                 and h in avail_ok}
         out_q.append({
             "pos": i, "id": cid, "ref": c.get("ref") or "",
             "title": c.get("title") or "",
@@ -10591,7 +10610,7 @@ def queue_view() -> dict:
             "verdicts": v,
             "unreported": sorted(
                 h for h, hb in hosts.items()
-                if not hb["stale"] and h not in v)})
+                if not hb["stale"] and h in avail_ok and h not in v)})
 
     out_wait = []
     for c, reason in waiting:
