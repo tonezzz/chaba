@@ -1,0 +1,69 @@
+id: claude-lane-billing-dead-queue-keeps-rou-918b44
+title: claude lane billing-dead — queue keeps routing verify/report cards to a broke executor
+column: backlog
+updated: 2026-12-30 15:38
+priority: high
+spec: 'Found 2026-12-30 fleet assessment: ALL 28 executor=claude queued cards are unrunnable — tony-omen is the
+  only CLAUDE_LANES=1 host and its claude CLI returns billing_error "Credit balance is too low" (apiKeySource /login
+  managed key, first_party; devin-task-20261030-110356 died status=1 at 11:04). tony-dell/idc02 have expired oauth
+  creds + no claude binary until today (installed 2.1.358 but auth expired — needs `claude auth login`, Tony-only).
+  queue-time claude_route keeps stamping executor=claude on NEW verify_only/report_triage cards -> they claim on
+  omen -> billing-fail -> burn attempts. Options: (a) Tony tops up Anthropic credits (spend gate — his call); (b)
+  gate claude_auto_served()/claude_route on a billing-health probe so routing stops sending cards to a dead lane;
+  (c) re-route the 26 non-repo_fix queued cards to the opencode staged lane (report_triage x12 fits report class;
+  verify_only x14 needs a profile that can exec pytest — ops-readonly likely too narrow; repo_fix x2 stays devin)
+  by clearing executor + lane and re-queueing so board-api restages a lane_envelope. Evidence: omen journalctl devin-task-20261230-110356
+  transcript api_error_status=400 billing_error.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - host:idc02
+  - host:tony-dell
+  - host:tony-omen
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3768
+comms:
+- at: 2026-12-30 15:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
+    chaba-pytest-suite-tony-omen-44-failures (host:tony-omen) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''claude-api-access-turned-off-credit-bala-0fe27a'' (backlog/idle
+    shares anthropic, balance, claude, credit, low)'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (review/done shares auth, login, oauth)'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares low, served,
+    today)'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-research-profile-gap'' (backlog/idle shares profile,
+    readonly, staged)'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares call, stamping, stay)'
+- at: 2026-12-30 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares served, they)'
