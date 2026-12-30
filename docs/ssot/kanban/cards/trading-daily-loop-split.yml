@@ -1,0 +1,72 @@
+id: trading-daily-loop-split
+title: Decompose daily_loop.py (150KB) into per-strategy adapters
+column: backlog
+updated: 2026-12-30 08:01
+brief: Split the monolithic experiments/trading-strategy-eval/daily_loop.py into a strategies/ adapter layout —
+  one module per registry strategy — without changing journal/plan/reconcile semantics.
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- refactor
+spec: 'Depends on trading-core-library (OPS-3707) — queue after it merges.
+
+
+  Context: experiments/trading-strategy-eval/daily_loop.py is a single 150KB file with 107 functions; it hand-rolls
+  per-strategy plan builders inside if/elif chains. shadow_alerts.py (70KB) similarly accumulates per-strategy alert
+  adapters. strategy-registry.json lists 39 strategies; active statuses (candidate, incubate-paper) each need plan()/alerts()/marks()
+  behavior.
+
+
+  Work: introduce experiments/trading-strategy-eval/strategies/ (or trading/strategies/ if card 1 establishes that
+  layout) with one adapter module per ACTIVE registry strategy exposing a common interface: plan(date)->plan record,
+  transitions(state)->alerts, adapter metadata {strategy_id, method, invalidation source}. daily_loop.py becomes
+  a thin orchestrator: load registry -> dispatch to adapters -> append journal/publish — reusing card-1 ledger/publish
+  core. Strategies without an adapter keep the explicit ''monitor — no daily adapter yet'' plan (existing contract,
+  never silence).
+
+
+  Constraints: journal.jsonl/marks.jsonl/loop_state.json formats UNCHANGED (shadow_alerts.overlay_marks and reconcile
+  consumers depend on them); /publish idempotency keys unchanged; wiki journal page output unchanged; all 6 active
+  strategies (mai-dual-momentum, sector-mom12, vi-quality-value, sector-mom12-ls, set-daily-gainer-ls, session-intraday)
+  keep identical plan content — verify by diffing a dry-run brief before/after.
+
+
+  Done condition: daily_loop.py < ~800 lines of orchestration only; each active strategy has its own adapter file;
+  a dry-run of trading-daily-brief produces byte-identical plan records vs pre-refactor baseline.'
+ref: OPS-3709
+comms:
+- at: 2026-12-30 08:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares format, overlay, shadow,
+    them, thin)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-education-report-atomic-writes'' (backlog/queued shares append,
+    byte, date, jsonl)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-core-library'' (backlog/idle shares core, library, refactor,
+    registry)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-follow-through-is-th-b4ed92'' (review/done
+    shares baseline, gainer)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-anomaly-sector-media'' (backlog/queued shares gainer, momentum)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares candidate,
+    experiment, inside, jsonl)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares jsonl, monitor, record, source)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares loop, paper, produce,
+    registry)'
