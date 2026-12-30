@@ -1,7 +1,7 @@
 id: trade-mcp-server
 title: trade-mcp — MCP server exposing the trading system to agents
 column: backlog
-updated: 2026-12-31 00:15
+updated: 2026-12-31 03:21
 brief: 'Build an MCP server (mcp-servers/trade-mcp/) giving agents one door into the trading system: status, strategies,
   signals/journal, scores, paper books, reports, and gated job runs.'
 priority: medium
@@ -210,27 +210,29 @@ comms:
 - at: 2026-12-31 00:15
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-31 01:15'
+- at: 2026-12-31 03:21
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-31 03:21
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798645630
+  status: queued
+  queued_at: 1798662090
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-30 22:46
     verify_deferred: 2026-12-30 22:46
-  result: 'exit=1 evin-task-20261231-001231-depends-on-trading-core-librar.service: Failed with result ''exit-code''.
-    | devin-task-20261231-001231-depends-on-trading-core-librar.service: Consumed 4.861s CPU time over 5.727s wall
-    clock time, 278.3M memory peak.'
   last_failure: 'exit=1 evin-task-20261231-001231-depends-on-trading-core-librar.service: Failed with result ''exit-code''.
     | devin-task-20261231-001231-depends-on-trading-core-librar.service: Consumed 4.861s CPU time over 5.727s wall
     clock time, 278.3M memory peak.'
-  runner: tony-omen
-  task_id: 20261231-001231-depends-on-trading-core-librar
 claim:
   since: 2026-12-31 00:10
