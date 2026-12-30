@@ -1,8 +1,8 @@
 id: mddb-ops-rss-growth-write-path
 title: mddb-ops RSS regrows ~700-1000MB per 6h cycle to MemoryHigh — write-path/memory optimization (restart-cadence
   experiment follow-up)
-column: doing
-updated: 2026-12-31 00:49
+column: review
+updated: 2026-12-31 00:54
 priority: medium
 tags:
 - mddb
@@ -32,7 +32,7 @@ spec: 'Follow-up from the 7-day review of the mddb-ops 6h restart experiment (do
   in/out. Related: MEM-3288 (DB file regrowth — disk side), mddb-memory-guard job (condition-based backstop).'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798604932
   touched_paths:
   - config/code
@@ -44,6 +44,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261231-004101-follow-up-from-the-7-day-revie
+  result: 'exit=0 e/devin-dispatch/tasks/20261231-004101-follow-up-from-the-7-day-revie/transcript.json | devin-task-20261231-004101-follow-up-from-the-7-day-revie.service:
+    Consumed 1min 14.674s CPU time over 8min 13.409s wall clock time, 990.2M memory peak.'
+  verified: false
 comms:
 - at: 2026-12-30 11:28
   from: chaba
@@ -401,8 +404,24 @@ comms:
     MemoryHigh=1536M — identical inversion to the 12-12 wedge (fixed then to 1300MiB); the 12-28 bump rested on
     a stale 16.7GB-cgroup premise and its delete-path target was fixed at source by 2.19.16-deletebatch. Live proof:
     /metrics sys=916MiB vs heap_inuse 325-655MB (~300-600MB scavenger-h'
+- at: 2026-12-31 00:54
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261231-004101-follow-up-from-the-7-day-revie/transcript.json
+    | devin-task-20261231-00410'
+- at: 2026-12-31 00:54
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 00:54
+  from: chaba
+  text: pushed dispatch/20261231-004101-follow-up-from-the-7-day-revie to origin
+- at: 2026-12-31 00:54
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-31 00:54
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 note: Filed by dispatch 25691230-111553-remainder-of-restart-cadence-e (experiment 7-day review, verdict KEEP-6h).
 ref: MEM-3741
 claim:
   since: 2026-12-31 00:40
-  session: 20261231-004101-follow-up-from-the-7-day-revie
+review_kind: verify
