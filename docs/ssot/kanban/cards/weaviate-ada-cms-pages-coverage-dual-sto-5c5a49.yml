@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
 column: backlog
-updated: 2026-12-30 21:14
+updated: 2026-12-31 00:14
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -29,8 +29,8 @@ spec: 'Follow-up from retrieval bench (docs/reports/bench-retrieval-mddb-vs-weav
   now.'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798636512
+  status: queued
+  queued_at: 1798650842
   touched_paths:
   - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
   - host:kk-dev
@@ -38,18 +38,13 @@ action:
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'exit=1 evin-task-20261230-204654-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
-    | devin-task-20261230-204654-follow-up-from-retrieval-bench.service: Consumed 3.325s CPU time over 4.423s wall
-    clock time, 249.7M memory peak.'
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261230-204654-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
     | devin-task-20261230-204654-follow-up-from-retrieval-bench.service: Consumed 3.325s CPU time over 4.423s wall
     clock time, 249.7M memory peak.'
   sweep:
     close_held: 2026-12-30 03:51
     spec_cov_carded: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap
-  runner: tony-omen
-  task_id: 20261230-204654-follow-up-from-retrieval-bench
 comms:
 - at: 2026-12-29 21:07
   from: chaba
@@ -398,6 +393,10 @@ comms:
 - at: 2026-12-30 21:14
   from: chaba
   text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-31 00:14
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 ref: MEM-3665
 claim:
   since: 2026-12-30 20:45
