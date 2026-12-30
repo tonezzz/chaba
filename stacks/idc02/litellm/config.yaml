@@ -62,18 +62,34 @@ model_list:
   # Duplicate model_name entries are LiteLLM deployments of one model —
   # the router load-balances and per-deployment allowed_fails/cooldown
   # parks a 429'd key while siblings serve.
-  # flash-free group restored to _01+_04+_05+_06+_07+_08+_09+_10
-  # (2026-12-29 ~22:45Z, OPS-3530 phase 5): fresh direct probes showed
-  # gemini-3.5-flash healthy on _01/_04/_09/_10 while _05.._08 stayed
-  # wired throughout. _02/_03 still fail (curl 000 x3 each) — legs stay
-  # OUT until the ~07:00Z daily-quota reset proves them; re-add then.
-  # _06 remains wired but returns 401 "API key not valid" on every model
-  # (was the michael-paid project free-tier key) — litellm cooldown
-  # parks it; Tony should re-mint/rotate _06 in AI Studio.
+  # flash-free group restored to all 10 keys (2026-12-30 ~17:10Z,
+  # OPS-3530 phase 5): post-~07:00Z-reset direct probes showed
+  # gemini-3.5-flash healthy on EVERY key _01.._10 (HTTP 200 x2 each,
+  # incl. _02/_03 which were curl-000 pre-reset and _06 which had been
+  # rotated to a valid key — backups g06-blank/g06-mddb10 on idc02).
+  # Prior state: _01+_04+_05+_06+_07+_08+_09+_10 wired 2026-12-29 ~22:45Z.
   - model_name: gemini-3.5-flash-free
     litellm_params:
       model: gemini/gemini-3.5-flash
       api_key: os.environ/GEMINI_FREE_KEYS_01
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_02
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+      cache_creation_input_token_cost: 0
+      output_cost_per_reasoning_token: 0
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_03
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
