@@ -1,8 +1,8 @@
 id: mddb-ops-rss-growth-write-path
 title: mddb-ops RSS regrows ~700-1000MB per 6h cycle to MemoryHigh — write-path/memory optimization (restart-cadence
   experiment follow-up)
-column: backlog
-updated: 2026-12-31 00:27
+column: doing
+updated: 2026-12-31 00:40
 priority: medium
 tags:
 - mddb
@@ -32,7 +32,7 @@ spec: 'Follow-up from the 7-day review of the mddb-ops 6h restart experiment (do
   in/out. Related: MEM-3288 (DB file regrowth — disk side), mddb-memory-guard job (condition-based backstop).'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798604932
   touched_paths:
   - config/code
@@ -40,6 +40,9 @@ action:
   - docs/ssot/jobs/mddb/2026-12-30-mddb-ops-6h-cadence-7d-review.yml
   lane: devin
   lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-30 11:28
   from: chaba
@@ -370,5 +373,10 @@ comms:
 - at: 2026-12-31 00:27
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-31 00:40
+  from: mn01
+  text: claimed
 note: Filed by dispatch 25691230-111553-remainder-of-restart-cadence-e (experiment 7-day review, verdict KEEP-6h).
 ref: MEM-3741
+claim:
+  since: 2026-12-31 00:40
