@@ -81,6 +81,11 @@ That folder is intentionally absent from
 `ssot.apps.ada-memory-banks.yml`, so `ada-memory-sync` never pushes the
 generated notes into Ada's MDDB banks.
 
+Generated notes carry `subject: instrument-state` + `related:` so the
+vault graph (`/#/graph`) shows a `subject:instrument-state` hub with
+`goldTHB` ↔ `impulse-log-<date>` spokes — one impulse-log node per
+snapshot, so the graph gains a day-node each morning.
+
 **WRITE — model ← vault (manual impulses).** Tony's judgment enters as
 first-class impulses:
 
@@ -109,6 +114,10 @@ first-class impulses:
    `ada-ha-bank-note-tony`; the next `state.py` run reads it via
    `load_manual_impulses()` and applies it as `tony.<signature|manual>`
    with `valid_at = event_date`.
+5. Graph visibility: `subject: instrument-impulse` is the scanner's
+   detection field, so impulse notes cluster under their own
+   `subject:instrument-impulse` hub in the vault graph once ≥2 exist —
+   keep that subject unchanged.
 
 **Lifecycle:** retract by setting `status: retracted` (or `expired`)
 in frontmatter. Deleting the vault file does **not** remove the MDDB
@@ -120,7 +129,9 @@ persist. `signature:` pulls dims/magnitude/confidence/halflife from
 
 - `domestic_premium` ±1 mapping is a guess until premium_history.csv
   accumulates (~2 months for a z-score baseline).
-- US CPI/NFP event catalog missing: card OPS-3722.
+- US CPI/NFP event catalog shipped (OPS-3722,
+  `experiments/event-us-cpi-nfp-th/`) — lacks SET sector groups if an
+  event-study `analyze.py` is wanted later.
 - Manual impulses reach state.py only via MDDB — a vault edit made
   after ~06:15 ICT lands next morning (hourly sync cadence).
 - Before any signal claim, survivors must pass the edge-exhaust gate

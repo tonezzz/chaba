@@ -3,13 +3,23 @@
  "as_of": "2026-12-30",
  "dims": {
   "xauusd_trend": {
-   "value": -0.1598930994837081,
+   "value": -0.14011734103442397,
    "detail": "r20=-5.8% r63=-15.7%",
    "impulses": [
     {
      "type": "central_bank_gold_sale",
      "w": 0.636,
      "delta": -0.1
+    },
+    {
+     "type": "nfp_hot",
+     "w": 0.017,
+     "delta": -0.2
+    },
+    {
+     "type": "nfp_cold",
+     "w": 0.115,
+     "delta": 0.2
     },
     {
      "type": "fomc_hike",
@@ -23,9 +33,19 @@
    "detail": "20d=+0.12% z=-0.35"
   },
   "real_rate_proxy": {
-   "value": -0.8050795531178107,
+   "value": -0.7811887625535159,
    "detail": "real10y=2.87",
    "impulses": [
+    {
+     "type": "nfp_hot",
+     "w": 0.017,
+     "delta": -0.3
+    },
+    {
+     "type": "nfp_cold",
+     "w": 0.115,
+     "delta": 0.25
+    },
     {
      "type": "fomc_hike",
      "w": 0.645,
@@ -69,13 +89,23 @@
    ]
   },
   "sentiment_news": {
-   "value": -0.29174773603555754,
+   "value": -0.3041223377521307,
    "detail": "lexicon=-0.100 @ 2026-12-30 (news_sentiment_xau_lexicon.csv)",
    "impulses": [
     {
      "type": "central_bank_gold_sale",
      "w": 0.636,
      "delta": -0.2
+    },
+    {
+     "type": "nfp_hot",
+     "w": 0.017,
+     "delta": -0.05
+    },
+    {
+     "type": "nfp_cold",
+     "w": 0.115,
+     "delta": -0.1
     },
     {
      "type": "fomc_hike",
@@ -85,19 +115,133 @@
    ]
   },
   "domestic_premium": {
-   "value": -0.9497777360507207,
-   "detail": "premium=-3.75% bar_mid=57000 fix@2026-12-30T09:57",
+   "value": -0.8653469366474351,
+   "detail": "premium=-3.33% bar_mid=57250 fix@2026-12-30T13:00",
    "writable": true
   }
  },
  "gauges": {
-  "accumulation_pressure": -0.257,
-  "macro_tailwind": -0.361,
-  "crowdedness": 0.333,
-  "coiled_anomaly": 0.097,
-  "composite": -0.4
+  "accumulation_pressure": -0.261,
+  "macro_tailwind": -0.346,
+  "crowdedness": 0.323,
+  "coiled_anomaly": 0.121,
+  "composite": -0.384
  },
- "impulses_seen": 11,
- "impulses_applied": 6,
- "markdown": "# goldTHB state — 2026-12-30\n\n- **xauusd_trend** -0.16 — r20=-5.8% r63=-15.7%  impulses=[{'type': 'central_bank_gold_sale', 'w': 0.636, 'delta': -0.1}, {'type': 'fomc_hike', 'w': 0.645, 'delta': -0.3}]\n- **thb_fx** -0.12 — 20d=+0.12% z=-0.35\n- **real_rate_proxy** -0.81 — real10y=2.87  impulses=[{'type': 'fomc_hike', 'w': 0.645, 'delta': -0.4}, {'type': 'derived.real_rate_shock', 'w': 0.015, 'delta': -0.4}, {'type': 'derived.real_rate_shock', 'w': 0.016, 'delta': -0.4}, {'type': 'derived.real_rate_shock', 'w': 0.02, 'delta': -0.4}, {'type': 'derived.real_rate_shock', 'w': 0.021, 'delta': -0.4}]\n- **positioning_cot** -0.25 — mm_net=105651 z=-0.76\n- **etf_flow** -0.23 — GLD 30d=-4.3t z=-0.10  impulses=[{'type': 'central_bank_gold_sale', 'w': 0.636, 'delta': -0.3}]\n- **sentiment_news** -0.29 — lexicon=-0.100 @ 2026-12-30 (news_sentiment_xau_lexicon.csv)  impulses=[{'type': 'central_bank_gold_sale', 'w': 0.636, 'delta': -0.2}, {'type': 'fomc_hike', 'w': 0.645, 'delta': -0.1}]\n- **domestic_premium** -0.95 — premium=-3.75% bar_mid=57000 fix@2026-12-30T09:57\n\n## gauges\n- accumulation_pressure: -0.257\n- macro_tailwind: -0.361\n- crowdedness: 0.333\n- coiled_anomaly: 0.097\n- composite: -0.4"
+ "impulses_seen": 13,
+ "impulses_applied": 8,
+ "impulses_detail": [
+  {
+   "type": "central_bank_gold_sale",
+   "dims": {
+    "etf_flow": -0.3,
+    "sentiment_news": -0.2,
+    "xauusd_trend": -0.1
+   },
+   "magnitude": 0.9,
+   "confidence": "high",
+   "halflife_days": 30,
+   "source": "news_event:central_bank_gold_sale",
+   "valid_at": "2026-12-15",
+   "raw": "news_event/central_bank_gold_sale",
+   "weight": 0.636
+  },
+  {
+   "type": "nfp_hot",
+   "dims": {
+    "real_rate_proxy": -0.3,
+    "xauusd_trend": -0.2,
+    "sentiment_news": -0.05
+   },
+   "magnitude": 0.7,
+   "confidence": "high",
+   "halflife_days": 10,
+   "source": "catalog.event-us-cpi-nfp-th:nfp_release",
+   "valid_at": "2026-11-06",
+   "raw": "catalog.event-us-cpi-nfp-th/nfp_release",
+   "weight": 0.017
+  },
+  {
+   "type": "nfp_cold",
+   "dims": {
+    "real_rate_proxy": 0.25,
+    "xauusd_trend": 0.2,
+    "sentiment_news": -0.1
+   },
+   "magnitude": 0.7,
+   "confidence": "high",
+   "halflife_days": 10,
+   "source": "catalog.event-us-cpi-nfp-th:nfp_release",
+   "valid_at": "2026-12-04",
+   "raw": "catalog.event-us-cpi-nfp-th/nfp_release",
+   "weight": 0.115
+  },
+  {
+   "type": "fomc_hike",
+   "dims": {
+    "real_rate_proxy": -0.4,
+    "xauusd_trend": -0.3,
+    "sentiment_news": -0.1
+   },
+   "magnitude": 1.0,
+   "confidence": "high",
+   "halflife_days": 30,
+   "source": "catalog.event-us-fomc-th:fomc_decision",
+   "valid_at": "2026-12-11",
+   "raw": "catalog.event-us-fomc-th/fomc_decision",
+   "weight": 0.645
+  },
+  {
+   "type": "derived.real_rate_shock",
+   "dims": {
+    "real_rate_proxy": -0.4
+   },
+   "magnitude": 0.6,
+   "confidence": "medium",
+   "halflife_days": 10,
+   "source": "derived:real_rate_shock@2026-11-12",
+   "valid_at": "2026-11-12",
+   "raw": "real10y.csv z=+2.14",
+   "weight": 0.015
+  },
+  {
+   "type": "derived.real_rate_shock",
+   "dims": {
+    "real_rate_proxy": -0.4
+   },
+   "magnitude": 0.6,
+   "confidence": "medium",
+   "halflife_days": 10,
+   "source": "derived:real_rate_shock@2026-11-13",
+   "valid_at": "2026-11-13",
+   "raw": "real10y.csv z=+3.13",
+   "weight": 0.016
+  },
+  {
+   "type": "derived.real_rate_shock",
+   "dims": {
+    "real_rate_proxy": -0.4
+   },
+   "magnitude": 0.6,
+   "confidence": "medium",
+   "halflife_days": 10,
+   "source": "derived:real_rate_shock@2026-11-16",
+   "valid_at": "2026-11-16",
+   "raw": "real10y.csv z=+2.81",
+   "weight": 0.02
+  },
+  {
+   "type": "derived.real_rate_shock",
+   "dims": {
+    "real_rate_proxy": -0.4
+   },
+   "magnitude": 0.6,
+   "confidence": "medium",
+   "halflife_days": 10,
+   "source": "derived:real_rate_shock@2026-11-17",
+   "valid_at": "2026-11-17",
+   "raw": "real10y.csv z=+2.11",
+   "weight": 0.021
+  }
+ ],
+ "markdown": "# goldTHB state — 2026-12-30\n\n- **xauusd_trend** -0.14 — r20=-5.8% r63=-15.7%  impulses=[{'type': 'central_bank_gold_sale', 'w': 0.636, 'delta': -0.1}, {'type': 'nfp_hot', 'w': 0.017, 'delta': -0.2}, {'type': 'nfp_cold', 'w': 0.115, 'delta': 0.2}, {'type': 'fomc_hike', 'w': 0.645, 'delta': -0.3}]\n- **thb_fx** -0.12 — 20d=+0.12% z=-0.35\n- **real_rate_proxy** -0.78 — real10y=2.87  impulses=[{'type': 'nfp_hot', 'w': 0.017, 'delta': -0.3}, {'type': 'nfp_cold', 'w': 0.115, 'delta': 0.25}, {'type': 'fomc_hike', 'w': 0.645, 'delta': -0.4}, {'type': 'derived.real_rate_shock', 'w': 0.015, 'delta': -0.4}, {'type': 'derived.real_rate_shock', 'w': 0.016, 'delta': -0.4}, {'type': 'derived.real_rate_shock', 'w': 0.02, 'delta': -0.4}, {'type': 'derived.real_rate_shock', 'w': 0.021, 'delta': -0.4}]\n- **positioning_cot** -0.25 — mm_net=105651 z=-0.76\n- **etf_flow** -0.23 — GLD 30d=-4.3t z=-0.10  impulses=[{'type': 'central_bank_gold_sale', 'w': 0.636, 'delta': -0.3}]\n- **sentiment_news** -0.30 — lexicon=-0.100 @ 2026-12-30 (news_sentiment_xau_lexicon.csv)  impulses=[{'type': 'central_bank_gold_sale', 'w': 0.636, 'delta': -0.2}, {'type': 'nfp_hot', 'w': 0.017, 'delta': -0.05}, {'type': 'nfp_cold', 'w': 0.115, 'delta': -0.1}, {'type': 'fomc_hike', 'w': 0.645, 'delta': -0.1}]\n- **domestic_premium** -0.87 — premium=-3.33% bar_mid=57250 fix@2026-12-30T13:00\n\n## gauges\n- accumulation_pressure: -0.261\n- macro_tailwind: -0.346\n- crowdedness: 0.323\n- coiled_anomaly: 0.121\n- composite: -0.384"
 }
