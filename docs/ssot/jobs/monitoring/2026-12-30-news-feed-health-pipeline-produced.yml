@@ -1,0 +1,75 @@
+job: news-feed-health-pipeline-produced
+title: Pipeline production counts added to news-feed-health (WP meta.source_feed + lab JSONL pools)
+date: 2026-12-30
+domain: monitoring
+card: news-feed-health-complement-pipeline-pro-926e0c
+ref: AUD-2412
+summary: >-
+  Optional complement to the feed-liveness probe (card
+  news-feed-health-complement-pipeline-pro-926e0c, follow-up to
+  news-feed-health-monitor). The liveness probe counts what feeds
+  RETURN; it cannot see pipeline-side production failures — a broken
+  news-fetch.py import or a stalled news_sentiment.py leaves every
+  feed looking healthy while digests/sentiment starve. The script
+  now also counts what the pipeline WROTE in the trailing 7d:
+  WP `news` CPT posts per meta.source_feed (REST, wp-boards.env,
+  paginated to X-WP-TotalPages — 7d volume ~1.8k posts exceeds one
+  page; d-* digest parents excluded as synthesis, not production)
+  plus news_headlines_*.jsonl records per asset:lang pool (one pool
+  per asset/feed.lang in the lab ASSETS config; expected pools are
+  unioned in at zero so a dead pool still reports). Each feed/pool
+  keeps a consecutive-zero streak under prod:wp:* / prod:lab:* keys
+  in the same ~/.local/state/news-feed-health/state.json; a streak
+  >= NEWS_FEED_HEALTH_PROD_ZERO (default 2 windows) flags
+  "zero-produced N consecutive windows". Event-driven feeds keep the
+  dry-season exemption — they flag only with an explicit
+  zero_flag_checks, same as the liveness probe. Output rides the
+  existing card comms digest on news-feed-health-monitor — no new
+  channel. A scope that cannot be read (missing wp-boards.env, missing
+  lab data dir, WP error) is skipped for that run and contributes no
+  rows, so streaks never advance on missing data.
+findings:
+  - >-
+    First live dry-run 2026-12-30 (tony-dell): WP scope counted 1793
+    posts across 25 feeds in 19 pages, 54 digest parents excluded;
+    all 6 lab pools non-zero (set:en=14 set:th=193 thb:en=36
+    thb:th=169 xau:en=150 xau:th=56). Zero streaks at 1: hf-blog
+    (also low-yield on liveness — feed AND pipeline both dry) and
+    three gn-flood-* event feeds (normal dry season, exempt).
+  - >-
+    WP `after=` filters post_date (creation time) which is what
+    "produced" means here; meta.published_at is the article time and
+    is NOT the right window for production counts.
+  - >-
+    Rest_route query must not double-encode: the route string is
+    quote()d once with safe='/&=' — embedding a pre-quoted `after`
+    ISO double-encodes % and WP sees a literal %3A.
+verification:
+  - >-
+    pytest tests/ada/test_news_feed_health.py — 17 tests (added:
+    lab_pool_counts window/expected-union/missing-dir,
+    lab_expected_pools, wp_produced_counts pagination + d-* exclusion
+    + missing-meta bucket + env-missing skip, build/evaluate_produced
+    streak/flag/reset/event-exemption).
+  - >-
+    Live dry-run on tony-dell 2026-12-30 15:38 ICT produced the full
+    report above; card comment path unchanged (posts to
+    news-feed-health-monitor via board-api /comment).
+notes:
+  - >-
+    Job card? No — the weekly news-feed-health.timer already exists;
+    the exec checkout picks the script up via chaba-repo-sync. No
+    unit or ssot.jobs.yml schedule change; only the job note was
+    extended.
+  - >-
+    --no-wp skips the WP scope; NEWS_FEED_HEALTH_PROD_ZERO overrides
+    the streak threshold; WP_BOARDS_ENV overrides the creds path.
+lessons:
+  - >-
+    WP REST `after` param: pass the raw ISO into the rest_route and
+    let the single quote(safe='/&=') encode it — pre-quoting the
+    value double-encodes and WP silently matches nothing.
+  - >-
+    A health probe that flags on zero must NOT advance streaks when
+    its data source is unreadable — skipped/err scopes contribute
+    zero rows or an unreachable WP false-flags every feed.

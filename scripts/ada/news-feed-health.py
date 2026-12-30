@@ -30,6 +30,26 @@ quality decays invisibly. Two surfaces, one run:
    when one source dominates (top1 >= 50% or <= 2 distinct sources
    with n >= 10) — relevance decay, not outage.
 
+3. PIPELINE PRODUCTION (card news-feed-health-complement-pipeline-pro-
+   926e0c) — counts what the pipeline actually WROTE in the trailing
+   window, which the liveness probe cannot see (a dead news-fetch.py
+   import or a stalled news_sentiment.py leaves feeds looking
+   healthy):
+     - wp: `news` CPT posts per meta.source_feed over trailing 7d
+       (WP REST, wp-boards.env creds; digest parents slug d-* are
+       excluded — they are synthesis, not feed production). >1000
+       posts/week so the REST listing paginates to
+       X-WP-TotalPages (cap 30 pages).
+     - lab: news_headlines_*.jsonl records per asset:lang pool —
+       one pool per (asset, feed.lang) in the lab ASSETS config.
+   Each feed/pool tracks a consecutive-zero streak in the same state
+   file (keys prod:wp:* / prod:lab:*); a streak >= the threshold
+   (default 2 windows, per-feed zero_flag_checks overrides, event-
+   driven feeds need an explicit zero_flag_checks) flags. A scope
+   that cannot be read (no WP creds, missing JSONL dir, WP error)
+   is skipped for that run — streaks are NOT advanced on missing
+   data, so an unreachable WP never false-flags every feed.
+
 Output is a compact digest comment on the monitor card via board-api
 /comment — a digest surface, NOT a new alert channel — plus the full
 report on stdout (journald). Consecutive-zero streaks persist in
@@ -48,8 +68,13 @@ Env:
     LAB_NEWS_DATA_DIR       override the lab JSONL data dir
     NEWS_FEED_HEALTH_STATE  override the streak state file
     NEWS_FEED_HEALTH_LAB    override the lab script path
+    WP_BOARDS_ENV           path to wp-boards.env for the produced-
+                            counts WP scope (default ~/.config/secrets/)
+    NEWS_FEED_HEALTH_PROD_ZERO  zero-streak flag threshold for produced
+                            counts (default 2 consecutive windows)
 """
 import argparse
+import base64
 import email.utils
 import html
 import importlib.util
@@ -79,6 +104,12 @@ STATE_PATH = Path(os.environ.get(
 BOARD_API = os.environ.get(
     "BOARD_API", "https://idc03.taila0626a.ts.net:10000").rstrip("/")
 CARD_ID = os.environ.get("NEWS_FEED_HEALTH_CARD", "news-feed-health-monitor")
+WP_ENV_PATH = os.environ.get(
+    "WP_BOARDS_ENV",
+    os.path.expanduser("~/.config/secrets/wp-boards.env"))
+PROD_ZERO_STREAK = int(os.environ.get(
+    "NEWS_FEED_HEALTH_PROD_ZERO", "2"))
+WP_MAX_PAGES = 30                # 100/page — 7d volume exceeds 1000
 FETCH_TIMEOUT = 30
 RETRY_BACKOFF = (6, 20)          # seconds between fetch retries
 GN_MIN_INTERVAL = 0.8           # politeness delay for news.google.com
@@ -345,6 +376,166 @@ def diversity_stats(data_dir, window_days, norm=None):
     return {"files": files, "cutoff": cutoff, "assets": stats}
 
 
+# ------------------------------------------------------- pipeline produced
+
+def _load_env_file(path):
+    """KEY=VALUE lines, never sourced (app passwords contain spaces)."""
+    env = {}
+    for line in open(path):
+        m = re.match(r"^([A-Z_]+)=(.*)$", line.strip())
+        if m:
+            env[m.group(1)] = m.group(2).strip().strip('"').strip("'")
+    return env
+
+
+def wp_produced_counts(after_iso, env_path=None, max_pages=WP_MAX_PAGES):
+    """WP `news` posts per meta.source_feed created since after_iso.
+    Digest parents (slug d-*) are synthesis, not feed production —
+    excluded. Returns {"counts": {feed: n}, "total": n, "digests": n,
+    "pages": n, "truncated": bool} or {"skipped": reason} /
+    {"err": reason} — callers must not advance zero streaks on
+    skipped/err."""
+    env_path = env_path or WP_ENV_PATH
+    if not env_path or not Path(env_path).is_file():
+        return {"skipped": f"no wp env file ({env_path})"}
+    try:
+        env = _load_env_file(env_path)
+        base = env["WP_SITE_URL"].rstrip("/")
+        tok = base64.b64encode(
+            f'{env["WP_APP_USER"]}:{env["WP_APP_PASSWORD"]}'
+            .encode()).decode()
+    except (OSError, KeyError) as e:
+        return {"skipped": f"wp env unreadable: {e}"}
+    headers = {"Authorization": f"Basic {tok}",
+               "User-Agent": "chaba-news-feed-health/1.0"}
+    counts = Counter()
+    total = digests = pages = 0
+    truncated = False
+    try:
+        for page in range(1, max_pages + 1):
+            route = (f"/wp/v2/news&after={after_iso}"
+                     f"&per_page=100&orderby=date&order=desc&page={page}")
+            url = (f"{base}/index.php?rest_route="
+                   f"{urllib.parse.quote(route, safe='/&=')}")
+            req = urllib.request.Request(url, headers=headers)
+            resp = urllib.request.urlopen(req, timeout=FETCH_TIMEOUT)
+            posts = json.loads(resp.read())
+            pages = page
+            total_pages = int(resp.headers.get("X-WP-TotalPages") or 1)
+            for p in posts if isinstance(posts, list) else []:
+                if str(p.get("slug") or "").startswith("d-"):
+                    digests += 1
+                    continue
+                feed = (p.get("meta") or {}).get("source_feed") or "?"
+                counts[feed] += 1
+                total += 1
+            if page >= total_pages:
+                break
+        else:
+            truncated = True
+    except Exception as e:
+        return {"err": f"wp news list: {e}"[:160]}
+    return {"counts": dict(counts), "total": total, "digests": digests,
+            "pages": pages, "truncated": truncated}
+
+
+def lab_pool_counts(data_dir, window_days, expected_pools):
+    """news_headlines_*.jsonl records per asset:lang pool in the
+    trailing window (host-local `date`, same convention as
+    diversity_stats). expected_pools is a set of 'asset:lang' strings
+    built from the lab ASSETS config — pools with zero records are
+    still reported. Returns {"pools": {...}, "files": n,
+    "cutoff": date} or {"skipped": reason}."""
+    data_dir = Path(data_dir) if data_dir else None
+    if not data_dir or not data_dir.is_dir():
+        return {"skipped": f"no lab data dir ({data_dir})"}
+    cutoff = (datetime.now().astimezone().date()
+              - timedelta(days=window_days)).isoformat()
+    counts = Counter()
+    files = 0
+    for path in sorted(data_dir.glob("news_headlines_*.jsonl")):
+        files += 1
+        try:
+            for ln in path.read_text().splitlines():
+                try:
+                    r = json.loads(ln)
+                except json.JSONDecodeError:
+                    continue
+                d = str(r.get("date") or "")
+                if not d or d < cutoff:
+                    continue
+                counts[f"{r.get('asset') or '?'}:"
+                       f"{r.get('lang') or 'en'}"] += 1
+        except OSError as e:
+            log(f"  warn: cannot read {path}: {e}")
+    for pool in expected_pools:
+        counts.setdefault(pool, 0)
+    return {"pools": dict(counts), "files": files, "cutoff": cutoff}
+
+
+def lab_expected_pools(ns):
+    """'asset:lang' pool set from the lab ASSETS config — one pool
+    per feed entry (feeds merge into the asset pool per lang)."""
+    pools = set()
+    for asset in sorted(getattr(ns, "ASSETS", {}) or {}):
+        for feed in ns.ASSETS[asset].get("feeds") or []:
+            pools.add(f"{asset}:{feed.get('lang', 'en')}")
+    return pools
+
+
+def build_produced_rows(wp_res, lab_res, registry_feeds):
+    """Normalize the two produced-count scopes into flag-evaluable
+    rows: {key, scope, name, count, event, zero_flag}. Skipped/err
+    scopes contribute no rows (streaks must not advance on missing
+    data)."""
+    rows = []
+    if "counts" in wp_res:
+        known = {f["name"]: f for f in registry_feeds}
+        for name in sorted(set(known) | set(wp_res["counts"])):
+            f = known.get(name) or {}
+            rows.append({
+                "key": f"prod:wp:{name}", "scope": "wp", "name": name,
+                "count": wp_res["counts"].get(name, 0),
+                "event": bool(f.get("event_driven")),
+                "zero_flag": f.get("zero_flag_checks") or 0,
+            })
+    if "pools" in lab_res:
+        for pool in sorted(lab_res["pools"]):
+            rows.append({
+                "key": f"prod:lab:{pool}", "scope": "lab", "name": pool,
+                "count": lab_res["pools"][pool],
+                "event": False,
+                "zero_flag": 0,   # -> PROD_ZERO_STREAK default
+            })
+    return rows
+
+
+def evaluate_produced(rows, state, now_iso,
+                      default_streak=PROD_ZERO_STREAK):
+    """Consecutive-zero streaks for produced counts. Unlike feed
+    liveness there is no floor — only a sustained zero production
+    window flags. Event-driven feeds flag only with an explicit
+    zero_flag_checks (same dry-season exemption as the probe)."""
+    for r in rows:
+        flags = []
+        st = state.setdefault(r["key"], {})
+        zero = int(st.get("zero_streak") or 0)
+        if r["count"] == 0:
+            zero += 1
+        else:
+            zero = 0
+        st["zero_streak"] = zero
+        st["last_check"] = now_iso
+        st["last_produced_7d"] = r["count"]
+        r["zero_streak"] = zero
+        threshold = r["zero_flag"] or (
+            0 if r["event"] else default_streak)
+        if zero and threshold and zero >= threshold:
+            flags.append(f"zero-produced {zero} consecutive windows")
+        r["flags"] = flags
+    return rows
+
+
 # ---------------------------------------------------------------- state + flags
 
 def load_state(path):
@@ -397,7 +588,7 @@ def _pct(x):
     return f"{x * 100:.0f}%"
 
 
-def render_report(registry, lab, div, now_ict, window_days):
+def render_report(registry, lab, div, now_ict, window_days, produced=None):
     L = []
     L.append(f"== news-feed-health {now_ict.strftime('%Y-%m-%d %H:%M')} ICT "
              f"(window {window_days}d) ==")
@@ -433,13 +624,54 @@ def render_report(registry, lab, div, now_ict, window_days):
     div_flags = [a for a, st in div["assets"].items()
                  if st["n"] >= 10
                  and (st["top1_share"] >= 0.5 or st["distinct"] <= 2)]
+    if produced is not None:
+        L.append("pipeline produced (trailing window — what the "
+                 "pipeline WROTE):")
+        wp_res = produced.get("wp") or {}
+        lab_res = produced.get("lab") or {}
+        rows = produced.get("rows") or []
+        if "counts" in wp_res:
+            L.append(f"  wp news CPT: {wp_res['total']} posts / "
+                     f"{len([r for r in rows if r['scope'] == 'wp'])} feeds "
+                     f"({wp_res['digests']} digest parents excluded, "
+                     f"{wp_res['pages']} pages"
+                     f"{', TRUNCATED' if wp_res.get('truncated') else ''})")
+        elif wp_res:
+            why = wp_res.get("skipped") or wp_res.get("err")
+            L.append(f"  wp news CPT: skipped ({why})")
+        else:
+            L.append("  wp news CPT: not checked (--no-wp)")
+        if "pools" in lab_res:
+            L.append(f"  lab JSONL pools (>= {lab_res['cutoff']}, "
+                     f"{lab_res['files']} files):")
+        elif lab_res:
+            L.append(f"  lab JSONL pools: skipped "
+                     f"({lab_res.get('skipped')})")
+        else:
+            L.append("  lab JSONL pools: not checked")
+        for r in rows:
+            if r["scope"] == "lab":
+                continue
+            mark = " FLAG" if r["flags"] else ""
+            L.append(f"    {r['name']:<28} prod={r['count']:<5} "
+                     f"zero={r['zero_streak']}{mark}")
+            for fl in r["flags"]:
+                L.append(f"        ! {fl}")
+        for r in rows:
+            if r["scope"] != "lab":
+                continue
+            mark = " FLAG" if r["flags"] else ""
+            L.append(f"    {r['name']:<28} prod={r['count']:<5} "
+                     f"zero={r['zero_streak']}{mark}")
+            for fl in r["flags"]:
+                L.append(f"        ! {fl}")
     L.append(f"summary: {len(all_flags)} feed flags, "
              f"{len(div_flags)} diversity flags "
              f"({'concerning' if all_flags or div_flags else 'clean'})")
     return "\n".join(L), all_flags, div_flags
 
 
-def card_comment(registry, lab, div, window_days):
+def card_comment(registry, lab, div, window_days, produced=None):
     """Compact digest line for the card — the standing output surface."""
     flagged = [r for r in registry + lab if r["flags"]]
     div_bits = []
@@ -465,8 +697,35 @@ def card_comment(registry, lab, div, window_days):
         lines.append("diversity: " + " · ".join(div_bits))
     if div_flagged:
         lines.append(f"  FLAG diversity concentrated: {', '.join(div_flagged)}")
-    if not flagged and not div_flagged:
-        lines.append("all feeds above floor; no source concentration.")
+    if produced is not None:
+        rows = produced.get("rows") or []
+        prod_flagged = [r for r in rows if r["flags"]]
+        wp_rows = [r for r in rows if r["scope"] == "wp"]
+        lab_rows = [r for r in rows if r["scope"] == "lab"]
+        bits = []
+        if wp_rows:
+            bits.append(f"wp {len(wp_rows)} feeds")
+        if lab_rows:
+            bits.append(f"lab {len(lab_rows)} pools")
+        wp_res = produced.get("wp") or {}
+        lab_res = produced.get("lab") or {}
+        if not wp_rows and wp_res:
+            bits.append("wp skipped")
+        if not lab_rows and lab_res:
+            bits.append("lab skipped")
+        if bits:
+            lines.append(f"produced/7d: {' · '.join(bits)} — "
+                         f"{len(prod_flagged)} zero-streak flagged")
+        for r in prod_flagged[:6]:
+            lines.append(f"  FLAG produced {r['name']}: "
+                         f"{'; '.join(r['flags'])[:140]}")
+        if len(prod_flagged) > 6:
+            lines.append(f"  … +{len(prod_flagged) - 6} more "
+                         f"(journal)")
+    if not flagged and not div_flagged and not any(
+            r["flags"] for r in (produced or {}).get("rows") or []):
+        lines.append("all feeds above floor; no source concentration; "
+                     "no zero-production streaks.")
     return "\n".join(lines)[:1800]
 
 
@@ -496,6 +755,8 @@ def main():
                     help="skip lab Google-News query checks")
     ap.add_argument("--no-jsonl", action="store_true",
                     help="skip source-diversity stats")
+    ap.add_argument("--no-wp", action="store_true",
+                    help="skip the WP produced-counts scope")
     ap.add_argument("--data-dir", help="override lab JSONL data dir")
     ap.add_argument("--window-days", type=int, default=7)
     ap.add_argument("--floor", type=int, default=3,
@@ -514,22 +775,50 @@ def main():
     state_path = args.state or STATE_PATH
     state = {} if args.no_state else load_state(state_path)
 
+    feeds_cfg = load_registry_feeds(args.feeds_json)
     registry = [check_registry_feed(f, cutoff, args.floor)
-                for f in load_registry_feeds(args.feeds_json)]
+                for f in feeds_cfg]
     lab = []
+    ns = None
     if not args.no_lab:
         try:
             ns = load_lab_module(args.lab_script)
             lab = check_lab_feeds(ns, args.window_days * 24, args.floor)
         except Exception as e:
             log(f"  warn: lab feeds unavailable ({e}) — skipped")
+            ns = None
+    data_dir = args.data_dir or LAB_DATA
     div = ({"files": 0, "cutoff": "-", "assets": {}} if args.no_jsonl
-           else diversity_stats(args.data_dir or LAB_DATA,
-                                args.window_days))
+           else diversity_stats(data_dir, args.window_days))
+
+    # --- pipeline production counts (complement scope) ---
+    produced = {"wp": {}, "lab": {}, "rows": []}
+    if not args.no_wp:
+        after = (now_utc - timedelta(days=args.window_days)
+                 ).isoformat(timespec="seconds")
+        produced["wp"] = wp_produced_counts(after)
+        if "err" in produced["wp"]:
+            log(f"  warn: wp produced-counts failed: "
+                f"{produced['wp']['err']}")
+        elif "skipped" in produced["wp"]:
+            log(f"  note: wp produced-counts skipped: "
+                f"{produced['wp']['skipped']}")
+    if not args.no_jsonl:
+        expected = lab_expected_pools(ns) if ns else set()
+        produced["lab"] = lab_pool_counts(data_dir, args.window_days,
+                                          expected)
+        if "skipped" in produced["lab"]:
+            log(f"  note: lab produced-counts skipped: "
+                f"{produced['lab']['skipped']}")
+    produced["rows"] = build_produced_rows(
+        produced["wp"], produced["lab"], feeds_cfg)
 
     evaluate(registry + lab, state, now_ict.isoformat(timespec="seconds"))
+    evaluate_produced(produced["rows"], state,
+                      now_ict.isoformat(timespec="seconds"))
     report, all_flags, div_flags = render_report(
-        registry, lab, div, now_ict, args.window_days)
+        registry, lab, div, now_ict, args.window_days,
+        produced=produced)
     log(report)
 
     if args.dry_run:
@@ -537,7 +826,8 @@ def main():
         return 0
     if not args.no_state:
         save_state(state_path, state)
-    comment = card_comment(registry, lab, div, args.window_days)
+    comment = card_comment(registry, lab, div, args.window_days,
+                           produced=produced)
     log("\n--- card comment ---\n" + comment)
     post_comment(comment)
     return 0

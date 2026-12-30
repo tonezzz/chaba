@@ -198,6 +198,157 @@ class DiversityTest(unittest.TestCase):
         self.assertEqual(div["assets"], {})
 
 
+class LabPoolCountsTest(unittest.TestCase):
+    def _write(self, d):
+        today = datetime.now().astimezone().strftime("%Y-%m-%d")
+        old = (datetime.now().astimezone().date()
+               - timedelta(days=30)).isoformat()
+        rows = [
+            {"date": today, "asset": "xau", "lang": "en",
+             "title": "a", "source": "s"},
+            {"date": today, "asset": "xau", "lang": "en",
+             "title": "b", "source": "s"},
+            {"date": today, "asset": "xau", "lang": "th",
+             "title": "c", "source": "s"},
+            {"date": today, "asset": "thb", "title": "d",
+             "source": "s"},                      # lang defaults en
+            {"date": old, "asset": "set", "lang": "en",
+             "title": "ancient", "source": "s"},   # outside window
+            {"date": today, "asset": "set", "lang": "th",
+             "title": "e", "source": "s"},
+        ]
+        p = Path(d) / "news_headlines_2026-12.jsonl"
+        p.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        return p
+
+    def test_pool_counts_and_expected_union(self):
+        with tempfile.TemporaryDirectory() as d:
+            self._write(d)
+            res = nfh.lab_pool_counts(
+                d, 7, {"xau:en", "xau:th", "thb:en", "thb:th",
+                      "set:en", "set:th", "xau:zz"})
+        self.assertEqual(res["pools"]["xau:en"], 2)
+        self.assertEqual(res["pools"]["xau:th"], 1)
+        self.assertEqual(res["pools"]["thb:en"], 1)
+        self.assertEqual(res["pools"]["set:th"], 1)
+        self.assertEqual(res["pools"]["set:en"], 0)   # expected, zero
+        self.assertEqual(res["pools"]["thb:th"], 0)
+        self.assertEqual(res["pools"]["xau:zz"], 0)
+        self.assertNotIn("set:en-old", res["pools"])
+
+    def test_missing_dir_skips(self):
+        res = nfh.lab_pool_counts("/nonexistent-dir", 7, {"xau:en"})
+        self.assertIn("skipped", res)
+
+
+class ExpectedPoolsTest(unittest.TestCase):
+    def test_pools_from_assets(self):
+        class NS:
+            ASSETS = {
+                "xau": {"feeds": [{"lang": "en"}, {"lang": "th"}]},
+                "thb": {"feeds": [{"lang": "en"}, {"lang": "th"}]},
+                "set": {"feeds": [{"lang": "en"}]},
+            }
+        pools = nfh.lab_expected_pools(NS)
+        self.assertEqual(pools, {"xau:en", "xau:th", "thb:en",
+                                 "thb:th", "set:en"})
+
+
+class WpProducedCountsTest(unittest.TestCase):
+    def test_pagination_counts_and_digest_exclusion(self):
+        posts_p1 = [
+            {"slug": "n-aaa", "meta": {"source_feed": "feed-a"}},
+            {"slug": "d-bbb", "meta": {"source_feed": "a+b"}},
+            {"slug": "n-ccc", "meta": {}},
+        ]
+        posts_p2 = [
+            {"slug": "n-ddd", "meta": {"source_feed": "feed-a"}},
+            {"slug": "n-eee", "meta": {"source_feed": "feed-b"}},
+        ]
+        pages = {1: (posts_p1, "2"), 2: (posts_p2, "2")}
+
+        class Resp:
+            def __init__(self, posts, total_pages):
+                self._body = json.dumps(posts).encode()
+                self.headers = {"X-WP-TotalPages": total_pages}
+
+            def read(self):
+                return self._body
+
+        calls = []
+
+        def fake_urlopen(req, timeout=None):
+            calls.append(req.full_url)
+            page = int([p for p in req.full_url.split("page=")][-1])
+            return Resp(*pages[page])
+
+        with tempfile.TemporaryDirectory() as d:
+            env = Path(d) / "wp.env"
+            env.write_text("WP_SITE_URL=https://wp.example/wp\n"
+                           "WP_APP_USER=u\nWP_APP_PASSWORD=p w\n")
+            orig = nfh.urllib.request.urlopen
+            nfh.urllib.request.urlopen = fake_urlopen
+            try:
+                res = nfh.wp_produced_counts(
+                    "2026-12-23T00:00:00+00:00", env_path=str(env))
+            finally:
+                nfh.urllib.request.urlopen = orig
+        self.assertEqual(len(calls), 2)          # paginated to end
+        self.assertEqual(res["total"], 4)        # d- parent excluded
+        self.assertEqual(res["digests"], 1)
+        self.assertEqual(res["counts"]["feed-a"], 2)
+        self.assertEqual(res["counts"]["feed-b"], 1)
+        self.assertEqual(res["counts"]["?"], 1)  # missing meta bucket
+        self.assertFalse(res["truncated"])
+
+    def test_missing_env_skips(self):
+        res = nfh.wp_produced_counts("2026-12-23T00:00:00+00:00",
+                                     env_path="/nonexistent/x.env")
+        self.assertIn("skipped", res)
+
+
+class ProducedRowsTest(unittest.TestCase):
+    def test_rows_and_streak_flags(self):
+        feeds = [{"name": "feed-a", "url": "u"},
+                 {"name": "gn-flood-x", "url": "u",
+                  "event_driven": True}]
+        wp_res = {"counts": {"feed-a": 5}, "total": 5, "digests": 0,
+                  "pages": 1, "truncated": False}
+        lab_res = {"pools": {"xau:en": 0, "thb:en": 9},
+                   "files": 1, "cutoff": "2026-12-23"}
+        rows = nfh.build_produced_rows(wp_res, lab_res, feeds)
+        by = {r["name"]: r for r in rows}
+        self.assertEqual(by["feed-a"]["count"], 5)
+        self.assertEqual(by["gn-flood-x"]["count"], 0)  # unseen -> 0
+        self.assertTrue(by["gn-flood-x"]["event"])
+        self.assertEqual(by["xau:en"]["scope"], "lab")
+        state = {}
+        # window 1: xau:en zero -> streak 1, no flag (threshold 2)
+        nfh.evaluate_produced(rows, state, "t1")
+        self.assertFalse(by["xau:en"]["flags"])
+        self.assertEqual(by["xau:en"]["zero_streak"], 1)
+        # event feed zero streaks but never flags without zero_flag
+        self.assertFalse(by["gn-flood-x"]["flags"])
+        self.assertEqual(by["gn-flood-x"]["zero_streak"], 1)
+        # window 2: still zero -> flag
+        nfh.evaluate_produced(rows, state, "t2")
+        self.assertTrue(any("zero-produced 2" in f
+                            for f in by["xau:en"]["flags"]))
+        self.assertFalse(by["gn-flood-x"]["flags"])
+        # recovery resets
+        lab_res["pools"]["xau:en"] = 3
+        rows = nfh.build_produced_rows(wp_res, lab_res, feeds)
+        nfh.evaluate_produced(rows, state, "t3")
+        by = {r["name"]: r for r in rows}
+        self.assertEqual(by["xau:en"]["zero_streak"], 0)
+        self.assertFalse(by["xau:en"]["flags"])
+
+    def test_skipped_scope_adds_no_rows(self):
+        rows = nfh.build_produced_rows(
+            {"skipped": "no wp env"}, {"skipped": "no dir"}, [])
+        self.assertEqual(rows, [])
+
+
 class RenderTest(unittest.TestCase):
     def test_comment_is_compact_and_lists_flags(self):
         rows = [feed_stats(name="bad", usable=0, err="boom", floor=3)]
