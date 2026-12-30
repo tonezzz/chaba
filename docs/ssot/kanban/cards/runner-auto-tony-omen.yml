@@ -7,16 +7,19 @@ review_kind: triage
 generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
-priority: high
-note: 'Failing: probe failed: ssh: connect to host 100.75.102.88 port 22: Connection timed out.'
+priority: medium
+note: 'Failing: chaba clone 265 commits behind origin/master (limit 200); ~/.local/bin/cms-h3-publish.sh sha db748c5406ebc4d4
+  != repo da362da8fe973f80 (scripts/host/tony-dell/cms-h3-publish.sh) — installed copy drifted; redeploy via manual
+  (repo-canonical scripts/host/tony-dell/cms-h3-publish.sh). If the host copy is intentionally ahead, port it into
+  the repo FIRST; ~/.local/bin/chaba-ask sha 6791166c02e603ca != repo 07e19abe6f12b965 (scripts/chaba-ask) — installed
+  copy drifted; redeploy via manual (repo-canonical scripts/chaba-ask). If the host copy is intentionally ahead,
+  port it into the repo FIRST; ~/.local/bin/barrier-pin-vt.sh sha 0ef0178f9f57891c != repo 6de8b3e91e1b4ee5 (scripts/barrier/barrier-pin-vt.sh)
+  — installed copy drifted; redeploy via manual (repo-canonical scripts/barrier/barrier-pin-vt.sh). If the host
+  copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/gpu'
 help: 'Per-check fixes:
 
-  - local-bin: A ~/.local/bin script declared in the deploys section of scripts/devin/runner-tooling.manifest.json
-  (catalog v2, OPS-3151; formerly local-bin-deploys.manifest.json) differs from its repo source at origin/master
-  (or a required deploy is missing). Converge via the entry''s deploy path — the ansible playbook for ansible-managed
-  entries, or scp the repo source for ''manual'' entries. If the installed copy is intentionally ahead of repo,
-  port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07 desktop-standard.sh power-profile
-  regression).
+  - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
+  on missing dispatch_repos helpers (idc01, 860 behind).
 
   - local-bin: A ~/.local/bin script declared in the deploys section of scripts/devin/runner-tooling.manifest.json
   (catalog v2, OPS-3151; formerly local-bin-deploys.manifest.json) differs from its repo source at origin/master
