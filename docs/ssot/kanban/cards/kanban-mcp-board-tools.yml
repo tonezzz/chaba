@@ -1,7 +1,7 @@
 id: kanban-mcp-board-tools
 title: 'Kanban MCP: structured board tools (list/get/comment/set/batch) wrapping board-cli'
 column: done
-updated: 2026-12-30 17:37
+updated: 2026-12-30 17:41
 brief: Scaffold a kanban MCP server wrapping board-cli/board-api for structured, batch-safe board operations (read
   + guarded mutations).
 priority: medium
@@ -88,6 +88,12 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/deploy-nesttools-surfaces.yml limit=tony-dell apply=True check=False rc=0
     dur=74s git=c1091f69365 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-30 17:41
+  from: devin
+  text: '[antigravity] Added kanban_create (confirm-gated, refuses existing ids & column=done; 23 pytest tests pass)
+    and wired full guarded 8-tool allowlist (allowlist.kanban-mcp.json) into Antigravity on tony-dell via deploy-mcp-scripts.yml
+    + deploy-nesttools-surfaces.yml. Pushed SHA c1091f69365fab6f9b807f72f5bc284f3f7175f5. Both playbooks converged
+    (changed=1, changed=2) and idempotency-checked (changed=0, drift=no).'
 review_kind: verify
 action:
   status: done
