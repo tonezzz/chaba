@@ -363,6 +363,66 @@ def collect_nest():
         return {"err": f"bad summary.yml: {e}"}
 
 
+def collect_ansible_gate():
+    """OPS-3150 ansible-gate trend: board-invariants.py appends
+    {at,a1,a2} to ~/.local/state/board-invariants/gate-history.jsonl on
+    its host (idc03) every scan; read the tail — local on idc03, ssh
+    elsewhere. Returns {"rows": [...oldest->newest]} or {"err": ...}."""
+    text, err = read_source(
+        "idc03",
+        "tail -n 500 ~/.local/state/board-invariants/"
+        "gate-history.jsonl 2>/dev/null")
+    if err or not text.strip():
+        return {"err": err or "no gate history"}
+    rows = []
+    for line in text.splitlines():
+        try:
+            r = json.loads(line)
+            rows.append({"at": str(r.get("at") or ""),
+                         "a1": int(r.get("a1") or 0),
+                         "a2": int(r.get("a2") or 0)})
+        except Exception:  # noqa: BLE001 - a bad row never kills the digest
+            continue
+    if not rows:
+        return {"err": "no parseable rows"}
+    return {"rows": rows}
+
+
+def _iso_ts(s: str):
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def ansible_gate_line(g: dict) -> str | None:
+    """One digest line: latest A1/A2 + previous run + ~7d baseline
+    arrow. None when there's no usable history."""
+    rows = (g or {}).get("rows") or []
+    if not rows:
+        return None
+    latest = rows[-1]
+    prev = rows[-2] if len(rows) > 1 else None
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=7)
+    base = rows[0]
+    for r in rows[:-1]:
+        t = _iso_ts(r["at"])
+        if t is not None and t <= cutoff:
+            base = r          # newest row at least ~7d old
+        elif t is not None:
+            break             # first row inside the window — stop
+    line = f"- ansible-gate: A1={latest['a1']} A2={latest['a2']}"
+    if prev:
+        line += f" (prev {prev['a1']}/{prev['a2']})"
+    if base is not latest:
+        tot_b, tot_l = base["a1"] + base["a2"], latest["a1"] + latest["a2"]
+        arrow = "↓" if tot_l < tot_b else "↑" if tot_l > tot_b else "→"
+        line += f", 7d {tot_b}→{tot_l} {arrow}"
+    ts = fmt_ts(latest["at"]) or latest["at"][:10]
+    return line + f" ({ts})"
+
+
 # ------------------------------------------------------- host-vitals
 
 def _section(text: str, mark: str) -> str:
@@ -999,13 +1059,15 @@ def stale_mark(ts_str: str, kind: str) -> str:
 
 
 def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
-           hb=None, mddb=None, mddb_growth=None, backup=None) -> str:
+           hb=None, mddb=None, mddb_growth=None, backup=None,
+           ansible_gate=None) -> str:
     vitals = vitals or []
     forecast = forecast or {}
     hb = hb or {}
     mddb = mddb or []
     mddb_growth = mddb_growth or {}
     backup = backup or {}
+    ansible_gate = ansible_gate or {}
     now = datetime.now(ICT).strftime("%Y-%m-%d %H:%M")
     lines = [f"## Fleet status — {now} +07", ""]
 
@@ -1197,6 +1259,17 @@ def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
         lines.append(f"  - jhs {r['host']}: unreachable "
                      f"({r['err'] or 'no data'}){sus}")
 
+    # ---- ansible-gate trend (OPS-3150): A1 queued offenders / A2
+    # backlog debt from board-invariants' gate-history.jsonl on idc03 —
+    # regression visibility without running the scan by hand.
+    if ansible_gate.get("err"):
+        lines.append(f"- ansible-gate: no history "
+                     f"({ansible_gate['err']})")
+    else:
+        agl = ansible_gate_line(ansible_gate)
+        if agl:
+            lines.append(agl + " — board-invariants@idc03")
+
     # ---- backups (board-api /backup-heartbeat freshness — card
     # fleet-status-data-quality item F). Verdicts come from
     # backup-freshness-watch's own evaluate(): last success older than
@@ -1340,6 +1413,7 @@ def main() -> int:
     mddb = collect_mddb()
     forecast = disk_forecast()
     mddb_g = mddb_growth()
+    ansible_gate = collect_ansible_gate()
     hb_merged, hb_errs, hb_nread = update_heartbeat(
         vitals, write=not args.check)
     hb_summary, hb_stale = heartbeat_status(hb_merged, hb_nread)
@@ -1359,7 +1433,8 @@ def main() -> int:
                   forecast=forecast,
                   hb={"summary": hb_summary, "stale": hb_stale,
                       "store_errs": hb_errs},
-                  mddb=mddb, mddb_growth=mddb_g, backup=backup)
+                  mddb=mddb, mddb_growth=mddb_g, backup=backup,
+                  ansible_gate=ansible_gate)
 
     if args.check:
         sys.stdout.write(text)

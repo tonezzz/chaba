@@ -37,6 +37,20 @@ _spec.loader.exec_module(_rb)
 
 esc = _rb.esc
 
+# reuse the read-only close-candidate scorer (card
+# triage-close-candidate-report / KNB-3613) — same regexes, no drift;
+# OPS-3719 wires its verdicts into the detail panel's Safe-to-Close
+# affordance. score() is pure — no board-cli/subprocess on this path.
+_spec_tcc = importlib.util.spec_from_file_location(
+    "triage_close_candidates",
+    REPO / "scripts/board/triage_close_candidates.py")
+_tcc = importlib.util.module_from_spec(_spec_tcc)
+_spec_tcc.loader.exec_module(_tcc)
+
+# minimum close-candidate score before the detail panel upgrades its
+# close button to the assessment-gated 'safe-close' variant
+CLOSE_MIN_SCORE = 4
+
 # raw-string template — JS braces/escapes (\n, \s, \w) pass through
 # unchanged; only __POLL_SECONDS__ is substituted
 PAGE = r"""<!doctype html>
@@ -1513,18 +1527,21 @@ function activityHtml(c) {
 
 function detailHtml(c) {
   const a = c.action || {};
+  const ca = CLOSE_AS[c.id];
   let h = `<div class="flex items-start gap-3">
     <div class="flex-1"><div class="text-lg font-semibold">${esc(c.title)}</div>
     <div class="text-xs text-slate-500 mt-0.5">${c.ref?`<span class="text-sky-400 font-semibold">${esc(c.ref)}</span> · `:''}${esc(c.id)} · ${esc(c.column||'backlog')} ${c.priority?'· '+esc(c.priority):''}</div>
     <div class="mt-1 flex gap-1 flex-wrap">${badgeHtml(c, c.column || 'backlog')}</div></div>
     <div class="flex flex-col gap-1 items-end shrink-0">
       ${!['queued','running','done'].includes(a.status||'idle') && !['human','unserved'].includes(waitInfo(c).kind) && (a.type || !['doing','done','verified','review'].includes(c.column||'')) ? `<button class="act text-xs bg-sky-700 hover:bg-sky-600 rounded px-2.5 py-1" data-do="queue" data-id="${esc(c.id)}" title="queue for dispatch — repo defaults to chaba unless action.repo is set">▶ Start</button>`:''}
-      ${c.column !== 'done' ? `<button class="act text-xs bg-emerald-800 hover:bg-emerald-700 rounded px-2.5 py-1" data-do="close" data-id="${esc(c.id)}">✓ close</button>`:''}
+      ${c.column !== 'done' ? `<button class="act text-xs ${ca ? 'bg-teal-700 hover:bg-teal-600' : 'bg-emerald-800 hover:bg-emerald-700'} rounded px-2.5 py-1" data-do="close" data-id="${esc(c.id)}">${ca ? '✓ safe-close' : '✓ close'}</button>`:''}
       <select class="mv text-xs bg-slate-800 border border-slate-700 rounded px-2 py-1" data-id="${esc(c.id)}">
         <option value="">move to…</option>
         ${(DATA.columns||[]).map(x=>`<option ${x.id===c.column?'selected':''}>${esc(x.id)}</option>`).join('')}
       </select>
     </div></div>`;
+  if (ca) h += `<div class="text-[10px] text-teal-300/70 mt-1">assessment: close-candidate score ${ca.score}` +
+    (ca.signals && ca.signals.length ? ` — ${esc(ca.signals.slice(0,3).join('; '))}` : '') + `</div>`;
   if (c.brief) h += `<div class="mt-3 border-l-4 border-sky-400 bg-sky-900/25 rounded-r px-3 py-2">` +
     `<div class="text-[10px] uppercase tracking-wide text-sky-300/80 mb-0.5">In plain terms</div>` +
     `<div class="text-[15px] leading-snug text-sky-50 whitespace-pre-wrap">${esc(c.brief)}</div></div>`;
@@ -1808,6 +1825,19 @@ async function fetchDeltaCards() {
   return r.cards;
 }
 
+// OPS-3719: close-candidate assessments rendered next to cards.json by
+// render-board2.py (triage_close_candidates.score). Detail panel upgrades
+// its close button to 'safe-close' when the card is flagged. Fetched once
+// per load — the file only changes on re-render.
+let CLOSE_AS = {};
+async function refreshCloseAssess() {
+  try {
+    const r = await fetch('close-assessments.json?t=' + Date.now(), {cache: 'no-store'});
+    const j = await r.json();
+    CLOSE_AS = (j && j.assessments) || {};
+  } catch (e) { CLOSE_AS = {}; }
+}
+
 async function load() {
   let j = null, slim = true;
   // function-scoped: the render path below references it for paintFresh()
@@ -1855,11 +1885,13 @@ async function load() {
     const cards = Object.values(cardMap);
     j = {generated: GENERATED, page_version: PAGE_VER,
          columns: COLUMNS, cards: cards};
+    await refreshCloseAssess();
   } catch (e) {
     slim = false;
     try {
       const r = await fetch('cards.json?t=' + Date.now(), {cache: 'no-store'});
       j = await r.json();
+      await refreshCloseAssess();
       cardMap = {};
       for (const c of (j.cards || [])) {
         cardMap[c.id] = c;
@@ -2274,6 +2306,23 @@ def main():
 
     ts = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M")
 
+    # OPS-3719 item 2: assessment-gated Safe-to-Close — score every live
+    # card with the read-only close-candidate heuristics; the detail
+    # panel upgrades its close button for flagged ids. Emitted as a
+    # static sibling of cards.json (the slim poll never carries it).
+    close_assess = {}
+    for c in cards:
+        try:
+            s, sigs, _ev = _tcc.score(c)
+        except Exception:
+            continue
+        if s >= CLOSE_MIN_SCORE:
+            close_assess[c.get("id")] = {"score": s,
+                                         "signals": sigs[:5]}
+    assess_json = json.dumps({"generated": ts,
+                              "assessments": close_assess},
+                             ensure_ascii=False)
+
     payload = {
         "generated": ts,
         "page_version": "",   # filled per-app after the ver hash
@@ -2306,6 +2355,8 @@ def main():
         app_path.parent.mkdir(parents=True, exist_ok=True)
         app_path.with_name("cards.json").write_text(
             json.dumps(app_payload, ensure_ascii=False, default=str))
+        app_path.with_name("close-assessments.json").write_text(
+            assess_json)
         if own_archive:
             app_path.with_name("archive.json").write_text(json.dumps(
                 {"generated": ts, "cards": archive_cards},

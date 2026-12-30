@@ -49,6 +49,7 @@ Usage: board-invariants.py [--alert] [--strict] [--card-dir DIR]
 """
 import argparse
 import datetime as dt
+import json
 import os
 import re
 import sys
@@ -80,6 +81,40 @@ except ImportError:
 
 CARD_DIR = REPO / "docs/ssot/kanban/cards"
 INBOX = REPO / "docs/ssot/focus-inbox"
+
+# A1/A2 trend history for the fleet-status digest (OPS-3150 follow-up):
+# every real-board scan appends {at,a1,a2}; fleet-status.py reads the
+# tail. --card-dir runs are tests/experiments and never record.
+GATE_HISTORY = (Path.home() / ".local/state/board-invariants"
+                / "gate-history.jsonl")
+GATE_HISTORY_KEEP = 2000    # ~4h cadence -> ~11 months
+
+
+def record_gate_history(finds: dict) -> None:
+    """Append one {at,a1,a2} row. A2 is a single summary finding whose
+    text leads with the count — parse it (works for both the Python
+    and board-invariants-rs paths)."""
+    try:
+        a2 = 0
+        for line in finds.get("A2") or []:
+            m = re.match(r"\s*(\d+)", str(line))
+            if m:
+                a2 = int(m.group(1))
+                break
+        rec = {"at": dt.datetime.now(dt.timezone.utc)
+               .isoformat(timespec="seconds"),
+               "a1": len(finds.get("A1") or []), "a2": a2}
+        GATE_HISTORY.parent.mkdir(parents=True, exist_ok=True)
+        with GATE_HISTORY.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+        lines = GATE_HISTORY.read_text(
+            encoding="utf-8").splitlines()
+        if len(lines) > GATE_HISTORY_KEEP:
+            GATE_HISTORY.write_text(
+                "\n".join(lines[-GATE_HISTORY_KEEP:]) + "\n",
+                encoding="utf-8")
+    except OSError:
+        pass
 
 DOING_STALE_D = 7
 RUNNING_STALE_H = 24
@@ -446,6 +481,8 @@ def main():
         CARD_DIR = args.card_dir
 
     finds = check_cards()
+    if args.card_dir is None:
+        record_gate_history(finds)
     total = sum(len(v) for v in finds.values())
     for code, items in finds.items():
         mark = "FAIL" if items else "ok"

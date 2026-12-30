@@ -1371,6 +1371,37 @@ class BoardApiContractTest(unittest.TestCase):
         self.assertEqual(a["target_host"], "idc02")
         self.assertEqual(a["model"], "litellm/gemini-3.5-flash-lite")
 
+    def test_create_stamps_ansible_triage_placeholder(self):
+        """OPS-3150 follow-up: an infra-citing card created without an
+        ansible: disposition gets the explicit 'triage on first touch'
+        placeholder at the door — the field is never absent and the
+        untriaged state is data, not silent A2 debt. Non-infra cards
+        stay clean."""
+        self.mod.do_create(
+            {"id": "c-infra", "title": "t",
+             "spec": "restart the idc03 mddb follower"}, "devin")
+        saved = self.mod.load(Path(self.td.name) / "c-infra.yml")
+        self.assertEqual(
+            saved["ansible"],
+            "na: uncategorized — triage on first touch")
+        self.assertFalse(any("ansible-first" in str(c.get("text"))
+                             for c in saved["comms"]))
+
+        self.mod.do_create(
+            {"id": "c-plain", "title": "t",
+             "spec": "pure repo refactor, no live infra"}, "devin")
+        saved2 = self.mod.load(Path(self.td.name) / "c-plain.yml")
+        self.assertNotIn("ansible", saved2)
+
+        # an explicit disposition is never overwritten
+        self.mod.do_create(
+            {"id": "c-explicit", "title": "t",
+             "spec": "fix idc02 disk",
+             "ansible": "ansible/playbooks/disk-remediate.yml"}, "devin")
+        saved3 = self.mod.load(Path(self.td.name) / "c-explicit.yml")
+        self.assertEqual(saved3["ansible"],
+                         "ansible/playbooks/disk-remediate.yml")
+
     def test_create_note_truncation_is_visible(self):
         """card note-truncation-spec-gap-20261222: dispatch task text
         falls back to title+note when spec is absent — a silently cut
