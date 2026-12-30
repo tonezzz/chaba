@@ -482,3 +482,46 @@ change; `set-daily-gainer-ls` stays `reject`, `sector-mom12-ls`
 stays `candidate`. If R1 keeps filing PETRO cards while the sector
 stays top-tercile, that is the sector-mom12 book working as
 designed.
+## MEDIA addendum — card `set-anomaly-sector-media` (2026-12-29)
+
+The same R1 rule fired for MEDIA (3 mom6>0 gainer-entries across 2
+runs since 2026-12-22 — PLANB +1.94%/mom6 +73.6 on 12-24; MAJOR
++3.81%/mom6 +44.1 and PLANB +3.05%/mom6 +82.4 on 12-29; 2 distinct
+symbols, both `sector_laggard`). Per-sector cut of `cluster_days`
+(sector EW fwd21, n=37 MEDIA cluster-days all-time, 6 repeat):
+
+| event | regime | n | sec fwd21 mean | median | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 35 | +0.97% | +0.42% | 0.51 |
+| cluster | dn | 2 | +2.94% | +2.94% | 0.50 |
+| repeat | up | 6 | **−0.09%** | −1.06% | 0.33 |
+| repeat | dn | 0 | — | — | — |
+
+MEDIA is **the only adjudicated sector whose repeat-up cell is
+negative**: −0.09% vs the +2.26% cross-sector repeat-up mean — worse
+than COMM (+0.19%, previously the weakest positive). The six
+repeat-up days span 2009→2026 with no clustering (2009-09, 2017-05,
+2020-12, 2024-12, 2025-01, 2026-07), so the −0.09% is thin-n noise
+directionally, not a stable anti-signal — but there is plainly **no
+recurrence-conditioned drift** for R1 to be measuring. First-time
+cluster-up +0.97% also sits below the +1.87% all-sector cluster-up
+mean. The last eval-level MEDIA cluster day is 2026-08-17 — over
+four months before this trigger.
+
+Today's trigger is small-pop list overlap: PLANB (+1.9%/+3.1%) and
+MAJOR (+3.8%) — only MAJOR clears the eval's +3% floor, and both are
+`sector_laggard` in a mid-pack sector (MEDIA sec_rank 7/17, sec_mom12
++32.3%, top_tercile False), failing the OPS-2601 top-tercile-sector
+continuation cell on the sector leg regardless of stock mom6. VGI
+(+7.3%) tops today's MEDIA gainer list but is `dead_cat` with
+mom6 −0.0 — not a cluster member; dead-cat reversion stays REJECTED
+(`set-daily-gainer-ls`, OPS-2638). Regime is FLAT (SET mom6 −3.6%,
+dual-mom long=False), so every gated sim variant holds zero positions
+regardless.
+
+**Verdict: close — already adjudicated, weakest repeat cell yet.**
+The parent eval's "no new tradeable edge" verdict applies; MEDIA adds
+no independent signal and is the first sector cut where recurrence
+conditioning shows zero (negative) drift. No registry change;
+`set-daily-gainer-ls` stays `reject`, `sector-mom12-ls` stays
+`candidate`.
