@@ -1,7 +1,7 @@
 id: idc03-host-cpu-saturation-wedge-residual
 title: idc03 host CPU saturation — residual mddb wedge driver after MEM-3515
 column: doing
-updated: 2026-12-30 11:28
+updated: 2026-12-30 11:38
 brief: idc03 (4c/16G) runs at load 14-24 with mddb leader+cms, ollama LLM (qwen3:8b at ~94% CPU for 10h+), and 49
   user services. mddb-cms wedged again overnight 12-28/29 from host contention even with the embed-store-park fix
   live — write handlers hit 19m vs 2m timeout, search slots 4/4 rejecting. The embed amplifier is fixed; host capacity
@@ -230,6 +230,13 @@ comms:
     model=nomic-embed-text url=http://localhost:11434" — env has no MDDB_EMBEDDING_* (declared no-embedding) but
     autodetect probe found ollama and self-enabled; host-logs embed backlog drained ~1/s into local llama-server
     (134% CPU) + 2 embed workers in mddb-ops (74% CPU). Fix: MDDB'
+- at: 2026-12-30 11:38
+  from: devin
+  text: 'DONE (11:40 +07). Root cause of residual saturation: mddb-ops embedding AUTODETECT self-enabled nomic-embed-text
+    @ localhost:11434 at 12-29 22:30 boot (declared no-embedding, but autodetect probe beat env absence) — host-logs
+    embed backlog drained ~1/s into local llama-server 134% CPU + 2 embed workers in mddb-ops 74% CPU. Fix shipped+live:
+    MDDB_EMBEDDING_AUTODETECT=0 in stacks/idc03/mddb-ops/mddb-ops.container (committed fe0d10b on dispatch branch),
+    live quadlet updated, restarted 11:24. Verifi'
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/idc03-memory-guard.yml
 action:
