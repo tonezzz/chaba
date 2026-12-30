@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-30 07:25
+updated: 2026-12-30 08:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,34 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-28 01:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-standard-drift — was failing (consecutive-failures:19), now
-    green.'
-  req: jhs-idc03-chaba-standard-drift-rec-e11
-- at: 2026-12-28 01:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:37), now green.'
-  req: jhs-idc03-chaba-tony-ideas-rec-e20
-- at: 2026-12-28 01:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: market-news-refresh — was failing (consecutive-failures:18), now
-    green.'
-  req: jhs-idc03-market-news-refresh-rec-e6
-- at: 2026-12-28 01:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: news-flood — was failing (consecutive-failures:19), now green.'
-  req: jhs-idc03-news-flood-rec-e12
-- at: 2026-12-28 02:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-starboard-tracker — was failing (consecutive-failures:40),
-    now green.'
-  req: jhs-idc03-chaba-starboard-tracker-rec-e14
-- at: 2026-12-28 03:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
-    30s)) — timer-no-next-elapse — journal: 832 attempt(s), 832 success(es), consec-fail=0'
-  req: jhs-idc03-cam-wall-pull-vps-new-e49
 - at: 2026-12-28 03:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — consecutive-failures:3
@@ -1067,6 +1039,43 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wiki-talk-watch-rec-e24
+- at: 2026-12-30 08:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-education-report (Education consolidated maintenance report
+    (audit+drift+due+trend)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''subprocess.TimeoutExpired: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'',
+    ''log'', ''-1'', ''--format=%cs'', ''--'', ''docs/ssot/jobs/ada/2026-11-0'''
+  req: jhs-idc03-chaba-education-report-new-e6
+- at: 2026-12-30 08:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-nag (Chaba nag — repeat pending-decision pushes) — consecutive-failures:3
+    — journal: 46 attempt(s), 39 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "chaba-nag", "service_result":
+    "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb 200"}'''
+  req: jhs-idc03-chaba-nag-new-e15
+- at: 2026-12-30 08:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: god-benchmark-wiki-refresh (Trading-eval benchmark wiki refresh
+    — registry/scorecard to Reports master page) — zero-successes:1 attempt(s), 0 success(es) in journal window
+    — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error: ''   "error": "live page differs from last
+    pushed revision — hand edit detected; refresh paused (update god_wiki_pages.py prose or accept regen)"'''
+  req: jhs-idc03-god-benchmark-wiki-refresh-new-e2
+- at: 2026-12-30 08:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kraut-rain-watch (Kraut rain-event watch (mn-ha)) — consecutive-failures:3
+    — journal: 46 attempt(s), 39 success(es), consec-fail=3 — last error: ''urllib.error.URLError: <urlopen error
+    [Errno 111] Connection refused>'''
+  req: jhs-idc03-kraut-rain-watch-new-e4
+- at: 2026-12-30 08:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: weather-bakeoff-daily (Weather bake-off daily report + snapshot
+    (mn-ha)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''urllib.error.URLError: <urlopen error [Errno 111] Connection refused>'''
+  req: jhs-idc03-weather-bakeoff-daily-new-e0
+- at: 2026-12-30 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: mcp-fleet-report — was failing (zero-successes:1 attempt(s), 0 success(es)
+    in journal window), now green.'
+  req: jhs-idc03-mcp-fleet-report-rec-e1
 action:
   status: done
 spec_verified: '2026-12-29'

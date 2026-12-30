@@ -1,0 +1,106 @@
+id: settrade-api-productize-the-recon-depth-670dab
+title: SETtrade API — productize the recon (depth monitor, intraday accumulation, client lib)
+column: backlog
+updated: 2026-12-30 08:25
+priority: medium
+tags:
+- trading
+- infra
+- settrade
+- aihub
+spec: 'Recon landed: docs/reports/settrade-api-recon-2026-12-30.md (PR #522). Verified call path = aihub eval_js
+  sync XHR on wma1.settrade.com tab. Follow-up opportunities, pick per value:
+
+  1. DEPTH MONITOR: poll marketdata/v14 snapshot every 60-120s during SET session for watchlist symbols -> log bid/offer+size
+  to jsonl; gives queue-drain dynamics for order timing (would have shown the 42k BANPU ask queue building). Small
+  script + timer on tony-dell.
+
+  2. INTRADAY ACCUMULATOR: intraday-chart/{SYM} returns current-session ~3min bars; poll near close + persist ->
+  slowly builds intraday history the 5m panel lacks (currently only ~28d).
+
+  3. CLIENT LIB: wrap the verified endpoints (snapshot/quote/static-data/market-summary/turnover/instrument-list)
+  into scripts/lib/settrade_api.py callable via aihub — replaces ad-hoc probe JS.
+
+  4. WS DEPTH: capture full 10-level book via the SPA bidsOffers page/WS feed at market open — bigger lift, only
+  if depth monitor proves valuable.
+
+  5. FIX ranking endpoint: instrument-list/ranking/{type} needs groupType enum — check SPA call sites in c6.js for
+  valid values.
+
+  First used live 2026-12-30 for OPS-3670 BANPU book read.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798593949
+  touched_paths:
+  - docs/reports/settrade-api-recon-2026-12-30.md
+  - host:tony-dell
+  - scripts/lib/settrade_api.py
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-30 08:26
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-30 08:26
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 08:26
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:tony-dell); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell); ada-voice-land-zombie-session-reaper-deploy-spec-gap
+    (host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265 (host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares bar, bid, book, panel, pick, symbol)'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares accumulation, bar,
+    history, intraday, symbol)'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares capture, client)'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/queued shares accumulation,
+    prove)'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (review/done shares aihub, poll, settrade,
+    tab)'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares client, during, endpoint, list)'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares build, history, symbol)'
+- at: 2026-12-30 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares feed, jsonl, monitor)'
+ref: SYS-3714
+awaiting_action: true
