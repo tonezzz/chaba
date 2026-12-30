@@ -1,6 +1,15 @@
 ---
 runner_cap: 4
 runner_max_load_pc: 1.0
+# runner_lane_dropins (OPS-3150 strict + 2026-12-30 dispatch re-enable):
+# host_vars REPLACES the group_vars/all dict — both keys must be carried.
+# labels.conf adds push:chaba now that SYS-1871 verified the deploy key
+# (git push --dry-run passes); mirrors ssot.kanban.yml runner_fleet.
+runner_lane_dropins:
+  ansible-gate.conf:
+  - KANBAN_ANSIBLE_GATE=strict
+  labels.conf:
+  - RUNNER_LABELS=macbook,local-8c,always-home,push:chaba
 secrets_slots:
 - name: TonyDvnstBot tg-tony-devnest-bot.env
   consumers: []
