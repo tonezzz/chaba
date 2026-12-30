@@ -1,0 +1,110 @@
+title: Rust tooling direction — tier-2 go/no-go verdicts + existing _rs precedent inventory
+date: 2026-12-30
+dispatch: 20261230-105220-direction-card-from-ben-3291-r
+card: rust-tooling-exploration-catalog
+ref: BEN-3293
+parent_spike: scripts/devin/rust-bench/ (PR #439, merged 2026-12-25)
+
+summary: |
+  Closed out the BEN-3293 direction card's DONE-WHEN. All four items were
+  already satisfied by the 2026-12-25 spike dispatch (PR #439): spike
+  landed in repo + manifest, log-shipper CPU profile measured, direction
+  tiers recorded. This run verified each item live in the tree and
+  recorded the consolidated tier-2 go/no-go that the 12-25 card comms
+  truncated mid-verdict, plus the _rs inventory that comms flagged as the
+  next exploration step. No new code — verify + record only.
+
+verified_done_when:
+  spike_in_repo_and_manifest:
+    status: done
+    evidence: >-
+      scripts/devin/rust-bench/{drift_rearm.rs,audit-sample.txt,README.md}
+      present on master; runner-tooling.manifest.json top-level
+      `reference.rust_drift_rearm_bench` = class catalog-only,
+      delivery [manual], scope bench, update_policy none — inert to all
+      deploy consumers (deploy-runner-tools.yml loops `tools` only).
+  log_shipper_profile_measured:
+    status: done
+    evidence: >-
+      2026-12-25 idc03 measurement (card comms): oneshot timer, ~2min wall,
+      3.79s CPU / 22.5MB peak for 763 docs — journald read + paced MDDB
+      HTTP dominate, not parsing.
+  direction_recorded:
+    status: done
+    evidence: >-
+      Three-tier framework lives in the card spec; this file is the
+      durable decision record for the tier-2 verdicts.
+  tier2_go_no_go_in_comms:
+    status: done
+    evidence: >-
+      Consolidated verdict posted to card comms 2026-12-30 (the 12-25
+      post truncated at "TIER-2 GO/NO").
+
+tier2_go_no_go:
+  log-shipper.py:
+    verdict: NO-GO
+    scope: >-
+      All lanes — per-host `--self` timers, `--severe` fast lane,
+      michael-ha `--hosts` pull lane (same script, scripts/ada/log-shipper.py).
+    reason: >-
+      Measured I/O-bound on idc03 (see above): wall time is journald read
+      + rate-limited /v1/ingest posts, not regex/parse. Rust gains ~nothing
+      on CPU; dependency-immunity doesn't apply (python3 already required
+      fleet-wide for the shims and every other tool).
+  host-logs-drain.py:
+    verdict: NO-GO
+    scope: scripts/ada/host-logs-drain.py — bulk-expiry admin drain for mddb-ops host-logs
+    reason: >-
+      Not a hot producer — occasional ops tool. `delete` phase is
+      HTTP-bound (paced /v1/delete-batch); `keys` phase scans an NDJSON
+      export once per drain. Same spike verdict applies: speed alone does
+      not justify porting low-frequency tools.
+  tier2_summary: >-
+    NO host-logs producer is CPU-bound. Vector / logsender / witness
+    stay on watch-list — the trigger condition (log-shipper becomes
+    CPU-bound) is not met, and Vector would additionally need an HTTP
+    sink or bridge to MDDB (no native sink).
+
+github_candidates_status:
+  glidesh: watch-list — Ansible loop works; benchmark only if it ever strains
+  vector: watch-list — gated on log-shipper going CPU-bound (currently I/O-bound) + needs MDDB HTTP bridge
+  logsender_witness_tell-rs: watch-list — same I/O-bound verdict; targets OTLP/ES not MDDB
+  uv: carved out — separate card uv-fleet-python-tooling-standard (OPS-3296) already filed 2026-12-25
+  rust_cli_arsenal: >-
+    starship/eza/bat/fd/sd/dust/procs/bottom/hyperfine/just/watchexec/mise/
+    topgrade/zellij — unclaimed cheap wins; pin-able via manifest `tools`
+    as sha256 entries (the _rs precedent below). No card filed — adoption
+    is a Tony decision (which tools, which hosts); direction preserved in
+    card spec.
+  pierre: watch-list — too young (1 star at survey time)
+
+existing_rs_precedent:
+  note: >-
+    The fleet ALREADY ships Rust in the tooling catalog — the 12-25 comms
+    flagged inventorying these as the next exploration step. Done here.
+  workspace: rust/board-scan/ (Cargo workspace, single crate, 4 bin targets, ~1280 LOC total)
+  binaries:
+    cards-dump: >-
+      125 LOC — parse every card YAML once, emit normalized JSON;
+      replaces the ~15s PyYAML tax per board sweep with ~0.5s scan +
+      ~0.1s json.load. Consumed by card_json.load_cards.
+    report-ledger-rs: >-
+      484 LOC (src/main.rs) — report-ledger scan half; --rows-json consumed
+      by scripts/report-ledger.py shim.
+    board-invariants-rs: >-
+      528 LOC — board-invariants check_cards read-only port; consumed by
+      scripts/board/board-invariants.py shim (byte-identical output).
+    ref-dup-audit-rs: >-
+      143 LOC — ref-dup-audit scan half; consumed by
+      scripts/board/ref-dup-audit.py shim (byte-identical output).
+  manifest_shape: >-
+    All four are `tools` entries class=leaf, delivery
+    [repo-sync, ansible], scope runner-fleet, update_policy content-pin,
+    sha256-pinned — Rust does the CPU-bound scan half, the Python shim
+    keeps the CLI/interface. This is the tier framework already in
+    production: port the parse/scan core, keep the thin Python door.
+  implication: >-
+    Next Rust spike candidates should follow this shape — find Python
+    tools whose runtime is dominated by YAML/JSON/regex scanning (not
+    HTTP), port the scan half, keep the shim. The board-scan workspace is
+    the template.
