@@ -1,7 +1,7 @@
 id: nestcode-p0-followup-reps-ref-tests-spec-gap
 title: 'nestcode-p0-followup-reps-ref-tests: spec-gap remainder (2 item(s))'
 column: review
-updated: 2026-12-30 17:11
+updated: 2026-12-30 17:16
 brief: 'Auto-carded by merge-sweep: dispatch 20261230-021630-follow-up-to-nestcode-pseudoco covered only part of
   nestcode-p0-followup-reps-ref-tests''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -79,6 +79,8 @@ action:
   runner: con01
   task_id: 20261230-123447-remainder-of-nestcode-p0-follo
   verified: false
+  sweep:
+    conflict_sig: 2c5fb7006865|docs/ssot/infrastructure/ssot.nest-bench.yml
 comms:
 - at: 2026-12-30 03:46
   from: chaba
@@ -404,8 +406,35 @@ comms:
 - at: 2026-12-30 17:11
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'merge-sweep: dispatch/20261230-123447-remainder-of-nestcode-p0-follo conflicts with origin/master: docs/ssot/infrastructure/ssot.nest-bench.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261230-123447-remainder-of-nestcode-p0-follo:
+    1 commit(s) conflict with origin/master '
 ref: OPS-3695
 ansible: 'na: repo-code-work, no infra mutation'
 claim:
   since: 2026-12-30 12:33
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261230-123447-remainder-of-nestcode-p0-follo: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.nest-bench.yml. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261230-123447-remainder-of-nestcode-p0-follo
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-30 17:16
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
