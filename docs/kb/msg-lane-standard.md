@@ -26,10 +26,11 @@ One bot lane per persona. Every lane follows the same contract — new lanes cop
 | ada | ada bot | 8960073266 (Tony DM), -5410424865, -5509945331 (ChabaGold — mention-gated) | ada | 127.0.0.1:8911 | live |
 | kk | kk_ha_bot | -5597972933 (KK-HA) | kaewta | 127.0.0.1:8913 | live |
 | mn | KrautMNBot | 8960073266 (Tony DM), 80597829 (Michael DM), -5426710106 (mn group) | michael | 127.0.0.1:8917 | live |
+| chaba | @chaba_ha_bot (planned) | chaba-ha household group (planned) | chaba | 127.0.0.1:8915 | pending — BotFather bot + Tony decision (ada-persona-split-leftovers-spec-gap; runbook docs/ssot/jobs/ada/2026-12-29-chaba-tg-relay.yml, installer scripts/ada/setup-tg-relay-chaba.sh) |
 | line | — | — | — | — | blocked: Yomi token revoked (PIN re-login on Tony's phone) |
 
 Loopback 891x allocation: 8911 ada tg, 8912 line_relay, 8913 kk tg,
-8914 ada-stt, 8917 mn tg. 8915/8916 are free.
+8914 ada-stt, 8915 chaba tg (reserved, pending), 8917 mn tg. 8916/8918 free.
 
 ## Verify a lane
 
@@ -46,10 +47,12 @@ curl -X POST http://<TG_WEBHOOK_LISTEN>/send -H 'content-type: application/json'
 - [ ] `TG_SPEAKER_TAG`, `TG_WEBHOOK_LISTEN` (pick unused loopback port — see the
       891x allocation table above; never write `TG_LISTEN=`, it is ignored)
 - [ ] `ADA_TG_SEND_URL=http://127.0.0.1:<port>/send` in the lane backend env
-      (`ada-<lane>.env`) — without it chat_send posts to the ada default :8911
+      (`ada-<lane>.env`) — without it chat_send posts to the ada default :8911;
+      RESTART the lane backend after editing (env is read at process start)
 - [ ] unit file cloned from a working lane, enabled
-- [ ] `TG_WHISPER_URL=http://tony-omen:8790/transcribe` in the lane env
-      file — voice notes transcribe on the omen GPU (large-v3); local
+- [ ] `TG_WHISPER_URL=http://127.0.0.1:8914/v1/audio/transcriptions` in the
+      lane env file — voice notes transcribe on ada-stt :8914 (loopback,
+      OpenAI-compatible path; verified live on kk/mn 2026-12-30); local
       `TG_WHISPER_MODEL` fallback kicks in when the endpoint is down
 - [ ] verify: push test + real inbound → reply carries `[tag]`
 - [ ] add row to the table above + bump member-tg/msg-lane in ssot.procedures.yml

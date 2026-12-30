@@ -1,0 +1,42 @@
+id: ada-tg-relay-chaba
+host: idc03
+description: >-
+  Telegram relay — chaba household lane (:8008, ada-chaba.service). Poll
+  mode; loopback /send listener on :8915 is the lane's outbound push
+  endpoint (ADA_TG_SEND_URL in ada-chaba.env). STAGED ONLY — blocked on
+  Tony's BotFather bot + TG group (one bot = one relay, no spare token);
+  decision request open on ada-persona-split-leftovers-spec-gap.
+  Runbook: docs/ssot/jobs/ada/2026-12-29-chaba-tg-relay.yml;
+  installer: scripts/ada/setup-tg-relay-chaba.sh (dry-run default,
+  --apply needs TG_CALLERS + optional CHAT_ID).
+verify: >-
+  systemctl --user is-active ada-tg-relay-chaba | grep -q active &&
+  ss -tln | grep -q '127.0.0.1:8915'
+secrets:
+  - "~/.config/secrets/telegram-chaba-bot.env — BotFather token (Tony),
+     TELEGRAM_ALLOWED_CHAT_IDS, TELEGRAM_USER_CALLERS (script-managed)"
+  - "~/.config/secrets/ada-chaba.env — ADA_TG_SEND_URL=http://127.0.0.1:8915/send
+     (appended by installer; requires ada-chaba.service restart)"
+  - "~/.config/secrets/ada-ha-chaba-keys.json — tg-* caller keys minted
+     via :8008 /api/auth/keys (ADA_KEYS_FILE for the relay)"
+  - "~/.config/secrets/notebooklm-rest-api.env — shared dep env"
+requires:
+  - "tool:python3"
+  - "tcp:127.0.0.1:8008 — ada-chaba backend (ADA_WS_URL)"
+  - "secret:~/.config/secrets/telegram-chaba-bot.env TELEGRAM_BOT_TOKEN —
+     BotFather bot, does not exist yet (blocked-prereq)"
+state:
+  - "~/CascadeProjects/ada-voice — shared app code"
+  - "~/.local/state/ada-tg-relay-chaba.json — poll offset state"
+ports:
+  - "127.0.0.1:8915 — chaba Telegram send listener (next free; 8911 ada,
+     8912 line, 8913 kk, 8914 ada-stt, 8917 mn taken)"
+related_cards: [ada-persona-split-leftovers-spec-gap]
+status: blocked-prereq
+notes: >-
+  2026-12-30: manifest staged by dispatch 20261230-134202 spec-gap
+  remainder. Nothing installed on idc03 — verified live: no unit, no
+  telegram-chaba-bot.env, :8008 has no TG relay (kk/mn/main only).
+  Parent runbook docs/ssot/jobs/ada/2026-12-29-chaba-tg-relay.yml holds
+  the full recipe; this file flips to deployed after
+  setup-tg-relay-chaba.sh --apply + consumer test.
