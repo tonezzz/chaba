@@ -1,7 +1,7 @@
 id: litellm-opencode-free-lane-cleanup-prune-61e43d
 title: 'litellm/opencode free-lane cleanup: prune dead legs, repin default model, attribute served-model spend'
 column: backlog
-updated: 2026-12-30 09:16
+updated: 2026-12-30 09:35
 tags:
 - ops
 - litellm
@@ -22,7 +22,7 @@ spec: 'Follow-up to 2026-12-25 free-model limit assessment (focus-inbox 2026-12-
   under free aliases are attributed. (4) decide OR :free pool fate: single daily-capped account-wide pool, ~2/4
   models live — keep+refresh or drop in favor of CF/ollama/Zen-free legs. Deploy via ansible/playbooks/litellm-idc02-migration.yml
   (edit repo config, never hotfix live).'
-ref: OPS-3530
+ref: OPS-3531
 comms:
 - at: 2026-12-30 09:11
   from: tony
@@ -93,5 +93,9 @@ comms:
     Whoever picks this card up should NOT redo that leg — coordinate: this card owns the remaining dead legs (or-free-gemma31b,
     or-free-nemotron-ultra, colab-gemma3, gemini-3.1-pro-free x10) + infra/opencode.json repin + served-model attribution.
     Adjacent known bug: opencode-free-lane'
+- at: 2026-12-30 09:35
+  from: devin
+  text: 'card stamped: ref OPS-3530 -> OPS-3531 by devin: ref collision fix: OPS-3530 was stamped on two live cards
+    at creation (board-api allocator race); OPS-3531 is unused — ci-gate red fleet-wide until resolved'
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/litellm-idc02-migration.yml

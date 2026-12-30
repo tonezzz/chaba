@@ -1,0 +1,92 @@
+id: colab-pack-wave-backlog-gpu-llm-cards
+title: Colab pack wave — convert backlog GPU/LLM cards into queue packs for T4 efficiency
+column: backlog
+updated: 2026-12-30 09:37
+brief: 'Backlog scan 2026-12-29 found ~8 cards shaped for the Colab T4 lane. Plan: package them as ada-nest packs
+  so the batch lane drains them during idle windows (keepalive amortizes reprovision; est_ccu tracked per pack).'
+priority: medium
+tags:
+- colab
+- kanban
+- gpu
+spec: 'GOAL: turn suitable backlog cards into self-contained ada-nest packs (pack.yml + inputs/) on Drive so colab-lane-arbitrate
+  batch demand picks them up automatically. Verified lane state 2026-12-29: serve lane healthy (qwen3:8b via :11448),
+  batch idle since 2026-12-25, keepalive cell live, requires-gating + quota ledger + CCU rate card all deployed.
+
+
+  CANDIDATES (ranked by fit):
+
+  1. colab pack: LLM-scored THB/SET news sentiment backfill — SET leg remains; THB leg proved the pattern (verdict
+  pass, 278/278 after parse fix).
+
+  2. decision-models-card-judgment-eval (review column) — open-weight System-1 model eval; qwen3:8b already warm,
+  or HF-prestage a bigger model.
+
+  3. Re-embed 7 legacy 768-dim mddb collections to bge-m3 — GPU embed fits T4; needs output->fleet import path designed
+  (embeddings produced on Colab, imported to host mddb).
+
+  4. GPU pilot: xgboost-cuda vs sklearn-HGB walk-forward — small, self-contained.
+
+  5. weaviate CMSPage bench arm — mddb ada-cms-pages export + hybrid retrieval bench.
+
+  6. NestCode coding-shaped corpus subset + first bench sweep.
+
+  7. MDDB data distillation/consolidation benchmark arms.
+
+  8. Triage bench: live /cards corpus — LLM precompute of triage suggestions (774-card corpus is a natural batch
+  job).
+
+
+  EFFICIENCY NOTES:
+
+  - Batch keepalive (cell 3) holds the runtime ~25min post-drain — queue waves back-to-back to amortize the ~7min
+  provision + ~5min model load.
+
+  - T4 = 1.19 CCU/GPU-hr (ssot.colab-quota.yml); a 5-pack wave ~2-3h GPU ≈ 4 CCU — trivial vs ~200/mo. est_ccu lands
+  in pack-costs.json per pack.
+
+  - Serve lane yields to batch demand automatically (preempt -> revive); schedule heavy waves when serve can be
+  spared, or accept the revive cycle.
+
+  - Single concurrent GPU runtime on AI Pro — waves are serial by design.
+
+
+  DONE CONDITION: >=3 new packs submitted via colab_pack_submit (or packs/ dirs with inputs+pack.yml), drained by
+  the batch lane, artifacts verified per pack contract.'
+ref: KNB-3724
+comms:
+- at: 2026-12-30 09:37
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-30 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gpu-pilot-xgb-cuda-vs-hgb'' (backlog/idle shares cuda, forward,
+    gpu, hgb, pilot, sklearn)'
+- at: 2026-12-30 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares healthy, import, post, pro, produced, require)'
+- at: 2026-12-30 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-cms-pages-bench-arm-mddb-export'' (backlog/idle shares
+    arm, cmspage, export, hybrid, retrieval, weaviate)'
+- at: 2026-12-30 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-reembed-legacy-768dim-collections'' (backlog/idle shares 768,
+    bge, collection, dim, legacy)'
+- at: 2026-12-30 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-coding-subset-bench'' (backlog/idle shares coding, corpu,
+    shaped, subset)'
+- at: 2026-12-30 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares backfill, colab, llm, pack, scored, sentiment)'
+- at: 2026-12-30 09:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares already,
+    arm, benchmark, consolidation, distillation, embedding)'
