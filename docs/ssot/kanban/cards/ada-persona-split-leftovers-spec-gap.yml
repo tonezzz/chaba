@@ -1,7 +1,7 @@
 id: ada-persona-split-leftovers-spec-gap
 title: 'ada-persona-split-leftovers: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-30 13:48
+updated: 2026-12-30 13:50
 brief: 'Auto-carded by merge-sweep: dispatch 25691229-230139-1-chaba-phone-app-chaba-person covered only part of
   ada-persona-split-leftovers''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -335,8 +335,29 @@ comms:
     still OPEN (Tony decision pending). Staging repo-side deliverables: setup script + stack manifest + runbook
     corrections (found stale TG_WHISPER_URL + missing ada-chaba restart step). Will re-raise the decision on this
     card.'
+- at: 2026-12-30 13:50
+  from: devin
+  text: 'raised request re-raise-of-parent-request-household-cha-6a4979: Re-raise of parent request household-chaba-8008-has-no-telegram-rel-49175a
+    (parent card now done; tracking moved here). '
 ref: OPS-3680
 ansible: 'na: repo-code-work, no infra mutation'
 claim:
   since: 2026-12-30 13:41
   session: 20261230-134202-remainder-of-ada-persona-split
+requests:
+- id: re-raise-of-parent-request-household-cha-6a4979
+  ask: 'Re-raise of parent request household-chaba-8008-has-no-telegram-rel-49175a (parent card now done; tracking
+    moved here). Household Chaba (:8008) has no Telegram relay — every other lane has one (main->:8002, kk->:8007,
+    mn->:8003). A relay needs a dedicated bot token (one bot = one relay; none spare). Should household Chaba be
+    reachable on TG? Everything agent-side is now staged: scripts/ada/setup-tg-relay-chaba.sh wires it end-to-end
+    once the token lands; runbook docs/ssot/jobs/ada/2026-12-29-chaba-tg-relay.yml; stack manifest stacks/idc03/ada-tg-relay-chaba
+    (blocked-prereq).'
+  status: open
+  at: 2026-12-30 13:50
+  from: devin
+  options:
+  - Yes — I create @ChabaBot via BotFather + group; you wire ada-tg-relay-chaba -> :8008
+  - No — LINE @chaba + PWA /apps/ha/ada-chaba is enough; document :8008 as TG-excluded
+  - Reuse @ChabaGoldBot token for the :8008 relay (no BotFather step, but mixes gold-surface bot with household
+    chat)
+  suggested: Yes — I create @ChabaBot via BotFather + group; you wire ada-tg-relay-chaba -> :8008
