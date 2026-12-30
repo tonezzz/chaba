@@ -1161,6 +1161,20 @@ def _paid_approved(action: dict) -> bool:
     return str(v or "").strip().lower() in ("true", "yes", "1")
 
 
+def lane_class_for(prof: dict, tc_decl: str) -> str:
+    """Queue class -> lane class via the profile's class_map — the
+    single resolution _lane_envelope_plan and claim-time checks share
+    (OPS-3770). The envelope carries the LANE class; the author's
+    queue class survives on action.task_class as provenance, so any
+    check comparing envelope.task_class to the raw action class must
+    resolve through here first. '' when tc_decl is empty."""
+    tc_decl = str(tc_decl or "").strip()
+    if not tc_decl:
+        return ""
+    class_map = (prof or {}).get("class_map") or {}
+    return str(class_map.get(tc_decl, tc_decl))
+
+
 def _lane_envelope_plan(card: dict, lane: str,
                         repo_root=None) -> tuple:
     """lane_envelope_plan + the None-reason slug.
@@ -1238,8 +1252,7 @@ def _lane_envelope_plan(card: dict, lane: str,
     # actually runs as.
     tc_decl = str(a.get("task_class") or "").strip()
     pclasses = prof.get("task_classes") or []
-    class_map = prof.get("class_map") or {}
-    tc = class_map.get(tc_decl, tc_decl) if tc_decl else ""
+    tc = lane_class_for(prof, tc_decl)
     if tc:
         if tc not in STAGED_LANE_CLASSES or tc not in pclasses:
             return None, "task-class-rejected"

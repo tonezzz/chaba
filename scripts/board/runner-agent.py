@@ -4638,9 +4638,21 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
     # foreign pin stays put and fails the check loudly.
     if _canon_host(env.get("target_host")) in _staged_lane_hosts():
         env["target_host"] = HOST
+    # env.task_class is the LANE class — a profile class_map translates
+    # the author's queue class at staging (OPS-3770) while
+    # action.task_class keeps the queue class as provenance. Compare
+    # the envelope against the RESOLVED class or every mapped card
+    # fails start with 'lane envelope differs'.
+    _tcd = str(a.get("task_class") or "").strip()
+    if _tcd:
+        _dr = dr_module()
+        _exp_tc = (_dr.lane_class_for(prof, _tcd) if _dr is not None
+                   else str((prof.get("class_map") or {}).get(_tcd, _tcd)))
+    else:
+        _exp_tc = str(env.get("task_class") or "")
     expected = {"card": card["id"], "profile": prof["id"], "model": model,
                 "provider": model_provider(model), "executor": "opencode",
-                "target_host": HOST, "task_class": a.get("task_class")}
+                "target_host": HOST, "task_class": _exp_tc}
     if any(env.get(k) != v for k, v in expected.items()):
         raise ValueError("lane envelope differs from the declared executor/card/host/model/class")
     remote_read = prof["id"] in S3_REMOTE_READ_PROFILES
