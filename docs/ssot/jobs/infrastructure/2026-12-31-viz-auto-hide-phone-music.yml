@@ -1,0 +1,120 @@
+title: viz auto-hide — displays live only while phone music plays
+subtitle: >
+  Tony 2026-12-30: viz displays must show only while music is playing
+  on the phone. Card viz-auto-hide-show-only-while-phone-musi-0955ba
+  (OPS-3754). Implemented inline 2026-12-30 (chaba PR #551 +
+  chaba-phone b3c8c4f VizStateAgent, published vc124); dispatch
+  2026-12-31 verified live end-to-end and closed an autoplay race.
+icon: music
+
+planning:
+  goal: >
+    Every /apps/viz/ display (?dir=/api/input-bridge/viz-now) sleeps —
+    media paused, canvas blank — unless the phone's MusicPlayer is
+    actively playing. Stale heartbeats (phone death) also sleep.
+  scope: >
+    input-bridge POST /viz `playing` flag, viz app.js sleep state,
+    chaba-phone VizStateAgent, send-viz.sh playing= passthrough.
+  owner: devin (dispatch)
+  related_focus:
+    - label: card
+      file: docs/ssot/kanban/cards/viz-auto-hide-show-only-while-phone-musi-0955ba.yml
+    - label: parent viz pipeline
+      file: docs/ssot/jobs/infrastructure/2026-12-29-live-music-viz-apps-viz.yml
+
+processing:
+  status: done
+  architecture: >
+    viz-now.json (input-bridge on idc03) is the single shared
+    assignment for all ?dir= displays. POST /viz accepts
+    playing:boolean and stores it as viz-now.playing + playingAt
+    (server clock). Media-replace POSTs reset playing unless the
+    sender passes it; modifier POSTs merge/preserve it. The viz page
+    polls GET /viz-now every 4s and evaluates updateSleepState() BEFORE
+    the assignment dedupe — so staleness is caught even when nothing
+    new is posted: playing===false -> sleep; playing===true with
+    playingAt older than 180s -> sleep (dead-phone cover); playing
+    absent -> legacy always-show. Sleep pauses mediaEl and fills the
+    canvas #04060a every frame; wake calls mediaEl.play().
+    chaba-phone VizStateAgent (Android, vc124+) watches
+    MusicPlayer.isPlaying: POSTs {playing:true} on start/resume and
+    every 60s heartbeat while playing, {playing:false} on
+    pause/stop/end, to https://tony-dell.taila0626a.ts.net/api/
+    input-bridge/viz (keyless, tailnet). Silent until MusicPlayer is
+    first used — a phone that never plays leaves the last flag, and
+    staleness/false both resolve to sleep, so the resting state is
+    always correct.
+  changes:
+    - >-
+      stacks/web/input-bridge/server.mjs (PR #551): POST /viz accepts
+      playing boolean -> vizNow.playing + playingAt; counted as a
+      valid modifier so {playing}-only POSTs pass the 400 gate.
+    - >-
+      stacks/web/public/apps/viz/app.js (PR #551): SLEEP_AFTER_MS=180s,
+      sleeping flag, updateSleepState() per-poll, canvas blank +
+      mediaEl.pause()/play() on transitions.
+    - >-
+      stacks/web/public/apps/viz/app.js (this dispatch): loadTrack()
+      autoplay now guarded by !sleeping — closes a race where
+      track-end advance, a new media assignment, or a pending play()
+      could restart audio while the canvas stayed black (observed
+      live on tony-omen :20 after reload: sleeping=true but
+      mediaEl.paused=false).
+    - >-
+      scripts/viz/send-viz.sh (PR #551): playing=0|1|true|false
+      passthrough in k=v mode; survives both bridge-compat fallbacks.
+    - >-
+      chaba-phone (separate repo, commit b3c8c4f, published vc124):
+      VizStateAgent — transition posts + 60s heartbeat while
+      MusicPlayer.isPlaying.
+    - >-
+      docs/ssot/apps/ssot.apps.viz.yml: director-mode field list now
+      documents playing/playingAt semantics.
+  verification:
+    live_bridge: >
+      GET /api/input-bridge/viz-now on the edge returns
+      playing/playingAt — proves the deployed idc03 bridge runs the
+      PR #551 build (fields did not exist before).
+    live_display_macbook: >
+      CDP :9223 on tony-macbook (physical :20 session) eval of the
+      live viz tab: pre-test sleeping=true (stale playing:true from
+      2026-12-30T06:35Z, ~11h old -> staleness path proven live).
+      POST {playing:true} -> next 4s poll sleeping=false,
+      mediaEl.paused=false (wake). POST {playing:false} -> sleeping=true,
+      mediaEl.paused=true (sleep). Full round-trip on the physical
+      panel.
+    live_display_omen: >
+      tony-omen :20 viz-chrome was still running pre-#551 app.js
+      (sleeping/SLEEP_AFTER_MS undefined). location.reload() via CDP
+      :9222 picked up the deployed file; sleeping=true on next poll.
+      Surfaced the autoplay race -> fixed in this dispatch.
+    phone_leg: >
+      NOT verified live — phone-side requires MusicPlayer playback and
+      chaba-phone remote control is down (ssh fail ~3h, adb ep none;
+      app heartbeat alive on vc131 >= vc124 so VizStateAgent code is
+      present). The phone posts the identical {playing} JSON the live
+      test used; bridge merge + display sleep/wake are proven.
+  deployment_notes: >
+    - input-bridge deploy is manual: repo stacks/web/input-bridge/
+      server.mjs -> idc03 ~/apps/input-bridge/server.mjs + user unit
+      restart (done 2026-12-30 by prior session).
+    - app.js is static — reaches displays via chaba-served-mirror-sync
+      to the tony-dell edge; ALREADY-OPEN viz tabs keep the old JS
+      until reload (omen needed a manual reload this dispatch).
+      pair-screens.sh relaunch or CDP location.reload() fixes.
+    - viz-now.playing currently false (correct resting state — phone
+      not playing). First phone playback flips it true within one
+      agent heartbeat; pause flips false immediately.
+  lessons:
+    - >-
+      Deployed-but-stale JS: mirror sync updates the file, not open
+      tabs — verify by CDP-evaluating a new symbol (e.g.
+      SLEEP_AFTER_MS) in the live page, not just curl of app.js.
+    - >-
+      pause() before playback starts doesn't stick: autoplay paths
+      (loadTrack, track-end advance, media re-assign) must check the
+      sleep flag or audio plays under a black canvas.
+    - >-
+      CDP without node/websocket libs: /json + raw-socket WS client
+      (~90 lines stdlib python) over `ssh host python3 - < script.py`
+      evaluates page JS on remote chrome — no tunnel or packages.

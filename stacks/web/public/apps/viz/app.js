@@ -147,7 +147,7 @@ function loadTrack(i, autoplay = true) {
   const cov = $("cover");
   if (t.cover) { cov.src = t.cover; cov.style.visibility = "visible"; }
   else { cov.removeAttribute("src"); cov.style.visibility = "hidden"; }
-  if (autoplay) mediaEl.play().catch(() => {});
+  if (autoplay && !sleeping) mediaEl.play().catch(() => {});
 }
 
 function ensureAudio() {
