@@ -1,7 +1,7 @@
 id: chaba-phone-supervisor-reconcile
 title: 'chaba-phone: reconcile nest-agent.py + svc.sh into asymmetric supervisor hierarchy'
 column: review
-updated: 2026-12-31 01:31
+updated: 2026-12-31 02:01
 spec: 'Two supervisors now coexist on the Honor X5d (chaba-phone): nest-agent.py (watchdog+heartbeat+phone-cmd,
   built 2026-12-18) and ~/svc.sh (service manager added by a parallel session 2026-12-22). Reconcile into ONE hierarchy
   to avoid restart storms and split-brain.
@@ -633,6 +633,11 @@ comms:
 - at: 2026-12-31 01:31
   from: chaba
   text: ran under executor=devin provider=devin
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261231-005628-two-supervisors-now-coexist-on.md
+    declares not-done/partial: "svc.sh = process supervisor owning ALL leaf services (sshd, ", "VERIFY: kill each
+    service -> one restart by correct owner; k")'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
@@ -650,6 +655,7 @@ action:
   sweep:
     stale_running: 2026-12-30 21:00
     zero_commit: 2026-12-30 21:00
+    close_held: 2026-12-31 02:01
   runner: con01
   task_id: 20261231-005628-two-supervisors-now-coexist-on
   verified: true
