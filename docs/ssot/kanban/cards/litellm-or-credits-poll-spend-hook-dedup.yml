@@ -1,6 +1,6 @@
 id: litellm-or-credits-poll-spend-hook-dedup
 title: 'litellm: or-credits-poll.py vs spend-hook.py — dedup/ownership decision'
-column: backlog
+column: doing
 updated: 2026-12-30 21:04
 spec: 'or-credits-poll.py (committed 2026-12-30, fixes 100% ENOENT fails) and spend-hook.py both write/consume or-credits
   data on idc03. Decide: keep poll as scheduled truth, or fold into spend-hook path; document owner in ssot.jobs.yml
@@ -387,9 +387,12 @@ comms:
 - at: 2026-12-30 21:04
   from: devin
   text: retry requested
+- at: 2026-12-30 21:04
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798639476
   task_class: report_triage
   lane: free_lane
@@ -399,7 +402,7 @@ action:
     required_fields:
     - decision
     - owner
-  attempts: 0
+  attempts: 1
   executor: opencode
   artifact: evals/opencode-lane/out/litellm-or-credits-poll-spend-hook-dedup.json
   lane_envelope:
@@ -449,6 +452,7 @@ action:
     timeout_s: 420
   repo: chaba
   last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
+  runner: tony-omen
 claim:
-  since: 2026-12-30 20:31
+  since: 2026-12-30 21:04
 ansible: 'na: repo decision + ssot.jobs.yml ownership doc only; job units already ansible-rendered'
