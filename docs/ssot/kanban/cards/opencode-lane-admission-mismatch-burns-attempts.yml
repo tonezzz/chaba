@@ -1,0 +1,96 @@
+id: opencode-lane-admission-mismatch-burns-attempts
+title: 'opencode lane: non-target hosts claim staged-envelope cards and burn attempts on admission mismatch'
+column: backlog
+updated: 2026-12-30 21:00
+priority: high
+tags:
+- opencode-lane
+- kanban
+- bug
+spec: 'opencode-doc-draft-pool-proof-20261228 burned both attempts across 2 hosts (tony-dell, mn01) with: ''start
+  failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class''.
+  The envelope pins target_host=idc02, yet non-target hosts CLAIM the card and fail at admission instead of deferring
+  — each false claim spends an attempt and the card hits cap + human review despite never running.
+
+
+  Expected: a host that isn''t the envelope''s target_host (or can''t satisfy the declared executor/model/class)
+  must DEFER at claim time with zero attempt cost — the claim gate already has _staged_lane_defer for this class
+  of mismatch; either it misses the host/executor axes or the admission comparison happens too late.
+
+
+  WORK: reproduce the admission mismatch path in runner-agent start_opencode_lane vs _claimable/_staged_lane_defer;
+  make the defer cover exactly the axes admission enforces (executor/card/host/model/class) so no claim ever reaches
+  start with a mismatch it could have predicted. Add a regression test using the opencode-doc-draft-pool-proof-20261228
+  envelope shape.
+
+
+  DONE: re-queued mismatched-host cards defer with no attempt spent; opencode-doc-draft-pool-proof-20261228 (or
+  a clone) runs clean on its target host.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798639227
+  touched_paths:
+  - host:idc02
+  - host:mn01
+  - host:tony-dell
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-30 21:00
+  from: chaba
+  text: classified as devin (fallback conf 0.24)
+- at: 2026-12-30 21:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 21:00
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
+    conformance-ollama-models-gated-apply-idc02-fold (host:idc02) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228'' (backlog/failed shares
+    20261228, admission, draft, proof, staged)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-non-target-hosts-claim-sta-bd69fc'' (backlog/queued
+    shares admission, attempt, bug, burn, envelope, mismatch)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    bug, envelope, mismatch, profile, staged)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/failed shares claimable,
+    envelope, staged)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares have, hit,
+    instead)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''report-ledger-produced-drain'' (backlog/queued shares either, false)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares clean,
+    enforce)'
+ref: KNB-3781
