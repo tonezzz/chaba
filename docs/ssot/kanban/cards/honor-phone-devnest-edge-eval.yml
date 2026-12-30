@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-30 08:56
+updated: 2026-12-30 08:57
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,9 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-25 10:43
-  from: devin
-  text: 'music-cmd: status'
 - at: 2026-12-25 10:43
   from: chaba
   text: '[chaba-phone] music-cmd `status`: idle — no track (empty queue)'
@@ -1237,6 +1234,30 @@ comms:
   text: 'phone-cmd: exec echo NEST-PROBE-0856 $(date +%s); id -un; echo ==RUNAS==; run-as dev.chaba.phone.debug
     id 2>&1 | head -2; echo ==DATADIR==; ls /data/data/dev.chaba.phone.debug/shared_prefs/ 2>&1 | head -5; echo
     ==LOGCAT==; logcat -d -t 3 2>&1 | head -6; echo ==SDCARD==; ls /sdcard/ 2>&1 | head -5; echo PROBE-END'
+- at: 2026-12-30 08:57
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo NEST-PROBE-0856 $(date +%s); id -un; echo ==RUNAS==; run-as dev.chaba.phone.debug
+    id 2>&1 | head -2; echo ==DA`:
+
+    NEST-PROBE-0856 1798595849
+
+    u0_a218
+
+    ==RUNAS==
+
+    /data/data/com.termux/files/usr/bin/sh: 1: run-as: not found
+
+    ==DATADIR==
+
+    ls: cannot access ''/data/data/dev.chaba.phone.debug/shared_prefs/'': Permission denied
+
+    ==LOGCAT==
+
+    --------- beginning of main
+
+    12-30 08:57:29.119  1309  1309 W python3 : type=1400 audit(0.0:432312): avc:  granted  { execute_no_trans }
+    for'
+  req: 5e33562e98e140a49b588e055a7f2e47
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
