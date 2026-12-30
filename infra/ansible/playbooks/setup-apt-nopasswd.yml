@@ -1,0 +1,25 @@
+---
+- name: Enable passwordless apt for tony user
+  hosts: igpu_hosts
+  become: true
+  tasks:
+    - name: Remove old apt sudoers drop-in (wrong ordering)
+      ansible.builtin.file:
+        path: /etc/sudoers.d/00-tony-apt-nopasswd
+        state: absent
+
+    - name: Create sudoers drop-in for passwordless apt
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/91-tony-apt-nopasswd
+        content: |
+          tony ALL=(ALL) NOPASSWD: /usr/bin/apt-get, /usr/bin/apt, /usr/bin/dpkg
+        mode: '0440'
+        validate: 'visudo -cf %s'
+
+    - name: Allow read-only intel_gpu_top telemetry without a password
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/92-tony-igpu-top
+        content: |
+          tony ALL=(ALL) NOPASSWD: /usr/bin/intel_gpu_top
+        mode: '0440'
+        validate: 'visudo -cf %s'

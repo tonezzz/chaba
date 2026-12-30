@@ -48,6 +48,8 @@ query_routing:
 # (preflight/plan/audit/verify/upgrade + converge-ocb-services) is registered
 # below; companion task/template/var files live under playbooks/{tasks,templates,vars}/.
 playbook_registry:
+  configure-intel-igpu.yml: "converge Intel VA-API drivers, render group membership and /etc/profile.d/vaapi.sh on [igpu_hosts]; see infra/ansible/playbooks/ (KNB-3747)"
+  setup-apt-nopasswd.yml: "converge NOPASSWD sudoers drop-ins for apt and read-only intel_gpu_top on [igpu_hosts]; see infra/ansible/playbooks/ (KNB-3747)"
   deploy-runner-agent.yml: "converge installed ~/.local/bin/runner-agent to repo copy (checksum-gated, restart handler)"
   runner-cap.yml: "manage RUNNER_CAP / RUNNER_MAX_LOAD_PC drop-in per host"
   verify-runner-tools-sync.yml: "read-only tool-pin/diff audit"
