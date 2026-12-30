@@ -1,0 +1,84 @@
+id: trade-mcp-server
+title: trade-mcp — MCP server exposing the trading system to agents
+column: backlog
+updated: 2026-12-30 08:01
+brief: 'Build an MCP server (mcp-servers/trade-mcp/) giving agents one door into the trading system: status, strategies,
+  signals/journal, scores, paper books, reports, and gated job runs.'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- mcp
+spec: 'Depends on trading-core-library (OPS-3707); full value after OPS-3709/OPS-3710 but can start on core+ledger
+  reads earlier. Queue last in the wave.
+
+
+  Context: today an agent answers ''what are my positions / did the brief fire / how is vi-paper doing'' by grepping
+  strategy-registry.json (166KB), parsing journal.jsonl/marks.jsonl, and reading docs/reports/*.json — 5 formats,
+  3 trees. An MCP collapses this to typed tools. Model on mcp-servers/mcp-health or doc-archive-mcp for server shape;
+  register in ~/.config/devin/mcp_config.json + repo MCP config like the other chaba MCPs.
+
+
+  Tools (read-first; writes gated):
+
+  - trading_status — registry counts by status, last-run/freshness per trading job, ledger freshness
+
+  - trading_strategies — query registry by status/asset_class/horizon; one strategy detail incl. exact_rules summary
+
+  - trading_journal — open positions + recent transitions from journal.jsonl (kind=plan/entry/exit/reconcile)
+
+  - trading_marks — latest marks + unmarked positions
+
+  - trading_score — vi-score rows / scoreboard snapshot (top-N, gates, kill-criteria status for vi-paper)
+
+  - trading_paper — paper-book NAV vs benchmark per track (vi-paper-ledger.json, set-*-paper ledgers, gold-paper)
+
+  - trading_report — fetch a dated report/scoreboard/verdict artifact by id
+
+  - trading_run <job> — trigger a collector/refresh on demand (explicit confirm; never auto)
+
+
+  Constraints: READ-ONLY by default — no card/job/report mutations; trading_run goes through the same systemd/job
+  path jobs use, never direct script exec where a unit exists; secrets stay in ~/.config/secrets/ env files; register
+  per mcp-servers conventions + ssot docs.
+
+
+  Done condition: server listed in mcp_config.json, all read tools return live data verified against the underlying
+  files, trading_run refuses without confirm, documented in docs/kb/ or ssot MCP registry.'
+ref: OPS-3711
+comms:
+- at: 2026-12-30 08:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
+    (docs/reports); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157 (docs/reports); triage-close-candidate-report
+    (docs/kb) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-education-report-atomic-writes'' (backlog/queued shares artifact,
+    jsonl, kill, latest, write)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares door,
+    mutation, transition, write)'
+- at: 2026-12-30 08:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares collector, exist,
+    horizon, register)'
