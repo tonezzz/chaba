@@ -47,7 +47,7 @@ services:  # all supervised by ~/svc.sh restart-loop wrappers, launched by ~/sta
     note: tailnet IP 100.92.65.6 is stable; LAN IP floats (192.168.2.x DHCP)
   - name: telemetry.py
     status: RETIRED 2026-12-23 (OPS-3149 / card chaba-phone-telemetry-residual-port-or-descope — no consumers; runbook trail docs/ssot/jobs/infrastructure/2026-12-23-chaba-phone-telemetry-retire.yml)
-    endpoint: "http://<phone>:8000/status.json — FROZEN snapshot, still served by phoneapp.py; last telemetry.py write 2026-12-23. Fields below are historical, not live."
+    endpoint: "http://<phone>:8000/status.json — served by phoneapp.py; GET synthesizes LIVE vitals on-device (termux-api battery/wifi/telephony + /proc/meminfo + statvfs storage + /proc/uptime) merged over the frozen file (card fleet-status-phone-vitals-lane-spec-gap, 2026-12-31 — needs phoneapp.py deploy via ansible/playbooks/phone-node.yml -e phone_action=deploy-app -e phone_apply=true to take effect). Until deployed, still the frozen telemetry.py snapshot (last write 2026-12-23)."
     fields: [battery_pct, battery_temp_c, wifi_ssid, wifi_ip, wifi_rssi, net_type, net_ip, data_state, tel_operator, sim_operator, mem_avail_mb, storage_free, accel, light, orientation, gps (every 10th cycle), uptime]
     log: ~/telemetry.jsonl (frozen)
     live_vitals: "Chaba App HeartbeatAgent -> POST /phone-heartbeat every 5min -> board-api GET /phone-status app{} (battery_pct, battery_status, net, ws_state, uptime_s, age_s); freeze/recovery state in watchdog{} — consumed by scripts/chaba/fleet-status.py phone lane (card fleet-status-phone-vitals-lane)"
