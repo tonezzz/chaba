@@ -120,3 +120,82 @@ signatures:
     confidence: high
     halflife_days: 14
     note: dims filled per-impulse; Tony's judgment as first-class input
+
+# Data-derived impulses (OPS-3720): no catalog needed — when a feed prints
+# an extreme stat, synthesize an impulse event. Gold sees only ~2 catalog
+# impulses/60d; these thicken the feed from data already loaded.
+#
+# stat kinds:
+#   pct_change     -> value_col.pct_change(periods)
+#   diff           -> value_col.diff()
+#   roll_sum_diff  -> value_col.diff().rolling(window).sum()
+#
+# z = signed z-score of stat vs trailing sigma_window (baseline shifted
+# one step so the event day never scores itself). One impulse per firing
+# day in [since, asof]; dims delta = coef * sign(z). Trigger is either
+# |z| >= threshold or |stat| >= abs_threshold (whichever is set).
+# `path` resolves relative to the experiment dir (e.g. out/*.csv);
+# `csv` resolves against the gold-thb-usd-causality data dir.
+derived:
+  - id: xau_daily_shock
+    csv: xau_usd.csv
+    value_col: close
+    stat: pct_change
+    periods: 1
+    sigma_window: 63
+    threshold: 2.0
+    dims: {xauusd_trend: 0.5}
+    magnitude: 0.6
+    confidence: medium
+    halflife_days: 5
+    note: "abs(daily XAU move) > 2 sigma — shock component on top of slow trend dim"
+
+  - id: thb_fx_shock
+    csv: usd_thb.csv
+    value_col: close
+    stat: pct_change
+    periods: 5
+    sigma_window: 252
+    threshold: 2.0
+    dims: {thb_fx: 0.4}
+    magnitude: 0.6
+    confidence: medium
+    halflife_days: 10
+    note: USDTHB 5d move > 2σ — THB fix/flow shock
+
+  - id: real_rate_shock
+    csv: real10y.csv
+    value_col: close
+    stat: pct_change
+    periods: 5
+    sigma_window: 252
+    threshold: 2.0
+    dims: {real_rate_proxy: -0.4}
+    magnitude: 0.6
+    confidence: medium
+    halflife_days: 10
+    note: "real10y 5d move > 2 sigma — inverse: rising real yields hit gold"
+
+  - id: etf_flow_shock
+    csv: gld_flows.csv
+    value_col: tonnes
+    stat: roll_sum_diff
+    window: 30
+    sigma_window: 252
+    threshold: 2.0
+    dims: {etf_flow: 0.4}
+    magnitude: 0.6
+    confidence: medium
+    halflife_days: 15
+    note: GLD 30d flow sum z > 2 — flow regime shift, slower fade
+
+  - id: premium_gap
+    path: out/premium_history.csv
+    value_col: premium_pct
+    stat: diff
+    abs_threshold: 0.01
+    dims: {domestic_premium: 0.3}
+    magnitude: 0.6
+    confidence: medium
+    halflife_days: 7
+    note: Bangkok fix gap > 1% day-over-day — local-premium shock

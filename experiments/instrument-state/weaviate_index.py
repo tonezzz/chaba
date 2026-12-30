@@ -174,6 +174,8 @@ def obj_uuid(imp):
 def index(since: date):
     ensure_class()
     imps = list(_iter_events(since))
+    imps_cfg = yaml.safe_load((HERE / "impulses.yaml").read_text())
+    imps += S.derive_impulses(imps_cfg.get("derived"), date.today(), since)
     print(f"{len(imps)} impulses since {since}")
     # dedupe identical signature events (same type+date+raw)
     seen = {}
