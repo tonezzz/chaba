@@ -42,6 +42,15 @@ Environment=MDDB_VERIFY_TIMEOUT=6h
 # next large collection.
 Environment=GOMEMLIMIT=4096MiB
 Environment=GOGC=150
+# 2026-12-30 (card idc03-host-cpu-saturation-wedge-residual): pin embedding
+# OFF. mddb's autodetect probe found ollama on localhost:11434 at the
+# 2026-12-29 22:30 boot and self-enabled nomic-embed-text vector search
+# (source=autodetected) — the host-logs embed backlog then drained
+# ~1 embed/s into local llama-server (~134% CPU on 4c) plus 2 embed
+# workers inside mddb-ops, a top driver of the idc03 saturation wedge.
+# This unit is declared no-embedding (host-logs/device-telemetry stay
+# unembedded going forward; existing vectors remain readable).
+Environment=MDDB_EMBEDDING_AUTODETECT=0
 Environment=TZ=Asia/Bangkok
 
 [Service]
