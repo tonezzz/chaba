@@ -1,7 +1,7 @@
 id: tony-omen-disk-full-zero-headroom
 title: tony-omen disk full — 0-17MB headroom blocking all dispatch claims
-column: backlog
-updated: 2026-12-30 14:13
+column: done
+updated: 2026-12-30 14:15
 priority: high
 spec: 'Evidence 2026-12-30: queue defers repeatedly show tony-omen refusing claims with disk headroom 0MB/17MB <
   2048MB floor; fleet vitals list tony-omen down/unreachable. tony-omen is the embed-pool upstream + dev/GPU host
@@ -18,7 +18,7 @@ action:
   executor: devin
   touched_paths:
   - host:tony-omen
-  status: queued
+  status: done
   queued_at: 1798613323
 ref: OPS-3755
 comms:
@@ -124,5 +124,15 @@ comms:
     omen verdict flipped from disk-blocked to load-gated (1.76 > 0.8 — transient post-cleanup churn). STILL 99%
     used — deeper cleanup needs owner calls: CascadeProjects 150G (ACE-Step-1.5 18G, chaba 14G, WallDance 13G, archive
     7.9G, chaba-omen 6.9G), model-bench 34G, .venvs 24G, .local/sh'
+- at: 2026-12-30 14:15
+  from: devin
+  text: 'DONE inline 2026-12-30 ~14:15 +07 — /home was 100% (3.3MB free), now 53GB free (87%). RECLAIMED: ~/.cache/tracker3
+    17G (GNOME index, regenerates), ~/.cache/uv 7.4G, ~/.cache/pip, podman image prune (~5G reclaimable), 56 stale
+    dispatch-wt-* worktrees (clean + merged into origin/HEAD, >20h old) via git worktree remove. KEPT: 50 worktrees
+    <20h (recent/active — merge-sweep GC owns), 5 unmerged timer-alert worktrees (HEAD not ancestor of origin —
+    possible unmerged work, listed: timer-alert-idc02-{ans'
+- at: 2026-12-30 14:15
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-30'
 ansible: 'na: emergency disk reclaim is investigative — host cleanup runbook, not repeatable config'
