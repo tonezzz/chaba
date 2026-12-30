@@ -608,6 +608,9 @@ def load_live_oos_scoreboard(
         ("summary_oos.json", "gold-paper-oos"),
         ("summary_oos-vol.json", "gold-paper-oos-vol"),
         ("summary_oos-sm2t15mh730.json", "gold-paper-oos-sm2t15mh730"),
+        ("summary_oos-sm3mh730.json", "gold-paper-oos-sm3mh730"),
+        ("summary_oos-sm3.json", "gold-paper-oos-sm3"),
+        ("summary_oos-sm3t15.json", "gold-paper-oos-sm3t15"),
     ]
     if gold_paper_dir and gold_paper_dir.is_dir():
         for fname, fid in gold_map:
