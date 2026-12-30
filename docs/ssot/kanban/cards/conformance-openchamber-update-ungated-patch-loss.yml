@@ -1,7 +1,7 @@
 id: conformance-openchamber-update-ungated-patch-loss
 title: 'openchamber-update.yml: ungated npm install/restart can drop managed OpenChamber patches'
-column: doing
-updated: 2026-12-31 00:20
+column: review
+updated: 2026-12-31 00:25
 brief: 'Conformance drift from sweep 20261229: playbook bypasses the governed openchamber-update.service patch chain
   and has no approval/card gate.'
 priority: medium
@@ -49,11 +49,14 @@ action:
   - host:idc02
   - stacks/idc02/openchamber/apply-models-status-patch.sh
   - stacks/idc02/openchamber/openchamber-models-status.patch
-  status: running
+  status: done
   queued_at: 1798600978
   runner: tony-macbook
   attempts: 1
   task_id: 20261231-001459-context-conformance-audit-of-a
+  result: 'exit=0 e/devin-dispatch/tasks/20261231-001459-context-conformance-audit-of-a/transcript.json | devin-task-20261231-001459-context-conformance-audit-of-a.service:
+    Consumed 1min 34.998s CPU time over 5min 40.550s wall clock time, 591.9M memory peak.'
+  verified: true
 ref: AUD-3735
 comms:
 - at: 2026-12-30 10:22
@@ -437,8 +440,35 @@ comms:
     (npm + fail-loud models.status/error-hints re-apply + restart). Verified live on idc02: --syntax-check rc=0,
     --check rc=0 changed=0, apply-without-card and apply-without-limit both fail their asserts. Also registered
     in playbook_registry, declared node capability for idc02 (+pr'
+- at: 2026-12-31 00:25
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261231-001459-context-conformance-audit-of-a/transcript.json
+    | devin-task-20261231-00145'
+- at: 2026-12-31 00:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-31 00:25
+  from: chaba
+  text: pushed dispatch/20261231-001459-context-conformance-audit-of-a to origin
+- at: 2026-12-31 00:25
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 00:25
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-31 00:25
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 00:25
+  from: chaba
+  text: auto-merged c5c2ad06 (dispatch/20261231-001459-context-conformance-audit-of-a) → origin/master
+- at: 2026-12-31 00:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-001459-context-conformance-audit-of-a,
+    branch dispatch/20261231-001459-context-conformance-audit-of-a'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
 claim:
   since: 2026-12-31 00:14
-  session: 20261231-001459-context-conformance-audit-of-a
+review_kind: verify
