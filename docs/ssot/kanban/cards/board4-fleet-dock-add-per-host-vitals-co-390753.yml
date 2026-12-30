@@ -1,0 +1,71 @@
+id: board4-fleet-dock-add-per-host-vitals-co-390753
+title: 'board4 fleet dock: add per-host vitals column (load/mem/disk)'
+column: backlog
+updated: 2026-12-30 13:06
+priority: low
+tags:
+- board
+- fleet-dock
+- telemetry
+spec: 'Follow-up to board4 fleet dock (PR #534, #544). The host table shows claim/eligibility telemetry from /queue,
+  but not machine vitals. Add a vitals column (load, mem%, disk%) per host.
+
+
+  Data path options:
+
+  1. fleet-status producer already collects host-vitals (ssot fleet-status digest shows load/mem/disk per host)
+  — expose the latest snapshot via a cheap board-api endpoint (e.g. GET /fleet-vitals reading the producer state
+  file, same pattern as /ready) and poll it alongside /queue in pollLanes.
+
+  2. Do NOT use GET /host-status?host=X per host — it probes MDDB/nest pages and is too heavy for a 30s x N-host
+  poll.
+
+
+  Done when: /apps/board/ fleet table shows a vitals column populated from a live endpoint, stale/absent hosts render
+  gracefully.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798610772
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-30 13:06
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-30 13:06
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 13:06
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/queued shares mem, telemetry,
+    vital)'
+- at: 2026-12-30 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (review/done shares endpoint, expose)'
+- at: 2026-12-30 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares cheap)'
+- at: 2026-12-30 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares machine)'
+- at: 2026-12-30 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228'' (backlog/failed shares
+    table)'
+- at: 2026-12-30 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (doing/running shares cheap)'
+- at: 2026-12-30 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-coverage-expansion'' (review/done shares expose)'
+ref: KNB-3748
