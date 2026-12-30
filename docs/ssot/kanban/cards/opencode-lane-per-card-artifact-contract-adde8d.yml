@@ -1,0 +1,96 @@
+id: opencode-lane-per-card-artifact-contract-adde8d
+title: 'opencode-lane: per-card artifact contract — fixture schema is profile-wide, real cards false-pass or fail-verify'
+column: backlog
+updated: 2026-12-30 18:21
+spec: 'Found during OPS-3770 Phase-3 canary (PR #568, merged 4d4c9b9d487). The ops-bounded-run profile admits queue
+  class report_triage via class_map, and every staged envelope inherits the PROFILE FIXTURE artifact contract (evals/opencode-lane/profiles/ops-bounded-run/fixture/task.yaml
+  required_fields: host/collected_at/script_evidence/snapshot/assessment) with verifier=fixture verify.py. Dry-run
+  of _lane_envelope_plan over all 13 backlog report_triage cards: 9 refused mutating-intent (guard works), 4 PLAN-OK
+  (mddb-ref-artifact-landing-audit, litellm-or-credits-poll-spend-hook-dedup, hotmail-old-mail-triage, cms-auto-health-batch-staleness).
+  But none of the 4 can honestly produce a host_snapshot-shaped artifact: verify.py checks SHAPE only (required
+  fields, snapshot freshness, host match, assessment non-empty) — no task-relevance check. Two bad outcomes: (a)
+  agent emits a real triage report -> verifier fails -> retry/escalate churn; (b) agent runs host_snapshot.py (allowlisted)
+  + writes a generic assessment -> verifier PASSES and the card can close with content unrelated to its spec — a
+  false-pass auto-close, worse than a fail. OPTIONS: (1) per-card artifact schema: let action.artifact.schema (or
+  a card spec block) override the profile fixture contract, with the verifier generated/parameterized per card;
+  (2) generic report contract: a second profile (ops-bounded-report) whose contract is {report_markdown, evidence[],
+  provenance} verified for shape+non-empty, trusting the prompt for relevance; (3) keep fixture contract but add
+  a relevance gate: verifier requires assessment to cite card-spec keywords (weak, gameable); (4) restrict class_map
+  to classes whose deliverable IS a host snapshot (honest but narrow — report_triage mostly is not). Recommend (1)
+  or (2); (1) is the real fix, (2) is the cheap interim. Until then: do NOT author-pin report_triage cards to ops-bounded-run
+  — canary job p1-ops-bounded-run-idc02.yaml stays the only valid workload. Evidence: evals/opencode-lane/runs/p1-ops-bounded-run-idc02-20261230-181724/
+  (pass, $0.0046, 15.7s).'
+action:
+  type: dispatch
+  repo: chaba
+  task_class: repo_fix
+  touched_paths:
+  - evals/opencode-lane/profiles/ops-bounded-run/fixture/task.yaml
+  - evals/opencode-lane/runs/p1-ops-bounded-run-idc02-20261230-181724
+  - host:idc02
+  status: queued
+  queued_at: 1798629687
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2026-12-30 18:21
+  from: chaba
+  text: classified as free_lane (kw:plan* conf 1.00)
+- at: 2026-12-30 18:21
+  from: chaba
+  text: lane_envelope not staged (task-class-rejected) — fell back to executor=devin
+- at: 2026-12-30 18:21
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 18:21
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): checkout-untracked-artifact-hygiene (host:idc02);
+    claude-lane-billing-dead-queue-keeps-rou-918b44 (host:idc02); conformance-ollama-models-gated-apply-idc02-fold
+    (host:idc02); conformance-openchamber-update-ungated-patch-loss (host:idc02) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/failed shares bounded, canary,
+    envelope, real, snapshot, staged)'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/queued shares hotmail, mail,
+    old, plan, schema)'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nondevin-session-end-capture'' (backlog/queued shares contract,
+    hook, non, produce, until)'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admit, field,
+    yaml)'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares cheap,
+    non, recommend)'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''report-ledger-produced-drain'' (backlog/queued shares false, generated,
+    match)'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    keyword, match)'
+ref: KNB-3778
