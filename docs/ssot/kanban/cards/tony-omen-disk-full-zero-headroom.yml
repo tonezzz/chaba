@@ -1,0 +1,82 @@
+id: tony-omen-disk-full-zero-headroom
+title: tony-omen disk full — 0-17MB headroom blocking all dispatch claims
+column: backlog
+updated: 2026-12-30 13:48
+priority: high
+spec: 'Evidence 2026-12-30: queue defers repeatedly show tony-omen refusing claims with disk headroom 0MB/17MB <
+  2048MB floor; fleet vitals list tony-omen down/unreachable. tony-omen is the embed-pool upstream + dev/GPU host
+  — its disk-full state degrades embeds AND starves the devin lane. TASK: ssh tony-omen, identify top consumers
+  (du -xh --max-depth=1 / sorted, journalctl --disk-usage, docker/podman system df, ~/.cache, old dispatch worktrees
+  under ~/CascadeProjects/dispatch-wt-*, mddb/ollama model blobs), reclaim SAFE space only (journal vacuum, package
+  cache, stale worktrees, rotated logs — NO deleting user data, models, or repos without listing them in the outcome
+  doc), report before/after df. DONE WHEN: >5GB free on / AND a written list of what was reclaimed vs what needs
+  Tony''s call. Do NOT run rm -rf on anything not clearly regenerable; prefer mv-to-tmp + report over delete for
+  ambiguous items.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  touched_paths:
+  - host:tony-omen
+  status: queued
+  queued_at: 1798613323
+ref: OPS-3755
+comms:
+- at: 2026-12-30 13:48
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-pytest-suite-tony-omen-44-failures (host:tony-omen);
+    conformance-lib-bench-ungated-staging (host:tony-omen); fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
+    (host:tony-omen); nestcode-p0-followup-reps-ref-tests-spec-gap (host:tony-omen) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares reclaim, space, ssh, system)'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares gpu,
+    package, them)'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares reclaim,
+    show, system)'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares call,
+    reclaim, worktree)'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares old, podman,
+    written)'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    old)'
+- at: 2026-12-30 13:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares them, zero)'
+awaiting_action: true
