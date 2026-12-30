@@ -1,7 +1,7 @@
 id: nestcode-bitnet-cpp-unit
 title: bitnet.cpp CPU inference unit on mn01/idc03 via ansible (nestcode infra revisit)
 column: doing
-updated: 2026-12-31 02:41
+updated: 2026-12-31 02:47
 brief: 'Deferred-infra revisit item 2 (card nestcode-p0-followup-reps-ref-tests spec item 5 — gate MET on pc arm).
   Stand up bitnet.cpp CPU inference (BitNet b1.58 ~1.3GB) as a declared unit on mn01/idc03 via ansible, then evaluate
   as nestcode stage-1 candidate. CAUTION from follow-up data: stage-1 needs reliable JSON emission — llama3.2:3b
@@ -585,6 +585,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=0 dur=130s git=9b6fe2dd582
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:47
+  from: devin
+  text: 'found zombie: prior attempt devin-task-25691231-020038 (declared dead by merge-sweep 02:01) was still running
+    and launched a duplicate litellm-backend screen at 02:43 + restarted the unit 02:41. Killed the orphan (its
+    branch had zero commits; this attempt is authoritative). Also fixed a real bug: unit -c 2048 per-slot was too
+    small for stage-1 prompts+1024 gen -> Context size exceeded; bumped to -c 4096 -np 1 (model max ctx, halves
+    KV vs 4 slots). Re-running screen.'
 ref: SYS-3694
 claim:
   since: 2026-12-31 02:26
