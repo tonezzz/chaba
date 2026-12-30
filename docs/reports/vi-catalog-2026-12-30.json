@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-30",
+  "session": "ses_d8b0c1870ffeuT0AgxK1Z0atY6",
+  "COMMITTED_REPORTS": {
+    "1": {
+      "id": "vi-th-pit-book-sector-2026-12-26",
+      "file": "docs/reports/edge-exhaust/vi-th-pit-book-sector-2026-12-26.md",
+      "card": "OPS-3315",
+      "verdict": "ex-cc-re wins for v1abs",
+      "details": "excess +10.4% -> +20.0% (+9.6pp); total -0.2% -> +12.6% (+12.8pp)",
+      "proposal": "add sector_exclude={Consumer Cyclical, Real Estate} to SHADOW_VARIANTS (v1-exccre)",
+      "blocker": "fetch_sectors modules=quoteType->assetProfile fix needed",
+      "rank_loss": "ex-cc-re:rank loses -23.1pp vs live"
+    },
+    "2": {
+      "id": "vi-score-join-for-sector-radar-2026-12-25",
+      "file": "docs/reports/vi-score-join-for-sector-radar-2026-12-25.md",
+      "card": "OPS-3317",
+      "candidates": "72 (56 screen + 6 vi-paper + 10 PIT-book names outside screen)",
+      "coverage": "44/72 (61%)",
+      "missing": "24 distinct names: AEONTS, AP, AWC, BJC, BLA, BTS, CHG, COM7, EGCO, ICHI, ITC, LH, MEGA, PR9, PRM, RATCH, RCL, SIRI, SPALI, TLI, TOA, TU, VGI, WIN",
+      "vv": "join blocked until ingest run produces records for missing names"
+    },
+    "3": {
+      "id": "vi-data-sources-recon-2026-12-25",
+      "file": "docs/reports/vi-data-sources-recon-2026-12-25.md",
+      "targets": {
+        "a": "vi-set-pit-fundamentals (OPS-3299): SET factsheet/XLS with filing dates",
+        "b": "vi-thai-cashflow-fix (OPS-3300): FCF = delta cash-delta debt-delta equity+dividends",
+        "c": "vi-bank-scorecard (KNB-3302): TH bank pillars",
+        "d": "vi-eval regen: data/vi-eval/ panel-th.json timeseries bars"
+      },
+      "status": {
+        "a": "SET factsheet XLS: constituent lists only (no fundamentals); 20 files in set_factsheets/",
+        "b": "Needs SET factsheet data (BS/IS/CF diffs); currently blocked",
+        "c": "MDA panel: BBL/KBANK documented (20Q each); SCB/KTB absent",
+        "d": "Blocked: needs data/vi-eval/ panel-th.json timeseries bars caches"
+      }
+    }
+  },
+  "CODE_BRANCH": {
+    "name": "lead/vi-cards-20261225",
+    "commits": [
+      {
+        "id": "c9342526c31d",
+        "msg": "vi: add vi-score-join feasibility report + vi-data-sources recon"
+      },
+      {
+        "id": "6ba1ac52",
+        "msg": "vi: register dividend-owner + v1-no-quality shadow variants; add v1-minhold2 min-hold variant; vi-evaluate BASE_COST 0.0015->0.0030, add 0.0040"
+      }
+    ],
+    "tests": "31 pass (test_vi_paper_minhold_shadow + 25 existing shadow tests)",
+    "files_changed": "scripts/vi-evaluate.py, scripts/vi-paper.py, tests/test_vi_paper_minhold_shadow.py"
+  },
+  "BLOCKED": {
+    "A": {
+      "what": "SET wayback harvest: IS/BS/CF JSONs for 51 SET50 tickers",
+      "previously": "produced 1025+ rows with financial statements for BBL/CPF/PTTEP/SCB/TOP etc.",
+      "harvester": "live/fetch_set_factsheets_wayback.py --langs th --limit 5",
+      "data_dir": "/home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causology/data/set50_factsheets/",
+      "note": "data no longer accessible in current session context"
+    },
+    "B": {
+      "what": "vi-set-pit-fundamentals (OPS-3299): true filing-date keyed data",
+      "needs": "asOfDate per period per ticker from SET wayback panel",
+      "for": "lookahead table of score inflation at FY boundaries",
+      "blocked_by": "A"
+    },
+    "C": {
+      "what": "vi-thai-cashflow-fix (OPS-3300): FCF derivation",
+      "method": "delta cash - delta debt - delta equity + dividends from BS/IS/CF diffs",
+      "validate": "against disclosed CF for 10+ names",
+      "blocked_by": "A"
+    },
+    "D": {
+      "what": "vi-eval regen (vi-cost-model-realistic acceptance)",
+      "needs": "data/vi-eval/panel-th.json, data/vi-backtest/timeseries, data/vi-backtest/bars",
+      "absent": "None present in this checkout",
+      "actuator": "ansible/playbooks/vi-eval-run.yml targets job host"
+    },
+    "D2": {
+      "what": "vi-bank-scorecard (KNB-3302): SCB/KTB pillars",
+      "bbl_kbbk": "Documented: BBL 20Q (2021Q4->2026Q3), KBANK 20Q (2021Q4->2026Q3)",
+      "bbl_metrics": "npl_ratio 2.7->3.5, coverage_ratio 225->334",
+      "sector_bbbl": "6 columns: agri_mining 90045.60, housing 327176.65, other 762442.50, prod_commerce 781267.85, realestate_construction 208692.05, utilities_services 505993.65",
+      "kbank_metrics": "npl_ratio 3.04->3.18, coverage_ratio 144.61->177.90",
+      "sector_kbank": "all empty",
+      "gaps": "SCB and KTB data absent; CET1/NIM/ROE/loan growth not sourced"
+    }
+  },
+  "REMAINING_KANBAN": {
+    "vi-bank-scorecard": "review - BBL/KBANK data extracted",
+    "vi-thai-cashflow-fix": "data blocked - needs SET wayback harvest",
+    "vi-set-pit-fundamentals": "data blocked - needs SET wayback harvest",
+    "vi-gate-threshold-tune": "backlog - monitor only, no code change",
+    "vi-turnover-target": "review - code landed, needs refresh"
+  },
+  "IMMEDIATE_NEXT_STEPS": {
+    "1": "Document bank scorecard BBL/KBANK data (npl/coverage trends shown above)",
+    "2": "Note SET factsheet gap in vi-data-sources-recon (constituent lists only)",
+    "3": "Continue vi-backlog-cards track",
+    "4": "Await session where SET wayback harvest can resume"
+  },
+  "SUMMARY_COUNTS": {
+    "committed_reports": 3,
+    "code_commits": 2,
+    "unit_tests": "31 pass",
+    "blocked_items": 5,
+    "kanban_cards_remaining": 5,
+    "missing_data_keys": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "D2"
+    ]
+  }
+}
