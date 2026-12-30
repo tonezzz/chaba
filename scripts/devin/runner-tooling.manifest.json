@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
   "updated": "2026-12-30",
-  "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). catalog_only = ansible-rendered/content:-inline/host-local installs with no single byte source to hash (OPS-3186) — presence cataloged per declared hosts, bytes intentionally unchecked, never a deploy target. class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
+  "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). catalog_only = ansible-rendered/content:-inline/host-local installs with no single byte source to hash (OPS-3186) \u2014 presence cataloged per declared hosts, bytes intentionally unchecked, never a deploy target. class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
       "source": "scripts/board/runner-agent.py",
       "dest": "runner-agent",
-      "sha256": "0f4068ed54b2a29a5242b5171c39f169ed1e96403e7c17da8c70c8829ae325ba",
+      "sha256": "6ff6574bfb7c543b8ba6779fe08d9deb8c35c8f8155ea53da0b09cf78a36b262",
       "class": "required",
       "delivery": [
         "repo-sync",

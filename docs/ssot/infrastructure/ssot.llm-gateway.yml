@@ -101,11 +101,14 @@ budgets:
       consult-claude was already OR. Revert to gemini/* upstreams when
       the AI Studio cap resets if OR markup matters."
     devnest: "live $20 / 30d, unrestricted models — DevNest dispatch lanes
-      (SEC-1689 P2, minted 2026-12-05). Consumed via
-      action.llm_key_alias=devnest -> LITELLM_KEY_DEVNEST in
-      litellm-keys.env on idc02/tony-dell/idc03 (runner-agent opencode
-      lanes). Splits automated-lane spend off the shared ADA key so a
-      lane storm can't starve interactive opencode."
+      (SEC-1689 P2, minted 2026-12-05; rotated 2026-12-30 after unused
+      orphaned token was absent from all hosts/vaults). Stored in
+      ~/.config/secrets/litellm-devnest.env across all 6 runner hosts
+      (idc02, idc03, tony-dell, con01, tony-omen, mn01) and seeded in
+      each host's Ansible vault. Both staged and non-staged
+      runner-agent.py OpenCode launchers default empty llm_key_alias to
+      this key with ADA/CHABA fallback so lane storms cannot starve
+      interactive opencode."
     ocb: "live $50 / 30d, unrestricted models — OpenChamber pane
       (SEC-1689 P2, minted 2026-12-05). openchamber.service drop-in
       10-litellm-env.conf -> litellm-ocb.env (LITELLM_KEY=LITELLM_KEY_OCB)
@@ -167,6 +170,7 @@ budgets:
       LITELLM_KEY_MDDB: mddb              # $10/30d, 19-model list
       LITELLM_KEY_MICHAEL: michael        # $5/30d, 14-model list
       litellm-chaba.env LITELLM_KEY: chaba
+      litellm-devnest.env LITELLM_KEY_DEVNEST: devnest
     coverage_notes:
       chaba: >-
         50 models after 2026-12-09 fix: all job classes, all gemini

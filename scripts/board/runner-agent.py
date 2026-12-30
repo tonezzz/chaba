@@ -4731,6 +4731,27 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
     return env
 
 
+def _opencode_key_shell(raw_alias) -> tuple[str, str]:
+    """Return (shell_prefix, err) resolving LITELLM_KEY for OpenCode runs.
+    Empty alias defaults to DEVNEST with ADA -> CHABA -> LITELLM_KEY fallback;
+    explicit aliases stay strict so a misconfigured pin fails loudly."""
+    raw = str(raw_alias or "").strip()
+    alias = (raw or "devnest").upper()
+    if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE",
+                     "DEVNEST", "OCB"):
+        return "", "unknown profile credential alias"
+    key_expr = ("${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-${LITELLM_KEY_CHABA:-${LITELLM_KEY:-}}}}"
+                if not raw else "${LITELLM_KEY_" + alias + ":-}")
+    return (
+        "set -a; "
+        "[ -f $$HOME/.config/secrets/litellm-chaba.env ] && . $$HOME/.config/secrets/litellm-chaba.env; "
+        "[ -f $$HOME/.config/secrets/litellm-keys.env ] && . $$HOME/.config/secrets/litellm-keys.env; "
+        "[ -f $$HOME/.config/secrets/litellm-devnest.env ] && . $$HOME/.config/secrets/litellm-devnest.env; "
+        f"export LITELLM_KEY={key_expr}; ",
+        "",
+    )
+
+
 def launch_profile_dispatch(card, env, taskdir, worktree, tid):
     # resolve through opencode_bin() — the same $OPENCODE_BIN/PATH/install-
     # location chain the claim gates use; bare shutil.which misses
@@ -4750,18 +4771,12 @@ def launch_profile_dispatch(card, env, taskdir, worktree, tid):
     meta.update(executor="opencode:profile-run", lane_envelope=env, opencode_binary=oc_bin,
                 verifier_sha256=hashlib.sha256(verifier.read_bytes()).hexdigest())
     meta_path.write_text(json.dumps(meta, indent=1))
-    raw_alias = str((_act(card)).get("llm_key_alias") or "").strip()
-    alias = (raw_alias or "devnest").upper()
-    if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE",
-                     "DEVNEST", "OCB"):
-        return "", "", "unknown profile credential alias"
-    key_expr = ("${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-}}"
-                if not raw_alias else "${LITELLM_KEY_" + alias + ":-}")
+    key_shell, key_err = _opencode_key_shell((_act(card)).get("llm_key_alias"))
+    if key_err:
+        return "", "", key_err
     shell = (
-        "set -a; if [ -f $$HOME/.config/secrets/litellm-keys.env ]; then "
-        f". $$HOME/.config/secrets/litellm-keys.env; export LITELLM_KEY={key_expr}; "
-        "else . $$HOME/.config/secrets/litellm-chaba.env; fi; "
-        "export LITELLM_KEY_BENCH=$$LITELLM_KEY; "
+        key_shell
+        + "export LITELLM_KEY_BENCH=$$LITELLM_KEY; "
         # transient devin-task-* units don't inherit runner-agent.service
         # drop-in env — admit()'s S1+ env_gate needs OPENCODE_LANES=1 in
         # the unit's own env (idc02 staged-dispatch failure, 2026-11-14)
@@ -5068,9 +5083,9 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
     # The event stream tees to events.jsonl — durable proof for the
     # finish pass (artifact extraction, tool-call audit) that also
     # survives journal rotation.
-    key_alias = str(a.get("llm_key_alias") or "ada").strip().lower()
-    key_env_var = "LITELLM_KEY_" + key_alias.upper()
-    key_expr = "${" + key_env_var + ":-}"
+    key_shell, key_err = _opencode_key_shell(a.get("llm_key_alias"))
+    if key_err:
+        return "", "", key_err
     oc_argv = [oc_bin, "run", "--format", "json"]
     if opencode_needs_standalone(oc_bin):
         oc_argv.append("--standalone")
@@ -5105,9 +5120,7 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
                  f"tee {shlex.quote(str(events))}")
         rc_expr = "$${PIPESTATUS[0]}"
     shell = (
-        "set -a; if [ -f $$HOME/.config/secrets/litellm-keys.env ]; then "
-        f". $$HOME/.config/secrets/litellm-keys.env; export LITELLM_KEY={key_expr}; "
-        "else . $$HOME/.config/secrets/litellm-chaba.env; fi; "
+        key_shell +
         f"export OPENCODE_CONFIG={shlex.quote(str(confdir / 'opencode.json'))}; "
         f"cd {shlex.quote(str(worktree))} && "
         f"{inner}; "

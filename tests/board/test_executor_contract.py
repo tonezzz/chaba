@@ -898,6 +898,55 @@ class StagedDispatchShellTest(unittest.TestCase):
             self.assertEqual(err, "")
             shell = sh.call_args.args[0][-1]
             self.assertIn("export OPENCODE_LANES=1", shell)
+            self.assertIn("litellm-devnest.env", shell)
+            self.assertIn(
+                "${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-${LITELLM_KEY_CHABA:-${LITELLM_KEY:-}}}}",
+                shell,
+            )
+
+    def test_opencode_key_shell_defaults_strict_and_rejects_unknown(self):
+        m = _load("runner-agent.py")
+        prefix, err = m._opencode_key_shell("")
+        self.assertEqual(err, "")
+        self.assertIn("litellm-chaba.env", prefix)
+        self.assertIn("litellm-keys.env", prefix)
+        self.assertIn("litellm-devnest.env", prefix)
+        self.assertIn(
+            "export LITELLM_KEY=${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-${LITELLM_KEY_CHABA:-${LITELLM_KEY:-}}}}",
+            prefix,
+        )
+        prefix_ada, err_ada = m._opencode_key_shell("ada")
+        self.assertEqual(err_ada, "")
+        self.assertIn("export LITELLM_KEY=${LITELLM_KEY_ADA:-};", prefix_ada)
+        prefix_bad, err_bad = m._opencode_key_shell("bogus")
+        self.assertEqual(prefix_bad, "")
+        self.assertIn("unknown profile credential alias", err_bad)
+
+    def test_unit_shell_explicit_alias_and_invalid_alias(self):
+        m = _load("runner-agent.py")
+        with tempfile.TemporaryDirectory() as td:
+            taskdir = Path(td) / "task"
+            taskdir.mkdir()
+            (taskdir / "meta.json").write_text(json.dumps({"card": "c"}))
+            wt = Path(td) / "wt"
+            (wt / "v").mkdir(parents=True)
+            (wt / "v/verify.py").write_text("def verify(x): return {}")
+            env = {"id": "job", "timeout_s": 60,
+                   "verifier": {"ref": "v/verify.py"}}
+            with mock.patch.object(m, "opencode_bin",
+                                   return_value="/usr/bin/opencode"), \
+                    mock.patch.object(m, "sh",
+                                      return_value=_proc(0)) as sh:
+                _, _, err = m.launch_profile_dispatch(
+                    _card(llm_key_alias="ada"), env, taskdir, wt, "tid-2")
+            self.assertEqual(err, "")
+            self.assertIn("export LITELLM_KEY=${LITELLM_KEY_ADA:-};",
+                          sh.call_args.args[0][-1])
+            with mock.patch.object(m, "opencode_bin",
+                                   return_value="/usr/bin/opencode"):
+                _, _, err_bad = m.launch_profile_dispatch(
+                    _card(llm_key_alias="bogus"), env, taskdir, wt, "tid-3")
+            self.assertIn("unknown profile credential alias", err_bad)
 
 
 class StagedProfileAdmissionTest(unittest.TestCase):

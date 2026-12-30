@@ -3,7 +3,7 @@ title: Devin & OpenCode Usage-Limit Governance
 description: Verified root causes, shipped P0/P1/P2 pacing controls, rollback knobs, and open follow-ups preventing Devin quota exhaustion and OpenCode/LiteLLM billing lockouts.
 tags: [devin, opencode, litellm, quota, rate-limit, pacing, governance]
 created: 2026-12-28
-updated: 2026-12-29
+updated: 2026-12-30
 category: operations
 status: verified
 related: [board-api-write-door.md, wiki-panel-ui-standard.md, ansible-fleet-change-procedure.md]
@@ -86,9 +86,15 @@ pytest -q tests/ops/test_aihub_credit_usage_sweep.py tests/board/test_devin_lane
 | Active quota brake | `POST /brake {"host":"tony","clear_all":true}` | Clears active fleet brake immediately |
 | `devnest` key default | Set explicit `action.llm_key_alias: "ada"` on a card or revert `launch_profile_dispatch` | Routes profile runs back to `LITELLM_KEY_ADA` |
 
+### Dec 30 Live Verification & `devnest` Rollout
+
+- **Pacing live on `idc03`:** `daily_completed_cap=20`, `today_completed=69`, `would_deny="daily_cap"`, `denied_daily_cap=4476` observed live 2026-12-30.
+- **`devnest` key rotated & deployed to all 6 runner hosts:** Orphaned `$0` token removed; fresh `$20/30d` unrestricted `devnest` token deployed to `~/.config/secrets/litellm-devnest.env` (`0600`) across `idc02`, `idc03`, `tony-dell`, `con01`, `tony-omen`, `mn01`, declared in `host_vars/*/vars.yml`, and encrypted into each host's `vault.yml`.
+- **Unified OpenCode key resolution:** `_opencode_key_shell()` in `scripts/board/runner-agent.py` now serves both staged (`launch_profile_dispatch`) and non-staged OpenCode launchers — empty `llm_key_alias` defaults to `LITELLM_KEY_DEVNEST` with `ADA -> CHABA -> LITELLM_KEY` fallback; explicit aliases remain strict.
+
 ## 4. Open Follow-Ups
 
-1. **Triage/close cards:** Review and close `budget-watch-ocb` and `opencode-free-lane-default-model-dead` (confirming `agent-local` is already live on 5 hosts and failure was `claude` executor exit=1).
-2. **Provision `LITELLM_KEY_DEVNEST` on remaining runners:** Currently present on `idc02`, `tony-dell`, and `idc03`; roll out to `mn01`, `con01`, and `tony-omen` via secrets convergence so the fallback to `LITELLM_KEY_ADA` stops being needed. Also check `runner-agent.py` line ~5016 (secondary `llm_key_alias` default `"ada"` in non-staged profile launch).
+1. ~~**Triage/close cards:**~~ **Done (2026-12-30):** `budget-watch-ocb`, `opencode-free-lane-default-model-dead`, `devin-lane-provider-informed-escalating-cd0d37`, and `litellm-verify-probe-key-budget-ada-sec1286` are all `column=done, status=done`.
+2. ~~**Provision `LITELLM_KEY_DEVNEST` on remaining runners:**~~ **Done (2026-12-30):** Rotated unused `devnest` token, deployed `~/.config/secrets/litellm-devnest.env` to all 6 runner hosts (`idc02`, `idc03`, `tony-dell`, `con01`, `tony-omen`, `mn01`), declared/vault-seeded across all 6 `host_vars`, and unified the secondary default in `runner-agent.py` via `_opencode_key_shell()`.
 3. **Tune pacing thresholds (Dec 30 – Jan 1):** Observe `today_completed`, `denied_daily_cap`, and Devin weekly quota burn across 3 days. Adjust `board_api_devin_daily_cap` (`20`), `DEVIN_PACE_DAILY_CAP_PCT` (`25`), and `DEVIN_PACE_WEEKLY_RESERVE_PCT` (`80`) based on actual weekly reset headroom.
 4. **Plan decision:** Decide whether to top up Devin on-demand balance (`-$0.28` currently) or remain strictly paced within the Pro `$15/mo` included quota.
