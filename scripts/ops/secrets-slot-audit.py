@@ -77,21 +77,32 @@ def declared_slots(host: str):
 
 
 def live_files(host: str):
-    """-> {relpath: mode-octal-str} or None if secrets dir absent/unreachable."""
-    cmd = ("cd ~/.config/secrets 2>/dev/null && "
-           "find . -type f -printf '%m %P\\n' | sort")
+    """-> {relpath: mode-octal-str}, {} if secrets dir absent, None if probe failed.
+
+    The __DONE__ canary distinguishes a failed ssh/probe (-> None ->
+    host reported UNREACHABLE) from a legitimately absent/empty secrets
+    dir (-> {}). Without it an ssh failure read as files=0 and every
+    declared slot as MISSING — the 2026-12-30 idc03/tony-omen false
+    positive (OPS-3731).
+    """
+    cmd = ("if [ -d \"$HOME/.config/secrets\" ]; then "
+           "cd \"$HOME/.config/secrets\" && "
+           "find . -type f -printf '%m %P\\n' | sort; "
+           "else echo __NODIR__; fi; echo __DONE__")
     try:
         r = subprocess.run(
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, cmd],
             capture_output=True, text=True, timeout=30)
     except Exception:
         return None
-    if r.returncode != 0 or not r.stdout.strip():
-        # dir may legitimately not exist -> empty; distinguish via stderr?
-        # find prints nothing either way; treat empty as {} (no files)
+    if r.returncode != 0 or "__DONE__" not in r.stdout:
+        return None
+    if "__NODIR__" in r.stdout:
         return {}
     out = {}
     for line in r.stdout.splitlines():
+        if line.startswith("__"):
+            continue
         parts = line.split(None, 1)
         if len(parts) == 2:
             out[parts[1]] = parts[0]
@@ -110,17 +121,18 @@ def dest_files(host: str, dests: dict):
     paths = " ".join(shlex.quote(d) for d in dests.values())
     cmd = ("for f in " + paths + "; do "
            "if [ -f \"$f\" ]; then stat -c '%a' \"$f\"; else echo MISSING; fi; "
-           "done")
+           "done; echo __DONE__")
     try:
         r = subprocess.run(
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, cmd],
             capture_output=True, text=True, timeout=30)
     except Exception:
         return None
-    if r.returncode != 0:
+    if r.returncode != 0 or "__DONE__" not in r.stdout:
         return None
+    modes = [w for w in r.stdout.split() if w != "__DONE__"]
     out = {}
-    for (name, _), mode in zip(dests.items(), r.stdout.split()):
+    for (name, _), mode in zip(dests.items(), modes):
         out[name] = mode
     return out
 
