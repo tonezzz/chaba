@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2026-12-30 21:35
+updated: 2026-12-30 21:36
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -506,6 +506,11 @@ comms:
 - at: 2026-12-30 21:35
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:36
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
