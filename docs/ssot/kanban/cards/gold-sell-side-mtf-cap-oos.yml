@@ -1,7 +1,7 @@
 id: gold-sell-side-mtf-cap-oos
 title: 'Gold paper-trade: sell-side MTF cap variant (sell_max<=3 / max-hold) to OOS tracking'
 column: doing
-updated: 2026-12-31 01:45
+updated: 2026-12-31 01:46
 brief: 'Regime map (edge-exhaust-gold-regime-map, docs/reports/edge-exhaust/gold-regime-map-2026-12-15.md) found
   the strategy''s only positive variant direction is restricting sells when mtf_score is high: sell_max<=3 degenerates
   to ~buy-and-hold, sm3-mh730 hit +43.5k vs bh +40.4k in-sample (6 RTs, thin). OOS ledgers confirm direction (sm2t15mh730
@@ -494,6 +494,16 @@ comms:
   text: 'dispatch started (tony-dell worktree): plan = add oos-sm3mh730 (--mtf-sell-max 3 --max-hold-days 730, close
     fill to match in-sample grid + oos baseline) + optional oos-sm3 / oos-sm3t15 to gold-paper-trade daily exec
     in ssot.jobs.yml, render+install unit, first run, 30d comparison vs ledger_oos'
+- at: 2026-12-31 01:46
+  from: devin
+  text: 'DONE — oos-sm3mh730 (--mtf-sell-max 3 --max-hold-days 730, close fill) + optional arms oos-sm3 (pure cap)
+    and oos-sm3t15 (+15% trail) added to gold-paper-trade daily exec (ssot.jobs.yml), unit re-rendered+installed
+    on tony-dell, first run rc=0 (all 6 variants), ledgers writing ~/gold-eval/paper/ledger_{oos-sm3mh730,oos-sm3,oos-sm3t15}.{csv,json}.
+    Timer next fires 06:46 +07 today.
+
+
+    30d comparison vs ledger_oos (wealth rebuilt: realized_cum + open_mtm; window 2026-11-29->2026-12-29, gold -10.4%
+    TH'
 spec_verified: '2026-12-19'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
