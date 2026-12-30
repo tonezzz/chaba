@@ -41,6 +41,9 @@ import time
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "weaviate"))
+from hit_dedupe import dedupe_hits  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 MDDB = os.environ.get("MDDB_CMS_URL", "http://100.102.134.91:11027").rstrip("/")
 MDDB_OPS = os.environ.get("MDDB_OPS_URL", "http://100.123.163.11:11025").rstrip("/")
@@ -140,7 +143,7 @@ def weaviate_arm(query):
     vec, emb_ms = embed_query(query)
     t0 = time.time()
     gql = ("{ Get { SSOTDocument(hybrid: {query: %s, vector: %s, alpha: %s}, "
-           "limit: %d) { path title _additional { score } } } }"
+           "limit: %d) { path title lastModified _additional { score } } } }"
            % (json.dumps(query), json.dumps(vec), ALPHA, WV_LIMIT))
     d = post(f"{WV}/v1/graphql", {"query": gql}, timeout=60)
     q_ms = (time.time() - t0) * 1000
@@ -157,7 +160,8 @@ def weaviate_arm(query):
             sc = float(sc)
         except (TypeError, ValueError):
             sc = 0.0
-        hits.append({"path": rel, "title": o.get("title"), "score": sc})
+        hits.append({"path": rel, "title": o.get("title"), "score": sc,
+                     "lastModified": o.get("lastModified") or ""})
     return {"wall_ms": emb_ms + q_ms, "embed_ms": emb_ms, "query_ms": q_ms,
             "raw_hits": hits}
 
@@ -188,8 +192,14 @@ def mddb_docrefs(arm_result, key2ref):
 
 
 def weaviate_docrefs(arm_result):
+    # Recurring-title collapse (OPS-3762): same post-processing as the
+    # search_kb MCP wrapper so the bench measures what agents see —
+    # N identical-title siblings (focus-inbox events, spec-gap cards,
+    # dispatch outcomes) fold to the newest doc per (title, dir).
+    deduped, collapsed = dedupe_hits(arm_result["raw_hits"])
+    arm_result["dedup_collapsed"] = collapsed
     best = {}
-    for h in arm_result["raw_hits"]:
+    for h in deduped:
         ref = "path:" + h["path"]
         if ref not in best or h["score"] > best[ref]:
             best[ref] = h["score"]
