@@ -1,0 +1,13 @@
+id: 2027-01-05-finance-dq-report
+name: Finance data-quality report — weekly refresh (OPS-3152)
+host: idc02
+dispatch: systemd
+on_calendar: '*-*-* 06:30:00'
+persistent: true
+timeout: 30m
+exec: '/usr/bin/bash -c "cd /home/tony/.config/openchamber/chats/2026-11-24/session-a01435cb-bea0-4e59-8e92-b1d17a971155 && python3 /home/tony/CascadeProjects/chaba/scripts/ops/finance-dq-report.py --apply"'
+note: >-
+  Card KNB-3579 (finance-dq-report-job-codify-2026-12-28). Runs after the daily trip-wiki-refresh timer (06:30) so the wiki + calendars are already green. Idempotent: unchanged hash → skip upload via internal check in finance-dq-report.py. Script publishes the Reports:Finance-Data-Quality hierarchy via board-api /publish (sink wiki-reports). Rendered systemd units under systemd/generated/idc02; converge via trip-wiki-refresh.yml --limit idc02.
+
+verified_live:
+  - "dry-run on idc02: all 5 pages print without error; hash unchanged on second run"

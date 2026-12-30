@@ -1,0 +1,10 @@
+[Unit]
+Description=Finance data-quality report refresh
+After=trip-wiki-refresh.timer
+Wants=trip-wiki-refresh.timer
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash -c "cd /home/tony/.config/openchamber/chats/2026-11-24/session-a01435cb-bea0-4e59-8e92-b1d17a971155 && python3 /home/tony/CascadeProjects/chaba/scripts/ops/finance-dq-report.py --apply"
+User=tony
+Group=tony
