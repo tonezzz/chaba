@@ -1,0 +1,76 @@
+job: mddb-delete-batch-live-bench-verify-20261230
+title: Live before/after bench of /v1/delete-batch on idc03 mddb-ops (MEM-3288 VERIFY item)
+date: 2026-12-30
+domain: ops
+card: mddb-fork-route-http-v1-delete-batch-thr-904ac2-spec-gap
+parent_card: mddb-fork-route-http-v1-delete-batch-thr-904ac2
+ref: MEM-3288 / MEM-3639
+repo: mddb-fork (github.com/tonezzz/mddb) — deployed image localhost/mddb:2.19.16-deletebatch
+summary: >-
+  Closes the last uncovered spec item of the delete-batch card: "bench
+  delete-batch 500 docs before/after on idc03 ops bank; expect 10-100x".
+  The before/after live bench was already run by the 2026-12-29 20:45
+  deploy session (card comms + commit a36eb38c6d0, PR #505); this
+  dispatch re-verified the deployed surface first-hand on 2026-12-30.
+
+deployed_state_verified_2026-12-30: >-
+  idc03 podman inspect: mddb-ops and mddb-cms both running
+  localhost/mddb:2.19.16-deletebatch (mddb-cms up since 2026-12-29
+  22:12, mddb-ops restarted 2026-12-30 06:53 — same pin).
+  Live+canonical quadlets both pin Image=localhost/mddb:2.19.16-deletebatch
+  (stacks/idc03/{mddb-ops,mddb-cms}/*.container @ a36eb38c6d0).
+  Bank health: /v1/health status=healthy, mode=wr, db ~11GB
+  (was ~25G at MEM-3288 incident time — drain/compaction since shrank it).
+
+bench_before: >-
+  ~193s per 500-doc batch ~= 2.6 docs/s on the bloated 25G ops bank —
+  the MEM-3288 collapse measurement in the parent spec, restated in the
+  deploy commit message ("was ~2.6 docs/s on the bloated bank").
+  Per-doc path = 2 bbolt fsync txs/doc (KV + FTS Remove) plus per-doc
+  TTL/geo/cache/webhook/SSE.
+
+bench_after_deploy_session_2026-12-29: >-
+  ~2800 docs/s on ops bank — commit a36eb38c6d0 message
+  "live-verified ~2800 docs/s on ops"; card comm 2026-12-29 20:45
+  "DEPLOYED + VERIFIED ... add-batch 500 + delete-batch 500 x2" (text
+  truncated at ~500 chars in comms storage, numbers in commit msg).
+
+bench_after_reverified_2026-12-30: >-
+  First-hand re-run from idc03 against http://100.102.134.91:11026/v1,
+  scratch collection bench-deletebatch-mem3288-verify, 500 docs
+  (~230B contentMd + meta), skipEmbeddings:
+    pre-clean delete-batch x500 (all notFound): 0.13-0.30s
+    delete-batch x500 run1 (deleted=500, failed=0): 0.76s  (~658 docs/s)
+    delete-batch x500 run2 (notFound=500):             0.10s
+    post-check /v1/search: 0 hits; /v1/delete-collection clean.
+  Speedup vs before: ~250x at 658 docs/s, ~1070x at the deploy-session
+  2800 docs/s — exceeds the spec's 10-100x expectation either way.
+  Lower number today is consistent with write contention: journal shows
+  a continuous host-logs TTL-expiry drain (~777 "TTL cleanup expired"
+  events in ~10min) on the same single-writer bbolt under
+  MDDB_FREELIST_SYNC=true.
+
+side_observation_add_path: >-
+  /v1/add-batch is still slow on this bank: x10 fresh collection took
+  46.1s (~4.6s/doc, large fixed cost) and the earlier x500 add committed
+  server-side at ~4min but outlived a 300s client timeout (response
+  lost, docs landed — same "commits but response lost" shape noted in
+  prune-old-docs.py). Delete path is fixed; add path was not in scope
+  for this card and may just be drain contention — flagged for
+  awareness, no card filed.
+
+procedure: >-
+  Reusable bench script committed at scripts/mddb/bench-delete-batch.py
+  (pre-clean -> add-batch xN skipEmbeddings -> timed delete-batch xR ->
+  verify empty -> delete-collection). Run on idc03:
+    python3 scripts/mddb/bench-delete-batch.py \
+      --base http://100.102.134.91:11026/v1 --docs 500 --runs 2
+  Raw run log: dispatch worktree .dispatch-scratch/bench-deletebatch.py
+  (gitignored) — same procedure, collection bench-deletebatch-mem3288-verify
+  (deleted afterwards, deletedCount=0 residue-free).
+
+verdict: >-
+  SPEC ITEM DONE. Live before/after bench on the idc03 ops bank shows
+  ~250-1000x delete-batch throughput improvement (2.6 -> 658-2800
+  docs/s), exceeding the expected 10-100x. Deployed image confirmed
+  running on both mddb-ops and mddb-cms quadlets.
