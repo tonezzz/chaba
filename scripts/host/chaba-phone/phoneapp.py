@@ -54,6 +54,14 @@ COMPOSE_PROV = os.path.join(COMPOSE_DIR, "provenance.jsonl")
 COMPOSE_PROJ = os.path.join(COMPOSE_DIR, "projects.json")
 COMPOSE_PENDING = os.path.join(COMPOSE_DIR, "pending")
 COMPOSE_VO = os.path.join(COMPOSE_DIR, "voiceovers")
+
+# Phone-screen -> Chromecast cast lane (card phone-screen-to-tv-hls-cast).
+# cast-hls.sh + hls-serve.py are svc.sh leaves gated by ~/cast-hls.on —
+# these endpoints only flip that flag; they never widen the :8000 bind
+# (SEC-3569: 127.0.0.1 + tailnet only, unchanged).
+CAST_FLAG = os.path.join(HOME, "cast-hls.on")
+CAST_HLS_DIR = "/sdcard/Android/data/com.termux/files/cast-hls"
+CAST_PORT = int(os.environ.get("CAST_HLS_PORT", "8010"))
 FFMPEG = shutil.which("ffmpeg") or "/data/data/com.termux/files/usr/bin/ffmpeg"
 FFPROBE = shutil.which("ffprobe") or "/data/data/com.termux/files/usr/bin/ffprobe"
 
@@ -532,6 +540,76 @@ def compose_cast(body):
         return code or 502, d
     return 200, {"ok": True, "screen": screen,
                  "delivered": d.get("delivered"), "url": url}
+
+def cast_lan_ip():
+    """LAN IPv4 for the Chromecast URL. hls-serve's /healthz is
+    authoritative (same iface scan its bind uses); UDP-connect route
+    lookup is the fallback when the server isn't up yet."""
+    try:
+        with urllib.request.urlopen(
+                "http://127.0.0.1:%d/healthz" % CAST_PORT, timeout=3) as r:
+            ip = json.loads(r.read() or b"{}").get("lan_ip")
+            if ip:
+                return ip
+    except Exception:
+        pass
+    import socket
+    for dst in ("192.168.2.1", "192.168.1.1"):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect((dst, 80))   # route lookup only — no packets sent
+            ip = s.getsockname()[0]
+            s.close()
+            if ip and not ip.startswith(("127.", "169.254.", "100.")):
+                return ip
+        except Exception:
+            continue
+    return None
+
+
+def cast_status():
+    st = {"enabled": os.path.exists(CAST_FLAG)}
+    pl = os.path.join(CAST_HLS_DIR, "live.m3u8")
+    try:
+        st["playlist_age_s"] = round(time.time() - os.path.getmtime(pl), 1)
+        st["playlist_bytes"] = os.path.getsize(pl)
+    except OSError:
+        st["playlist_age_s"] = None
+    try:
+        st["ts_buffered"] = len([f for f in os.listdir(CAST_HLS_DIR)
+                                 if f.startswith("seg_") and f.endswith(".ts")])
+    except OSError:
+        st["ts_buffered"] = 0
+    ip = cast_lan_ip()
+    st["lan_ip"] = ip
+    st["url"] = ("http://%s:%d/hls/live.m3u8" % (ip, CAST_PORT)) if ip else None
+    # best-effort Shizuku/rish readiness — explains a silent pipeline
+    try:
+        r = subprocess.run(["rish", "-c", "id -u"], capture_output=True,
+                           timeout=5, text=True)
+        st["rish_uid"] = r.stdout.strip() or None
+    except Exception:
+        st["rish_uid"] = None
+    return 200, st
+
+
+def cast_set(enable):
+    if enable:
+        if not os.path.exists(CAST_FLAG):
+            open(CAST_FLAG, "w").close()   # create only — never re-touch
+        # an existing flag keeps its mtime: cast-hls.sh uses flag-mtime vs
+        # playlist-mtime to detect a fresh session vs a svc.sh respawn.
+        return 200, {"ok": True, "enabled": True,
+                     "note": "pipeline starts within ~10s (svc tick); "
+                             "TV playback is driven by scripts/phone/cast-tv.sh"}
+    try:
+        os.remove(CAST_FLAG)
+    except FileNotFoundError:
+        pass
+    return 200, {"ok": True, "enabled": False,
+                 "note": "pipeline exits within one segment; "
+                         "hls-serve closes :%d" % CAST_PORT}
+
 
 def kkapi(method, path, body=None, raw=False):
     data = json.dumps(body).encode() if body is not None else None
@@ -2128,6 +2206,8 @@ class H(BaseHTTPRequestHandler):
                 code, d = compose_list()
             elif base == "compose_screens":
                 code, d = compose_screens()
+            elif base == "cast_status":
+                code, d = cast_status()
             elif base == "compose_voiceovers":
                 os.makedirs(COMPOSE_VO, exist_ok=True)
                 vos = [{"name": n, "bytes": os.path.getsize(os.path.join(COMPOSE_VO, n))}
@@ -2227,6 +2307,8 @@ class H(BaseHTTPRequestHandler):
             elif sub == "compose": code, d = compose_release(body)
             elif sub == "compose_play": code, d = compose_play(body)
             elif sub == "compose_cast": code, d = compose_cast(body)
+            elif sub == "cast_start": code, d = cast_set(True)
+            elif sub == "cast_stop": code, d = cast_set(False)
             elif sub == "compose_voice_brief": code, d = compose_voice_brief(body)
             elif sub == "compose_style_note": code, d = compose_style_note(body)
             elif sub == "compose_project": code, d = compose_project(body)
