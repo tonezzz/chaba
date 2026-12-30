@@ -585,6 +585,30 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
         card["action"].update(plan["action"])
         self.assertTrue(self.dr.lane_envelope_queue_staged(card))
 
+    def test_class_mapped_envelope_passes_prepare_dispatch(self):
+        """Regression (real-card claim failures): env.task_class is the
+        LANE class (report) while action.task_class keeps the queue
+        class (report_triage) — prepare_profile_dispatch must compare
+        against the class_map-resolved class, not the raw action
+        class, or every mapped card fails start."""
+        mod = _load("runner-agent.py")
+        ocp = mod.oc_profiles_module()
+        prof = ocp.load_profile("ops-bounded-run")
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "ops-bounded-run",
+                             "task_class": "report_triage"})
+        plan = self.dr.lane_envelope_plan(card, "free_lane", REPO)
+        self.assertIsNotNone(plan)
+        card["action"].update(plan["action"])
+        env = card["action"]["lane_envelope"]
+        self.assertEqual(env["task_class"], "report")
+        self.assertEqual(card["action"]["task_class"], "report_triage")
+        mod.HOST = "idc02"
+        frozen = mod.prepare_profile_dispatch(
+            card, "tid-map-1", prof, env["model"], ocp)
+        self.assertEqual(frozen["card"], "c1")
+        self.assertEqual(frozen["task_class"], "report")
+
     def test_gs_capture_eval_pins_idc02_target_host(self):
         """gs-capture-eval's target_host.allowed=[idc02] (the kornia
         MCP upstream only exists there) — queue staging must pin
