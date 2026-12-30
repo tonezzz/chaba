@@ -29,14 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-25 09:19
-  from: chaba
-  text: '[honor-x5d] phone-cmd `status`:
-
-    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 39.9, "wifi_ip": "192.168.2.79",
-    "wifi_rssi": -44, "uptime": "up 2 days, 8 minutes", "last_gps": null, "last_telemetry": null, "outbox": {"depth":
-    0, "by_kind": {}, "backoff_s": 30, "last_error": null, "last_flush_at": 1798165174}}'
-  req: 88708841a17e4bd9ac394ce65aff1858
 - at: 2026-12-25 09:21
   from: chaba
   text: "[honor-x5d] phone-cmd `exec echo cm0gLXJmIH4vLm5wbS9fbnB4O2VjaG8gTlBYOiQ/O1VWX0xPQ0tfVElNRU9VVD01IH4vLmxvY2FsL2Jpbi91diBjYWNoZSBjbGVhbiAyPiYxfH`:\nNPX:0\nClearing
@@ -1226,6 +1218,15 @@ comms:
     (has extras) }\n\nException occurred while executing 'start':\njava.lang.SecurityException: Permission Denial:
     package=com.android.shell does not belong to uid=10218\n\tat com.android.server.wm.ActivityTaskManagerService.assertPackageMatchesCallingUid(ActivityTaskManagerService.java:2"
   req: 972df60e2f6744c7912edc0f11d41b30
+- at: 2026-12-30 08:08
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo APM-TEST-START $(date +%s); /system/bin/cmd connectivity airplane-mode
+    enable 2>&1; sleep 8; /system/bin/cmd c`:
+
+    APM-TEST-START 1798592916
+
+    ===APM-DONE=== 1798592924'
+  req: 5d875bf4bed84050bd428469849f5796
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
