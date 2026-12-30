@@ -175,11 +175,13 @@ def conf_label(conds):
             n_ok, n)
 
 
-def send_tg(text, edit_message_id=None):
+def send_tg(text, edit_message_id=None, thread_id=None):
     """Gold-bot direct API when creds exist, else devnest relay :8919.
-    Returns the normalized {ok, message_id} dict, or None on transport
-    failure."""
-    resp = tg_send.send_gold_bot(text, edit_message_id=edit_message_id)
+    thread_id routes NEW posts into the ChabaGold 'market' forum topic
+    (edits ignore it — message_ids are chat-unique). Returns the
+    normalized {ok, message_id} dict, or None on transport failure."""
+    resp = tg_send.send_gold_bot(text, edit_message_id=edit_message_id,
+                                 thread_id=thread_id)
     if resp is not None:
         return resp
     return tg_send.send_relay(
@@ -248,6 +250,16 @@ def main():
             prev = {}
     edit_id = prev.get("message_id") if prev.get("signature") == sig \
         else None
+    # market consolidation: the pinned card lives in the ChabaGold
+    # 'market' topic once Topics are enabled. A topic binding that
+    # differs from the state's means the card predates it — re-post
+    # into the topic and best-effort delete the stale main-chat copy
+    # so no frozen duplicate lingers.
+    topic = tg_send.market_thread_id()
+    if topic != prev.get("topic") and prev.get("message_id"):
+        if topic is not None:
+            tg_send.delete_gold_bot_message(prev["message_id"])
+        edit_id = None
 
     # Freshness labels (card tg-report-event-schema-freshness): the card
     # overlays live yahoo prices on EOD daily rows — every figure group
@@ -365,11 +377,11 @@ def main():
         print(f"forecast ledger skip: {e}", file=sys.stderr)
 
     msg = "\n".join(lines)
-    resp = send_tg(msg, edit_message_id=edit_id)
+    resp = send_tg(msg, edit_message_id=edit_id, thread_id=topic)
     mode = "edit" if edit_id is not None else "post"
     if resp is not None and not resp.get("ok") and edit_id is not None:
         # stale message_id (deleted card etc.) — fall back to a new post
-        resp = send_tg(msg)
+        resp = send_tg(msg, thread_id=topic)
         mode = "post(fallback)"
     ok = bool(resp and resp.get("ok"))
     mid = (resp or {}).get("message_id") or edit_id
@@ -380,7 +392,7 @@ def main():
         STATE.write_text(json.dumps(
             {"last_ok": now.isoformat(), "bias": b,
              "usd_bg": round(usd_bg, 2), "message_id": mid,
-             "signature": sig}))
+             "signature": sig, "topic": topic}))
     else:
         print(msg, file=sys.stderr)
 

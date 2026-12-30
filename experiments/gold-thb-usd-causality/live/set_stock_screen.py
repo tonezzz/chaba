@@ -11,12 +11,14 @@ Daily job (set-stock-screen.timer, after thai-assets-lab):
      BUY ZONE = close > SMA200 AND r5 <= 0   (gold trend-pullback entry)
      ABOVE    = close > SMA200, r5 > 0       (trend intact, no dip yet)
      BELOW    = close <= SMA200              (trend broken, wait)
-3. Posts/edits a card in the DevNestHA 'SET stocks' topic (thread 393)
-   via devnest-tg-relay /send on idc03. Signature-gated edit-in-place:
-   new card only when buy-zone membership or index regime changes.
+3. NO standalone TG post (card tg-market-brief-consolidation): the
+   buy-zone card is absorbed into the 08:45 trading-daily-brief market
+   message. card_text is persisted in SCREEN_JSON so daily_loop can
+   embed the full card in its consolidated brief/publish body; the
+   wiki page + CMS page remain the long-form surfaces.
 
-State: ~/set-eval/screen_state.json {message_id, signature}
-Run:  .venv/bin/python live/set_stock_screen.py [--no-tg] [--dry-run]
+State: data/set50_stock_screen.json {date, index, stocks, card_text}
+Run:  .venv/bin/python live/set_stock_screen.py
 """
 import csv
 import io
@@ -33,17 +35,12 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_set50_stocks import (TICKERS, EXTRA, HELD, WATCH,
                                 YEAR_URL, YEAR_PATH, UA)
-import tg_send
 import macro_ctx
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 STOCKS = DATA / "set50_stocks"
-STATE = Path.home() / "set-eval" / "screen_state.json"
 SCREEN_JSON = DATA / "set50_stock_screen.json"
-RELAY_PORT = 8919
-THREAD_ID = 393                  # DevNestHA 'SET stocks' topic
-PROJECT_ID = "set-stocks"
 SMA_N = 200
 WIKI_API = "https://idc03.taila0626a.ts.net:10000/wiki/page"
 WIKI_TITLE = "Reports:SET-BuyZone-Screen"
@@ -206,11 +203,6 @@ def card_text(states, idx):
     lines.append(f"BELOW sma200 total: {len(be)}")
     lines.append(f"Full table + ladder + support: {CMS_URL}")
     return "\n".join(lines)[:3500]
-
-
-def signature(states, idx):
-    bz = tuple(sorted(s["t"] for s in states if s["zone"] == "BUY_ZONE"))
-    return json.dumps({"idx_above": idx["above"], "buy_zone": bz})
 
 
 def _sma_pos(px, sma, rungs):
@@ -405,8 +397,6 @@ def wiki_publish(text):
 
 
 def main():
-    no_tg = "--no-tg" in sys.argv
-    dry = "--dry-run" in sys.argv
     rows = harvest_year()
     n_new = sum(upsert(t, rows[t]) for t in WATCH)
     print(f"upserted {n_new} new rows across {len(WATCH)} tickers")
@@ -418,7 +408,8 @@ def main():
     text = card_text(states, idx)
     print("\n" + text + "\n")
     SCREEN_JSON.write_text(json.dumps(
-        {"date": idx["date"], "index": idx, "stocks": states},
+        {"date": idx["date"], "index": idx, "stocks": states,
+         "card_text": text},
         indent=2))
     wres = wiki_publish(wiki_text(states, idx))
     print(f"wiki {'ok' if wres.get('wiki_title') else 'FAIL'}: "
@@ -426,26 +417,9 @@ def main():
     cres = cms_publish(cms_text(states, idx))
     print(f"cms {'ok' if cres.get('slug') or cres.get('ok') else 'FAIL'}: "
           f"{cres.get('message') or cres.get('error') or cres}")
-    if dry or no_tg:
-        return
-
-    sig = signature(states, idx)
-    st = json.loads(STATE.read_text()) if STATE.exists() else {}
-    mid = st.get("message_id")
-    resp = tg_send.send_relay(
-        RELAY_PORT, text, thread_id=THREAD_ID, project_id=PROJECT_ID,
-        edit_message_id=mid if st.get("signature") == sig else None)
-    ok = bool(resp and resp.get("ok"))
-    if not ok and resp and "not modified" in str(resp.get("error", "")):
-        ok = True   # Telegram 400 when edited text == current text
-    new_mid = (resp or {}).get("message_id") or mid
-    if ok and new_mid:
-        STATE.write_text(json.dumps(
-            {"message_id": int(new_mid), "signature": sig,
-             "updated": date.today().isoformat()}))
-        print(f"TG {'edit' if mid else 'post'} ok mid={new_mid}")
-    else:
-        print(f"TG send failed: {resp}")
+    # TG leg removed (tg-market-brief-consolidation): the buy-zone card
+    # now rides inside the 08:45 trading-daily-brief market message —
+    # zero standalone duplicate market posts.
 
 
 if __name__ == "__main__":

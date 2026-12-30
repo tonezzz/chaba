@@ -26,7 +26,7 @@ exist separately:
 
   SIGNALS
     * gold: bias + sell_window/zone/floor + hazard score table
-    * SET: screen_state buy-zone list + index regime flag
+    * SET: set50_stock_screen.json buy-zone list + index regime flag
 
 Honesty rules: every section degrades to "no data" rather than killing
 the report; approximate/partial coverage is labeled inline; nothing
@@ -421,16 +421,11 @@ def set_suggestions_section() -> dict:
     stocks = {s.get("t"): s for s in scr.get("stocks") or []}
     scr_date = scr.get("date")
 
-    state = _jload(SET_EVAL / "screen_state.json") or {}
-    buy_zone = []
-    try:
-        sig = json.loads(state.get("signature") or "{}")
-        buy_zone = sig.get("buy_zone") or []
-    except Exception:
-        pass
-    if not buy_zone:
-        buy_zone = [s["t"] for s in scr.get("stocks") or []
-                    if s.get("zone") == "BUY_ZONE"]
+    # screen_state.json retired (tg-market-brief-consolidation): the
+    # buy-zone signature now derives from SCREEN_JSON itself — same
+    # run, same fields (zone per stock + index.above).
+    buy_zone = sorted(s["t"] for s in scr.get("stocks") or []
+                      if s.get("zone") == "BUY_ZONE" and s.get("t"))
 
     led = _jload(REPORTS / "vi-paper-ledger.json") or {}
     vi_names = sorted({(sym.split(".")[0])
@@ -453,8 +448,7 @@ def set_suggestions_section() -> dict:
     held = [row(t, "vi-th-holding") for t in vi_names]
     return {"screen_date": scr_date,
             "n_buy_zone": len(buy_zone),
-            "idx_above": (json.loads(state.get("signature") or "{}")
-                          .get("idx_above")),
+            "idx_above": (scr.get("index") or {}).get("above"),
             "picks": picks, "vi_holdings": held,
             "note": "bids -3/-6/-9%, offers +3/+6/+9% off screen EOD px "
                     "(mechanical); px=None -> outside screen universe"}
@@ -493,18 +487,15 @@ def vi_us_section() -> dict:
 
 
 def set_signal_section() -> dict:
-    st = _jload(SET_EVAL / "screen_state.json") or {}
-    sig = st.get("signature")
-    buy_zone, idx_above = [], None
-    if sig:
-        try:
-            s = json.loads(sig)
-            buy_zone = s.get("buy_zone") or []
-            idx_above = s.get("idx_above")
-        except Exception:
-            pass
-    return {"buy_zone": buy_zone, "idx_above": idx_above,
-            "updated": st.get("updated"), "n_buy_zone": len(buy_zone)}
+    # screen_state.json retired (tg-market-brief-consolidation): derive
+    # the same signature fields from SCREEN_JSON — zone per stock +
+    # index.above, written by the same 07:20 screen run.
+    scr = _jload(LAB_DATA / "set50_stock_screen.json") or {}
+    idx = scr.get("index") or {}
+    buy_zone = sorted(s["t"] for s in scr.get("stocks") or []
+                      if s.get("zone") == "BUY_ZONE" and s.get("t"))
+    return {"buy_zone": buy_zone, "idx_above": idx.get("above"),
+            "updated": scr.get("date"), "n_buy_zone": len(buy_zone)}
 
 
 def build(date_str: str) -> dict:
