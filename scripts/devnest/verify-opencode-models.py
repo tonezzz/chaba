@@ -92,7 +92,6 @@ SLOW_PROBE_MODELS = frozenset({
     "gemini-3.1-pro-free",
     "gemini-3.1-pro",
     "or-gemini-3.1-pro-preview",
-    "or-gemini-2.5-flash",
 })
 SLOW_PROBE_PREFIXES = ("consult-", "or-claude-")
 

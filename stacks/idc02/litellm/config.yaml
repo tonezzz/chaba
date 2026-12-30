@@ -22,11 +22,15 @@ model_list:
   # gemini-2.5-flash-free removed 2026-11-20: the free-key project gets
   # 404 "no longer available to new users" for the 2.5 family. The free
   # tier now lives on gemini-3.5-flash-lite-free only.
-  - model_name: or-gemini-2.5-flash
-    litellm_params:
-      model: openrouter/google/gemini-2.5-flash
-      api_key: os.environ/OPENROUTER_BENCH_API_KEY
-      api_base: https://openrouter.ai/api/v1
+  # or-gemini-2.5-flash removed 2026-12-30 (card
+  # or-gemini-25-flash-upstream-deprecated): OpenRouter dropped
+  # google/gemini-2.5-flash upstream — every call 404'd
+  # OpenrouterException (verify fails=1114, last SpendLogs call
+  # 2026-12-05). OR has no 2.5-flash successor slug; the paid OR flash
+  # lane is or-gemini-3.5-flash, which now holds this slot in the
+  # gemini-2.5-flash fallback chain. No virtual-key allowlist carried
+  # the name (LiteLLM_VerificationToken checked 2026-12-30) and both
+  # opencode picker maps already had it disabled.
 
   - model_name: gemini-2.5-flash-lite
     litellm_params:
@@ -696,7 +700,7 @@ router_settings:
   # ollama-llama3.2 stays dead last (~4 tok/s CPU, 120s cap); colab-
   # gemma3 stays second-to-last (ephemeral, usually dead).
   fallbacks:
-    - gemini-2.5-flash: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-2.5-flash, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
+    - gemini-2.5-flash: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
     # ADA_TEXT_MODEL trial 2026-11-27: or-free-nemotron-35 is a
     # standalone $0 alias with no native chain. On OR :free cap/errors,
     # fall back to the existing `summary` chain — local qwen3:8b
