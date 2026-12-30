@@ -339,19 +339,8 @@ def targets(suite):
                     "electricity only; $0 marginal",
                     "moondream is the vision leg on idc03"),
             })
-        # -- Colab burst via LiteLLM tunnel alias --------------------------
-        L.append({
-            "suite": "remote", "alias": "colab-gemma3", "provider": "openai",
-            "base": gw, "model": "colab-gemma3",
-            "api_key_env": "LITELLM_KEY_CHABA", "supports_vision": False,
-            "timeout": 60,
-            "meta": _meta(
-                "gemma license via Ollama; ephemeral Colab T4",
-                "Colab egress only while VM lives; no durable state",
-                "Colab T4 burst — route dies with session",
-                "Colab free quota; $0 marginal",
-                "tunnel was DOWN at probe time (403 model access)"),
-        })
+        # colab-gemma3 arm removed 2026-12-30 — colabtun tunnel dead,
+        # LiteLLM leg pruned (card litellm-opencode-free-lane-cleanup-prune-61e43d)
         # -- OpenRouter pinned :free ---------------------------------------
         or_free = [
             ("or-flint-v1.0-free", "recursive/flint-v1.0:free", False,

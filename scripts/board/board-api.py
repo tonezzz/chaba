@@ -6517,7 +6517,8 @@ def _th_cache_put(h: str, th: str) -> None:
 # exceed 45s even on ~300-char prompts, so on lesson-length HTML they
 # only burn the synchronous write-path budget and return "".
 _TH_MODELS = ["gemini-3.5-flash-lite-free", "gemini-3.5-flash-free",
-              "gemini-3.1-pro-free", "ollama-qwen7b", "ollama-llama3.2"]
+              # gemini-3.1-pro-free removed 2026-12-30 — free-key legs 403
+              "ollama-qwen7b", "ollama-llama3.2"]
 _TH_LOCAL_MAX = 1500  # chars; ollama legs skip longer content
 
 

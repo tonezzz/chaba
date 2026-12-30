@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""spend-hook.py — LiteLLM spend webhook receiver + OR panel JSON API (idc03).
+"""spend-hook.py — LiteLLM spend webhook receiver + OR panel JSON API (idc02).
 
 POST /spend-event   X-Spend-Key auth; appends compact event to events.jsonl
-GET  /or-panel.json Panel payload: SpendLogs 1h/24h per key x model, OR credits
+GET  /or-panel.json Panel payload: SpendLogs 1h/24h per key x model, alias->served-leg
+                    attribution 24h, OR credits
                     history, unexplained-credit delta, recent events. 30s cache.
 GET  /healthz
 
@@ -42,6 +43,20 @@ SELECT round(sum(spend)::numeric,6) FROM "LiteLLM_SpendLogs"
 WHERE "startTime" >= now() - interval '24 hours'
   AND (model LIKE 'openrouter/%' OR api_base LIKE '%openrouter%');
 """
+# Served-model attribution (card litellm-opencode-free-lane-cleanup-prune-61e43d):
+# model_group = requested alias, model = actual upstream leg that served.
+# Rows where they differ expose paid legs silently serving under free/alias
+# names (e.g. or-free-gemma31b -> gemini/gemini-3.5-flash-lite, agent-local
+# -> paid flash-lite) that lane metrics record as $0.
+SQL_ALIAS_24H = """
+SELECT coalesce(v.key_alias,'<master>'), s."model_group", s.model, count(*),
+       round(sum(s.spend)::numeric,6), sum(s.total_tokens)
+FROM "LiteLLM_SpendLogs" s
+LEFT JOIN "LiteLLM_VerificationToken" v ON v.token = s.api_key
+WHERE s."startTime" >= now() - interval '24 hours'
+  AND s."model_group" IS NOT NULL
+GROUP BY 1,2,3 ORDER BY 5 DESC;
+"""
 
 
 def psql(sql: str) -> list[list[str]]:
@@ -77,10 +92,17 @@ def build_panel() -> dict:
             rows1.append({"key": k, "model": m, "calls": int(c or 0),
                           "spend_usd": float(s or 0), "tokens": int(t or 0)})
         or_gw_24h = float((psql(SQL_OR_24H)[0] or ["0"])[0] or 0)
+        alias_rows = []
+        for k, g, m, c, s, t in psql(SQL_ALIAS_24H):
+            alias_rows.append({"key": k, "alias": g, "served": m,
+                               "calls": int(c or 0),
+                               "spend_usd": float(s or 0),
+                               "tokens": int(t or 0)})
         db_err = None
     except Exception as e:
         db_err = str(e)
         or_gw_24h = None
+        alias_rows = []
 
     credits_hist = tail_jsonl(CREDITS, 96)  # ~4d hourly
     credits = credits_hist[-1] if credits_hist else None
@@ -103,6 +125,7 @@ def build_panel() -> dict:
                       "spend_usd": round(sum(r["spend_usd"] for r in rows1), 6)},
         "by_key_model_24h": rows24,
         "by_key_model_1h": rows1,
+        "by_alias_served_24h": alias_rows,
         "gateway_or_spend_24h": or_gw_24h,
         "or_credits": credits,
         "or_credits_history": credits_hist,

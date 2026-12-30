@@ -89,7 +89,8 @@ SLOW_INTERVAL_S = int(os.environ.get("VERIFY_SLOW_INTERVAL_S", "21600"))
 
 SLOW_PROBE_MODELS = frozenset({
     "gemini-3.5-flash-free",
-    "gemini-3.1-pro-free",
+    # gemini-3.1-pro-free removed 2026-12-30 — free-key legs all 403
+    # (card litellm-opencode-free-lane-cleanup-prune-61e43d)
     "gemini-3.1-pro",
     "or-gemini-3.1-pro-preview",
 })
