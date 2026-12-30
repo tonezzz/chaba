@@ -50,15 +50,19 @@ class H(BaseHTTPRequestHandler):
             return self._json(200, triage_one(d, llm_lane=llm_lane) if d else {"ok":False,"error":"card not found","ref":ref})
         if u.path == '/triage/all':
             limit = int((qs.get('limit') or ['30'])[0])
+            statuses = qs.get('status') or ['queued']
+            if 'all_issues' in qs or 'issues' in qs:
+                statuses = ['queued','failed','retry','needs_retry','blocked','error','stuck']
+            want = set(statuses)
             out = []
             for p in sorted(glob.glob(str(CARDS / '*.yml'))):
                 try: d = yaml.load(open(p, encoding='utf-8'), Loader=_Y) or {}
                 except Exception: continue
                 a = d.get('action') or {}
-                if isinstance(a, dict) and a.get('status') == 'queued':
+                if isinstance(a, dict) and a.get('status') in want:
                     out.append(triage_one(d, llm_lane=llm_lane))
                 if len(out) >= limit: break
-            return self._json(200, {"ok":True,"count":len(out),"items":out,"llm_lane":llm_lane})
+            return self._json(200, {"ok":True,"count":len(out),"items":out,"llm_lane":llm_lane,"statuses":sorted(want)})
         return self._json(404, {"ok":False,"error":"not found"})
     def log_message(self, *a): pass
 
