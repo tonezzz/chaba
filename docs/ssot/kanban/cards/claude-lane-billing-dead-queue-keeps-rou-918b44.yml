@@ -1,7 +1,7 @@
 id: claude-lane-billing-dead-queue-keeps-rou-918b44
 title: claude lane billing-dead — queue keeps routing verify/report cards to a broke executor
-column: backlog
-updated: 2026-12-30 18:12
+column: doing
+updated: 2026-12-30 18:42
 priority: high
 spec: 'Found 2026-12-30 fleet assessment: ALL 28 executor=claude queued cards are unrunnable — tony-omen is the
   only CLAUDE_LANES=1 host and its claude CLI returns billing_error "Credit balance is too low" (apiKeySource /login
@@ -21,18 +21,19 @@ action:
   - host:idc02
   - host:tony-dell
   - host:tony-omen
-  status: queued
+  status: running
   queued_at: 1798629152
   task_class: verify_only
   executor: claude
   executor_source: queue
-  attempts: 1
+  attempts: 2
   result: 'exit=1 evin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Failed with result ''exit-code''.
     | devin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Consumed 4.195s CPU time over 4.257s wall
     clock time, 293.2M memory peak.'
   last_failure: 'exit=1 evin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Failed with result ''exit-code''.
     | devin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Consumed 4.195s CPU time over 4.257s wall
     clock time, 293.2M memory peak.'
+  runner: tony-omen
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3768
 comms:
@@ -203,5 +204,8 @@ comms:
 - at: 2026-12-30 18:12
   from: chaba
   text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 18:42'
+- at: 2026-12-30 18:42
+  from: tony-omen
+  text: claimed
 claim:
-  since: 2026-12-30 18:07
+  since: 2026-12-30 18:42
