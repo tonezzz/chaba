@@ -5157,11 +5157,11 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
                  "autonomy", "ref", "ansible"}
     bad = set(s) - meta_keys - {"lane", "executor", "model", "task_class",
                                 "tags", "paid_approved",
-                                "artifact_contract"}
+                                "artifact_contract", "agent_profile"}
     if bad:
         raise ValueError(
             f"set only admits lane|executor|model|task_class|tags|"
-            f"paid_approved|artifact_contract|"
+            f"paid_approved|artifact_contract|agent_profile|"
             f"spec_verified|priority|auto_done_when|autonomy|ref|"
             f"ansible (got {sorted(bad)}) — "
             "workflow fields move via /action")
@@ -5288,6 +5288,13 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
             raise ValueError(
                 "action.task_class must be a slug "
                 "([a-z0-9_-], max 64)")
+    nap = None
+    if "agent_profile" in s:
+        nap = str(s["agent_profile"] or "").strip()
+        if nap and not dr.PROFILE_ID_RE.match(nap):
+            raise ValueError(
+                "action.agent_profile must be a profile id "
+                "([a-z0-9][a-z0-9-], max 61)")
     nac = None
     if "artifact_contract" in s:
         av = s["artifact_contract"]
@@ -5363,6 +5370,13 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         else:
             a.pop("task_class", None)
             changed.append("task_class cleared")
+    if "agent_profile" in s:
+        if nap:
+            a["agent_profile"] = nap
+            changed.append(f"agent_profile={nap}")
+        else:
+            a.pop("agent_profile", None)
+            changed.append("agent_profile cleared")
     if "artifact_contract" in s:
         if nac:
             a["artifact_contract"] = nac
@@ -5372,13 +5386,13 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
             a.pop("artifact_contract", None)
             changed.append("artifact_contract cleared")
     if "lane" in s or "executor" in s or "task_class" in s \
-            or "artifact_contract" in s:
+            or "artifact_contract" in s or "agent_profile" in s:
         # OPS-2612: the staged lane_envelope is classifier output on
         # the OLD routing — a lane/executor/task_class edit invalidates
         # it (and its derived fields) or two contradictory routing
         # decisions coexist and a stale-envelope claim can still fire.
-        # artifact_contract rides inside the envelope, so editing it
-        # stales the envelope the same way (KNB-3778).
+        # artifact_contract + agent_profile ride inside the envelope,
+        # so editing them stales it the same way (KNB-3778).
         dropped = _drop_stale_lane_envelope(a)
         if dropped:
             changed.append("stale envelope dropped ("
