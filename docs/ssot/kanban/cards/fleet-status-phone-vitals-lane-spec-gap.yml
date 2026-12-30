@@ -1,7 +1,7 @@
 id: fleet-status-phone-vitals-lane-spec-gap
 title: 'fleet-status-phone-vitals-lane: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-31 00:31
+updated: 2026-12-31 00:35
 brief: 'Auto-carded by merge-sweep: dispatch 20261230-143417-scripts-chaba-fleet-status-py- covered only part of
   fleet-status-phone-vitals-lane''s spec — these items were declared not-done/partial in its outcome doc.'
 ansible: 'na: fleet-status.py producer change, not an ansible playbook'
@@ -316,6 +316,13 @@ comms:
     repo: phoneapp.py (canonical copy here) will synthesize live vitals on GET via termux-api+/proc+statvfs, merged
     over the static file — fleet-status needs zero changes. Deploy via phone-node.yml app-deploy once phone unfrozen
     (currently Termux frozen ~3h, app heartbeat still fresh).'
+- at: 2026-12-31 00:35
+  from: devin
+  text: 'DONE (mn01). Commit 9f0d06ea48e on dispatch/20261231-002646-remainder-of-fleet-status-phon (+ outcome doc
+    ea45a82d5f3). Root-cause fix in-repo: phoneapp.py status_doc() now synthesizes LIVE vitals on GET /status.json
+    — termux-api battery/wifi/telephony + /proc/meminfo + statvfs + /proc/uptime merged over the frozen telemetry.py
+    snapshot; refreshable fields purged pre-overlay so stale values never render under fresh ts; fleet-status.py
+    needed zero changes (already reads these names). Verified: 8 '
 ref: OPS-3764
 claim:
   since: 2026-12-31 00:25
