@@ -62,6 +62,11 @@ def get(params, tries=40):
                 body = r.read().decode("utf-8", "replace")
             if body.lstrip().startswith("Please limit"):
                 raise urllib.error.HTTPError(url, 429, "rate", {}, None)
+            # GDELT also returns non-JSON error bodies (HTML / plain-text
+            # notices) under load — treat them as retryable rate-limits
+            # instead of handing garbage to the JSON parser downstream.
+            if not body.lstrip()[:1] in "{[":
+                raise urllib.error.HTTPError(url, 429, "non-json", {}, None)
             return body
         except urllib.error.HTTPError as e:
             if e.code == 429:
