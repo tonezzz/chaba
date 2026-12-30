@@ -1,7 +1,7 @@
 id: roster-shim-idc03-install
 title: Install roster-shim on idc03 — /apps/roster-shim mount 502s (upstream never deployed)
 column: doing
-updated: 2026-12-31 01:10
+updated: 2026-12-31 01:12
 brief: 'Found during ada-persona-split-leftovers serve-drift check: ssot.routes.yml idc03-serve.mounts declares
   /apps/roster-shim -> 127.0.0.1:8796 and the mount IS live in the node edge config, but nothing listens on :8796
   — roster page devin/nest lanes 502. Root cause: card roster-devin-nest-shims (done 2026-11-24) shipped stacks/services/roster-shim/
@@ -326,6 +326,11 @@ comms:
     Root cause found: publish target is; deploy-devin-mcp-config.yml + mcp-config-merge.py is the governed path
     for mcp_c; [colab-serve-lane-hands-off] ROOT CAUSE FOUND 2026-12-24: COLAB_TUN_KEY secret w; [kk-music-public-edge]
     DONE (verify+diagnose). Outcome doc: d'
+- at: 2026-12-31 01:12
+  from: devin
+  text: 'dispatch started on tony-macbook -> idc03. Plan: run stacks/services/roster-shim/install.sh, mint 2 ada-*
+    keys into ~/.config/secrets/roster-shim.env (idc03), extend roster-bootstrap.txt seed URL on tony-macbook, patch
+    verify.sh to auto-load keys over ssh, run verify + edge-mount consumer proof, declare unit in ssot.audit.hosts.'
 spec_verified: '2026-12-29'
 ansible: 'na: self-contained install.sh in stacks/services/roster-shim (venv+user unit), no playbook covers it'
 claim:
