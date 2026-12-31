@@ -3091,12 +3091,43 @@ def _agy_quota_load(now_ts: float | None = None) -> dict:
     except Exception:
         d = {}
     if not isinstance(d, dict) or d.get("day") != day:
-        return {"day": day, "claims": 0}
+        return {"day": day, "claims": 0, "tokens": 0}
     try:
         claims = max(0, int(d.get("claims") or 0))
     except (TypeError, ValueError):
         claims = 0
-    return {"day": day, "claims": claims}
+    try:
+        tokens = max(0, int(d.get("tokens") or 0))
+    except (TypeError, ValueError):
+        tokens = 0
+    return {"day": day, "claims": claims, "tokens": tokens}
+
+
+def _agy_quota_save(q: dict) -> None:
+    try:
+        READY_STATE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = READY_STATE_DIR / "agy-lane-quota.json.tmp"
+        tmp.write_text(json.dumps(q))
+        tmp.replace(AGY_QUOTA_FILE)
+    except OSError:
+        pass
+
+
+def do_agy_usage(body: dict) -> dict:
+    """/agy-usage — runner-reported token consumption for the antigravity
+    lane's daily meter (agy-quota-meter). Off-repo state under
+    READY_LOCK; best-effort evidence, never a card write."""
+    try:
+        tokens = int(body.get("tokens") or 0)
+    except (TypeError, ValueError):
+        raise ValueError("tokens must be an integer")
+    if tokens < 0 or tokens > 200_000_000:
+        raise ValueError("tokens out of range")
+    q = _agy_quota_load()
+    q["tokens"] = int(q.get("tokens") or 0) + tokens
+    _agy_quota_save(q)
+    return {"day": q["day"], "claims": q["claims"],
+            "tokens": q["tokens"]}
 
 
 def _agy_lane_gate_check(cards: list,
@@ -3128,28 +3159,47 @@ def _agy_lane_gate_check(cards: list,
     except Exception:
         pass
     inflight = len(active_ids)
-    meta = {"day": q["day"], "claims": q["claims"], "inflight": inflight,
+    meta = {"day": q["day"], "claims": q["claims"], "tokens": q["tokens"],
+            "inflight": inflight,
             "concurrency_cap": AGY_LANE_CONCURRENCY_CAP,
             "daily_cap": AGY_LANE_DAILY_CAP}
+    # Fleet brake: a runner that hit provider quota/rate-limit holds the
+    # antigravity family for everyone (source=quota holds run to the
+    # provider's daily reset, not the 30min transient window).
+    try:
+        brake = _brake_active(_brake_load(), now_ts).get("antigravity")
+    except Exception:
+        brake = None
+    if brake:
+        meta["brake_until"] = int(float(brake.get("until") or 0))
+        return (f"agy-lane gate: fleet brake "
+                f"({brake.get('sig') or brake.get('source') or 'held'})", meta)
     if AGY_LANE_CONCURRENCY_CAP > 0 and inflight >= AGY_LANE_CONCURRENCY_CAP:
         return (f"agy-lane gate: concurrency_cap "
                 f"({inflight}/{AGY_LANE_CONCURRENCY_CAP})", meta)
     if AGY_LANE_DAILY_CAP > 0 and q["claims"] >= AGY_LANE_DAILY_CAP:
         return (f"agy-lane gate: daily_cap "
                 f"({q['claims']}/{AGY_LANE_DAILY_CAP})", meta)
+    # Own-metering high-water: Google doesn't expose remaining quota on
+    # API keys, so the lane closes once OUR measured consumption passes
+    # AGY_LANE_QUOTA_HIGH_WATER of AGY_LANE_DAILY_TOKEN_CAP — the
+    # 'keep >50% headroom' rule. cap=0 disables (meter still records).
+    cap = AGY_LANE_DAILY_TOKEN_CAP
+    if cap > 0:
+        used = int(q.get("tokens") or 0)
+        meta["token_cap"] = cap
+        meta["token_high_water"] = AGY_LANE_QUOTA_HIGH_WATER
+        if used >= cap * AGY_LANE_QUOTA_HIGH_WATER:
+            return (f"agy-lane gate: token_high_water "
+                    f"({used}/{int(cap * AGY_LANE_QUOTA_HIGH_WATER)} "
+                    f"of {cap} daily cap)", meta)
     return ("", meta)
 
 
 def _agy_lane_record_claim(now_ts: float | None = None) -> None:
     q = _agy_quota_load(now_ts)
     q["claims"] = int(q["claims"]) + 1
-    try:
-        READY_STATE_DIR.mkdir(parents=True, exist_ok=True)
-        tmp = READY_STATE_DIR / "agy-lane-quota.json.tmp"
-        tmp.write_text(json.dumps(q))
-        tmp.replace(AGY_QUOTA_FILE)
-    except OSError:
-        pass
+    _agy_quota_save(q)
 
 
 def do_claim(card: dict, body: dict) -> str:
@@ -6084,6 +6134,12 @@ FLEET_VITALS_STALE_S = int(os.environ.get(
 BRAKE_FILE = READY_STATE_DIR / "fleet-brake.json"
 AGY_LANE_CONCURRENCY_CAP = int(os.environ.get("AGY_LANE_CONCURRENCY_CAP", "2"))
 AGY_LANE_DAILY_CAP = int(os.environ.get("AGY_LANE_DAILY_CAP", "10"))
+# Own-usage meter: runners POST observed transcript tokens to /agy-usage;
+# the lane closes at HIGH_WATER of CAP (Google exposes no remaining-quota
+# API for key mode). 0 = meter only, no budget gate.
+AGY_LANE_DAILY_TOKEN_CAP = int(os.environ.get("AGY_LANE_DAILY_TOKEN_CAP", "0"))
+AGY_LANE_QUOTA_HIGH_WATER = float(os.environ.get(
+    "AGY_LANE_QUOTA_HIGH_WATER", "0.5"))
 AGY_QUOTA_FILE = READY_STATE_DIR / "agy-lane-quota.json"
 FLEET_BRAKE_DEFAULT_TTL_S = int(os.environ.get(
     "BOARD_API_FLEET_BRAKE_DEFAULT_TTL_S", "1800"))
@@ -11758,6 +11814,26 @@ class H(BaseHTTPRequestHandler):
                 lf, _w = got
                 try:
                     res = do_brake(body)
+                finally:
+                    lf.close()
+                return self._send(200, {"ok": True, "via": ident, **res})
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+
+        # agy lane token meter (agy-quota-meter) — runner-reported usage,
+        # off-repo state under READY_LOCK; no card writes, no render.
+        if path == "/agy-usage":
+            try:
+                got = acquire_lock(READY_LOCK, 10)
+                if got is None:
+                    return self._send(503, {
+                        "error": "ready lock busy — retry",
+                        "retry_after_s": 5})
+                lf, _w = got
+                try:
+                    res = do_agy_usage(body)
                 finally:
                     lf.close()
                 return self._send(200, {"ok": True, "via": ident, **res})

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import sys
 import unittest
@@ -208,6 +209,8 @@ class LanesRestructureTest(unittest.TestCase):
             qf = Path(td) / "agy-lane-quota.json"
             with patch.object(self.api, "READY_STATE_DIR", Path(td)), \
                  patch.object(self.api, "AGY_QUOTA_FILE", qf), \
+                 patch.object(self.api, "BRAKE_FILE",
+                              Path(td) / "fleet-brake.json"), \
                  patch.object(self.api, "AGY_LANE_CONCURRENCY_CAP", 2), \
                  patch.object(self.api, "AGY_LANE_DAILY_CAP", 2), \
                  patch.object(self.api, "_ready_load", return_value={"hosts": {}}):
@@ -226,6 +229,60 @@ class LanesRestructureTest(unittest.TestCase):
                 # Next ICT day resets daily counter
                 why, _ = self.api._agy_lane_gate_check([], now_ts=1798700000 + 86400)
                 self.assertEqual(why, "")
+
+    def test_agy_lane_gate_fleet_brake_and_token_meter(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            qf = tdp / "agy-lane-quota.json"
+            bf = tdp / "fleet-brake.json"
+            bf.write_text(json.dumps({"families": {
+                "antigravity": {"until": 1798700000 + 3600,
+                                "sig": "quota exceeded", "source": "quota"}}}))
+            with patch.object(self.api, "READY_STATE_DIR", tdp), \
+                 patch.object(self.api, "AGY_QUOTA_FILE", qf), \
+                 patch.object(self.api, "BRAKE_FILE", bf), \
+                 patch.object(self.api, "AGY_LANE_CONCURRENCY_CAP", 0), \
+                 patch.object(self.api, "AGY_LANE_DAILY_CAP", 0), \
+                 patch.object(self.api, "AGY_LANE_DAILY_TOKEN_CAP", 0), \
+                 patch.object(self.api, "_ready_load", return_value={"hosts": {}}):
+                why, meta = self.api._agy_lane_gate_check([], now_ts=1798700000)
+                self.assertIn("fleet brake", why)
+                self.assertEqual(meta["brake_until"], 1798700000 + 3600)
+                # brake expiry reopens the lane
+                bf.write_text(json.dumps({"families": {
+                    "antigravity": {"until": 1798700000 - 1}}}))
+                why, _ = self.api._agy_lane_gate_check([], now_ts=1798700000)
+                self.assertEqual(why, "")
+
+    def test_agy_lane_gate_token_high_water_and_usage_door(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            qf = tdp / "agy-lane-quota.json"
+            bf = tdp / "fleet-brake.json"
+            bf.write_text("{}")
+            with patch.object(self.api, "READY_STATE_DIR", tdp), \
+                 patch.object(self.api, "AGY_QUOTA_FILE", qf), \
+                 patch.object(self.api, "BRAKE_FILE", bf), \
+                 patch.object(self.api, "AGY_LANE_CONCURRENCY_CAP", 0), \
+                 patch.object(self.api, "AGY_LANE_DAILY_CAP", 0), \
+                 patch.object(self.api, "AGY_LANE_DAILY_TOKEN_CAP", 1000), \
+                 patch.object(self.api, "AGY_LANE_QUOTA_HIGH_WATER", 0.5), \
+                 patch.object(self.api, "_ready_load", return_value={"hosts": {}}):
+                # meter accumulates via do_agy_usage; below high-water passes
+                self.api.do_agy_usage({"tokens": 400})
+                why, _ = self.api._agy_lane_gate_check([], now_ts=1798700000)
+                self.assertEqual(why, "")
+                self.api.do_agy_usage({"tokens": 200})
+                why, meta = self.api._agy_lane_gate_check([], now_ts=1798700000)
+                self.assertIn("token_high_water", why)
+                self.assertEqual(meta["tokens"], 600)
+                # claims still counted alongside tokens
+                self.api._agy_lane_record_claim(now_ts=1798700000)
+                q = json.loads(qf.read_text())
+                self.assertEqual(q["claims"], 1)
+                self.assertEqual(q["tokens"], 600)
 
 
 if __name__ == "__main__":
