@@ -1,0 +1,105 @@
+id: chaba-phone-status-signals-spec-gap
+title: 'chaba-phone-status-signals: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2027-01-01 00:47
+brief: 'Auto-carded by merge-sweep: dispatch 20270101-002420-two-part-signal-upgrade-for-th covered only part of
+  chaba-phone-status-signals''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: local repo work in ~/CascadeProjects/chaba-phone — no live infra touched'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-phone-status-signals — spec_coverage gap declared by dispatch 20270101-002420-two-part-signal-upgrade-for-th
+  (outcome doc dispatch-outcome-20270101-002420-two-part-signal-upgrade-for-th.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-status-signals.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=chaba-phone-status-signals sig=8343546be93fe279 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - land on chaba-phone main + on-device /status verify
+
+
+  --- parent spec (context) ---
+
+  Two-part signal upgrade for the Chaba phone app debug plane.
+
+
+  1. Enrich GET /status on DebugServer (:8001): merge the fields DeviceOps.statusJson already produces (batt_pct/batt_status/batt_temp_c/wifi_ip/wifi_rssi/uptime/last_gps),
+  plus agents{} snapshot of every Diagnostics.statusOf entry {chip,detail,ts}, control channel state (isConnected/retries/lastPush
+  age), heartbeat last beat, screen_capture granted, mic_gated, earpiece, voice_armed/service running distinction
+  (ws_state currently conflates service-stopped vs voice-off — add service_running + voice_active fields), dcim
+  sync last result. Needs a Diagnostics.statusSnapshot() accessor returning all statuses.
+
+
+  2. Instrument zero-signal agents with Diagnostics.status() at start/tick/fail: DcimSync (run start/done/fail +
+  last Stats), LocationTracker (start/stop/fix accept), WakeWord (init/detect/fail), Recorder, ScreenCapture (consent
+  granted/denied/projection stopped/capture fail), DebugServer (start/stop/accept-loop death — rate-limit dropped-peer
+  logs), KeepAliveWorker. One-line emitters, no behavior change.
+
+
+  Done-when: GET /status returns the enriched JSON; every agent row on DiagnosticsScreen has a live chip; JVM suite
+  still green; assembleDebug builds.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/chaba-phone-status-signals.yml
+  status: queued
+  queued_at: 1798739226
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 00:47
+  from: chaba
+  text: classified as devin (fallback conf 0.26)
+- at: 2027-01-01 00:47
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares capture, chip,
+    control, dcim, debug, debugserver)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-phoneapp-py-live-vitals-status-js-092889'' (backlog/idle
+    shares merged, pct, rssi, snapshot, temp, wifi)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    chain, death, limit, row)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares change, field,
+    line)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-access-probe-emit-inbox'' (doing/idle shares detect, signal,
+    them)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-land-chaba-mode-summary-deploy'' (review/done shares
+    land, main)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares capture, gen)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: auto-carded from chaba-phone-status-signals's spec_coverage gap — dispatch 20270101-002420-two-part-signal-upgrade-for-th
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270101-002420-two-part-signal-upgrade-for-th.md)
+    carry the context
+ref: OPS-3894
