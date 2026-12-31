@@ -1,7 +1,7 @@
 id: ada-voice-chaba-mode-session-summary-wri-1c17d7
 title: 'ada-voice: CHABA_MODE session summary writes hit missing personal bank (KeyError spam)'
 column: backlog
-updated: 2026-12-31 19:19
+updated: 2026-12-31 19:27
 spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary()
   (backend/conversation_memory.py ~line 961) still tries to write the session summary to bank personal and raises
   KeyError unknown-or-unassigned memory bank as an unretrieved task exception at every session end. Non-fatal but
@@ -9,13 +9,6 @@ spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 gue
   (edit on tony-dell, push origin main). Evidence: journalctl --user -u ada-guest.service on idc03.'
 ref: ADA-3238
 comms:
-- at: 2026-12-30 11:13
-  from: devin
-  text: 'landing status for answered request fix-is-committed-on-tony-dell-ada-voice-a6593c (''push branch, merge
-    to main, run canonical ada deploy on idc03 (restart ada-guest)''): the apply never executed before the 2026-12-29
-    session ended. Spec-gap dispatch 20261230-110811 verified bfe62e5b still stranded local-only on tony-dell, confirmed
-    clean apply onto origin/main 4b42784, and carded the landing as OPS-3738 ada-voice-land-chaba-mode-summary-deploy
-    (repo=ada-voice + deploy:ada-voice-prod gate) — queu'
 - at: 2026-12-30 11:19
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -718,6 +711,11 @@ comms:
 - at: 2026-12-31 19:19
   from: chaba
   text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 19:27
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
