@@ -114,7 +114,8 @@ goes through cast-tv.sh/Ada).
 
 | symptom | check |
 | --- | --- |
-| cast-tv start: phone unreachable | Termux frozen — unlock phone; check idc03 phone-watchdog |
+| cast-tv start: phone unreachable | Termux frozen — unlock phone; check idc03 phone-watchdog. `cast-tv.sh status` probes the native app's DebugServer :8001 (survives freezes) and prints live wifi_ip/batt/uptime |
+| cast-tv start: "phone is NOT on the home LAN" | fail-fast pre-flight (added 2027-01-01): phone has ssh+tailnet but no `CAST_LAN_PREFIX` (default `192.168.2.`) IPv4 — it is on a NAT'd network (e.g. 172.20.10.x hotspot/extender) the Chromecast cannot reach. Rejoin home wifi; `CAST_LAN_PREFIX` env overrides the expected prefix |
 | ssh banner timeout, :8000 dead, tailnet ping OK | Termux UID frozen (CachedFreezerManager). Before physical unlock, try the native app's DebugServer — it lives OUTSIDE the Termux cgroup and stays up: `curl -H 'X-Debug-Token: <DEBUG_TOKEN from phoneapp.py>' http://100.92.65.6:8001/cmd -d '{"cmd":"revive"}'` then `{"cmd":"status"}` for live wifi_ip. revive did NOT thaw a deep freeze on 2026-12-31 but costs nothing to try; `/selftest` is a full health probe. adb poke via phone-watchdog remains the reliable thaw |
 | phone alive but cast impossible | check `/cmd status` wifi_ip — the Chromecast can ONLY reach the phone on the home LAN (192.168.2.x). NAT'd networks (iPhone-style hotspot 172.20.10.x, extender in router mode) are unreachable inbound even though the phone reaches them outbound. Phone must rejoin home wifi before cast-tv.sh start |
 | live.m3u8 never appears | `tail ~/.svc-state/cast-hls.log`; `rish -c 'id -u'` on phone (want 2000 = Shizuku up); `pkg install rish` |
