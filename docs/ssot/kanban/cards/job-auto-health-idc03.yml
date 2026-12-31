@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-31 17:27
+updated: 2026-12-31 20:45
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,13 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-28 17:28
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-standard-drift (Standard-drift digest -> CMS standard-drift)
-    — consecutive-failures:3 — journal: 43 attempt(s), 15 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "chaba-standard-drift", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_'''
-  req: jhs-idc03-chaba-standard-drift-new-e12
 - at: 2026-12-28 17:28
   from: chaba
   text: '[job-health-sweep] still-failing summary on idc03 (17 job(s)):
@@ -1049,6 +1042,13 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
     30s)) — timer-no-next-elapse — journal: 381 attempt(s), 381 success(es), consec-fail=0'
   req: jhs-idc03-cam-wall-pull-vps-new-e59
+- at: 2026-12-31 20:45
+  from: devin
+  text: 'Investigated cam-wall-pull-vps timer-no-next-elapse (2026-12-31 ~20:50 +07): NOT a bug — transient during
+    the timer''s 16:23 restart window; timer now active(w)aiting, next elapse scheduled, last trigger seconds ago,
+    service green. Stale sweep state is saturation-shed working as designed: load/core ~0.94 idc03, shed suppresses
+    hourly job-health-sweep (18/19/20:27 skips) — exit needs 5 consecutive <1.0 samples, at streak 3, clears soon.
+    job-run-distill is the other current idc03 failure. NOTE: she'
 action:
   status: done
 spec_verified: '2026-12-29'
