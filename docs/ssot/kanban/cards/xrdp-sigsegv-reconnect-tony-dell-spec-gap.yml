@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell-spec-gap
 title: 'xrdp-sigsegv-reconnect-tony-dell: spec-gap remainder (2 item(s))'
-column: review
-updated: 2026-12-31 07:52
+column: backlog
+updated: 2026-12-31 07:53
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-184734-intermittent-xrdp-0-10-1-4-1ub covered only part of
   xrdp-sigsegv-reconnect-tony-dell''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -43,17 +43,14 @@ action:
   - docs/ssot/kanban/cards/xrdp-sigsegv-reconnect-tony-dell.yml
   - host:tony-dell
   - host:tony-dell-read-only-dia
-  status: done
-  queued_at: 1798546178
+  status: queued
+  queued_at: 1798678417
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: tony-dell
-  attempts: 1
-  task_id: 25691230-091231-remainder-of-xrdp-sigsegv-reco
+  attempts: 0
   result: 'exit=0 b''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691230-091231-remainder-of-xrdp-sigsegv-reco.service:
     Consumed 5min 6.507s CPU time over 9min 45.050s wall clock time, 1.3G memory peak, 666.8M memory swap peak.'
-  verified: true
   sweep:
     stale_running: 2026-12-30 09:34
     close_held: 2026-12-30 09:47
@@ -403,6 +400,15 @@ comms:
 - at: 2026-12-31 07:52
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-31 07:53
+  from: tony
+  text: queued for processing
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
 ref: OPS-3640
 ansible: ansible/playbooks/xrdp-disable-dynamic-resizing.yml
 claim:
@@ -429,4 +435,3 @@ requests:
   answer: 'Run ansible apply now, then retry RDP from phone (recommended): scripts/ansible-run.sh playbooks/xrdp-disable-dynamic-resizing.yml
     --limit tony-dell -e xrdp_resize_apply=true -e card_id=xrdp-sigsegv-reconnect-tony-dell-spec-gap'
 review_kind: verify
-awaiting_action: true
