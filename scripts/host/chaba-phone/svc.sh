@@ -148,7 +148,11 @@ svc_tick() { # name check require cmd health
         return 0
     fi
 
-    # require-path gate (retired/missing files self-disable)
+    # require-path gate (retired/missing files self-disable; expand leading $HOME)
+    case "$req" in
+        '$HOME/'*) req="$HOME/${req#\$HOME/}" ;;
+        '${HOME}/'*) req="$HOME/${req#\$\{HOME\}/}" ;;
+    esac
     if [ "$req" != "-" ] && [ ! -e "$req" ]; then
         lastlog=$(sf "$name" reqlog 0)
         if [ $((now - lastlog)) -ge 3600 ]; then
@@ -170,7 +174,10 @@ svc_tick() { # name check require cmd health
         log "$name dead — spawning (fail #$fails)"
     fi
     # </dev/null: children must not consume the conf fd this loop reads.
-    nohup bash -c "$cmd" </dev/null >>"$STATE_DIR/$name.log" 2>&1 &
+    # 8>&- 9>&-: children must NOT inherit ~/.svc-daemon.lock (fd 8) or
+    # ~/.bashrc start-all.lock (fd 9), otherwise flock tests report the
+    # daemon alive after svc.sh dies.
+    nohup bash -c "$cmd" </dev/null >>"$STATE_DIR/$name.log" 2>&1 8>&- 9>&- &
     return 0
 }
 
@@ -179,6 +186,7 @@ health_tick() { # name check health
     local name="$1" check="$2" health="$3"
     [ "$health" = "-" ] && return 0
     case "$check" in pgrep:*) ;; *) return 0 ;; esac   # tcp: no kill pattern
+    alive "$check" || return 0                        # skip unstarted/skipped leaves
     local code n
     code=$(curl -s -m 8 -o /dev/null -w '%{http_code}' "$health" 2>/dev/null || echo 000)
     if [ "$code" = "200" ]; then

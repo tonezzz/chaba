@@ -1,0 +1,47 @@
+id: 2026-12-31-opencode-phone-proxy-durable
+title: "chaba-phone opencode-proxy — OPS-3008 deploy-stack + FD-lock fix + live verification"
+card: opencode-phone-termux-proxy-durable
+ref: OPS-2935
+date: 2026-12-31
+dispatch: 25691231-144212-integrate-proxy-start-restart-
+host: tony-dell -> idc03 -> chaba-phone (100.92.65.6)
+status: deployed-and-verified-over-ssh (reboot + Android OpenCode GUI connect remain for unlocked physical check)
+
+changes:
+  - scripts/host/chaba-phone/opencode-proxy.sh — canonicalized from on-device script
+    (127.0.0.1:4096 -> ssh con01 -> ssh idc02 -> nc 100.123.163.11:4096) with
+    bounded ~/opencode-proxy.log (256K rotation), bracket-glob pkill, and ssh
+    ConnectTimeout=8 / ServerAliveInterval=15.
+  - scripts/host/chaba-phone/svc.sh — (1) expand leading $HOME/ and ${HOME}/ in
+    require-path (previously literal '$HOME/...' caused all $HOME-prefixed leaves
+    including opencode-proxy to be skipped); (2) skip health_tick when ! alive;
+    (3) close lock FDs (8>&- 9>&-) when spawning background leaf processes so
+    leaves never inherit ~/.svc-daemon.lock.
+  - scripts/host/chaba-phone/start-all.sh — close lock FDs (8>&- 9>&-) when
+    spawning svc.sh daemon so svc.sh/leaves never hold start-all locks open.
+  - scripts/host/chaba-phone/chaba-services.conf — updated require-path comment.
+  - ansible/playbooks/phone-node.yml — deploy-stack stages stack files from
+    controller checkout to idc03, includes opencode-proxy.sh, kills legacy
+    pre-OPS-3008 svc.sh <leaf> wrappers before daemon launch, fixes verify until
+    condition + --check mode skips, adds 60s opencode-proxy health=200 assert;
+    proxy-status reports svc.sh + chaba-services.conf; proxy-apply skips legacy
+    start-all stanza when chaba-services.conf owns opencode-proxy.
+  - docs/kb/opencode-phone-proxy.md + docs/ssot/apps/ssot.apps.android-node.yml —
+    updated to OPS-3008 supervisor hierarchy, Tony's Option A decision, and live
+    verification trail.
+
+bugs_found_and_fixed:
+  - "require-path $HOME bug: svc.sh tested `[ ! -e '$HOME/opencode-proxy.sh' ]` literally without expanding $HOME, silently skipping all $HOME-guarded leaves."
+  - "Lock FD inheritance bug: svc.sh held fd 8 on ~/.svc-daemon.lock without closing on spawn; nest-agent.py and socat inherited fd 8, causing flock -n in nest-agent.py and start-all.sh to report svc.sh alive even after svc.sh was killed."
+  - "Legacy svc.sh <leaf> wrappers on phone had python3 .../nest-agent.py in their cmdlines and collided with OPS-3008 daemon."
+
+verification:
+  - "ansible-run.sh playbooks/phone-node.yml --limit idc03 -e phone_action=deploy-stack -e phone_apply=true -e card_id=opencode-phone-termux-proxy-durable: ok=20 changed=3 failed=0, sha256 verified all 8 files, proxy_health=200."
+  - "Kill socat -> svc.sh respawned opencode-proxy within ~10s -> health 200."
+  - "Kill svc.sh (pid 16185) -> /proc/*/fd confirmed zero child lock holders -> nest-agent.py ran start-all.sh -> revived svc.sh (pid 17529) within 60s -> health 200."
+  - "Stop svc.sh + nest-agent + socat -> bash ~/.termux/boot/00-start.sh -> start-all.sh -> svc.sh -> nest-agent + socat up -> health 200; repeat start-all.sh idempotent (single svc.sh)."
+  - "Security invariant: idc02:~/.ssh/authorized_keys checked (zero phone keys); direct phone->idc02:4096 and phone->con01:4096 both timed out (000/rc=28)."
+
+pending_manual_verification:
+  - "Physical phone reboot + post-FBE unlock -> health 200 (adb ep=none, FBE requires human unlock)."
+  - "Android OpenCode app (ai.opencode.mobilecode) UI connect to http://127.0.0.1:4096."
