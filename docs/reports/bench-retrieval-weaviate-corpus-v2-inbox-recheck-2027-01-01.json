@@ -1,0 +1,656 @@
+{
+ "card": "weaviate-cms-pages-bench-arm-mddb-export",
+ "ran_at": "2027-01-01T02:17:41+0700",
+ "fixture": "/home/tony/CascadeProjects/dispatch-wt-25700101-021330-remainder-of-weaviate-search-r/fixtures/bench-retrieval-mddb-weaviate.json",
+ "arms": {
+  "mddb": {
+   "url": "http://100.102.134.91:11027",
+   "collections": [
+    "ada-cms-pages",
+    "infrastructure-ssot",
+    "kb-development",
+    "kb-features",
+    "kb-operations",
+    "kb-system",
+    "chaba-docs"
+   ],
+   "cms_collections": [
+    "ada-cms-pages",
+    "ada-cms-pages-kk",
+    "ada-cms-pages-kk-dev",
+    "ada-cms-pages-mn"
+   ],
+   "topK_per_collection": 15,
+   "model": "bge-m3 (server-side embed via embed-pool)"
+  },
+  "weaviate": {
+   "url": "http://100.123.163.11:8084",
+   "collection": "SSOTDocument",
+   "alpha": 0.5,
+   "embed": "http://100.123.163.11:5000 all-MiniLM-L6-v2 384d",
+   "limit": 30
+  },
+  "weaviate_cms": {
+   "url": "http://100.123.163.11:8084",
+   "collection": "CMSPage",
+   "alpha": 0.5,
+   "embed": "http://100.123.163.11:5000 all-MiniLM-L6-v2 384d",
+   "limit": 30,
+   "dedupe": "(collection,key,lang)"
+  }
+ },
+ "n_queries": 4,
+ "group_aware_qrels": {
+  "enabled": true,
+  "rule": "path qrel relevant-set expanded to all git-ls-files paths sharing hit_dedupe (normalize_title(basename), parent-dir); match_kind=group marks sibling hits, cross_dir_siblings lists same-title/different-dir relatives (diagnostic only)",
+  "corpus_paths": 30369,
+  "groups": 26401
+ },
+ "overall": {
+  "mddb": {
+   "n": 4,
+   "recall@5": 0.5,
+   "mrr": 0.3125,
+   "p50_ms": 3656.6,
+   "p95_ms": 3990.5,
+   "mean_ms": 3561.4
+  },
+  "weaviate": {
+   "n": 4,
+   "recall@5": 1.0,
+   "mrr": 0.875,
+   "p50_ms": 4853.4,
+   "p95_ms": 6041.9,
+   "mean_ms": 4330.4
+  }
+ },
+ "by_subset": {
+  "inbox": {
+   "mddb": {
+    "n": 4,
+    "recall@5": 0.5,
+    "mrr": 0.3125,
+    "p50_ms": 3656.6,
+    "p95_ms": 3990.5,
+    "mean_ms": 3561.4
+   },
+   "weaviate": {
+    "n": 4,
+    "recall@5": 1.0,
+    "mrr": 0.875,
+    "p50_ms": 4853.4,
+    "p95_ms": 6041.9,
+    "mean_ms": 4330.4
+   }
+  }
+ },
+ "by_lang": {
+  "en": {
+   "mddb": {
+    "n": 4,
+    "recall@5": 0.5,
+    "mrr": 0.3125,
+    "p50_ms": 3656.6,
+    "p95_ms": 3990.5,
+    "mean_ms": 3561.4
+   },
+   "weaviate": {
+    "n": 4,
+    "recall@5": 1.0,
+    "mrr": 0.875,
+    "p50_ms": 4853.4,
+    "p95_ms": 6041.9,
+    "mean_ms": 4330.4
+   }
+  }
+ },
+ "cms_summary": {
+  "mddb": {
+   "n": 0,
+   "recall@5": null,
+   "mrr": null,
+   "p50_ms": null,
+   "p95_ms": null,
+   "mean_ms": null
+  },
+  "weaviate_cms": {
+   "n": 0,
+   "recall@5": null,
+   "mrr": null,
+   "p50_ms": null,
+   "p95_ms": null,
+   "mean_ms": null
+  },
+  "by_lang": {}
+ },
+ "rows": [
+  {
+   "id": "i01",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "retry storm hot container detected focus inbox",
+   "relevant": [
+    "docs/ssot/focus-inbox/2026-12-29-190713-retry-storm-hot-container-detected.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/focus-inbox/2026-12-29-190713-retry-storm-hot-container-detected.yml": 1061
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 3990.5,
+    "server_ms_max": 3958.32,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-30-045134-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-29-222048-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-08-140659-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-10-170317-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-05-041857-retry-storm-hot-container-detected.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/2026-12-30-045134-retry-storm-hot-container-detected.yml",
+     "match_kind": "group",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-30-045134-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-29-222048-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-140659-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-10-170317-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-05-041857-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-28-160133-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-11-195644-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-18-172701-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-14-164434-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-18-191453-retry-storm-hot-container-detected.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 3898.6,
+      "server_ms": 3860.303,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 3985.7,
+      "server_ms": 3958.32,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 3838.7,
+      "server_ms": 3809.334,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 3863.1,
+      "server_ms": 3834.015,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": false,
+      "wall_ms": 2031.6,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "kb-system",
+      "ok": false,
+      "wall_ms": 2030.8,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": false,
+      "wall_ms": 2027.6,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 5166.6,
+    "embed_ms": 5111.4,
+    "query_ms": 55.2,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-31-004212-retry-storm-hot-container-detected.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/2026-12-31-004212-retry-storm-hot-container-detected.yml",
+     "match_kind": "group",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-31-004212-retry-storm-hot-container-detected.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i02",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "dead edge upstream on idc02 focus inbox item",
+   "relevant": [
+    "docs/ssot/focus-inbox/2026-12-29-234705-dead-edge-upstream-on-idc02.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/focus-inbox/2026-12-29-234705-dead-edge-upstream-on-idc02.yml": 67
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 3717.6,
+    "server_ms_max": 3685.717,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-12-154354-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-12-104613-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-08-154213-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-08-094207-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-12-124602-dead-edge-upstream-on-idc02.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-12-154354-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-104613-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-154213-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-094207-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-124602-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-174213-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-164213-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-064533-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-084207-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-014603-dead-edge-upstream-on-idc02.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 3717.0,
+      "server_ms": 3685.717,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 2822.9,
+      "server_ms": 2802.018,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 3638.6,
+      "server_ms": 3617.703,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 3689.4,
+      "server_ms": 3670.348,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": false,
+      "wall_ms": 2020.8,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "kb-system",
+      "ok": false,
+      "wall_ms": 2018.0,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": false,
+      "wall_ms": 2021.6,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 1259.7,
+    "embed_ms": 1169.5,
+    "query_ms": 90.3,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-30-194631-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-23-154406-dead-edge-upstream-on-idc03.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/2026-12-30-194631-dead-edge-upstream-on-idc02.yml",
+     "match_kind": "group",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-30-194631-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-23-154406-dead-edge-upstream-on-idc03.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i03",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "hand gesture control handoff spec focus",
+   "relevant": [
+    "docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 2881.1,
+    "server_ms_max": 2864.592,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.25,
+     "rank": 4,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+      "path:docs/ssot/kanban/cards/vcast-gesture-control-with-yolo-detectio-bd5d28.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "path:docs/ssot/kanban/cards/vcast-gesture-control-with-yolo-detectio-bd5d28.yml",
+     "path:docs/ssot/kanban/cards/archive/vcast-gesture-control-with-yolo-detectio-bd5d28.yml",
+     "path:docs/kb/gesture-ui-options.md",
+     "path:docs/ssot/focus-inbox/processed/handoff-job-20260926-205724-finish-the-gesture-on-ada-v2-r.yml",
+     "path:docs/ssot/kanban/cards/gesture-control-rebuild.yml",
+     "path:docs/ssot/kanban/cards/archive/gesture-control-rebuild.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 2802.9,
+      "server_ms": 2778.883,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 2880.1,
+      "server_ms": 2864.592,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": false,
+      "wall_ms": 2015.7,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "kb-features",
+      "ok": false,
+      "wall_ms": 2015.6,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 2707.4,
+      "server_ms": 2692.002,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 2750.2,
+      "server_ms": 2735.575,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": false,
+      "wall_ms": 2015.0,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 4853.4,
+    "embed_ms": 4724.0,
+    "query_ms": 129.4,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-rebuild-an-earlier-opencv-based-hand-gesture-recog.yml",
+      "path:docs/ssot/kanban/cards/archive/yolo-based-hand-gesture-control-for-vcas-150a8d.yml",
+      "path:docs/ssot/kanban/cards/archive/evaluate-yolo-for-hand-gesture-control-963830.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-rebuild-an-earlier-opencv-based-hand-gesture-recog.yml",
+     "path:docs/ssot/kanban/cards/archive/yolo-based-hand-gesture-control-for-vcas-150a8d.yml",
+     "path:docs/ssot/kanban/cards/archive/evaluate-yolo-for-hand-gesture-control-963830.yml",
+     "path:docs/ssot/kanban/cards/archive/explore-yolo-based-hand-gesture-control-5640e0.yml",
+     "path:docs/ssot/kanban/cards/archive/evaluate-yolo-for-gesture-control-354bad.yml",
+     "path:docs/ssot/kanban/cards/archive/yolo-gesture-control-evaluation-6f8644.yml",
+     "path:docs/ssot/kanban/cards/archive/v-cast-hand-gesture-control-architecture-b87f6f.yml",
+     "path:docs/ssot/focus-inbox/handoff-spec-20261010-092029-rebuild-an-earlier-opencv-based.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i04",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "tool that reports focus inbox handoff spec",
+   "relevant": [
+    "docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 3656.6,
+    "server_ms_max": 3640.18,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/jobs/infrastructure/2026-09-26-dispatch-followup-recheck.yml",
+      "path:docs/ssot/kanban/cards/ops-local-conflict-guard.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/infrastructure/2026-09-26-dispatch-followup-recheck.yml",
+     "path:docs/ssot/kanban/cards/ops-local-conflict-guard.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/jobs/kanban/2026-11-26-lesson-qc.yml",
+     "path:docs/ssot/focus-inbox/processed/handoff-job-20260926-210246-finish-the-sessions-scenario-w.yml",
+     "path:docs/ssot/generated/master-catalog.yml",
+     "cms:ada-cms-pages|bench-digest-2026-11-20|en",
+     "cms:ada-cms-pages|bench-digest-2026-11-22|en"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 3474.1,
+      "server_ms": 3450.678,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 3655.3,
+      "server_ms": 3640.18,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 3485.6,
+      "server_ms": 3470.969,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": false,
+      "wall_ms": 2017.0,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "kb-operations",
+      "ok": false,
+      "wall_ms": 2016.5,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 3520.8,
+      "server_ms": 3506.087,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": false,
+      "wall_ms": 2016.3,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 6041.9,
+    "embed_ms": 5968.5,
+    "query_ms": 73.4,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.5,
+     "rank": 2,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-09-060515-devin-handoff-reports.yml",
+      "path:docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml",
+      "path:docs/ssot/ssot.learning.ada-devin-dispatch.2026-09-24.yml",
+      "path:docs/ssot/ssot.focus.history.archive.2026.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060511-devin-dispatch-integration.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-09-060515-devin-handoff-reports.yml",
+     "path:docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml",
+     "path:docs/ssot/ssot.learning.ada-devin-dispatch.2026-09-24.yml",
+     "path:docs/ssot/ssot.focus.history.archive.2026.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060511-devin-dispatch-integration.yml",
+     "path:docs/ssot/focus-inbox/processed/2026-09-10-070156-session-handoff-devin-cleanup-barrier-image.yml",
+     "path:docs/ssot/jobs/ada/2026-09-22-ada-devin-dispatch.yml",
+     "path:docs/ssot/ssot.focus.current.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060509-devin-handoff-assess-the-pros-and-cons-of.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060509-devin-handoff-develop-simplified-browser-control-t.yml"
+    ],
+    "scored": true
+   }
+  }
+ ]
+}

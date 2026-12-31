@@ -1,0 +1,644 @@
+{
+ "card": "weaviate-cms-pages-bench-arm-mddb-export",
+ "ran_at": "2027-01-01T02:18:04+0700",
+ "fixture": "/home/tony/CascadeProjects/dispatch-wt-25700101-021330-remainder-of-weaviate-search-r/fixtures/bench-retrieval-mddb-weaviate.json",
+ "arms": {
+  "mddb": {
+   "url": "http://100.102.134.91:11027",
+   "collections": [
+    "ada-cms-pages",
+    "infrastructure-ssot",
+    "kb-development",
+    "kb-features",
+    "kb-operations",
+    "kb-system",
+    "chaba-docs"
+   ],
+   "cms_collections": [
+    "ada-cms-pages",
+    "ada-cms-pages-kk",
+    "ada-cms-pages-kk-dev",
+    "ada-cms-pages-mn"
+   ],
+   "topK_per_collection": 15,
+   "model": "bge-m3 (server-side embed via embed-pool)"
+  },
+  "weaviate": {
+   "url": "http://100.123.163.11:8084",
+   "collection": "SSOTDocument",
+   "alpha": 0.5,
+   "embed": "http://100.123.163.11:5000 all-MiniLM-L6-v2 384d",
+   "limit": 30
+  },
+  "weaviate_cms": {
+   "url": "http://100.123.163.11:8084",
+   "collection": "CMSPage",
+   "alpha": 0.5,
+   "embed": "http://100.123.163.11:5000 all-MiniLM-L6-v2 384d",
+   "limit": 30,
+   "dedupe": "(collection,key,lang)"
+  }
+ },
+ "n_queries": 4,
+ "group_aware_qrels": {
+  "enabled": false,
+  "rule": "path qrel relevant-set expanded to all git-ls-files paths sharing hit_dedupe (normalize_title(basename), parent-dir); match_kind=group marks sibling hits, cross_dir_siblings lists same-title/different-dir relatives (diagnostic only)",
+  "corpus_paths": 0,
+  "groups": 0
+ },
+ "overall": {
+  "mddb": {
+   "n": 4,
+   "recall@5": 0.25,
+   "mrr": 0.0625,
+   "p50_ms": 190.9,
+   "p95_ms": 222.8,
+   "mean_ms": 197.7
+  },
+  "weaviate": {
+   "n": 4,
+   "recall@5": 0.5,
+   "mrr": 0.375,
+   "p50_ms": 5004.1,
+   "p95_ms": 5301.8,
+   "mean_ms": 4672.9
+  }
+ },
+ "by_subset": {
+  "inbox": {
+   "mddb": {
+    "n": 4,
+    "recall@5": 0.25,
+    "mrr": 0.0625,
+    "p50_ms": 190.9,
+    "p95_ms": 222.8,
+    "mean_ms": 197.7
+   },
+   "weaviate": {
+    "n": 4,
+    "recall@5": 0.5,
+    "mrr": 0.375,
+    "p50_ms": 5004.1,
+    "p95_ms": 5301.8,
+    "mean_ms": 4672.9
+   }
+  }
+ },
+ "by_lang": {
+  "en": {
+   "mddb": {
+    "n": 4,
+    "recall@5": 0.25,
+    "mrr": 0.0625,
+    "p50_ms": 190.9,
+    "p95_ms": 222.8,
+    "mean_ms": 197.7
+   },
+   "weaviate": {
+    "n": 4,
+    "recall@5": 0.5,
+    "mrr": 0.375,
+    "p50_ms": 5004.1,
+    "p95_ms": 5301.8,
+    "mean_ms": 4672.9
+   }
+  }
+ },
+ "cms_summary": {
+  "mddb": {
+   "n": 0,
+   "recall@5": null,
+   "mrr": null,
+   "p50_ms": null,
+   "p95_ms": null,
+   "mean_ms": null
+  },
+  "weaviate_cms": {
+   "n": 0,
+   "recall@5": null,
+   "mrr": null,
+   "p50_ms": null,
+   "p95_ms": null,
+   "mean_ms": null
+  },
+  "by_lang": {}
+ },
+ "rows": [
+  {
+   "id": "i01",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "retry storm hot container detected focus inbox",
+   "relevant": [
+    "docs/ssot/focus-inbox/2026-12-29-190713-retry-storm-hot-container-detected.yml"
+   ],
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 222.8,
+    "server_ms_max": 181.72,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-30-045134-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-29-222048-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-08-140659-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-10-170317-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-05-041857-retry-storm-hot-container-detected.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-30-045134-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-29-222048-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-140659-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-10-170317-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-05-041857-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-28-160133-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-11-195644-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-18-172701-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-14-164434-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-18-191453-retry-storm-hot-container-detected.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 58.1,
+      "server_ms": 16.251,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 220.2,
+      "server_ms": 181.72,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 32.7,
+      "server_ms": 2.345,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 39.0,
+      "server_ms": 7.202,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 37.3,
+      "server_ms": 2.389,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 37.6,
+      "server_ms": 1.16,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 81.7,
+      "server_ms": 50.645,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 5301.8,
+    "embed_ms": 5245.1,
+    "query_ms": 56.7,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-31-004212-retry-storm-hot-container-detected.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-31-004212-retry-storm-hot-container-detected.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i02",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "dead edge upstream on idc02 focus inbox item",
+   "relevant": [
+    "docs/ssot/focus-inbox/2026-12-29-234705-dead-edge-upstream-on-idc02.yml"
+   ],
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 190.9,
+    "server_ms_max": 175.133,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-12-154354-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-12-104613-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-08-154213-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-08-094207-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-12-124602-dead-edge-upstream-on-idc02.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-12-154354-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-104613-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-154213-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-094207-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-124602-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-174213-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-164213-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-064533-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-084207-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-014603-dead-edge-upstream-on-idc02.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 47.8,
+      "server_ms": 26.323,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 189.8,
+      "server_ms": 175.133,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 18.3,
+      "server_ms": 1.271,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 29.9,
+      "server_ms": 8.429,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 27.0,
+      "server_ms": 2.852,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 20.2,
+      "server_ms": 4.056,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 26.1,
+      "server_ms": 4.382,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 5054.8,
+    "embed_ms": 4974.6,
+    "query_ms": 80.2,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-30-194631-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-23-154406-dead-edge-upstream-on-idc03.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-30-194631-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-23-154406-dead-edge-upstream-on-idc03.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i03",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "hand gesture control handoff spec focus",
+   "relevant": [
+    "docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml"
+   ],
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 182.2,
+    "server_ms_max": 157.86,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.25,
+     "rank": 4,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+      "path:docs/ssot/kanban/cards/vcast-gesture-control-with-yolo-detectio-bd5d28.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "path:docs/ssot/kanban/cards/vcast-gesture-control-with-yolo-detectio-bd5d28.yml",
+     "path:docs/ssot/kanban/cards/archive/vcast-gesture-control-with-yolo-detectio-bd5d28.yml",
+     "path:docs/kb/gesture-ui-options.md",
+     "path:docs/ssot/focus-inbox/processed/handoff-job-20260926-205724-finish-the-gesture-on-ada-v2-r.yml",
+     "path:docs/ssot/kanban/cards/gesture-control-rebuild.yml",
+     "path:docs/ssot/kanban/cards/archive/gesture-control-rebuild.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 47.6,
+      "server_ms": 22.464,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 181.2,
+      "server_ms": 157.86,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 23.3,
+      "server_ms": 4.957,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 29.6,
+      "server_ms": 7.311,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 22.3,
+      "server_ms": 4.199,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 25.2,
+      "server_ms": 2.045,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 22.4,
+      "server_ms": 6.691,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 5004.1,
+    "embed_ms": 4924.8,
+    "query_ms": 79.3,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-rebuild-an-earlier-opencv-based-hand-gesture-recog.yml",
+      "path:docs/ssot/kanban/cards/archive/yolo-based-hand-gesture-control-for-vcas-150a8d.yml",
+      "path:docs/ssot/kanban/cards/archive/evaluate-yolo-for-hand-gesture-control-963830.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-rebuild-an-earlier-opencv-based-hand-gesture-recog.yml",
+     "path:docs/ssot/kanban/cards/archive/yolo-based-hand-gesture-control-for-vcas-150a8d.yml",
+     "path:docs/ssot/kanban/cards/archive/evaluate-yolo-for-hand-gesture-control-963830.yml",
+     "path:docs/ssot/kanban/cards/archive/explore-yolo-based-hand-gesture-control-5640e0.yml",
+     "path:docs/ssot/kanban/cards/archive/evaluate-yolo-for-gesture-control-354bad.yml",
+     "path:docs/ssot/kanban/cards/archive/yolo-gesture-control-evaluation-6f8644.yml",
+     "path:docs/ssot/kanban/cards/archive/v-cast-hand-gesture-control-architecture-b87f6f.yml",
+     "path:docs/ssot/focus-inbox/handoff-spec-20261010-092029-rebuild-an-earlier-opencv-based.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i04",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "tool that reports focus inbox handoff spec",
+   "relevant": [
+    "docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml"
+   ],
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 194.9,
+    "server_ms_max": 179.097,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/jobs/infrastructure/2026-09-26-dispatch-followup-recheck.yml",
+      "path:docs/ssot/kanban/cards/ops-local-conflict-guard.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/infrastructure/2026-09-26-dispatch-followup-recheck.yml",
+     "path:docs/ssot/kanban/cards/ops-local-conflict-guard.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/jobs/kanban/2026-11-26-lesson-qc.yml",
+     "path:docs/ssot/focus-inbox/processed/handoff-job-20260926-210246-finish-the-sessions-scenario-w.yml",
+     "path:docs/ssot/generated/master-catalog.yml",
+     "cms:ada-cms-pages|bench-digest-2026-11-20|en",
+     "cms:ada-cms-pages|bench-digest-2026-11-22|en"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 44.8,
+      "server_ms": 22.002,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 194.0,
+      "server_ms": 179.097,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 21.0,
+      "server_ms": 1.155,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 20.2,
+      "server_ms": 4.426,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 22.0,
+      "server_ms": 3.337,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 20.4,
+      "server_ms": 1.227,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 19.0,
+      "server_ms": 2.976,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 3330.9,
+    "embed_ms": 3245.3,
+    "query_ms": 85.6,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.5,
+     "rank": 2,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-09-060515-devin-handoff-reports.yml",
+      "path:docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml",
+      "path:docs/ssot/ssot.learning.ada-devin-dispatch.2026-09-24.yml",
+      "path:docs/ssot/ssot.focus.history.archive.2026.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060511-devin-dispatch-integration.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-09-060515-devin-handoff-reports.yml",
+     "path:docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml",
+     "path:docs/ssot/ssot.learning.ada-devin-dispatch.2026-09-24.yml",
+     "path:docs/ssot/ssot.focus.history.archive.2026.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060511-devin-dispatch-integration.yml",
+     "path:docs/ssot/focus-inbox/processed/2026-09-10-070156-session-handoff-devin-cleanup-barrier-image.yml",
+     "path:docs/ssot/jobs/ada/2026-09-22-ada-devin-dispatch.yml",
+     "path:docs/ssot/ssot.focus.current.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060509-devin-handoff-assess-the-pros-and-cons-of.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060509-devin-handoff-develop-simplified-browser-control-t.yml"
+    ],
+    "scored": true
+   }
+  }
+ ]
+}
