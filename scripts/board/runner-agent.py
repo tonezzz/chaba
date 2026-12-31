@@ -1922,7 +1922,15 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
         if sum(r == metric for r in records) != 1:
             raise ValueError("profile metric missing or duplicated in the active qualification ledger")
         audit = ocp.audit_events(rd / "events.jsonl", env, prof)
-        if any(audit.get(k) for k in ("denials", "write_attempts", "mutating_commands", "verifier_peeks")):
+        # gate on write_violations, not write_attempts: audit_events is
+        # path-aware — file-mode artifact profiles (artifact-write, S4)
+        # legitimately write the DECLARED artifact path, and only
+        # writes outside it are violations. Gating on write_attempts
+        # failed every landed artifact's closeout (KNB-3820/3821 drill
+        # runs 2026-12-31, both held at exit=0 verifier-pass). For
+        # message-mode read-only profiles every write is a violation,
+        # so the read-only contract is unchanged.
+        if any(audit.get(k) for k in ("denials", "write_violations", "mutating_commands", "verifier_peeks")):
             raise ValueError("profile event audit failed")
         if run.get("scope_violations"):
             raise ValueError("profile scope audit failed")
