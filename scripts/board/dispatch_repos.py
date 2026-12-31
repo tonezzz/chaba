@@ -899,7 +899,7 @@ LANE_PROFILES = {
 # runner-agent env (staged-lane-pool.conf drop-in, codified in
 # ansible/inventory/host_vars/*/vars.yml).
 STAGED_LANE_HOST = "idc02"          # pool primary / envelope default
-STAGED_LANE_HOSTS = frozenset({"idc02", "con01", "mn01", "tony-omen", "tony-dell"})
+STAGED_LANE_HOSTS = frozenset({"idc02", "con01", "mn01", "tony-omen", "tony-dell", "tony-macbook", "idc03"})
 # OPENCODE_STAGED_LANE_HOSTS override: comma-separated host ids replace
 # the compiled pool — rollback to idc02-only is env-only, no code push.
 # runner-agent carries a lockstep mirror (_staged_lane_hosts).

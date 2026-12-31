@@ -372,7 +372,7 @@ def _staged_lane_hosts() -> set:
     compiled pool so rollback to idc02-only is env-only."""
     raw = os.environ.get("OPENCODE_STAGED_LANE_HOSTS", "")
     hosts = {_canon_host(h) for h in raw.split(",") if str(h).strip()}
-    return hosts or {"idc02", "con01", "mn01", "tony-omen", "tony-dell"}
+    return hosts or {"idc02", "con01", "mn01", "tony-omen", "tony-dell", "tony-macbook", "idc03"}
 
 
 # claude executor gate (claude-dispatch lane, 2026-11-18 eval):
