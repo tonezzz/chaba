@@ -1,7 +1,7 @@
 id: lane-envelope-restage-path-undocumented-7c427c
 title: lane-envelope-restage-path-undocumented-hold-queue-only
 column: backlog
-updated: 2026-12-31 19:05
+updated: 2027-01-01 00:20
 brief: Re-staging a lane_envelope on an already-queued card requires do=hold then do=queue — do=retry skips _apply_classify_at_queue
   and do=queue short-circuits 'already queued'. Document it or add a do=restage verb.
 priority: low
@@ -55,3 +55,17 @@ comms:
     then defaults to LANE_PROFILES[free_lane]=ops-readonly (host-facts fixture profile) instead of ops-bounded-report.
     Correct degraded-mode recipe: /card-set {lane:free_lane, task_class:report_triage} (task_class IS card-settable)
     -> stale envelope auto-drops -> hold->queue ->'
+- at: 2027-01-01 00:20
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2027-01-01 00:20
+  from: chaba
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798737609
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+claim: {}
