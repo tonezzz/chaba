@@ -1,0 +1,66 @@
+id: fleet-status-distinguish-saturation-shed-388b6a
+title: 'fleet-status: distinguish saturation-shed skips from stale producers'
+column: backlog
+updated: 2026-12-31 19:53
+priority: low
+spec: 'Observed 2026-12-31 ~19:40 ICT: 4 idc03 backup producers (yomi-backup, secrets-backup, obsidian-vault-backend,
+  restic-idc03-gdrive) flagged stale (>26h) in fleet-status/runner-auto review cards. Root cause: all show journal
+  line "skipped because of an unmet condition check (ConditionPathExists=!~/var/chaba/state/saturation-shed.active)"
+  — the saturation-shed gate is correctly deferring non-essential jobs under load (idc03 4vCPU, load 3.4-4.3). The
+  mechanism works; the ALERTING is wrong: shed-deferred units surface identically to genuinely-dead producers.
+
+
+  Fix: wherever staleness is computed (fleet-status.py producer-heartbeat check and/or the job-chronic card generator),
+  read the last journal line — if it matches the saturation-shed condition-skip signature, report status="shed"
+  (informational, no card) instead of stale. Optionally include shed-flag age. Verify: saturate idc03 artificially
+  or wait for next shed window and confirm no stale-backup cards spawn.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3874
+comms:
+- at: 2026-12-31 19:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    staleness, surface)'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares instead,
+    wait)'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm, secret)'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, ict)'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares load, wrong)'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''open-jev-memory-footprint-omen-con01'' (backlog/queued shares cause,
+    ict)'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-jobs-macbook-fleet-restic-codify'' (backlog/idle shares backup,
+    restic)'
+- at: 2026-12-31 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    ict)'
