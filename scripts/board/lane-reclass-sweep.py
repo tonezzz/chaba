@@ -54,6 +54,7 @@ WAVE = int(os.environ.get("LANE_RECLASS_WAVE", "20"))
 RETRY_S = int(os.environ.get("LANE_RECLASS_RETRY_S", str(24 * 3600)))
 TIME_BUDGET_S = int(os.environ.get("LANE_RECLASS_BUDGET_S", "240"))
 MAX_CLASSIFY = int(os.environ.get("LANE_RECLASS_MAX_CLASSIFY", "400"))
+AGY_AUTO = os.environ.get("LANE_RECLASS_AGY_AUTO", "0") == "1"
 # executors this sweep may queue — devin is deliberately absent (the
 # devin cap belongs to auto_dispatch_batch / kanban-dispatch)
 POOL_EXECUTORS = {"opencode", "claude", "antigravity", "kk_mac_local",
@@ -196,10 +197,10 @@ def resolved_executor(card: dict, budget: list | None = None,
         if ct:
             if _pool_ready("claude", ready_pools, brakes):
                 return "claude", f"task_class={ct}"
-            if _pool_ready("antigravity", ready_pools, brakes):
+            if AGY_AUTO and _pool_ready("antigravity", ready_pools, brakes):
                 return "antigravity", f"task_class={ct} (claude-divert)"
         at = dr.agy_route(card) if hasattr(dr, "agy_route") else ""
-        if at and _pool_ready("antigravity", ready_pools, brakes):
+        if AGY_AUTO and at and _pool_ready("antigravity", ready_pools, brakes):
             return "antigravity", f"task_class={at}"
         if budget is not None:
             if budget[0] >= MAX_CLASSIFY:
@@ -215,7 +216,8 @@ def resolved_executor(card: dict, budget: list | None = None,
         if dr.lane_envelope_plan(card, lane, REPO):
             return "opencode", why + " +envelope"
         fb_fn = getattr(dr, "lane_envelope_fallback", None)
-        def_ex = "antigravity" if _pool_ready("antigravity", ready_pools, brakes) \
+        def_ex = "antigravity" \
+            if (AGY_AUTO and _pool_ready("antigravity", ready_pools, brakes)) \
             else "devin"
         try:
             fb = fb_fn(card, lane, REPO,
