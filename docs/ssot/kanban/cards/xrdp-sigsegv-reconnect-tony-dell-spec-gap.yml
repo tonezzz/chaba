@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell-spec-gap
 title: 'xrdp-sigsegv-reconnect-tony-dell: spec-gap remainder (2 item(s))'
-column: backlog
-updated: 2026-12-31 07:59
+column: doing
+updated: 2026-12-31 08:03
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-184734-intermittent-xrdp-0-10-1-4-1ub covered only part of
   xrdp-sigsegv-reconnect-tony-dell''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -43,18 +43,19 @@ action:
   - docs/ssot/kanban/cards/xrdp-sigsegv-reconnect-tony-dell.yml
   - host:tony-dell
   - host:tony-dell-read-only-dia
-  status: queued
+  status: running
   queued_at: 1798678417
   task_class: verify_only
   executor: claude
   executor_source: queue
-  attempts: 0
+  attempts: 1
   result: 'exit=0 b''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691230-091231-remainder-of-xrdp-sigsegv-reco.service:
     Consumed 5min 6.507s CPU time over 9min 45.050s wall clock time, 1.3G memory peak, 666.8M memory swap peak.'
   sweep:
     stale_running: 2026-12-30 09:34
     close_held: 2026-12-30 09:47
     spec_cov_carded: xrdp-sigsegv-reconnect-tony-dell-spec-gap-spec-gap
+  runner: tony-omen
 comms:
 - at: 2026-12-29 19:09
   from: chaba
@@ -439,10 +440,13 @@ comms:
 - at: 2026-12-31 07:59
   from: chaba
   text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-31 08:03
+  from: tony-omen
+  text: claimed
 ref: OPS-3640
 ansible: ansible/playbooks/xrdp-disable-dynamic-resizing.yml
 claim:
-  since: 2026-12-30 09:11
+  since: 2026-12-31 08:03
 spec_verified: '2026-12-30'
 requests:
 - id: approved-xrdp-workaround-enable-dynamic-2d3734
@@ -464,4 +468,5 @@ requests:
   escalated_at: 2026-12-30 21:29
   answer: 'Run ansible apply now, then retry RDP from phone (recommended): scripts/ansible-run.sh playbooks/xrdp-disable-dynamic-resizing.yml
     --limit tony-dell -e xrdp_resize_apply=true -e card_id=xrdp-sigsegv-reconnect-tony-dell-spec-gap'
+  executed: 2026-12-31 queue (already queued)
 review_kind: verify
