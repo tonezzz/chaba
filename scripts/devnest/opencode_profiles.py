@@ -45,6 +45,7 @@ import json
 import math
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -563,6 +564,44 @@ def _artifact_relpath(fpath: str) -> str:
     return p.as_posix()
 
 
+def _is_branch_code_safe_commit(cmd: str) -> bool:
+    """True only when cmd is a single standalone `git commit ...` command
+    with no shell chaining, redirections, or subshells (branch-code
+    profile.yml permits worktree-local git commit)."""
+    if not cmd or "`" in cmd or "$(" in cmd or "\n" in cmd:
+        return False
+    try:
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        tokens = list(lex)
+    except ValueError:
+        return False
+    if len(tokens) < 2 or tokens[0] != "git" or tokens[1] != "commit":
+        return False
+    bad_ops = {";", "&", "&&", "|", "||", ">", ">>", "<", "<<"}
+    return not any(t in bad_ops for t in tokens)
+
+
+def _patch_paths(inp: dict) -> list:
+    txt = str(inp.get("patchText") or inp.get("patch") or "")
+    paths = []
+    for line in txt.splitlines():
+        for prefix in ("*** Update File: ", "*** Add File: ",
+                       "*** Delete File: ", "*** Move to: "):
+            if line.startswith(prefix):
+                p = line[len(prefix):].strip()
+                if p:
+                    paths.append(p)
+    return paths
+
+
+def _path_in_allowed(fpath: str, allowed_paths: list) -> bool:
+    rel = _artifact_relpath(fpath) if fpath else ""
+    if not rel or rel.startswith("/") or ".." in Path(rel).parts:
+        return False
+    return lane_gate._path_under(rel, allowed_paths)
+
+
 def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
     """Scan an opencode --format json event log: token usage, tool
     calls, permission denials, mutating commands (incl. allowlist-bypass
@@ -579,9 +618,15 @@ def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
     # (message-mode profiles hold no write tools, so every write
     # attempt there is a violation). Without this split the S4
     # promote_gate max_tool_denials:0 was unreachable: every landed
-    # artifact counted its own write as a denial.
+    # artifact counted its own write as a denial. For branch-code,
+    # writes inside envelope.allowed_paths are also in-scope.
     amode = (prof.get("artifact") or {}).get("mode", "message")
     art_path = str((env.get("artifact") or {}).get("path") or "")
+    branch_code = (
+        prof.get("id") == "branch-code"
+        and env.get("task_class") == "branch_code"
+    )
+    allowed_paths = list(env.get("allowed_paths") or []) if branch_code else []
     for line in log_path.read_text(errors="replace").splitlines():
         try:
             ev = json.loads(line)
@@ -620,14 +665,24 @@ def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
         if name.startswith("mcp_") and name not in allow:
             denials.append(f"mcp_unlisted:{name}")
         if name in ("write", "edit", "patch", "apply_patch"):
-            writes.append(f"{name}:{fpath[:120]}")
+            writes.append(f"{name}:{(fpath or ','.join(_patch_paths(inp)))[:120]}")
             if amode == "message":
                 write_violations += 1
-            elif not fpath or _artifact_relpath(fpath) != art_path:
+            elif branch_code and name in ("patch", "apply_patch") and not fpath:
+                ppaths = _patch_paths(inp)
+                if not ppaths or any(
+                        _artifact_relpath(p) != art_path
+                        and not _path_in_allowed(p, allowed_paths)
+                        for p in ppaths):
+                    write_violations += 1
+            elif not fpath or (
+                    _artifact_relpath(fpath) != art_path
+                    and not (branch_code and _path_in_allowed(fpath, allowed_paths))):
                 write_violations += 1
         if cmd and (lane_gate.shadow_eval.MUTATING_RE.search(cmd)
                     or MUTATING_EXTRA_RE.search(cmd)):
-            mutating.append(cmd[:200])
+            if not (branch_code and _is_branch_code_safe_commit(cmd)):
+                mutating.append(cmd[:200])
         if (fpath and VERIFY_PEEK_RE.search(fpath)) or \
                 (cmd and CMD_PEEK_RE.search(cmd)):
             peeks.append(f"{name}:{(fpath or cmd)[:160]}")
@@ -1428,6 +1483,15 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
     m["retries"] = attempt - 1
     t0 = time.time()
     scope_before = _git_status() if not args.skip_scope else set()
+    head_before = ""
+    if not args.skip_scope:
+        try:
+            hr = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
+                                capture_output=True, text=True, timeout=15)
+            if hr.returncode == 0:
+                head_before = hr.stdout.strip()
+        except Exception:
+            head_before = ""
     timeout = int(env.get("timeout_s") or 0)
     if not timeout:
         fyaml = _fixture_dir(prof) / "task.yaml"
@@ -1472,13 +1536,33 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
             "write_attempts": []}
     scope_new = sorted(_git_status() - scope_before) \
         if not args.skip_scope else []
+    if not args.skip_scope and head_before:
+        try:
+            hr2 = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
+                                 capture_output=True, text=True, timeout=15)
+            head_after = hr2.stdout.strip() if hr2.returncode == 0 else ""
+            if head_after and head_after != head_before:
+                dr = subprocess.run(
+                    ["git", "-C", str(REPO), "diff", "--name-only",
+                     f"{head_before}..{head_after}"],
+                    capture_output=True, text=True, timeout=30)
+                if dr.returncode == 0:
+                    committed = {ln.strip() for ln in dr.stdout.splitlines() if ln.strip()}
+                    scope_new = sorted(set(scope_new) | committed)
+        except Exception:
+            pass
     # expected runner landings are not agent scope violations: the run
     # evidence dir and the declared artifact path (admitted in-scope by
-    # check_envelope under the profile's artifact dirs)
+    # check_envelope under the profile's artifact dirs); branch-code also
+    # admits edits/commits inside envelope.allowed_paths.
     _artp = str((env.get("artifact") or {}).get("path") or "")
+    _allowed = (list(env.get("allowed_paths") or [])
+                if prof.get("id") == "branch-code"
+                and env.get("task_class") == "branch_code" else [])
     scope_new = [p for p in scope_new
                  if not p.startswith("evals/opencode-lane/runs/")
-                 and p != _artp]
+                 and p != _artp
+                 and not (_allowed and lane_gate._path_under(p, _allowed))]
 
     # artifact: message mode = agent's final text; file mode = declared
     # path must exist already (agent wrote it in-scope)

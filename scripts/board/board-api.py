@@ -2585,6 +2585,7 @@ def do_action(card: dict, verb: str, frm: str,
         a.pop("task_id", None)  # claimable by any host, not its last one
         a.pop("verified", None)  # stale stamp must not survive a re-queue
         a.pop("merge_pending", None)  # nor the old attempt's merge state
+        a.pop("independent_review_pending", None)
         _ensure_claim(card).pop("session", None)
         if executor:
             a["executor"] = executor
@@ -2667,6 +2668,7 @@ def do_action(card: dict, verb: str, frm: str,
         a["attempts"] = 0
         a.pop("verified", None)  # a retried card is unverified until it lands
         a.pop("merge_pending", None)  # and its merge state starts clean
+        a.pop("independent_review_pending", None)
         _ensure_claim(card).pop("session", None)
         if card.get("column") in ("done", "review", "doing"):
             card["column"] = "backlog"
@@ -3332,12 +3334,20 @@ def do_finish(card: dict, body: dict) -> str:
         # a merge verdict supersedes the pending marker either way —
         # True means landed, False means a checked failure owns the card
         a.pop("merge_pending", None)
+        a.pop("independent_review_pending", None)
     if ok and body.get("merge_pending"):
         # runner close-out finished ok but the merge is unconfirmed
         # (push race exhausted / session refs gone) — the durable
         # 'merge not confirmed' marker merge-sweep's origin dispatch/*
         # reconcile owns (dispatch-merge-reconcile)
         a["merge_pending"] = True
+    if ok and body.get("independent_review_pending"):
+        # OPS-3855: branch-code closeout verified admission+safety but
+        # the verifier is independent_devin — the merge is deliberately
+        # held, no failure verdict. The durable marker keeps the
+        # board/state honest: this card is NOT mergeable until an
+        # independent attestation finalizes the review.
+        a["independent_review_pending"] = True
     tail = f": {result[:120]}" if result else ""
     if ok:
         a["status"] = "done"
@@ -3347,7 +3357,9 @@ def do_finish(card: dict, body: dict) -> str:
         # verify = the human confirms the work, the safe default)
         card.setdefault("review_kind", "verify")
         _ensure_claim(card).pop("session", None)
-        comms_add(card, host, f"finished (ok){tail}")
+        pend = " — HELD for independent_devin review (no merge)" \
+            if a.get("independent_review_pending") else ""
+        comms_add(card, host, f"finished (ok){tail}{pend}")
         return "finished -> review"
     # Failure (stalled-claim lifecycle): no live runner owns this card
     # anymore — parking it in doing overstates active work forever. Same
@@ -3357,6 +3369,7 @@ def do_finish(card: dict, body: dict) -> str:
     # the requeue half.
     a["last_failure"] = (result or "runner reported failure")[:280]
     a.pop("merge_pending", None)  # the dead attempt's merge state is moot
+    a.pop("independent_review_pending", None)
     _ensure_claim(card).pop("session", None)
     att = int(a.get("attempts") or 0)
     max_att = dr.dispatch_attempt_cap(card)
@@ -4630,15 +4643,39 @@ def do_create(body: dict, frm: str) -> dict:
                         .get("kind") or "") not in ("", "none")
                 and envelope.get("unattended") is True
             )
+            # S5 branch-code door (OPS-3855): branch_code is admitted
+            # only as a fully matching SUPERVISED envelope — stage S5,
+            # pool-pinned, branch-code profile, strong-verifier rollback
+            # floor, unattended:false preserved. The runner re-checks
+            # every field against the profile and the host's lane stage
+            # at claim + start; unattended branch_code stays refused
+            # here so it can never queue silently.
+            s5_branch = (
+                tc == "branch_code"
+                and profile == "branch-code"
+                and isinstance(envelope, dict)
+                and envelope.get("task_class") == tc
+                and envelope.get("profile") == profile
+                and str(envelope.get("stage") or "") == "S5"
+                and dr.canon_host(envelope.get("target_host"))
+                    in dr.staged_lane_hosts()
+                and str((envelope.get("rollback") or {})
+                        .get("kind") or "") in ("worktree-drop", "git-revert")
+                and envelope.get("unattended") is False
+                and str((envelope.get("verifier") or {})
+                        .get("type") or "") == "independent_devin"
+            )
             if (not isinstance(envelope, dict)
                     or envelope.get("task_class") != tc
                     or (tc not in ("read_only", "report")
-                        and not remote_diagnosis and not s4_write)):
+                        and not remote_diagnosis and not s4_write
+                        and not s5_branch)):
                 raise ValueError(
                     "executor=opencode requires a read_only/report task_class "
                     "matching lane_envelope, an S3 ops-remote-read "
-                    "diagnosis envelope, or an S4 artifact-write "
-                    "rollback-carrying envelope")
+                    "diagnosis envelope, an S4 artifact-write "
+                    "rollback-carrying envelope, or an S5 branch-code "
+                    "supervised (unattended:false) envelope")
         elif tc and ex != "kk_mac_local":
             # A bare task_class (no executor pin) is the auto-route
             # hint (kk-mac-auto-lane-classifier + the claude
@@ -4853,6 +4890,7 @@ def do_create(body: dict, frm: str) -> dict:
             a["attempts"] = 0
         a.pop("verified", None)
         a.pop("merge_pending", None)  # delivered-cycle reset, same rule
+        a.pop("independent_review_pending", None)
         _ensure_claim(card).pop("session", None)
         cmsg = _apply_classify_at_queue(card, a)
         if card.get("column") in ("done", "review"):

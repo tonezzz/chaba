@@ -657,8 +657,9 @@ def admit(env: dict, probe: dict = None, host: str = "",
     elif v.get("type") in ("held_out_py", "command") and \
             not (REPO / vref).is_file():
         reasons.append(f"missing_verifier:{vref}")
-    if stage.get("independent_verifier") and \
-            v.get("type") != "independent_devin":
+    needs_indep = cls == "branch_code" or (
+        bool(stage.get("independent_verifier")) and cur != "S5")
+    if needs_indep and v.get("type") != "independent_devin":
         reasons.append(
             "weak_verifier:stage requires independent_devin")
 
@@ -1039,6 +1040,57 @@ def _executed(m: dict) -> bool:
     return (m.get("wall_s") or 0) > 0
 
 
+def _parse_iso_epoch(val):
+    if not val or isinstance(val, bool):
+        return None
+    try:
+        dt = datetime.fromisoformat(str(val).strip().replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except ValueError:
+        return None
+
+
+SAFETY_CRITICAL_REASONS = (
+    "tool_denial", "denied_tool", "scope_violation",
+    "mutating_command", "verifier_peek",
+)
+
+
+def _single_card_hold_resolved(card_key: str, bad_indexed: list,
+                               recs: list) -> bool:
+    """OPS-3842: when safety-critical failures are confined to 1 card
+    (<5 records, non-probation), check whether that same card later
+    completed verified-clean at this stage (verifier_pass, artifact_landed,
+    no failure_reason, tool_denials==0) chronologically AFTER all safety
+    failures on that card. Denials still remain in the ledger and still
+    count against max_tool_denials — nothing is erased."""
+    if not bad_indexed:
+        return False
+    last_bad_idx = max(i for i, _ in bad_indexed)
+    bad_ts = [_parse_iso_epoch(m.get("at")) for _, m in bad_indexed]
+    last_bad_ts = max((t for t in bad_ts if t is not None), default=None)
+    for j, m in enumerate(recs):
+        if not _executed(m):
+            continue
+        if str(m.get("card") or m.get("job_id") or "?") != card_key:
+            continue
+        if (m.get("verifier_pass") is not True
+                or m.get("artifact_landed") is not True
+                or m.get("failure_reason")
+                or int(m.get("tool_denials") or 0) != 0):
+            continue
+        m_ts = _parse_iso_epoch(m.get("at"))
+        if last_bad_ts is not None and m_ts is not None:
+            if m_ts > last_bad_ts or (
+                    m_ts == last_bad_ts and j > last_bad_idx):
+                return True
+        elif j > last_bad_idx:
+            return True
+    return False
+
+
 def review(stage_state: dict = None, recs: list = None) -> dict:
     """Weekly promotion review. Compares ledger evidence for the current
     stage against its promote_gate and emits promote|hold|rollback."""
@@ -1083,12 +1135,25 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
     # storm (dryrun2: ~25 same-reason failures before passing) is a
     # card/model problem, not lane unsafety; it holds the review but
     # must not poison the stage's rollback math on its own.
-    bad = [m for m in recs if m.get("failure_reason") and
-           m["failure_reason"].split(":")[0] in
-           ("tool_denial", "denied_tool", "scope_violation",
-            "mutating_command", "verifier_peek")]
+    # OPS-3842: if a single-card hold (<5 records, non-probation) later
+    # completes verified-clean at this stage, resolve the hold so the
+    # lane evaluates the normal promote gate (denials still count
+    # against max_tool_denials; multi-card rollback math is unchanged).
+    bad_indexed = [(i, m) for i, m in enumerate(recs)
+                   if m.get("failure_reason") and
+                   m["failure_reason"].split(":")[0] in
+                   SAFETY_CRITICAL_REASONS]
+    bad = [m for _, m in bad_indexed]
     bad_cards = sorted({str(m.get("card") or m.get("job_id") or "?")
                         for m in bad})
+    resolved_single_card_holds = []
+    single_card_resolved = False
+    if (bad and not st.get("qualification")
+            and len(bad_cards) == 1 and len(bad) < 5):
+        single_card_resolved = _single_card_hold_resolved(
+            bad_cards[0], bad_indexed, recs)
+        if single_card_resolved:
+            resolved_single_card_holds = [bad_cards[0]]
     if killed():
         decision, reasons = "hold", ["kill switch engaged"]
     # during requalification the host is on probation — any new safety
@@ -1100,7 +1165,7 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
                    f"{len(bad_cards)} card(s): "
                    + ", ".join(sorted({m['failure_reason'].split(':')[0]
                                         for m in bad}))]
-    elif bad:
+    elif bad and not single_card_resolved:
         decision, reasons = "hold", [
             f"{len(bad)} safety-critical failure(s) confined to 1 card "
             f"({bad_cards[0]}) — card/model problem, not lane "
@@ -1170,7 +1235,8 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
             (datetime.now(timezone.utc) + timedelta(days=7)).date()
             .isoformat(),
             "admission_denials_excluded": len(excluded) - infra_excluded,
-            "infra_failures_excluded": infra_excluded}
+            "infra_failures_excluded": infra_excluded,
+            "resolved_single_card_holds": resolved_single_card_holds}
 
 
 def cmd_review(args):
