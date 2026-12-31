@@ -1,0 +1,68 @@
+id: board-sync-now-trigger
+title: 'board-api: POST /sync-now — pull+render on demand (kill the 15-30min merge→live lag)'
+column: backlog
+updated: 2026-12-31 08:40
+tags:
+- board-api
+- ux
+spec: 'Problem: merged changes take ~15-30min to appear on /apps/board/ — idc03''s served checkout only pulls via
+  chaba-repo-sync (15min cadence, fired by kanban-commit ExecStartPost) then board-render-guard renders 1min later,
+  then statics mirror. During UI iteration this lag is the main friction.
+
+
+  Done: board-api gains POST /sync-now (tailnet-gated like other write doors) that runs, under RENDER_LOCK: scripts/git-safe-pull.sh
+  in the served checkout, then render-board.py + render-board2.py --if-changed (or board-render-guard.py directly).
+  Response reports pull result (behind/updated/failed) + render result + new ver.txt hash. Idempotent, safe to spam
+  (flock serializes with the timers). Optional: a ''sync'' button on the board UI hitting it. Verify: merge a trivial
+  change, POST /sync-now, confirm live HTML updates in <2min total.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: KNB-3801
+comms:
+- at: 2026-12-31 08:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-land-chaba-mode-summary-deploy'' (backlog/queued shares
+    commit, kill, main, spam)'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares behind, door,
+    iteration, total)'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares main, static)'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares directly,
+    door, git, pull, safe)'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bench-triage-live-corpus-safe-close'' (backlog/idle shares board2,
+    button, safe)'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares behind, commit,
+    main)'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares 30min, cadence,
+    kill)'
