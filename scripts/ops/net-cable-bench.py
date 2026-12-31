@@ -326,22 +326,33 @@ def ping(iface, target, count):
     return res
 
 
-def iface_addr4(iface):
-    """First global-scope IPv4 on iface (for curl --interface binding)."""
+def iface_addr4(iface, prefer_cidr=None):
+    """Global-scope IPv4 on iface (preferring prefer_cidr / HOME_CIDR when set)."""
+    if prefer_cidr is None:
+        prefer_cidr = HOME_CIDR
+    net = None
+    if prefer_cidr:
+        try:
+            net = ipaddress.ip_network(prefer_cidr, strict=False)
+        except ValueError:
+            net = None
     _rc, so, _se = sh("ip -4 -o addr show dev %s 2>/dev/null" % iface,
                       timeout=10)
+    candidates = []
     for ln in so.splitlines():
         p = ln.split()
         if "inet" in p:
             try:
                 i = p.index("inet")
                 addr = p[i + 1].split("/")[0]
-                ipaddress.ip_address(addr)
+                ip_obj = ipaddress.ip_address(addr)
                 if "scope" not in ln or "global" in ln:
-                    return addr
+                    if net is not None and ip_obj in net:
+                        return addr
+                    candidates.append(addr)
             except (ValueError, IndexError):
                 continue
-    return None
+    return candidates[0] if candidates else None
 
 
 def wan_speed(url, upload_path=None, timeout=300, bind=None):
@@ -356,12 +367,12 @@ def wan_speed(url, upload_path=None, timeout=300, bind=None):
     else:
         iface_opt = " "
     if upload_path:
-        w = ("curl -sS -o /dev/null --max-time %d "
+        w = ("curl -sS -o /dev/null --max-time %d --connect-timeout 10 "
              "-w '%%{%s} %%{time_total}'%s"
              "-X POST --data-binary @%s '%s'"
              % (timeout, metric, iface_opt, upload_path, url))
     else:
-        w = ("curl -sS -o /dev/null --max-time %d "
+        w = ("curl -sS -o /dev/null --max-time %d --connect-timeout 10 "
              "-w '%%{%s} %%{time_total}'%s'%s'"
              % (timeout, metric, iface_opt, url))
     rc, so, se = sh(w, timeout=timeout + 30)

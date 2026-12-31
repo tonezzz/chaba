@@ -1,14 +1,15 @@
-"""Unit tests for scripts/ops/net-cable-bench.py PROBE wan_speed()."""
+"""Unit tests for scripts/ops/net-cable-bench.py PROBE helpers."""
 from __future__ import annotations
 
 import ast
+import ipaddress
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "ops" / "net-cable-bench.py"
 
 
-def _load_wan_speed(fake_sh):
-    """Extract PROBE literal and exec only the wan_speed definition with a mocked sh()."""
+def _load_probe_fn(fn_name, fake_sh, **extra_ns):
+    """Extract PROBE literal and exec one helper definition with a mocked sh()."""
     tree = ast.parse(SCRIPT.read_text())
     probe_src = None
     for node in tree.body:
@@ -21,12 +22,17 @@ def _load_wan_speed(fake_sh):
     probe_tree = ast.parse(probe_src)
     fn_node = next(
         n for n in probe_tree.body
-        if isinstance(n, ast.FunctionDef) and n.name == "wan_speed"
+        if isinstance(n, ast.FunctionDef) and n.name == fn_name
     )
     mod = ast.Module(body=[fn_node], type_ignores=[])
-    ns = {"sh": fake_sh}
+    ns = {"sh": fake_sh, "ipaddress": ipaddress, "HOME_CIDR": "192.168.2.0/24"}
+    ns.update(extra_ns)
     exec(compile(mod, str(SCRIPT), "exec"), ns)
-    return ns["wan_speed"]
+    return ns[fn_name]
+
+
+def _load_wan_speed(fake_sh):
+    return _load_probe_fn("wan_speed", fake_sh)
 
 
 def test_wan_speed_dl_ipv4_bind_spacing_and_v4_flag():
@@ -42,6 +48,7 @@ def test_wan_speed_dl_ipv4_bind_spacing_and_v4_flag():
     assert res == {"mbps": 800.0, "seconds": 0.5}
     assert len(seen) == 1
     cmd = seen[0]
+    assert "--connect-timeout 10" in cmd
     assert " -4 --interface 192.168.2.67 'https://speed.cloudflare.com/__down?bytes=50000000'" in cmd
     assert "2>/dev/null" not in cmd
 
@@ -59,6 +66,7 @@ def test_wan_speed_ul_ipv4_bind_spacing_and_v4_flag():
     assert res == {"mbps": 400.0, "seconds": 1.0}
     assert len(seen) == 1
     cmd = seen[0]
+    assert "--connect-timeout 10" in cmd
     assert " -4 --interface 192.168.2.67 -X POST --data-binary @/tmp/x 'https://speed.cloudflare.com/__up'" in cmd
     assert "2>/dev/null" not in cmd
 
@@ -88,3 +96,19 @@ def test_wan_speed_nonzero_rc_returns_none_and_stderr():
                     upload_path="/tmp/x", bind="192.168.2.67")
     assert res["mbps"] is None
     assert "Failed to connect" in res["error"]
+
+
+DUAL_IP_OUTPUT = (
+    "2: eno1    inet 192.168.1.86/24 brd 192.168.1.255 scope global noprefixroute eno1\\       valid_lft forever preferred_lft forever\n"
+    "2: eno1    inet 192.168.2.86/24 brd 192.168.2.255 scope global noprefixroute eno1\\       valid_lft forever preferred_lft forever\n"
+)
+
+
+def test_iface_addr4_prefers_home_cidr():
+    iface_addr4 = _load_probe_fn("iface_addr4", lambda cmd, timeout=10: (0, DUAL_IP_OUTPUT, ""))
+    assert iface_addr4("eno1", prefer_cidr="192.168.2.0/24") == "192.168.2.86"
+
+
+def test_iface_addr4_falls_back_to_first_global():
+    iface_addr4 = _load_probe_fn("iface_addr4", lambda cmd, timeout=10: (0, DUAL_IP_OUTPUT, ""))
+    assert iface_addr4("eno1", prefer_cidr="10.99.0.0/24") == "192.168.1.86"
