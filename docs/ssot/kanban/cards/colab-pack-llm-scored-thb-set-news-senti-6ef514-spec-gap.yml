@@ -1,0 +1,104 @@
+id: colab-pack-llm-scored-thb-set-news-senti-6ef514-spec-gap
+title: 'colab-pack-llm-scored-thb-set-news-senti-6ef514: spec-gap remainder (3 item(s))'
+column: backlog
+updated: 2027-01-01 01:16
+brief: 'Auto-carded by merge-sweep: dispatch 25700101-003108-why-the-usd-thb-sentiment-cons covered only part of
+  colab-pack-llm-scored-thb-set-news-senti-6ef514''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of colab-pack-llm-scored-thb-set-news-senti-6ef514 — spec_coverage gap declared by dispatch 25700101-003108-why-the-usd-thb-sentiment-cons
+  (outcome doc dispatch-outcome-25700101-003108-why-the-usd-thb-sentiment-cons.md).
+
+  Parent card: docs/ssot/kanban/cards/colab-pack-llm-scored-thb-set-news-senti-6ef514.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=colab-pack-llm-scored-thb-set-news-senti-6ef514 sig=7bdffc92c3182404 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (3) full backfill
+
+  - (4) validate: corr vs USD/THB returns + per-leg table vs GDELT/lexicon verdicts
+
+  - (5) if it beats context-only, propose as live scorer / third construct — decision for Tony
+
+
+  --- parent spec (context) ---
+
+  Why: the USD/THB sentiment construct is the weakest link — live lexicon news_sentiment_thb.csv shows ~0 corr with
+  daily USD/THB returns and per-leg attribution failed (report usd-thb-sentiment-wiring-weakpoints-2026-12-19, OPS-2456
+  verdict context-only). A real LLM scorer could produce a usable sentiment series. Colab lane is idle-but-proven:
+  60+ packs DONE, quota ~0/60 GPU-min used.
+
+
+  Job: build a colab pack (pack.yml + inputs/) that scores a news corpus with an open LLM (Qwen3-8B/14B or Gemma
+  on the T4 runtime — devnest-qwen3-8b-hf-prestage + eval-* packs prove the pattern). Corpus: Thai+English THB/BOT/baht
+  news — reuse news_sentiment.py fetch (Google News RSS en+th) or GDELT backfill headlines; window 2024-01 -> present
+  for leg-attribution overlap. Output per-day sentiment score + volume, schema-compatible with news_sentiment_thb.csv
+  so research/usdthb_sentiment_legs.py + sentiment_overlay_eval.py consume it unchanged.
+
+
+  Steps: (1) someone boots a managed Colab runtime + console cell 1 (manual, Drive mount); (2) author pack + smoke
+  on 1 day; (3) full backfill; (4) validate: corr vs USD/THB returns + per-leg table vs the GDELT/lexicon verdicts;
+  (5) if it beats context-only, propose it as the live scorer (or a third construct) — decision for Tony.
+
+
+  Prereq/none: pack path doesn''t need the colab-qwen3 tunnel (separate card for that 403). Quota: est well under
+  monthly budget; confirm COLAB_QUOTA_ENFORCE state at submit.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/colab-pack-llm-scored-thb-set-news-senti-6ef514.yml
+  status: queued
+  queued_at: 1798741006
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 01:16
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2027-01-01 01:16
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 01:16
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2027-01-01 01:16
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 01:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (review/done
+    shares 6ef514, backfill, colab, construct, lexicon, llm)'
+- at: 2027-01-01 01:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm, console,
+    gen)'
+- at: 2027-01-01 01:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares 403, colab, llm, qwen3, tunnel)'
+- at: 2027-01-01 01:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares produce, reuse,
+    table)'
+- at: 2027-01-01 01:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''validate-thb-news-sentiment-llm-v2-outpu-d54e33'' (backlog/idle
+    shares colab, corr, leg, llm, output, sentiment)'
+- at: 2027-01-01 01:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares colab,
+    est, gpu, idle, llm, pack)'
+- at: 2027-01-01 01:16
+  from: chaba
+  text: auto-carded from colab-pack-llm-scored-thb-set-news-senti-6ef514's spec_coverage gap — dispatch 25700101-003108-why-the-usd-thb-sentiment-cons
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25700101-003108-why-the-usd-thb-sentiment-cons.md)
+    carry the context
+ref: OPS-3898
