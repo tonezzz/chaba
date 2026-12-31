@@ -21,11 +21,12 @@ runner_lane_dropins:
   - AGY_AUTH_MODE=api_key
   - AGY_API_KEY_FILE=%h/.config/secrets/ada-pi-pwa.env
   - AGY_MODEL=gemini-4-hydrogen-high
-  # OPS-1477 v2 shadow canary: enable bounded executor=hermes on idc02
-  # with live upserts explicitly disabled (shadow-only).
+  # OPS-1477 live: enable bounded executor=hermes on idc02 with live
+  # wikitext re-files enabled (seed-file cards stay forced to 0).
+  # Env-only rollback: set HERMES_LIVE_UPSERT=0 and re-run runner-lane.yml.
   hermes-lane.conf:
   - HERMES_LANES=1
-  - HERMES_LIVE_UPSERT=0
+  - HERMES_LIVE_UPSERT=1
 # Netdata streaming: send every chart to the tony-omen parent (fleet
 # default — only idc03 filters, see its host_vars). Managed by
 # playbooks/netdata-streaming.yml.

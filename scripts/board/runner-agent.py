@@ -5713,8 +5713,14 @@ def start_hermes_lane(card: dict, unit: str) -> tuple:
         htmax = int(a.get("timeout_s") or 0) or 900
     except (TypeError, ValueError):
         htmax = 900
+    live_upsert = (
+        "1"
+        if (os.environ.get("HERMES_LIVE_UPSERT", "0") == "1" and not seed_rel)
+        else "0"
+    )
+    hermes_env = {"HERMES_LIVE_UPSERT": live_upsert}
     err = rt_launch(u2, f"runner {cid} hermes {tc}", shell,
-                    timeout_s=htmax)
+                    timeout_s=htmax, env=hermes_env)
     if err:
         return "", "", err
     return u2, tid, ""

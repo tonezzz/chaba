@@ -252,25 +252,27 @@ class HermesExecutorWiringTest(unittest.TestCase):
                 self.ra.rt_launch,
             )
             orig_home = Path.home
+            captured_env = []
             try:
                 self.ra.HERMES_LANES = True
                 self.ra.hermes_available = lambda: True
                 self.ra.dr_module = lambda: FakeDr
-                self.ra.rt_launch = lambda u, desc, shell, timeout_s=900: (
-                    captured.append(shell) or ""
+                self.ra.rt_launch = lambda u, desc, shell, timeout_s=900, env=None: (
+                    captured.append(shell) or captured_env.append(env) or ""
                 )
                 Path.home = staticmethod(lambda: fake_home)
 
-                # Safe seed + max forwarded
-                u, tid, err = self.ra.start_hermes_lane({
-                    "id": "hermes-canary-1",
-                    "action": {
-                        "type": "dispatch", "repo": "chaba",
-                        "executor": "hermes", "task_class": "lesson_polish",
-                        "hermes_seed_file": "evals/hermes-lesson-polish/seed-2026-12-29.json",
-                        "hermes_max_lessons": 1,
-                    },
-                }, "runner-hc1")
+                # Safe seed + max forwarded; seed cards NEVER live-upsert even if host env=1
+                with mock.patch.dict(os.environ, {"HERMES_LIVE_UPSERT": "1"}):
+                    u, tid, err = self.ra.start_hermes_lane({
+                        "id": "hermes-canary-1",
+                        "action": {
+                            "type": "dispatch", "repo": "chaba",
+                            "executor": "hermes", "task_class": "lesson_polish",
+                            "hermes_seed_file": "evals/hermes-lesson-polish/seed-2026-12-29.json",
+                            "hermes_max_lessons": 1,
+                        },
+                    }, "runner-hc1")
                 self.assertEqual(err, "")
                 self.assertEqual(u, "devin-task-hc1")
                 self.assertEqual(tid, "hc1")
@@ -278,6 +280,21 @@ class HermesExecutorWiringTest(unittest.TestCase):
                 self.assertIn("--max-lessons 1", captured[0])
                 self.assertIn("rc=$$?; echo $$rc >", captured[0])
                 self.assertIn("exit_code", captured[0])
+                self.assertEqual(captured_env[0], {"HERMES_LIVE_UPSERT": "0"})
+
+                # Live card (no seed file) forwards HERMES_LIVE_UPSERT=1
+                with mock.patch.dict(os.environ, {"HERMES_LIVE_UPSERT": "1"}):
+                    u_live, tid_live, err_live = self.ra.start_hermes_lane({
+                        "id": "lesson-polish-run",
+                        "action": {
+                            "type": "dispatch", "repo": "chaba",
+                            "executor": "hermes", "task_class": "lesson_polish",
+                        },
+                    }, "runner-hl1")
+                self.assertEqual(err_live, "")
+                self.assertEqual(u_live, "devin-task-hl1")
+                self.assertEqual(tid_live, "hl1")
+                self.assertEqual(captured_env[1], {"HERMES_LIVE_UPSERT": "1"})
 
                 # Traversal seed rejected
                 u2, tid2, err2 = self.ra.start_hermes_lane({
@@ -291,7 +308,7 @@ class HermesExecutorWiringTest(unittest.TestCase):
                 self.assertEqual(u2, "")
                 self.assertEqual(tid2, "")
                 self.assertIn("hermes_seed_file", err2)
-                self.assertEqual(len(captured), 1)
+                self.assertEqual(len(captured), 2)
             finally:
                 (
                     self.ra.HERMES_LANES,
@@ -373,6 +390,62 @@ class HermesBoardApiAndRunnerSafetyTest(unittest.TestCase):
             )
             self.assertEqual(p.returncode, 2)
             self.assertIn("shadow-only", p.stderr)
+
+    def test_live_upsert_uses_wikitext_no_th_contract(self):
+        runner = _load(
+            "hermes_lesson_polish_runner",
+            REPO / "scripts" / "hermes" / "hermes_lesson_polish_runner.py",
+        )
+        seen = {}
+
+        class FakeResp:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def fake_urlopen(req, timeout=45):
+            seen["url"] = req.full_url
+            seen["body"] = json.loads(req.data.decode("utf-8"))
+            return FakeResp()
+
+        with mock.patch.object(runner.urllib.request, "urlopen", fake_urlopen):
+            ok, note = runner._live_upsert("https://board.example", {
+                "slug": "lesson-abc",
+                "topic": "Sample Topic",
+                "level": "working",
+                "source": "chat",
+                "next_review": "2027-01-21",
+                "content": "Body text\n\n=== ไทย ===\nสรุป",
+            })
+        self.assertTrue(ok)
+        self.assertEqual(note, "HTTP 200")
+        self.assertEqual(seen["url"], "https://board.example/lesson")
+        body = seen["body"]
+        self.assertNotIn("op", body)
+        self.assertEqual(body["from"], "chaba")
+        self.assertEqual(body["format"], "wikitext")
+        self.assertTrue(body["no_th"])
+        self.assertEqual(body["topic"], "Sample Topic")
+        self.assertEqual(body["level"], "working")
+        self.assertEqual(body["source"], "chat")
+        self.assertEqual(body["next_review"], "2027-01-21")
+        self.assertEqual(body["content"], "Body text\n\n=== ไทย ===\nสรุป")
+
+    def test_lessons_audit_queues_hermes_on_idc02(self):
+        la = _load("lessons_audit", REPO / "scripts" / "lessons-audit.py")
+        out = la.queue_polish(
+            [{"slug": "lesson-x", "topic": "demo", "flags": ["R1:overdue"]}],
+            "new-flags",
+            "docs/reports/lesson-audit/latest.json",
+            dry_run=True,
+        )
+        self.assertEqual(out["card_body"]["action"], {
+            "type": "dispatch",
+            "repo": "chaba",
+            "executor": "hermes",
+            "task_class": "lesson_polish",
+            "target_host": "idc02",
+        })
 
 
 if __name__ == "__main__":
