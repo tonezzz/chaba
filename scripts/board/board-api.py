@@ -2301,19 +2301,50 @@ def _auto_arm_followup(card: dict, frm: str, col: str) -> bool:
             and bool(str(card.get("spec") or "").strip()))
 
 
+def _sync_lane_envelope_artifact(action: dict) -> None:
+    """OPS-3835: when a caller supplies action.lane_envelope with a valid
+    relative artifact.path but omits action.artifact, mirror it onto
+    action.artifact so runner-agent's exact-match gate never dead-letters
+    the card."""
+    if not isinstance(action, dict):
+        return
+    env = action.get("lane_envelope")
+    if not isinstance(env, dict):
+        return
+    env_art = str((env.get("artifact") or {}).get("path") or "").strip()
+    if not env_art:
+        return
+    ep = Path(env_art)
+    if ep.is_absolute() or ".." in ep.parts:
+        return
+    if not str(action.get("artifact") or "").strip():
+        action["artifact"] = env_art
+
+
 def _unstaged_opencode_error(action: dict) -> str:
-    """KNB-3541 fail-closed routing validation: an explicit opencode
-    executor is servable only with its typed lane_envelope contract.
-    Without it every capable runner correctly refuses the claim and the
-    card starves queued, so the write doors reject the shape instead.
-    Empty/missing envelopes count as missing; non-dict envelopes are
-    rejected by the caller's shape validation.
+    """KNB-3541 / OPS-3835 fail-closed routing validation: an explicit
+    opencode executor is servable only with its typed lane_envelope
+    contract. Without it every capable runner correctly refuses the claim
+    and the card starves queued, so the write doors reject the shape
+    instead. When lane_envelope declares artifact.path, validate that it
+    is relative (no '..') and matches action.artifact verbatim so the
+    runner's exact-match gate can never dead-letter the card.
     """
     a = action or {}
     if str(a.get("executor") or "").strip() != "opencode":
         return ""
     env = a.get("lane_envelope")
     if isinstance(env, dict) and env:
+        env_art = str((env.get("artifact") or {}).get("path") or "").strip()
+        if env_art:
+            ep = Path(env_art)
+            if ep.is_absolute() or ".." in ep.parts:
+                return ("action.lane_envelope.artifact.path must be a "
+                        "relative path without '..'")
+            act_art = str(a.get("artifact") or "").strip()
+            if act_art != env_art:
+                return (f"action.artifact ({a.get('artifact')!r}) must match "
+                        f"action.lane_envelope.artifact.path ({env_art!r})")
         return ""
     return ("action.executor=opencode requires action.lane_envelope — "
             "stage action.lane_envelope or drop the executor pin")
@@ -4729,6 +4760,7 @@ def do_create(body: dict, frm: str) -> dict:
                     "([a-z0-9][a-z0-9-], max 61)")
         if "lane_envelope" in act and not isinstance(act["lane_envelope"], dict):
             raise ValueError("action.lane_envelope must be an object")
+        _sync_lane_envelope_artifact(act)
         oc_err = _unstaged_opencode_error(act)
         if oc_err:
             raise ValueError(oc_err)
@@ -5043,6 +5075,7 @@ def do_create(body: dict, frm: str) -> dict:
             save(p, card)
             return {"message": f"card {cid} not queued — {human}",
                     "id": cid, "status": a.get("status") or "idle"}
+        _sync_lane_envelope_artifact(a)
         oc_err = _unstaged_opencode_error(a)
         if oc_err:
             raise ValueError(oc_err)
@@ -5779,7 +5812,8 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
                 or "artifact_contract" in s or "agent_profile" in s:
             eff_env = None
         oc_err = _unstaged_opencode_error(
-            {"executor": eff_ex, "lane_envelope": eff_env})
+            {"executor": eff_ex, "lane_envelope": eff_env,
+             "artifact": a.get("artifact")})
         if oc_err:
             raise ValueError(oc_err)
 
