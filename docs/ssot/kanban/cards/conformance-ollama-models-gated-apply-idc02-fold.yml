@@ -1,7 +1,7 @@
 id: conformance-ollama-models-gated-apply-idc02-fold
 title: 'ollama-models.yml: gated-apply card traceability + idc02 litellm fold bug'
 column: doing
-updated: 2026-12-31 14:32
+updated: 2026-12-31 14:33
 brief: 'Conformance drift from sweep 20261229: model-pull apply lacks card_id/approval gate and the LiteLLM leg
   check is folded on the wrong host.'
 priority: medium
@@ -744,6 +744,11 @@ comms:
     on con01 (~/.local/bin, core 2.21.7) and ~/.config/secr; "converge-check passes the pair''s apply var=true under
     --check --diff: any `when; Mutating ansible playbooks in this repo converge on a gated-apply pattern (`*_ap;
     ollama-models'' litellm fold checks `inventory_hostname == ''id'
+- at: 2026-12-31 14:33
+  from: devin
+  text: 'Starting AUD-3734 conformance fix: inspected ollama-models.yml, tasks/ollama-models-converge.yml, ssot.ollama-models.yml,
+    and ollama-catalog-check.py (finding 3 already fixed upstream in 4fcc251d035; fixing idc02 fold + check_mode:false
+    + gated-apply card traceability + registry/tests).'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
 claim:

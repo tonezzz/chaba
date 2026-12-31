@@ -1,7 +1,7 @@
 id: hotmail-old-mail-triage
 title: Hotmail old-mail triage — sibling of gmail-old-mail-triage-plan (OPS-2680)
-column: doing
-updated: 2026-12-31 14:32
+column: review
+updated: 2026-12-31 14:33
 brief: 'Tony asked for ''my mailboxes'' plural. Hotmail (hotmail-graph.py, hotmail-mail-watch/archive on idc03)
   has the same old-mail accumulation problem. After OPS-2680 proves the tier model on Gmail, replicate: census ->
   sample-first approval -> digest-then-trash for tier C. Do NOT start before Gmail plan lands — reuse its ssot.apps.mail-triage.yml
@@ -13,16 +13,6 @@ tags:
 - triage
 ref: OPS-2681
 comms:
-- at: 2026-12-30 04:19
-  from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-30 04:47
-  from: chaba
-  text: 'tony-macbook defers: staggered release window (~248s left)'
-- at: 2026-12-30 04:47
-  from: chaba
-  text: 'tony-dell defers: staggered release window (~115s left)'
 - at: 2026-12-30 04:50
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -686,6 +676,22 @@ comms:
 - at: 2026-12-31 14:32
   from: chaba
   text: started devin-task-hotmail-old-mail-triage-1798702310 on mn01 (dispatch executor=opencode profile=ops-bounded-report)
+- at: 2026-12-31 14:33
+  from: mn01
+  text: 'finished (ok): exit=0 _IM_MODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | dev'
+- at: 2026-12-31 14:33
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/hotmail-old-mail-triage-1798702310/artifact.out
+    sha256=97b669cf57b68bf8fa07df04491671e10490b992fc7fb0e37e51e198fdafafb8; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-31 14:33
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/hotmail-old-mail-triage-1798702310/artifact.out
+    sha256=97b669cf57b68bf8fa07df04491671e10490b992fc7fb0e37e51e198fdafafb8; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-hotmail-old-mail-triage-1798702310'',
+    ''commit'', ''-q'', ''-m'', ''artifact: hotmail-old-mail-triage verified opencode profile-run output'', ''--'',
+    ''evals/opencode-lane/out/hotmail-old-'
 spec_verified: '2026-12-19'
 spec: 'Goal: Execute Hotmail old-mail triage as a sibling of the gmail-old-mail-triage-plan (OPS-2680). Host: idc02.
   Repo: chaba. Constraints: Perform triage sweep and re-verify infra identifiers following the verified specification.
@@ -694,7 +700,7 @@ spec: 'Goal: Execute Hotmail old-mail triage as a sibling of the gmail-old-mail-
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798702245
   task_class: report_triage
   repo: chaba
@@ -702,9 +708,9 @@ action:
   last_failure: 'exit=1 evin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Failed with result ''exit-code''.
     | devin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Consumed 3.520s CPU time over 4.144s wall
     clock time, 296.5M memory peak.'
-  result: 'exit=1 evin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Failed with result ''exit-code''.
-    | devin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Consumed 3.520s CPU time over 4.144s wall
-    clock time, 296.5M memory peak.'
+  result: 'exit=0 _IM_MODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-task-hotmail-old-mail-triage-1798702310.service: Consumed 12.234s CPU time over 58.219s wall clock time,
+    677.6M memory peak.'
   lane: free_lane
   executor: opencode
   agent_profile: ops-bounded-report
@@ -751,6 +757,7 @@ action:
     timeout_s: 420
   runner: mn01
   task_id: hotmail-old-mail-triage-1798702310
+  verified: true
 claim:
   since: 2026-12-31 14:31
-  session: hotmail-old-mail-triage-1798702310
+review_kind: verify
