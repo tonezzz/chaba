@@ -8730,7 +8730,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/bench-kanban-triage.py --live --board-api http://127.0.0.1:8787 --lanes l0,flash-lite --limit 25 --comms-window 10 --out %h/CascadeProjects/chaba/reports/kanban-triage
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/bench-kanban-triage.py --live --board-api http://127.0.0.1:8787 --lanes l0,flash-lite --limit 25 --comms-window 10 --out %h/CascadeProjects/chaba/reports/kanban-triage --emit-inbox
   note: 'Card OPS-3719 (bench-triage-live-corpus-safe-close) item 3 —
     daily live-corpus assessment. --live builds the corpus from
     board-api GET /cards (queued cards, gold labels from the same
@@ -8742,9 +8742,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ~/.local/state/bench-kanban-triage/clean-runs.json — a lane streaks
     when it beats l0 macro-F1 with unsafe_rate==0; promote_gate needs
     min_clean_runs=3 consecutive before L0 default can be revisited.
-    condition_path guards until chaba-repo-sync lands the script
-    post-merge; install via render-jobs --host idc03 --ids
-    bench-kanban-triage-daily --install.'
+    --emit-inbox (OPS-3866 NestBot/iteration-loop integration) POSTs
+    anomaly signals to board-api /inbox — unsafe_rate>0, gold coverage
+    <0.5, promotion-gate milestone, all-lanes-blocked — silent on
+    healthy runs so the production-line COLLECT phase sees bench
+    outcomes as work items. condition_path guards until
+    chaba-repo-sync lands the script post-merge; install via
+    render-jobs --host idc03 --ids bench-kanban-triage-daily --install.'
 - id: chrome-sw-cache-gc
   name: Chrome Service-Worker CacheStorage cap sweep (HA PWA workbox bound)
   host: tony_dell
