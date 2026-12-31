@@ -12,9 +12,6 @@ spec: 'Playbook: ansible/playbooks/os-update.yml (added 2026-12-22, card OPS-297
   + render-jobs.py --install. Reboot stays a separate gated decision either way.'
 ref: OPS-2975
 comms:
-- at: 2026-12-30 04:34
-  from: chaba
-  text: 'resume failed: devin-lane gate: fleet devin rate-limit hold active (~12m left) — job holds for a human'
 - at: 2026-12-30 04:35
   from: ada
   text: 'answer received — resuming: Monthly auto-apply job on tony_dell (first Sunday 03:00, reboot report-only)'
@@ -695,11 +692,14 @@ comms:
     (lane=free_lane, task_class=report_triage). auto_done_when narrowed to the decision deliverable — implementation
     follow-up stays a separate card/devin dispatch if the recommendation needs it. Decision memo only — playbook/ssot.jobs.yml
     implementation becomes a follow-up if scheduled cadence wins.'
+- at: 2026-12-31 19:31
+  from: devin
+  text: 'put on hold — OPS-3869: restage for ops-bounded-report'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798702246
   repo: chaba
   attempts: 0
@@ -742,7 +742,6 @@ requests:
   escalated_at: 2026-12-30 14:28
   answer: 'Decided on the sibling request: monthly auto-apply job on tony_dell (first Sunday 03:00, reboot report-only).
     First run = pilot (--check or single-host limit) before fleet-wide.'
-awaiting_action: true
 auto_done_when:
 - 'cadence decision recorded: scheduled os-update.yml timer vs manual-only'
 - options analysis incl. package-backlog risk
