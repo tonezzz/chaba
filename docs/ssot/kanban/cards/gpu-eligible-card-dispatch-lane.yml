@@ -1,0 +1,48 @@
+id: gpu-eligible-card-dispatch-lane
+title: 'gpu-eligible card lane: route analysis cards to Colab T4 instead of Devin'
+column: backlog
+updated: 2026-12-31 20:36
+priority: medium
+spec: 'Wave item under KNB-3724 (Tony 2026-12-31, idea #3). Devin weekly quota hit 100% (aihub-credit-usage-sweep)
+  — analysis-only cards (audit, benchmark, extract, score, report-draft) do not need Devin; they need an LLM + optionally
+  GPU. Proposal: tag cards gpu-eligible (or task_class=analysis-gpu) so kanban-dispatch/auto-dispatch routes them
+  to the Colab pack lane (pack.yml on Drive → T4 batch runner) instead of an executor=devin claim. Effectively doubles
+  throughput during Devin quota droughts and is ~1.19 CCU/GPU-hr on T4. Scope: (a) define the tag/task_class convention
+  + which card types qualify (read-only analysis producing artifacts, NOT code changes needing repo write access
+  — Colab packs are credential-free by design so anything needing secrets is excluded); (b) dispatch-side routing
+  rule (dispatch_iteration or kanban-dispatch checks tag → emits pack skeleton instead of devin claim); (c) output
+  path back to board (pack out/ artifacts + board-api comment). Done: one analysis card drained end-to-end via Colab
+  pack while Devin quota is exhausted. Depends on KNB-3881 scoring format if it lands first.'
+ref: KNB-3882
+comms:
+- at: 2026-12-31 20:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 20:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 20:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares batch,
+    ccu, colab, gpu, llm, pack)'
+- at: 2026-12-31 20:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares need, needing,
+    task)'
+- at: 2026-12-31 20:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares anything, need)'
+- at: 2026-12-31 20:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-kanban-triage-scorer'' (backlog/idle shares colab, llm,
+    pack, scoring)'
+- at: 2026-12-31 20:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares benchmark, design,
+    idea, iteration)'
+- at: 2026-12-31 20:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares format, them)'
+- at: 2026-12-31 20:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares credential, secret)'
