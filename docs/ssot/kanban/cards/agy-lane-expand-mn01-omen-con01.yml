@@ -1,7 +1,7 @@
 id: agy-lane-expand-mn01-omen-con01
 title: Antigravity lane expansion — enable agy on mn01/tony-omen/con01
-column: backlog
-updated: 2026-12-31 15:39
+column: done
+updated: 2026-12-31 15:43
 brief: 'Capacity follow-up discovered while rerouting OPS-3655: only tony-dell currently serves executor=antigravity,
   but mn01, tony-omen and con01 already have the agy binary plus a GEMINI_API_KEY-bearing ada-pi-pwa.env file. Enabling
   them would remove the single-host agy bottleneck; runner-agent restarts make this approval-gated.'
@@ -24,7 +24,7 @@ spec: 'Verified 2026-12-31: tony-dell is the only host with AGY_LANES=1/auth-ok.
   verify lane false. Do not enable idc02/idc03 until agy is installed there.'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798706310
   touched_paths:
   - ansible/inventory/host_vars
@@ -154,6 +154,16 @@ comms:
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:43
+  from: devin
+  text: 'Superseded-by-accomplishment 2026-12-31 15:43 ICT: the requested canary/expansion is already live through
+    PR #616 commit b0505e903f6 (''expand AGY_LANES to 6 hosts''). Live /queue producer proof: mn01 lanes.antigravity={ok:true,
+    enabled:true, auth:api_key, model:gemini-4-hydrogen-high}; con01, tony-dell, tony-macbook and tony-omen also
+    report ok:true. mn01 host_vars in origin/master already declares agy-lane.conf and the installed drop-in matches.
+    No duplicate dispatch needed; closing as outcome-s'
+- at: 2026-12-31 15:43
+  from: devin
+  text: closed by devin
 ref: OPS-3849
 requests:
 - id: enable-antigravity-beyond-tony-dell-mn01-e5c1be
