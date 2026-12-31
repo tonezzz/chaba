@@ -1,6 +1,6 @@
 id: hotmail-old-mail-triage
 title: Hotmail old-mail triage — sibling of gmail-old-mail-triage-plan (OPS-2680)
-column: backlog
+column: doing
 updated: 2026-12-31 14:31
 brief: 'Tony asked for ''my mailboxes'' plural. Hotmail (hotmail-graph.py, hotmail-mail-watch/archive on idc03)
   has the same old-mail accumulation problem. After OPS-2680 proves the tier model on Gmail, replicate: census ->
@@ -13,10 +13,6 @@ tags:
 - triage
 ref: OPS-2681
 comms:
-- at: 2026-12-30 04:18
-  from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:19
   from: chaba
   text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
@@ -688,6 +684,9 @@ comms:
   from: chaba
   text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
     card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:31
+  from: mn01
+  text: claimed
 spec_verified: '2026-12-19'
 spec: 'Goal: Execute Hotmail old-mail triage as a sibling of the gmail-old-mail-triage-plan (OPS-2680). Host: idc02.
   Repo: chaba. Constraints: Perform triage sweep and re-verify infra identifiers following the verified specification.
@@ -696,11 +695,11 @@ spec: 'Goal: Execute Hotmail old-mail triage as a sibling of the gmail-old-mail-
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798702245
   task_class: report_triage
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 evin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Failed with result ''exit-code''.
     | devin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Consumed 3.520s CPU time over 4.144s wall
     clock time, 296.5M memory peak.'
@@ -751,5 +750,6 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
+  runner: mn01
 claim:
-  since: 2026-12-30 10:56
+  since: 2026-12-31 14:31
