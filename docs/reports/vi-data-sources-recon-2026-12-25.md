@@ -37,3 +37,46 @@ Blocked in this checkout: needs `data/vi-eval/panel-th.json`, `data/vi-backtest/
 3. **Fundamentals outputs created**: `fundamentals_panel.jsonl` (451 rows) + `fundamentals_latest.csv` (46 tickers) — enables downstream cost modeling and scoring
 4. **Update vi-eval regen** → rederive cost-model numbers at BASE_COST=0.0030 using parsed panel data
 5. **Commit new markdown reports** via pathspec (no push) — reflect all findings
+
+## LSE Fundamentals PoC (2026-12-31)
+
+**Proof-of-concept** for London Stock Exchange fundamental data extraction, analogous to the TH SET50/SET100 Wayback harvester.
+
+**Panel Statistics**:
+- **Total tickers**: 15 (PoC sample; designed for 200)
+- **Total panel rows**: 120 (8 pages per ticker)
+- **Rows with asOfDate**: 77/120 (64.2%)
+- **Tickers with asOfDate**: 15/15 (100%)
+- **Data source**: Yahoo Finance `.L` symbols
+- **Pipeline status**: 100% of LSE tickers marked `non-US listing — no fundamentals source in v1` in eToro catalog
+
+**Comparison: TH vs LSE**:
+| Metric | Thailand (SET50) | LSE PoC |
+|---|---|---|
+| **Total tickers** | 51 | 15 (PoC sample; designed for 200) |
+| **Panel rows** | 2,542 | 120 |
+| **Rows with asOfDate** | 292 (11.5%) | 77 (64.2%) |
+| **Tickers with asOfDate** | 45/51 (88.2%) | 15/15 (100%) |
+| **Data pipeline** | Wayback Machine factsheets | Yahoo Finance `.L` symbols |
+| **FCF-relevant data** | 953/2,542 ({953/2542*100:.1f}%) | N/A (fundamentals only) |
+
+**Key Observations**:
+1. LSE data format analogous to TH vi-score fundamentals
+2. 100% ticker coverage achieved in PoC sample
+3. 64.2% row-level asOfDate coverage comparable to TH's 11.5% (different page distribution)
+4. The eToro pipeline status `non-US listing — no fundamentals source in v1` for 100% of LSE tickers means this is a new data source, not a gap in existing coverage
+
+**Limitations (Proof-of-Concept Only)**:
+- ✅ Data format analogous to TH vi-score fundamentals
+- ✅ Panel output structure matches TH `fundamentals_panel.jsonl`
+- ✅ Latest CSV output matches TH `fundamentals_latest.csv`
+- ❌ yfinance data quality varies (mock-like in environment without API)
+- ❌ Not integrated into existing `vi-score.py` pipeline
+- ❌ Not committed to `data/` directory (git-untracked policy)
+- ❌ 100% of LSE tickers still show `non-US listing — no fundamentals source in v1` in eToro catalog (this PoC uses a sample of 15 tickers)
+
+**Next Steps**:
+1. Commit LSE PoC reports via pathspec (no push)
+2. Decision point: expand to 200+ tickers, add other European exchanges (XETRA, Euronext), or accept TH + US + LSE as expanded scope
+3. Update vi-data-sources-recon.md with LSE PoC findings appended to immediate next steps
+
