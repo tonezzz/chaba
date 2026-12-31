@@ -1,7 +1,7 @@
 id: bench-quadlets-must-stop-after-eval
 title: Bench-class quadlets hoard swap — declare-inactive or auto-stop after eval
 column: backlog
-updated: 2026-12-31 20:05
+updated: 2026-12-31 21:56
 brief: Post-eval TEI bench units (tei-embed-bge-m3, tei-rerank-bge, tei-rerank-gte) sat idle with zero connections
   and hoarded ~21G swap on tony-omen, filling swap 100% and driving netdata alert storms (OPS-3369).
 priority: medium
@@ -156,12 +156,15 @@ comms:
 - at: 2026-12-31 20:05
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2026-12-31 21:56
+  from: tony
+  text: retry requested
 action:
   type: dispatch
   task_class: report_triage
   lane: free_lane
-  status: failed
-  queued_at: 1798720684
+  status: queued
+  queued_at: 1798728980
   executor: opencode
   agent_profile: ops-bounded-report
   artifact: evals/opencode-lane/out/bench-quadlets-must-stop-after-eval.json
@@ -206,15 +209,10 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  result: 'exit=1 in-task-bench-quadlets-must-stop-after-eval-1798722151.service: Failed with result ''exit-code''.
-    | devin-task-bench-quadlets-must-stop-after-eval-1798722151.service: Consumed 20.662s CPU time over 26.808s
-    wall clock time, 657.7M memory peak.'
+  attempts: 0
   last_failure: 'exit=1 in-task-bench-quadlets-must-stop-after-eval-1798722151.service: Failed with result ''exit-code''.
     | devin-task-bench-quadlets-must-stop-after-eval-1798722151.service: Consumed 20.662s CPU time over 26.808s
     wall clock time, 657.7M memory peak.'
-  runner: tony-omen
-  task_id: bench-quadlets-must-stop-after-eval-1798722151
 claim:
   since: 2026-12-31 20:02
 auto_done_when:
