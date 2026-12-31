@@ -1,0 +1,73 @@
+id: set50-xlsx-panel-regenerate-parser-fixes
+title: Regenerate xlsx_panel.jsonl with fixed filing parser (supersede is_patch)
+column: backlog
+updated: 2027-01-01 02:55
+spec: 'Card set50-filings-fundamentals-extract landed parser fixes in experiments/gold-thb-usd-causality/live/parse_set_filings_xlsx.py
+  (service-revenue label รายได้จากการให้บริการ, TAS/TFRS standard-ref label skip, pick_col shifted-column realign
+  for finance-co layouts) plus a patch layer data/set50_factsheets/xlsx_panel_is_patch.jsonl (318 rows / 107 zips:
+  BEM,MTC,TLI,QTCG re-parse + TFG,THAI,MRDIYT weblink backfill). The canonical xlsx_panel.jsonl on tony-dell exec
+  checkout (~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/set50_factsheets/) still predates the
+  fixes.
+
+
+  Task: on tony-dell, re-run the xlsx panel parse over ALL filing zips in data/set50_factsheets/filings*/ with the
+  merged parser; write xlsx_panel.jsonl (keep .bak of old); then re-run research/set50_fundamentals_panel.py --data
+  <exec data> and diff coverage vs the patch-era panel (data/set50_fundamentals_panel.parquet already on dell).
+  Expect >= current coverage; patch file becomes redundant (builder tolerates its absence).
+
+
+  Stretch (same parser pass if cheap): TFRS17 insurance total-revenue aggregation (TLI FY2025+ reports revenue under
+  new labels — currently revenue_ttm stops at FY2024) and AOT cash-flow OCF label (p_ocf misses its wording).
+
+
+  Done-when: xlsx_panel.jsonl regenerated on dell with parser fixes; set50_fundamentals_panel rebuilt; coverage
+  >= patch-era (report delta); report notes any remaining label gaps.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3903
+comms:
+- at: 2027-01-01 02:55
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    aihub-bridge-auth-token-activation (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
+    lab-gdelt-pool-merge-stranded (host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares causality,
+    exec, pick, thb, usd)'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    currently, old)'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-usd-pressure-rotation-portfolio-validation'' (backlog/idle
+    shares become, row, usd)'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares layer, standard,
+    total)'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares bak, canonical)'
+- at: 2027-01-01 02:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-nvidia-driver-update-regenerate-roo-7241ee'' (backlog/idle
+    shares regenerate, task)'
