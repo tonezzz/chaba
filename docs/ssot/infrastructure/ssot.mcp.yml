@@ -1127,6 +1127,61 @@ servers:
       for clawbot (OpenClaw on tony-omen) `openclaw mcp add
       vi-skill-eval` stdio command python3 + server.py path, cwd
       ~/CascadeProjects/chaba.
+  trade:
+    name: Trade MCP (trading system read door)
+    description: >-
+      One door into the Chaba trading system for agent lanes (OPS-3711).
+      FastMCP stdio server reading the local trading estate directly —
+      strategy-registry.json, shadow-alerts journal.jsonl/loop_state,
+      vi-paper-ledger, set/gold paper summaries, docs/reports/*
+      artifacts, job-runs.jsonl freshness. Read-first: all tools are
+      reads except trading_run, which is allowlist-gated AND requires
+      confirm=true and only starts oneshot trading systemd units (never
+      direct script exec). No secrets, no network.
+    implementation: >-
+      python3 /home/tony/CascadeProjects/chaba/mcp-servers/mcp-trade/server.py
+    wrapper: none
+    filter: allowlist
+    allowlist: allowlist.trade.json
+    env:
+      CHABA_REPO: /home/tony/CascadeProjects/chaba
+      SET_EVAL_DIR: /home/tony/set-eval
+      GOLD_EVAL_DIR: /home/tony/gold-eval
+      JOB_RUNS: /home/tony/var/chaba/reports/job-runs.jsonl
+    filtered_tools:
+    - trading_status
+    - trading_strategies
+    - trading_journal
+    - trading_marks
+    - trading_score
+    - trading_paper
+    - trading_report
+    - trading_run
+    single_instance: false
+    status: operational
+    scope: agent-lanes
+    config_files:
+    - devin: true
+    - windsurf: false
+    notes: >-
+      status:operational 2026-12-31 — all 8 tools verified live on
+      tony-dell (registry 43 strategies, journal/marks/score/paper/
+      report reads, trading_run gate refuses without confirm).
+      tony-dell is the primary host: ~/set-eval, ~/gold-eval,
+      job-runs.jsonl and the exec checkout all live there; every tool
+      returns live data. STATE DIRS ARE HOST-LOCAL: on hosts without
+      ~/set-eval & ~/gold-eval the read tools return {"ok": false,
+      "error": "missing: ..."} rather than crashing; override roots via
+      CHABA_REPO/SET_EVAL_DIR/GOLD_EVAL_DIR/JOB_RUNS env.
+      allowlist.trade.json (ansible pool, deployed by
+      deploy-mcp-scripts.yml) wraps mcp-servers/mcp-trade/server.py —
+      stdlib+FastMCP, needs the `mcp` package (user site-packages on
+      tony-dell). Activation: (1) merge + repo-sync lands
+      mcp-servers/mcp-trade/ on lane checkouts; (2)
+      deploy-mcp-scripts.yml converge for the allowlist; (3)
+      generate-mcp-config.py per agent host. Depends on OPS-3707
+      trading_core layout + OPS-3710 tracks consolidation (merged
+      2026-12-31). Runbook: docs/kb/trade-mcp.md.
   kanban:
     name: Kanban Board Tools
     description: Structured kanban board ops (list/get/next_untriaged/
