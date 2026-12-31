@@ -2,7 +2,7 @@ id: devin-desktop-drift-remediation-2026-12-31
 title: 'devin-desktop drift remediation: gpu-off mn01+macbook done; earlyoom-avoid mn01+omen pending; dell renderer
   code-132 under mem pressure'
 column: review
-updated: 2026-12-31 09:47
+updated: 2026-12-31 13:04
 brief: 'Fleet drift found by devin-desktop-health playbook (PR #601). gpu-off pin applied+verified on mn01/tony-macbook
   2026-12-31. Remaining: earlyoom-avoid on mn01+tony-omen (playbook parameterized, needs approved run); dell renderer-gone
   code 132 (SIGILL) crashes correlate with ~3.5GiB free + heavy swap — needs memory-pressure correlation study.'
@@ -82,4 +82,14 @@ comms:
 - at: 2026-12-31 09:47
   from: devin
   text: moved doing -> review
+- at: 2026-12-31 13:04
+  from: devin
+  text: 'INCIDENT 13:01 — app was fully DOWN 12:41→13:01 (renderer code-132 at 12:41 after 15min session w/ flax-appendix
+    ACP; autostart disabled + autorestart flag dead since Sep 22). Actions taken:
+
+
+    1. Relaunched devin-desktop on :0 — up, 18 procs, 0 renderer-gone at ~20min (past prior crash point)
+
+    2. ROOT CAUSE of no-auto-restart: watchdog-autorestart flag renamed by session-prune pid 372004 on Sep 22, never
+    restored (restore path exists but didn''t survive that run). Flag restored on dell — watchdog w'
 review_kind: verify
