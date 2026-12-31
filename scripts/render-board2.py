@@ -328,6 +328,7 @@ const GENERATED = '__GENERATED__';
 const COLUMNS = __COLUMNS__;
 const B3 = '__B3__' === '1';
 const B4 = '__B4__' === '1';
+const B5 = '__B5__' === '1';
 // slim poll projection (KNB-2976): the static cards.json dump is ~9MB —
 // every field the board chrome needs, comms capped at a 3-entry tail
 // (ticker + 💬/📎 counts). spec/verify/help/full comms load lazily via
@@ -727,12 +728,12 @@ function colHtml(col) {
   // col-head and the card list) — class seeded from persisted collapse
   // state so board re-renders don't flicker it open for a poll cycle
   const fleetDock = (B4 && col.id === 'doing')
-    ? `<div class="dock${panelCollapsed.fleet ? ' collapsed' : ''}" id="fleet-panel" style="margin:2px 6px 4px"></div>` : '';
+    ? `<div class="dock${panelCollapsed.fleet ? ' collapsed' : ''}" id="fleet-panel" style="margin:2px 6px 4px">${fleetDockHtml}</div>` : '';
   // board4: lanes dock rides under fleet inside the doing column —
   // same persisted-collapse seeding; the rail copy is removed once by
   // B4_BLOCK_JS so the id stays unique
   const lanesDock = (B4 && col.id === 'doing')
-    ? `<div class="dock${panelCollapsed.lanes ? ' collapsed' : ''}" id="lanes-panel" style="margin:2px 6px 4px"></div>` : '';
+    ? `<div class="dock${panelCollapsed.lanes ? ' collapsed' : ''}" id="lanes-panel" style="margin:2px 6px 4px">${lanesDockHtml}</div>` : '';
   return `<div class="col${cl}${hot ? ' doing-hot' : ''}${col.id === 'lab' ? ' col-virtual' : ''}" data-col="${col.id}">` +
     `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
     countHtml + subHtml +
@@ -1174,6 +1175,12 @@ function nyItemHtml(it) {
 // brake countdown, devin-lane caps, free_lane->devin leak count.
 // Data: GET /queue + /devin-lane + /brake, all fail-soft, 30s cadence.
 let lanesData = {q: null, dl: null, br: null, err: 0};
+// dock content cache — colHtml re-emits the doing column's dock shells on
+// every board swap; carrying the last rendered html + sig in JS (not on the
+// element, which is recreated) lets the sig guard skip the repaint when
+// nothing changed, so board swaps no longer blank+refill the docks
+let lanesDockHtml = '', lanesSig = '';
+let fleetDockHtml = '', fleetSig = '';
 async function pollLanes() {
   try {
     // board4 adds three cheap reads for the fleet dock: /health (api
@@ -1287,6 +1294,86 @@ function renderLanes() {
   const extraPools = Object.keys(exCounts).filter(k => !corePools.includes(k)).sort();
   const pools = corePools.concat(extraPools);
   const curEx = activeExFilter();
+  if (B5) {
+    // lane table (board5): one row per executor lane, sortable headers,
+    // row click folds the old ex-pill filter into data-exfilter
+    const brakeByFam = {};
+    for (const b of brakes) brakeByFam[b.fam] = b;
+    const rows = pools.map(p => {
+      const metaInfo = poolMeta[p] || {};
+      let gate = '', gcls = 'text-slate-500';
+      const fb = brakeByFam[p];
+      if (fb && fb.until > nowS) {
+        const m = Math.max(0, Math.round((fb.until - nowS) / 60));
+        gate = `brake ${fb.sig || ''} ${m}m`; gcls = 'text-red-300';
+      }
+      if (p === 'devin' && dl && dl.would_deny) {
+        const h = Math.round((dl.retry_after_s || 0) / 3600);
+        gate = (gate ? gate + ' · ' : '') + dl.would_deny + (h ? ' ' + h + 'h' : '');
+        gcls = 'text-red-300';
+      }
+      if (p === 'devin' && dayStats && dayStats.rate_limits)
+        gate = (gate ? gate + ' · ' : '') + dayStats.rate_limits + '×429';
+      return {p, qn: exCounts[p] || 0, sn: stuckCounts[p] || 0,
+              an: poolAct[p] || (p === 'devin' && dl ? (dl.inflight || 0) : 0),
+              cap: poolCap[p] || 0,
+              ready: (poolHosts[p] || []).slice().sort(),
+              hold: poolHold[p] || [], gate, gcls,
+              model: metaInfo.model || '', auth: metaInfo.auth || ''};
+    });
+    const lth = (key, label, right, tip) =>
+      `<th data-lsort="${key}" class="pr-2 font-normal cursor-pointer select-none hover:text-slate-300${right ? ' text-right' : ''}" title="${esc(tip || 'click to sort')}">${label}${laneSortKey === key ? (laneSortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+    const sval = {
+      lane: r => (EX_LABEL[r.p] || r.p).toLowerCase(),
+      q: r => r.qn, stuck: r => r.sn, act: r => r.an,
+      ready: r => r.ready.length, hold: r => r.hold.length,
+      gate: r => r.gate, model: r => r.model,
+    };
+    const sorted = rows.slice().sort((a, b) => {
+      if (laneSortKey && sval[laneSortKey]) {
+        const va = sval[laneSortKey](a), vb = sval[laneSortKey](b);
+        const c = (typeof va === 'string')
+          ? va.localeCompare(String(vb)) : (va || 0) - (vb || 0);
+        return c * laneSortDir || a.p.localeCompare(b.p);
+      }
+      return (b.qn - a.qn) || (b.sn - a.sn) || a.p.localeCompare(b.p);
+    });
+    html += '<div class="mt-0.5 overflow-x-auto"><table class="w-full text-[11px] leading-4">' +
+      '<thead><tr class="text-slate-500 text-left whitespace-nowrap">' +
+      lth('lane', 'lane', false, 'click row to filter board by executor — click header to sort') +
+      lth('q', 'q', true, 'queued cards on this lane — click to sort') +
+      lth('stuck', '0elig', true, 'queued with eligible=[] (dead-lettered) — click to sort') +
+      lth('act', 'act', true, 'live claims (n/cap) — click to sort') +
+      lth('ready', 'ready', false, 'hosts reporting lane ok — click to sort') +
+      lth('hold', 'hold', false, 'hosts in billing/lane hold — click to sort') +
+      lth('gate', 'gate', false, 'lane gate: devin daily_cap/would-deny · provider brake · 429s — click to sort') +
+      lth('model', 'model', false, 'default model/auth — click to sort') +
+      '</tr></thead><tbody>';
+    for (const r of sorted) {
+      const g = EX_GLYPH[r.p];
+      const lbl = EX_LABEL[r.p] || r.p;
+      const on = curEx === r.p;
+      const tip = [`click to filter board by ex:${r.p}`,
+        `${r.qn} queued`, `${r.an} active`,
+        r.sn ? `${r.sn}/${r.qn} unclaimable (eligible=[])` : '',
+        r.ready.length ? `ready: ${r.ready.join(', ')}` : '',
+        r.hold.length ? `hold: ${r.hold.join(', ')}` : '',
+        r.gate ? `gate: ${r.gate}` : '',
+        (r.auth || r.model) ? `default: ${r.auth || '?'} · ${r.model}` : '',
+      ].filter(Boolean).join(' · ');
+      html += `<tr data-exfilter="${esc(r.p)}" class="border-t border-slate-800/60 cursor-pointer${on ? ' bg-sky-950/50' : r.sn ? ' bg-red-950/20' : ''}" title="${esc(tip)}">` +
+        `<td class="pr-2 py-px whitespace-nowrap">${g ? `<span class="ex ${g[1]}" style="margin:0">${g[0]}</span> ` : ''}<b class="font-normal ${on ? 'text-sky-300' : 'text-slate-200'}">${esc(lbl)}</b></td>` +
+        `<td class="pr-2 py-px text-right text-slate-300">${r.qn || ''}</td>` +
+        `<td class="pr-2 py-px text-right ${r.sn ? 'text-red-300' : 'text-slate-600'}">${r.sn || ''}</td>` +
+        `<td class="pr-2 py-px text-right text-sky-300">${r.an || ''}${r.cap ? '<span class="text-slate-500">/' + r.cap + '</span>' : ''}</td>` +
+        `<td class="pr-2 py-px text-slate-400">${r.ready.length ? esc(r.ready.join(',')) : (r.hold.length ? '<span class="text-amber-300/80">hold</span>' : '')}</td>` +
+        `<td class="pr-2 py-px text-slate-500">${r.hold.length || ''}</td>` +
+        `<td class="pr-2 py-px ${r.gcls}">${esc(r.gate)}</td>` +
+        `<td class="py-px text-slate-600 truncate max-w-[10rem]">${esc(r.model)}</td>` +
+        `</tr>`;
+    }
+    html += '</tbody></table></div>';
+  } else {
   html += '<div class="flex flex-wrap gap-1 mb-1">';
   for (const p of pools) {
     const qn = exCounts[p] || 0;
@@ -1319,6 +1406,7 @@ function renderLanes() {
       `</button>`;
   }
   html += '</div>';
+  }
   // stacked share bar grouped by effective executor
   const barNames = Object.keys(exCounts).sort();
   if (B4 && barNames.length) {
@@ -1384,8 +1472,8 @@ function renderLanes() {
   const full = dockHeadHtml('Lanes', total, collapsed,
     'executor/lane state at one glance — ready pools, caps, active runs, click pill to filter (read-only, 30s refresh)') +
     `<div class="dock-body">${html}</div>`;
-  if (el.dataset.lanesig === full) return;
-  el.dataset.lanesig = full;
+  if (lanesSig === full) return;
+  lanesSig = full; lanesDockHtml = full;
   el.innerHTML = full;
 }
 
@@ -2345,6 +2433,17 @@ document.getElementById('board').addEventListener('click', (e) => {
   else { fleetSortKey = k; fleetSortDir = 1; }
   renderFleet();
 });
+// lane table column sort (board5) — null keeps default q-desc/stuck-desc;
+// document-level delegation covers the rail-mounted panel on board2/3 too
+let laneSortKey = null, laneSortDir = 1;
+document.addEventListener('click', (e) => {
+  const th = e.target.closest('#lanes-panel th[data-lsort]');
+  if (!th) return;
+  const k = th.dataset.lsort;
+  if (laneSortKey === k) laneSortDir = -laneSortDir;
+  else { laneSortKey = k; laneSortDir = 1; }
+  renderLanes();
+});
 function hostShort(h) { return String(h || '?').replace(/^tony-/, ''); }
 function agoS(s) {
   s = Math.max(0, Math.round(s || 0));
@@ -2595,7 +2694,10 @@ function renderFleet() {
   if (claimed.length) {
     body += '<div class="mt-1">' + claimed.slice(0, 4).map(c => {
       const t = String(c.title || c.id || c.ref || '').slice(0, 42);
-      const age = c.at ? agoS(Date.now() / 1000 - c.at) : '';
+      // age bucketed to 30s — an exact Date.now() age changed the sig on
+      // every renderFleet call (every board swap), forcing a full dock
+      // rebuild + animation restart each poll (board5 flash fix)
+      const age = c.at ? agoS(Math.floor((Date.now() / 1000 - c.at) / 30) * 30) : '';
       const bg = exBadge(c.action || {});
       return `<div class="text-[11px] text-sky-200 truncate" title="${esc(c.id)} ${esc(c.unit || '')}${age ? ' · running ' + age : ''}">${bg ? bg + ' ' : ''}${esc(hostShort(c.host))} · ${esc(c.ref || c.id)} ${esc(t)}${age ? ` <span class="text-slate-500">${age}</span>` : ''}</div>`;
     }).join('') +
@@ -2634,8 +2736,8 @@ function renderFleet() {
   const full = dockHeadHtml('Fleet', hostCount, collapsed,
     'fleet at one glance — pipeline flow, per-host claims + queue capacity + vitals snapshot, api vitals (read-only, 30s refresh)') +
     `<div class="dock-body">${body || '<div class="text-[11px] text-slate-600 italic px-1 py-2">no queue data yet</div>'}</div>`;
-  if (el.dataset.fleetsig === full) return;
-  el.dataset.fleetsig = full;
+  if (fleetSig === full) return;
+  fleetSig = full; fleetDockHtml = full;
   el.innerHTML = full;
 }
 """
@@ -2653,7 +2755,8 @@ def main():
     apps = [("board", "1", B4_BLOCK_JS, True),
             ("board2", "0", "", False),
             ("board3", "1", "", False),
-            ("board4", "1", B4_BLOCK_JS, False)]
+            ("board4", "1", B4_BLOCK_JS, False),
+            ("board5", "1", B4_BLOCK_JS, False)]
 
     state_hash = None
     if "--if-changed" in sys.argv:
@@ -2772,6 +2875,7 @@ def main():
                     .replace("__GENERATED__", ts)
                     .replace("__B3__", b3)
                     .replace("__B4__", "1" if b4block else "0")
+                    .replace("__B5__", "1" if app == "board5" else "0")
                     .replace("__B4_BLOCK__", b4block))
         if not own_archive:
             page = page.replace('href="archive.html"',
@@ -2804,7 +2908,7 @@ def main():
     if state_hash is not None:
         STATE.write_text(state_hash + "\n")
     _rb._flush_mcache()
-    print(f"wrote board (board4) + board2 + board3 + board4 ({len(cards)} cards)"
+    print(f"wrote board (board4) + board2 + board3 + board4 + board5 ({len(cards)} cards)"
           + (f", {n_att_total} attachments mirrored" if n_att_total else ""))
     return 0
 

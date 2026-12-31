@@ -81,6 +81,11 @@ REMOVED_MARKERS = {
         'id="control"', "renderControl(", "cpFetchLive", "cp-head",
         "cpPane", "cpSection",
     ),
+    # board5 (lane table experiment) — same PAGE template
+    "stacks/web/public/apps/board5/index.html": (
+        'id="control"', "renderControl(", "cpFetchLive", "cp-head",
+        "cpPane", "cpSection",
+    ),
 }
 
 
