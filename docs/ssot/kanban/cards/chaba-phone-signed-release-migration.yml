@@ -1,0 +1,91 @@
+id: chaba-phone-signed-release-migration
+title: 'chaba-phone: migrate OTA channel from .debug to signed release APK (real R8)'
+column: backlog
+updated: 2026-12-31 15:17
+brief: Move off the debuggable .debug APK suffix to a signed release build with real R8 shrinking (classes.dex ~11.9
+  MB -> ~2-3 MB) and stop shipping plaintext BuildConfig secrets in a debuggable build.
+priority: low
+tags:
+- chaba-phone
+- release
+- security
+spec: 'Requires a one-time fleet package-ID migration (dev.chaba.phone.debug -> dev.chaba.phone): generate/store
+  release keystore securely, enable R8/ProGuard rules, configure publish-apk.sh signing, reinstall on chaba-phone,
+  and re-grant runtime permissions + battery exemption.'
+ansible: 'na: Android app code in chaba-phone repo — no host/service config'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798705050
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 15:17
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-31 15:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 15:17
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-python-tooling-migration'' (backlog/queued shares migrate, migration,
+    move)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-selftest-actionable-and-ws'' (doing/idle shares grant,
+    permission)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares plaintext, secret, security)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-agents-platform-pilot'' (review/idle shares channel)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-debug-ui-open-crashlog-clear'' (doing/idle shares debug)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (backlog/queued shares debug)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares runtime)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-usb-ssd-boot-spare-sd'' (backlog/idle shares migrate)'
+- at: 2026-12-31 15:17
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31, ansible=na: Android app code in chaba-phone repo — no host/service
+    config by devin: initial card catalog from Chaba App quality audit'
+- at: 2026-12-31 15:17
+  from: devin
+  text: 'raised request when-should-we-schedule-the-one-time-sig-764634: When should we schedule the one-time signed
+    release migration (dev.chaba.phone.debug -> dev.chaba.phone)? This requires '
+ref: SEC-3847
+spec_verified: '2026-12-31'
+requests:
+- id: when-should-we-schedule-the-one-time-sig-764634
+  ask: When should we schedule the one-time signed release migration (dev.chaba.phone.debug -> dev.chaba.phone)?
+    This requires reinstalling on chaba-phone and re-granting runtime permissions + battery exemption once, so I
+    kept it in backlog while shipping items 1-4.
+  status: open
+  at: 2026-12-31 15:17
+  from: devin
+  options:
+  - Schedule a maintenance window when phone is in hand
+  - Keep .debug OTA channel for now (defer)
+  - Build signed release APK in parallel with same package id first
+  suggested: Schedule a maintenance window when phone is in hand
