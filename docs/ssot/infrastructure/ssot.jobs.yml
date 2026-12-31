@@ -5441,7 +5441,9 @@ jobs:
   timeout: 10m
   condition_path: '%h/CascadeProjects/chaba/scripts/chaba/memory-access-probe.py'
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/memory-access-probe.py
+  exec: >-
+    /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/memory-access-probe.py
+    --emit-inbox
   note: 'card memory-access-probe (MEM-3229, Tony ask 2026-12-24):
     unified daily memory-access test — the fast signal between the
     weekly ablation (Sun 10:30), monthly LLM-judge, Wed scenario memory
@@ -5459,7 +5461,9 @@ jobs:
     recall-ablation.py + recall-canary.py. TIMING 06:15 before Tony''s
     day, after overnight render-memory cycles. Install via render-jobs
     --host tony_dell --ids memory-access-probe --install after merge +
-    repo-sync on tony-dell.'
+    repo-sync on tony-dell. --emit-inbox (MEM-3888) POSTs anomalies to
+    board-api /inbox — regressions high, structural/probe-error medium —
+    feeding the dispatch-iteration COLLECT phase; silent when healthy.'
 - id: memory-recall-miss-miner
   name: Recall golden-set miss miner (persistent misses -> watch card)
   host: tony_dell
