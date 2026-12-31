@@ -1104,7 +1104,7 @@ def _god_stamp(ctx: dict, slug: str, gen_text: str) -> str:
 
 def refresh_god_stub(slug: str, gen_text: str, ctx: dict,
                      sd: Path, opener, api: str, dry_run: bool,
-                     api_base: str) -> dict:
+                     api_base: str, accept_regen: bool = False) -> dict:
     """Full-page regen for one Reports:Trading-Gods/<slug> stub."""
     title = f"{GODS_PREFIX}{slug}"
     rep = {"title": title, "kind": "god-stub", "dry_run": dry_run}
@@ -1119,17 +1119,19 @@ def refresh_god_stub(slug: str, gen_text: str, ctx: dict,
     live_n = _norm_wikitext(live) if live.strip() else ""
     # --- divergence guard: never clobber a hand edit ---
     if live_n:
-        if lg.exists() and live_n == _norm_wikitext(lg.read_text()):
+        if accept_regen:
+            rep["accepted_regen"] = True
+        elif lg.exists() and live_n == _norm_wikitext(lg.read_text()):
             pass  # live == last push — safe to overwrite
+        elif live_n == _norm_wikitext(gen_text):
+            pass  # live matches pure current generator output (e.g. manual publish)
         elif not lg.exists():
-            # first refresh: live must be pure generator output
-            if live_n != _norm_wikitext(gen_text):
-                rep.update({
-                    "ok": False,
-                    "error": "live page diverges from god_wiki_pages "
-                             "output and no last-good baseline exists — "
-                             "possible hand edit; refusing to clobber"})
-                return rep
+            rep.update({
+                "ok": False,
+                "error": "live page diverges from god_wiki_pages "
+                         "output and no last-good baseline exists — "
+                         "possible hand edit; refusing to clobber"})
+            return rep
         else:
             rep.update({
                 "ok": False,
@@ -1202,6 +1204,9 @@ def main() -> int:
                     help="only refresh the master page")
     ap.add_argument("--no-god-stubs", action="store_true",
                     help="skip Reports:Trading-Gods/* stub regen")
+    ap.add_argument("--accept-god-regen", nargs="*", default=None,
+                    help="explicitly accept regen for named god-stub slug(s) "
+                         "or 'all' to resync last-good after verifying no human edits")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
@@ -1267,9 +1272,12 @@ def main() -> int:
         results.append(rep)
         if not rep.get("ok"):
             ok = False
+    accept_set = set(a.accept_god_regen or [])
     for slug, gen_text in pages_map.items():
+        accept_one = bool(accept_set and ("all" in accept_set or slug in accept_set))
         rep = refresh_god_stub(slug, gen_text, ctx, sd, opener, api,
-                               a.dry_run, a.board_api)
+                               a.dry_run, a.board_api,
+                               accept_regen=accept_one)
         god_results.append(rep)
         if not rep.get("ok"):
             ok = False

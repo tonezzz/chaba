@@ -202,6 +202,63 @@ def test_god_stub_hand_edit_pauses_refresh(tmp_path, monkeypatch):
     assert "hand edit" in rep["error"]
 
 
+def test_god_stub_matches_current_gen_resyncs_without_false_positive(
+        tmp_path, monkeypatch):
+    ctx = ctx_for(make_repo(tmp_path))
+    old_gen = "= God A — God page =\n\nold\n"
+    new_gen = "= God A — God page =\n\nupdated\n"
+    state = tmp_path / "state"
+    # last-good holds an older push, while live holds exact new_gen (manual publish)
+    lg = wbr.last_good_path(state, "Reports:Trading-Gods/God-A")
+    lg.parent.mkdir(parents=True, exist_ok=True)
+    lg.write_text(wbr._norm_wikitext(old_gen) + "\n" + wbr._god_stamp(ctx, "God-A", old_gen))
+    wiki = {"Reports:Trading-Gods/God-A": new_gen}
+
+    def fake_fetch(opener, api, title):
+        return wiki.get(title, ""), 10
+
+    def fake_push(title, text, summary, base=None):
+        wiki[title] = text
+        return {"ok": True, "revid": 11}
+
+    monkeypatch.setattr(wbr, "fetch_page", fake_fetch)
+    monkeypatch.setattr(wbr, "push_wiki_page", fake_push)
+    rep = wbr.refresh_god_stub("God-A", new_gen, ctx, state,
+                               None, "api", False, "base")
+    assert rep["ok"] is True
+    assert rep["write_result"]["revid"] == 11
+    assert lg.read_text() == wiki["Reports:Trading-Gods/God-A"]
+
+
+def test_god_stub_accept_regen_overwrites_and_updates_last_good(
+        tmp_path, monkeypatch):
+    ctx = ctx_for(make_repo(tmp_path))
+    old_gen = "= God A — God page =\n\nold\n"
+    new_gen = "= God A — God page =\n\nnew\n"
+    state = tmp_path / "state"
+    lg = wbr.last_good_path(state, "Reports:Trading-Gods/God-A")
+    lg.parent.mkdir(parents=True, exist_ok=True)
+    lg.write_text(wbr._norm_wikitext(old_gen))
+    wiki = {"Reports:Trading-Gods/God-A": old_gen + "stale bot revision\n"}
+
+    def fake_fetch(opener, api, title):
+        return wiki.get(title, ""), 20
+
+    def fake_push(title, text, summary, base=None):
+        wiki[title] = text
+        return {"ok": True, "revid": 21}
+
+    monkeypatch.setattr(wbr, "fetch_page", fake_fetch)
+    monkeypatch.setattr(wbr, "push_wiki_page", fake_push)
+    rep = wbr.refresh_god_stub("God-A", new_gen, ctx, state,
+                               None, "api", False, "base", accept_regen=True)
+    assert rep["ok"] is True
+    assert rep["accepted_regen"] is True
+    assert rep["write_result"]["revid"] == 21
+    assert "new\n" in wiki["Reports:Trading-Gods/God-A"]
+    assert lg.read_text() == wiki["Reports:Trading-Gods/God-A"]
+
+
 def test_plan_page_bootstrap_and_idempotent(tmp_path):
     ctx = ctx_for(make_repo(tmp_path))
     new_text, rep = wbr.plan_page(wbr.MASTER_TITLE, MASTER_PAGE, ctx, True)

@@ -1,10 +1,10 @@
-# Trading Exploration Catalog — 2026-12-29
+# Trading Exploration Catalog — 2026-12-31
 
 Unified cross-catalog view mapping Chaba's 5 trading registries + scheduled jobs onto the 7-step scientific method (`docs/ssot/trading-exploration-catalog.yml#scientific_method_crosswalk`).
 
-- **Generated**: `2026-12-29` · **Board source**: `disabled`
-- **Total unified entries**: **104** (66 active, 38 graveyard)
-- **Sources**: strategy-registry=39, TRL-artifacts=12, theories=17, idea-register=28, event-taxonomy=28, paper-jobs=11
+- **Generated**: `2026-12-31` · **Board source**: `disabled`
+- **Total unified entries**: **111** (73 active, 38 graveyard)
+- **Sources**: strategy-registry=43, TRL-artifacts=32, theories=20, idea-register=28, event-taxonomy=28, paper-jobs=11
 - **Regenerate**: `python3 scripts/trading/exploration-catalog.py`
 
 ## Funnel Summary (Scientific Step × Count)
@@ -12,10 +12,10 @@ Unified cross-catalog view mapping Chaba's 5 trading registries + scheduled jobs
 | Step | Stage | Count |
 |---|---|---|
 | 7 | 7. Theory (Live / Pilot) | 6 |
-| 6 | 6. Replication & Peer Review (Forward OOS / Shadow) | 32 |
+| 6 | 6. Replication & Peer Review (Forward OOS / Shadow) | 35 |
 | 5 | 5. Analysis & Revision (Stress / Verdict) | 5 |
 | 4 | 4. Experimentation & Data Collection | 12 |
-| 3 | 3. Hypothesis (Pre-Registered) | 2 |
+| 3 | 3. Hypothesis (Pre-Registered) | 6 |
 | 2 | 2. Speculation / Conjecture | 6 |
 | 1 | 1. Observation / Idea | 3 |
 | — | Graveyard (Falsified / Retired) | 38 |
@@ -24,17 +24,20 @@ Unified cross-catalog view mapping Chaba's 5 trading registries + scheduled jobs
 
 | Strategy ID | Family | Window | Strategy Ret | Bench Ret | Excess | MaxDD | Trades/Periods | Kill Status |
 |---|---|---|---|---|---|---|---|---|
-| `set-lowvol-anomaly` | SET | `2026-11-30..2026-12-28` | +0.96% | -0.75% | +1.71pp | -0.72% | — | alive (paper) |
-| `set-52w-high-momentum` | SET | `2026-11-30..2026-12-28` | +0.74% | -0.12% | +0.86pp | -2.86% | 1 | alive (paper) |
-| `mai-ord100-flat` | SET | `2026-12-21..2026-12-28` | +0.00% | — | — | +0.00% | — | alive (paper) |
-| `mai-dual-momentum` | SET | `2026-12-14..2026-12-28` | +0.00% | -0.61% | +0.61pp | +0.00% | — | alive (paper) |
-| `mai-dual-momentum-sma200-entry` | SET | `2026-12-21..2026-12-28` | +0.00% | -0.75% | +0.75pp | +0.00% | — | alive (paper) |
+| `set-lowvol-anomaly` | SET | `2026-11-30..2026-12-30` | +1.45% | +0.37% | +1.08pp | -0.72% | — | alive (paper) |
+| `set-52w-high-momentum` | SET | `2026-11-30..2026-12-30` | +2.41% | +1.12% | +1.29pp | -2.86% | 1 | alive (paper) |
+| `mai-ord100-flat` | SET | `2026-12-21..2026-12-30` | +0.00% | — | — | +0.00% | — | alive (paper) |
+| `mai-dual-momentum` | SET | `2026-12-14..2026-12-30` | +0.00% | +0.27% | -0.27pp | +0.00% | — | alive (paper) |
+| `mai-dual-momentum-sma200-entry` | SET | `2026-12-21..2026-12-30` | +0.00% | +0.13% | -0.13pp | +0.00% | — | alive (paper) |
 | `sector-mom12` | SET | `2007-01-31..2026-12-11` | +358.30% | +112.08% | +246.22pp | -44.07% | — | alive (paper) |
 | `global-overnight-overlay` | SET | `2007-01-31..2026-12-11` | +206.88% | +119.56% | +87.32pp | -35.56% | 83 | backtest/mark-only |
-| `set-buyback-announcement` | SET | `2026-12-28..2026-12-28` | +0.00% | +0.00% | +0.00pp | +0.00% | — | alive (n_days=1) |
-| `gold-paper-oos` | Gold | `2026-11-02..2026-12-28` | -4,861 THB (mtm -1,916) | -8.21% | — | — | 2 | alive (LONG) |
-| `gold-paper-oos-vol` | Gold | `2026-11-02..2026-12-28` | +0 THB (mtm -1,916) | -8.21% | — | — | 1 | alive (LONG) |
-| `gold-paper-oos-sm2t15mh730` | Gold | `2026-11-02..2026-12-28` | +0 THB (mtm -5,699) | -8.21% | — | — | 1 | alive (LONG) |
+| `set-buyback-announcement` | SET | `2026-12-28..2026-12-30` | +0.00% | +1.24% | -1.24pp | +0.00% | — | alive (n_days=3) |
+| `gold-paper-oos` | Gold | `2026-11-02..2026-12-30` | -4,861 THB (mtm -3,183) | -10.22% | — | — | 2 | alive (LONG) |
+| `gold-paper-oos-vol` | Gold | `2026-11-02..2026-12-30` | +0 THB (mtm -3,183) | -10.22% | — | — | 1 | alive (LONG) |
+| `gold-paper-oos-sm2t15mh730` | Gold | `2026-11-02..2026-12-30` | +0 THB (mtm -6,967) | -10.22% | — | — | 1 | alive (LONG) |
+| `gold-paper-oos-sm3mh730` | Gold | `2026-11-02..2026-12-30` | +0 THB (mtm -6,787) | -10.22% | — | — | 1 | alive (LONG) |
+| `gold-paper-oos-sm3` | Gold | `2026-11-02..2026-12-30` | +0 THB (mtm -6,787) | -10.22% | — | — | 1 | alive (LONG) |
+| `gold-paper-oos-sm3t15` | Gold | `2026-11-02..2026-12-30` | +0 THB (mtm -6,787) | -10.22% | — | — | 1 | alive (LONG) |
 | `vi-quality-value` | VI | `2026-12-13T06:03:54.411035+00:00..2026-12-13` | -0.15% | +0.00% | -0.15pp | — | 2 | alive |
 | `vi-rank-pilot-300k` | VI | `2026-12-18..` | budget 300,000 THB | — | — | — | 21 | alive (live pilot) |
 | `vi-us` | VI | `2026-12-14T12:32:04.732347+00:00..2026-12-27` | +4.12% | +4.72% | -0.60pp | — | 3 | alive |
@@ -42,7 +45,7 @@ Unified cross-catalog view mapping Chaba's 5 trading registries + scheduled jobs
 ## Catalog Drift & Hygiene Checks
 
 - **Uncataloged paper jobs** (0): none
-- **Active strategy-registry entries missing TRL `stage-*.json` artifacts** (16): `donchian-overlay`, `gold-champion-ladder`, `gold-dip-conditioned-accumulate`, `limit-order-execution-overlay`, `mai-dual-momentum`, `mai-dual-momentum-sma200-entry`, `mai-ord100-flat`, `meta-regime-map-v1`, `sector-mom12-ls`, `session-intraday`, `set-jump-hazard`, `set-usd-pressure-regime-filter`, `trend-donchian`, `trend-donchian-index`, `trend-pivot-trendline`, `vi-quality-value`
+- **Active strategy-registry entries missing TRL `stage-*.json` artifacts** (0): none
 - **`event-taxonomy` PROMOTE classes absent from `strategy-registry.json`** (0): none
 - **Parked ideas past due** (0): none
 - **Uncataloged active trading board cards** (0): skipped (disabled)
@@ -58,14 +61,14 @@ Unified cross-catalog view mapping Chaba's 5 trading registries + scheduled jobs
 | `set-buy-zone-ladder` | set | theories | s8~ | theory:live (advisory/paper-live) | SET stock advisor (BEN-2588): names in the daily set_stock_screen BUY_ZONE get a mechanical buy ladder at -3/-6/-9% off screen EOD px (equal tranches). Tests whether screen buy-zo… | Track live forecast-vs-reality resolution (min_resolved / kill_criteria); demote if beaten by naive baseline. |
 | `vi-rank-pilot-300k` | vi | pilot-ledger | s8~ | pilot:live-tracking | Stage-1 live pilot ledger (budget=300000 THB, holdings=21, created=2026-12-18). | Monitor live pilot vs pit:rank sim and kill bar; scale/retire at quarterly review. |
 
-## 6. Replication & Peer Review (Forward OOS / Shadow) (32)
+## 6. Replication & Peer Review (Forward OOS / Shadow) (35)
 
 | ID | Domain | Sources | TRL | Status | Evidence Summary | Next Action |
 |---|---|---|---|---|---|---|
 | `global-overnight-overlay` | global | strategy-registry, idea-register (jobs: set-timing-overlay-paper) | s6~ | registry:reject / idea:ledger | wave-2 tournament 2026-12-19 (trading-wave2-replacement-god-tournament): rejected as a standalone God candidate — in-sample overlay shows no return edge vs its own base (+206.9%/S… | Accumulate forward paper evidence; revisit at promotion gate. |
 | `dxy-gold` | gold | idea-register | s7~ | idea:ledger | H-C: DXY is a real additional correlate for XAU — adding it to the USD/THB leg lifts daily XAU-return R2 0.170 -> 0.205 (+3.5pp; dxy-only R2=0.130, beta -0.90). VIX adds ~nothing,… | Accumulate forward paper evidence; revisit at promotion gate. |
-| `gold-champion-ladder` | gold | strategy-registry | s7~ | registry:incubate-paper | advisory-live: emits ladders/bias to TG+report; Tony executes manually at Paotang/YLG — no automated orders | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
-| `gold-dip-conditioned-accumulate` | gold | strategy-registry, theories | s7~ | registry:incubate-paper / theory:shadow | When the directional down-jump model dn_AB_combined_h5_hgb is top-decile AND price already fell >3% over 5d, forward returns are positive (capitulation/bounce): conditioned edge o… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
+| `gold-champion-ladder` | gold | strategy-registry, trl | s7✓ | registry:incubate-paper | advisory-live: emits ladders/bias to TG+report; Tony executes manually at Paotang/YLG — no automated orders | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
+| `gold-dip-conditioned-accumulate` | gold | strategy-registry, trl, theories | s7✓ | registry:incubate-paper / theory:shadow | When the directional down-jump model dn_AB_combined_h5_hgb is top-decile AND price already fell >3% over 5d, forward returns are positive (capitulation/bounce): conditioned edge o… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
 | `gold-jump-hazard-regime-beargate` | gold | theories | s7~ | theory:shadow | V3-B (BEN-2588): gold-jump-hazard-regime with ACCUMULATE allowed ONLY when bear_comp < 0.5 — the measured sweet spot (USD fwd21 +0.96%/fwd63 +3.34%, THB +1.20%/+3.13% on accumulat… | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
 | `gold-jump-hazard-regime-bearveto` | gold | theories | s7~ | theory:shadow | V3-A (BEN-2588): gold-jump-hazard-regime with ACCUMULATE suppressed when bear_comp (PIT 5y rank of drawdown-from-high + downtrend + frac-below-SMA200, jh_bear_score.py) >= 0.9. Co… | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
 | `gold-jump-hazard-regime-extgate` | gold | theories | s7~ | theory:shadow | V4 (BEN-2588): gold-jump-hazard-regime with the COLD/ACCUMULATE gate moved from score_ensx_h5 to score_ext_h5 (same 0.5 threshold). evt saturation pins ensx=1.0 for months at a ti… | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
@@ -76,23 +79,26 @@ Unified cross-catalog view mapping Chaba's 5 trading registries + scheduled jobs
 | `gold-jump-hazard-regime-wide` | gold | theories | s7~ | theory:shadow | V2-A (BEN-2588): same regime_action thresholds as gold-jump-hazard-regime but ~2.5x wider rungs — sell +1.0/+2.0/+3.0%, buy 0/-1.0/-2.0%. v1 backtest showed tight rungs fill then… | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
 | `gold-jump-hazard-trail-overlay` | gold | theories | s7~ | theory:shadow | Position state machine, not a directional forecast (BEN-2588): armed when score_ensx_h5>=0.9 AND score_ext_h5>=0.9; while armed a -3% trailing stop from the running peak is live;… | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
 | `gold-paper-oos-sm2t15mh730` | gold | theories | s7~ | theory:shadow | oos rules + mtf sell-cap 2.0, 15% trailing stop, 730d max-hold, next-open fills — ~96% of unbounded upside with a real exit floor (OPS-2214 v2, Tony-approved). | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
+| `gold-paper-oos-sm3` | gold | theories | s7~ | theory:shadow | oos rules + mtf sell-cap 3.0 alone, close fills — isolates the pure sell-cap effect (in-sample degenerates to ~buy-and-hold, +40.6k); attribution arm for oos-sm3mh730 (card gold-s… | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
+| `gold-paper-oos-sm3mh730` | gold | theories | s7~ | theory:shadow | oos rules + mtf sell-cap 3.0 + 730d max-hold, close fills — regime-map's best variant (+43.5k vs base +28.2k in-sample, 6 RTs thin); hypothesis: restricting sells while mtf_score>… | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
+| `gold-paper-oos-sm3t15` | gold | theories | s7~ | theory:shadow | oos rules + mtf sell-cap 3.0 + 15% trailing stop, close fills — bounded-giveback arm (trail overrides the cap on drawdown; in-sample +39.0k); tests whether a real exit floor beats… | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
 | `gold-paper-oos-vol` | gold | theories | s7~ | theory:shadow | Same rules as gold-paper-oos plus GC=F volume filter (vol5<=1.0 to buy, vol5>=1.0 to sell) — avoid trading into thin volume regimes. | Wait for min_resolved / min_days shadow marks vs parent baseline; promote winner or retire loser. |
 | `meta-cadence-dual-mom` | meta | strategy-registry, trl | s7✓ | registry:incubate-paper | Pre-registered 2026-12-26 (EXPANSION cadence layering) BEFORE first score; scored once by meta_policy_sim.py — see meta-policy-sim report for the in-sample read. Promotion still n… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
 | `meta-dual-momentum` | meta | strategy-registry, trl | s7✓ | registry:incubate-paper | Scored in-sample 2026-12-26: nav 8.54 (+753.9%, CAGR 11.34%, Sharpe 0.689, maxDD -39.5%) — best CAGR among the 5 registered rules and beats always-sector-mom12 on return (+116pp)… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
 | `meta-vol-target` | meta | strategy-registry, trl | s7✓ | registry:incubate-paper | Scored in-sample 2026-12-26: nav 4.66 (+366.4%, CAGR 8.02%, Sharpe 0.792, maxDD -30.0%) — improves Sharpe vs always-sector-mom12 (0.792 vs 0.772) and cuts maxDD ~4pp but gives up… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
 | `verdict-calibration` | meta | idea-register | s7~ | idea:ledger | Verdict-vs-forward-returns tracker live (2 watch verdicts open: SYNTEC.BK, TOA.BK; +3m/+6m/+12m columns mature over time). Advisory only — feeds no scoring yet. This IS the calibr… | Accumulate forward paper evidence; revisit at promotion gate. |
-| `donchian-overlay` | set | strategy-registry | s7~ | registry:incubate-paper | scored 2026-12-19 (card trading-donchian-overlay-on-incubate-books): 8 cells, verdicts 4 incubate-forward / 4 reject / 0 candidate. Hypothesis PARTIALLY confirmed on the idx-set10… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
-| `mai-dual-momentum` | set | strategy-registry (jobs: set-paper-trade) | s7~ | registry:incubate-paper | MAI long exposure is favorable when MAI momentum is positive while USD/THB momentum is negative; the long-term trend filter avoids bear regimes. | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
-| `mai-dual-momentum-sma200-entry` | set | strategy-registry | s7~ | registry:candidate | Same dual-momentum mechanism as mai-dual-momentum, but requiring px >= SMA200 at entry filters counter-trend momentum whipsaws: 50 of the canonical rule's 54 entries occur below s… | Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts. |
-| `mai-ord100-flat` | set | strategy-registry (jobs: set-ord100-paper) | s7~ | registry:candidate | edge-exhaust basket eval 2026-12-15: +182.1%/SR 0.80 @1x cost vs +7.6%/0.13 always-long and +18.6%/0.25 dual-mom on the same PIT basket — but in-sample same-regime transfer, not t… | Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts. |
+| `donchian-overlay` | set | strategy-registry, trl | s7✓ | registry:incubate-paper | scored 2026-12-19 (card trading-donchian-overlay-on-incubate-books): 8 cells, verdicts 4 incubate-forward / 4 reject / 0 candidate. Hypothesis PARTIALLY confirmed on the idx-set10… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
+| `mai-dual-momentum` | set | strategy-registry, trl (jobs: set-paper-trade) | s7✓ | registry:incubate-paper | MAI long exposure is favorable when MAI momentum is positive while USD/THB momentum is negative; the long-term trend filter avoids bear regimes. | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
+| `mai-dual-momentum-sma200-entry` | set | strategy-registry, trl | s7✓ | registry:candidate | Same dual-momentum mechanism as mai-dual-momentum, but requiring px >= SMA200 at entry filters counter-trend momentum whipsaws: 50 of the canonical rule's 54 entries occur below s… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
+| `mai-ord100-flat` | set | strategy-registry, trl (jobs: set-ord100-paper) | s3✓ | registry:candidate | edge-exhaust basket eval 2026-12-15: +182.1%/SR 0.80 @1x cost vs +7.6%/0.13 always-long and +18.6%/0.25 dual-mom on the same PIT basket — but in-sample same-regime transfer, not t… | Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts. |
 | `sector-mom12` | set | strategy-registry, trl, idea-register (jobs: set-sector-paper) | s7✓ | registry:incubate-paper / idea:ledger | Sector-level 12-month momentum survives both hard gates: PIT rescore +362.7%/BoP 0.56 on point-in-time membership (vs +183%/0.58 survivorship-biased baseline) and cost-model-v2 +2… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
-| `sector-mom12-ls` | set | strategy-registry | s7~ | registry:candidate | evaluated-insample v1 (OPS-2602) + v2 execution-realistic rerun 2026-12-18 (OPS-2621): rule-complete (cover-on-demotion, real SBL borrow, CA-exclusion) but Sharpe now ~par with LO… | Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts. |
+| `sector-mom12-ls` | set | strategy-registry, trl | s3✓ | registry:candidate | evaluated-insample v1 (OPS-2602) + v2 execution-realistic rerun 2026-12-18 (OPS-2621): rule-complete (cover-on-demotion, real SBL borrow, CA-exclusion) but Sharpe now ~par with LO… | Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts. |
 | `set-52w-high-momentum` | set | idea-register (jobs: set-52whigh-paper) | s7~ | idea:ledger | FORWARD PAPER LAUNCHED (card lab-set-52w-high-paper): live/set_52whigh_paper.py tracks two whole-history- recomputed ledgers from the 2026-11-30 completed month-end (marking forwa… | Accumulate forward paper evidence; revisit 2027-03-19 (3mo forward-mark checkpoint). |
 | `set-buyback-announcement` | set | strategy-registry, trl, event-taxonomy (jobs: buyback-watch, set-buyback-paper) | s7✓ | registry:incubate-paper / event:verdict/PROMOTE | Promoted to forward paper 2026-12-29 (set-buyback-paper, oos_start=2026-12-28) after TRL stage-3 marginal (buyback-tradability-2026-12-28): causal entry survives cost-model-v2 1x/… | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
 | `set-lowvol-anomaly` | set | idea-register (jobs: set-lowvol-paper) | s7~ | idea:ledger | FORWARD PAPER (Leg B, live since 2026-12-19): job set-lowvol-paper (tony_dell, daily 08:10, condition_path gated until merge) marks three whole-history-recomputed ledgers — unfloo… | Accumulate forward paper evidence; revisit 2027-03-19 (3 months of forward paper) — evaluate gate (c); kill earlier if forward sign decisively contradicts. |
-| `trend-donchian` | set | strategy-registry | s7~ | registry:candidate | phase-1 scored 2026-12-19: verdict INCUBATE-FORWARD (weak) — not falsified but no demonstrated excess (all 18 tradeable cells NW-t<0 vs own bench; systematic ~40-60% maxDD reducti… | Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts. |
-| `trend-pivot-trendline` | set | strategy-registry | s7~ | registry:candidate | phase-2 scored 2026-12-19 (gate met: phase-1 T1 INCUBATE-FORWARD not-falsified + OPS-2708 donchian-overlay incubate-forward cells on same frozen T1 machinery): verdict INCUBATE-FO… | Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts. |
-| `vi-quality-value` | vi | strategy-registry (jobs: vi-paper-refresh) | s7~ | registry:incubate-paper | evaluated-insample-PIT; forward OOS accumulating via vi-paper-ledger | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
+| `trend-donchian` | set | strategy-registry, trl | s3✓ | registry:candidate | phase-1 scored 2026-12-19: verdict INCUBATE-FORWARD (weak) — not falsified but no demonstrated excess (all 18 tradeable cells NW-t<0 vs own bench; systematic ~40-60% maxDD reducti… | Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts. |
+| `trend-pivot-trendline` | set | strategy-registry, trl | s3✓ | registry:candidate | phase-2 scored 2026-12-19 (gate met: phase-1 T1 INCUBATE-FORWARD not-falsified + OPS-2708 donchian-overlay incubate-forward cells on same frozen T1 machinery): verdict INCUBATE-FO… | Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts. |
+| `vi-quality-value` | vi | strategy-registry, trl (jobs: vi-paper-refresh) | s7✓ | registry:incubate-paper | evaluated-insample-PIT; forward OOS accumulating via vi-paper-ledger | Accumulate untouched forward OOS (>=63 trading days / >=4 quarters) and pass kill criteria for human LIVE gate. |
 | `vi-us` | vi | idea-register (jobs: vi-us-paper-refresh) | s7~ | idea:ledger | US shadow book (mark-only, mirrors vi-paper.py) accumulating evidence alongside the Thai book. | Accumulate forward paper evidence; revisit at promotion gate. |
 
 ## 5. Analysis & Revision (Stress / Verdict) (5)
@@ -110,24 +116,28 @@ Unified cross-catalog view mapping Chaba's 5 trading registries + scheduled jobs
 | ID | Domain | Sources | TRL | Status | Evidence Summary | Next Action |
 |---|---|---|---|---|---|---|
 | `xau-ar-surprise-reversal` | gold | idea-register | s1~ | idea:screening | VERDICT (screening, WEAK single cell): XAUUSD signed- surprise top-vs-bottom -> -0.19%/5d fwd excess, p_less=0.017, era-stable (-0.15/-0.22%) — the only prereg-direction survivor… | Resolve screening into PIT/cost/stress check or record clean verdict-dead. |
-| `session-intraday` | intraday | strategy-registry | s2~ | registry:candidate | eval1 2026-12-15 + gap-fade revival 2026-12-18 both rejected at cost; baseline CAND-1 breadth-conditioned pm tilt remains the only incubate sub-signal | Complete PIT/cost/stress validation or promote sub-signal to forward paper. |
+| `session-intraday` | intraday | strategy-registry, trl | s3✓ | registry:candidate | eval1 2026-12-15 + gap-fade revival 2026-12-18 both rejected at cost; baseline CAND-1 breadth-conditioned pm tilt remains the only incubate sub-signal | Complete PIT/cost/stress validation or promote sub-signal to forward paper. |
 | `news-event-promoted-car` | macro | idea-register, event-taxonomy | s1~ | idea:screening / event:verdict/NULL | Screens-harness eval (dispatch 25691220-035409; subprocess wrap of news_event_study.py via new news_event_es_cells parser — CAR hypotheses now fit the harness as wrapped bespoke s… | Resolve screening into PIT/cost/stress check or record clean verdict-dead. |
 | `news-sentiment` | macro | idea-register | s1~ | idea:screening | GDELT artlist backfill added +9,2k candidates around 251 catalog/class events (6-host shard, ~10% of plan under brutal throttle); event-news study re-run at 46 scored events (was… | Resolve screening into PIT/cost/stress check or record clean verdict-dead. |
-| `set-usd-pressure-regime-filter` | macro | strategy-registry | s2~ | registry:candidate | Registered as a regime-feature candidate only. Exploratory conditional-return evidence supports the adverse macro regime, but no stock-specific excess edge or net-of-cost trading… | Complete PIT/cost/stress validation or promote sub-signal to forward paper. |
-| `meta-regime-map-v1` | meta | strategy-registry | s2~ | registry:candidate | Frozen monthly regime classifier for the meta-policy chess layer; itself a registered bet (counts as a trial). In-sample read: risk-on covers only ~25% of months — as a standalone… | Complete PIT/cost/stress validation or promote sub-signal to forward paper. |
+| `set-usd-pressure-regime-filter` | macro | strategy-registry, trl | s0✓ | registry:candidate | Registered as a regime-feature candidate only. Strict validation supports the adverse broad-SET macro regime and a sign-consistent but unproven defensive-rotation feature; no incr… | Complete PIT/cost/stress validation or promote sub-signal to forward paper. |
+| `meta-regime-map-v1` | meta | strategy-registry, trl | s0✓ | registry:candidate | Frozen monthly regime classifier for the meta-policy chess layer; itself a registered bet (counts as a trial). In-sample read: risk-on covers only ~25% of months — as a standalone… | Complete PIT/cost/stress validation or promote sub-signal to forward paper. |
 | `industry-linkage` | set | idea-register | s1~ | idea:screening | Wave-2 downstream fit-out chain (fitout_mep/electrical_dist/ it_dist/interior_mat/home_retail): DEAD at group level under both ever-member and strict-PIT modes — groups co-move, d… | Resolve screening into PIT/cost/stress check or record clean verdict-dead. |
 | `perm-entropy-vol-regime` | set | idea-register | s1~ | idea:screening | VERDICT (screening): SET50 low-PE tercile -> +0.28%/5d and +0.46%/21d forward \|return\| spread vs high-PE, p=0.001/0.002, era-stable — clears Bonferroni (~14 cells). Signed-return… | Resolve screening into PIT/cost/stress check or record clean verdict-dead. |
 | `set-cross-sectional-anomalies` | set | idea-register | s1~ | idea:screening | VERDICT (screening, pre-registered): THREE survivors. (a) 5d REVERSAL — bottom-5d-decile beats top by +0.85%/5d spread vs SET, p=0.0025, era-consistent (+0.91/+0.78%); 21d horizon… | Resolve screening into PIT/cost/stress check or record clean verdict-dead. |
 | `set-index-calendar-timing` | set | idea-register | s1~ | idea:screening | B5 TOM-overlay interaction on the H2 52w-high paper sim (breadth-sweep card): KILL. Compressing the monthly rebalance into the TOM window (tom3/tom4 variants, gauntlet-identical m… | Resolve screening into PIT/cost/stress check or record clean verdict-dead. |
-| `set-usd-pressure-rotation` | set | idea-register | s1~ | idea:screening | PTT-centered exploratory screen (105 cells, Yahoo adjusted stock bars plus lab SET/foreign-flow data): PTT forward-21d absolute diff -2.85pp (t=-2.71, n=39, split-replicates); PTT… | Resolve screening into PIT/cost/stress check or record clean verdict-dead. |
-| `trend-donchian-index` | set | strategy-registry | s2~ | registry:candidate | phase-1 scored 2026-12-19 via shared T1 index cells (+0 trials): verdict INCUBATE-FORWARD (inherits trend-donchian) — index legs are signal-quality/benchmark expressions, not inde… | Complete PIT/cost/stress validation or promote sub-signal to forward paper. |
+| `set-usd-pressure-rotation` | set | idea-register | s1~ | idea:screening | Strict validation batch on split-masked siamchart baskets and canonical macro CSVs (full 2014-2026 sample; 47 harness cells; circular-shift B=500, BH-FDR, split replication, all-p… | Resolve screening into PIT/cost/stress check or record clean verdict-dead. |
+| `trend-donchian-index` | set | strategy-registry, trl | s3✓ | registry:candidate | phase-1 scored 2026-12-19 via shared T1 index cells (+0 trials): verdict INCUBATE-FORWARD (inherits trend-donchian) — index legs are signal-quality/benchmark expressions, not inde… | Complete PIT/cost/stress validation or promote sub-signal to forward paper. |
 
-## 3. Hypothesis (Pre-Registered) (2)
+## 3. Hypothesis (Pre-Registered) (6)
 
 | ID | Domain | Sources | TRL | Status | Evidence Summary | Next Action |
 |---|---|---|---|---|---|---|
-| `limit-order-execution-overlay` | set | strategy-registry | s1~ | registry:candidate | limit orders NOT free (-2 to -23bp mean vs market on unfilled tails) but deeper offsets mildly better in expectation; per-name fill table validates live BANPU/OSP/CBG orders | Run cheapest honest screen under flat-15bps-side + clustered inference. |
-| `set-jump-hazard` | set | strategy-registry | s1~ | registry:candidate | Port of the gold jump-hazard framework to SET: predict P(\|move\|>threshold) per index/sector/name; conditioned directional variants may follow the gold OPS-3330 pattern (vol foreca… | Run cheapest honest screen under flat-15bps-side + clustered inference. |
+| `limit-order-execution-overlay` | set | strategy-registry, trl | s0✓ | registry:candidate | limit orders NOT free (-2 to -23bp mean vs market on unfilled tails) but deeper offsets mildly better in expectation; per-name fill table validates live BANPU/OSP/CBG orders | Run cheapest honest screen under flat-15bps-side + clustered inference. |
+| `set-biglot-flow` | set | strategy-registry, trl | s0✓ | registry:candidate | SET big-lot (block) trade prints relative to normal symbol turnover capture institutional crossing or distribution/accumulation events; unusually large biglot volume/value or pric… | Run cheapest honest screen under flat-15bps-side + clustered inference. |
+| `set-fundamental-value` | set | strategy-registry, trl | s0✓ | registry:candidate | Filing-date point-in-time valuation and quality signals (PE, PB, ROE, profit growth, dividend yield) extracted from SET e-filings select compounding Thai large caps without the Ya… | Run cheapest honest screen under flat-15bps-side + clustered inference. |
+| `set-jump-hazard` | set | strategy-registry, trl | s0✓ | registry:candidate | Port of the gold jump-hazard framework to SET: predict P(\|move\|>threshold) per index/sector/name; conditioned directional variants may follow the gold OPS-3330 pattern (vol foreca… | Run cheapest honest screen under flat-15bps-side + clustered inference. |
+| `set-short-interest` | set | strategy-registry, trl | s0✓ | registry:candidate | Elevated daily short-sale share and outstanding NVDR/local short position signal either informed bearish flow (short-fade) or crowded positioning vulnerable to covering rallies (s… | Run cheapest honest screen under flat-15bps-side + clustered inference. |
+| `tfex-options-sentiment` | set | strategy-registry, trl | s0✓ | registry:candidate | SET50 index options positioning and pricing — put/call open-interest ratio, call-vs-put IV skew, and front-month futures basis — reflect institutional hedging and risk appetite; e… | Run cheapest honest screen under flat-15bps-side + clustered inference. |
 
 ## 2. Speculation / Conjecture (6)
 
