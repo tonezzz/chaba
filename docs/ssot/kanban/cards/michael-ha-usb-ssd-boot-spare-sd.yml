@@ -1,7 +1,7 @@
 id: michael-ha-usb-ssd-boot-spare-sd
 title: 'michael-ha: migrate HAOS to USB SSD boot + flash spare SD (needs site visit)'
 column: doing
-updated: 2026-12-31 15:49
+updated: 2026-12-31 15:55
 priority: medium
 tags:
 - home-assistant
@@ -208,6 +208,17 @@ comms:
 - at: 2026-12-31 15:49
   from: chaba
   text: comment delivered to running session 20261231-153134-physical-access-card-cannot-be on tony-macbook
+- at: 2026-12-31 15:55
+  from: devin
+  text: 'raised request live-pre-flight-is-verified-and-site-vis-830b26: Live pre-flight is verified and site-visit
+    runbook is committed (docs/ssot/jobs/home-assistant/2026-12-31-michael-ha-usb'
+- at: 2026-12-31 15:55
+  from: devin
+  text: 'Verified live 2026-12-31: michael-ha still on SD (mmcblk0, SK32G-0xcabda65d, 16.5/28.5G used, HAOS 18.5,
+    uptime 51d 5h 21m, 0 mmc/undervoltage errors -> UPS not indicated; Sonoff Zigbee dongle on usb 3-2; dell_backup
+    active + 1.1G backup on tony-dell). Committed site-visit runbook docs/ssot/jobs/home-assistant/2026-12-31-michael-ha-usb-ssd-boot-runbook.yml
+    + dispatch-outcome-20261231-155058-physical-access-card-cannot-be.md; filed manual card michael-ha-usb-ssd-boot-spare-sd-spec-gap
+    (HOM-3859) '
 ansible: 'na: physical site-visit work — USB/SD flashing and bootloader config need hands-on'
 spec_verified: '2026-12-30'
 action:
@@ -243,3 +254,19 @@ requests:
   suggested: answer
   answer: answer — Answer — reply in chat
   executed: 2026-12-31 none
+- id: live-pre-flight-is-verified-and-site-vis-830b26
+  ask: Live pre-flight is verified and site-visit runbook is committed (docs/ssot/jobs/home-assistant/2026-12-31-michael-ha-usb-ssd-boot-runbook.yml).
+    Physical visit tasks are handed off to manual card michael-ha-usb-ssd-boot-spare-sd-spec-gap (HOM-3859). Close
+    this parent dispatch card now or hold it until the visit?
+  status: open
+  at: 2026-12-31 15:55
+  from: devin
+  options:
+  - id: close
+    label: Close parent card — track site visit on manual HOM-3859 ★
+    action: close
+    recommended: true
+  - id: hold
+    label: Hold — move parent card back to backlog until site visit
+    action: hold
+  suggested: close
