@@ -1,7 +1,7 @@
 id: opencode-lane-review-hold-outcome-clearing
 title: 'lane_gate review: single-card safety hold never clears (outcome-keyed?)'
 column: backlog
-updated: 2026-12-31 18:46
+updated: 2026-12-31 18:47
 priority: medium
 spec: 'lane_gate.review() emits "review held pending that card''s outcome" for safety-critical failures confined
   to 1 card — but the code NEVER checks the card''s outcome: the bad ledger record is permanent, so the hold never
@@ -61,3 +61,9 @@ comms:
     2) S4 dead-letter envelopes (artifact.path template), 3) review-hold semantics (needs Tony decision), 4) s5-branch-pilot-con01
     supervised, 5) admit-mcp-profiles + research-profile-gap, 6) free_lane model repin to -free leg + KNB-3870 restage
     path. Rationale: queue audit showed onl'
+- at: 2026-12-31 18:47
+  from: devin
+  text: 'DECISION (Tony, 2026-12-31 ~18:45+07, asked inline): YES — a later verified-clean completion on the same
+    card at the same stage resolves the single-card review hold. Denials still count toward the gate''s max_tool_denials
+    budget; multi-card rollback math unchanged. This unblocks implementation once OPS-3866 releases the lane-control
+    surface — do NOT implement ahead of the freeze.'
