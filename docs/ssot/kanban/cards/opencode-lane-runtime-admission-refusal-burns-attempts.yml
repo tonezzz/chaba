@@ -1,7 +1,7 @@
 id: opencode-lane-runtime-admission-refusal-burns-attempts
 title: opencode lane runtime admission refusal burns attempts (concurrency cap)
-column: backlog
-updated: 2026-12-31 18:46
+column: done
+updated: 2026-12-31 21:08
 priority: medium
 spec: 'Observed 2026-12-31 on opencode-lane-s4-write-job-regex-terms-v2: the profile controller launched while 2
   other lane jobs held both concurrency slots, lane_gate admission refused with concurrency_cap:2>=2, the controller
@@ -13,6 +13,7 @@ spec: 'Observed 2026-12-31 on opencode-lane-s4-write-job-regex-terms-v2: the pro
   test: simulate concurrency_cap refusal, assert no attempt burned and no reverify loop.'
 action:
   type: manual
+  status: done
 ref: OPS-3841
 comms:
 - at: 2026-12-31 15:16
@@ -59,3 +60,13 @@ comms:
     2) S4 dead-letter envelopes (artifact.path template), 3) review-hold semantics (needs Tony decision), 4) s5-branch-pilot-con01
     supervised, 5) admit-mcp-profiles + research-profile-gap, 6) free_lane model repin to -free leg + KNB-3870 restage
     path. Rationale: queue audit showed onl'
+- at: 2026-12-31 21:08
+  from: devin
+  text: 'FIXED + deployed 2026-12-31 (commit in master, 4 files). runner: _profile_admit_transient classifies refusals
+    — transient-only sets (concurrency_cap/stale_heartbeat/failed_provider) report finish deferred=true with no
+    backoff/failure-ledger/notification; deterministic refusals keep burning attempts as the correct throttle. reverify_pass
+    now skips admit-refused taskdirs outright (no closeout can ever pass for a run that never started — kills the
+    circular 3x loop for pre-fix dirs too). board-api d'
+- at: 2026-12-31 21:08
+  from: devin
+  text: closed by devin

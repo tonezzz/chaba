@@ -1,7 +1,7 @@
 id: netdata-alert-flood-host-pressure
 title: Netdata alert flood — investigate chronic CPU/load/swap pressure on idc02/idc03/tony-omen/con01
 column: done
-updated: 2026-12-31 15:52
+updated: 2026-12-31 21:08
 brief: 'Netdata Cloud email alerts (no-reply@netdata.cloud -> Gmail Archive/Monitoring/Netdata label) are firing
   continuously: 974+ msgs by 2026-12-12, 2,745 total by 2026-12-25. Mail layer is solved (Gmail filter -> dedicated
   label). The flood is a symptom: hosts are genuinely flapping. Sampled 400 newest alerts show repeated Warning/Critical
@@ -237,6 +237,13 @@ comms:
 - at: 2026-12-31 15:52
   from: devin
   text: closed by devin
+- at: 2026-12-31 21:08
+  from: devin
+  text: 'tony-dell scope investigated inline 2026-12-31 ~21:10. FINDINGS: no hoarding bug like omen''s TEI bench
+    — pressure is legitimate desktop workload on 14G RAM: chrome ~3.9G RSS/1.5G swap, antigravity-ide ~1.5G, agent
+    runtimes (2x opencode serve, 2x langgraph dev, llama-server). FIXED: killed 4 wedged interactive ansible-playbook
+    runs (deploy-runner-tools --check 10h, secrets-converge --check 24h x3 — all sleeping in futex/pipe waits under
+    lxqt-session, ~170M swap held); MemAvailable 2.9G->3.3G, PSI'
 spec: 'Investigate chronic CPU, load, and swap pressure on hosts idc02, idc03, tony-omen, and con01 as highlighted
   by recent Netdata alerts and post-boot churn. Target repo: chaba. Constraints: adhere strictly to facts in the
   card context including alert histograms, recent kernel upgrade churn, and swap-in reclaim thrash without inventing
