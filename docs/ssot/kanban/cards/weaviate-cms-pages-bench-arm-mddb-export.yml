@@ -69,8 +69,8 @@ action:
   - scripts/bench-retrieval-mddb-weaviate.py
   - scripts/chunk-text.py
   - scripts/weaviate/schema.json
-  status: idle
-  queued_at: 1798703874
+  status: queued
+  queued_at: 1798705085
   task_class: verify_only
   attempts: 1
   last_failure: 'exit=1 evin-task-20261231-145432-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
@@ -82,6 +82,8 @@ action:
   result: 'exit=1 evin-task-20261231-145432-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
     | devin-task-20261231-145432-gate-first-do-not-start-ingest.service: Consumed 5.070s CPU time over 5.417s wall
     clock time, 291.2M memory peak.'
+  executor: antigravity
+  executor_source: queue
 ref: MEM-3691
 comms:
 - at: 2026-12-30 03:11
@@ -435,5 +437,16 @@ comms:
 - at: 2026-12-31 15:18
   from: devin
   text: 'put on hold — claude-limit: unqueue for fresh routing'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=verify_only; claude pool unavailable)
+- at: 2026-12-31 15:18
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (scripts/bench-retrieval-mddb-weaviate.py);
+    ssot-jobs-yaml-lint-at-write-door (docs/ssot/jobs); vi-set-fcf-scorer-consumer (docs/ssot/jobs); weaviate-ada-cms-pages-coverage-dual-sto-5c5-spec-gap-474bbd
+    (host:kk-dev) — auto-extracted hints, verify before parallel dispatch'
 claim:
   since: 2026-12-31 14:52
