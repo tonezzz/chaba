@@ -276,6 +276,8 @@ class HermesExecutorWiringTest(unittest.TestCase):
                 self.assertEqual(tid, "hc1")
                 self.assertIn("--seed-file evals/hermes-lesson-polish/seed-2026-12-29.json", captured[0])
                 self.assertIn("--max-lessons 1", captured[0])
+                self.assertIn("rc=$$?; echo $$rc >", captured[0])
+                self.assertIn("exit_code", captured[0])
 
                 # Traversal seed rejected
                 u2, tid2, err2 = self.ra.start_hermes_lane({

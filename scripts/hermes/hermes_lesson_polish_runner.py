@@ -313,7 +313,9 @@ def main() -> int:
     (out_dir / "verdict.json").write_text(
         json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     _write_result_md(out_dir / "result.md", verdict)
-    return 0 if failed == 0 else 1
+    rc = 0 if failed == 0 else 1
+    (out_dir / "exit_code").write_text(f"{rc}\n", encoding="utf-8")
+    return rc
 
 
 if __name__ == "__main__":
