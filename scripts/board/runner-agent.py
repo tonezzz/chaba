@@ -5702,8 +5702,12 @@ def start_hermes_lane(card: dict, unit: str) -> tuple:
         argv_h += ["--seed-file", seed_rel]
     if max_l is not None:
         argv_h += ["--max-lessons", str(max_l)]
-    shell = (f"cd {shlex.quote(str(taskdir))} && "
-             f"{shlex.join(argv_h)} > run.log 2>&1")
+    shell = (
+        f"cd {shlex.quote(str(taskdir))} && "
+        f"{shlex.join(argv_h)} > run.log 2>&1; "
+        f"rc=$$?; echo $$rc > {shlex.quote(str(taskdir / 'exit_code'))}; "
+        f"exit $$rc"
+    )
     u2 = f"devin-task-{tid}"
     try:
         htmax = int(a.get("timeout_s") or 0) or 900
