@@ -129,3 +129,15 @@ def test_compute_checks_recovers_code_chip_from_comms():
     code = [k for k in checks if k["k"] == "code"]
     assert code and code[0]["ok"] is True
     assert branch in code[0]["how"]
+
+
+def test_board_tw_manifest_not_stale():
+    # tw.board.css is precompiled (no cdn.tailwindcss.com runtime) —
+    # editing class-bearing strings in render-board2.py without running
+    # scripts/board/build-board-tw.sh leaves utilities unstyled.
+    import subprocess
+    import sys
+    r = subprocess.run(
+        [sys.executable, "scripts/board/tw-classes.py", "check"],
+        cwd=REPO, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
