@@ -1,7 +1,7 @@
 id: opencode-lane-s4-write-job-regex-terms-v2
 title: opencode lane s4 write job regex terms v2
 column: backlog
-updated: 2026-12-31 15:07
+updated: 2026-12-31 15:09
 priority: medium
 spec: 'S4 write job 5 (of 5) — part of opencode-lane-promote-con01-s4-program. This job exercises the reports/ write
   root AND the verifier regex + min-terms arms.
@@ -73,14 +73,11 @@ action:
   - evals/opencode-lane/profiles/artifact-write/fixture/verify.py
   - host:con01
   status: queued
-  queued_at: 1798704249
-  attempts: 1
-  result: 'profile admission refused — reasons: concurrency_cap:2>=2 | exit=2 | devin-task-opencode-lane-s4-write-job-regex-terms-v2-1798704193.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-opencode-lane-s4-write-job-regex-terms-v2-1798704193.service:
-    Failed with result ''exit'
+  queued_at: 1798704578
+  attempts: 0
   last_failure: 'profile admission refused — reasons: concurrency_cap:2>=2 | exit=2 | devin-task-opencode-lane-s4-write-job-regex-terms-v2-1798704193.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-opencode-lane-s4-write-job-regex-terms-v2-1798704193.service:
-    Fail'
+    Failed with result ''exit'
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3839
 comms:
@@ -156,5 +153,13 @@ comms:
 - at: 2026-12-31 15:07
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2026-12-31 15:09
+  from: devin
+  text: 'fail 1 was transient: concurrency_cap:2>=2 — the controller launched while program-note+docs-reports-note
+    held both lane slots, and a runtime admission refusal exits nonzero instead of deferring (candidate lane-controller
+    improvement — noted on KNB-3805). Lane is free now; retrying.'
+- at: 2026-12-31 15:09
+  from: devin
+  text: retry requested
 claim:
   since: 2026-12-31 15:03
