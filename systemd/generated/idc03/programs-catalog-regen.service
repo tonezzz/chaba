@@ -1,0 +1,10 @@
+[Unit]
+Description=Program catalog regen (hourly on idc03 served checkout) (job:programs-catalog-regen, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=!%h/var/chaba/state/saturation-shed.active
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/render-programs-catalog.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job programs-catalog-regen --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba-tony-dell

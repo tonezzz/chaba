@@ -11594,6 +11594,21 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     only on cards; digest state is per-host runtime (gitignored). Added
     2026-12-18; units render via render-jobs.py --host idc03 and land via
     jobs-units-converge.'
+- id: programs-catalog-regen
+  name: Program catalog regen (hourly on idc03 served checkout)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'hourly'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/render-programs-catalog.py
+  note: 'Card program-catalog-surfaces (P2 of epic program-catalog / KNB-3827).
+    Regenerates docs/ssot/generated/programs.yml from ssot.programs.yml +
+    live kanban cards in the idc03 served checkout; kanban-commit persists
+    the updated generated file. Units render via render-jobs.py --host idc03
+    and land via jobs-units-converge.'
 - id: trading-daily-track-midday
   name: SET intraday track — midday mark vs plan (~12:45 ICT)
   host: tony_dell

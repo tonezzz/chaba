@@ -121,7 +121,20 @@ else
   echo "=== ansible-audit-board: managed-coverage ok ==="
 fi
 
-failed=$((parity_failed | jobsrender_failed | coverage_failed))
+# Phase-3 programs-catalog freshness gate (card program-catalog-surfaces):
+# committed docs/ssot/generated/programs.yml must match fresh render.
+programs_failed=0
+echo "=== ansible-audit-board: programs-catalog-drift start $(date -Is) ==="
+/usr/bin/python3 "$REPO_ROOT/scripts/render-programs-catalog.py" --check
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "=== ansible-audit-board: programs-catalog-drift FAILED rc=$rc ==="
+  programs_failed=1
+else
+  echo "=== ansible-audit-board: programs-catalog-drift ok ==="
+fi
+
+failed=$((parity_failed | jobsrender_failed | coverage_failed | programs_failed))
 for pb in "${PLAYBOOKS[@]}"; do
   echo "=== ansible-audit-board: $pb start $(date -Is) ==="
   "$ANSIBLE_PLAYBOOK" "playbooks/$pb.yml" \
