@@ -1,7 +1,7 @@
 id: agy-lane-idc02-pclmul-sigill
 title: idc02 agy lane blocked — copied CLI SIGILLs on missing pclmul CPU feature
 column: backlog
-updated: 2026-12-31 16:01
+updated: 2026-12-31 16:17
 brief: 'PR #616 declares idc02 AGY-enabled, but the controller agy binary cannot execute on idc02 (missing pclmul).
   Choose/build a compatible path or drop the declaration.'
 priority: medium
@@ -87,11 +87,18 @@ comms:
   text: 'Evidence trail landed on master: a44fc139bec docs(jobs): record idc02 agy sigill blocker -> docs/ssot/jobs/ops/2026-12-31-idc02-agy-cli-sigill.yml.
     Rollback verified: the just-copied ~/.local/bin/agy was removed; runner-lane was never applied. Awaiting Tony
     decision on build-portable-agy ★ / vm-cpu-flag / drop-idc02-agy / hold.'
+- at: 2026-12-31 16:17
+  from: tony
+  text: 'answered idc02-cannot-run-the-controller-s-unmodi-2c37e2: build-portable-agy — build or obtain a GOAMD64/v1-compatible
+    agy binary for idc02, verify agy --version there, then apply runner-lane ★'
+- at: 2026-12-31 16:17
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 requests:
 - id: idc02-cannot-run-the-controller-s-unmodi-2c37e2
   ask: idc02 cannot run the controller's unmodified agy binary because the QEMU vCPU lacks pclmul (SIGILL verified;
     bad copy rolled back). Which path should the AGY expansion take?
-  status: open
+  status: answered
   at: 2026-12-31 16:00
   from: devin
   options:
@@ -111,3 +118,6 @@ requests:
     action: hold
   suggested: build-portable-agy — build or obtain a GOAMD64/v1-compatible agy binary for idc02, verify agy --version
     there, then apply runner-lane ★
+  answer: build-portable-agy — build or obtain a GOAMD64/v1-compatible agy binary for idc02, verify agy --version
+    there, then apply runner-lane ★
+awaiting_action: true
