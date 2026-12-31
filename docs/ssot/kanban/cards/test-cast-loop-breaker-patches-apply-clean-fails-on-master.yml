@@ -1,0 +1,100 @@
+id: test-cast-loop-breaker-patches-apply-clean-fails-on-master
+title: test_cast_loop_breaker.test_patches_apply_clean fails on clean master — ada-voice drop patch diverged
+column: backlog
+updated: 2026-12-31 15:36
+brief: 'Pre-existing master breakage found 2026-12-31 while committing unrelated work: tests/ada/test_cast_loop_breaker.py::test_patches_apply_clean
+  fails — backend/realtime_provider.cast-loop.patch reports diverged against its materialized base (other 5 patches
+  apply). Reproduces on clean origin/master. Blocks the pre-commit fast gate for every commit touching tests/ada.'
+priority: medium
+tags:
+- tests
+- ada-voice
+- pre-commit-gate
+spec: 'Investigate why the cast-loop drop patch diverged from its ada-pi base (base moved or patch context stale).
+  Either re-dispatch the drop patch against current base or update the patch. Done when: pytest tests/ada/test_cast_loop_breaker.py
+  green on master.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798706141
+  touched_paths:
+  - tests/ada
+  - tests/ada/test_cast_loop_breaker.py
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 15:35
+  from: chaba
+  text: classified as devin (fallback conf 0.21)
+- at: 2026-12-31 15:35
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 15:35
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares against, breakage, while)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pr-review-autoapprove-low-risk-paths'' (review/idle shares green,
+    master, touching)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    touching)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-app-kanban-subapp'' (backlog/queued shares backend)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-pytest-suite-tony-omen-44-failures'' (backlog/queued shares
+    pytest)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares materialized)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-nvme0n1'' (review/done shares moved)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.88 > 1.0)'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.39 > 0.75)'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.53 > 0.7)'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+ref: MED-3850

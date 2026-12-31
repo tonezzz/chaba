@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
 title: 'opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap: spec-gap remainder (2 item(s))'
-column: backlog
-updated: 2026-12-31 14:47
+column: review
+updated: 2026-12-31 15:41
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-194312-remainder-of-opencode-lane-cap covered only part of
   opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap''s spec — these items were declared not-done/partial
   in its outcome doc.'
@@ -93,25 +93,20 @@ action:
   - host:tony-omen
   - scripts/board/dispatch_repos.py
   - stacks/idc02/litellm/config.yaml
-  status: queued
+  status: done
   queued_at: 1798640301
-  executor: devin
-  attempts: 0
+  executor: antigravity
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261230-181721-remainder-of-opencode-lane-cap.service: Failed with result ''exit-code''.
     | devin-task-20261230-181721-remainder-of-opencode-lane-cap.service: Consumed 3.553s CPU time over 4.134s wall
     clock time, 276.3M memory peak.'
   llm_key_alias: chaba
+  runner: tony-macbook
+  task_id: 20261231-152758-remainder-of-opencode-lane-cap
+  result: 'exit=0 s":39519,"thinking_tokens":23416,"cache_read_tokens":8923012,"total_tokens":668803}}} | devin-task-20261231-152758-remainder-of-opencode-lane-cap.service:
+    Consumed 1min 14.802s CPU time over 8min 27.730s wall clock time, 452.1M memory peak.'
+  verified: true
 comms:
-- at: 2026-12-29 20:25
-  from: chaba
-  text: auto-routed to executor=claude (task_class=verify_only)
-- at: 2026-12-29 20:25
-  from: tony
-  text: card captured via board-api
-- at: 2026-12-29 20:25
-  from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-29 20:25
   from: chaba
   text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
@@ -790,8 +785,113 @@ comms:
 - at: 2026-12-31 14:47
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 15:19
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.30 > 0.7)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:23
+  from: devin
+  text: 'routing edited: executor=antigravity by devin: Tony asked whether agy can be used; reversible lane reroute
+    to bypass devin daily_cap. noul-gate clear p_safe=0.9914 threshold=0.8. antigravity is enabled/auth-ok on tony-dell;
+    queue will wait if its two local slots stay full.'
+- at: 2026-12-31 15:24
+  from: chaba
+  text: 'tony-macbook defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the
+    card stays queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:24
+  from: chaba
+  text: 'idc03 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:26
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-31 15:28
+  from: chaba
+  text: started devin-task-20261231-152758-remainder-of-opencode-lane-cap on tony-macbook (dispatch executor=antigravity)
+- at: 2026-12-31 15:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-lane-promote-con01-lane-stage-s-f4f0d3] primer injected 8 lesson(s):
+    [; [opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap] primer injected 8 les; "A spec-gap remainder whose
+    uncovered item is already verified+merged resolves a; [fix-verify-docs-empty-lesson-audit-artifacts-spec-gap]
+    DONE (dispatch 20261230-; [opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap] primer injected 8 les;
+    [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 13 '
+- at: 2026-12-31 15:34
+  from: devin
+  text: 'raised request phase-3-s4-artifact-write-is-done-on-con-293de7: Phase 3 (S4 artifact_write) is DONE on
+    con01 via KNB-3805 (con01 at S4, 5/5 verified write jobs + rollback drills). For '
+- at: 2026-12-31 15:36
+  from: devin
+  text: 'OPS-3655 DONE (tony-macbook, commit b11b62206bf on dispatch/20261231-152758-remainder-of-opencode-lane-cap).
+    Phase 3 (S4 artifact_write): verified DONE via KNB-3805 on con01 (Tony fasttrack-clean-host pivot from idc02):
+    con01 stage.json=S4, S4 write-path merged, 5/5 verified artifact-write jobs + worktree-drop drills closed done
+    (KNB-3820/3821/3838, OPS-3837/3839); idc02 stays S3 pending rollback/requalify. Phase 4 (S5 branch-code): PARTIAL
+    — branch-code enabled (unattended:false), litellm/or-de'
+- at: 2026-12-31 15:38
+  from: tony
+  text: 'answered phase-3-s4-artifact-write-is-done-on-con-293de7: supervised-s5-pilot — resolve OPS-3842 (or fast-track
+    con01 S4->S5), wire S5 branch-code + pending_independent closeout in runner-agent/board-api keeping unattended:false,
+    run 1 supervised pilot on li'
+- at: 2026-12-31 15:38
+  from: chaba
+  text: answer delivered to running session 20261231-152758-remainder-of-opencode-lane-cap on tony-macbook
+- at: 2026-12-31 15:41
+  from: tony-macbook
+  text: 'finished (ok): exit=0 s":39519,"thinking_tokens":23416,"cache_read_tokens":8923012,"total_tokens":668803}}}
+    | devin-task-20261231-15275'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-high
+- at: 2026-12-31 15:41
+  from: chaba
+  text: pushed dispatch/20261231-152758-remainder-of-opencode-lane-cap to origin
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: auto-merged aa5693ba (dispatch/20261231-152758-remainder-of-opencode-lane-cap) → origin/master
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-152758-remainder-of-opencode-lane-cap,
+    branch dispatch/20261231-152758-remainder-of-opencode-lane-cap'
 ref: OPS-3655
 ansible: 'na: repo-code-work, no infra mutation'
 claim:
-  since: 2026-12-30 18:15
+  since: 2026-12-31 15:26
 spec_verified: '2026-12-31'
+requests:
+- id: phase-3-s4-artifact-write-is-done-on-con-293de7
+  ask: 'Phase 3 (S4 artifact_write) is DONE on con01 via KNB-3805 (con01 at S4, 5/5 verified write jobs + rollback
+    drills). For Phase 4 (S5 branch-code): profile is enabled (unattended:false) and your pick litellm/or-deepseek-v4-flash
+    probes 200 across all 3 hops on 5 pool hosts, but S5 promotion + live dispatch are blocked by two gaps: (1)
+    con01 lane_gate review returns HOLD (OPS-3842 single-card tool_denial hold on cms-auto-health-batch-staleness,
+    plus S4 aggregate 9/10=0.9 < 1.0 gate and 2 denials); (2) runner-agent/board-api only admit S4 artifact-write
+    and reject branch_code / pending_independent closeout. Which path for S5?'
+  status: answered
+  at: 2026-12-31 15:34
+  from: devin
+  options:
+  - supervised-s5-pilot — resolve OPS-3842 (or fast-track con01 S4->S5), wire S5 branch-code + pending_independent
+    closeout in runner-agent/board-api keeping unattended:false, run 1 supervised pilot on litellm/or-deepseek-v4-flash
+    ★
+  - clean-s4-first — keep con01 at S4 and branch-code unattended:false; resolve OPS-3842 and bank a clean 5/5 100%-verified
+    zero-denial S4 window (or fast-track mn01 to S4) before S5
+  - hold-s5 — defer S5 branch-code for now; S3 read-only + S4 artifact-write on con01 already cover non-code offload
+  suggested: supervised-s5-pilot — resolve OPS-3842 (or fast-track con01 S4->S5), wire S5 branch-code + pending_independent
+    closeout in runner-agent/board-api keeping unattended:false, run 1 supervised pilot on litellm/or-deepseek-v4-flash
+    ★
+  answer: supervised-s5-pilot — resolve OPS-3842 (or fast-track con01 S4->S5), wire S5 branch-code + pending_independent
+    closeout in runner-agent/board-api keeping unattended:false, run 1 supervised pilot on litellm/or-deepseek-v4-flash
+    ★
+review_kind: verify

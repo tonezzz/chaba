@@ -9,10 +9,11 @@
 # Consumers:
 #   - ansible/playbooks/ollama-models.yml — converge playbook. Per host it
 #     diffs `GET {endpoint}/api/tags` against `models:` + `known_extras:`,
-#     pulls missing declared models via POST /api/pull (apply only,
-#     `ollama_models_apply=true`), and reports undeclared extras — extras
-#     are NEVER auto-removed. Emits DRIFT-AUDIT per host for
-#     scripts/ops/converge-check.py (pairs added 2026-12-04).
+#     pulls missing declared models via POST /api/pull (gated apply only:
+#     `--limit <host> -e ollama_models_apply=true -e card_id=<card>` or
+#     `card_ref=<ref>` via `scripts/ansible-run.sh`), and reports undeclared
+#     extras — extras are NEVER auto-removed. Emits DRIFT-AUDIT per host
+#     for scripts/ops/converge-check.py (pairs added 2026-12-04).
 #   - scripts/ops/ollama-catalog-check.py — validates every ollama leg in
 #     stacks/idc02/litellm/config.yaml resolves (api_base -> host ->
 #     declared model) and diffs live /api/tags fleet-wide. The playbook

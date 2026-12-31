@@ -1,0 +1,89 @@
+title: Re-embed legacy 768-dim mddb collections to bge-m3 (1024-dim)
+subtitle: card mddb-reembed-legacy-768dim-collections (MEM-3674); 6 small
+  collections completed + verified; ada-ha-bank-devin-tony force-reindex running
+  async; 11 additional minority-768 collections discovered
+icon: layers
+version: 1
+
+card: mddb-reembed-legacy-768dim-collections
+ref: MEM-3674
+date: 2026-12-31
+status: partial — 6/7 completed + verified; ada-ha-bank-devin-tony running server-side (reindex_45d12e6182cfc088)
+
+root_cause: |
+  Leader :11023 already runs bge-m3 (1024-dim) via stored default config
+  `bge-m3-local` (`apiUrl=http://100.102.134.91:11436`, `dimensions=1024`).
+  During the 2026-11-24 bge-m3 migration (`mddb-leader-bge-m3-migration-11023`),
+  46/63 force-reindex jobs suffered partial 504 failures under embed-pool
+  saturation. Subsequent daily runs of `scripts/mddb/vector-reindex.py`
+  (`mddb-vector-reindex.timer` on con01) call `POST /v1/vector-reindex` WITHOUT
+  `force: true`, which skips any document whose content-hash matches an already-
+  stored vector regardless of vector dimension. Those docs retained legacy
+  768-dim `gemini-embedding-2` vectors and became invisible to 1024-dim vector
+  queries under `flat` (and would cause total=0 on `sq`/`sq4`).
+
+completed_and_verified:
+  - collection: scratch-replication-probe
+    job: reindex_e27890befcf5d9a0
+    result: "total=3 embedded=3 skipped=0 failed=0 totalChunks=3 (7.2s)"
+    probe_before: "@768=3 @1024=0"
+    probe_after_topK1000: "@768=0 @1024=3"
+  - collection: code-patterns
+    job: reindex_630ba18ff603a8ea
+    result: "total=4 embedded=4 skipped=0 failed=0 totalChunks=4 (12.2s)"
+    probe_before: "@768=4 @1024=0"
+    probe_after_topK1000: "@768=0 @1024=4"
+  - collection: ada-ha-nlm-answers-michael
+    job: reindex_a66745dd421cf637
+    result: "total=10 embedded=10 skipped=0 failed=0 totalChunks=10 (24.2s)"
+    probe_before: "@768=5(top5) @1024=1"
+    probe_after_topK1000: "@768=0 @1024=10"
+  - collection: ada-ha-bank-personal-nhong
+    job: reindex_128648dc85bc1937
+    result: "total=11 embedded=11 skipped=0 failed=0 totalChunks=11 (22.2s)"
+    probe_before: "@768=5(top5) @1024=3"
+    probe_after_topK1000: "@768=0 @1024=11"
+  - collection: ada-ha-bank-ideas-tony
+    job: reindex_e019f2aa96850787
+    result: "total=38 embedded=38 skipped=0 failed=0 totalChunks=38 (28.3s)"
+    probe_after_topK1000: "@768=0 @1024=38"
+    eval_after: "vector/flat recallAtK=1.0 ndcgAtK=0.678 mrr=0.583 (was 0.0)"
+  - collection: ada-ha-bank-home
+    job: reindex_2b639ade0229ad7a
+    result: "total=40 embedded=34 skipped=6(empty contentMd) failed=0 totalChunks=35 (12.1s)"
+    probe_after_topK1000: "@768=0 @1024=34"
+    eval_after: "vector/flat recallAtK=1.0 ndcgAtK=0.938 mrr=0.917 (was 0.33)"
+
+in_flight:
+  - collection: ada-ha-bank-devin-tony
+    docs: 4501
+    chunks: 113633
+    job: reindex_45d12e6182cfc088
+    started_at: "2026-12-31T15:34:38+07:00"
+    params: '{"collection": "ada-ha-bank-devin-tony", "force": true, "async": true}'
+    note: |
+      At ~40-60 chunks/min per-chunk sequential embedder rate through
+      embed-pool-shim (:11436), 113,633 chunks requires ~20-45h wall time.
+      Job runs in-memory on idc03 mddb.service (:11023) and survives session
+      exit, but will be lost if mddb.service restarts (e.g. mddb-leader-compact
+      at 08:30 if DB >= 12GiB, mddb-memory-guard, or Sun 05:00 mddb-restart).
+      Verify completion via GET /v1/vector-reindex/jobs/reindex_45d12e6182cfc088
+      and `python3 scripts/mddb/probe-vector-dims.py --collection ada-ha-bank-devin-tony --fail-on-768`.
+
+fleet_wide_probe_finding: |
+  Running `scripts/mddb/probe-vector-dims.py` across all 43 collections on
+  :11023 revealed 11 additional collections with minority 768-dim chunks
+  (missed by MEM-3645's `sq` sameDimension probe because 1024-dim was the
+  majority, or <10 chunks for personal-michael):
+    - ada-ha-bank-developer-tony (31 @768 / 36 @1024)
+    - ada-ha-bank-note-tony (27 / 29)
+    - ada-ha-bank-github (30 / 34)
+    - ada-ha-bank-people (34 / 50)
+    - ada-ha-bank-personal-michael (4 / 4)
+    - ada-ha-nlm-answers-tony (35 / 101)
+    - ada-ha-bank-personal-tony (39 / 206)
+    - ada-ha-bank-purchase (8 / 41)
+    - ada-ha-bank-general (36 / 343)
+    - ada-ha-bank-projects-tony (6 / 167)
+    - ada-ha-bank-devin-handoff (351 @768 / 93,386 total docs)
+  Follow-up card filed via board-api.

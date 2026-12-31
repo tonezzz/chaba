@@ -1,0 +1,80 @@
+id: 2026-12-31-opencode-lane-s4-done-s5-blocker
+card: opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
+title: OPS-3655 remainder — Phase 3 S4 artifact_write verified DONE on con01 (KNB-3805); Phase 4 S5 branch-code partial/blocked on S4->S5 promotion + board closeout wiring
+ref: OPS-3655 (gen=2 remainder of OPS-3725 / OPS-3619)
+date: 2026-12-31
+status: Phase 3 DONE (con01 S4 live, 5/5 verified write jobs + rollback drills via KNB-3805); Phase 4 partial (branch-code enabled + litellm/or-deepseek-v4-flash 200 across 5 hosts, S4->S5 promote held on con01 behind OPS-3842 + 0.9 rate, board S5/independent_devin dispatch wiring pending Tony decision)
+
+phase3_s4_artifact_write:
+  status: done
+  pivot_decision: >-
+    Parent card OPS-3619 request phase-3-s4-artifact-write-is-mechanicall-73ec2a
+    answered by Tony (fasttrack-clean-host): idc02 stays S3 pending its own
+    rollback/requalify decision (epoch-15 qualification boundary refuses
+    fast-track; lane_gate review on idc02 = rollback->S2 with 22 safety
+    failures across 3 cards).
+  live_execution:
+    card: opencode-lane-promote-con01-s4-program (KNB-3805, column done)
+    host: con01
+    stage_state: S4 (fast-tracked S3->S4 at 2026-12-31T07:03:33Z; attestation evals/opencode-lane/reports/2026-12-31-con01-s4-fasttrack-attestation.json)
+    code_landed:
+      - board-api.py s4_write door (artifact_write + artifact-write + rollback)
+      - runner-agent.py s4_open stage-aware admission (S4/S5 admit artifact-write)
+      - 9426de6f873 closeout audit fix (gate on write_violations, not write_attempts)
+    verified_write_jobs:
+      - opencode-lane-s4-drill-write-verify-1 (KNB-3820, done, 0 denials)
+      - opencode-lane-s4-drill-rollback-evidence-1 (KNB-3821, done, worktree-drop zero trace on master)
+      - opencode-lane-s4-write-job-docs-reports-note-v2 (KNB-3838, done, docs/reports root)
+      - opencode-lane-s4-write-job-program-note-v2 (OPS-3837, done, evals/opencode-lane/out root)
+      - opencode-lane-s4-write-job-regex-terms-v2 (OPS-3839, done, reports root)
+  other_pool_hosts:
+    idc02: S3 (review=rollback->S2, 22 safety failures / 3 cards)
+    mn01: S3 (review=hold, jobs 7 < 10)
+    tony-omen: S3 (review=hold, jobs 8 < 10)
+    tony-dell: S3 (review=hold, jobs 0 < 10)
+    idc03: S3 (jobs 0)
+    tony-macbook: S3 (jobs 0)
+
+phase4_s5_branch_code:
+  status: partial
+  completed:
+    profile_enabled: evals/opencode-lane/profiles/branch-code/profile.yml (status=enabled, unattended=false, stages=[S5])
+    model_selected: litellm/or-deepseek-v4-flash (Tony pick on OPS-3725 s5-branch-code-model-pick; in STRONG_MODELS + PRICE_TABLE)
+    model_route_live_probe: >-
+      lane_gate.resolve_model_route('litellm/or-deepseek-v4-flash', probe=True)
+      returned status=ok (opencode_map + gateway_route + key_allowlist HTTP 200)
+      on con01, mn01, idc02, tony-omen, tony-dell (2026-12-31).
+    independent_verifier_harness: >-
+      branch-code/profile.yml sets verifier.type=independent_devin
+      (evals/opencode-lane/profiles/branch-code/fixture/verify.py);
+      opencode_profiles.py (pending_independent + finalize-review) and
+      lane_gate.py (resolve_independent_reviews) implement harness verification.
+  blockers_and_gaps:
+    s4_to_s5_promote_blocked_on_con01: >-
+      con01 is the only S4 host, and lane_gate.review() returns decision=hold:
+      (1) 1 safety-critical hold on cms-auto-health-batch-staleness-cards-pe-ffbd50
+      (tool_denials=2 at 07:31Z before clean completion at 07:48Z) — design
+      question open on manual card opencode-lane-review-hold-outcome-clearing (OPS-3842);
+      (2) S4 aggregate is jobs=10, verified=9 (rate=0.9 < 1.0 gate due to
+      opencode-lane-s4-write-job-program-note-v2 attempt-1 missing_artifact)
+      and tool_denials_total=2 (> 0 gate). lane_gate promote mechanically refuses.
+    board_dispatch_s5_wiring_missing: >-
+      branch-code/profile.yml keeps unattended=false intentionally;
+      runner-agent.py prepare_profile_dispatch() only admits artifact-write at
+      s4_open (not branch-code/branch_code even at S5);
+      finish_profile_dispatch() requires verification_status=='complete'
+      (incompatible with independent_devin pending_independent);
+      board-api.py does not yet admit branch_code envelopes.
+  escalation: >-
+    Board request phase-3-s4-artifact-write-is-done-on-con-293de7 raised on
+    OPS-3655 asking Tony to pick the S5 path: supervised-s5-pilot (resolve
+    OPS-3842 or fast-track con01 S5 + wire branch-code/independent_devin
+    closeout + 1 supervised pilot), clean-s4-first, or hold-s5.
+
+tests_run:
+  - python3 -m unittest tests/devnest/test_opencode_profiles.py tests/devnest/test_lane_gate.py -> 190/191 pass (only pre-existing master fail test_bad_finalization_does_not_hide_safety_rollback)
+  - python3 -m unittest tests/test_ssot_validate_refs.py -> 6/6 pass
+
+rollback: >-
+  Verification + trail + outcome doc only; no runtime host state or code
+  paths mutated. git revert of the trail/outcome commit reverses everything.

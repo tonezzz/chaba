@@ -1,0 +1,57 @@
+id: mddb-reembed-minority-768dim-collections
+title: Re-embed 11 minority-768dim mddb collections to bge-m3
+column: backlog
+updated: 2026-12-31 15:38
+priority: medium
+ansible: 'na: HTTP API POST /v1/vector-reindex + queryVector probe on mddb :11023, no host/systemd changes'
+tags:
+- mddb
+- memory
+- embeddings
+spec: 'Follow-up from mddb-reembed-legacy-768dim-collections (MEM-3674). Running flat queryVector@768 vs @1024 (topK=1000,
+  threshold=-1.0) across all :11023 collections surfaced 11 additional collections with minority 768-dim vectors
+  (missed by MEM-3645''s sq sameDimension majority check, or <10 chunks for personal-michael): ada-ha-bank-developer-tony
+  (31 @768 / 36 @1024), ada-ha-bank-note-tony (27 / 29), ada-ha-bank-github (30 / 34), ada-ha-bank-people (34 /
+  50), ada-ha-bank-personal-michael (4 / 4), ada-ha-nlm-answers-tony (35 / 101), ada-ha-bank-personal-tony (39 /
+  206), ada-ha-bank-purchase (8 / 41), ada-ha-bank-general (36 / 343), ada-ha-bank-projects-tony (6 / 167), and
+  ada-ha-bank-devin-handoff (351 @768 / 93,386 total docs). Wait until ada-ha-bank-devin-tony (reindex_45d12e6182cfc088)
+  finishes before launching devin-handoff so embed-pool-shim (:11436) is not contended. Force-reindex the 10 small
+  Ada banks first (POST /v1/vector-reindex {collection, force:true, async:true}), then handle ada-ha-bank-devin-handoff
+  (or targeted doc-level re-add/reindex for its ~351 legacy docs). Verify 0 hits at @768 via `python3 scripts/mddb/probe-vector-dims.py
+  --fail-on-768`.'
+ref: MEM-3852
+comms:
+- at: 2026-12-31 15:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-31 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-reembed-legacy-768dim-collections'' (doing/running shares
+    768, 768dim, bge, collection, dim, legacy)'
+- at: 2026-12-31 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stale-quantized-ann-checkpoint-db70e3'' (backlog/idle
+    shares 11023, collection, flat, vector)'
+- at: 2026-12-31 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares handle,
+    wait)'
+- at: 2026-12-31 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-chaba-mode-session-summary-wri-1c17d7'' (backlog/queued
+    shares hit, personal)'
+- at: 2026-12-31 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nondevin-session-end-capture'' (doing/running shares handoff, until)'
+- at: 2026-12-31 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares force,
+    until)'
+- at: 2026-12-31 15:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-land-chaba-mode-summary-deploy'' (backlog/queued shares
+    personal)'

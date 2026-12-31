@@ -31,8 +31,8 @@ def _load(name: str, path: Path):
     return mod
 
 
-vp = _load("vi_paper", REPO / "scripts" / "vi-paper.py")
-vbt = _load("vi_backtest", REPO / "scripts" / "vi-backtest.py")
+vp = _load("vi_paper", REPO / "scripts" / "trading" / "vi" / "vi-paper.py")
+vbt = _load("vi_backtest", REPO / "scripts" / "trading" / "vi" / "vi-backtest.py")
 
 FY = ["2021-12-31", "2022-12-31", "2023-12-31", "2024-12-31",
       "2025-12-31"]

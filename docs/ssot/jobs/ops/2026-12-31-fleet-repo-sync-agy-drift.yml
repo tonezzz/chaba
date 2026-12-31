@@ -1,0 +1,61 @@
+id: 2026-12-31-fleet-repo-sync-agy-drift
+date: 2026-12-31
+area: ops
+title: fleet-repo-sync convergence clearing runner-agent drift on con01/mn01/tony-omen
+card: opencode-lane-s5-supervised-pilot
+ref: OPS-3855
+status: verified
+
+context: >-
+  OPS-3855 queued executor=antigravity while con01/mn01/tony-omen deferred
+  with "installed runner-agent drifted from repo". Read-only diagnosis showed
+  all three exec checkouts still at 2fdbbce5203 (2026-12-31 14:58:55 +0700),
+  before the lane/runner commits they needed; source and installed runner-agent
+  hashes differed. Their chaba-repo-sync timers were not due until about
+  16:01-16:04, so the existing fleet-repo-sync converge was run early.
+
+targets: [con01, mn01, tony-omen]
+controller: tony-dell
+playbook: ansible/playbooks/fleet-repo-sync.yml
+preflight: >-
+  ansible-playbook playbooks/fleet-repo-sync.yml --check --diff --limit
+  "con01:mn01:tony-omen" completed with ok=3 changed=0 unreachable=0 failed=0
+  on each host (check mode previews only by design).
+backup:
+  note: timestamped installed-binary sibling copies before converge
+  paths:
+    - con01:~/.local/bin/runner-agent.pre-repo-sync-20261231-155219
+    - mn01:~/.local/bin/runner-agent.pre-repo-sync-20261231-155219
+    - tony-omen:~/.local/bin/runner-agent.pre-repo-sync-20261231-155219
+apply: >-
+  scripts/ansible-run.sh playbooks/fleet-repo-sync.yml --limit
+  "con01:mn01:tony-omen" from tony-dell; serial convergence succeeded rc=0,
+  one changed host state per target, no unreachable/failed. This playbook uses
+  each host's scripts/git-safe-pull.sh and does not restart runner-agent.
+verification:
+  repo_head: 1165dda95e6 (2026-12-31 15:51:05 +0700) on all three targets
+  runner_agent_sha256: 01112654c6368e8a8bd5bff1e3a618dfa06120cd017aeaf16d422a46ce8551c4
+  hash_identity: >-
+    sha256(~/CascadeProjects/chaba/scripts/board/runner-agent.py) ==
+    sha256(~/.local/bin/runner-agent) on con01, mn01, and tony-omen.
+  consumer_proof: >-
+    /queue at 2026-12-31 15:54 reports avail=ok and
+    lanes.antigravity={ok:true, enabled:true, auth:api_key,
+    model:gemini-4-hydrogen-high} on con01, mn01, and tony-omen.
+  independence_note: >-
+    OPS-3855 had already claimed on tony-macbook at 15:51 and started at
+    15:52, so this convergence removed the other hosts' drift blocker but was
+    not the cause of the OPS-3855 claim.
+rollback: >-
+  Restore the timestamped runner-agent backup on a target if needed, then run
+  git-safe-pull/sync-runner-tools again or re-run fleet-repo-sync. The repo
+  checkout itself remains normal upstream master; no force/reset/destructive
+  operation was used.
+lessons:
+  - >-
+    Runner drift immediately after lane-expansion merges is often just the
+    hourly/15-minute exec-checkout convergence lag. Hash repo source and
+    installed binary before mutating; here both sides were stale together.
+  - >-
+    fleet-repo-sync.yml is the safe narrow accelerator because it uses the
+    host's normal git-safe-pull path and does not restart runner-agent.

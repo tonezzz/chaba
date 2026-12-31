@@ -8,7 +8,7 @@ Tony approved test-harness-first + TH scope 2026-12-14).
 The gym lets agents (clawbot, hermes, devin, …) submit a trading
 "skill" — a declarative strategy spec — and get back a verdict from
 the same metrics contract the monthly scoreboard uses
-(`scripts/vi-evaluate.py`, `docs/reports/vi-eval-*.json`).
+(`scripts/trading/vi/vi-evaluate.py`, `docs/reports/vi-eval-*.json`).
 
 ## Skill file schema (`skills/*.yml`)
 
@@ -57,7 +57,7 @@ lists — they unpack exactly like the builtin tuples.
 ## How the pieces fit
 
 - **Registry/loader** — `load_skill_registry()` in
-  `scripts/vi-evaluate.py` reads `skills/*.yml` and merges them into
+  `scripts/trading/vi/vi-evaluate.py` reads `skills/*.yml` and merges them into
   the strategy set under the `skill-<id>` namespace, so a skill can
   never shadow the 13 builtins. The monthly `vi-eval` job picks up new
   skills automatically; a malformed file is skipped with a stderr
@@ -69,7 +69,7 @@ lists — they unpack exactly like the builtin tuples.
   window; only the monthly job's sealed pass produces verdicts (see
   "Sealed window protocol" below). `--sealed-from YYYY-MM-DD` moves
   the boundary; `--sealed` forces a sealed pass on the job host.
-- **Eval door** — `scripts/vi-skill-eval.py --skill <file.yml>` is the
+- **Eval door** — `scripts/trading/vi/vi-skill-eval.py --skill <file.yml>` is the
   agent-facing entry point. It prints a `skill-eval-verdict` JSON to
   stdout and writes nothing to ledgers or `docs/reports/` (read-only
   on ledgers by design).
@@ -101,7 +101,7 @@ Anti-overfit layer: agents tune on pre-seal data; the sealed tail is
 scored honestly, once a month, by the job — and its verdicts never
 leave the job host.
 
-- **Boundary** — `SEAL_QUARTERS = 8` in `scripts/vi-evaluate.py`; the
+- **Boundary** — `SEAL_QUARTERS = 8` in `scripts/trading/vi/vi-evaluate.py`; the
   sealed window is the last 8 quarterly score dates before
   `SCORE_END` (currently 2024-12-31..2026-09-30). `--sealed-from
   YYYY-MM-DD` overrides it (both `vi-evaluate.py` and
@@ -127,7 +127,7 @@ leave the job host.
   timestamp, host, user, `via` (`job_cgroup`/`cli_flag`), git HEAD,
   window, strategy count, artifact path. Off-job `--sealed` use shows
   up here as `job_cgroup: false`.
-- **Consumers** — `scripts/vi-skill-eval.py` reads the newest
+- **Consumers** — `scripts/trading/vi/vi-skill-eval.py` reads the newest
   non-partial sealed artifact on the local host for
   `acceptance.sealed_oos`. The sealed bar is the screen bar applied to
   the sealed window: `n_obs >= MIN_OBS` at 3m with no
@@ -173,7 +173,7 @@ checkout) where sealed artifacts exist.
      flight (409 when busy); `GET /health` + `GET /skills` for
      discovery. It runs the same stages 1-2 and can never see or emit
      sealed verdicts.
-   - CLI: `python3 scripts/vi-skill-eval.py --skill skills/<id>.yml`
+   - CLI: `python3 scripts/trading/vi/vi-skill-eval.py --skill skills/<id>.yml`
      on any host with the chaba exec checkout and network access to
      Yahoo/siamchart (first run populates `data/` caches; later runs
      reuse `data/vi-eval/panel-th.json`). `--limit N` exists for smoke

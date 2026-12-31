@@ -24,7 +24,7 @@ def _load(name, rel):
     return mod
 
 
-ed = _load("vi_us_edgar", "scripts/vi-us-edgar.py")
+ed = _load("vi_us_edgar", "scripts/trading/vi/vi-us-edgar.py")
 
 
 def _facts(usgaap=None, dei=None):
@@ -202,7 +202,7 @@ class TestSectorAdjustments(unittest.TestCase):
     def test_financials_neutralized(self):
         import importlib.util as iu
         spec = iu.spec_from_file_location(
-            "vi_us_score", REPO / "scripts" / "vi-us-score.py")
+            "vi_us_score", REPO / "scripts" / "trading" / "vi" / "vi-us-score.py")
         vs = iu.module_from_spec(spec)
         spec.loader.exec_module(vs)
         excl, deg, ovr = vs.sector_adjustments("Financial Services")
@@ -213,7 +213,7 @@ class TestSectorAdjustments(unittest.TestCase):
     def test_reit_excluded(self):
         import importlib.util as iu
         spec = iu.spec_from_file_location(
-            "vi_us_score", REPO / "scripts" / "vi-us-score.py")
+            "vi_us_score", REPO / "scripts" / "trading" / "vi" / "vi-us-score.py")
         vs = iu.module_from_spec(spec)
         spec.loader.exec_module(vs)
         excl, _, _ = vs.sector_adjustments("Real Estate")
@@ -222,7 +222,7 @@ class TestSectorAdjustments(unittest.TestCase):
     def test_utility_degraded(self):
         import importlib.util as iu
         spec = iu.spec_from_file_location(
-            "vi_us_score", REPO / "scripts" / "vi-us-score.py")
+            "vi_us_score", REPO / "scripts" / "trading" / "vi" / "vi-us-score.py")
         vs = iu.module_from_spec(spec)
         spec.loader.exec_module(vs)
         excl, deg, ovr = vs.sector_adjustments("Utilities")

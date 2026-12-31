@@ -1,7 +1,7 @@
 id: opencode-lane-s4-write-job-regex-terms-v2
 title: opencode lane s4 write job regex terms v2
-column: doing
-updated: 2026-12-31 15:11
+column: done
+updated: 2026-12-31 15:16
 priority: medium
 spec: 'S4 write job 5 (of 5) — part of opencode-lane-promote-con01-s4-program. This job exercises the reports/ write
   root AND the verifier regex + min-terms arms.
@@ -72,13 +72,17 @@ action:
   touched_paths:
   - evals/opencode-lane/profiles/artifact-write/fixture/verify.py
   - host:con01
-  status: running
+  status: done
   queued_at: 1798704578
   attempts: 1
   last_failure: 'profile admission refused — reasons: concurrency_cap:2>=2 | exit=2 | devin-task-opencode-lane-s4-write-job-regex-terms-v2-1798704193.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-opencode-lane-s4-write-job-regex-terms-v2-1798704193.service:
     Failed with result ''exit'
   runner: con01
+  result: 'exit=0 -opencode-lane-s4-write-job-regex-terms-v2-1798704667.service - runner opencode-lane-s4-write-job-regex-terms-v2
+    staged read-only profile. | devin-task-opencode-lane-s4-write-job-regex-terms-v2-1798704667.service: Consumed
+    10.421s CPU time.'
+  verified: true
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3839
 comms:
@@ -169,5 +173,30 @@ comms:
   from: chaba
   text: started devin-task-opencode-lane-s4-write-job-regex-terms-v2-1798704667 on con01 (dispatch executor=opencode
     profile=artifact-write model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-31 15:12
+  from: chaba
+  text: 'staged profile closeout held: lane_envelope must be a complete job object'
+- at: 2026-12-31 15:13
+  from: con01
+  text: 'finished (ok): exit=0 -opencode-lane-s4-write-job-regex-terms-v2-1798704667.service - runner opencode-lane-s4-write-job-regex-terms-v2 '
+- at: 2026-12-31 15:13
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/opencode-lane-s4-write-job-regex-terms-v2-1798704667/artifact.out
+    sha256=4ab94d94df76d5d05ccf2a5bd744dc317ca0c1c9dc363421fbd8be6341a8ce9a; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-31 15:13
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/opencode-lane-s4-write-job-regex-terms-v2-1798704667/artifact.out
+    sha256=4ab94d94df76d5d05ccf2a5bd744dc317ca0c1c9dc363421fbd8be6341a8ce9a; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-opencode-lane-s4-write-job-regex-terms-v2-1798704667'',
+    ''commit'', ''-q'', ''-m'', ''artifact: opencode-lane-s4-write-job-regex-terms-v2 verified opencode profile-ru'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 claim:
   since: 2026-12-31 15:11
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-31 15:16
+  note: verified — evidence checks green, closing itself

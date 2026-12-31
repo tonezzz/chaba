@@ -2,7 +2,7 @@
 # vi-eval-run.yml — actuator for the multi-strategy evaluation harness
 # (DEV-2430 slice 3; card trading-skill-gym-tools-for-clawbot-herm-2eef71).
 #
-# On-demand/dispatch trigger for scripts/vi-evaluate.py on a job host's
+# On-demand/dispatch trigger for scripts/trading/vi/vi-evaluate.py on a job host's
 # exec checkout. The scheduled cadence lives in ssot.jobs.yml
 # (vi-eval-refresh, monthly); this playbook is the manual/dispatch path
 # and the fleet-verify surface.
@@ -42,12 +42,12 @@
   tasks:
     - name: Assert checkout exists
       ansible.builtin.stat:
-        path: "{{ repo }}/scripts/vi-evaluate.py"
+        path: "{{ repo }}/scripts/trading/vi/vi-evaluate.py"
       register: st_script
 
     - name: Fail early when checkout or harness missing
       ansible.builtin.fail:
-        msg: "{{ repo }}/scripts/vi-evaluate.py missing — repo-sync needed"
+        msg: "{{ repo }}/scripts/trading/vi/vi-evaluate.py missing — repo-sync needed"
       when: not st_script.stat.exists
 
     - name: Gather freshness + cache state
@@ -80,7 +80,7 @@
 
     - name: Run vi-evaluate.py (apply mode)
       ansible.builtin.command: >-
-        python3 {{ repo }}/scripts/vi-evaluate.py
+        python3 {{ repo }}/scripts/trading/vi/vi-evaluate.py
         {{ refresh_flag }} {{ limit_flag }}
       args:
         chdir: "{{ repo }}"
@@ -90,7 +90,7 @@
       poll: 30
 
     - name: Commit artifacts (pathspec-scoped)
-      ansible.builtin.command: bash {{ repo }}/scripts/vi-eval-commit.sh
+      ansible.builtin.command: bash {{ repo }}/scripts/trading/vi/vi-eval-commit.sh
       args:
         chdir: "{{ repo }}"
       register: commitrun
@@ -101,7 +101,7 @@
       poll: 10
 
     - name: Feedback delta pass
-      ansible.builtin.command: python3 {{ repo }}/scripts/vi-eval-feedback.py
+      ansible.builtin.command: python3 {{ repo }}/scripts/trading/vi/vi-eval-feedback.py
       args:
         chdir: "{{ repo }}"
       register: fbrun

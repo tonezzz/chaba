@@ -53,6 +53,14 @@ def _card(**action_kw):
             "column": "backlog", "action": a}
 
 
+def _no_profile(*a, **k):
+    """load_profile stub for claim-gating tests: raising SystemExit is
+    the 'bad profile ref' path _lane_contract_defer (KNB-3781) treats
+    as loud-at-start, so the probe bows out and claim gating decides.
+    The contract probe itself is covered by test_lane_contract_defer."""
+    raise SystemExit("profile load not stubbed")
+
+
 def _write_card(d: Path, cid: str, **fields) -> Path:
     import yaml
     card = {"id": cid}
@@ -110,7 +118,10 @@ class ClaimableContractTest(unittest.TestCase):
         # gate holds envelope-less cards (ada-card-runner, 2026-11-19)
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
 
     def test_opencode_executor_deferred_when_lanes_off(self):
         """The core no-silent-fallback case: OPENCODE_LANES=0 leaves the
@@ -216,7 +227,10 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
     def test_declared_opencode_with_envelope_claims(self):
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
 
     def test_staged_envelope_wrong_stage_defers_without_attempt(self):
         """Lane below the staged window (S2 lane vs S3 envelope) must
@@ -228,7 +242,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=lambda *a, **k: {"admit": False, "reasons": [
                 "wrong_stage:job=S3 lane=S2", "quota_exceeded:S2 did 5/5"]}))
         with mock.patch.object(self.mod, "oc_profiles_module",
@@ -243,7 +258,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=lambda *a, **k: {"admit": False, "reasons": [
                 "quota_exceeded:S3 did 20/20"]}))
         with mock.patch.object(self.mod, "oc_profiles_module",
@@ -259,7 +275,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=lambda *a, **k: {"admit": False, "reasons": [
                 "denied_class:deploy"]}))
         with mock.patch.object(self.mod, "oc_profiles_module",
@@ -307,7 +324,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         def admit(env2, **kw):
             seen["target_host"] = env2.get("target_host")
             return {"admit": True, "reasons": []}
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=admit))
         with mock.patch.object(self.mod, "oc_profiles_module",
                                return_value=fake):
@@ -319,7 +337,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=lambda *a, **k: {"admit": True, "reasons": []}))
         with mock.patch.object(self.mod, "oc_profiles_module",
                                return_value=fake):
@@ -338,7 +357,10 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
 
     def test_free_lane_card_with_envelope_claims(self):
         c = _card(lane="free_lane", lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
 
     def test_lanes_off_host_still_serves_devin_path(self):
         """OPENCODE_LANES=0 hosts never route to the opencode lane —
@@ -379,8 +401,11 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         so the card is servable — the OPS-1021 lane-forwarding route."""
         c = _card(executor="opencode", lane="free_lane",
                   lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
-        self.assertEqual(self.mod.executor_defer_reason(c), "")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
 
     def test_declared_opencode_paid_unapproved_held(self):
         """OPS-2555: executor=opencode + lane=paid_frontier + staged
@@ -408,7 +433,10 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         resolution as agent_profile."""
         c = _card(executor="opencode", profile="ops-readonly",
                   lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
 
 
 # ------------------------------------------- admission-reject surfacing
@@ -3046,7 +3074,8 @@ class LaneCircuitBreakerTest(unittest.TestCase):
         return m
 
     def _fake_lg(self, recs):
-        return types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        return types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             LANE_EXECUTOR="opencode",
             admit=lambda *a, **k: {"admit": True, "reasons": []},
             load_ledger=lambda: list(recs)))

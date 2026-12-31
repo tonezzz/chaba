@@ -19,14 +19,19 @@
 # NOT auto-appliable by converge-check phase 2; the digest card carries
 # the apply command.
 #
-# Usage (from ansible/ on the controller):
+# Usage (from ansible/ on the controller — gated applies via scripts/ansible-run.sh):
 #   ansible-playbook -i inventory/hosts.yml playbooks/ollama-models.yml
 #   ansible-playbook -i inventory/hosts.yml playbooks/ollama-models.yml \
 #     --limit tony-omen
 #   ansible-playbook -i inventory/hosts.yml playbooks/ollama-models.yml \
-#     --limit tony-omen -e ollama_models_apply=true
+#     --check --diff --limit tony-omen -e ollama_models_apply=true
+#   cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/ollama-models.yml \
+#     --limit tony-omen -e ollama_models_apply=true -e card_id=<card>
 # Default run is a read-only report (probes run under --check too).
-# Apply needs --limit; pulls can be GBs — /api/pull holds for hours.
+# Gated apply requires --limit <host>, -e ollama_models_apply=true, and
+# card traceability (-e card_id=<card> or -e card_ref=<ref>) on real
+# applies (skipped under --check so converge-check previews work); pulls
+# can be GBs — /api/pull holds for hours.
 
 - name: Ollama model catalog — ssh-managed hosts
   hosts: ollama_managed
@@ -45,18 +50,21 @@
       register: om_litellm
       changed_when: false
       failed_when: false
+      check_mode: false
       delegate_to: localhost
       when: inventory_hostname == 'idc02'
 
     - name: Fold litellm leg check into facts
       ansible.builtin.set_fact:
         om_litellm_drift: >-
-          {{ 'verdict=drift' in (om_litellm.stdout | default('')) }}
+          {{ ('verdict=drift' in (om_litellm.stdout | default('')))
+             or ((om_litellm.rc | default(0) | int) != 0) }}
         om_litellm_detail: >-
-          {{ (om_litellm.stdout_lines | default([])
-              | select('match', 'OLLAMA-CATALOG DRIFT')
-              | map('regex_replace', '^OLLAMA-CATALOG DRIFT ', '')
-              | join('; '))[:400] }}
+          {{ ((om_litellm.stdout_lines | default([])
+               | select('match', 'OLLAMA-CATALOG DRIFT')
+               | map('regex_replace', '^OLLAMA-CATALOG DRIFT ', '')
+               | join('; '))
+              or (om_litellm.stderr | default('catalog check rc=' ~ (om_litellm.rc | default('?')))))[:400] }}
       when: inventory_hostname == 'idc02'
 
     - name: Converge this host's ollama catalog

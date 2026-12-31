@@ -16,7 +16,7 @@ Joins three forward-accumulating feeds into one alert surface:
 
 Outputs:
   docs/reports/set-pump-watch-<date>.{json,md}  (committed via
-     scripts/set-pump-watch-commit.sh)
+     scripts/trading/set/set-pump-watch-commit.sh)
   board-api heartbeat comment on tracker set-pump-watch-tracker every run
   Telegram (ChabaGold via live/tg_send.py) ONLY when flags fire — a daily
      all-clear TG is noise.

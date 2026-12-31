@@ -1,0 +1,69 @@
+id: chaba-phone-debug-ui-open-crashlog-clear
+title: 'chaba-phone: DebugServer /crashlog/clear + /ui/open routes and clear UI'
+column: done
+updated: 2026-12-31 15:37
+brief: Expose POST /crashlog/clear and POST /ui/open on DebugServer (:8001) plus an in-app clear crashlog button
+  so stale crashlogs stop showing WARN forever and remote UI smoke can open any module.
+priority: medium
+tags:
+- chaba-phone
+- debug
+spec: Add DebugLog.clearCrashlog(), UiNav StateFlow navigation bus wired into ChabaHome, POST /crashlog/clear and
+  POST /ui/open (validating module against Modules.byId or home) in DebugServer.kt, and a clear crashlog card in
+  ToolsScreen when a crashlog exists.
+ref: OPS-3844
+comms:
+- at: 2026-12-31 15:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-compose-ui-tests'' (doing/idle shares button, chabahome,
+    toolsscreen, uinav)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (backlog/queued shares debug, debugserver,
+    expose)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares route, wired)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bench-triage-live-corpus-safe-close'' (backlog/idle shares button)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-review-hold-outcome-clearing'' (backlog/idle shares
+    clear)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/queued shares
+    home, remote)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares against, home)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (review/done shares exist,
+    home)'
+- at: 2026-12-31 15:17
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31, ansible=na: Android app code in chaba-phone repo — no host/service
+    config by devin: initial card catalog from Chaba App quality audit'
+- at: 2026-12-31 15:24
+  from: devin
+  text: '[antigravity] Shipped in chaba-phone @ 00312c8 (vc134 / 0.9.134+00312c8, sha256=3cf5d927f2e934257269ae129485cb1f62c86b6ada79ab7f6f423a03fbd9ddf2):
+    added DebugLog.clearCrashlog(), UiNav StateFlow bus wired into ChabaHome, POST /crashlog/clear and POST /ui/open
+    on DebugServer (:8001), and conditional Clear crashlog card in ToolsScreen. Verified tests + live vc134 on dell
+    LAN mirror.'
+- at: 2026-12-31 15:24
+  from: devin
+  text: moved doing -> review
+- at: 2026-12-31 15:37
+  from: tony
+  text: closed by tony
+spec_verified: '2026-12-31'
+ansible: 'na: Android app code in chaba-phone repo — no host/service config'
+review_kind: verify
+action:
+  status: done

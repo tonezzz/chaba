@@ -132,6 +132,12 @@ run_check "tool-surfaces drift (repo)" bash -c "
   python3 '$ROOT/scripts/gen-tool-surfaces.py' --check --repo-only --host tony_dell
 " || true
 
+# 3e. Programs catalog freshness gate — committed docs/ssot/generated/programs.yml
+# must equal a fresh render from ssot.programs.yml + live kanban cards.
+run_check "programs catalog render" bash -c "
+  python3 '$ROOT/scripts/render-programs-catalog.py' --check
+" || true
+
 # 4. No tracked .env / secret-looking files (allow .env.example/.sample)
 run_check "no tracked dotenv files" bash -c "
   DOTENV=$(git -C "$ROOT" ls-files | grep -E '\\.env$|\\.env\\.[^.]+$' | grep -vE '\\.env\\.(example|sample)$' || true)

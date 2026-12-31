@@ -1,7 +1,7 @@
 id: weaviate-cms-pages-bench-arm-mddb-export
 title: weaviate CMSPage bench arm — mddb ada-cms-pages export + hybrid retrieval bench (decides dual-store a/b)
 column: backlog
-updated: 2026-12-31 14:58
+updated: 2026-12-31 15:36
 brief: 'Bench-before-build step from weaviate-ada-cms-pages-coverage-dual-sto-5c5a49: one-shot export of mddb ada-cms-pages
   banks into a weaviate CMSPage class, extend the retrieval bench with a cms-pages weaviate arm, and let recall@5/MRR
   decide whether the recurring sync job (option a) is worth building or we stay mddb-only (option b).'
@@ -70,10 +70,8 @@ action:
   - scripts/chunk-text.py
   - scripts/weaviate/schema.json
   status: queued
-  queued_at: 1798703874
+  queued_at: 1798705085
   task_class: verify_only
-  executor: claude
-  executor_source: queue
   attempts: 1
   last_failure: 'exit=1 evin-task-20261231-145432-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
     | devin-task-20261231-145432-gate-first-do-not-start-ingest.service: Consumed 5.070s CPU time over 5.417s wall
@@ -84,6 +82,8 @@ action:
   result: 'exit=1 evin-task-20261231-145432-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
     | devin-task-20261231-145432-gate-first-do-not-start-ingest.service: Consumed 5.070s CPU time over 5.417s wall
     clock time, 291.2M memory peak.'
+  executor: antigravity
+  executor_source: queue
 ref: MEM-3691
 comms:
 - at: 2026-12-30 03:11
@@ -431,5 +431,73 @@ comms:
 - at: 2026-12-31 14:58
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 1.13 > 0.8)'
+- at: 2026-12-31 15:18
+  from: devin
+  text: 'routing edited: executor cleared by devin: claude-limit: divert queued claude card while BillingHold active'
+- at: 2026-12-31 15:18
+  from: devin
+  text: 'put on hold — claude-limit: unqueue for fresh routing'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=verify_only; claude pool unavailable)
+- at: 2026-12-31 15:18
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (scripts/bench-retrieval-mddb-weaviate.py);
+    ssot-jobs-yaml-lint-at-write-door (docs/ssot/jobs); vi-set-fcf-scorer-consumer (docs/ssot/jobs); weaviate-ada-cms-pages-coverage-dual-sto-5c5-spec-gap-474bbd
+    (host:kk-dev) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'idc02 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'idc03 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'mn01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'con01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:19
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:19
+  from: chaba
+  text: 'tony-macbook defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the
+    card stays queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:31
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:34
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — antigravity lane claims held (source=fleet host=tony-dell
+    expires=2026-12-31T08:49:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — antigravity lane claims held (source=fleet host=tony-dell expires=2026-12-31T08:49:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 claim:
   since: 2026-12-31 14:52
