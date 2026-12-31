@@ -1,7 +1,7 @@
 id: opencode-lane-closeout-exit-code-mismatch-7a1c
 title: 'opencode lane: closeout reverify fails on exit_code mismatch despite run.json success'
 column: review
-updated: 2026-12-31 20:03
+updated: 2026-12-31 20:08
 priority: medium
 tags:
 - opencode-lane
@@ -205,6 +205,13 @@ comms:
     sha256=1e42228ad2fb9d29f329071bc28f7e23858f1c8441f4440eb5fbeff6b2b491b8; no source changes or code merge claimed;
     artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-opencode-lane-closeout-exit-code-mismatch-7a1c-179872'',
     ''commit'', ''-q'', ''-m'', ''artifact: opencode-lane-closeout-exit-code-mismatch-7a1c verified opencode pro'
+- at: 2026-12-31 20:08
+  from: devin
+  text: 'ROOT CAUSE NARROWED (2026-12-31, tony-omen attempt 2 of bench-quadlets): profile-result.json shows verdict=pass,
+    artifact_landed=true, verification_status=complete — but taskdir/exit_code=1 and the unit exited status=1/FAILURE
+    after ~27s. The denials field shows the agent tried shell:mkdir -p evals/opencode-lane/out + shell:python3 -c
+    writes — DENIED by the ops-bounded-report profile (read-only shell). Artifact still landed (allowed write tool)
+    and the held-out verifier passed, yet the opencode '
 ref: OPS-3873
 claim:
   since: 2026-12-31 20:02
