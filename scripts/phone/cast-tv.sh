@@ -33,6 +33,12 @@
 #   CAST_PLAYER   media_player entity      (default media_player.tony_tv_cast)
 #   PLUG_ENTITY   TV power plug            (default switch.plug_tv)
 #   CAST_SEG      capture segment seconds  (default 3 — display hint only)
+#   CAST_LAN_PREFIX  home-LAN IPv4 prefix the Chromecast can reach
+#                 (default 192.168.2. — start fails fast when the phone's
+#                 only IPv4s are tailnet/NAT'd e.g. 172.20.10.x hotspot)
+#   PHONE_DEBUG_TOKEN  token for the native app's DebugServer :8001
+#                 (default: DEBUG_TOKEN read from ../host/chaba-phone/
+#                 phoneapp.py; used by status + the LAN pre-flight)
 
 set -euo pipefail
 
@@ -45,6 +51,8 @@ HA_BASE="${HA_BASE:-https://tony-omen.taila0626a.ts.net:8123}"
 CAST_PLAYER="${CAST_PLAYER:-media_player.tony_tv_cast}"
 PLUG_ENTITY="${PLUG_ENTITY:-switch.plug_tv}"
 CAST_SEG="${CAST_SEG:-3}"
+CAST_LAN_PREFIX="${CAST_LAN_PREFIX:-192.168.2.}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # --- ssh prefix: explicit override, else first existing key -------------
 if [ -z "${PHONE_SSH:-}" ]; then
@@ -95,6 +103,41 @@ phone_ok() {
     phone 'echo ok' >/dev/null 2>&1
 }
 
+# --- DebugServer :8001 (native app) — survives Termux freezes; binds
+# loopback+tailnet. Token is the same DEBUG_TOKEN phoneapp.py presents.
+debug_token() {
+    if [ -n "${PHONE_DEBUG_TOKEN:-}" ]; then
+        printf '%s' "$PHONE_DEBUG_TOKEN"; return 0
+    fi
+    local pa="$SCRIPT_DIR/../host/chaba-phone/phoneapp.py"
+    if [ -f "$pa" ]; then
+        sed -n 's/^[[:space:]]*DEBUG_TOKEN = "\([^"]*\)".*/\1/p' "$pa" | head -1
+    fi
+    return 0
+}
+
+debug_status() { # inner status JSON on stdout, empty when unreachable
+    local tok; tok=$(debug_token)
+    [ -n "$tok" ] || return 0
+    curl -sf -m 8 -H "X-Debug-Token: $tok" -H 'Content-Type: application/json' \
+        "http://$PHONE_TAILNET:8001/cmd" -d '{"cmd":"status"}' 2>/dev/null \
+    | python3 -c 'import json,sys
+try:
+    outer=json.load(sys.stdin)
+    print(json.dumps(json.loads(outer.get("result") or "{}")))
+except Exception:
+    pass' 2>/dev/null || true
+}
+
+phone_lan_ips() { # every candidate phone IPv4 (debugserver wifi_ip + ip addr)
+    {
+        debug_status | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("wifi_ip") or "")
+except Exception: pass' 2>/dev/null
+        phone 'ip -4 addr show 2>/dev/null | sed -n "s/.* inet \([0-9][0-9.]*\)\/.*/\1/p" | sort -u' 2>/dev/null || true
+    } | grep -v '^$' | sort -u
+}
+
 stream_url() {
     # hls-serve binds the tailnet IP too — /healthz reports the LAN IP the
     # Chromecast must use (it cannot route to the tailnet). Fallback: ask
@@ -129,7 +172,30 @@ cmd_start() {
     if ! phone_ok; then
         echo "phone unreachable over ssh :$PHONE_PORT — Termux likely frozen" >&2
         echo "(CachedFreezerManager: unlock the phone once; watchdog may also recover it)" >&2
+        echo "(run 'cast-tv.sh status' — it probes the native app's DebugServer :8001," >&2
+        echo " which stays up through Termux freezes and reports live wifi_ip/batt)" >&2
         exit 1
+    fi
+
+    # Pre-flight: the Chromecast can only reach the phone on the home LAN.
+    # A tailnet-alive but off-LAN phone (hotspot/extender NAT, e.g.
+    # 172.20.10.x) still captures + serves, but the TV can never fetch the
+    # playlist — fail fast here instead of after the 90s+30s waits.
+    local lan_ips
+    lan_ips=$(phone_lan_ips)
+    if ! printf '%s\n' "$lan_ips" | grep -q "^${CAST_LAN_PREFIX}"; then
+        if [ "$phone_only" = 1 ]; then
+            echo "WARN: phone not on home LAN (${CAST_LAN_PREFIX}*) — Chromecast cannot" >&2
+            echo "      reach it; continuing anyway (--phone-only). IPs: ${lan_ips:-none}" >&2
+        else
+            echo "phone is NOT on the home LAN (${CAST_LAN_PREFIX}*) — the Chromecast" >&2
+            echo "cannot reach the HLS URL. phone IPv4s: ${lan_ips:-none}" >&2
+            echo "fix: rejoin the phone to home wifi — a hotspot/extender (e.g." >&2
+            echo "172.20.10.x) is NAT'd and unreachable from 192.168.2.x. Check without" >&2
+            echo "ssh: curl -H 'X-Debug-Token: <token>' http://$PHONE_TAILNET:8001/cmd" >&2
+            echo "-H 'Content-Type: application/json' -d '{\"cmd\":\"status\"}'" >&2
+            exit 1
+        fi
     fi
 
     if phone 'test -f ~/cast-hls.on' 2>/dev/null; then
@@ -149,7 +215,7 @@ cmd_start() {
         exit 1
     fi
 
-    local url; url=$(stream_url)
+    local url; url=$(stream_url || true)
     if [ -z "$url" ]; then
         echo "hls-serve /healthz did not report a LAN IP — is the phone on wifi?" >&2
         phone 'curl -s -m 5 http://127.0.0.1:'"$CAST_PORT"'/healthz' >&2 || true
@@ -239,10 +305,24 @@ cmd_status() {
         phone "test -f ~/cast-hls.on && echo 'flag: armed' || echo 'flag: absent';
               pgrep -af 'cast-hls[.]sh|hls-serve[.]py' || echo 'pipeline procs: none';
               ls -la '$CASTDIR/' 2>/dev/null | tail -6" || true
+        local ips; ips=$(phone_lan_ips)
+        if printf '%s\n' "$ips" | grep -q "^${CAST_LAN_PREFIX}"; then
+            echo "lan: on home LAN (${CAST_LAN_PREFIX}*) — ${ips//$'\n'/ }"
+        else
+            echo "lan: NOT on home LAN (${CAST_LAN_PREFIX}*) — Chromecast cannot reach" >&2
+            echo "     the stream. IPs: ${ips:-none} (rejoin home wifi)" >&2
+        fi
     else
-        echo "phone: UNREACHABLE (frozen/off-tailnet?)"
+        echo "phone: UNREACHABLE via ssh :$PHONE_PORT (Termux frozen/off-tailnet?)"
+        local st; st=$(debug_status)
+        if [ -n "$st" ]; then
+            echo "debugserver :8001 ALIVE — native app up, Termux cgroup likely frozen:"
+            printf '%s' "$st" | python3 -m json.tool 2>/dev/null | sed 's/^/  /' || printf '  %s\n' "$st"
+        else
+            echo "debugserver :8001: no answer either (native app down or tailnet broken)"
+        fi
     fi
-    local url; url=$(stream_url)
+    local url; url=$(stream_url || true)
     echo "stream url: ${url:-<(hls-serve not answering)>}"
     echo "player $CAST_PLAYER: $(ha_get "$CAST_PLAYER")  plug $PLUG_ENTITY: $(ha_get "$PLUG_ENTITY")"
 }
@@ -251,6 +331,6 @@ case "${1:-}" in
     start)  shift; cmd_start "$@" ;;
     stop)   cmd_stop ;;
     status) cmd_status ;;
-    url)    u=$(stream_url); [ -n "$u" ] && echo "$u" || { echo "no stream" >&2; exit 1; } ;;
+    url)    u=$(stream_url || true); [ -n "$u" ] && echo "$u" || { echo "no stream" >&2; exit 1; } ;;
     *) echo "usage: $0 {start [--phone-only]|stop|status|url}" >&2; exit 2 ;;
 esac
