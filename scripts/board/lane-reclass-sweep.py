@@ -56,8 +56,8 @@ TIME_BUDGET_S = int(os.environ.get("LANE_RECLASS_BUDGET_S", "240"))
 MAX_CLASSIFY = int(os.environ.get("LANE_RECLASS_MAX_CLASSIFY", "400"))
 # executors this sweep may queue — devin is deliberately absent (the
 # devin cap belongs to auto_dispatch_batch / kanban-dispatch)
-POOL_EXECUTORS = {"opencode", "claude", "kk_mac_local", "script",
-                  "nlm_batch", "opencode-lite"}
+POOL_EXECUTORS = {"opencode", "claude", "antigravity", "kk_mac_local",
+                  "script", "nlm_batch", "opencode-lite"}
 FIELDS = ("id,ref,title,column,action,requests,recoverability,tags,"
           "priority,updated,brief,spec,awaiting_action")
 
@@ -125,12 +125,49 @@ def active_brakes() -> set:
     return out
 
 
+def ready_lane_pools() -> dict:
+    """Executor -> count of non-stale, claim-available hosts reporting
+    meta.lanes.<ex>.ok == True from GET /queue. Returns {} if no host
+    has reported meta.lanes yet (fail-open for legacy/test APIs)."""
+    try:
+        q = api_get("/queue")
+    except Exception:
+        return {}
+    hosts = q.get("hosts") or {}
+    counts: dict = {}
+    saw_meta = False
+    for hb in hosts.values():
+        if not isinstance(hb, dict) or hb.get("stale"):
+            continue
+        if hb.get("avail") and hb.get("avail") != "ok":
+            continue
+        mlanes = ((hb.get("meta") or {}).get("lanes") or {})
+        if not isinstance(mlanes, dict) or not mlanes:
+            continue
+        saw_meta = True
+        for ex, info in mlanes.items():
+            if isinstance(info, dict) and info.get("ok") is True:
+                counts[str(ex)] = counts.get(str(ex), 0) + 1
+    return counts if saw_meta else {}
+
+
+def _pool_ready(ex: str, ready_pools: dict | None,
+                brakes: set | None = None) -> bool:
+    if brakes and ({ex, "*"} & brakes):
+        return False
+    if not ready_pools:
+        return ex != "antigravity"
+    return ready_pools.get(ex, 0) > 0
+
+
 def _act(card: dict) -> dict:
     a = card.get("action")
     return a if isinstance(a, dict) else {}
 
 
-def resolved_executor(card: dict, budget: list | None = None):
+def resolved_executor(card: dict, budget: list | None = None,
+                      ready_pools: dict | None = None,
+                      brakes: set | None = None):
     """Read-only mirror of board-api's queue-time routing. Returns
     (executor, why) or (None, reason) when the card can't/shouldn't be
     queued by this sweep. Never mutates the card. `budget` (single-
@@ -157,7 +194,13 @@ def resolved_executor(card: dict, budget: list | None = None):
             return "kk_mac_local", f"task_class={tc}"
         ct = dr.claude_route(card) if hasattr(dr, "claude_route") else ""
         if ct:
-            return "claude", f"task_class={ct}"
+            if _pool_ready("claude", ready_pools, brakes):
+                return "claude", f"task_class={ct}"
+            if _pool_ready("antigravity", ready_pools, brakes):
+                return "antigravity", f"task_class={ct} (claude-divert)"
+        at = dr.agy_route(card) if hasattr(dr, "agy_route") else ""
+        if at and _pool_ready("antigravity", ready_pools, brakes):
+            return "antigravity", f"task_class={at}"
         if budget is not None:
             if budget[0] >= MAX_CLASSIFY:
                 return None, "classify-budget"
@@ -172,7 +215,13 @@ def resolved_executor(card: dict, budget: list | None = None):
         if dr.lane_envelope_plan(card, lane, REPO):
             return "opencode", why + " +envelope"
         fb_fn = getattr(dr, "lane_envelope_fallback", None)
-        fb = fb_fn(card, lane, REPO) if fb_fn else None
+        def_ex = "antigravity" if _pool_ready("antigravity", ready_pools, brakes) \
+            else "devin"
+        try:
+            fb = fb_fn(card, lane, REPO,
+                       default_executor=def_ex) if fb_fn else None
+        except TypeError:
+            fb = fb_fn(card, lane, REPO) if fb_fn else None
         fex = str((fb or {}).get("executor") or "")
         # carry the plan refusal slug (task-class-rejected, mutating-
         # intent, ...) — without it every fallback reads identically
@@ -189,7 +238,9 @@ def resolved_executor(card: dict, budget: list | None = None):
     return None, why + " ->devin"
 
 
-def eligible(card: dict, budget: list | None = None) -> tuple:
+def eligible(card: dict, budget: list | None = None,
+             ready_pools: dict | None = None,
+             brakes: set | None = None) -> tuple:
     """(queue?, executor|None, reason) for one backlog card."""
     a = _act(card)
     st = str(a.get("status") or "idle")
@@ -205,7 +256,7 @@ def eligible(card: dict, budget: list | None = None) -> tuple:
         return False, None, "recoverability R3/R4"
     if not (card.get("spec") or card.get("brief") or card.get("title")):
         return False, None, "no-spec"
-    ex, why = resolved_executor(card, budget)
+    ex, why = resolved_executor(card, budget, ready_pools, brakes)
     return (ex is not None), ex, why
 
 
@@ -233,6 +284,7 @@ def main() -> int:
         print(f"lane-reclass-sweep: /cards failed: {e}")
         return 1
     brakes = active_brakes()
+    ready_pools = ready_lane_pools()
 
     queued, skipped = [], {}
     fallback_hist = {}   # lane-envelope refusal slugs -> count (OPS-3770)
@@ -248,7 +300,7 @@ def main() -> int:
         if prev and now - float(prev.get("at") or 0) < RETRY_S \
                 and prev.get("result") != "queued":
             continue  # recently refused — don't churn the API
-        ok, ex, why = eligible(c, budget)
+        ok, ex, why = eligible(c, budget, ready_pools, brakes)
         fb_m = re.search(r"fallback->\S+\(([^)]+)\)", why or "")
         if fb_m:
             fallback_hist[fb_m.group(1)] = \

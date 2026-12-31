@@ -490,6 +490,10 @@ function matchQ(c, qq) {
       const want = EX_ALIAS[em[1]] || em[1];
       return effExec(c).toLowerCase() === want;
     }
+    if (w === 'leak:knb2301') {
+      const a = (c && c.action) || {};
+      return a.lane === 'free_lane' && a.executor === 'devin';
+    }
     return hay.includes(w);
   });
 }
@@ -1196,11 +1200,15 @@ function renderLanes() {
   const queued = (q && Array.isArray(q.queued)) ? q.queued : [];
   const hosts = (q && q.hosts && typeof q.hosts === 'object') ? q.hosts : {};
   // group queued depth by effective executor (not mislabeling unset lane as free_lane)
-  const exCounts = {};
-  let leaks = 0;
+  const exCounts = {}, stuckCounts = {};
+  let leaks = 0, totalStuck = 0;
   for (const c of queued) {
     const ex = effExec(c);
     exCounts[ex] = (exCounts[ex] || 0) + 1;
+    if (Array.isArray(c.eligible) && c.eligible.length === 0) {
+      stuckCounts[ex] = (stuckCounts[ex] || 0) + 1;
+      totalStuck++;
+    }
     const a = c.action || {};
     if (a.lane === 'free_lane' && a.executor === 'devin') leaks++;
   }
@@ -1282,21 +1290,24 @@ function renderLanes() {
   html += '<div class="flex flex-wrap gap-1 mb-1">';
   for (const p of pools) {
     const qn = exCounts[p] || 0;
+    const sn = stuckCounts[p] || 0;
     const g = EX_GLYPH[p];
     const lbl = EX_LABEL[p] || p;
     const ready = (poolHosts[p] || []).sort();
     const hold = poolHold[p] || [];
     const an = poolAct[p] || (p === 'devin' && dl ? (dl.inflight || 0) : 0);
     const metaInfo = poolMeta[p];
-    const modelShort = metaInfo && metaInfo.model
-      ? String(metaInfo.model).replace(/^gemini-\d+-/, '') : '';
     const bits = [];
     if (ready.length) bits.push(ready.join(','));
     else if (hold.length) bits.push('hold');
     if (an) bits.push(an + (poolCap[p] ? '/' + poolCap[p] : ''));
     if (qn) bits.push(qn + 'q');
+    const stuckHtml = (qn > 0 && sn > 0)
+      ? `<span class="px-1 rounded text-[9px] bg-red-950/70 border border-red-700/60 text-red-200 whitespace-nowrap">${sn === qn ? '0 elig' : sn + ' stuck'}</span>`
+      : '';
     const tipParts = [`click to filter board by ex:${p}`,
       `${qn} queued`, `${an} active`];
+    if (sn) tipParts.push(`${sn}/${qn} unclaimable (eligible=[])`);
     if (ready.length) tipParts.push(`ready: ${ready.join(', ')}`);
     if (hold.length) tipParts.push(`billing hold: ${hold.join(', ')}`);
     if (metaInfo && metaInfo.model) tipParts.push(`default: ${metaInfo.auth || '?'} · ${metaInfo.model}`);
@@ -1304,6 +1315,7 @@ function renderLanes() {
       `${g ? `<span class="ex ${g[1]}" style="margin:0">${g[0]}</span>` : ''}` +
       `<span>${esc(lbl)}</span>` +
       (bits.length ? `<span class="text-slate-400 text-[9px]">${esc(bits.join(' '))}</span>` : '') +
+      stuckHtml +
       `</button>`;
   }
   html += '</div>';
@@ -1330,8 +1342,18 @@ function renderLanes() {
       '</div>';
   } else if (!queued.length) {
     html += '<div class="text-[11px] text-slate-600 italic">queue empty</div>';
+  } else {
+    const whyZero = [];
+    if (totalStuck) whyZero.push(`${totalStuck} unclaimable`);
+    if (dl && dl.would_deny) whyZero.push(`devin ${dl.would_deny}`);
+    if (brakes.length) whyZero.push(`${brakes.length} brake${brakes.length > 1 ? 's' : ''}`);
+    html += `<div class="text-[11px] text-amber-300/90 mt-0.5">⏸ 0 active across fleet` +
+      (whyZero.length ? ` · ${esc(whyZero.join(' · '))}` : '') + `</div>`;
   }
-  if (leaks) html += `<div class="text-xs text-amber-300 mt-1">⚠ ${leaks} free_lane card${leaks > 1 ? 's' : ''} pinned executor=devin (KNB-2301 leak)</div>`;
+  if (leaks) {
+    const leakOn = /(?:^|\s)leak:knb2301(?:\s|$)/i.test(String(q || ''));
+    html += `<button type="button" data-leakfilter="knb2301" class="text-left text-xs ${leakOn ? 'text-amber-100 underline' : 'text-amber-300 hover:underline'} mt-1 cursor-pointer bg-transparent border-0 p-0" title="click to filter board to free_lane cards pinned executor=devin">⚠ ${leaks} free_lane card${leaks > 1 ? 's' : ''} pinned executor=devin (KNB-2301 leak)</button>`;
+  }
   // per-host runner readiness strip (board2/3 only — board4 uses Fleet dock)
   if (!B4 && q && q.hosts && typeof q.hosts === 'object') {
     const hs = Object.entries(q.hosts).map(([name, h]) => {
@@ -1544,6 +1566,21 @@ document.addEventListener('click', async (e) => {
   if (el) { toggleDock(el.closest('.dock')); return; }
   el = e.target.closest('.tk-head');
   if (el) { toggleTicker(); return; }
+  el = e.target.closest('[data-leakfilter]');
+  if (el) {
+    const tok = 'leak:' + el.dataset.leakfilter;
+    const parts = String(q || '').trim().split(/\s+/).filter(Boolean);
+    const has = parts.some(t => t.toLowerCase() === tok);
+    const next = has ? parts.filter(t => t.toLowerCase() !== tok)
+                     : parts.filter(t => !/^leak:/i.test(t)).concat([tok]);
+    q = next.join(' ');
+    const qi = document.getElementById('q');
+    if (qi) qi.value = q;
+    localStorage.setItem('b2-q', q);
+    renderBoard();
+    renderLanes();
+    return;
+  }
   el = e.target.closest('[data-exfilter]');
   if (el) {
     const want = el.dataset.exfilter;

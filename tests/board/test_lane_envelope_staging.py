@@ -1011,9 +1011,10 @@ class ProfileClassMapTest(_ApiCase):
         self.assertEqual(plan["action"]["task_class"], "report_triage")
 
     def test_unmapped_queue_class_still_rejected(self):
-        # no class_map on the profile — report_triage is not a lane
+        # no class_map on ops-readonly — report_triage is not a lane
         # class and must keep falling back to devin
         card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "ops-readonly",
                              "task_class": "report_triage"})
         self.assertIsNone(
             self.dr.lane_envelope_plan(card, "free_lane", REPO))
@@ -1023,6 +1024,7 @@ class ProfileClassMapTest(_ApiCase):
     def test_class_map_to_non_lane_class_rejected(self):
         self._profile_with_map({"report_triage": "branch_code"})
         card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "ops-readonly",
                              "task_class": "report_triage"})
         self.assertIsNone(
             self.dr.lane_envelope_plan(card, "free_lane", REPO))

@@ -3267,6 +3267,37 @@ CLAUDE_BILLING_HOLD_S = float(os.environ.get(
 # the file on billing_error; a clean run clears it, TTL is the backstop
 
 
+_CLAUDE_HOLD_POSTED: list[float] = [0.0]
+
+
+def _publish_claude_billing_hold(ts: float) -> None:
+    """Best-effort fleet /brake broadcast for claude billing_hold so
+    board-api and lane-reclass-sweep stop routing new cards onto an
+    exhausted Claude pool (OPS-3768). Sent once per hold timestamp."""
+    if not FLEET_BRAKE_ENABLED or ts <= 0 or _CLAUDE_HOLD_POSTED[0] == ts:
+        return
+    rem = int((ts + CLAUDE_BILLING_HOLD_S) - time.time())
+    if rem <= 0:
+        return
+    body = {"host": HOST, "family": "claude", "sig": "BillingHold",
+            "ttl_s": rem, "source": "quota", "escalate": False}
+    try:
+        req = urllib.request.Request(
+            API + "/brake", data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=FLEET_BRAKE_TIMEOUT_S) as r:
+            res = json.loads(r.read())
+        if res.get("ok"):
+            _CLAUDE_HOLD_POSTED[0] = ts
+            fams = res.get("families")
+            if isinstance(fams, dict):
+                _fleet_brake_cache_write(fams)
+            print(f"fleet brake armed: family=claude host={HOST} "
+                  f"sig='BillingHold' ttl={rem}s (board-api)")
+    except Exception as e:
+        print(f"warn: claude billing brake POST failed: {e}")
+
+
 def claude_billing_hold() -> str:
     """Board-visible hold reason while a fresh billing-dead stamp sits
     in CLAUDE_BILLING_HOLD, else "". claude auth status stays green
@@ -3279,6 +3310,7 @@ def claude_billing_hold() -> str:
     age = time.time() - ts
     if age < 0 or age > CLAUDE_BILLING_HOLD_S:
         return ""
+    _publish_claude_billing_hold(ts)
     left = int((CLAUDE_BILLING_HOLD_S - age) / 3600)
     return (f"claude billing hold ({int(age / 3600)}h old — credits "
             f"exhausted, auto-lifts in ~{left}h or on a clean run; "
@@ -3663,6 +3695,17 @@ def note_defer(card: dict, kind: str, reason: str,
     (STARVE_KINDS) self-escalate to awaiting after STARVE_N consecutive
     same-reason observations — once per starvation episode."""
     cid = card.get("id") or ""
+    # Suppress repetitive comms spam from claim-denied hosts or when
+    # launchd skips systemd-only executor=devin cards (still reported in
+    # /ready verdicts so operators retain visibility).
+    if kind == "executor" and "this runner is launchd" in str(reason):
+        return
+    try:
+        _dr_mod = dr_module()
+        if _dr_mod is not None and HOST in (_dr_mod.claim_denied_hosts() or {}):
+            return
+    except Exception:
+        pass
     key = f"{cid}:{kind}"
     log = _defer_load()
     ent = log.get(key) or {}
