@@ -335,13 +335,24 @@ class QueueEnvelopeEscapeTest(_ApiCase):
         # and the author's own executor choice is untouched too
         self.assertNotEqual(card["action"].get("executor"), "opencode")
 
-    def test_declared_executor_opencode_not_auto_staged(self):
-        """executor=opencode is the author's contract — the queue does
-        not fabricate an envelope for it (author stages their own)."""
+    def test_declared_executor_opencode_without_envelope_refused(self):
+        """KNB-3541: executor=opencode without the author's typed
+        envelope fails at the queue door instead of starving queued."""
         card = _card(action={"type": "dispatch", "executor": "opencode",
                              "lane": "free_lane"})
-        self.queue(card)
+        with self.assertRaises(ValueError) as ctx:
+            self.queue(card)
+        self.assertIn("requires action.lane_envelope", str(ctx.exception))
         self.assertNotIn("lane_envelope", card["action"])
+        self.assertNotEqual(card["action"].get("status"), "queued")
+
+    def test_declared_executor_opencode_with_envelope_queues(self):
+        env = {"id": "hand-made", "card": "c1", "executor": "opencode"}
+        card = _card(action={"type": "dispatch", "executor": "opencode",
+                             "lane": "free_lane", "lane_envelope": env})
+        res = self.queue(card)
+        self.assertTrue(res.startswith("queued"), res)
+        self.assertEqual(card["action"]["lane_envelope"], env)
 
     def test_foreign_target_host_pin_blocks_staging(self):
         """A card pinned to a different host keeps its own route — the

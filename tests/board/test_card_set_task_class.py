@@ -67,9 +67,10 @@ class CardSetTaskClassTest(unittest.TestCase):
             self._set(card, "Report Triage!")
         self.assertEqual(card["action"]["task_class"], "report_triage")
 
-    def test_task_class_edit_drops_stale_envelope(self):
+    def test_task_class_edit_invalidating_envelope_refused(self):
         # a staged envelope carries the OLD class — editing task_class
-        # must invalidate it like lane/executor edits do (OPS-2612)
+        # would invalidate it. KNB-3541 refuses the half-repaired state
+        # instead of leaving executor=opencode with no envelope.
         card = self._card(action={
             "type": "dispatch", "status": "queued",
             "lane": "free_lane", "task_class": "report",
@@ -77,8 +78,27 @@ class CardSetTaskClassTest(unittest.TestCase):
             "lane_envelope": {"executor": "opencode",
                               "task_class": "report",
                               "profile": "ops-readonly"}})
-        self._set(card, "read_only")
+        with self.assertRaises(ValueError) as ctx:
+            self._set(card, "read_only")
+        self.assertIn("requires action.lane_envelope", str(ctx.exception))
+        self.assertIn("lane_envelope", card["action"])
+
+    def test_task_class_edit_allowed_when_executor_cleared(self):
+        # the explicit repair path: drop the opencode pin in the same
+        # audited edit, then a later hold->queue can re-stage cleanly.
+        card = self._card(action={
+            "type": "dispatch", "status": "queued",
+            "lane": "free_lane", "task_class": "report",
+            "executor": "opencode",
+            "lane_envelope": {"executor": "opencode",
+                              "task_class": "report",
+                              "profile": "ops-readonly"}})
+        self.api.do_card_set(
+            card, {"set": {"task_class": "read_only", "executor": ""},
+                   "reason": "fix class and unpin for restaging"}, "devin")
         self.assertNotIn("lane_envelope", card["action"])
+        self.assertNotIn("executor", card["action"])
+        self.assertEqual(card["action"]["task_class"], "read_only")
 
     def test_frozen_while_running(self):
         card = self._card(action={

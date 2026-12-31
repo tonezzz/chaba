@@ -229,6 +229,11 @@ class BoardApiQueueWarnTest(unittest.TestCase):
                      "target_host": "idc02",
                      "artifact": "evals/opencode-lane/out/ops-1039.json",
                      "lane": "free_lane",
+                     "lane_envelope": {
+                         "executor": "opencode",
+                         "profile": "branch-code-supervised-pilot",
+                         "target_host": "idc02",
+                     },
                  }}, "tony")
             import yaml
             saved = yaml.safe_load((Path(td) / "c-re.yml").read_text())

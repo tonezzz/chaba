@@ -130,7 +130,18 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   `infrastructure/ssot.devnest-lanes.yml` marks removed/retired) —
   **`devin` is NOT a lane**: `executor=devin` is how you pin devin.
   `executor` must be in `dr.EXECUTORS`. An empty string clears the
-  field (unpin → the queue-time classifier decides). `tags` takes a
+  field (unpin → the queue-time classifier decides).
+  `executor=opencode` is envelope-bound (KNB-3541): `/card`,
+  `/card-set`, and `/action do=queue|retry` refuse the pin when
+  `action.lane_envelope` is absent or empty — the error is
+  `action.executor=opencode requires action.lane_envelope — stage
+  action.lane_envelope or drop the executor pin`. `/card-set` does not
+  author envelopes; the normal route is to leave `executor` unset and
+  pin `lane=free_lane` so queue-time staging derives the envelope, or
+  re-pin/clear the executor. A routing edit that invalidates an already
+  staged envelope (lane/executor/task_class/agent_profile/
+  artifact_contract) must clear or re-pin the executor in the same
+  audited call. `tags` takes a
   list (replace; ≤20, each ≤40 chars) or `{add:[], remove:[]}`. A
   non-empty `reason` is required — every edit appends
   `routing edited: <fields> by <from>: <reason>` to comms for audit.

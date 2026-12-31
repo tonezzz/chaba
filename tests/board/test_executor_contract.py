@@ -1418,7 +1418,10 @@ class BoardApiContractTest(unittest.TestCase):
              "action": {"type": "dispatch", "executor": "opencode",
                         "agent_profile": "ops-readonly",
                         "model": "litellm/gemini-3.5-flash-lite",
-                        "target_host": "idc02"},
+                        "target_host": "idc02",
+                        "lane_envelope": {"executor": "opencode",
+                                          "profile": "ops-readonly",
+                                          "target_host": "idc02"}},
              "queue": True}, "devin")
         import yaml
         saved = yaml.safe_load((Path(self.td.name) / "c-oc.yml")
@@ -1505,12 +1508,18 @@ class BoardApiContractTest(unittest.TestCase):
                      "action.lane_envelope must be an object")
 
     def test_opencode_task_class_requires_matching_readonly_envelope(self):
-        for tc, env in (("report", None), ("report", {"task_class": "read_only"}),
+        # KNB-3541: a missing envelope is rejected by the envelope-presence
+        # gate before the older task-class pairing validation runs.
+        self.rejects({"id": "bad-class-missing", "title": "t", "action": {
+            "type": "dispatch", "executor": "opencode",
+            "task_class": "report"}},
+            "requires action.lane_envelope")
+        for tc, env in (("report", {"task_class": "read_only"}),
                         ("branch_code", {"task_class": "branch_code"}),
                         ("diagnosis", {"task_class": "diagnosis"})):
             self.rejects({"id": "bad-class", "title": "t", "action": {
                 "type": "dispatch", "executor": "opencode", "task_class": tc,
-                **({"lane_envelope": env} if env is not None else {})}},
+                "lane_envelope": env}},
                 "executor=opencode requires a read_only/report")
 
     def test_remote_diagnosis_requires_ops_remote_read_s3_contract(self):
