@@ -1,0 +1,10 @@
+[Unit]
+Description=Master capability catalog weekly rebuild — scan+commit (job:master-catalog-rebuild, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/catalog/master-catalog-build.py
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/catalog/master-catalog-commit.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job master-catalog-rebuild --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
