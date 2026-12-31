@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
 title: 'opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap: spec-gap remainder (2 item(s))'
-column: doing
-updated: 2026-12-31 15:38
+column: review
+updated: 2026-12-31 15:41
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-194312-remainder-of-opencode-lane-cap covered only part of
   opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap''s spec — these items were declared not-done/partial
   in its outcome doc.'
@@ -93,7 +93,7 @@ action:
   - host:tony-omen
   - scripts/board/dispatch_repos.py
   - stacks/idc02/litellm/config.yaml
-  status: running
+  status: done
   queued_at: 1798640301
   executor: antigravity
   attempts: 1
@@ -103,17 +103,10 @@ action:
   llm_key_alias: chaba
   runner: tony-macbook
   task_id: 20261231-152758-remainder-of-opencode-lane-cap
+  result: 'exit=0 s":39519,"thinking_tokens":23416,"cache_read_tokens":8923012,"total_tokens":668803}}} | devin-task-20261231-152758-remainder-of-opencode-lane-cap.service:
+    Consumed 1min 14.802s CPU time over 8min 27.730s wall clock time, 452.1M memory peak.'
+  verified: true
 comms:
-- at: 2026-12-29 20:25
-  from: chaba
-  text: auto-routed to executor=claude (task_class=verify_only)
-- at: 2026-12-29 20:25
-  from: tony
-  text: card captured via board-api
-- at: 2026-12-29 20:25
-  from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 - at: 2026-12-29 20:25
   from: chaba
   text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
@@ -845,11 +838,37 @@ comms:
 - at: 2026-12-31 15:38
   from: chaba
   text: answer delivered to running session 20261231-152758-remainder-of-opencode-lane-cap on tony-macbook
+- at: 2026-12-31 15:41
+  from: tony-macbook
+  text: 'finished (ok): exit=0 s":39519,"thinking_tokens":23416,"cache_read_tokens":8923012,"total_tokens":668803}}}
+    | devin-task-20261231-15275'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-high
+- at: 2026-12-31 15:41
+  from: chaba
+  text: pushed dispatch/20261231-152758-remainder-of-opencode-lane-cap to origin
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: auto-merged aa5693ba (dispatch/20261231-152758-remainder-of-opencode-lane-cap) → origin/master
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-152758-remainder-of-opencode-lane-cap,
+    branch dispatch/20261231-152758-remainder-of-opencode-lane-cap'
 ref: OPS-3655
 ansible: 'na: repo-code-work, no infra mutation'
 claim:
   since: 2026-12-31 15:26
-  session: 20261231-152758-remainder-of-opencode-lane-cap
 spec_verified: '2026-12-31'
 requests:
 - id: phase-3-s4-artifact-write-is-done-on-con-293de7
@@ -875,3 +894,4 @@ requests:
   answer: supervised-s5-pilot — resolve OPS-3842 (or fast-track con01 S4->S5), wire S5 branch-code + pending_independent
     closeout in runner-agent/board-api keeping unattended:false, run 1 supervised pilot on litellm/or-deepseek-v4-flash
     ★
+review_kind: verify
