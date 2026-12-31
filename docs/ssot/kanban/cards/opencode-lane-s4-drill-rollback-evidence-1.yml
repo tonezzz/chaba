@@ -1,7 +1,7 @@
 id: opencode-lane-s4-drill-rollback-evidence-1
 title: 'opencode lane S4 drill 2: rollback evidence — worktree-drop leaves zero trace on master'
-column: review
-updated: 2026-12-31 14:22
+column: backlog
+updated: 2026-12-31 14:29
 priority: high
 tags:
 - opencode-lane
@@ -73,15 +73,9 @@ action:
   - evals/opencode-lane/profiles/artifact-write/profile.yml
   - host:con01
   - scripts/devnest/lane_gate.py
-  status: done
-  queued_at: 1798701389
-  runner: con01
-  attempts: 1
-  task_id: opencode-lane-s4-drill-rollback-evidence-1-1798701494
-  result: 'exit=0 encode-lane-s4-drill-rollback-evidence-1-1798701494.service - runner opencode-lane-s4-drill-rollback-evidence-1
-    staged read-only profile. | devin-task-opencode-lane-s4-drill-rollback-evidence-1-1798701494.service: Consumed
-    10.804s CPU time.'
-  verified: false
+  status: queued
+  queued_at: 1798702198
+  attempts: 0
 ansible: 'na: uncategorized — triage on first touch'
 ref: KNB-3821
 comms:
@@ -148,6 +142,15 @@ comms:
 - at: 2026-12-31 14:22
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile event audit failed'
+- at: 2026-12-31 14:29
+  from: devin
+  text: 'closeout hold root-caused + fixed: the audit gated write_attempts (any write) instead of write_violations
+    (out-of-path writes) — every legitimately landed artifact failed its own closeout. Fix in master (0b37e2687c8),
+    con01 runner converged. The drill evidence itself was CLEAN: 0 denials, 1 in-path write, 0 violations — the
+    write path works; only the gate was wrong. Re-arming.'
+- at: 2026-12-31 14:29
+  from: devin
+  text: retry requested
 claim:
   since: 2026-12-31 14:18
 review_kind: verify
