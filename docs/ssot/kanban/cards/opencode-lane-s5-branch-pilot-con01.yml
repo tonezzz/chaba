@@ -1,7 +1,7 @@
 id: opencode-lane-s5-branch-pilot-con01
 title: OpenCode lane S5 branch-code supervised pilot on con01
-column: doing
-updated: 2026-12-31 19:09
+column: backlog
+updated: 2026-12-31 19:13
 brief: 'First supervised S5 branch-code pilot: tiny slug module + tests via branch-code profile on litellm/or-deepseek-v4-flash;
   must stop for independent_devin review, never self-merge.'
 priority: high
@@ -71,15 +71,18 @@ action:
   - host:con01
   - scripts/devnest/s5_pilot_slug.py
   - tests/devnest/test_s5_pilot_slug.py
-  status: running
+  status: failed
   queued_at: 1798718955
   paid_approved: true
   attempts: 1
-  last_failure: 'exit=1 RE | devin-task-opencode-lane-s5-branch-pilot-con01-1798718400.service: Failed with result
-    ''exit-code''. | devin-task-opencode-lane-s5-branch-pilot-con01-1798718400.service: Consumed 47.425s CPU time,
-    434.8M memory peak, 0B memory swap peak.'
+  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-opencode-lane-s5-branch-pilot-con01-1798718975.service:
+    Failed with result ''exit-code''. | devin-task-opencode-lane-s5-branch-pilot-con01-1798718975.service: Consumed
+    28.887s CPU time.'
   runner: con01
   task_id: opencode-lane-s5-branch-pilot-con01-1798718975
+  result: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-opencode-lane-s5-branch-pilot-con01-1798718975.service:
+    Failed with result ''exit-code''. | devin-task-opencode-lane-s5-branch-pilot-con01-1798718975.service: Consumed
+    28.887s CPU time.'
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3865
 comms:
@@ -212,6 +215,9 @@ comms:
   from: chaba
   text: started devin-task-opencode-lane-s5-branch-pilot-con01-1798718975 on con01 (dispatch executor=opencode profile=branch-code
     model=litellm/or-deepseek-v4-flash)
+- at: 2026-12-31 19:13
+  from: con01
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-opencode-lane-s5-branch-pilot-con01-1798718975.service:  —
+    attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
 claim:
   since: 2026-12-31 19:09
-  session: opencode-lane-s5-branch-pilot-con01-1798718975
