@@ -1,0 +1,92 @@
+id: program-catalog-renderer
+title: 'P1: render-programs-catalog.py — generated programs.yml rollup + tests + freshness check'
+column: backlog
+updated: 2026-12-31 14:43
+brief: 'Build the renderer half of the program catalog: scripts/render-programs-catalog.py emits docs/ssot/generated/programs.yml
+  from ssot.programs.yml + live card YAMLs. Mirrors render-jobs-catalog.py / report-ledger.py patterns. Epic: program-catalog
+  (KNB-3827).'
+priority: high
+program: chaba-ci
+blocked_by: '[''program-catalog'']'
+tags:
+- catalog
+- ssot
+- kanban
+spec: "SCOPE (P1 of epic program-catalog / KNB-3827):\n\n1. scripts/render-programs-catalog.py\n   - Inputs: docs/ssot/ssot.programs.yml
+  (registry: slug -> status/owner/epic/epic_exempt/note) + docs/ssot/kanban/cards/*.yml (live only; --include-archive
+  opt-in).\n   - Membership: card top-level `program:` field. Cards without program: count into `uncataloged` bucket.\n
+  \  - Per-program block: status, owner, epic (resolve epic card id -> its column/status via card lookup), cards{backlog,doing,review,done,lab},
+  open_requests (count of requests[] entries not status:answered/closed — check actual request status vocabulary
+  in card_schema.py), last_activity (max of card.updated and latest comms timestamps), repos (infer from action.repo
+  / action.target_host where present), flags.\n   - Health flags v1: no_cards (registered slug, zero live cards),
+  epic_done_program_active, stale (no activity >30d), request_aging (open request >7d).\n   - Top-level: totals
+  {live_cards, cards_with_program, untagged}, generated_at, source list, DO-NOT-EDIT header naming the script (copy
+  render-jobs-catalog.py header style).\n   - CLI: --out (default docs/ssot/generated), --include-archive, --json,
+  --quiet. Deterministic output (sorted keys, stable ordering) so git diffs are meaningful.\n   - Follow report-ledger.py
+  conventions: REPO = parents[1], yaml.safe_load, stdlib-only + PyYAML.\n\n2. Generated artifact: run once, commit
+  docs/ssot/generated/programs.yml.\n\n3. Tests: tests/test_render_programs_catalog.py mirroring tests/test_render_jobs_catalog.py
+  — fixture cards + registry, assert rollup counts, flags, untagged bucket, determinism.\n\n4. Registry: add slug
+  `program-catalog` to docs/ssot/ssot.programs.yml (status: active, owner: tony, epic: program-catalog) and set
+  program: program-catalog on the epic + this card via the appropriate door (see wrinkle below — /card-set may not
+  admit program:; if not, leave program: chaba-ci and note it).\n\n5. Freshness check: extend the repo-side drift
+  pattern — committed generated/programs.yml must equal a fresh render (same class as gate.jobs-render in ci-standard.sh
+  / jobs-render-drift.py repo: checks). Add to ci-standard.sh or ssot-validate-all — pick whichever the jobs catalog
+  uses and mirror it.\n\nCONSTRAINTS: read-only over cards (never writes card YAML); no LLM; must run in the served
+  checkout context (idc03) AND locally for tests.\n\nDONE WHEN: `python3 scripts/render-programs-catalog.py` produces
+  the file; pytest tests/test_render_programs_catalog.py green; freshness check wired; generated file committed."
+verify: pytest tests/test_render_programs_catalog.py passes; docs/ssot/generated/programs.yml committed with generated:true
+  header; re-running renderer produces zero git diff; ci-standard/ssot-validate freshness check present.
+ansible: 'na: uncategorized — triage on first touch'
+ref: KNB-3828
+comms:
+- at: 2026-12-31 14:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'WARNING: blocked_by [''program-catalog''] resolves to no card on the board — the claim gate releases it,
+    but the ref is dead config; fix the id or drop the field'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog'' (backlog/idle shares emit, epic, extend, generated,
+    pattern, registry)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admit, door,
+    edit, field, served, yaml)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares answered, appropriate,
+    owner, pick)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares door, produce,
+    registry, standard, total)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares max, registered)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares door,
+    edit, git, safe, yaml)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    commit, count, git, parent)'
