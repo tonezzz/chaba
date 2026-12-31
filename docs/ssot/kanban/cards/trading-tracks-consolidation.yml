@@ -1,7 +1,7 @@
 id: trading-tracks-consolidation
 title: Collapse scripts/vi-*, set-*, gold-* into tracks/ CLIs on trading_core
 column: doing
-updated: 2027-01-01 01:14
+updated: 2027-01-01 01:25
 brief: Move the ~61 flat trading scripts in scripts/ into a tracks/ layout where each track (vi-score, vi-paper,
   set-*-paper, gold-*, settrade) is a thin CLI over the shared trading_core package.
 priority: medium
@@ -38,9 +38,6 @@ spec: 'Depends on trading-core-library (OPS-3707) — can run parallel with OPS-
   ExecStart resolves; a dry-run of one job per track (vi-paper-refresh, set-paper-trade, gold-paper-trade) succeeds.'
 ref: OPS-3710
 comms:
-- at: 2026-12-30 12:05
-  from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-30 12:06
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -729,6 +726,13 @@ comms:
     quarterly (ssot.jobs on_calendar *-02,05,08,11-15 05:30 +07; Merge-sweep/manual merges of dispatch branches
     based on older master can silentl; [gold-sell-side-mtf-cap-oos] primer injected 8 lesson(s): gold-paper-trade
     write; [tg-report-event-schema-freshness] primer injected 8 lesson(s'
+- at: 2027-01-01 01:25
+  from: devin
+  text: 'DONE (attempt 2, con01): waves 1+2 had already moved all vi-*/set-*/gold-* into scripts/trading/{vi,set,gold}/
+    + repointed ExecStarts (PRs #619/#623). This run added the missing spec item — ONE entry CLI per track: scripts/trading/_trackcli.py
+    dispatcher + {vi,set,gold}/__main__.py (`python3 scripts/trading/<track> <script> [args]` — vi=49, set=78, gold=196
+    in-place entries, --status via trading_core.registry, verbatim arg passthrough). Also fixed latent trading_core/registry.py
+    parents[3]->[2] '
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
 action:
