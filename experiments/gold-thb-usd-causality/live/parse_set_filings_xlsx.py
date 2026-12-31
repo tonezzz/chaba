@@ -77,20 +77,29 @@ def row_text(cells):
     return " ".join(str(c) for c in cells if c is not None).strip()
 
 
+STD_REF = re.compile(r"^(?:TAS|TFRS|IFRS|TIS)\s*[\d]")
+
+
 def label_of(cells):
     """First text cell = row label. Labels may sit in col0 or be indented
     (e.g. section totals at col4); note refs are numeric or '22, 29'-style
-    and always come AFTER the label, so first Thai-text cell wins."""
+    and always come AFTER the label, so first Thai-text cell wins.
+    Accounting-standard references ("TAS 1.82.1", "TFRS 7.23.3") are
+    annotations, not labels — skipped (MTC finance-co layout)."""
     for c in cells:
         if c is None:
             continue
         if isinstance(c, str):
             s = c.strip()
             if s and re.search(r"[ก-๙A-Za-z]", s):
+                if STD_REF.match(s):
+                    continue
                 return s
         elif not isinstance(c, (int, float)):
             s = str(c).strip()
             if s and re.search(r"[ก-๙A-Za-z]", s):
+                if STD_REF.match(s):
+                    continue
                 return s
     return ""
 
@@ -209,6 +218,30 @@ def pick_col(rows, ncols):
     #    Year headers sit exactly on data columns; consolidated groups
     #    are conventionally listed first (current period, then prior).
     YR = re.compile(r"(?:พ\.?\s*ศ\.?\s*)?(?:25|26)\d\d(?:\.0+)?")
+
+    def big_count(col, lo=5, hi=140):
+        """Data-value density probe: count cells holding numbers >=1000
+        (post-unit money values). Note-ref columns hold only small
+        ints and score ~0."""
+        n = 0
+        for cells in rows[lo:hi]:
+            if col >= len(cells):
+                continue
+            v = to_num(cells[col])
+            if v is not None and abs(v) >= 1000:
+                n += 1
+        return n
+
+    def realign(j):
+        """Some sheets (e.g. MTC finance-co layout) put the year header
+        one column LEFT of the data: an extra note-ref column sits
+        between label and values with no header slot. If col j is all
+        small ints while j+1 is dense with large values, data lives at
+        j+1."""
+        if big_count(j) == 0 and big_count(j + 1) >= 5:
+            return j + 1
+        return j
+
     for cells in rows[:15]:
         for j, c in enumerate(cells):
             if j < 2 or c is None:
@@ -216,7 +249,8 @@ def pick_col(rows, ncols):
             if YR.fullmatch(str(c).strip()):
                 jj = score_col(j)
                 if jj is not None:
-                    return jj, grp_mult(jj)
+                    rj = realign(jj)
+                    return rj, grp_mult(rj)
     # 2) cell containing a consolidated marker (data cols start >=2;
     #    col0/1 are label + note-ref). Fallback for sheets without
     #    year-header rows — the marker can sit one col right of the
@@ -338,7 +372,8 @@ def p_revenue(label):
     l = label.strip()
     return (l.startswith("รวมรายได้") or l.startswith("รายได้จากการขาย")
             or l.startswith("รายได้จากสัญญา") or l.startswith("รายได้รวม")
-            or l.startswith("รายได้จากการก่อสร้าง"))
+            or l.startswith("รายได้จากการก่อสร้าง")
+            or l.startswith("รายได้จากการให้บริการ"))
 
 
 # component revenue lines that must not win over the total-revenue line
@@ -356,7 +391,8 @@ def rev_tier(label):
     if l.startswith("รายได้รวม"):
         return 0
     if (l.startswith("รายได้จากการขาย") or l.startswith("รายได้จากสัญญา")
-            or l.startswith("รายได้จากการก่อสร้าง")):
+            or l.startswith("รายได้จากการก่อสร้าง")
+            or l.startswith("รายได้จากการให้บริการ")):
         return 2 if any(x in l for x in REV_COMPONENT) else 1
     return 2
 
