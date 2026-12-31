@@ -1,7 +1,7 @@
 id: opencode-lane-non-target-hosts-claim-sta-bd69fc
 title: 'opencode lane: non-target hosts claim staged-envelope cards and burn attempts on admission mismatch'
-column: backlog
-updated: 2026-12-31 12:10
+column: done
+updated: 2026-12-31 12:30
 priority: high
 tags:
 - opencode-lane
@@ -29,7 +29,7 @@ spec: 'opencode-doc-draft-pool-proof-20261228 burned both attempts across 2 host
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798639201
   touched_paths:
   - host:idc02
@@ -416,4 +416,14 @@ comms:
 - at: 2026-12-31 12:10
   from: chaba
   text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:30
+  from: devin
+  text: 'RESOLVED — verified the actual root cause differs from the card hypothesis but the problem is fixed. The
+    doc-draft burns were NOT target_host claims: the staged envelope pinned litellm/agent-local which the doc-draft
+    profile had banned — claim-time model resolution picked the profile-allowed model, so prepare_profile_dispatch
+    failed identically on every pool host (host-invariant contract mismatch). KNB-3781 landed the real fix in fcbf4bb8c5c
+    (merged 2026-12-31 09:48): _lane_contract_defer runs t'
+- at: 2026-12-31 12:30
+  from: devin
+  text: closed by devin
 ref: KNB-3780
