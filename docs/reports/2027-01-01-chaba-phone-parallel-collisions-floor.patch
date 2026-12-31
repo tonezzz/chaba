@@ -1,0 +1,312 @@
+From 733f0830eaf743e05731a7c42bde7feb54a4978e Mon Sep 17 00:00:00 2001
+From: Devin Fleet <devin-fleet@chaba.local>
+Date: Fri, 1 Jan 2027 01:33:19 +0700
+Subject: [PATCH] feat(release): adb side-install channel floor + per-session
+ branch convention
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Card chaba-phone-parallel-session-collisions (incident 2026-12-24):
+parallel sessions adb-side-installed builds the update channel could
+not see; later publishes computed versionCodes below the installed
+build (VERSION_DOWNGRADE) and pushes/rebases raced on shared
+checkouts.
+
+Decided fix (Tony, board request
+card-ops-serialization-is-now-documented-f92396, 2026-12-30):
+per-session branches phone/<card-id>, publish only from the tony-dell
+sync point, and adb side-installs writing the channel floor.
+
+- scripts/adb-install.sh: wraps `adb install -r`, reads the installed
+  versionCode back from the device (dumpsys ground truth), then bumps
+  floor.json in the idc03 channel dir via scripts/floor-bump.py under
+  flock — monotonic max so parallel side-installs converge. adb binary
+  resolves via CHABA_PHONE_ADB / PATH / ~/platform-tools/adb.
+- scripts/floor-bump.py: runs on idc03, read-modify-write of
+  floor.json, ratchet-up only.
+- scripts/publish-apk.sh: floors vc computation and the post-build
+  refuse check at max(version.json, floor.json) — closes the heartbeat
+  blind window (app reports version every ~5min).
+- README.md: documents the parallel-session conventions.
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ README.md              | 20 ++++++++++
+ scripts/adb-install.sh | 87 ++++++++++++++++++++++++++++++++++++++++++
+ scripts/floor-bump.py  | 81 +++++++++++++++++++++++++++++++++++++++
+ scripts/publish-apk.sh | 32 +++++++++++++---
+ 4 files changed, 214 insertions(+), 6 deletions(-)
+ create mode 100755 scripts/adb-install.sh
+ create mode 100755 scripts/floor-bump.py
+
+diff --git a/README.md b/README.md
+index 21bd654..88c590e 100644
+--- a/README.md
++++ b/README.md
+@@ -157,3 +157,23 @@ where the auto identity gate runs.
+ - Build/deploy: omen `/home/tony/chaba-phone` + JDK17/SDK on omen;
+   install via `ssh idc03` → `~/platform-tools/adb connect
+   100.92.65.6:5555` → `adb install -r`.
++
++## Parallel-session conventions (card chaba-phone-parallel-session-collisions, decided 2026-12-30)
++
++Two sessions building/publishing/installing at once caused push
++rejections, non-monotonic versionCodes (VERSION_DOWNGRADE), and rebase
++races on 2026-12-24. The decided fix:
++
++- **Per-session branches** — work on `phone/<card-id>` (or
++  `dispatch/<id>`), merge to `main` before publishing.
++  `publish-apk.sh` refuses any HEAD that isn't `origin/main`
++  (`ALLOW_BRANCH_PUBLISH=1` overrides for legitimate branch publishes).
++- **Publish only from the tony-dell sync point** — release/build/
++  publish coordination is consolidated in the tony-dell release session
++  (Tony directive 2026-12-31); other sessions save WIP to card comms and
++  stand down release work.
++- **Side-installs go through `scripts/adb-install.sh`**, never bare
++  `adb install -r`: it reads the installed versionCode back from the
++  device and bumps `floor.json` in the update channel on idc03 under
++  flock. `publish-apk.sh` floors above it, closing the heartbeat blind
++  window (the app only reports its version every ~5min).
+diff --git a/scripts/adb-install.sh b/scripts/adb-install.sh
+new file mode 100755
+index 0000000..856ab23
+--- /dev/null
++++ b/scripts/adb-install.sh
+@@ -0,0 +1,87 @@
++#!/usr/bin/env bash
++# adb-install.sh — chaba-phone side-install that writes the channel floor.
++#
++# Card chaba-phone-parallel-session-collisions (incident 2026-12-24):
++# parallel sessions adb-side-installed builds the update channel could
++# not see; later publishes computed versionCodes BELOW the installed
++# build and the channel went silently stale (VERSION_DOWNGRADE class).
++#
++# This wrapper is the decided convention (Tony, board request
++# card-ops-serialization-is-now-documented-f92396, 2026-12-30): every
++# `adb install` of a chaba-phone build goes through here so the channel
++# floor rises with the device. It:
++#   1. adb install -r <apk>
++#   2. reads the INSTALLED versionCode back from the device
++#      (dumpsys — ground truth, not the APK filename)
++#   3. bumps floor.json in the update channel on idc03 via
++#      scripts/floor-bump.py under flock — monotonic max, so parallel
++#      side-installs converge instead of racing
++#
++# publish-apk.sh reads floor.json and refuses to publish at or below
++# it, closing the gap until the app's 5-9min heartbeat catches up.
++#
++# Usage:
++#   scripts/adb-install.sh [apk-path]        # default: debug APK output
++#   ANDROID_SERIAL=100.92.65.6:5555 scripts/adb-install.sh app-debug.apk
++#   CHABA_PHONE_ADB=~/platform-tools/adb scripts/adb-install.sh ...
++#   CHABA_PHONE_NO_FLOOR=1 scripts/adb-install.sh ...   # offline floor skip
++set -euo pipefail
++cd "$(dirname "$0")/.."
++
++APK="${1:-app/build/outputs/apk/debug/app-debug.apk}"
++PKG="${CHABA_PHONE_PKG:-dev.chaba.phone.debug}"
++SERIAL="${ANDROID_SERIAL:-}"
++FLOOR_HOST="${CHABA_PHONE_IDC03:-idc03}"
++REMOTE_HELPER="/tmp/chaba-phone-floor-bump.py"
++REMOTE_LOCK="/tmp/chaba-phone-floor.lock"
++
++# adb is not on PATH everywhere — idc03 keeps it at ~/platform-tools/adb
++# (the canonical install host per README). CHABA_PHONE_ADB overrides.
++ADB_BIN="${CHABA_PHONE_ADB:-$(command -v adb 2>/dev/null || true)}"
++if [ -z "$ADB_BIN" ] && [ -x "$HOME/platform-tools/adb" ]; then
++    ADB_BIN="$HOME/platform-tools/adb"
++fi
++[ -n "$ADB_BIN" ] || { echo "adb-install: adb not found — set CHABA_PHONE_ADB" >&2; exit 2; }
++
++ADB=("$ADB_BIN")
++[ -n "$SERIAL" ] && ADB+=(-s "$SERIAL")
++
++[ -f "$APK" ] || { echo "adb-install: APK not found: $APK" >&2; exit 2; }
++
++echo "adb-install: ${ADB[*]} install -r $APK"
++"${ADB[@]}" install -r "$APK"
++
++# Ground truth: what the device actually runs now.
++VC_LINE=$("${ADB[@]}" shell dumpsys package "$PKG" \
++    | grep -oE 'versionCode=[0-9]+' | head -1 || true)
++VC="${VC_LINE#versionCode=}"
++if ! [[ "$VC" =~ ^[0-9]+$ ]] || [ "$VC" -le 0 ]; then
++    echo "adb-install: WARN — could not read installed versionCode" >&2
++    echo "  for $PKG; channel floor NOT updated. Publish may compute" >&2
++    echo "  a vc below this install — rerun with the APK path or bump" >&2
++    echo "  floor.json manually." >&2
++    exit 3
++fi
++VN=$("${ADB[@]}" shell dumpsys package "$PKG" \
++    | grep -oE 'versionName=[^ ]+' | head -1 | cut -d= -f2- || true)
++echo "adb-install: installed vc$VC${VN:+ ($VN)} on $PKG"
++
++if [ "${CHABA_PHONE_NO_FLOOR:-0}" = "1" ]; then
++    echo "adb-install: CHABA_PHONE_NO_FLOOR=1 — floor write skipped"
++    exit 0
++fi
++
++# Ship the helper and run the read-modify-write under flock on idc03 —
++# the single writer point for the channel dir. floor.json only ratchets
++# up; concurrent installs take max, never last-writer-loses.
++scp -q scripts/floor-bump.py "$FLOOR_HOST:$REMOTE_HELPER"
++if ! ssh "$FLOOR_HOST" "flock -w 15 $REMOTE_LOCK python3 $REMOTE_HELPER \
++        '$VC' '${VN:-}' 'adb-install'"; then
++    echo "adb-install: FAIL — install succeeded (vc$VC) but the channel" >&2
++    echo "  floor write failed. publish-apk.sh may now compute a vc" >&2
++    echo "  below this install — fix connectivity to $FLOOR_HOST and" >&2
++    echo "  rerun: ssh $FLOOR_HOST python3 $REMOTE_HELPER $VC" >&2
++    exit 4
++fi
++
++echo "adb-install: done — device vc$VC, channel floor updated"
+diff --git a/scripts/floor-bump.py b/scripts/floor-bump.py
+new file mode 100755
+index 0000000..d1ef33d
+--- /dev/null
++++ b/scripts/floor-bump.py
+@@ -0,0 +1,81 @@
++#!/usr/bin/env python3
++"""floor-bump.py — monotonic channel-floor writer for chaba-phone.
++
++Runs ON idc03 (scp'd there by scripts/adb-install.sh). Read-modify-write
++of the update channel's floor.json under an flock held by the caller, so
++concurrent side-installs from parallel sessions converge to max(vc).
++
++Usage: floor-bump.py <versionCode> [versionName] [src]
++
++floor.json lives next to version.json in the channel dir served at
++https://idc03.taila0626a.ts.net:8447/chaba-phone/. publish-apk.sh reads
++it and refuses to publish at or below the floor — a side-installed APK
++can no longer be outrun by a lower channel versionCode (the 2026-12-24
++VERSION_DOWNGRADE collision class, card
++chaba-phone-parallel-session-collisions).
++
++The floor only ratchets UP: an older side-install never lowers it.
++"""
++import json
++import os
++import sys
++import tempfile
++import time
++
++FLOOR_PATH = os.environ.get(
++    "CHABA_PHONE_FLOOR",
++    os.path.expanduser(
++        "~/CascadeProjects/chaba-tony-dell/stacks/web/public/"
++        "chaba-phone/floor.json"))
++
++
++def main() -> int:
++    if len(sys.argv) < 2:
++        print("usage: floor-bump.py <versionCode> [versionName] [src]",
++              file=sys.stderr)
++        return 2
++    try:
++        vc = int(sys.argv[1])
++    except ValueError:
++        print(f"floor-bump: bad versionCode {sys.argv[1]!r}",
++              file=sys.stderr)
++        return 2
++    if vc <= 0:
++        print(f"floor-bump: versionCode must be > 0, got {vc}",
++              file=sys.stderr)
++        return 2
++    version_name = sys.argv[2] if len(sys.argv) > 2 else ""
++    src = sys.argv[3] if len(sys.argv) > 3 else "adb-install"
++
++    try:
++        with open(FLOOR_PATH) as f:
++            cur = json.load(f)
++        if not isinstance(cur, dict):
++            cur = {}
++    except (OSError, ValueError):
++        cur = {}
++
++    old = int(cur.get("versionCode") or 0)
++    if vc <= old:
++        print(f"floor unchanged: vc{vc} <= floor vc{old}")
++        return 0
++
++    rec = {
++        "versionCode": vc,
++        "versionName": version_name or str(cur.get("versionName") or ""),
++        "src": src,
++        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
++    }
++    os.makedirs(os.path.dirname(FLOOR_PATH), exist_ok=True)
++    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(FLOOR_PATH),
++                               prefix=".floor-", suffix=".json")
++    with os.fdopen(fd, "w") as f:
++        json.dump(rec, f, separators=(",", ":"))
++        f.write("\n")
++    os.replace(tmp, FLOOR_PATH)
++    print(f"floor vc{old or '-'} -> vc{vc} ({src})")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/scripts/publish-apk.sh b/scripts/publish-apk.sh
+index 871fe07..ffba3fe 100755
+--- a/scripts/publish-apk.sh
++++ b/scripts/publish-apk.sh
+@@ -39,14 +39,29 @@ if [ -z "$CHANNEL_VC" ] && [ -z "$ALLOW_NO_CHANNEL_FLOOR" ]; then
+     echo "channel or override with ALLOW_NO_CHANNEL_FLOOR=1." >&2
+     exit 1
+ fi
++
++# Side-install floor (card chaba-phone-parallel-session-collisions,
++# 2026-12-30): scripts/adb-install.sh bumps floor.json in this same
++# channel dir with the versionCode it just installed, under flock —
++# monotonic max, so parallel side-installs converge. It closes the
++# heartbeat blind window (app beats every 5-9min; a publish inside
++# that window used to outrun a fresh side-install). Absent/unreadable
++# floor.json contributes nothing — version.json stays the hard floor.
++FLOOR_JSON_VC=$(curl -s -m8 "https://idc03.taila0626a.ts.net:8447/chaba-phone/floor.json" | sed -n "s/.*\"versionCode\": *\([0-9][0-9]*\).*/\1/p" || true)
++FLOOR_VC="$CHANNEL_VC"
++if [ -n "$FLOOR_JSON_VC" ] && { [ -z "$FLOOR_VC" ] || [ "$FLOOR_JSON_VC" -gt "$FLOOR_VC" ]; }; then
++    FLOOR_VC="$FLOOR_JSON_VC"
++    echo "channel floor lifted to vc$FLOOR_VC by side-install floor.json"
++fi
++
+ GIT_COUNT=$(git rev-list --count HEAD)
+ OFFSET=0
+ # Rule: vc = max(gitCount, channelVc+1) + EXTRA_OFFSET — the channel
+ # always advances by at least one, and EXTRA_OFFSET covers builds the
+ # channel cannot see (side-installed via adb by parallel sessions).
+-if [ -n "$CHANNEL_VC" ] && [ "$GIT_COUNT" -le "$CHANNEL_VC" ]; then
+-    OFFSET=$(( CHANNEL_VC + 1 - GIT_COUNT ))
+-    echo "version offset +$OFFSET (channel at vc$CHANNEL_VC, git count $GIT_COUNT)"
++if [ -n "$FLOOR_VC" ] && [ "$GIT_COUNT" -le "$FLOOR_VC" ]; then
++    OFFSET=$(( FLOOR_VC + 1 - GIT_COUNT ))
++    echo "version offset +$OFFSET (channel floor at vc$FLOOR_VC, git count $GIT_COUNT)"
+ fi
+ OFFSET=$(( OFFSET + ${EXTRA_OFFSET:-0} ))
+ 
+@@ -85,11 +100,16 @@ printf '{"versionCode":%s,"versionName":"%s","file":"%s","sha256":"%s","gitSha":
+     "$VC" "$VN" "$NAME" "$SHA" "$GITSHA" "$GIT_COUNT" "$BUILTAT" "$SUBJECTS" > "$TMPJ"
+ 
+ # Post-build invariant: the channel never regresses, regardless of how
+-# the arithmetic above went. Re-read fresh (a parallel publisher may have
+-# advanced it mid-build) and refuse to clobber.
++# the arithmetic above went. Re-read fresh (a parallel publisher or an
++# adb-install.sh floor write may have advanced it mid-build) and refuse
++# to clobber.
+ FRESH_VC=$(curl -s -m8 "https://idc03.taila0626a.ts.net:8447/chaba-phone/version.json" | sed -n "s/.*\"versionCode\": *\([0-9][0-9]*\).*/\1/p" || true)
++FRESH_FLOOR_VC=$(curl -s -m8 "https://idc03.taila0626a.ts.net:8447/chaba-phone/floor.json" | sed -n "s/.*\"versionCode\": *\([0-9][0-9]*\).*/\1/p" || true)
++if [ -n "$FRESH_FLOOR_VC" ] && { [ -z "$FRESH_VC" ] || [ "$FRESH_FLOOR_VC" -gt "$FRESH_VC" ]; }; then
++    FRESH_VC="$FRESH_FLOOR_VC"
++fi
+ if [ -n "$FRESH_VC" ] && [ "$VC" -le "$FRESH_VC" ]; then
+-    echo "REFUSING to publish vc$VC — channel already at vc$FRESH_VC." >&2
++    echo "REFUSING to publish vc$VC — channel floor already at vc$FRESH_VC." >&2
+     echo "Rebuild (the floor logic will lift past it) or investigate." >&2
+     exit 1
+ fi
+-- 
+2.53.0
+
