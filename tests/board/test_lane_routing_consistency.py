@@ -256,12 +256,25 @@ class CardSetEnvelopeDropTest(unittest.TestCase):
                             for c in card["comms"]))
 
     def test_lane_edit_drops_envelope(self):
+        # KNB-3541 / #611: a lane-only edit would leave executor=opencode
+        # with no staged envelope — the unstaged-opencode guard refuses
+        # the whole edit rather than half-applying the drop.
+        card = self._staged()
+        with self.assertRaises(ValueError) as ctx:
+            self.api.do_card_set(
+                card, {"set": {"lane": "devin"}, "reason": "reroute"},
+                "devin")
+        self.assertIn("lane_envelope", str(ctx.exception))
+        self.assertIn("lane_envelope", card["action"])
+
+    def test_lane_and_executor_edit_drops_envelope(self):
         card = self._staged()
         self.api.do_card_set(
-            card, {"set": {"lane": "devin"}, "reason": "reroute"},
-            "devin")
+            card, {"set": {"lane": "devin", "executor": "devin"},
+                   "reason": "reroute"}, "devin")
         a = card["action"]
         self.assertEqual(a["lane"], "devin")
+        self.assertEqual(a["executor"], "devin")
         self.assertNotIn("lane_envelope", a)
         self.assertNotIn("lane_source", a)
 
@@ -357,6 +370,10 @@ class ClaimConsistencyTest(unittest.TestCase):
         fake = MagicMock()
         fake.lane_gate.admit.return_value = {"admit": True,
                                              "reasons": []}
+        # KNB-3781 contract probe calls ocp.load_profile — SystemExit is
+        # the 'bad profile ref' path that bows the probe out (same stub
+        # as test_executor_contract._no_profile, OPS-3809/#621).
+        fake.load_profile.side_effect = SystemExit("profile load not stubbed")
         with patch.object(self.runner, "oc_profiles_module",
                           return_value=fake):
             self.assertEqual(self.runner.claimable(card), "dispatch")
