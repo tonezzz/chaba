@@ -50,6 +50,12 @@ config:
         - fleet-restic-backup
         - backup-freshness-watch
         - backup-heartbeat-watchdog
+        # dispatch-iteration-shadow exempt (OPS-3866 phase 4, 2026-12-31):
+        # the shadow tick is GET-only (~1s, zero board/fleet cost) and is
+        # the SOLE input to iterations.jsonl — the plan-vs-actual dataset
+        # phase 4/6 are judged on. Shed-skipping it starved the ledger to
+        # 1 tick in a day; measurement must survive load spikes.
+        - dispatch-iteration-shadow
   repo:
     tony_dell: '%h/CascadeProjects/chaba'
     tony_omen: '%h/CascadeProjects/chaba'
