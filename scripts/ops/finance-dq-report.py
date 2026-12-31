@@ -27,6 +27,7 @@ import json
 import hashlib
 import os
 import sys
+import urllib.request
 from pathlib import Path
 
 # --- paths (all under /tmp/opencode, pulled from Drive by the refresh script) ---
@@ -70,13 +71,13 @@ def publish(kind, title, body):
             "format": "wikitext",
         },
     }
-    req = __import__("urllib.request").Request(
+    req = urllib.request.Request(
         API + "/publish",
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with __import__("urllib.request").urlopen(req, timeout=300) as r:
+    with urllib.request.urlopen(req, timeout=300) as r:
         return json.loads(r.read().decode())
 
 def main():
@@ -84,9 +85,9 @@ def main():
     # --- check if data is available (optional; dry-run works without it) ---
     if not BANK_DIR.is_dir():
         print("WARN: no bank-shape directory found (run make_all.sh first or ensure data is present); "
-              "dry-run will publish the static 2026-12-28 snapshot; --apply needs the directory")
-    # The rest of the script proceeds regardless; if the directory is missing,
-    # the report bodies are the static text below (hard-coded from the 2026-12-07 snapshot).
+              "publishing the static 2026-12-28 snapshot regardless — bodies are hard-coded")
+    # The rest of the script proceeds regardless; the report bodies are the
+    # static text below (hard-coded from the 2026-12-28 corpus audit).
     # --- build hub content ---
     # (reuse the same text as the manually-published report; keep in sync)
     hub = f"""Aggregate shape of the personal finance data held in Drive and the mail indexes. Snapshot {TODAY}. This is a data-quality report, not a financial statement: it contains counts, date ranges and schema notes only — no balances, no transaction rows, no account numbers.
@@ -295,6 +296,7 @@ Proposed type mapping: {{{{mono|transfer}}}} &rarr; transfer (split by direction
 
     # --- apply: publish ---
     printed = []
+    failures = 0
     for name, title, body in [
         ("hub", "Reports:Finance-Data-Quality", hub),
         ("statements", "Reports:Finance-Data-Quality/Bank-Statements", statements),
@@ -307,11 +309,14 @@ Proposed type mapping: {{{{mono|transfer}}}} &rarr; transfer (split by direction
             rec = (res.get("receipts") or {}).get("wiki-reports", {})
             printed.append(f"{title}: {res.get('message')} | pageid={rec.get('pageid')} revid={rec.get('revid')}")
         except Exception as e:
+            failures += 1
             printed.append(f"{title}: ERROR {e}")
 
     for p in printed:
         print(p)
-    print(f"\nPublished {len(printed)} page(s) to Reports:Finance-Data-Quality")
+    ok = len(printed) - failures
+    print(f"\nPublished {ok}/{len(printed)} page(s) to Reports:Finance-Data-Quality")
+    return 1 if failures else 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
