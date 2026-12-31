@@ -1,0 +1,54 @@
+id: validate-thb-news-sentiment-llm-v2-outpu-d54e33
+title: 'validate thb-news-sentiment-llm-v2 output: corr vs USD/THB + per-leg table (OPS-2742 step 4-5)'
+column: backlog
+updated: 2027-01-01 00:59
+priority: medium
+tags:
+- colab
+- gold-thb-usd
+- sentiment
+- research
+spec: 'Parent card colab-pack-llm-scored-thb-set-news-senti-6ef514 step 4-5. BLOCKED until gdrive:ada-nest/packs/thb-news-sentiment-llm-v2/done
+  exists (check via mcp-colab colab_pack_status or rclone lsf) — if not done, defer; the T4 queue drains name-sorted
+  so this pack runs after kk-video/img-gen pendings. When done: (1) rclone copy gdrive:ada-nest/packs/thb-news-sentiment-llm-v2/out/
+  to a scratch dir; (2) join daily_sentiment_thb.csv vs experiments/gold-thb-usd-causality/data/usd_thb.csv — same-day
+  + lagged (-2..+2) corr of sentiment vs USD/THB log returns over the full 2024-01->present overlap (n should be
+  ~700 days, the first real test of the construct); (3) per-leg table vs the GDELT/lexicon verdicts using research/usdthb_sentiment_legs.py
+  math (2% zigzag legs, per-leg sent_mean, regime rollup) — NOTE the script reads fixed filenames; copy the v2 csv
+  as e.g. news_sentiment_thb_llm.csv and either patch load_sentiment or compute inline, NEVER overwrite news_sentiment_thb.csv
+  (live gemini LLM construct lives there since OPS-2827); (4) report verdict to Tony: if it beats context-only (~0
+  corr), propose adopting as the history construct or a third construct — Tony decides (card step 5). Context: docs/ssot/jobs/lab/2026-12-31-thb-news-sentiment-llm-rss-backfill.yml'
+ref: OPS-3896
+comms:
+- at: 2027-01-01 00:59
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 00:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2027-01-01 00:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (doing/running
+    shares 6ef514, backfill, colab, construct, lexicon, llm)'
+- at: 2027-01-01 00:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares beat,
+    mean)'
+- at: 2027-01-01 00:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares causality,
+    exist, thb, usd)'
+- at: 2027-01-01 00:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares gdrive, rclone, until)'
+- at: 2027-01-01 00:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares backfill,
+    gdelt)'
+- at: 2027-01-01 00:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-news-sentiment-drift'' (backlog/queued shares gdelt, sentiment)'
+- at: 2027-01-01 00:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares dir, until)'
