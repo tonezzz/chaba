@@ -1,0 +1,119 @@
+id: fleet-dock-vitals-fresher-than-daily-hos-aee53d-spec-gap
+title: 'fleet-dock-vitals-fresher-than-daily-hos-aee53d: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2027-01-01 03:47
+brief: 'Auto-carded by merge-sweep: dispatch 25700101-023141-follow-up-to-board4-fleet-dock covered only part of
+  fleet-dock-vitals-fresher-than-daily-hos-aee53d''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+ansible: 'na: uncategorized — triage on first touch'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of fleet-dock-vitals-fresher-than-daily-hos-aee53d — spec_coverage gap declared by dispatch 25700101-023141-follow-up-to-board4-fleet-dock
+  (outcome doc dispatch-outcome-25700101-023141-follow-up-to-board4-fleet-dock.md).
+
+  Parent card: docs/ssot/kanban/cards/fleet-dock-vitals-fresher-than-daily-hos-aee53d.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=fleet-dock-vitals-fresher-than-daily-hos-aee53d sig=424ff02cf4079aca run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Done when: vitals column reflects telemetry <1h old during fleet activity, OR documented decision daily is sufficient
+
+  - job-card install evidence (render-jobs + install)
+
+
+  --- parent spec (context) ---
+
+  Follow-up to board4-fleet-dock-add-per-host-vitals-co-390753. The fleet dock vitals column (load/mem/disk per
+  host) reads GET /fleet-vitals, which tails the latest line of ~/.local/state/fleet-vitals.jsonl — appended once
+  DAILY by chaba-fleet-status (07:35 on tony_dell/tony_omen/idc03). Vitals can be ~24h stale at poll time; the column
+  renders snapshot age + dims when stale, but fresher data would make it decision-grade.
+
+
+  Options to freshen (pick one):
+
+  1. Runner-reported vitals: extend POST /ready payload with {load, mem_avail_pct, disk_pct} — runners already compute
+  load-per-core and read /proc/meminfo+df for the claim gates; board-api stores per-host vitals in the ready verdicts
+  state and /queue or /fleet-vitals surfaces the freshest report per host. Freshest (per claim pass ~minutes), but
+  touches runner-agent.py fleet-wide (runner-tooling.manifest.json pin bump + _self_update propagation).
+
+  2. Higher-cadence producer: a lightweight vitals-only timer (e.g. hourly) reusing fleet-status.py collect_vitals()/record_vitals_snapshot()
+  — the jsonl stays the single source, no runner changes. Costs N ssh probes per run per render host; a job-card
+  change needing render-jobs + install evidence.
+
+  3. Accept daily + rendered age (status quo shipped 2026-12-31).
+
+
+  Done when: the vitals column reflects telemetry <1h old during fleet activity, OR a documented decision that daily
+  cadence is sufficient.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/fleet-dock-vitals-fresher-than-daily-hos-aee53d.yml
+  - host:idc03
+  status: queued
+  queued_at: 1798750020
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 03:47
+  from: chaba
+  text: classified as devin (fallback conf 0.26)
+- at: 2027-01-01 03:47
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); colab-pack-kanban-triage-scorer
+    (host:idc03); conformance-sweep-20261231 (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-dock-vitals-fresher-than-daily-hos-aee53d'' (review/done
+    shares aee53d, dock, fresher, hos, telemetry, vital)'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-phoneapp-py-live-vitals-status-js-092889'' (backlog/idle
+    shares avail, mem, merged, pct, proc, snapshot)'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    24h, parent)'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares coverage, documented,
+    extend, pick, ssh)'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares context, needing,
+    record, self)'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares compute, coverage, extend, pick)'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/idle shares ready,
+    root, ssh)'
+- at: 2027-01-01 03:47
+  from: chaba
+  text: auto-carded from fleet-dock-vitals-fresher-than-daily-hos-aee53d's spec_coverage gap — dispatch 25700101-023141-follow-up-to-board4-fleet-dock
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25700101-023141-follow-up-to-board4-fleet-dock.md)
+    carry the context
+ref: OPS-3905
