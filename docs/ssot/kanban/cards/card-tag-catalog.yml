@@ -1,0 +1,151 @@
+id: card-tag-catalog
+title: 'P6: card tag/domain vocabulary catalog — generated tag counts over live cards'
+column: backlog
+updated: 2026-12-31 15:36
+brief: 'Card tags/domains are freeform — nothing shows the vocabulary or its drift. Generate docs/ssot/generated/card-tags.yml:
+  tag counts by column, singleton/orphan tags, producer-attribution (which job/actor minted them). Exposes noise
+  classes like the 33% timer-alert backlog share found in the 2026-12-28 assessment. Epic: program-catalog (KNB-3827)
+  — independent, same pattern.'
+priority: low
+program: chaba-ci
+tags:
+- catalog
+- kanban
+- hygiene
+spec: "SCOPE (P6 of epic program-catalog / KNB-3827 — independent, same renderer pattern):\n\n1. scripts/render-card-tags-catalog.py
+  -> docs/ssot/generated/card-tags.yml:\n   - Vocabulary: every tag value on live cards with counts split by column
+  (backlog/doing/review/done/lab).\n   - Orphans: tags used once; near-dupes (case/punctuation variants).\n   -
+  Producer attribution where derivable: generated:/by:/actor fields and known producer prefixes (timer-alert, cms-auto-*,
+  job-*, gh-run-*, backlog-spec-enrich...) — group auto-producer tags separately from human tags.\n   - DO-NOT-EDIT
+  header, deterministic, --out/--include-archive/--json — mirror render-jobs-catalog.py.\n\n2. Tests + freshness
+  check (same as P1/P5).\n\n3. Explicitly NON-goal for v1: do NOT auto-rename or consolidate tags — this is a measurement
+  surface; cleanup is a separate decision card if the data warrants it.\n\nDONE WHEN: generated file committed;
+  tag vocabulary visible per column; auto-producer vs human split present; tests green."
+verify: generated/card-tags.yml committed; counts match a manual grep sample; pytest green; zero-diff re-run.
+ref: KNB-3833
+comms:
+- at: 2026-12-31 14:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''job-run-index'' (backlog/idle shares 3827, domain, epic, generate,
+    generated, independent)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-renderer'' (backlog/idle shares 3827, epic, freshness,
+    generated, knb, mirror)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-surfaces'' (backlog/idle shares 3827, committed,
+    epic, expose, generated, knb)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (backlog/queued shares enrich, expose,
+    field, nothing)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, field,
+    noise)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares deterministic, domain, non)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares generate, like,
+    variant)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares generate, scope)'
+- at: 2026-12-31 14:44
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31 by devin: refs verified live in session 2026-12-31'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=report_triage; claude pool unavailable)
+- at: 2026-12-31 15:17
+  from: chaba
+  text: queued for processing
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'tony-macbook defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the
+    card stays queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'tony-omen defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card
+    stays queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'idc02 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.15 > 0.7)'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.08 > 0.75)'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'idc03 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:18
+  from: chaba
+  text: 'mn01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:19
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:19
+  from: chaba
+  text: 'con01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:21
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.16 > 1.0)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:31
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:34
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — antigravity lane claims held (source=fleet host=tony-dell
+    expires=2026-12-31T08:49:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — antigravity lane claims held (source=fleet host=tony-dell expires=2026-12-31T08:49:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+spec_verified: '2026-12-31'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798705073
+  task_class: report_triage
+  executor: antigravity
+  executor_source: queue
+claim: {}

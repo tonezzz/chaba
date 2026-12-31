@@ -374,7 +374,7 @@ DEVIN_LANE_MODELS = {
     "free_lane": "swe-2-flash-medium",
 }
 LANE_EXECUTORS = {"codemod": "script", "manual": None,
-                "nlm_batch": "nlm_batch"}
+                "nlm_batch": "nlm_batch", "hermes": "hermes"}
 JEVOS = os.environ.get("JEVOS_URL", "http://100.102.134.91:8017")
 
 # The jevos lane question + state shape, shared verbatim with
@@ -446,6 +446,19 @@ def jevos_lane(state: dict, base: str = None, timeout: int = 30):
 #              unchanged. Serving requires CLAUDE_LANES=1 on the
 #              runner plus an authed claude install; declared = fail
 #              closed like opencode, never falls back to devin.
+#   antigravity — the agy-dispatch sibling lane (headless official `agy`
+#              CLI with --no-server and modelProvider=gemini via
+#              GEMINI_API_KEY file, or account mode). Same contract as
+#              claude-dispatch/devin-dispatch — shared task dirs,
+#              devin-task-<id> units, dispatch-wt worktrees — so
+#              close-out is unchanged. Serving requires AGY_LANES=1 on
+#              the runner plus agy-dispatch; declared = fail closed,
+#              never falls back to devin.
+#   hermes   — bounded non-git Hermes Agent runner (scripts/hermes/
+#              hermes_lesson_polish_runner.py). Serving requires
+#              HERMES_LANES=1 + hermes CLI; defaults to shadow-only
+#              (HERMES_LIVE_UPSERT=0); declared = fail closed, never
+#              falls back to devin.
 #   devin    — devin-dispatch, regardless of lane tables/env.
 #   script   — the action.script block via the runner's script path.
 #   manual   — Tony's hands; automation never claims it.
@@ -455,7 +468,7 @@ def jevos_lane(state: dict, base: str = None, timeout: int = 30):
 # executor value outside EXECUTORS is unintelligible — claimants fail
 # closed rather than guess.
 EXECUTORS = {"opencode", "devin", "script", "manual", "kk_mac_local",
-            "nlm_batch", "claude"}
+            "nlm_batch", "claude", "antigravity", "hermes"}
 # Bounded task classes the kk_mac_local executor may ever run — mirrors
 # scripts/devnest/kk_mac_llm.py ALLOWED_TASKS (kept local: board-api
 # validates the contract without importing the devnest package).
@@ -467,6 +480,9 @@ KK_MAC_TASK_CLASSES = {
 # kk_mac_executor.ARTIFACT_ROOTS
 KK_MAC_ARTIFACT_ROOTS = ("evals/kk-mac-lane/out/", "reports/",
                          "docs/reports/")
+# Bounded task classes the hermes executor may ever run — mirrors
+# scripts/hermes/hermes_lesson_polish_runner.py ALLOWED_TASKS.
+HERMES_TASK_CLASSES = {"lesson_polish"}
 MODEL_ID_RE = re.compile(r"^[a-zA-Z0-9._/-]{1,80}$")
 PROFILE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")
 HOST_ID_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,62}$")
@@ -522,8 +538,8 @@ def model_valid_for_executor(model: str, executor: str) -> bool:
     valid — it means the executor default. The opencode lane takes
     provider/model ids ('litellm/x'); the devin path takes bare devin
     ids only — a 'litellm/...' pick exits 'Unknown model' inside the
-    unit. claude-dispatch self-validates its own id space, so the
-    bare-id pass-through is safe there."""
+    unit. claude-dispatch and agy-dispatch self-validate their own id
+    spaces, so the bare-id pass-through is safe there."""
     m = (model or "").strip()
     if not m:
         return True
@@ -538,8 +554,8 @@ def lane_model(lane: str, executor: str) -> str:
     takes DEVIN_LANE_MODELS (devin-native ids — free_lane only;
     paid_frontier has no pick, the paid route stays gated on explicit
     budget approval). Other executors get '' — their launch path owns
-    model selection (claude-dispatch self-validates, script/nlm run
-    no model)."""
+    model selection (claude-dispatch/agy-dispatch self-validate,
+    script/nlm run no model)."""
     ex = executor or "devin"
     if ex == "opencode":
         return LANE_MODELS.get(lane or "", "")
@@ -883,7 +899,7 @@ LANE_PROFILES = {
 # runner-agent env (staged-lane-pool.conf drop-in, codified in
 # ansible/inventory/host_vars/*/vars.yml).
 STAGED_LANE_HOST = "idc02"          # pool primary / envelope default
-STAGED_LANE_HOSTS = frozenset({"idc02", "con01", "mn01", "tony-omen", "tony-dell"})
+STAGED_LANE_HOSTS = frozenset({"idc02", "con01", "mn01", "tony-omen", "tony-dell", "tony-macbook", "idc03"})
 # OPENCODE_STAGED_LANE_HOSTS override: comma-separated host ids replace
 # the compiled pool — rollback to idc02-only is env-only, no code push.
 # runner-agent carries a lockstep mirror (_staged_lane_hosts).
@@ -1225,7 +1241,13 @@ def _lane_envelope_plan(card: dict, lane: str,
     # dispatch worktree, so a foreign-repo card can never satisfy them.
     if canon_repo(str(a.get("repo") or "chaba")) != "chaba":
         return None, "foreign-repo"
-    prof_id = card_profile(card) or LANE_PROFILES.get(lane)
+    prof_id = card_profile(card)
+    if not prof_id:
+        if lane == "free_lane" \
+                and str(a.get("task_class") or "").strip() == "report_triage":
+            prof_id = "ops-bounded-report"
+        else:
+            prof_id = LANE_PROFILES.get(lane)
     if not prof_id or not PROFILE_ID_RE.match(prof_id) \
             or prof_id not in STAGED_LANE_PROFILES:
         return None, "profile-not-staged"
@@ -1444,7 +1466,8 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
 
 
 def lane_envelope_fallback(card: dict, lane: str,
-                           repo_root=None) -> dict | None:
+                           repo_root=None,
+                           default_executor: str = "devin") -> dict | None:
     """Executor fallback for a free_lane card whose lane_envelope
     could not be staged (queue-lane-envelope-devin-fallback).
 
@@ -1452,9 +1475,9 @@ def lane_envelope_fallback(card: dict, lane: str,
     guard used to sit HELD at claim forever ('lane free_lane resolves
     to the opencode executor but action.lane_envelope is not staged')
     until someone hand-pinned executor=devin. This returns that pin
-    automatically: {"executor": <declared executor or "devin">,
-    "reason": <plan refusal slug>} or None when the card carries other
-    lane evidence and must keep the hold.
+    automatically: {"executor": <declared executor or target_ex>,
+    "reason": <plan refusal slug>} or None when
+    the card carries other lane evidence and must keep the hold.
 
     The fallback fires ONLY when all hold:
       - type is dispatch (the only type the hold applies to);
@@ -1463,16 +1486,20 @@ def lane_envelope_fallback(card: dict, lane: str,
       - no author-staged lane_envelope (that is the author's contract);
       - no declared agent_profile/profile outside the staged set —
         an exotic profile pin (ops-remote-read, supervised pilots) is
-        lane evidence the devin executor would silently void;
-      - no declared action.model the devin executor can't validate —
+        lane evidence the fallback executor would silently void;
+      - no declared action.model the target executor can't validate —
         a litellm/* pin is opencode-namespace evidence and would fail
         devin's model preflight if carried over.
 
+    When default_executor == "antigravity", it is chosen only for
+    single-repo, non-deploy cards (same scope guards as claude_route);
+    otherwise the target reverts to "devin".
+
     Host pins (target_host/host/runner), subject_host, repo, task_class
-    and artifact are NOT lane evidence: executor=devin honors the host
-    pins and ignores the lane-contract fields, so the card keeps its
-    constraints and simply runs on the general executor instead of
-    starving.
+    and artifact are NOT lane evidence: the fallback executor honors
+    the host pins and ignores the lane-contract fields, so the card
+    keeps its constraints and simply runs on the general executor
+    instead of starving.
     """
     a = _act(card)
     if str(a.get("type") or "dispatch") != "dispatch":
@@ -1489,10 +1516,19 @@ def lane_envelope_fallback(card: dict, lane: str,
     if prof and prof not in STAGED_LANE_PROFILES:
         return None                       # declared exotic opencode
                                            # profile — lane evidence
+    declared_ex = card_executor(card)
+    target_ex = declared_ex or str(default_executor or "devin")
+    if not declared_ex and target_ex == "antigravity":
+        low = " ".join(str(x) for x in
+                       (card.get("title"), card.get("brief"),
+                        card.get("spec"), card.get("note"),
+                        a.get("prompt")) if x).lower()
+        if CLAUDE_SCOPE_RE.search(low) or _claude_cross_repo(card, a, low):
+            target_ex = "devin"
     model = str(a.get("model") or "").strip()
-    if model and not model_valid_for_executor(model, "devin"):
+    if model and not model_valid_for_executor(model, target_ex):
         return None                       # opencode-namespace model pin
-    return {"executor": card_executor(card) or "devin",
+    return {"executor": target_ex,
             "reason": reason or "unstaged"}
 
 
@@ -2173,6 +2209,17 @@ def claude_route(card: dict) -> str:
     return tc
 
 
+def agy_route(card: dict) -> str:
+    """Bounded-class auto-route to executor=antigravity: reuses the
+    same single-repo / verify-cmd / non-deploy / non-cross-repo guards
+    as claude_route so bounded code/verify/triage work shifts onto the
+    BYOK Antigravity lane when Claude is unavailable or braked."""
+    tc = _claude_route_impl(card)
+    if tc and executor_floor_reason(card, "antigravity"):
+        return ""
+    return tc
+
+
 # --- zero-commit retry re-route (POINT 2 of the same card) -----------
 # OPS-1741 retries a zero-commit dispatch on the SAME executor — right
 # for a provider flake, a deterministic re-failure for a capability
@@ -2182,7 +2229,8 @@ def claude_route(card: dict) -> str:
 # capability_mismatch -> bump one tier via EXECUTOR_TIER_UP before
 # re-queue; anything else — including missing evidence — is
 # provider_flake and merge-sweep keeps the same executor.
-EXECUTOR_TIER_UP = {"kk_mac_local": "devin", "opencode-lite": "devin"}
+EXECUTOR_TIER_UP = {"kk_mac_local": "devin", "opencode-lite": "devin",
+                    "antigravity": "devin"}
 EXECUTOR_FLOOR_TOKEN_CAP = 10000
 EXECUTOR_FLOOR_SESSION_S = 600.0
 

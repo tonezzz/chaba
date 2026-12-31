@@ -1,7 +1,7 @@
 id: checkout-untracked-artifact-hygiene
 title: Checkout untracked-artifact hygiene — audit-auto cards, collision litter, fleet lint wiring
 column: backlog
-updated: 2026-12-31 06:23
+updated: 2026-12-31 15:36
 brief: 'Follow-up to PRs #555/#560 (stranded docs/ssot artifacts in tony-dell mirror).'
 priority: medium
 spec: 'Three leftovers from the 2026-12-30 untracked-artifact dig:
@@ -361,21 +361,169 @@ comms:
 - at: 2026-12-31 06:23
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-31 08:44
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 08:49
+  from: devin
+  text: 'OPS-3765 all three parts shipped. (1) Triage: 7 stale audit-auto-* card dupes in the tony-dell mirror deleted
+    inline — confirmed regenerated on the served checkout, archive copies committed upstream. (2) Clean: 3 collision-litter
+    files (.local-conflict-*/.bak-*) removed after ref check. (3) Wire: check-single-writer.sh now scheduled — new
+    job single-writer-audit (daily 06:50 +07, tony_dell, systemd) wraps scripts/ops/single-writer-audit.py, posts
+    one deduped (24h) board-api /inbox entry on findi'
+- at: 2026-12-31 08:49
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-31 08:58
+  from: devin
+  text: 'Producer-retarget + lint-schedule shipped in PR #597.
+
+
+    Root cause confirmed: chaba-system-report on tony-dell ran audit-hosts.py --all --cards + command-truth.py --cards
+    with cwd=readonly mirror — card writes could never commit (~12 audit-auto-*/cast-auto strays cleaned earlier).
+    Both scripts already honor CHABA_AUDIT_CARDS_DIR; the job exec now exports it -> chaba-kanban-sync worktree,
+    whose 15-min lane commits+pushes cards/ (same path as runner-fleet-health). Zero code changes.
+
+
+    Audited all ot'
+- at: 2026-12-31 14:29
+  from: devin
+  text: 'put on hold — lanes-restructure: clear stale queued status on review card'
+- at: 2026-12-31 14:30
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-31 14:31
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 1/2 — verified gate failed — no delivered work — head is an old base commit
+    — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced no (column -> backlog)'
+- at: 2026-12-31 14:31
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:31
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:31
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 14:31
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.01 > 0.7)'
+- at: 2026-12-31 14:32
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:32
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 14:33
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 14:36
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.91 > 0.75)'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.00 > 1.0)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 14:46
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 14:48
+  from: devin
+  text: 'routing edited: executor=devin by devin: re-route from opencode: queue-time executor=opencode skipped lane_envelope
+    staging (board-api gap) — card is dead-lettered at claim; repo-hygiene triage fits devin lane'
+- at: 2026-12-31 14:49
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:49
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:50
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:54
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:57
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 15:07
+  from: devin
+  text: '2026-12-31 closeout:
+
+
+    - playlive-failover producer FOUND + FIXED (PR #598 merged): ansible/files/mcp-scripts/playlive-hosts-loader.py
+    + mcp-servers/mcp-playlive/playlive-server.py wrote focus-inbox YAML directly; both now POST board-api /inbox
+    first (focus.board_api in playlive-hosts.yml), file drop kept as fallback. Takes effect on hosts after next
+    deploy-mcp-scripts.yml converge.
+
+    - chaba-system-report retarget LIVE on tony-dell: jobs-units-converge ran manually (ansible-run.sh --limit tony-del'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:32
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-code-work, no infra mutation'
 action:
   type: dispatch
   status: queued
-  queued_at: 1798641990
+  queued_at: 1798702275
   task_class: report_triage
-  executor: opencode
-  executor_source: queue
+  executor: devin
   repo: chaba
   attempts: 0
-  last_failure: 'exit=1 vin-task-20261230-184611-three-leftovers-from-the-2026-.service: Failed with result ''exit-code''.
-    | devin-task-20261230-184611-three-leftovers-from-the-2026-.service: Consumed 4.114s CPU time over 10.034s wall
-    clock time, 203.1M memory peak.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   model: litellm/or-free-nemotron-ultra
   llm_key_alias: chaba
+  verified: false
+  sweep:
+    zero_commit: 2026-12-31 14:31
+    zero_commit_streak: 1
 claim:
   since: 2026-12-30 18:44
+review_kind: verify

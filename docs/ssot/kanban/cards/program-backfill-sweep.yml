@@ -1,0 +1,91 @@
+id: program-backfill-sweep
+title: 'P4: program backfill sweep — register missing slugs + tag active cards'
+column: backlog
+updated: 2026-12-31 14:44
+brief: 'Close the coverage gap the catalog exposes: ~80% of live cards have no program:. Register slugs for real
+  efforts (ada-voice, settrade, yt-dub, chaba-phone, mddb, nest/devnest, board-api...) in ssot.programs.yml and
+  tag active cards. Epic: program-catalog (KNB-3827).'
+priority: medium
+program: chaba-ci
+blocked_by: program-catalog-renderer
+tags:
+- catalog
+- kanban
+- sweep
+spec: "SCOPE (P4 of epic program-catalog / KNB-3827 — run AFTER P1 renderer so the catalog shows before/after):\n\n1.
+  Inventory: read docs/ssot/generated/programs.yml untagged bucket + top_clusters; combine with card title/spec/domain
+  heuristics to propose slug assignments.\n\n2. Register slugs in docs/ssot/ssot.programs.yml following the file's
+  own rules: status, owner, epic (card id) or epic_exempt: true + note. Candidates seen in docs/ssot/jobs/ domain
+  folders and card traffic: ada-voice, settrade, yt-dub, chaba-phone, mddb, devnest/nest, board-api, gev (already
+  registered), trading family (registered). Check each against existing slugs before minting — prefer existing (e.g.
+  trading-lifecycle vs trl alias note).\n\n3. Tag cards. WRINKLE (verified 2026-12-31): /card-set does NOT admit
+  program: — it only sets lane/executor/model/task_class/tags/paid_approved/spec_verified/priority/auto_done_when/autonomy/ref/ansible/artifact_contract/agent_profile.
+  Options, pick one and record why:\n   a) Extend /card-set to admit program: (validate against ssot.programs.yml
+  registry — card_schema.py already has the helper) — cleanest long-term, small door change.\n   b) Served-checkout
+  codemod script (scripts/board/) run on idc03 that edits card YAML program: fields directly — respects single-writer
+  since it runs in the served checkout; commit via the normal kanban-commit path.\n   c) Dispatch worktree merge
+  (card files arriving via dispatch merges are accepted by card-union driver).\n   Recommend (a) — the door gap
+  will bite every future program edit, not just this sweep.\n\n4. Rules: only tag cards where program membership
+  is unambiguous (title/spec/domain match); ambiguous cards stay untagged — a wrong tag is worse than none. Do NOT
+  retag done/archived cards (live board only). Field-ownership: program: is card-level metadata like spec_verified,
+  not a workflow field.\n\n5. Report: comment on epic program-catalog with before/after untagged counts from the
+  renderer.\n\nDONE WHEN: programs.yml untagged count drops materially; every new slug registered with epic/epic_exempt;
+  no card carries an unregistered program: (lint stays green); /card-set admits program: OR codemod path documented
+  in ssot.programs.yml header."
+verify: render-programs-catalog.py re-run shows reduced untagged bucket; ssot-validate-all clean; git log shows
+  registry + card changes via the chosen door; epic comms has the before/after numbers.
+ansible: 'na: uncategorized — triage on first touch'
+ref: KNB-3831
+comms:
+- at: 2026-12-31 14:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admit, approved,
+    change, door, edit, field)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares directly,
+    door, driver, edit, since, union)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-surfaces'' (backlog/idle shares 3827, epic, expose,
+    generated, knb, slug)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-renderer'' (backlog/idle shares 3827, epic, generated,
+    knb, renderer, yaml)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares archived,
+    carry, gev, have)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog'' (backlog/idle shares epic, extend, generated,
+    registry, renderer, stay)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares door, lifecycle,
+    registry, trl)'
+- at: 2026-12-31 14:44
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31 by devin: refs verified live in session 2026-12-31'
+spec_verified: '2026-12-31'

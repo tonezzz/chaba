@@ -375,6 +375,40 @@ servers:
     config_files:
     - devin: true
     - windsurf: false
+  blood-browser:
+    name: Blood Browser
+    description: From-scratch headless browser (Context.dev, no Chromium) — page render, scraping and automation over stdio MCP
+    implementation: npx -y @context-dot-dev/blood-browser@0.1.13 mcp --tools goto,search,tree,elements,markdown,html,text,links,metadata,tables,extract,evaluate,screenshot,pdf,wait,click,fill,select,press,hover,scroll,check,upload,cookies,forms,find,tabs
+    wrapper: none
+    filter: none
+    single_instance: false
+    status: operational
+    scope: agent-lanes
+    config_files:
+    - devin: true
+    - windsurf: false
+    notes: >-
+      Card eval-blood-browser, evaluated 2026-12-30/31 on tony-dell
+      (v0.1.13). Smoke-tested: html/text/markdown/screenshot/extract/
+      eval render real pages incl. client-side JS; REST serve mode
+      (/v1/* + /health + /metrics); MCP over stdio AND streamable HTTP
+      (/mcp); Playwright connectOverCDP verified end-to-end; `run`
+      mode completed a full login flow. Single ~26MB binary fetched by
+      npx — no Chromium, ~8MB RSS. Requires Node 20+ and x86-64 AVX2 or
+      Armv8.2 (no ARMv8.0, no Windows except WSL).
+      Credentials are secret-bound only (--secret NAME=origin reads an
+      env var; literal passwords refused) and a session that used a
+      secret drops evaluate/images/scripts — anti-exfiltration by
+      design. Pre-alpha, TLS unaudited: lane-local tooling, not for
+      credentialed production automation yet.
+      The tool surface is restricted via the native --tools flag
+      (read + interaction verbs; the `agent` one-shot task runner,
+      which can drive a model loop, is deliberately excluded). No
+      mcp-allowlist.py wrapper — the upstream flag IS the filter.
+      Hosts need node+npx on PATH (dell ~/.local/bin, omen /usr/bin —
+      both verified 2026-12-31); npx fetches the pinned version on
+      first use. Fleet install path (npm -g pin vs npx-on-demand) and
+      a real-job trial remain open on the card.
   mcp-debug:
     name: MCP Debug
     description: Multi-host compact debug and remote execution via stdio on tony-dell

@@ -1,5 +1,5 @@
 """vitseries.py — VI-quant fundamentals-timeseries + dividend-adjusted
-bars fetchers, extracted verbatim from scripts/vi-backtest.py
+bars fetchers, extracted verbatim from scripts/trading/vi/vi-backtest.py
 (card OPS-3707).
 
 Same endpoints, cache layout and TTL semantics (OPS-3203); the only

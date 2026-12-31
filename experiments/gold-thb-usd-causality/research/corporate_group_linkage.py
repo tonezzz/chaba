@@ -378,7 +378,7 @@ def run_pair_series(Fr, Lr, mkt_fwd, Fmom, Ft, k, strict=False):
 
 def _load_vb():
     spec = importlib.util.spec_from_file_location(
-        "vi_backtest", REPO / "scripts" / "vi-backtest.py")
+        "vi_backtest", REPO / "scripts" / "trading" / "vi" / "vi-backtest.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules["vi_backtest"] = mod
     spec.loader.exec_module(mod)

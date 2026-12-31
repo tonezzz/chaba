@@ -34,7 +34,7 @@ ANOMALY RULES (the spam guard):
 
 Outputs:
   docs/reports/set-anomaly-scan-<date>.{json,md}   (committed files —
-     persisted by scripts/set-anomaly-scan-commit.sh in the job chain)
+     persisted by scripts/trading/set/set-anomaly-scan-commit.sh in the job chain)
   board-api /comment on the standing tracker card set-anomaly-scan-tracker
      every run (one-line heartbeat)
   board-api /card (queued for dispatch) ONLY on trigger, deterministic

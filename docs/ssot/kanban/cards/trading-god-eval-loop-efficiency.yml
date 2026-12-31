@@ -1,0 +1,157 @@
+id: trading-god-eval-loop-efficiency
+title: God-eval loop efficiency — scaffold, data_ready_after gates, god-wave ansible playbook, catalog funnel
+column: backlog
+updated: 2026-12-31 15:36
+priority: low
+tags:
+- trading
+- ansible
+- process
+- strategy-eval
+spec: 'From trading-gods-assessment-2026-12-31 §loop-efficiency. Four improvements, ship as one card or split: (1)
+  god-scaffold template — new God = one eval script + one registry block emitting scorecard/ledgers/Oracle in the
+  standard schema (wrap score_wave1.py conventions); (2) registry data_ready_after/min_bars fields so candidates
+  self-report scoring eligibility (generalize session-intraday checkpoint); (3) ansible/playbooks/trading-god-wave.yml
+  — run N registered evals on the exec checkout, emit one tournament JSON in wave2_tournament.py verdict format,
+  --check dry-run default, apply gated by card_id (model on trading-lifecycle-sweep.yml); (4) extend scripts/trading/exploration-catalog.py
+  funnel to include strategy-registry.json candidates/incubate-paper so TRL sweeps + catalog audit see the same
+  population. Done-when: at least (3) usable for the wave-3 evals and (4) reflected in next exploration-catalog
+  run.'
+ref: OPS-3819
+comms:
+- at: 2026-12-31 14:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares exploration, lifecycle,
+    loop, paper, registry, standard)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares exploration,
+    min, paper, registered)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares block, oracle, registered)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trl-sector-mom12-s4-d19648'' (review/done shares lifecycle, trl)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-gods-wave3-registry'' (backlog/idle shares candidate, god,
+    registry, wave)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (backlog/queued shares emit, field)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares efficiency,
+    wave)'
+- at: 2026-12-31 14:59
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=report_triage; claude pool unavailable)
+- at: 2026-12-31 14:59
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 14:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.27 > 0.8)'
+- at: 2026-12-31 15:00
+  from: chaba
+  text: 'idc02 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:00
+  from: chaba
+  text: 'tony-macbook defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the
+    card stays queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:00
+  from: chaba
+  text: 'tony-omen defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card
+    stays queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:00
+  from: chaba
+  text: 'con01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.86 > 0.7)'
+- at: 2026-12-31 15:00
+  from: chaba
+  text: 'idc03 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:00
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.40 > 1.0)'
+- at: 2026-12-31 15:00
+  from: chaba
+  text: 'mn01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:01
+  from: devin
+  text: 'scope addition (found while queueing wave-3): the verdict->registry loop is OPEN — registry_milestones.py
+    only diffs+announces; nothing writes scorecard/tournament verdicts into strategy-registry.json statuses. Every
+    flip so far was manual/dispatch-edited. Add item (5): registry-verdict-apply — a script that reads latest scorecard/tournament
+    JSONs and proposes/apply registry status transitions under the contract rules (reject/incubate/paper only, no
+    promotion on IS evidence), emitting the diff t'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.82 > 0.75)'
+- at: 2026-12-31 15:04
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.63 > 1.5)'
+- at: 2026-12-31 15:14
+  from: devin
+  text: 'correction to my earlier note: trl_stage.py registry-apply DOES exist — stage-6 VERDICT artifacts write
+    back to strategy-registry.json (dry-run default, --write mutates). The open gap is narrower: ad-hoc scorecard/tournament
+    JSONs (wave-1/2 style, non stage-artifact) have no verdict-apply path. Item (5) = bridge for non-TRL scorecards,
+    or route new evals through the stage-artifact contract instead.'
+- at: 2026-12-31 15:19
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:31
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:34
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — antigravity lane claims held (source=fleet host=tony-dell
+    expires=2026-12-31T08:49:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — antigravity lane claims held (source=fleet host=tony-dell expires=2026-12-31T08:49:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798703979
+  task_class: report_triage
+  executor: antigravity
+  executor_source: queue
+claim: {}

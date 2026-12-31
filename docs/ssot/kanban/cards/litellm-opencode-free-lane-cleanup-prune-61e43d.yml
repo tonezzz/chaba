@@ -1,7 +1,7 @@
 id: litellm-opencode-free-lane-cleanup-prune-61e43d
 title: 'litellm/opencode free-lane cleanup: prune dead legs, repin default model, attribute served-model spend'
-column: backlog
-updated: 2026-12-30 15:14
+column: done
+updated: 2026-12-31 15:23
 tags:
 - ops
 - litellm
@@ -116,5 +116,27 @@ comms:
     + litellm-spend-hook.service restarted on idc02.
 
     - Live probes post-deploy: agent-local 200, or-free-nemotron-35 20'
+- at: 2026-12-31 08:33
+  from: devin
+  text: 'Remaining-items pass (2026-12-31 ~08:45 +07), verified live on idc02 gateway:
+
+
+    1. DONE — Virtual-key allowlist cleanup: removed 40 stale model names across 6 live keys (chaba, bench, cline,
+    mddb, michael, ada-dev-2) — colab-gemma3, or-free-gemma31b, or-free-north-code, gemini-3.1-pro-free, or-gemini-flash-free,
+    or-deepseek-free, ollama-llama32-3b*, dead ollama-kkmac legs, cf-llama-8b/cf-nemotron-120b/cf-qwen3-30b, gemini-2.5-flash*-free.
+    Expired tmp-oc-exec-ping keys skipped. Post-clean probe: c'
+- at: 2026-12-31 08:33
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-31 15:22
+  from: devin
+  text: '[antigravity] Closing: PRs #557/#559 merged & deployed on idc02 (2026-12-30) and remaining virtual-key
+    allowlist cleanup (40 stale models pruned across 6 keys) verified live 2026-12-31.'
+- at: 2026-12-31 15:23
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/litellm-idc02-migration.yml
+review_kind: verify
+action:
+  status: done

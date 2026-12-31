@@ -1,0 +1,94 @@
+id: kk-mac-runner-agent-physical-update
+title: 'kk-mac: update runner-agent on the Mac (physical access) — unblocks claim-deny removal'
+column: backlog
+updated: 2026-12-31 15:38
+tags:
+- fleet
+- kk-mac
+- runner
+spec: "kk-mac's launchd runner-agent (~/.local/bin/runner-agent, user kkkakk) is a stale Dec-12 build that crash-claims
+  executor=opencode cards ('list indices must be integers or slices, not str') — 7 claims, 0 finishes. Board-side
+  claim-deny (runner_claim_deny in ssot.kanban.yml) stops the bleeding but the host stays out of the fleet until
+  updated.\n\nNo remote path (ssh_enabled:false, member device). Run ON kk-mac as kkkakk:\n\n  cd ~/CascadeProjects/chaba
+  && git pull --ff-only\n  install -m 755 scripts/board/runner-agent.py ~/.local/bin/runner-agent\n  launchctl kickstart
+  -k gui/$(id -u)/ai.chaba.runner-agent\n  tail -f ~/.local/share/runner-agent/runner-agent.log\n\nVerify: /ready
+  reports cleanly, a staged opencode card defers or claims WITHOUT the crash signature. Then delete the runner_claim_deny.kk-mac
+  entry in docs/ssot/kanban/ssot.kanban.yml (repo change → PR) — fleet table ⊘denied badge clears automatically."
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3799
+comms:
+- at: 2026-12-31 08:36
+  from: tony
+  text: card captured via board-api — physical-access task, waiting on Tony/KK
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): fix-failing-daily-lanes-ansible-audit-dr-f40ded (host:kk-mac)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares device, enabled, false, member, physical, ssh)'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares enabled, false, kkkakk,
+    ssh, user)'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    git, pull, side, until)'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-chat-local-key-acl-gap'' (backlog/queued shares access,
+    denied, install, local)'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares device, member,
+    user)'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-golden-miss-watch'' (backlog/idle shares change, signature)'
+- at: 2026-12-31 08:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares finish, tail)'
+- at: 2026-12-31 14:42
+  from: devin
+  text: 'raised request physical-access-needed-on-kk-mac-run-as-f3dba9: Physical access needed on kk-mac (run as
+    kkkakk): cd ~/CascadeProjects/chaba && git pull --ff-only && install -m 755 scr'
+- at: 2026-12-31 15:38
+  from: chaba
+  text: classified as manual (kw:physical conf 1.00)
+requests:
+- id: physical-access-needed-on-kk-mac-run-as-f3dba9
+  ask: 'Physical access needed on kk-mac (run as kkkakk): cd ~/CascadeProjects/chaba && git pull --ff-only && install
+    -m 755 scripts/board/runner-agent.py ~/.local/bin/runner-agent && launchctl kickstart -k gui/$(id -u)/ai.chaba.runner-agent
+    — then confirm runner-agent.log shows clean /ready with no crash-claim. Full commands in card spec. After it
+    defers/claims cleanly, devin removes the runner_claim_deny entry.'
+  status: open
+  at: 2026-12-31 14:42
+  from: devin
+  options:
+  - id: done
+    label: Done — runner updated on kk-mac
+    action: close
+  - id: blocked
+    label: Blocked / need help
+    action: hold
+action:
+  type: dispatch
+  status: idle
+  queued_at: 1798706284
+  lane: manual
+  lane_source: kw
+claim: {}
+awaiting_action: true

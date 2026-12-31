@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Rebuild default routes on tony-omen after NetworkManager state changes.
+
+Canonical precedence (docs/ssot/infrastructure/ssot.tony-omen-multi-wan.yml):
+  eno1 (wired 1Gbps)         -> metric 10  (prefer 192.168.2.1 if multiple gws)
+  wlo1 (5GHz Wi-Fi backup)   -> metric 20
+  enx7ed2da73308a (iPhone)   -> metric 100
+"""
+import subprocess
+import sys
+
+
+def get_defaults():
+    out = subprocess.check_output(['ip', 'route', 'show', 'default']).decode()
+    paths = []
+    for line in out.splitlines():
+        if not line.startswith('default'):
+            continue
+        parts = line.split()
+        dev = None
+        gw = None
+        if 'via' in parts:
+            gw = parts[parts.index('via') + 1]
+        if 'dev' in parts:
+            dev = parts[parts.index('dev') + 1]
+        if dev and gw:
+            paths.append({'dev': dev, 'gw': gw})
+    return paths
+
+
+# Wait for NetworkManager to finish installing routes after up events.
+subprocess.run(['sleep', '2'], check=False)
+
+paths = get_defaults()
+print('paths', paths)
+
+if not paths:
+    sys.exit(0)
+
+# Flush current default routes before rebuilding with canonical metrics.
+subprocess.run(['ip', 'route', 'flush', 'default'], check=False)
+
+eno1 = [p for p in paths if p['dev'] == 'eno1']
+if eno1:
+    preferred = [p for p in eno1 if p['gw'] == '192.168.2.1']
+    gw = preferred[0]['gw'] if preferred else eno1[0]['gw']
+    subprocess.run(
+        ['ip', 'route', 'add', 'default', 'via', gw, 'dev', 'eno1', 'metric', '10'],
+        check=False,
+    )
+
+wlo1 = [p for p in paths if p['dev'] == 'wlo1']
+if wlo1:
+    preferred = [p for p in wlo1 if p['gw'] == '192.168.2.1']
+    gw = preferred[0]['gw'] if preferred else wlo1[0]['gw']
+    subprocess.run(
+        ['ip', 'route', 'add', 'default', 'via', gw, 'dev', 'wlo1', 'metric', '20'],
+        check=False,
+    )
+
+enx = [p for p in paths if p['dev'] == 'enx7ed2da73308a']
+if enx:
+    subprocess.run(
+        ['ip', 'route', 'add', 'default', 'via', enx[0]['gw'], 'dev', 'enx7ed2da73308a', 'metric', '100'],
+        check=False,
+    )
+
+# Keep multipath hash enabled for any equal-cost paths that may exist.
+subprocess.run(['sysctl', '-q', '-w', 'net.ipv4.fib_multipath_hash_policy=1'], check=False)
+
+# IRQ coalescing on eno1: r8169 has no adaptive mode; fixed 50us/16 frames
+# cuts interrupt rate under load with negligible latency cost.
+subprocess.run(['ethtool', '-C', 'eno1', 'rx-usecs', '50', 'rx-frames', '16'], check=False)

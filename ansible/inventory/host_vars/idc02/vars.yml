@@ -15,12 +15,28 @@ runner_lane_dropins:
   # serve lane_envelope claims at S3. Env-only rollback: shrink the
   # list and re-run runner-lane.yml.
   staged-lane-pool.conf:
-  - OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen,tony-dell
+  - OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen,tony-dell,tony-macbook,idc03
+  agy-lane.conf:
+  - AGY_LANES=1
+  - AGY_AUTH_MODE=api_key
+  - AGY_API_KEY_FILE=%h/.config/secrets/ada-pi-pwa.env
+  - AGY_MODEL=gemini-4-hydrogen-high
+  # OPS-1477 live: enable bounded executor=hermes on idc02 with live
+  # wikitext re-files enabled (seed-file cards stay forced to 0).
+  # Env-only rollback: set HERMES_LIVE_UPSERT=0 and re-run runner-lane.yml.
+  hermes-lane.conf:
+  - HERMES_LANES=1
+  - HERMES_LIVE_UPSERT=1
 # Netdata streaming: send every chart to the tony-omen parent (fleet
 # default — only idc03 filters, see its host_vars). Managed by
 # playbooks/netdata-streaming.yml.
 netdata_send_charts_matching: '*'
 secrets_slots:
+- name: ada-pi-pwa.env
+  src_host: tony-dell
+  src_path: .config/secrets/ada-pi-pwa.env
+  consumers:
+  - runner-agent.service
 - name: ada-lab.env
   consumers:
   - ada-lab.service

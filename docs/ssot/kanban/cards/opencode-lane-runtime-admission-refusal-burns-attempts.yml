@@ -1,0 +1,49 @@
+id: opencode-lane-runtime-admission-refusal-burns-attempts
+title: opencode lane runtime admission refusal burns attempts (concurrency cap)
+column: backlog
+updated: 2026-12-31 15:16
+priority: medium
+spec: 'Observed 2026-12-31 on opencode-lane-s4-write-job-regex-terms-v2: the profile controller launched while 2
+  other lane jobs held both concurrency slots, lane_gate admission refused with concurrency_cap:2>=2, the controller
+  exited nonzero (exit=2), the attempt was burned AND the closeout reverify loop then failed 3x circularly (exit_code!=0
+  can never pass closeout — same trap as the cms-auto-health closeout-bug failure). Runtime admission refusals (concurrency
+  cap, provider-down, transient infra) must defer without an attempt, the same way claim-time contract mismatches
+  defer after KNB-3781. Scope: launch_profile_dispatch/controller admission path — pre-flight admission check BEFORE
+  the attempt is recorded, or exit-code-aware closeout that treats admission-refusal exits as deferrals. Regression
+  test: simulate concurrency_cap refusal, assert no attempt burned and no reverify loop.'
+action:
+  type: manual
+ref: OPS-3841
+comms:
+- at: 2026-12-31 15:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares contract,
+    pre, simulate, treat)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-s4-write-job-regex-terms-v2'' (review/done shares
+    regex, term)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''test-executor-contract-py-15-failures-on-f81b9a'' (backlog/idle
+    shares 3781, contract, defer, knb, profile, while)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-agent-reverify-held-opencode-cards'' (review/idle shares
+    bug, closeout, held, profile, reverify)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares launched, pre)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    refusal)'

@@ -4,7 +4,7 @@
 Exposes the trading skill-gym eval door (DEV-2430) to agent lanes —
 clawbot (OpenClaw), hermes-driven loops, opencode-serve lanes, devin.
 The door itself is a tailnet-only HTTP service on tony-dell
-(scripts/vi-skill-eval-door.py, systemd vi-skill-eval-door.service,
+(scripts/trading/vi/vi-skill-eval-door.py, systemd vi-skill-eval-door.service,
 100.68.142.13:8791) that runs vi-skill-eval.py stages 1-2 only —
 it structurally cannot see or emit sealed-OOS verdicts, so this
 proxy inherits that safety boundary for free. No API key: tailnet

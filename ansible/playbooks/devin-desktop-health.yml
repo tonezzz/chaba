@@ -1,0 +1,268 @@
+---
+# devin-desktop-health.yml — assess + gated-fix Devin Desktop startup health
+# on devin_desktop_hosts (tony-dell, tony-omen, tony-macbook, mn01).
+#
+# Assess (always, read-only): per host collects the signals behind the
+# recurring "renderer gone" startup crashes seen on tony-dell
+# (2026-12-01 earlyoom kills -> fixed by earlyoom-avoid-devin-desktop.yml;
+# 2026-11-26 GPU crash -> fixed by deploy-devin-desktop-gpu-off.yml;
+# 2026-12-31 renderer code-132 crash ~4s after window load, still open):
+#
+#   - devin-desktop process count (0 = not running / dead)
+#   - installed package version (dpkg-query)
+#   - renderer-gone events + crash reasons across the last 5 main.log dirs
+#   - crashpad dump count (last 7d)
+#   - earlyoom: unit active + --avoid covers devin-desktop|devin
+#     (the exemption itself is owned by earlyoom-avoid-devin-desktop.yml —
+#     this playbook only reports drift)
+#   - ~/.devin/argv.json disable-hardware-acceleration (owned by
+#     deploy-devin-desktop-gpu-off.yml — reported, not re-pinned here)
+#   - devin.acp.agentPreferences mode pins in User/settings.json
+#   - mem/swap headroom (renderer crashes correlate with
+#     net::ERR_INSUFFICIENT_RESOURCES under memory pressure)
+#
+# Fix (gated, health_apply=true): pins chat.defaultConfiguration via
+# files/devin-chat-defaults-pin.py — the "always start in Agent mode"
+# requirement. Schema verified against the app's own configuration
+# registry 2026-12-31: mode in {interactive=Agent, plan, autopilot},
+# approvals in {manual, assisted, allowAll=Bypass Permissions}.
+# Defaults: pin_mode=interactive, pin_approvals=allowAll (matches the
+# fleet's observed bypass-heavy session mix).
+#
+# Verify: settings.json is re-read after apply; the report records
+# per-agent mode before/after.
+#
+# Usage (from ansible/):
+#   ansible-run.sh playbooks/devin-desktop-health.yml --check --limit tony-dell
+#   ansible-run.sh playbooks/devin-desktop-health.yml --limit tony-dell
+#   ansible-run.sh playbooks/devin-desktop-health.yml --limit tony-dell \
+#     -e health_apply=true -e pin_mode=interactive -e pin_approvals=allowAll
+#
+# Artifacts: reports/ansible-benchmark/devin-desktop-health/<ts>/
+#   summary.json, report.md (controller-local, written via localhost)
+
+- name: Assess + gated-fix Devin Desktop startup health
+  hosts: devin_desktop_hosts
+  gather_facts: true
+  become: false
+  vars:
+    health_apply: false
+    pin_mode: "interactive"
+    pin_approvals: "allowAll"
+    report_root: "{{ playbook_dir }}/../../reports/ansible-benchmark/devin-desktop-health"
+    settings_path: "{{ ansible_facts['user_dir'] }}/.config/Devin/User/settings.json"
+    argv_path: "{{ ansible_facts['user_dir'] }}/.devin/argv.json"
+    logs_dir: "{{ ansible_facts['user_dir'] }}/.config/Devin/logs"
+    crashpad_dir: "{{ ansible_facts['user_dir'] }}/.config/Devin/Crashpad/completed"
+
+  tasks:
+    # now() re-evaluates per host — each host freezes its own stamp; the
+    # report dir name uses the first host's (run_once aggregation).
+    - name: Freeze the run timestamp
+      ansible.builtin.set_fact:
+        health_ts: "{{ now().strftime('%Y%m%d-%H%M%S') }}"
+
+    # ---------- ASSESS ----------
+
+    - name: Count devin-desktop processes
+      ansible.builtin.shell: "pgrep -fc 'devin-desktop' || true"
+      register: dd_procs
+      changed_when: false
+      check_mode: false
+
+    - name: Get installed devin-desktop version
+      ansible.builtin.shell: "dpkg-query -W -f='${Version}' devin-desktop 2>/dev/null || true"
+      register: dd_version
+      changed_when: false
+      check_mode: false
+
+    - name: Renderer-gone events across the last 5 session logs
+      ansible.builtin.shell: |
+        for d in $(ls -t "{{ logs_dir }}" 2>/dev/null | head -5); do
+          f="{{ logs_dir }}/$d/main.log"
+          [ -f "$f" ] || continue
+          n=$(grep -c "renderer process gone" "$f" 2>/dev/null || echo 0)
+          reasons=$(grep "renderer process gone" "$f" 2>/dev/null \
+            | grep -oE 'reason: [a-z]+, code: [0-9]+' | sort | uniq -c \
+            | tr '\n' ';')
+          echo "$d gone=$n reasons=${reasons:-none}"
+        done
+      register: dd_renderer_stats
+      changed_when: false
+      check_mode: false
+
+    - name: Crashpad dumps in the last 7 days
+      ansible.builtin.shell: |
+        find "{{ crashpad_dir }}" -name '*.dmp' -mtime -7 2>/dev/null | wc -l
+      register: dd_crashpad
+      changed_when: false
+      check_mode: false
+
+    - name: Check earlyoom state + devin exemption (needs root for /etc/default)
+      ansible.builtin.shell: |
+        echo "active=$(systemctl is-active earlyoom 2>/dev/null || echo unknown)"
+        grep -E '^EARLYOOM_ARGS=' /etc/default/earlyoom 2>/dev/null \
+          | grep -q 'devin-desktop|devin' \
+          && echo "avoid=devin-covered" || echo "avoid=devin-MISSING"
+      become: true
+      register: dd_earlyoom
+      changed_when: false
+      check_mode: false
+
+    - name: Check GPU-off argv.json pin
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import os, re
+        p = os.path.expanduser("{{ argv_path }}")
+        if not os.path.exists(p):
+            print("gpu-off=absent")
+        else:
+            txt = open(p).read()
+            ok = re.search(r'(?m)^\s*"disable-hardware-acceleration"\s*:\s*true', txt)
+            print("gpu-off=pinned" if ok else "gpu-off=drifted")
+        PYEOF
+      register: dd_gpu
+      changed_when: false
+      check_mode: false
+
+    - name: Session-defaults state (before)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os
+        p = os.path.expanduser("{{ settings_path }}")
+        try:
+            d = json.load(open(p))
+        except Exception as e:
+            print("settings-error:", e); raise SystemExit
+        print("chat.defaultConfiguration:", json.dumps(d.get("chat", {}).get("defaultConfiguration")))
+        PYEOF
+      register: dd_prefs_before
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    - name: Assemble per-host assessment
+      ansible.builtin.set_fact:
+        dd_assess:
+          host: "{{ inventory_hostname }}"
+          ts: "{{ health_ts }}"
+          procs: "{{ dd_procs.stdout | default('?') | trim }}"
+          version: "{{ dd_version.stdout | default('not-installed') | trim }}"
+          renderer_stats: "{{ dd_renderer_stats.stdout_lines | default([]) }}"
+          crashpad_dumps_7d: "{{ dd_crashpad.stdout | default('?') | trim }}"
+          earlyoom: "{{ dd_earlyoom.stdout_lines | default([]) | join(' ') }}"
+          gpu: "{{ dd_gpu.stdout | default('?') | trim }}"
+          prefs_before: "{{ dd_prefs_before.stdout_lines | default([]) }}"
+          mem_total_mb: "{{ ansible_facts['memory_mb']['real']['total'] | default('?') }}"
+          mem_avail_mb: "{{ ansible_facts['memory_mb']['nocache']['free'] | default('?') }}"
+          swap_total_mb: "{{ ansible_facts['swaptotal_mb'] | default('?') }}"
+          swap_free_mb: "{{ ansible_facts['swapfree_mb'] | default('?') }}"
+
+    # ---------- FIX (gated) ----------
+
+    - name: Stat Devin Desktop settings.json
+      ansible.builtin.stat:
+        path: "{{ settings_path }}"
+      register: settings_stat
+
+    - name: Pin chat.defaultConfiguration (gated)
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/../files/devin-chat-defaults-pin.py
+          {{ '--check' if ansible_check_mode else '--apply' }}
+          --mode {{ pin_mode }}
+          --approvals {{ pin_approvals }}
+        executable: python3
+        chdir: "{{ ansible_facts['user_dir'] }}"
+      register: prefs_pin
+      check_mode: false
+      changed_when: "'CHANGED' in prefs_pin.stdout or 'WOULD-CHANGE' in prefs_pin.stdout"
+      failed_when: prefs_pin.rc != 0
+      when:
+        - (health_apply | bool) or ansible_check_mode
+        - settings_stat.stat.exists | default(false) | bool
+
+    # ---------- VERIFY ----------
+
+    - name: Session-defaults state (after)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os
+        p = os.path.expanduser("{{ settings_path }}")
+        d = json.load(open(p))
+        print("chat.defaultConfiguration:", json.dumps(d.get("chat", {}).get("defaultConfiguration")))
+        PYEOF
+      register: dd_prefs_after
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    - name: Assemble post-fix assessment
+      ansible.builtin.set_fact:
+        dd_assess: >-
+          {{ dd_assess | combine({'post': {
+               'prefs_after': dd_prefs_after.stdout_lines | default([]),
+               'pin_stdout': (prefs_pin.stdout_lines | default(['skipped: gate off or no settings.json']))
+                              if (prefs_pin is defined) else ['skipped: gate off or no settings.json']
+             }}) }}
+      when: health_apply | bool or ansible_check_mode
+
+  post_tasks:
+    - name: Write assessment report on the controller
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os
+        from datetime import datetime
+        ROOT = "{{ report_root }}"
+        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+        OUT = os.path.join(ROOT, ts)
+        rows = json.loads(os.environ["DD_PAYLOAD"])
+        hosts = {a["host"]: a for a in rows}
+        os.makedirs(OUT, exist_ok=True)
+        with open(os.path.join(OUT, "summary.json"), "w") as f:
+            json.dump({"ts": ts, "apply": {{ 'True' if health_apply | bool else 'False' }},
+                       "hosts": hosts}, f, indent=2)
+        lines = ["# devin-desktop-health " + ts, "",
+                 "apply={{ 'true' if health_apply | bool else 'false' }}", ""]
+        for h, a in sorted(hosts.items()):
+            lines.append(f"## {h}  (host ts {a.get('ts','?')})")
+            lines.append(f"- procs={a['procs']} version={a['version']}")
+            lines.append(f"- gpu={a['gpu']}  earlyoom: {a['earlyoom']}")
+            lines.append(f"- mem={a['mem_avail_mb']}MiB avail / swap free={a['swap_free_mb']}MiB")
+            lines.append(f"- crashpad dumps 7d: {a['crashpad_dumps_7d']}")
+            for s in a["renderer_stats"]:
+                lines.append(f"  - log {s}")
+            lines.append("- session defaults (before):")
+            for p_ in a["prefs_before"]:
+                lines.append(f"  - {p_}")
+            post = a.get("post") or {}
+            if post.get("prefs_after"):
+                lines.append("- session defaults (after):")
+                for p_ in post["prefs_after"]:
+                    lines.append(f"  - {p_}")
+            if post.get("pin_stdout"):
+                for p_ in post["pin_stdout"]:
+                    lines.append(f"  - pin: {p_}")
+            lines.append("")
+        with open(os.path.join(OUT, "report.md"), "w") as f:
+            f.write("\n".join(lines))
+        print("report:", os.path.join(OUT, "report.md"))
+        PYEOF
+      environment:
+        DD_PAYLOAD: >-
+          {{ hostvars.values()
+             | selectattr('dd_assess', 'defined')
+             | map(attribute='dd_assess')
+             | list | to_json }}
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+      check_mode: false
+
+    - name: Report convergence summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: procs={{ dd_assess.procs }}
+          gpu={{ dd_assess.gpu }} crashpad7d={{ dd_assess.crashpad_dumps_7d }}
+          {% if health_apply | bool %}pin={{ (prefs_pin.stdout | default('skipped') | trim) if (prefs_pin is defined) else 'skipped' }}{% endif %}
+      when: inventory_hostname == ansible_play_hosts[0]

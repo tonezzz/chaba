@@ -1,0 +1,67 @@
+id: checkout-writer-audit-warn-burndown
+title: checkout-writer-audit WARN burn-down + severity tiers (OPS-3765 follow-up)
+column: backlog
+updated: 2026-12-31 14:52
+brief: 'The new daily check-single-writer.sh --strict lint (OPS-3765) exits 1 on ANY WARN, so job-health-sweep cards
+  job-auto-health-* on every host every day until the fleet is clean. Current WARN inventory (verified 2026-12-31):
+  idc03 — exec litter, served 67 unpushed + 3 litter, kanban-sync/vault no hooksPath, vault 198715 behind; tony-dell
+  — exec role=branch 150 behind, mirror 239 behind + 1 stranded ssot file, phone-svc-wt 1123 behind, 4 checkouts
+  no hooksPath; con01 — unit never installed (units-missing); mn01 — lint WARNs.'
+priority: medium
+spec: 'Two workstreams: (1) burn down the WARNs — install-hooks.sh on role-less/job checkouts, safe-pull or retire
+  stale checkouts (chaba-vault 198715 behind looks abandoned — decide role or remove), clean .local-*/.bak-* litter,
+  resolve the 67 unpushed commits on idc03 served checkout. (2) Severity tiers — consider splitting WARN into auto-fixable
+  (litter, hooksPath) vs needs-human (behind-master on job checkouts is normal churn) so --strict doesn''t page
+  daily on noise. Do NOT just loosen --strict without a burn-down plan or the lint dies.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: AUD-3836
+comms:
+- at: 2026-12-31 14:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:idc03, host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-untracked-artifact-hygiene'' (backlog/queued shares lint,
+    litter, mirror, stranded)'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares die,
+    pull, safe, writer)'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares branch,
+    clean, remove, until)'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares noise, served,
+    writer)'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares 150, served)'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nondevin-session-end-capture'' (backlog/queued shares hook, until)'
+- at: 2026-12-31 14:52
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31 by devin: WARN inventory verified live on idc03+tony-dell 2026-12-31'
+spec_verified: '2026-12-31'

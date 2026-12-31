@@ -2,14 +2,14 @@ id: disk-auto-tony-omen-home
 title: Disk tony-omen /home critical
 brief: Disk space on tony-omen (/home) is running critically low — check the note for the rate and top growers,
   then free space or close the card.
-column: review
+column: done
 review_kind: triage
 tags:
 - ops-disk
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: '90% used (41.9 GiB free) top grower 24h: /home/tony/.cache/tracker3/ +5.3 GiB'
+note: 'Auto-recovered 2026-12-31: tony-omen /home back in bounds (69%, slope 8.29 GiB/d)'
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
@@ -39,6 +39,19 @@ comms:
     2.0T (rclone/FUSE mount — du artifact, not real disk), CascadeProjects 132G, model-bench 34G, var 25G, bench
     8.4G, models 6.4G, gs-poc-venv 6.4G, jev-retrain-20261002 5.8G. Real reclaim candidates: model-bench + jev-retrain
     (~40G) if stale, old CascadeProjects worktrees. Awaiting Tony''s pick — deletion is his call.'
+- at: 2026-12-31 12:03
+  from: chaba
+  text: 'review-sweep(disk): still failing — /home 91% used, 36.3GiB free. Card stays in review.'
+- at: 2026-12-31 14:52
+  from: devin
+  text: 'Sweep 2026-12-31: /home at 91% (38G free of 418G) — still critical, needs cleanup or expansion.'
+- at: 2026-12-31 15:36
+  from: devin
+  text: 'Resolved 2026-12-31 ~15:35: /home 92%->69% (272G used, 128G free, was 35G free). Two mechanisms landed:
+    (1) devin-dispatch-prune first manual run on tony-omen — 392 merged dispatch branches deleted, 71 worktrees
+    removed, 159 kept, 4 branch -d refusals left safely (squash-merged/unmerged), dirty worktrees preserved; (2)
+    dispatch-wt-clean cadence weekly->daily (OPS-3763, commit 61d82a91a0d) + devin-dispatch-prune timer declared
+    Sun 06:30 so coverage is now permanent. Remaining headroom consumers: '
 ansible: ansible/playbooks/disk-remediate.yml
 action:
   status: done

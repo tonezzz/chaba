@@ -51,7 +51,8 @@ if svc_daemon_alive; then
 fi
 
 # Daemon missing — spawn it. nohup + </dev/null so it survives the
-# invoking session (ssh/boot/bashrc) ending.
-nohup bash "$HOME/svc.sh" </dev/null >>"$HOME/svc.log" 2>&1 &
+# invoking session (ssh/boot/bashrc) ending. Close lock fds 8/9 so
+# neither svc.sh nor its leaves hold start-all locks open.
+nohup bash "$HOME/svc.sh" </dev/null >>"$HOME/svc.log" 2>&1 8>&- 9>&- &
 echo "start-all: spawned svc.sh supervisor (pid $!)"
 exit 0

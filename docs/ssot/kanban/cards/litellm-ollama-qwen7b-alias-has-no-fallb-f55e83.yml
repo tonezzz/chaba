@@ -1,0 +1,80 @@
+id: litellm-ollama-qwen7b-alias-has-no-fallb-f55e83
+title: 'litellm: ollama-qwen7b alias has no fallback group — terminal fails on ollama busy bursts'
+column: backlog
+updated: 2026-12-31 08:33
+priority: low
+tags:
+- litellm
+- ollama
+- fallback
+- ops
+spec: 'Found during free-lane cleanup remaining-items pass (2026-12-31). SpendLogs + proxy logs on idc02 show model
+  group ''ollama-qwen7b'' failing with litellm.ServiceUnavailableError ''Ollama_chatException - server busy, please
+  try again. maximum pending requests exceeded'' and the router logs ''no fallback model group was found for it''.
+  chat-local has a working CF fallback (verified serving @cf/qwen/qwen3.8-27b) but the bare ollama-qwen7b alias
+  is terminal for direct callers. Fix: add ollama-qwen7b to router_settings.fallbacks in stacks/idc02/litellm/config.yaml
+  (e.g. -> chat-local or a cf-* leg), same pattern as existing entries. Touched files: stacks/idc02/litellm/config.yaml
+  (+ SSOT ssot.llm-gateway.yml chain docs if listed there). Deploy: ansible/playbooks/litellm-idc02-migration.yml
+  --limit idc02 then restart litellm. Verify: induce/await an ollama busy window or trust router config check; confirm
+  /model/info shows fallback. Note: underlying cause is ollama upstream saturation on 100.102.134.91:11451 — fallback
+  is relief, not root-cause fix.'
+action:
+  type: manual
+  touched_paths:
+  - ansible/playbooks/litellm-idc02-migration.yml
+  - host:idc02
+  - stacks/idc02/litellm/config.yaml
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3798
+comms:
+- at: 2026-12-31 08:33
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (host:idc02);
+    checkout-untracked-artifact-hygiene (host:idc02); claude-lane-billing-dead-queue-keeps-rou-918b44 (host:idc02);
+    conformance-ollama-models-gated-apply-idc02-fold (host:idc02) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-chat-local-key-acl-gap'' (backlog/queued shares caller,
+    chat, during, gateway, local)'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-offline-20261230'' (backlog/idle shares 102, during,
+    ollama, pending, qwen3)'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares 100, group, pending)'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares config,
+    during, pattern, serving, stack)'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares bare, during)'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''job-embed-lane-news-idc03-504'' (backlog/queued shares try, upstream)'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-sector-source-switch-from-stale-le-dc4de7'' (review/idle
+    shares group, show)'
+- at: 2026-12-31 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares pending)'
+- at: 2026-12-31 08:33
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-31 by tony: verified live on idc02: SpendLogs failures + router no-fallback
+    log + config fallbacks list'
+spec_verified: '2026-12-31'

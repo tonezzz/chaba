@@ -1,0 +1,107 @@
+---
+# iperf3-lan-ufw.yml — install iperf3 + LAN-only 5201/tcp UFW allow rule.
+#
+# Phase 2 of SYS-3649 / OPS-3700 (network-cable-speed-bench-tool): enables
+# pure internal Gigabit cable throughput testing (`iperf3`) between Home LAN
+# hosts strictly from 192.168.2.0/24, with no persistent daemon.
+#
+# Never enables UFW on hosts where it is inactive (e.g. tony-macbook).
+#
+# Default run is READ-ONLY (emits DRIFT-AUDIT verdict):
+#   scripts/ansible-run.sh playbooks/iperf3-lan-ufw.yml \
+#     --check --diff --limit tony-dell:tony-omen:tony-macbook:mn01
+#
+# Gated apply:
+#   scripts/ansible-run.sh playbooks/iperf3-lan-ufw.yml \
+#     --limit tony-dell:tony-omen:tony-macbook:mn01 \
+#     -e iperf3_lan_ufw_apply=true \
+#     -e card_id=network-cable-speed-bench-tool-spec-gap
+- name: Ensure iperf3 and LAN-only 5201/tcp UFW rule on Home LAN hosts
+  hosts: workstations:portable:!macos:!disabled:!phones
+  gather_facts: false
+  become: false
+
+  vars:
+    iperf3_lan_ufw_apply: false
+    iperf3_lan_cidr: "192.168.2.0/24"
+    iperf3_port: "5201"
+
+  tasks:
+    - name: Refuse unscoped apply runs
+      ansible.builtin.assert:
+        that:
+          - >-
+            (not (iperf3_lan_ufw_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Always pass --limit <host|group> when applying iperf3-lan-ufw.yml.
+      check_mode: false
+
+    - name: Probe iperf3 binary
+      ansible.builtin.command: which iperf3
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      register: iperf3_probe
+
+    - name: Probe UFW status
+      ansible.builtin.command: ufw status
+      become: true
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      register: ufw_probe
+
+    - name: Compute iperf3 and UFW drift state
+      ansible.builtin.set_fact:
+        iperf3_installed: "{{ (iperf3_probe.rc | default(1)) == 0 }}"
+        ufw_active: "{{ 'Status: active' in (ufw_probe.stdout | default('')) }}"
+        ufw_has_rule: >-
+          {{ (ufw_probe.stdout_lines | default([])
+              | select('search', '5201/tcp')
+              | select('search', '192[.]168[.]2[.]0/24')
+              | list | length) > 0 }}
+
+    - name: Compute aggregate drift flags
+      ansible.builtin.set_fact:
+        needs_iperf3: "{{ not (iperf3_installed | bool) }}"
+        needs_ufw: "{{ (ufw_active | bool) and (not (ufw_has_rule | bool)) }}"
+        any_drift: >-
+          {{ (not (iperf3_installed | bool))
+             or ((ufw_active | bool) and (not (ufw_has_rule | bool))) }}
+
+    - name: Install iperf3 package
+      ansible.builtin.apt:
+        name: iperf3
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      become: true
+      when:
+        - iperf3_lan_ufw_apply | bool
+        - needs_iperf3 | bool
+
+    - name: Allow iperf3 TCP 5201 strictly from Home LAN CIDR
+      community.general.ufw:
+        rule: allow
+        proto: tcp
+        port: "{{ iperf3_port }}"
+        src: "{{ iperf3_lan_cidr }}"
+        comment: "iperf3-lan-bench (SYS-3649)"
+      become: true
+      when:
+        - iperf3_lan_ufw_apply | bool
+        - needs_ufw | bool
+
+    - name: Compute drift detail list
+      ansible.builtin.set_fact:
+        drift_items: >-
+          {{ (['iperf3'] if (needs_iperf3 | bool) else [])
+             + (['ufw-5201'] if (needs_ufw | bool) else []) }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=iperf3-lan-ufw.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if (any_drift | bool) else 'no' }}
+          detail={{ (drift_items | join(',')) if (any_drift | bool) else 'in sync' }}

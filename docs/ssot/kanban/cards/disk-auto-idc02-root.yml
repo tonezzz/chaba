@@ -1,17 +1,22 @@
 id: disk-auto-idc02-root
-title: Disk idc02 / critical
-brief: Disk space on idc02 (/) is running critically low — check the note for the rate and top growers, then free
-  space or close the card.
-column: done
+title: Disk idc02 / fills in <7d
+brief: Disk space on idc02 (/) is running low — check the note for the rate and top growers, then free space or
+  close the card.
+column: review
 review_kind: triage
 tags:
 - ops-disk
 generated: disk-trend-watch
 area: monitoring
-priority: high
-note: 'Auto-recovered 2026-12-29: idc02 / back in bounds (82%, slope -1.78 GiB/d)'
+priority: medium
+note: 85% used, growing 6.8 GiB/day -> full in ~6.5d
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: '2026-12-29'
+updated: 2026-12-31 14:52
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2026-12-31 14:52
+  from: devin
+  text: 'Sweep 2026-12-31: / at 85% (46G free of 290G). Still elevated but not yet critical — watch trend.'

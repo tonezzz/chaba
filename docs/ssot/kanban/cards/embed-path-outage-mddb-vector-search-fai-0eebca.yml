@@ -1,7 +1,7 @@
 id: embed-path-outage-mddb-vector-search-fai-0eebca
 title: 'embed-path outage: mddb vector-search failing'
-column: backlog
-updated: 2026-12-30 20:14
+column: done
+updated: 2026-12-31 13:57
 priority: high
 tags:
 - mddb
@@ -99,4 +99,14 @@ comms:
     cause of the 13:52 failure window was likely ollama runner contention (qwen3:8b chat model sharing the embed
     runner, per earlier probe note ''chat load gone''). Shim itself healthy; one BrokenPipeError in log = client-side
     disconnect, benign. Suggest close on next green embed-probe cycl'
+- at: 2026-12-31 13:57
+  from: devin
+  text: 'Verified recovery 2026-12-31 ~13:55 +07: direct /api/embed via shim 100.102.134.91:11436 (bge-m3) -> HTTP
+    200 in 137ms, 1024-dim. Shim /health: primary tony-omen healthy (250ms last), all counted defer legs back to
+    dead:false. Earlier 12-30 20:14 probe comm already showed RECOVERED; this confirms sustained green. Closing.'
+- at: 2026-12-31 13:57
+  from: tony
+  text: closed by tony
 ansible: ansible/playbooks/embed-pool-converge.yml
+action:
+  status: done

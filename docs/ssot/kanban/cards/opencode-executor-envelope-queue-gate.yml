@@ -1,7 +1,7 @@
 id: opencode-executor-envelope-queue-gate
 title: 'Queue door: refuse executor=opencode without lane_envelope'
-column: backlog
-updated: 2026-12-29 15:49
+column: done
+updated: 2026-12-31 14:17
 brief: Author-pinned executor=opencode with no action.lane_envelope passes every write door, queues fine, then every
   runner defers forever — silent starvation with no escalation. Validate at queue/card-set time instead.
 priority: medium
@@ -91,5 +91,35 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: board-api/queue validation code change by devin: triage:
     stamp obvious missing metadata'
+- at: 2026-12-31 13:53
+  from: devin
+  text: 'Implementation PR opened: https://github.com/tonezzz/chaba/pull/611 (branch devin/knb3541-envelope-gate,
+    commit 2c31cdcdf43). Scope implemented: /card create, on_exists=queue/requeue, /action queue|retry incl. executor
+    override, and /card-set effective-routing validation now fail closed with ''action.executor=opencode requires
+    action.lane_envelope — stage action.lane_envelope or drop the executor pin''. Verification after rebase onto
+    origin/master: board-api selftest ok; focused suites pass — new '
+- at: 2026-12-31 13:53
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-31 14:09
+  from: devin
+  text: 'PR #611 merged to master as e1ede5b14df (squash) after CI green: ci-gate/syntax/tooling-contracts all success.
+    Local validation before merge: board-api selftest ok; focused suites 9/9, 78/78, 42/42, 7/7, 11/11, 37/37, 7/7,
+    5/5. Deployment/closeout still pending: idc03 served checkout must converge to e1ede5b14df and chaba-board-api.service
+    must restart before the live write door runs the new gate; restart is a production service action and is not
+    yet performed in this session.'
+- at: 2026-12-31 14:17
+  from: devin
+  text: 'Live verification 2026-12-31 14:16 ICT: idc03 served checkout contains e1ede5b14df and chaba-board-api.service
+    restarted at 14:14:50. Producer proof: service active, running /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/board-api.py
+    with _unstaged_opencode_error present. Consumer proof: live POST /card probe with executor=opencode and no lane_envelope
+    returned HTTP 400 exactly ''action.executor=opencode requires action.lane_envelope — stage action.lane_envelope
+    or drop the executor pin'
+- at: 2026-12-31 14:17
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-29'
 ansible: 'na: board-api/queue validation code change'
+review_kind: verify
+action:
+  status: done

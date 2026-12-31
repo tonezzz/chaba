@@ -131,25 +131,25 @@ q4_lockfile_candidates:
     migration is unwanted.
 
 recommendation: adopt-selectively
-  rationale: >-
-    uv already won the tooling war on 4/7 Linux hosts and on every host
-    that lacks system pip (tony-macbook is uv-only de facto). The gap is
-    not adoption ambiguity — it is that the three hosts running most
-    service venvs (idc02/idc03/con01) never got uv installed, and pipx
-    survives only where it has 7 tools total. Selective = standardize uv
-    for all NEW/CHANGED python provisioning + the enumerated playbooks +
-    tool installs; leave existing venvs and apt-owned pip alone; pilot
-    uv.lock on one service.
-  fleetwide_end_state:
-    - "uv installed on idc02, idc03, con01 (static binary ~/.local/bin/uv; installer per ssot.host-tools.yml uv entry — no ansible converge exists today, add one or extend host-capability-bootstrap.sh)"
-    - "uv version floor >=0.13 fleet-wide (mn01 at 0.12.15, dell/macbook at 0.13.x)"
-    - "playbooks use `uv venv` + `uv pip install` (4 known sites; grep `python3 -m venv` in ansible/ is the audit)"
-    - "pipx tools -> `uv tool install`; pipx package removable fleet-wide once omen/mn01 tools migrated and dell's empty pipx confirmed"
-    - "ssot.host-software.yml gains a uv capability probe; ssot.host-tools.yml uv entry promoted optional->useful"
-  explicit_non_goals:
-    - "no rewriting of existing venvs — they keep working; uv only for new/changed provisioning"
-    - "no `uv run` for long-lived services — it holds ~/.cache/uv/.lock for process lifetime; exec .venv/bin/<tool> directly (known pitfall)"
-    - "no uv for apt-owned system python/pip"
-    - "no repo-wide pyproject/uv.lock migration — per-service pilot only"
+rationale: >-
+  uv already won the tooling war on 4/7 Linux hosts and on every host
+  that lacks system pip (tony-macbook is uv-only de facto). The gap is
+  not adoption ambiguity — it is that the three hosts running most
+  service venvs (idc02/idc03/con01) never got uv installed, and pipx
+  survives only where it has 7 tools total. Selective = standardize uv
+  for all NEW/CHANGED python provisioning + the enumerated playbooks +
+  tool installs; leave existing venvs and apt-owned pip alone; pilot
+  uv.lock on one service.
+fleetwide_end_state:
+  - "uv installed on idc02, idc03, con01 (static binary ~/.local/bin/uv; installer per ssot.host-tools.yml uv entry — no ansible converge exists today, add one or extend host-capability-bootstrap.sh)"
+  - "uv version floor >=0.13 fleet-wide (mn01 at 0.12.15, dell/macbook at 0.13.x)"
+  - "playbooks use `uv venv` + `uv pip install` (4 known sites; grep `python3 -m venv` in ansible/ is the audit)"
+  - "pipx tools -> `uv tool install`; pipx package removable fleet-wide once omen/mn01 tools migrated and dell's empty pipx confirmed"
+  - "ssot.host-software.yml gains a uv capability probe; ssot.host-tools.yml uv entry promoted optional->useful"
+explicit_non_goals:
+  - "no rewriting of existing venvs — they keep working; uv only for new/changed provisioning"
+  - "no `uv run` for long-lived services — it holds ~/.cache/uv/.lock for process lifetime; exec .venv/bin/<tool> directly (known pitfall)"
+  - "no uv for apt-owned system python/pip"
+  - "no repo-wide pyproject/uv.lock migration — per-service pilot only"
 
 follow_up_card_filed: "uv-python-tooling-migration (playbook migration + host gap close + pipx->uv tool + doc-archive uv.lock pilot)"

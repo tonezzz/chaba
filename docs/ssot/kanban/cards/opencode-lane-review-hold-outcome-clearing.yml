@@ -1,0 +1,51 @@
+id: opencode-lane-review-hold-outcome-clearing
+title: 'lane_gate review: single-card safety hold never clears (outcome-keyed?)'
+column: backlog
+updated: 2026-12-31 15:16
+priority: medium
+spec: 'lane_gate.review() emits "review held pending that card''s outcome" for safety-critical failures confined
+  to 1 card — but the code NEVER checks the card''s outcome: the bad ledger record is permanent, so the hold never
+  clears even after the same card later completes verified clean at the same stage (observed 2026-12-31: cms-auto-health-batch-staleness
+  failed 14:31 with tool_denial x2 — fence held, real denials — then completed verified clean 14:48; review still
+  held hours later). Design question, needs Tony''s call: should a later verified-clean completion on the same card
+  resolve the single-card hold (denials still counting toward the gate''s max_tool_denials budget, multi-card rollback
+  math unchanged)? This is safety-gate semantics — do NOT implement silently; the card is the decision record. Context:
+  permanent holds make the lane un-operable in the presence of any contained violation, but auto-clearing could
+  mask repeated model misbehavior on retried cards.'
+action:
+  type: manual
+ref: OPS-3842
+comms:
+- at: 2026-12-31 15:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    clean, complete, safety)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares completed,
+    completion)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares contained, context,
+    held, record)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/queued
+    shares budget, denial, hold)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/queued shares critical,
+    repeated)'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''embed-pool-overflow-tier-recurring-simul-894994'' (backlog/idle
+    shares semantic)'

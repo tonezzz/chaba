@@ -3318,11 +3318,12 @@ jobs:
   host: tony_omen
   dispatch: systemd
   emit_run: true
-  on_calendar: 'Sun *-*-* 04:30:00'
+  on_calendar: '*-*-* 04:30:00'
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
-    identical unit on all 5 job hosts.'
+  note: 'daily on tony_omen since 2026-12-31 (OPS-3763) — dispatch churn
+    (~17G/day, /home hit 100% on 2026-12-30) outpaced the weekly cadence;
+    same fix idc02 got 2026-12-12.'
 - id: dispatch-wt-clean
   name: Dispatch worktree cleanup (merged/pushed fast-paths, 7d/3d-dispatch retention, salvage dirty)
   host: mn01
@@ -6738,11 +6739,93 @@ jobs:
   after: network-online.target
   wants: network-online.target
   cwd: /home/tony/CascadeProjects/chaba-tony-dell
-  exec: "/bin/bash -c 'cd /home/tony/CascadeProjects/chaba-tony-dell && /usr/bin/python3 scripts/audit-hosts.py --all --cards || true; /usr/bin/python3 scripts/audit-hosts.py --consolidate; /usr/bin/python3 scripts/home-assistant/command-truth.py --cards || true; /usr/bin/python3 scripts/report-system.py' >> /home/tony/CascadeProjects/chaba-tony-dell/logs/system-report.log 2>&1"
+  exec: "/bin/bash -c 'cd /home/tony/CascadeProjects/chaba-tony-dell && export CHABA_AUDIT_CARDS_DIR=$HOME/CascadeProjects/chaba-kanban-sync/docs/ssot/kanban/cards && mkdir -p \"$CHABA_AUDIT_CARDS_DIR\" && /usr/bin/python3 scripts/audit-hosts.py --all --cards || true; /usr/bin/python3 scripts/audit-hosts.py --consolidate; /usr/bin/python3 scripts/home-assistant/command-truth.py --cards || true; /usr/bin/python3 scripts/report-system.py' >> /home/tony/CascadeProjects/chaba-tony-dell/logs/system-report.log 2>&1"
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).
     StandardOutput=/StandardError=append:logs/system-report.log
     preserved via ExecStart >>; live User=tony dropped (user unit);
-    multi-line bash -c collapsed to one logical line.'
+    multi-line bash -c collapsed to one logical line.
+    2026-12-30 (OPS-3765): CHABA_AUDIT_CARDS_DIR redirects the
+    audit-auto-*/cast-auto-command-truth card writes into the
+    chaba-kanban-sync detached worktree — the mirror/exec checkouts
+    can never commit cards/, so writes there stranded ~12 audit-auto
+    files. kanban-sync.sh commits+pushes docs/ssot/kanban/cards/
+    every 15min, same lane as runner-fleet-health/cms-auto cards.'
+- id: checkout-writer-audit
+  name: Checkout single-writer lint (daily 06:50)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30): scheduled run of the checkout role/
+    divergence/untracked-ssot-artifact lint. --strict exits nonzero on
+    any finding so job-health-sweep cards it; warn-only without the
+    flag. Scans ~/CascadeProjects/chaba* on the host it runs on.'
+- id: checkout-writer-audit-idc03
+  name: Checkout single-writer lint (daily 06:50)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30): idc03 holds the served writer plus
+    exec/job checkouts — the highest-value host for this lint.'
+- id: checkout-writer-audit-idc02
+  name: Checkout single-writer lint (daily 06:50)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30).'
+- id: checkout-writer-audit-con01
+  name: Checkout single-writer lint (daily 06:50)
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30).'
+- id: checkout-writer-audit-mn01
+  name: Checkout single-writer lint (daily 06:50)
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30). Portable host — Persistent catchup
+    covers sleep.'
+- id: checkout-writer-audit-tony-omen
+  name: Checkout single-writer lint (daily 06:50)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30).'
+- id: checkout-writer-audit-macbook
+  name: Checkout single-writer lint (daily 06:50)
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30). Portable host — Persistent catchup
+    covers sleep.'
 - id: cms-h3-publish
   name: Publish public CMS pages to chaba.h3 every 15min
   host: tony_dell
@@ -6765,6 +6848,19 @@ jobs:
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     RandomizedDelaySec=30min has no renderer equivalent — codified
     without it (fires at exactly 05:30 + Persistent catch-up).'
+- id: devin-dispatch-prune
+  name: Weekly prune of merged dispatch/* branches + worktrees — tony-omen (Sun 06:30)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 06:30:00'
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/devin/devin-dispatch-prune.sh
+  note: 'added 2026-12-31 (OPS-3369/disk-auto-tony-omen-home): omen had NO
+    dispatch-prune coverage — 124 worktrees / 97G accumulated, /home hit
+    91%. Script already at ~/.local/bin/devin-dispatch-prune; 06:30 sits
+    1h after dell''s 05:30 run. Same merged-only guards apply.'
 - id: ha-auth-watch
   name: HA invalid-auth watch (every 15min)
   host: tony_dell
@@ -6976,7 +7072,7 @@ jobs:
     NEWS_SENTIMENT_LLM_MODEL: gemini-2.5-flash-lite
   exec:
   - /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 collect_intraday.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null && .venv/bin/python tech_snapshot.py && python3 intraday.py; .venv/bin/python collect_gld.py || true; python3 load_bars.py || true; python3 benchmark.py > /dev/null || true; .venv/bin/python research/jump_hazard.py --label up >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label dn >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label abs2 >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label up >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label dn >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label abs2 >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Gold-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.wikitext --format wikitext || true"
-  - /bin/bash %h/CascadeProjects/chaba/scripts/gold-thb-usd-data-commit.sh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/gold/gold-thb-usd-data-commit.sh
   note: 'lab-gold-thb-causality — daily refresh of XAU(GC=F)/USDTHB/
     USD-EUR/XAG/WTI/Brent bars via collect.py (Yahoo chart API,
     stdlib-only, append-only dedupe), then analyze.py (returns.csv,
@@ -8569,7 +8665,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/bench-kanban-triage.py --live --board-api http://127.0.0.1:8787 --lanes l0,flash-lite --limit 25 --out %h/CascadeProjects/chaba/reports/kanban-triage
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/bench-kanban-triage.py --live --board-api http://127.0.0.1:8787 --lanes l0,flash-lite --limit 25 --comms-window 10 --out %h/CascadeProjects/chaba/reports/kanban-triage
   note: 'Card OPS-3719 (bench-triage-live-corpus-safe-close) item 3 —
     daily live-corpus assessment. --live builds the corpus from
     board-api GET /cards (queued cards, gold labels from the same
@@ -9869,7 +9965,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 06:45:00'
   persistent: true
   timeout: 15m
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/settrade_email_sync.py
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/set/settrade_email_sync.py
   note: 'card OPS-2547 phase B (Tony: build now) — continuous counterpart
     of scripts/lab/settrade_email_ingest.py. Scans hotmail inbox via
     hotmail-graph.py for TNS Trade Settlement Alert mail (from
@@ -9892,7 +9988,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   emit_run: true
   every: 30m
   timeout: 10m
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/settrade_aihub_portfolio.py
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/set/settrade_aihub_portfolio.py
   note: 'card settrade-aihub-portfolio-catalog (MEM-3123, Tony
     2026-12-23 "use ai hub to extract my portfolio and catalog them,
     keep them update and integrate into mddb"). Drives the logged-in
@@ -10660,13 +10756,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   timeout: 45m
   cwd: '%h/CascadeProjects/chaba'
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-paper.py refresh
-  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-paper-commit.sh
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-verdict-report.py
-  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-verdict-commit.sh
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/vi/vi-paper.py refresh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/vi/vi-paper-commit.sh
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/vi/vi-verdict-report.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/vi/vi-verdict-commit.sh
   note: 'card vi-paper-quarterly-refresh-job-ssot-jobs-d71b35 (OPS-2286
     phase-3 follow-up). Quarterly refresh of the TH-scoped paper tracker
-    (scripts/vi-paper.py): live vi-score.py scoring of the ~80-name SET
+    (scripts/trading/vi/vi-paper.py): live vi-score.py scoring of the ~80-name SET
     universe -> Phase-0 gate selection (score>=60 & price<=0.77*IV,
     top-quintile fallback) -> equal-weight rebalance -> kill-criteria
     eval -> docs/reports/vi-paper-<date>.{md,json} + ledger update, then
@@ -10704,7 +10800,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Promotion-event report section. No secrets required (public
     Yahoo/siamchart endpoints only). VERDICT LOOP (card
     vi-verdict-calibration-loop-watch-trigge-50757d, added
-    2026-12-14): ExecStart[2]/[3] run scripts/vi-verdict-report.py —
+    2026-12-14): ExecStart[2]/[3] run scripts/trading/vi/vi-verdict-report.py —
     scans docs/reports/assessments/*.md for human verdicts
     (front-matter `verdict:` + Decision checkbox), anchors each on its
     verdict_date, and emits docs/reports/vi-verdict-report-<date>.{md,
@@ -10734,12 +10830,12 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   timeout: 45m
   cwd: '%h/CascadeProjects/chaba'
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-evaluate.py
-  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-eval-commit.sh
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-eval-feedback.py
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/vi/vi-evaluate.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/vi/vi-eval-commit.sh
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/vi/vi-eval-feedback.py
   note: 'card trading-skill-gym-tools-for-clawbot-herm-2eef71 (DEV-2430
     slice 3, added 2026-12-14). Monthly refresh of the multi-strategy
-    evaluation scoreboard (scripts/vi-evaluate.py): 13 declarative
+    evaluation scoreboard (scripts/trading/vi/vi-evaluate.py): 13 declarative
     strategies x ~80-name TH universe x quarterly PIT score dates,
     metrics-contract output (IC/ICIR/by-year decay, quintiles, portfolio
     sim net of cost, bootstrap CIs, paired tests, DSR) ->
@@ -10779,9 +10875,9 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: 'Sun *-*-* 06:00:00 Asia/Bangkok'
   persistent: true
   timeout: 15m
-  condition_path: '%h/CascadeProjects/chaba/scripts/vi-paper-monitor.py'
+  condition_path: '%h/CascadeProjects/chaba/scripts/trading/vi/vi-paper-monitor.py'
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-paper-monitor.py
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/vi/vi-paper-monitor.py
   note: 'card vi-paper-off-cycle-monitor-weekly-mark-a-da33ab. Weekly
     mark-to-market watch BETWEEN quarterly refreshes: vi-paper-monitor.py
     reuses vi-paper.py internals via importlib (same pattern as
@@ -11167,15 +11263,15 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
   persistent: true
   timeout: 60m
-  condition_path: '%h/CascadeProjects/chaba/scripts/vi-us-paper.py'
+  condition_path: '%h/CascadeProjects/chaba/scripts/trading/vi/vi-us-paper.py'
   cwd: '%h/CascadeProjects/chaba'
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-us-paper.py refresh
-  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-us-paper-commit.sh
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/vi/vi-us-paper.py refresh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/vi/vi-us-paper-commit.sh
   note: 'card vi-us-shadow-book-start-accumulating-us-7dcd7a (OPS-2440,
     Tony directive 2026-12-14 option 4). Weekly US shadow book —
     mark-only evidence accumulation while the TH book runs quarters.
-    scripts/vi-us-paper.py scores the 85-name OPS-2425 overlap through
+    scripts/trading/vi/vi-us-paper.py scores the 85-name OPS-2425 overlap through
     vi-us-score.py (EDGAR companyfacts 21d cache + Yahoo bars +
     quoteSummary sector/shares fill; Financials neutral legs, REITs
     excluded, Utilities degraded-FCF), applies TH gate semantics
@@ -11215,12 +11311,12 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 10m
   condition_path:
-  - '%h/CascadeProjects/chaba/scripts/vi-scoreboard.py'
-  - '%h/CascadeProjects/chaba/scripts/vi-scoreboard-commit.sh'
+  - '%h/CascadeProjects/chaba/scripts/trading/vi/vi-scoreboard.py'
+  - '%h/CascadeProjects/chaba/scripts/trading/vi/vi-scoreboard-commit.sh'
   cwd: '%h/CascadeProjects/chaba'
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-scoreboard.py
-  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-scoreboard-commit.sh
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/vi/vi-scoreboard.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/vi/vi-scoreboard-commit.sh
   note: 'card vi-scoreboard-weekly-job (OPS-2550) — wires the job_proposal
     from docs/ssot/jobs/trading/2026-12-15-vi-scoreboard.yml + report
     §5. Weekly rollup of EVERY live paper track into
@@ -11465,7 +11561,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   cwd: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality'
   exec:
   - /usr/bin/bash -c '.venv/bin/python live/set_anomaly_scan.py >> %h/set-eval/anomaly-scan.log 2>&1'
-  - /bin/bash %h/CascadeProjects/chaba/scripts/set-anomaly-scan-commit.sh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/set/set-anomaly-scan-commit.sh
   note: 'card recurring-set-gainer-loser-anomaly-scan-823be4 (OPS-2603)
     — recurring version of the 2026-12-15 manual top-gainer scan
     (/tmp/top_gainers.py pattern): the "generate more speculation" layer
@@ -11584,12 +11680,12 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 30m
   condition_path:
-  - '%h/CascadeProjects/chaba/scripts/vi-score-incremental.py'
-  - '%h/CascadeProjects/chaba/scripts/vi-score-incremental-commit.sh'
+  - '%h/CascadeProjects/chaba/scripts/trading/vi/vi-score-incremental.py'
+  - '%h/CascadeProjects/chaba/scripts/trading/vi/vi-score-incremental-commit.sh'
   cwd: '%h/CascadeProjects/chaba'
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-score-incremental.py
-  - /bin/bash %h/CascadeProjects/chaba/scripts/vi-score-incremental-commit.sh
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/vi/vi-score-incremental.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/vi/vi-score-incremental-commit.sh
   note: 'card vi-scorecard-coverage-new-listings (2026-12-19). Bounds
     the listing->scorecard coverage lag that left OR.BK/APT.BK
     assessments empty: committed docs/reports/*vi-score*.json were only
@@ -11648,10 +11744,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 10m
   condition_path:
-  - '%h/CascadeProjects/chaba/scripts/vi-fundamentals-pit-snapshot.py'
+  - '%h/CascadeProjects/chaba/scripts/trading/vi/vi-fundamentals-pit-snapshot.py'
   cwd: '%h/CascadeProjects/chaba'
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-fundamentals-pit-snapshot.py
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/trading/vi/vi-fundamentals-pit-snapshot.py
   note: 'card vi-pit-fundamentals-archive / OPS-3155 (2026-12-23).
     Every honest VI scorer backtest hits the same wall: Yahoo data is
     current-snapshot only, so scorer variants (v2 adoption eval,
@@ -12275,11 +12371,11 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   timeout: 15m
   condition_path:
   - '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_dist_climax_scan.py'
-  - '%h/CascadeProjects/chaba/scripts/set-dist-climax-commit.sh'
+  - '%h/CascadeProjects/chaba/scripts/trading/set/set-dist-climax-commit.sh'
   cwd: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality'
   exec:
   - /usr/bin/bash -c '.venv/bin/python live/set_dist_climax_scan.py >> %h/set-eval/dist-climax-scan.log 2>&1'
-  - /bin/bash %h/CascadeProjects/chaba/scripts/set-dist-climax-commit.sh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/set/set-dist-climax-commit.sh
   note: 'card DEV-3208 (study KNB-3124) — daily DIST_CLIMAX scanner over
     the top-100 manip_catalog names (experiments/trading-strategy-
     eval/set_manip_catalog.csv). Signal validated on 10y bars / 868
@@ -12306,11 +12402,11 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   timeout: 10m
   condition_path:
   - '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set_pump_watch.py'
-  - '%h/CascadeProjects/chaba/scripts/set-pump-watch-commit.sh'
+  - '%h/CascadeProjects/chaba/scripts/trading/set/set-pump-watch-commit.sh'
   cwd: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality'
   exec:
   - /usr/bin/bash -c '.venv/bin/python live/set_pump_watch.py >> %h/set-eval/pump-watch.log 2>&1'
-  - /bin/bash %h/CascadeProjects/chaba/scripts/set-pump-watch-commit.sh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/set/set-pump-watch-commit.sh
   note: 'KNB-3124 follow-up — daily pump-watch brief joining three
     forward-accumulating feeds: (1) live TNS positions
     (~/set-eval/set_positions_live.json) x set-dist-climax state events
@@ -12404,14 +12500,14 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   condition_path:
   - '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/refresh_set_bars.py'
   - '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/build_cheap_basket.py'
-  - '%h/CascadeProjects/chaba/scripts/set-cheap-basket-commit.sh'
+  - '%h/CascadeProjects/chaba/scripts/trading/set/set-cheap-basket-commit.sh'
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/refresh_set_bars.py
   - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/build_cheap_basket.py --report
   - '%h/.venvs/settfex/bin/python %h/CascadeProjects/chaba/experiments/trading-strategy-eval/distress_screen.py'
   - '%h/.venvs/settfex/bin/python %h/CascadeProjects/chaba/experiments/trading-strategy-eval/profit_screen.py'
   - /usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/build_cheap_basket.py
-  - /bin/bash %h/CascadeProjects/chaba/scripts/set-cheap-basket-commit.sh
+  - /bin/bash %h/CascadeProjects/chaba/scripts/trading/set/set-cheap-basket-commit.sh
   note: 'KNB-3124 round-5/6 follow-up — monthly refresh of the cheap
     lottery basket (experiments/trading-strategy-eval/set_cheap_basket.csv,
     ~90 sub-1THB names). Chain: (1) refresh_set_bars.py incrementally
@@ -12539,6 +12635,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     SETINTRADAY_SYMBOLS, SETINTRADAY_OUT_DIR. Install after merge +
     repo-sync: ansible jobs-units-converge (rendered manifest
     systemd/generated/tony_dell/).'
+- id: single-writer-audit
+  name: Single-writer checkout audit -> deduped inbox on drift
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/single-writer-audit.py
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/single-writer-audit.py'
+  note: 'card checkout-untracked-artifact-hygiene part 3 — check-single-
+    writer.sh linted checkout drift (focus-inbox writes outside served,
+    >10-commit divergence, unarmed hooks, untracked docs/ssot artifacts)
+    since PR #560 but nothing ran it on a schedule. Daily run audits all
+    ~/CascadeProjects/chaba* checkouts on tony-dell and files one deduped
+    (24h) board-api /inbox entry when findings exist; clean runs post
+    nothing. Runs from the exec checkout — CHABA_REPO override if the
+    script moves. Install after merge + repo-sync:
+    scripts/render-jobs.py --host tony-dell --ids single-writer-audit
+    --install.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-31 07:38
+updated: 2026-12-31 14:52
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,43 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-25 12:45
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec echo c3lzdGVtY3RsIC0tdXNlciBzdGFydCBjaGFiYS1yZXBvLXN5bmMuc2VydmljZSAyPi9kZXYvbnVsbApjZCB+L0Nhc2NhZGVQcm9qZWN0cy9jaG`:
-
-    H:idc03 HEAD:c1f09404c51 MED:9
-
-    RC:0'
-  req: a7b11937b2e345c8a3ce0da77f7de77f
-- at: 2026-12-25 12:45
-  from: chaba
-  text: '[honor-x5d] phone-cmd `status`:
-
-    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 40.9, "wifi_ip": "192.168.2.79",
-    "wifi_rssi": -50, "uptime": "up 2 days, 3 hours, 34 minutes", "last_gps": null, "last_telemetry": null, "outbox":
-    {"depth": 0, "by_kind": {}, "backoff_s": 30, "last_error": null, "last_flush_at": 1798177543}}'
-  req: 74d79ad1e5e94ffc899f93ff05892f78
-- at: 2026-12-25 12:45
-  from: chaba
-  text: "[honor-x5d] phone-cmd `location`:\n{\n  \"latitude\": 13.610809999999999,\n  \"longitude\": 100.71691333333335,\n
-    \ \"altitude\": 65.0,\n  \"accuracy\": 10.600000381469727,\n  \"vertical_accuracy\": 163.3000030517578,\n  \"bearing\":
-    86.86000061035156,\n  \"speed\": 1.0438566207885742,\n  \"elapsedMs\": 147,\n  \"provider\": \"gps\"\n}"
-  req: a99a5ac122b04c46a04ad90d439641c9
-- at: 2026-12-25 12:46
-  from: devin
-  text: 'phone-cmd: mic 45'
-- at: 2026-12-25 12:46
-  from: devin
-  text: 'phone-cmd: status'
-- at: 2026-12-25 12:46
-  from: devin
-  text: 'phone-cmd: location'
-- at: 2026-12-25 12:48
-  from: chaba
-  text: '[chaba-phone] phone-cmd `mic 45`:
-
-    mic recorded 45s -> MediaStore content://media/external_primary/audio/media/448 (rec-1798177640184.m4a)'
-  req: 43b41442-aa6e-437f-a298-62b099cf7dc0
 - at: 2026-12-25 12:48
   from: chaba
   text: '[chaba-phone] phone-cmd `status`:
@@ -1300,6 +1263,61 @@ comms:
   text: '[chaba-phone] auto-revive after 1674s dead Termux stack:
 
     revive: launcher=sent | activity=sent | widget=sent | service=sent -> stack answering (phoneapp/sshd up)'
+- at: 2026-12-31 09:40
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec echo ==T1==; pgrep -af \"ss[h]d\"; echo ==T2==; /data/data/com.termux/files/usr/bin/sshd
+    -D -e 2>&1 | head -8 & sleep`:\n==T1==\n20182 /data/data/com.termux/files/usr/bin/sh -c echo ==T1==; pgrep -af
+    \"ss[h]d\"; echo ==T2==; /data/data/com.termux/files/usr/bin/sshd -D -e 2>&1 | head -8 & sleep 3; pgrep -af
+    \"ss[h]d\"; echo ==T3==; tail -5 ~/nest-agent.log; echo ==DONE==\n28235 sshd -p 8022\n==T2==\nBind to port 8022
+    on :: failed: Address already in use.\r\nBind to port 8022 on 0.0"
+  req: e247b9eace574af5b369392e9c664b4c
+- at: 2026-12-31 09:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pgrep -af "ss[h]d"; echo ==RC==$?`:
+
+    28235 sshd -p 8022
+
+    ==RC==0'
+  req: 1f4dbc745ec84cc78dc2f16fe46ec9ff
+- at: 2026-12-31 09:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+  req: 923212b04d2d4aad938432af224c5c12
+- at: 2026-12-31 09:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 98, "batt_status": "CHARGING", "batt_temp_c": 35.9, "wifi_ip": "192.168.2.80",
+    "wifi_rssi": -47, "uptime": "up 2 days, 3 hours, 56 minutes", "last_gps": {"lat": 13.610783333333332, "lon":
+    100.71715333333334, "alt": -23.0, "acc": 94.0999984741211}, "last_telemetry": "2026-12-31T02:39:52.488534+00:00",
+    "outbox": {"depth": 0, "by_kind": {}, "backoff_s": 30, "last_error": null, "last_flush_at": 1798684825}}'
+  req: 2d92d99c4d3c40babc40a62bdaf92959
+- at: 2026-12-31 14:51
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+  req: d8f6f44a0acf44d2836932091f820607
+- at: 2026-12-31 14:51
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 40.0, "wifi_ip": "192.168.2.80",
+    "wifi_rssi": -45, "uptime": "up 2 days, 9 hours, 7 minutes", "last_gps": null, "last_telemetry": "2026-12-31T07:50:04.006594+00:00",
+    "svc_supervisor": "alive", "outbox": {"depth": 0, "by_kind": {}, "backoff_s": 30, "last_error": null, "last_flush_at":
+    1798703466}}'
+  req: 9f8b03f5218245a29f6314e33349549f
+- at: 2026-12-31 14:52
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 40.0, "wifi_ip": "192.168.2.80",
+    "wifi_rssi": -44, "uptime": "up 2 days, 9 hours, 8 minutes", "last_gps": {"lat": 13.610653333333335, "lon":
+    100.71736833333334, "alt": -24.6, "acc": 13.5}, "last_telemetry": "2026-12-31T07:51:19.877796+00:00", "svc_supervisor":
+    "alive", "outbox": {"depth": 0, "by_kind": {}, "backoff_s": 30, "last_error": null, "last_flush_at": 1798703536}}'
+  req: bed0a29dae9b4f0ea694e091fd7f41d4
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,

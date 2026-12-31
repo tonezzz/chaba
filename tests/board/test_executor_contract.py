@@ -53,6 +53,14 @@ def _card(**action_kw):
             "column": "backlog", "action": a}
 
 
+def _no_profile(*a, **k):
+    """load_profile stub for claim-gating tests: raising SystemExit is
+    the 'bad profile ref' path _lane_contract_defer (KNB-3781) treats
+    as loud-at-start, so the probe bows out and claim gating decides.
+    The contract probe itself is covered by test_lane_contract_defer."""
+    raise SystemExit("profile load not stubbed")
+
+
 def _write_card(d: Path, cid: str, **fields) -> Path:
     import yaml
     card = {"id": cid}
@@ -110,7 +118,10 @@ class ClaimableContractTest(unittest.TestCase):
         # gate holds envelope-less cards (ada-card-runner, 2026-11-19)
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
 
     def test_opencode_executor_deferred_when_lanes_off(self):
         """The core no-silent-fallback case: OPENCODE_LANES=0 leaves the
@@ -216,7 +227,10 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
     def test_declared_opencode_with_envelope_claims(self):
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
 
     def test_staged_envelope_wrong_stage_defers_without_attempt(self):
         """Lane below the staged window (S2 lane vs S3 envelope) must
@@ -228,7 +242,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=lambda *a, **k: {"admit": False, "reasons": [
                 "wrong_stage:job=S3 lane=S2", "quota_exceeded:S2 did 5/5"]}))
         with mock.patch.object(self.mod, "oc_profiles_module",
@@ -243,7 +258,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=lambda *a, **k: {"admit": False, "reasons": [
                 "quota_exceeded:S3 did 20/20"]}))
         with mock.patch.object(self.mod, "oc_profiles_module",
@@ -259,7 +275,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=lambda *a, **k: {"admit": False, "reasons": [
                 "denied_class:deploy"]}))
         with mock.patch.object(self.mod, "oc_profiles_module",
@@ -307,7 +324,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         def admit(env2, **kw):
             seen["target_host"] = env2.get("target_host")
             return {"admit": True, "reasons": []}
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=admit))
         with mock.patch.object(self.mod, "oc_profiles_module",
                                return_value=fake):
@@ -319,7 +337,8 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
-        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        fake = types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             admit=lambda *a, **k: {"admit": True, "reasons": []}))
         with mock.patch.object(self.mod, "oc_profiles_module",
                                return_value=fake):
@@ -338,7 +357,10 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
 
     def test_free_lane_card_with_envelope_claims(self):
         c = _card(lane="free_lane", lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
 
     def test_lanes_off_host_still_serves_devin_path(self):
         """OPENCODE_LANES=0 hosts never route to the opencode lane —
@@ -379,8 +401,11 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         so the card is servable — the OPS-1021 lane-forwarding route."""
         c = _card(executor="opencode", lane="free_lane",
                   lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
-        self.assertEqual(self.mod.executor_defer_reason(c), "")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
 
     def test_declared_opencode_paid_unapproved_held(self):
         """OPS-2555: executor=opencode + lane=paid_frontier + staged
@@ -408,7 +433,10 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         resolution as agent_profile."""
         c = _card(executor="opencode", profile="ops-readonly",
                   lane_envelope={"id": "env-1"})
-        self.assertEqual(self.mod.claimable(c), "dispatch")
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=types.SimpleNamespace(
+                                   load_profile=_no_profile)):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
 
 
 # ------------------------------------------- admission-reject surfacing
@@ -1418,7 +1446,10 @@ class BoardApiContractTest(unittest.TestCase):
              "action": {"type": "dispatch", "executor": "opencode",
                         "agent_profile": "ops-readonly",
                         "model": "litellm/gemini-3.5-flash-lite",
-                        "target_host": "idc02"},
+                        "target_host": "idc02",
+                        "lane_envelope": {"executor": "opencode",
+                                          "profile": "ops-readonly",
+                                          "target_host": "idc02"}},
              "queue": True}, "devin")
         import yaml
         saved = yaml.safe_load((Path(self.td.name) / "c-oc.yml")
@@ -1505,12 +1536,18 @@ class BoardApiContractTest(unittest.TestCase):
                      "action.lane_envelope must be an object")
 
     def test_opencode_task_class_requires_matching_readonly_envelope(self):
-        for tc, env in (("report", None), ("report", {"task_class": "read_only"}),
+        # KNB-3541: a missing envelope is rejected by the envelope-presence
+        # gate before the older task-class pairing validation runs.
+        self.rejects({"id": "bad-class-missing", "title": "t", "action": {
+            "type": "dispatch", "executor": "opencode",
+            "task_class": "report"}},
+            "requires action.lane_envelope")
+        for tc, env in (("report", {"task_class": "read_only"}),
                         ("branch_code", {"task_class": "branch_code"}),
                         ("diagnosis", {"task_class": "diagnosis"})):
             self.rejects({"id": "bad-class", "title": "t", "action": {
                 "type": "dispatch", "executor": "opencode", "task_class": tc,
-                **({"lane_envelope": env} if env is not None else {})}},
+                "lane_envelope": env}},
                 "executor=opencode requires a read_only/report")
 
     def test_remote_diagnosis_requires_ops_remote_read_s3_contract(self):
@@ -2597,6 +2634,120 @@ class ClaudeExecutorContractTest(unittest.TestCase):
         self.assertNotIn("DISPATCH_EFFORT", kw["env"])
 
 
+# ---------------------------------------------- antigravity executor
+
+class AntigravityExecutorContractTest(unittest.TestCase):
+    """executor=antigravity (agy-dispatch sibling lane):
+
+    Same contract as claude/opencode — claimed only where AGY_LANES=1
+    AND agy-dispatch exists, routed to AGY_DISPATCH in start_task,
+    never silently falls back to devin. action.model passes through
+    DISPATCH_MODEL; action.effort becomes DISPATCH_EFFORT; provider is
+    stamped "antigravity" for usage accounting.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("runner-agent.py")
+
+    def setUp(self):
+        m = self.mod
+        self._saved = {k: getattr(m, k) for k in
+                       ("OPENCODE_LANES", "CLAUDE_LANES", "AGY_LANES",
+                        "DISPATCH", "CLAUDE_DISPATCH", "AGY_DISPATCH",
+                        "HOST", "LABELS", "DEVIN_LANE_ON")}
+        self._saved_fn = {k: getattr(m, k) for k in
+                          ("opencode_bin", "push_capable", "shutil_which",
+                           "sh", "dr_module", "enforce_task_limits",
+                           "dt_module", "task_runtime", "api",
+                           "claude_lane_ready", "agy_lane_ready")}
+        m.DISPATCH = str(SCRIPT)
+        # distinct existing path so argv[0] proves which wrapper ran
+        m.AGY_DISPATCH = str(REPO / "scripts/devin/agy-dispatch.sh")
+        m.push_capable = lambda repo: True
+        m.shutil_which = lambda name: True
+        m.HOST = "testhost"
+        m.LABELS = set()
+        m.dr_module = lambda: None
+        m.enforce_task_limits = lambda *a, **k: None
+        m.DEVIN_LANE_ON = False
+        m.dt_module = lambda: None
+        m.task_runtime = lambda: "systemd"
+        m.api = lambda *a, **k: {}
+        m.claude_lane_ready = lambda: False
+        m.agy_lane_ready = lambda: False
+        self.calls = []
+        m.sh = lambda argv, **kw: self.calls.append((argv, kw)) or _proc(
+            0, "fake-agy-tid-456\n")
+
+    def tearDown(self):
+        m = self.mod
+        for k, v in {**self._saved, **self._saved_fn}.items():
+            setattr(m, k, v)
+
+    def test_antigravity_executor_claimable_when_capable(self):
+        self.mod.AGY_LANES = True
+        c = _card(executor="antigravity")
+        self.assertEqual(self.mod.claimable(c), "dispatch")
+
+    def test_antigravity_executor_deferred_when_lanes_off(self):
+        self.mod.AGY_LANES = False
+        c = _card(executor="antigravity")
+        self.assertEqual(self.mod.claimable(c), "")
+        r = self.mod.executor_defer_reason(c)
+        self.assertIn("AGY_LANES=0", r)
+        self.assertIn("never silently fall back", r)
+
+    def test_antigravity_executor_deferred_without_wrapper(self):
+        self.mod.AGY_LANES = True
+        self.mod.AGY_DISPATCH = "/nonexistent/agy-dispatch"
+        c = _card(executor="antigravity")
+        self.assertEqual(self.mod.claimable(c), "")
+        r = self.mod.executor_defer_reason(c)
+        self.assertIn("no agy-dispatch", r)
+
+    def test_antigravity_start_routes_to_agy_dispatch(self):
+        self.mod.AGY_LANES = True
+        unit, tid, err = self.mod.start_task(_card(executor="antigravity"),
+                                             "dispatch")
+        self.assertEqual(err, "")
+        self.assertEqual(unit, "devin-task-fake-agy-tid-456")
+        self.assertEqual(len(self.calls), 1)
+        argv, kw = self.calls[0]
+        self.assertEqual(argv[0], str(REPO / "scripts/devin/agy-dispatch.sh"))
+        self.assertNotEqual(argv[0], str(self.mod.DISPATCH))
+        self.assertEqual(kw["env"]["DISPATCH_EXECUTOR"], "antigravity")
+        self.assertEqual(kw["env"]["DISPATCH_PROVIDER"], "antigravity")
+
+    def test_antigravity_model_and_effort_propagate(self):
+        self.mod.AGY_LANES = True
+        card = _card(executor="antigravity", model="gemini-4-neon-high",
+                     effort="high")
+        unit, tid, err = self.mod.start_task(card, "dispatch")
+        self.assertEqual(err, "")
+        env = self.calls[0][1]["env"]
+        self.assertEqual(env["DISPATCH_MODEL"], "gemini-4-neon-high")
+        self.assertEqual(env["DISPATCH_EFFORT"], "high")
+        self.assertEqual(env["DISPATCH_EXECUTOR"], "antigravity")
+        self.assertEqual(env["DISPATCH_PROVIDER"], "antigravity")
+
+    def test_antigravity_no_effort_leaves_env_unset(self):
+        self.mod.AGY_LANES = True
+        unit, tid, err = self.mod.start_task(_card(executor="antigravity"),
+                                             "dispatch")
+        self.assertEqual(err, "")
+        env = self.calls[0][1]["env"]
+        self.assertNotIn("DISPATCH_EFFORT", env)
+
+    def test_devin_path_unchanged(self):
+        card = _card(executor="devin")
+        unit, tid, err = self.mod.start_task(card, "dispatch")
+        self.assertEqual(err, "")
+        argv, kw = self.calls[0]
+        self.assertEqual(argv[0], str(self.mod.DISPATCH))
+        self.assertNotIn("DISPATCH_EFFORT", kw["env"])
+
+
 # ------------------------------------------------- claude auto-route
 
 class ClaudeAutoRouteContractTest(unittest.TestCase):
@@ -2923,7 +3074,8 @@ class LaneCircuitBreakerTest(unittest.TestCase):
         return m
 
     def _fake_lg(self, recs):
-        return types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+        return types.SimpleNamespace(load_profile=_no_profile,
+                                     lane_gate=types.SimpleNamespace(
             LANE_EXECUTOR="opencode",
             admit=lambda *a, **k: {"admit": True, "reasons": []},
             load_ledger=lambda: list(recs)))

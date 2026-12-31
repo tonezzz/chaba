@@ -3380,6 +3380,9 @@ def drain_verified(card: dict, dry: bool,
     return True
 
 
+NON_GIT_EXECUTORS = frozenset({"hermes", "nlm_batch"})
+
+
 def sweep_card(card: dict, active: dict, dry: bool,
                by_id: dict | None = None) -> bool:
     """One dispatch card through the merge lane. `active` = {task:
@@ -3390,6 +3393,10 @@ def sweep_card(card: dict, active: dict, dry: bool,
     a = _act(card)
     cid = card.get("id") or "?"
     st = a.get("status")
+    if str(a.get("executor") or "").strip() in NON_GIT_EXECUTORS:
+        # Non-git executors never create dispatch-wt worktrees/branches;
+        # runner-agent finish_*_lane owns closeout via taskdir artifacts.
+        return False
     if card.get("column") not in ("doing", "review"):
         # terminal/out-of-scope — a closed card is never re-touched
         # (KNB-0893: the stale-session path rewrote a done card's

@@ -1,0 +1,94 @@
+id: embed-pool-overflow-tier-recurring-simul-894994
+title: 'embed-pool overflow tier: recurring simultaneous probe-timeouts — capacity vs alert-semantics decision'
+column: backlog
+updated: 2026-12-31 13:58
+priority: medium
+tags:
+- embed-pool
+- ops
+- monitor
+- capacity
+spec: "Recurring finding signature since 2026-12-22 (~8 episodes; 5+ on 2026-12-31 alone): embed-upstream-watch
+  reports '0/3 counted defer upstreams able' with all three fleet overflow legs DOWN(TimeoutError) simultaneously
+  — idc02 100.123.163.11:11434, con01 100.72.146.39:11434, tony-dell 127.0.0.1:11446 (via idc03). embed-nest-bridge
+  :11440 is opportunistic and correctly excluded.\n\nVerified 2026-12-31 ~14:00 +07: pool itself healthy — primary
+  tony-omen serves (embed probe 200 in 137ms, 1024d bge-m3), shim /health shows all counted defer legs dead:false
+  with recent wins (idc02 649, tony-dell 24). The alert is REAL signal, not a bug: probe_embed does a real /api/embed
+  with the same 16s budget the shim enforces, and all three overflow legs are CPU-only marginal capacity — idc02
+  ~12.8s/embed contended, con01 ~10s (2-core cap), tony-dell cold ~29s / warm ~0.1-1.3s (i7-6700 at load 6.2, mem
+  83%). Whenever fleet load peaks, all three exceed 16s at once -> 'no relief valve' is literally true during those
+  windows.\n\nDecision needed (options):\n  A) Capacity: extend warm residency to con01 (check OLLAMA_KEEP_ALIVE
+  — idc02 already -1, tony-dell has embed-pool-warm-bge timer verified live) and/or add a GPU overflow leg when
+  kk-mac returns (enabled:false pending runner-auto-kk-mac).\n  B) Watch semantics: split 'alive-but-slow' from
+  'dead' — a leg answering /api/version + winning occasional shim races but failing the 16s embed probe is capacity-saturated,
+  not flatlined; could downgrade to medium 'overflow-tier-degraded' or require N consecutive failed ticks before
+  high.\n  C) Accept: document as known-capacity alert; the 12-22 incident class was real, current frequency is
+  the cost of CPU-only overflow.\n\nRelated: job-embed-lane-news-idc03-504 (auto-card, same window), card embed-pool-overstream-tier-redundancy-repair
+  (done, added tony-dell leg), ssot.embed-pool.yml host notes document per-leg latency budgets. Touched files if
+  code changes: scripts/ops/embed-upstream-watch.py, docs/ssot/infrastructure/ssot.embed-pool.yml, scripts/nest/embed-pool-shim.py."
+action:
+  type: manual
+  touched_paths:
+  - docs/ssot/infrastructure/ssot.embed-pool.yml
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:kk-mac
+  - host:tony-dell
+  - host:tony-omen
+  - scripts/nest/embed-pool-shim.py
+  - scripts/ops/embed-upstream-watch.py
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3811
+comms:
+- at: 2026-12-31 13:58
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:idc03, host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares 100,
+    123, 127, 163, 200)'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares 10s, healthy,
+    peak, since, timeout)'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''roster-shim-idc03-install'' (backlog/queued shares 127, during,
+    serve, shim, split, upstream)'
+- at: 2026-12-31 13:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-offline-20261230'' (backlog/idle shares during, load,
+    ollama, pending, since, true)'
+- at: 2026-12-31 13:58
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-31 by tony: verified live: shim /health stats, watch source probe_embed
+    16s budget, ssot.embed-pool.yml host notes, 5 inbox alerts today'
+spec_verified: '2026-12-31'

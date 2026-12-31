@@ -1,0 +1,60 @@
+---
+# deploy-agy-cli.yml — distribute the controller's unmodified `agy` CLI
+# binary to Linux x86_64 runner hosts for AGY_LANES=1.
+#
+# Checksum-gated: hosts already at the same binary are no-ops.
+# Usage (from repo root via scripts/ansible-run.sh):
+#   scripts/ansible-run.sh playbooks/deploy-agy-cli.yml --check --diff --limit con01,idc02
+#   scripts/ansible-run.sh playbooks/deploy-agy-cli.yml --limit con01,idc02
+- name: Deploy unmodified agy CLI binary to Linux x86_64 runners
+  hosts: all:!disabled:!macos:!phones
+  gather_facts: true
+  become: false
+  serial: 1
+  any_errors_fatal: false
+
+  vars:
+    agy_src_bin: /home/tony/.local/bin/agy
+
+  tasks:
+    - name: Verify controller agy binary exists
+      ansible.builtin.stat:
+        path: "{{ agy_src_bin }}"
+      delegate_to: localhost
+      register: agy_src_stat
+
+    - name: Assert controller agy binary and target architecture
+      ansible.builtin.assert:
+        that:
+          - agy_src_stat.stat.exists
+          - ansible_facts["architecture"] == "x86_64"
+        fail_msg: >-
+          Requires controller {{ agy_src_bin }} and x86_64 target
+          (got {{ ansible_facts["architecture"] }} on {{ inventory_hostname }}).
+
+    - name: Ensure ~/.local/bin exists
+      ansible.builtin.file:
+        path: "{{ ansible_facts['user_dir'] }}/.local/bin"
+        state: directory
+        mode: "0755"
+
+    - name: Deploy unmodified agy binary when drifted
+      ansible.builtin.copy:
+        src: "{{ agy_src_bin }}"
+        dest: "{{ ansible_facts['user_dir'] }}/.local/bin/agy"
+        mode: "0755"
+      register: agy_copy
+
+    - name: Probe installed agy version
+      ansible.builtin.command:
+        cmd: "{{ ansible_facts['user_dir'] }}/.local/bin/agy --version"
+      register: agy_ver
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Report agy version
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: agy {{ agy_ver.stdout | trim }}
+          (changed={{ agy_copy.changed }})
+      when: not ansible_check_mode

@@ -1,6 +1,6 @@
 ---
 runner_cap: 2
-runner_max_load_pc: 0.7
+runner_max_load_pc: 1.0
 # opencode executor lane drop-ins (playbooks/runner-lane.yml).
 # tony-dell joined the staged-dispatch pool 2026-12-29 (operator
 # fast-track S0->S3, attestation on file). This dict replaces
@@ -13,7 +13,12 @@ runner_lane_dropins:
   ansible-gate.conf:
   - KANBAN_ANSIBLE_GATE=strict
   staged-lane-pool.conf:
-  - OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen,tony-dell
+  - OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen,tony-dell,tony-macbook,idc03
+  agy-lane.conf:
+  - AGY_LANES=1
+  - AGY_AUTH_MODE=api_key
+  - AGY_API_KEY_FILE=%h/.config/secrets/ada-pi-pwa.env
+  - AGY_MODEL=gemini-4-hydrogen-high
 # Netdata streaming: send every chart to the tony-omen parent (fleet
 # default — only idc03 filters, see its host_vars). Managed by
 # playbooks/netdata-streaming.yml.

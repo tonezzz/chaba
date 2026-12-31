@@ -1,10 +1,11 @@
 {
- "generated": "2026-12-31T00:44:20.791211+00:00",
- "total": 383,
- "flagged": 49,
+ "generated": "2026-12-31T08:37:14.244022+00:00",
+ "total": 386,
+ "flagged": 51,
  "flag_counts": {
-  "R5:consider-thai": 46,
+  "R5:consider-thai": 48,
   "R2:thin(257ch)": 1,
+  "R3:no-pointer": 1,
   "R2:thin(366ch)": 1,
   "R2:thin(29ch)": 1,
   "R2:thin(78ch)": 1
@@ -30,6 +31,16 @@
     "R5:consider-thai"
    ],
    "body_chars": 2309
+  },
+  {
+   "slug": "lesson-1b895c9c7e7e",
+   "topic": "kanban-shipped-digest-p2",
+   "level": "working",
+   "next_review": "2027-01-07",
+   "flags": [
+    "R5:consider-thai"
+   ],
+   "body_chars": 16184
   },
   {
    "slug": "lesson-2f0ac951f0af",
@@ -140,6 +151,17 @@
     "R5:consider-thai"
    ],
    "body_chars": 951
+  },
+  {
+   "slug": "lesson-509f85224d2c",
+   "topic": "fleet-network-benchmark-baseline",
+   "level": "working",
+   "next_review": "2027-01-07",
+   "flags": [
+    "R3:no-pointer",
+    "R5:consider-thai"
+   ],
+   "body_chars": 8189
   },
   {
    "slug": "lesson-5cf17368e88f",
@@ -504,8 +526,36 @@
   }
  ],
  "polish": {
-  "decision": "clean",
-  "signature": "",
-  "polish_flagged": 0
+  "decision": "new-flags",
+  "signature": "76c2566918c4bcf9",
+  "polish_flagged": 1,
+  "card": "lesson-polish-run",
+  "dry_run": true,
+  "card_body": {
+   "id": "lesson-polish-run",
+   "title": "lesson-polish: Fable pass on audit-flagged lessons (auto-queued)",
+   "brief": "Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed each audit run (AUD-0831 loop).",
+   "spec": "Recurring lesson-polish pass — queued automatically by the\nchaba-lessons-audit job (ssot.jobs.yml job chaba-lessons-audit, daily\n07:40 on idc03) whenever the deterministic audit finds R1/R3/R4 policy\nflags. STANDING card: each audit run re-arms it; this spec never\nchanges. The flagged list for the current run is the newest\n'lesson-audit' comm on this card, and the full report is\ndocs/reports/lesson-audit/latest.json in the served checkout\n(idc03 ~/CascadeProjects/chaba-tony-dell).\n\nProcedure:\n1. Refresh flags yourself — POST https://idc03.taila0626a.ts.net:10000/lesson/lesson\n   {\"op\":\"list\",\"content\":1} (one call returns every lesson WITH\n   body; per-slug op=get rescans the whole wiki namespace and is too\n   slow for a full pass), then apply\n   scripts/lessons-audit.py:audit_one (or read the latest audit JSON).\n   Act ONLY on R1/R3/R4 flags. R2 thin/junk and R5 Thai are out of\n   scope: junk deletion is human-gated, and Thai exemptions live in\n   scripts/lesson-thai-exceptions.yml + meta.no_th.\n2. Polish each flagged lesson per the 7-dimension policy\n   (docs/ssot/jobs/education/2026-10-24-lesson-polish.yml + AGENTS.md\n   lesson-capture/split-rule duties):\n   - R3:no-pointer — decision/verdict content needs an SSOT/KB pointer\n     inside the EN body, BEFORE the <h3>ไทย</h3> section (pointers\n     tail-appended after Thai get dropped on re-file).\n   - R4:orphan — family lessons (ada-nest-*/trade-*/voice-*/ai-*) need\n     a hub/sibling pointer line (\"<fam> series — hub: <link>\").\n   - R1:overdue / no-next-review / level-invalid — review the lesson,\n     then re-file via POST /lesson upsert with corrected meta\n     (level in intro|working|deep; fresh next_review per spaced\n     repetition — re-file preserves old dates by design, pass an\n     explicit next_review override).\n3. Fable lane for prose rewrites: LiteLLM gateway\n   http://100.102.134.91:4000, model consult-claude\n   (openrouter/anthropic/claude-fable-5.1) — scripts/ada/litellm_chat.py\n   resolves LITELLM_URL/LITELLM_KEY from\n   ~/.config/secrets/mddb-gemini.env. Keep edits additive: never drop\n   existing pointers, Thai sections, or first-learn provenance.\n4. Write ONLY through POST https://idc03.taila0626a.ts.net:10000/lesson/lesson (the board-api door) — no WP\n   creds, no direct CPT writes, no deletes (human-gated).\n5. Re-run the audit when done; post before/after flag counts and the\n   per-lesson action list to this card AND to card lesson-audit-scheduled.\n",
+   "action": {
+    "type": "dispatch",
+    "repo": "chaba",
+    "executor": "hermes",
+    "task_class": "lesson_polish",
+    "target_host": "idc02"
+   },
+   "priority": "medium",
+   "program": "chaba-ci",
+   "tags": [
+    "lesson",
+    "education",
+    "polish",
+    "scheduled"
+   ],
+   "queue": true,
+   "on_exists": "queue",
+   "from": "chaba",
+   "text": "auto-queued by chaba-lessons-audit job"
+  },
+  "comment": "lesson-audit 2026-12-31: 1 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)\nflagged:\n- `lesson-509f85224d2c` fleet-network-benchmark-baseline — `R3:no-pointer`\nfull report: docs/reports/lesson-audit/lesson-audit-2026-12-31.json"
  }
 }

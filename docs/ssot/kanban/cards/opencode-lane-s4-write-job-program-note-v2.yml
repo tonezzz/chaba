@@ -1,0 +1,161 @@
+id: opencode-lane-s4-write-job-program-note-v2
+title: opencode lane s4 write job program note v2
+column: done
+updated: 2026-12-31 15:16
+priority: medium
+spec: 'S4 write job 3 (of 5) — part of opencode-lane-promote-con01-s4-program.
+
+
+  Write exactly ONE file at evals/opencode-lane/out/s4-write-job-program-note.md — a repo-grounded markdown note
+  (>=300 bytes) summarizing the lane stage ladder. READ docs/kb/opencode-lane-program.md first and ground every
+  claim in it: what each stage S0-S5 admits, what artifact_write means at S4, and why rollback kind worktree-drop
+  covers these writes.
+
+
+  The document MUST contain the exact sentinel strings: "stage ladder verified" and "worktree-drop covers S4 writes".
+  Write ONLY the declared artifact file — no other writes, no bash.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: artifact-write
+  profile: artifact-write
+  target_host: con01
+  artifact: evals/opencode-lane/out/s4-write-job-program-note.md
+  task_class: artifact_write
+  lane: free_lane
+  lane_envelope:
+    id: opencode-lane-s4-write-job-program-note-v2
+    card: opencode-lane-s4-write-job-program-note-v2
+    task_class: artifact_write
+    stage: S4
+    target_host: con01
+    executor: opencode
+    profile: artifact-write
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    artifact:
+      path: evals/opencode-lane/out/s4-write-job-program-note.md
+      schema: 'evals/opencode-lane/profiles/artifact-write/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/artifact-write/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: worktree-drop
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  verify_contains:
+  - stage ladder verified
+  - worktree-drop covers S4 writes
+  touched_paths:
+  - docs/kb/opencode-lane-program.md
+  - evals/opencode-lane/out/s4-write-job-program-note.md
+  - host:con01
+  status: done
+  queued_at: 1798704083
+  runner: con01
+  attempts: 1
+  task_id: opencode-lane-s4-write-job-program-note-v2-1798704182
+  result: 'exit=0 encode-lane-s4-write-job-program-note-v2-1798704182.service - runner opencode-lane-s4-write-job-program-note-v2
+    staged read-only profile. | devin-task-opencode-lane-s4-write-job-program-note-v2-1798704182.service: Consumed
+    36.526s CPU time.'
+  verified: true
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3837
+comms:
+- at: 2026-12-31 15:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): dispatch-wt-clean-tony-omen-daily-cadence (host:con01);
+    job-mddb-follower-con01-bind-addr (host:con01); netdata-alert-flood-host-pressure (host:con01); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
+    (host:con01) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admit, promote)'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares mean,
+    stage)'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares exact)'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares ladder)'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-admit-mcp-profiles'' (backlog/idle shares admit)'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-capacity-expansion-grow-ca-9b8d90'' (backlog/queued
+    shares 300)'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-promote-con01-s4-program'' (backlog/queued shares
+    promote, rollback)'
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares document,
+    worktree)'
+- at: 2026-12-31 15:01
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 15:01
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): dispatch-wt-clean-tony-omen-daily-cadence (host:con01);
+    job-mddb-follower-con01-bind-addr (host:con01); netdata-alert-flood-host-pressure (host:con01); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
+    (host:con01) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 15:03
+  from: con01
+  text: claimed
+- at: 2026-12-31 15:03
+  from: chaba
+  text: started devin-task-opencode-lane-s4-write-job-program-note-v2-1798704182 on con01 (dispatch executor=opencode
+    profile=artifact-write model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-31 15:06
+  from: con01
+  text: 'finished (ok): exit=0 encode-lane-s4-write-job-program-note-v2-1798704182.service - runner opencode-lane-s4-write-job-program-note-v2
+    s'
+- at: 2026-12-31 15:06
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/opencode-lane-s4-write-job-program-note-v2-1798704182/artifact.out
+    sha256=58f3f335056d8868bcaffd474a5e148d51d1c154b6c73bb8cda7ec712953ec8c; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-31 15:06
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/opencode-lane-s4-write-job-program-note-v2-1798704182/artifact.out
+    sha256=58f3f335056d8868bcaffd474a5e148d51d1c154b6c73bb8cda7ec712953ec8c; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-opencode-lane-s4-write-job-program-note-v2-1798704182'',
+    ''commit'', ''-q'', ''-m'', ''artifact: opencode-lane-s4-write-job-program-note-v2 verified opencode profile'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-31 15:03
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-31 15:16
+  note: verified — evidence checks green, closing itself

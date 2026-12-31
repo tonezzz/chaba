@@ -1,0 +1,183 @@
+---
+# tony-omen-net-pref.yml — codify wired-over-Wi-Fi route preference on tony-omen.
+#
+# Restores docs/ssot/infrastructure/ssot.tony-omen-multi-wan.yml precedence:
+#   * /usr/local/bin/ecmp-up: eno1 primary metric 10 (prefers 192.168.2.1),
+#     wlo1 hot backup metric 20, enx7ed2da73308a iPhone USB fallback metric 100.
+#   * NM profile TP-Link_C4DC_5G (4ce155bc-8f88-4c48-b275-192fa68ead55):
+#     ipv4.route-metric = 20 (was 5, which beat eno1 and ecmp-up).
+#   * NM profile eno1 (17df97c3-024a-48d8-a301-6310b06c52e5):
+#     ipv4.route-metric = 10, ipv6.method = auto, ipv6.route-metric = 100
+#     (leaves ipv4.addresses / DHCP untouched).
+#
+# Default run is READ-ONLY (emits DRIFT-AUDIT verdict):
+#   scripts/ansible-run.sh playbooks/tony-omen-net-pref.yml \
+#     --check --diff --limit tony-omen
+#
+# Gated apply:
+#   scripts/ansible-run.sh playbooks/tony-omen-net-pref.yml \
+#     --limit tony-omen -e tony_omen_net_pref_apply=true \
+#     -e card_id=network-cable-speed-bench-tool
+- name: tony-omen wired-over-Wi-Fi route preference
+  hosts: tony-omen
+  gather_facts: false
+  become: false
+
+  vars:
+    tony_omen_net_pref_apply: false
+    ecmp_src: "{{ playbook_dir }}/../files/tony-omen/ecmp-up"
+    ecmp_dest: /usr/local/bin/ecmp-up
+    eno1_uuid: "17df97c3-024a-48d8-a301-6310b06c52e5"
+    eno1_desired:
+      - "10"     # ipv4.route-metric
+      - "auto"   # ipv6.method
+      - "100"    # ipv6.route-metric
+    wifi_uuid: "4ce155bc-8f88-4c48-b275-192fa68ead55"
+    wifi_desired:
+      - "20"     # ipv4.route-metric
+
+  tasks:
+    - name: Refuse unscoped or unexpected-host runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-omen'
+          - >-
+            (not (tony_omen_net_pref_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit tony-omen; apply additionally requires
+          -e tony_omen_net_pref_apply=true.
+      check_mode: false
+
+    - name: Stat canonical ecmp-up on controller
+      ansible.builtin.stat:
+        path: "{{ ecmp_src }}"
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      check_mode: false
+      register: ecmp_local
+
+    - name: Stat installed /usr/local/bin/ecmp-up
+      ansible.builtin.stat:
+        path: "{{ ecmp_dest }}"
+        checksum_algorithm: sha256
+      check_mode: false
+      register: ecmp_remote
+
+    - name: Read current eno1 NM properties
+      ansible.builtin.command: >-
+        nmcli -g ipv4.route-metric,ipv6.method,ipv6.route-metric
+        connection show {{ eno1_uuid }}
+      changed_when: false
+      check_mode: false
+      register: eno1_props
+
+    - name: Read current TP-Link_C4DC_5G NM properties
+      ansible.builtin.command: >-
+        nmcli -g ipv4.route-metric connection show {{ wifi_uuid }}
+      changed_when: false
+      check_mode: false
+      register: wifi_props
+
+    - name: Compute drift state
+      ansible.builtin.set_fact:
+        ecmp_drift: >-
+          {{ (not (ecmp_remote.stat.exists | default(false)))
+             or ((ecmp_remote.stat.checksum | default(''))
+                 != (ecmp_local.stat.checksum | default('missing'))) }}
+        eno1_current: "{{ eno1_props.stdout_lines | map('trim') | list }}"
+        wifi_current: "{{ wifi_props.stdout_lines | map('trim') | list }}"
+        eno1_drift: "{{ (eno1_props.stdout_lines | map('trim') | list) != eno1_desired }}"
+        wifi_drift: "{{ (wifi_props.stdout_lines | map('trim') | list) != wifi_desired }}"
+
+    - name: Report current drift summary
+      ansible.builtin.debug:
+        msg: >-
+          ecmp_drift={{ ecmp_drift }};
+          eno1_drift={{ eno1_drift }} (cur={{ eno1_current }} want={{ eno1_desired }});
+          wifi_drift={{ wifi_drift }} (cur={{ wifi_current }} want={{ wifi_desired }});
+          apply={{ tony_omen_net_pref_apply | bool }}
+
+    - name: Converge /usr/local/bin/ecmp-up
+      ansible.builtin.copy:
+        src: "{{ ecmp_src }}"
+        dest: "{{ ecmp_dest }}"
+        owner: root
+        group: root
+        mode: "0755"
+        backup: true
+        validate: "python3 -m py_compile %s"
+      become: true
+      when:
+        - tony_omen_net_pref_apply | bool
+        - ecmp_drift | bool
+      register: ecmp_copy
+
+    - name: Modify TP-Link_C4DC_5G ipv4.route-metric to 20
+      ansible.builtin.command: >-
+        nmcli connection modify {{ wifi_uuid }} ipv4.route-metric 20
+      become: true
+      changed_when: true
+      when:
+        - tony_omen_net_pref_apply | bool
+        - wifi_drift | bool
+
+    - name: Reapply TP-Link_C4DC_5G on wlo1
+      ansible.builtin.command: nmcli device reapply wlo1
+      become: true
+      changed_when: true
+      failed_when: false
+      register: wifi_reapply
+      when:
+        - tony_omen_net_pref_apply | bool
+        - wifi_drift | bool
+
+    - name: Bring TP-Link_C4DC_5G up if reapply failed
+      ansible.builtin.command: nmcli connection up {{ wifi_uuid }}
+      become: true
+      changed_when: true
+      when:
+        - tony_omen_net_pref_apply | bool
+        - wifi_drift | bool
+        - (wifi_reapply.rc | default(0)) != 0
+
+    - name: Modify eno1 route metrics and enable IPv6 auto
+      ansible.builtin.command: >-
+        nmcli connection modify {{ eno1_uuid }}
+        ipv4.route-metric 10 ipv6.method auto ipv6.route-metric 100
+      become: true
+      changed_when: true
+      when:
+        - tony_omen_net_pref_apply | bool
+        - eno1_drift | bool
+
+    - name: Reactivate eno1 profile
+      ansible.builtin.command: nmcli connection up {{ eno1_uuid }}
+      become: true
+      changed_when: true
+      when:
+        - tony_omen_net_pref_apply | bool
+        - eno1_drift | bool
+
+    - name: Rebuild default routes via /usr/local/bin/ecmp-up
+      ansible.builtin.command: /usr/local/bin/ecmp-up
+      become: true
+      changed_when: true
+      when:
+        - tony_omen_net_pref_apply | bool
+        - (ecmp_drift | bool) or (wifi_drift | bool) or (eno1_drift | bool)
+
+    - name: Compute aggregate drift verdict
+      ansible.builtin.set_fact:
+        net_pref_drift: "{{ (ecmp_drift | bool) or (eno1_drift | bool) or (wifi_drift | bool) }}"
+        net_pref_detail: >-
+          {{ (['ecmp-up'] if (ecmp_drift | bool) else [])
+             + (['eno1'] if (eno1_drift | bool) else [])
+             + (['TP-Link_C4DC_5G'] if (wifi_drift | bool) else []) }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=tony-omen-net-pref.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if (net_pref_drift | bool) else 'no' }}
+          detail={{ (net_pref_detail | join(',')) if (net_pref_drift | bool) else 'in sync' }}

@@ -1,7 +1,7 @@
 id: bench-triage-live-corpus-safe-close
 title: 'Triage bench: live /cards corpus + Safe-to-Close UI + daily job + clean-run gate'
-column: backlog
-updated: 2026-12-31 00:02
+column: done
+updated: 2026-12-31 15:31
 brief: 'OpenChamber handoff 2026-12-30 — promote the kanban-triage bench from frozen corpus to a live assessment
   loop that can drive a Safe-to-Close button in board2. Verified state: bench-kanban-triage.py still reads frozen
   corpus (26 cards, 2026-12-28); no scheduled job; no clean-run counter; L0 already the production default.'
@@ -114,3 +114,27 @@ comms:
 
     - qwen3:14b (num_ctx 8192 variant): acc/F1 0.84, unsafe_rate 0.0, valid_json 1.0, p50 60.7s — safe but below
     l0 baseline (0.92); verdict fa'
+- at: 2026-12-31 08:42
+  from: devin
+  text: 'Benchmark asymmetry fixed — the promotion gate was unwinnable by construction (PR #591 merged).
+
+
+    Diagnosis: gold labels are produced by classify_comms(), the SAME function the l0 lane runs. With --comms-window
+    10 (matching gold_window) l0 scored macro-F1 1.000 — it reproduces its own labels. The gate demanded LLM lanes
+    beat a perfect score.
+
+
+    Deeper finding: adjudicating the 25-card live corpus by reading comms (not regex) showed the fleet''s dominant
+    real blocker — devin-lane daily_cap / staggere'
+- at: 2026-12-31 15:31
+  from: devin
+  text: 'Verified all 5 spec items already landed via PR #554 (merged 2026-12-30): (1) fetch_live_corpus() live
+    /cards mode in bench-kanban-triage.py; (2) Safe-to-Close affordance live in board2 detail panel — extended today
+    by PR #587 (suggestions map: safe-close/retry/queue verbs + card-face badge); (3) bench-kanban-triage-daily.timer
+    active on idc03 — last ran 06:24 today, next 06:20 tomorrow; (4) clean-runs.json counter live at ~/.local/state/bench-kanban-triage/
+    (updated 06:27); (5) L0 remains defau'
+- at: 2026-12-31 15:31
+  from: devin
+  text: closed by devin
+action:
+  status: done

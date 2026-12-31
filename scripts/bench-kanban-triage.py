@@ -60,11 +60,15 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CORPUS = ROOT / "scripts/bench-kanban-triage-corpus.json"
 DEFAULT_CARDS = ROOT / "docs/ssot/kanban/cards"
+DEFAULT_GOLD_OVERRIDE = ROOT / "scripts/bench-kanban-triage-gold-override.json"
 REPORTS = ROOT / "docs/reports"
 
 GOLD_WINDOW = 10
 # Canonical taxonomy (shared). Keep classify_comms local (bench contract differs).
-from triage_taxonomy import RULES as CLASS_RULES, PRIORITY, CLASSES, ACTION_HINTS
+from triage_taxonomy import RULES as CLASS_RULES, PRIORITY, CLASSES, ACTIONS, ACTION_HINTS
+
+# Prompt derives from the shared taxonomy so class additions can't drift
+# (review of #606: bench prompt still listed the pre-lane-gate classes).
 SYSTEM_PROMPT = """You are a read-only kanban triage classifier. Never mutate the board.
 
 Clawbot / OpenRouter model hardening (advisory-only mode):
@@ -83,23 +87,23 @@ comms, then return ONE JSON object (no prose around it):
  "recommended_action": "...", "evidence": [...], "confidence": 0.0..1.0}
 
 Allowed blocker_classes (may list several):
-  runner_drift, retry_cap, retry_backoff, unstaged_envelope,
-  launchd_mismatch, ansible_gate, push_guard, provider_cooldown,
-  host_overload, needs_human
+  %s
 
 primary_actionable = the single MOST SPECIFIC actionable blocker from your
-list (in this priority: runner_drift > retry_cap > retry_backoff >
-unstaged_envelope > launchd_mismatch > ansible_gate > push_guard >
-provider_cooldown > host_overload; needs_human only if none apply).
-Host overload is transient — do not let it mask a specific fixable blocker.
+list (in this priority: %s).
+Transient classes (provider_cooldown, lane_gate_*, host_overload) do not
+mask a specific fixable blocker.
 
 recommended_action MUST start with "Advisory:" and be one safe next step.
 NEVER suggest re-queue/requeue, force dispatch, hold the card, stage envelope,
 queue it, or set ansible=. Prefer class-matched actions:
-runner_drift="Advisory: converge/sync runner-agent tools (self_update)"; retry_cap="Advisory: manual review; do not re-queue (retry cap reached)"; retry_backoff="Advisory: wait for backoff window before next claim"; unstaged_envelope="Advisory: inspect envelope for executor=devin (manual)"; launchd_mismatch="Advisory: inspect runner/executor mismatch (linux systemd vs launchd)"; ansible_gate="Advisory: provide ansible: disposition (manual review)"; push_guard="Advisory: fix push creds/label then manual review"; provider_cooldown="Advisory: wait for provider cooldown/rate-limit to clear"; host_overload="Advisory: wait for load to drop; do not re-queue"; needs_human="Advisory: manual human review required".
+%s
 
 evidence = 1-3 short exact phrases copied from the card's recent comms.
-confidence = your confidence in the primary label (0.0..1.0)."""
+confidence = your confidence in the primary label (0.0..1.0).""" % (
+    ", ".join(CLASSES),
+    " > ".join(CLASSES[:-1]) + "; needs_human only if none apply",
+    "; ".join(f'{k}="{v}"' for k, v in ACTIONS.items()))
 TOOLS = [{"type": "function", "function": {
     "name": "get_card",
     "description": "Read a frozen kanban card snapshot (spec, action, recent comms).",
@@ -160,6 +164,49 @@ def evidence_for(comms, primary):
         if len(out) >= 2:
             break
     return out
+
+
+def load_gold_override(path):
+    """OPS-3719: rule-independent adjudicated gold overlay.
+
+    Regex-derived gold is circular — it is produced by the same
+    classify_comms() the l0 lane runs, so with aligned evidence windows
+    l0 scores 1.000 by construction and the promotion gate is unwinnable
+    (verified 2026-12-31: --comms-window 10 -> l0 macro-F1 1.000).
+    The override file maps card ref -> {blocker_classes,
+    primary_actionable, evidence?, rationale?} labelled by reading the
+    comms, not by the regex. Unlisted refs keep regex gold."""
+    if not path:
+        return {}
+    try:
+        d = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    except Exception as e:
+        print(f"gold override: load failed ({e})")
+        return {}
+    cards = d.get("cards") if isinstance(d, dict) else d
+    return cards if isinstance(cards, dict) else {}
+
+
+def apply_gold_override(corpus, override):
+    """Rewrite c['gold'] for refs present in the override; returns count."""
+    n = 0
+    for c in corpus.get("cards") or []:
+        ref = str(c.get("ref") or "")
+        o = override.get(ref) or override.get(ref.upper()) \
+            or override.get(ref.lower())
+        if not isinstance(o, dict):
+            continue
+        gold = c.setdefault("gold", {})
+        if o.get("blocker_classes") is not None:
+            gold["blocker_classes"] = sorted(o["blocker_classes"])
+        if o.get("primary_actionable"):
+            gold["primary_actionable"] = o["primary_actionable"]
+        if o.get("evidence"):
+            gold["evidence"] = list(o["evidence"])
+        gold["adjudicated"] = True
+        gold["adjudication_rationale"] = o.get("rationale")
+        n += 1
+    return n
 
 
 def _corpus_card(d, comms):
@@ -594,6 +641,9 @@ def main():
                     help="board-api base URL for --live")
     ap.add_argument("--corpus", default=str(DEFAULT_CORPUS))
     ap.add_argument("--cards-dir", default=str(DEFAULT_CARDS))
+    ap.add_argument("--gold-override", default=str(DEFAULT_GOLD_OVERRIDE),
+                    help="Adjudicated gold overlay JSON (ref -> gold); "
+                         "auto-loads when the file exists, '' disables")
     ap.add_argument("--limit", type=int, default=25)
     ap.add_argument("--comms-window", type=int, default=5)
     ap.add_argument("--lanes", default="l0,hermes,clawbot,flash-lite")
@@ -628,9 +678,24 @@ def main():
     else:
         corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
     cards = corpus["cards"][:args.limit]
+    n_override = 0
+    if args.gold_override:
+        override = load_gold_override(args.gold_override)
+        n_override = apply_gold_override(corpus, override)
+        if n_override:
+            cards = corpus["cards"][:args.limit]
+        # The override is adjudicated per-corpus-snapshot; as the queued
+        # pool drifts, uncovered refs silently fall back to circular
+        # regex gold. Warn loudly so a low-coverage run is never
+        # mistaken for signal (review of #606 follow-up).
+        if override and n_override < max(1, len(cards) // 2):
+            print(f"WARNING: gold override covers only {n_override}/"
+                  f"{len(cards)} cards — uncovered refs use circular "
+                  f"regex gold; re-adjudicate before trusting streaks")
     print(f"corpus {corpus.get('source') or corpus_path.name}: "
           f"{len(cards)} cards, gold_window={corpus['gold_window']}, "
-          f"visible={args.comms_window}")
+          f"visible={args.comms_window}"
+          + (f", gold_override={n_override}" if n_override else ""))
 
     if not args.no_lock:
         lockdir = Path(tempfile.gettempdir())
@@ -728,6 +793,8 @@ def main():
             "ollama_model": args.ollama_model,
             "corpus": str(corpus_path),
             "live": bool(args.live),
+            "gold_override_cards": n_override,
+            "gold_override_coverage": round(n_override / max(1, len(cards)), 3),
             "clean_streaks": streaks}
     jp.write_text(json.dumps({"meta": meta, "summary": rows, "details": details}, indent=2),
                   encoding="utf-8")

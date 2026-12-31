@@ -523,6 +523,7 @@ ACTION_KEYS = ("type", "repo", "host", "labels", "button", "model",
                "expect", "lane",
                "subject_host", "llm_key_alias", "lane_envelope", "nlm_notebook",
                "nlm_source_file", "nlm_source_text", "nlm_source_url",
+               "hermes_seed_file", "hermes_max_lessons",
                "verify_contains", "verify_sections", "verify_regex",
                "verify_min_terms", "touched_paths")
 
@@ -720,9 +721,15 @@ REF_ID_HINTS = (
 
 
 def _ref_seed() -> int:
-    """Highest ref number already on the board (for first-run init)."""
+    """Highest ref number on disk — live cards plus cards/archive/
+    snapshots (an archived ref is still spoken for; _ref_users checks
+    both trees)."""
     hi = 0
-    for cand in CARD_DIR.glob("*.yml"):
+    cands = list(CARD_DIR.glob("*.yml"))
+    adir = CARD_DIR / "archive"
+    if adir.is_dir():
+        cands += list(adir.glob("*.yml"))
+    for cand in cands:
         r = _cand_id_ref(cand).get("ref") or ""
         m = re.match(r"^[A-Z]{3}-(\d{4})$", str(r))
         if m:
@@ -759,6 +766,15 @@ def _ref_state_path() -> "Path | None":
 
 _ref_seed_hi: dict = {"n": None}
 _ref_hi_mem: dict = {"n": 0}
+# Re-seed cadence (board-api-ref-allocator-collision-guard): card files
+# can arrive via git merge — dispatch worktrees, kanban-commit pulls,
+# the card-union merge driver — without ever passing the write door, so
+# a once-per-process seed goes stale and the allocator re-issues a ref
+# that already exists on disk. Re-scanning the card tree at this cadence
+# is cheap (text scan, no YAML parse) and the seed only ever moves up.
+_REF_SEED_TTL_S = float(os.environ.get(
+    "BOARD_API_REF_SEED_TTL_S", "300"))
+_ref_seed_at = {"t": 0.0}
 
 
 def _ref_disk() -> int:
@@ -775,10 +791,17 @@ def _ref_disk() -> int:
 
 
 def _ref_floor() -> int:
-    """Committed-card seed, computed once per process (~900 file scans
-    on first call only), then monotonic."""
-    if _ref_seed_hi["n"] is None:
-        _ref_seed_hi["n"] = _ref_seed()
+    """Committed-card seed, refreshed at most every _REF_SEED_TTL_S
+    (externally-merged card files would otherwise stay invisible to
+    the allocator for the life of the process), then monotonic —
+    never moves backwards."""
+    now = time.monotonic()
+    if (_ref_seed_hi["n"] is None
+            or now - _ref_seed_at["t"] > _REF_SEED_TTL_S):
+        hi = _ref_seed()
+        if _ref_seed_hi["n"] is None or hi > _ref_seed_hi["n"]:
+            _ref_seed_hi["n"] = hi
+        _ref_seed_at["t"] = now
     return _ref_seed_hi["n"]
 
 
@@ -2138,6 +2161,12 @@ def queue_unclaimable_warn(card: dict) -> str:
     except Exception:
         return ""
     if not reasons:
+        a = _act(card)
+        if str(a.get("executor") or "") == "opencode" \
+                and not a.get("lane_envelope"):
+            return ("WARNING: executor=opencode without action.lane_envelope "
+                    "— OpenCode runners will hold this card at start. "
+                    "Stage an envelope or clear executor/model to re-route.")
         return ""
     return ("WARNING: unclaimable by the declared runner fleet — "
             + "; ".join(reasons)
@@ -2269,6 +2298,70 @@ def _auto_arm_followup(card: dict, frm: str, col: str) -> bool:
             and bool(str(card.get("spec") or "").strip()))
 
 
+def _unstaged_opencode_error(action: dict) -> str:
+    """KNB-3541 fail-closed routing validation: an explicit opencode
+    executor is servable only with its typed lane_envelope contract.
+    Without it every capable runner correctly refuses the claim and the
+    card starves queued, so the write doors reject the shape instead.
+    Empty/missing envelopes count as missing; non-dict envelopes are
+    rejected by the caller's shape validation.
+    """
+    a = action or {}
+    if str(a.get("executor") or "").strip() != "opencode":
+        return ""
+    env = a.get("lane_envelope")
+    if isinstance(env, dict) and env:
+        return ""
+    return ("action.executor=opencode requires action.lane_envelope — "
+            "stage action.lane_envelope or drop the executor pin")
+
+
+def _executor_pool_live(ex: str) -> bool:
+    """True when the fleet can currently serve executor `ex` — checks
+    active /brake entries and non-stale, claim-available /ready
+    host meta.lanes. In bootstrap/test mode (no host has reported
+    meta.lanes yet), keeps claude=True (legacy test contract unless
+    braked) and antigravity=BOARD_AGY_AUTO_ROUTE=='1'."""
+    ex = str(ex or "").strip()
+    if not ex:
+        return False
+    try:
+        active_b = _brake_active(_brake_load())
+        if ex in active_b or "*" in active_b:
+            return False
+    except Exception:
+        pass
+    try:
+        hosts_in = (_ready_load().get("hosts") or {})
+        deny = dr.claim_denied_hosts()
+        susp = dr.claim_suspended_hosts()
+    except Exception:
+        hosts_in, deny, susp = {}, {}, {}
+    now_ts = time.time()
+    saw_meta = False
+    for h, hb in hosts_in.items():
+        if not isinstance(hb, dict):
+            continue
+        if h in deny or h in susp:
+            continue
+        if now_ts - float(hb.get("at") or 0) > READY_STALE_S:
+            continue
+        mlanes = ((hb.get("meta") or {}).get("lanes") or {})
+        if not isinstance(mlanes, dict) or not mlanes:
+            continue
+        saw_meta = True
+        info = mlanes.get(ex)
+        if isinstance(info, dict) and info.get("ok") is True:
+            return True
+    if saw_meta:
+        return False
+    if ex == "claude":
+        return True
+    if ex == "antigravity":
+        return os.environ.get("BOARD_AGY_AUTO_ROUTE", "0") == "1"
+    return False
+
+
 def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
     """Queue-time classification (OPS-0838). Sets lane (and lane_source);
     the lane->model pick is executor-aware and resolves at claim/launch
@@ -2333,13 +2426,22 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
         claude_fn = getattr(dr, "claude_route", None)
         ct = claude_fn(card) if claude_fn else ""
         if ct:
-            a["task_class"] = ct
-            a["executor"] = "claude"
-            a["executor_source"] = "queue"
-            comms_add(card, "chaba",
-                      f"auto-routed to executor=claude "
-                      f"(task_class={ct})")
-            return None
+            if _executor_pool_live("claude"):
+                a["task_class"] = ct
+                a["executor"] = "claude"
+                a["executor_source"] = "queue"
+                comms_add(card, "chaba",
+                          f"auto-routed to executor=claude "
+                          f"(task_class={ct})")
+                return None
+            if _executor_pool_live("antigravity"):
+                a["task_class"] = ct
+                a["executor"] = "antigravity"
+                a["executor_source"] = "queue"
+                comms_add(card, "chaba",
+                          f"auto-routed to executor=antigravity "
+                          f"(task_class={ct}; claude pool unavailable)")
+                return None
         lane, source, conf = dr.classify_lane(card, with_detail=True)
         a["lane"] = lane
         a["lane_source"] = source.split(":", 1)[0]
@@ -2380,9 +2482,21 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
                       "executor=opencode)")
         else:
             fb_fn = getattr(dr, "lane_envelope_fallback", None)
-            fb = fb_fn(card, lane, REPO) if fb_fn else None
+            def_ex = "antigravity" if _executor_pool_live("antigravity") \
+                else "devin"
+            try:
+                fb = fb_fn(card, lane, REPO,
+                           default_executor=def_ex) if fb_fn else None
+            except TypeError:
+                fb = fb_fn(card, lane, REPO) if fb_fn else None
             if fb:
+                had_ex = bool(a.get("executor"))
                 a["executor"] = fb["executor"]
+                if not had_ex and fb["executor"] == "antigravity":
+                    a["executor_source"] = "queue"
+                    if a.get("lane") == "free_lane":
+                        a.pop("lane", None)
+                        a.pop("lane_source", None)
                 comms_add(card, "chaba",
                           f"lane_envelope not staged ({fb['reason']}) — "
                           f"fell back to executor={fb['executor']}")
@@ -2391,14 +2505,25 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
 
 def do_action(card: dict, verb: str, frm: str,
               host: str | None = None,
-              reason: str | None = None) -> str:
+              reason: str | None = None,
+              executor: str | None = None) -> str:
     a = _ensure_act(card)
     card.pop("awaiting_action", None)  # any deliberate action is triage
     st = a.get("status", "idle")
+    if verb in ("queue", "retry"):
+        prospective = dict(a)
+        if executor is not None:
+            prospective["executor"] = executor
+        oc_err = _unstaged_opencode_error(prospective)
+        if oc_err:
+            raise ValueError(oc_err)
     if verb == "queue":
         if host is not None and not dr.HOST_ID_RE.match(host):
             raise ValueError(
                 "host must be a host id ([a-z0-9][a-z0-9.-], max 63)")
+        if executor is not None and executor not in dr.EXECUTORS:
+            raise ValueError(
+                f"invalid action executor (one of {sorted(dr.EXECUTORS)})")
         if st == "queued":
             # a legacy queued manual card is reconciled here, not left
             # looking claimable; classifier-stamped lane=manual counts
@@ -2414,6 +2539,11 @@ def do_action(card: dict, verb: str, frm: str,
                 # settable at card create (/card-set doesn't admit it)
                 a["host"] = host
                 comms_add(card, frm, f"host pin -> {host}")
+            if executor and (str(a.get("executor") or "") != executor
+                             or a.get("executor_source")):
+                a["executor"] = executor
+                a.pop("executor_source", None)
+                comms_add(card, frm, f"executor pin -> {executor}")
             return "already queued"
         if st == "running":
             return "already running"
@@ -2456,9 +2586,34 @@ def do_action(card: dict, verb: str, frm: str,
         a.pop("verified", None)  # stale stamp must not survive a re-queue
         a.pop("merge_pending", None)  # nor the old attempt's merge state
         _ensure_claim(card).pop("session", None)
+        if executor:
+            a["executor"] = executor
+            a.pop("executor_source", None)
+            comms_add(card, frm, f"executor pin -> {executor}")
         msg = _apply_classify_at_queue(card, a)
         if msg:
             return msg
+        # Prevent bare executor=opencode deadlocks at queue time:
+        # try auto-staging an envelope (clearing classifier-owned model
+        # if needed); queue_unclaimable_warn flags any remaining gap.
+        if a.get("executor") == "opencode" and a.get("executor_source") \
+                and not a.get("lane_envelope"):
+            plan = dr.lane_envelope_plan(
+                card, str(a.get("lane") or "free_lane"), REPO)
+            if not plan and a.get("executor_source") and a.get("model"):
+                saved_m = a.pop("model", None)
+                plan = dr.lane_envelope_plan(
+                    card, str(a.get("lane") or "free_lane"), REPO)
+                if not plan and saved_m is not None:
+                    a["model"] = saved_m
+            if plan:
+                a.update(plan["action"])
+                comms_add(card, "chaba",
+                          "staged lane_envelope "
+                          f"(profile={plan['envelope'].get('profile')} "
+                          f"model={plan['envelope'].get('model')} "
+                          f"stage={plan['envelope'].get('stage')} "
+                          "executor=opencode)")
         if host and str(a.get("host") or "") != host:
             # /action do=queue host=<h> pins the executor host at queue
             # time (devnest-tg RUN host=...): every claimer honors
@@ -2672,6 +2827,12 @@ def do_move(card: dict, body: dict, frm: str = "tony") -> str:
         # every review card needs a close-out contract or the ssot-optimize
         # gate fails commits repo-wide (same rule do_finish enforces)
         card.setdefault("review_kind", "verify")
+        if (_act(card)).get("status") == "queued":
+            a = _ensure_act(card)
+            a["status"] = "idle"
+            a.pop("queued_at", None)
+            a.pop("runner", None)
+            a.pop("task_id", None)
     if col == "lab":
         lab = card.setdefault("lab", {})
         if not lab.get("review_by"):
@@ -3043,7 +3204,7 @@ def do_claim(card: dict, body: dict) -> str:
     model = str(body.get("model") or "").strip()
     if lane:
         if lane not in {"codemod", "free_lane", "paid_frontier", "devin",
-                        "manual", "nlm_batch"}:
+                        "manual", "nlm_batch", "hermes"}:
             raise ValueError("invalid action lane")
         # A claim-time lane is classifier output, not author intent —
         # stamp lane_source provenance so the next queue re-evaluates it
@@ -4386,6 +4547,9 @@ def do_create(body: dict, frm: str) -> dict:
                     "([a-z0-9][a-z0-9-], max 61)")
         if "lane_envelope" in act and not isinstance(act["lane_envelope"], dict):
             raise ValueError("action.lane_envelope must be an object")
+        oc_err = _unstaged_opencode_error(act)
+        if oc_err:
+            raise ValueError(oc_err)
         key_alias = str(act.get("llm_key_alias") or "").strip().lower()
         if key_alias and key_alias not in LLM_KEY_ALIASES:
             raise ValueError(
@@ -4447,14 +4611,34 @@ def do_create(body: dict, frm: str) -> dict:
                 and isinstance(envelope.get("mcp_allowlist"), list)
                 and "mcp_debug" in envelope["mcp_allowlist"]
             )
+            # S4 write door (KNB-3805): an artifact_write task_class is
+            # admitted only with a fully matching rollback-carrying
+            # artifact-write envelope at stage S4/S5, pool-pinned — the
+            # runner re-checks every field against the profile and the
+            # host's lane stage at claim + start, this door keeps
+            # malformed write contracts off the board.
+            s4_write = (
+                tc == "artifact_write"
+                and profile == "artifact-write"
+                and isinstance(envelope, dict)
+                and envelope.get("task_class") == tc
+                and envelope.get("profile") == profile
+                and str(envelope.get("stage") or "") in ("S4", "S5")
+                and dr.canon_host(envelope.get("target_host"))
+                    in dr.staged_lane_hosts()
+                and str((envelope.get("rollback") or {})
+                        .get("kind") or "") not in ("", "none")
+                and envelope.get("unattended") is True
+            )
             if (not isinstance(envelope, dict)
                     or envelope.get("task_class") != tc
                     or (tc not in ("read_only", "report")
-                        and not remote_diagnosis)):
+                        and not remote_diagnosis and not s4_write)):
                 raise ValueError(
                     "executor=opencode requires a read_only/report task_class "
-                    "matching lane_envelope or an S3 ops-remote-read "
-                    "diagnosis envelope")
+                    "matching lane_envelope, an S3 ops-remote-read "
+                    "diagnosis envelope, or an S4 artifact-write "
+                    "rollback-carrying envelope")
         elif tc and ex != "kk_mac_local":
             # A bare task_class (no executor pin) is the auto-route
             # hint (kk-mac-auto-lane-classifier + the claude
@@ -4468,13 +4652,32 @@ def do_create(body: dict, frm: str) -> dict:
                     raise ValueError(
                         "executor=claude task_class must be in "
                         f"{sorted(dr.CLAUDE_TASK_CLASSES)}")
+            elif ex == "hermes":
+                if tc not in dr.HERMES_TASK_CLASSES:
+                    raise ValueError(
+                        "executor=hermes task_class must be in "
+                        f"{sorted(dr.HERMES_TASK_CLASSES)}")
             elif ex or tc not in (dr.KK_MAC_TASK_CLASSES
                                   | dr.CLAUDE_TASK_CLASSES):
                 raise ValueError(
                     "action.task_class is only valid with "
-                    "executor=kk_mac_local/claude or, without an "
+                    "executor=kk_mac_local/claude/hermes or, without an "
                     "executor, an admitted class in "
                     f"{sorted(dr.KK_MAC_TASK_CLASSES | dr.CLAUDE_TASK_CLASSES)}")
+        if "hermes_seed_file" in act and act.get("hermes_seed_file") is not None:
+            hsf = act.get("hermes_seed_file")
+            if (not isinstance(hsf, str) or len(hsf) > 200
+                    or hsf.startswith("/") or ".." in hsf.split("/")
+                    or not hsf.startswith("evals/hermes-lesson-polish/")):
+                raise ValueError(
+                    "action.hermes_seed_file must be a safe repo-relative path "
+                    "under evals/hermes-lesson-polish/ (<=200 chars)")
+        if "hermes_max_lessons" in act and act.get("hermes_max_lessons") is not None:
+            hml = act.get("hermes_max_lessons")
+            if (not isinstance(hml, int) or isinstance(hml, bool)
+                    or not (1 <= hml <= 20)):
+                raise ValueError(
+                    "action.hermes_max_lessons must be an int between 1 and 20")
         if ex == "kk_mac_local" and tc not in dr.KK_MAC_TASK_CLASSES:
             raise ValueError(
                 "executor=kk_mac_local requires action.task_class in "
@@ -4634,6 +4837,9 @@ def do_create(body: dict, frm: str) -> dict:
             save(p, card)
             return {"message": f"card {cid} not queued — {human}",
                     "id": cid, "status": a.get("status") or "idle"}
+        oc_err = _unstaged_opencode_error(a)
+        if oc_err:
+            raise ValueError(oc_err)
         a["status"] = "queued"
         dr.stamp_queued(a)
         a.pop("runner", None)   # same re-arm semantics as /action do=queue
@@ -4840,6 +5046,21 @@ def do_create(body: dict, frm: str) -> dict:
         card["help"] = help_txt[:4000]
     want_ref = str(body.get("ref") or "").strip().upper()
     if REF_RE.match(want_ref):
+        # explicit refs are first-class claims — but they must not
+        # duplicate a ref already carried by another card file, the
+        # same uniqueness /card-set enforces on edits
+        # (board-api-ref-allocator-collision-guard: two creates carrying
+        # ref OPS-3765 broke validate+ci-gate for every open PR).
+        # The card being created is not on disk yet; the id exclusion
+        # is defensive symmetry with do_card_set.
+        cid = str(card.get("id") or "")
+        clash = [cidd for _p, cidd in _ref_users(want_ref)
+                 if cidd != cid]
+        if clash:
+            raise ValueError(
+                f"ref {want_ref} already used by "
+                f"{', '.join(clash[:5])} — refs must be unique; "
+                "omit ref to auto-allocate or pick a free CAT-NNNN")
         note_ref(want_ref)   # explicit ref reserves its number (OPS-1037)
         card["ref"] = want_ref
     else:
@@ -5338,6 +5559,22 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     reason = str(body.get("reason") or "").strip()
     if not reason:
         raise ValueError("reason required — routing edits are audited")
+
+    if routing:
+        # KNB-3541: validate the state this edit would leave, not just
+        # the field being edited. lane/executor/task_class/profile
+        # edits invalidate the classifier envelope below, so they are
+        # legal only when the resulting executor is not unstaged
+        # opencode (or the same request re-pins/clears the executor).
+        eff_ex = ex if "executor" in s else str(a.get("executor") or "")
+        eff_env = a.get("lane_envelope")
+        if "lane" in s or "executor" in s or "task_class" in s \
+                or "artifact_contract" in s or "agent_profile" in s:
+            eff_env = None
+        oc_err = _unstaged_opencode_error(
+            {"executor": eff_ex, "lane_envelope": eff_env})
+        if oc_err:
+            raise ValueError(oc_err)
 
     changed = []
     if "lane" in s:
@@ -9126,12 +9363,45 @@ def do_ready(body: dict) -> str:
     active = []
     for a in (body.get("active") or [])[:50]:
         if isinstance(a, dict) and a.get("id"):
-            active.append({"id": str(a["id"])[:120],
-                           "unit": str(a.get("unit") or "")[:160],
-                           "at": int(a.get("at") or now_ts)})
+            ent = {"id": str(a["id"])[:120],
+                   "unit": str(a.get("unit") or "")[:160],
+                   "at": int(a.get("at") or now_ts)}
+            ex = str(a.get("ex") or "").strip()[:32]
+            if ex:
+                ent["ex"] = ex
+            active.append(ent)
+    meta = {}
+    meta_in = body.get("meta")
+    if isinstance(meta_in, dict):
+        for k in ("cap", "remote_cap"):
+            if k in meta_in:
+                try:
+                    meta[k] = max(0, min(int(meta_in[k]), 256))
+                except (TypeError, ValueError):
+                    pass
+        lanes_in = meta_in.get("lanes")
+        if isinstance(lanes_in, dict):
+            lanes_out = {}
+            for lname, linfo in list(lanes_in.items())[:20]:
+                if not isinstance(lname, str) or not isinstance(linfo, dict):
+                    continue
+                lkey = lname.strip()[:32]
+                if not lkey:
+                    continue
+                clean = {}
+                for bk in ("ok", "enabled", "hold"):
+                    if bk in linfo:
+                        clean[bk] = bool(linfo[bk])
+                for sk in ("auth", "model"):
+                    if linfo.get(sk) is not None:
+                        clean[sk] = str(linfo[sk])[:64]
+                lanes_out[lkey] = clean
+            if lanes_out:
+                meta["lanes"] = lanes_out
     state = _ready_load()
     hosts = state.setdefault("hosts", {})
-    hosts[host] = {"at": now_ts, "verdicts": verdicts, "active": active}
+    hosts[host] = {"at": now_ts, "verdicts": verdicts, "active": active,
+                   "meta": meta}
     # prune hosts silent > READY_HOST_TTL_S so a retired fleet member
     # doesn't keep voting on claimability forever
     for h in list(hosts):
@@ -9931,6 +10201,46 @@ def do_phone_heartbeat(body: dict) -> str:
     return f"heartbeat recorded for {device}"
 
 
+def do_sync_now() -> dict:
+    """POST /sync-now — on-demand pull+render (card KNB-3801).
+
+    Collapses the ~15-30min merge→live lag: runs git-safe-pull.sh in the
+    served checkout, then board-render-guard.py (which takes
+    /tmp/board-render.lock itself and card-files render failures).
+    Both steps are subprocesses so a wedged git/render can't park the
+    API worker; ThreadingHTTPServer keeps other requests flowing. Safe
+    to spam — the scripts' own flocks serialize with the timers."""
+    ver_path = REPO / "stacks/web/public/apps/board/ver.txt"
+    try:
+        before = ver_path.read_text().strip()
+    except OSError:
+        before = None
+    out = {"before_ver": before}
+    pull = subprocess.run(
+        ["bash", str(REPO / "scripts/git-safe-pull.sh")],
+        cwd=REPO, capture_output=True, text=True, timeout=180)
+    out["pull"] = {"rc": pull.returncode,
+                   "tail": (pull.stdout + pull.stderr).strip()[-500:]}
+    if pull.returncode != 0:
+        out["ok"] = False
+        out["error"] = "git-safe-pull failed — see pull.tail"
+        return out
+    rend = subprocess.run(
+        [sys.executable,
+         str(REPO / "scripts/board/board-render-guard.py")],
+        cwd=REPO, capture_output=True, text=True, timeout=300)
+    out["render"] = {"rc": rend.returncode,
+                     "tail": (rend.stdout + rend.stderr).strip()[-500:]}
+    try:
+        out["after_ver"] = ver_path.read_text().strip()
+    except OSError:
+        out["after_ver"] = None
+    out["ok"] = rend.returncode == 0
+    if not out["ok"]:
+        out["error"] = "render failed — see render.tail"
+    return out
+
+
 def phone_app_view(now_ts: float) -> dict:
     """App section of GET /phone-status — the heartbeat ingest mirror."""
     try:
@@ -10600,7 +10910,8 @@ def queue_view() -> dict:
         hosts[h] = {"at": (hb or {}).get("at"),
                     "age_s": int(age),
                     "stale": age > READY_STALE_S,
-                    "active": (hb or {}).get("active") or []}
+                    "active": (hb or {}).get("active") or [],
+                    "meta": (hb or {}).get("meta") or {}}
     # claim availability (KNB-3773): denied/suspended hosts keep their
     # heartbeat + active rows but stop voting in eligible/blocked/
     # unreported — their verdicts are not live claim capacity.
@@ -11386,6 +11697,19 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send(500, {"error": str(e)})
 
+        # on-demand pull+render (KNB-3801) — collapses the merge→live
+        # lag; local subprocesses under the scripts' own flocks, no
+        # card writes, tailnet-gated like every POST
+        if path == "/sync-now":
+            try:
+                res = do_sync_now()
+            except subprocess.TimeoutExpired as e:
+                return self._send(504, {"error": f"sync-now timeout: {e}"})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+            return self._send(200 if res.get("ok") else 502,
+                              {"via": ident, **res})
+
         # remote-backed mutation endpoints (WP/MDDB) — separate flock so a
         # slow upstream call never stalls card writes; no board re-render
         # needed (cards.json untouched)
@@ -11499,8 +11823,10 @@ class H(BaseHTTPRequestHandler):
                         host = str(body.get("host") or "").strip() or None
                         reason = str(body.get("reason") or "").strip()[:200] \
                             or None
+                        executor = str(body.get("executor") or "").strip() \
+                            or None
                         msg = do_action(card, verb, frm, host=host,
-                                        reason=reason)
+                                        reason=reason, executor=executor)
                         card["updated"] = now()
                         save(p, card)
                         resp_extra["_verify"] = {
@@ -12361,12 +12687,24 @@ def _selftest() -> None:
         scard, {"set": {"model": "litellm/or-claude-fable-5.1"},
                 "reason": "x"}, "devin"),
         "doesn't resolve for executor")
-    # flipping executor in the SAME call re-validates the namespace —
-    # the litellm id is legal once executor=opencode
-    do_card_set(scard, {"set": {"executor": "opencode",
-                                "model": "litellm/agent-local"},
-                        "reason": "opencode free lane"}, "devin")
-    assert scard["action"]["model"] == "litellm/agent-local"
+    # KNB-3541: even a same-call executor/model flip may not create an
+    # unstaged opencode card — the envelope contract is mandatory.
+    rejects(lambda: do_card_set(
+        scard, {"set": {"executor": "opencode",
+                        "model": "litellm/agent-local"},
+                "reason": "opencode free lane"}, "devin"),
+        "requires action.lane_envelope")
+    assert scard["action"]["executor"] == "devin"
+    # with a typed envelope present, the same namespace rule admits the
+    # litellm id for executor=opencode (model edits do not invalidate it)
+    occard = {"id": "set-oc", "column": "backlog", "tags": [],
+              "action": {"type": "dispatch", "status": "queued",
+                         "executor": "opencode",
+                         "lane_envelope": {"executor": "opencode"}},
+              "comms": []}
+    do_card_set(occard, {"set": {"model": "litellm/agent-local"},
+                         "reason": "opencode free lane"}, "devin")
+    assert occard["action"]["model"] == "litellm/agent-local"
     rejects(lambda: do_card_set(
         scard, {"set": {"model": "bad model!"}, "reason": "x"}, "devin"),
         "model id")
@@ -12414,7 +12752,7 @@ def _selftest() -> None:
         "action.executor must be one of")
     rejects(lambda: do_card_set(
         scard, {"set": {"column": "doing"}, "reason": "x"}, "devin"),
-        "only admits lane|executor|model|tags")
+        "workflow fields move via /action")
     rejects(lambda: do_card_set(
         scard, {"set": {"tags": ["x"]}}, "devin"), "reason required")
     rejects(lambda: do_card_set(scard, {"reason": "x"}, "devin"),

@@ -1,7 +1,7 @@
 id: devin-lane-fleet-wide-daily-budget-cap-d-55ecb0
 title: 'Devin lane: fleet-wide daily budget + cap-denial backoff'
 column: backlog
-updated: 2026-12-29 09:42
+updated: 2026-12-31 15:35
 brief: 'Which limit actually bites (verified 2026-12-25 via /devin-lane status): the fleet semaphore, not per-host
   budgets. effective_cap is decayed-pinned at 1 (static BOARD_API_DEVIN_CAP=3) by 8-11 rate-limit holds/day (~2h
   fleet hold/day); throughput ~1 concurrent devin session. sessions_per_day=12 is per-host and only enforced in
@@ -57,6 +57,8 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
+  status: idle
+  queued_at: 1798702918
 ref: OPS-3336
 comms:
 - at: 2026-12-25 14:08
@@ -108,3 +110,81 @@ comms:
   text: 'Triage (2026-12-29): ready/high-priority — clear spec (cap-denial jittered backoff + fleet daily budget
     cap in /devin-lane + clients). Evidence shows semaphore/cap storm and quota exhaustion history. Next: implement
     in small PR with verification (retry_after_s behavior, budget counters), then observe poll rate.'
+- at: 2026-12-31 08:40
+  from: devin
+  text: 'Assessment 2026-12-31 (14d stats pull):
+
+
+    STATE: cap=3 static, effective_cap=1 (decayed), daily completed cap=20 ICT-day. Today: 22 completed, would_deny=daily_cap,
+    retry_after 15.3h, denied_daily_cap=58,357(!), rate_limits=6, hold_s=3600s.
+
+
+    HISTORY: rl/day = 3,15,0,0,3,10,11,10,7,18,6,13,8,6 — chronic 6-18/day, NOT exceptional. completed/day 22-124
+    but daily_cap=20 binds most days → sprint-to-20-then-dead ~15h pattern. denied_cap 33k-133k/day is per-attempt
+    noise (every host poll × every devin c'
+- at: 2026-12-31 14:41
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.80 > 0.7)'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.86 > 0.75)'
+- at: 2026-12-31 14:46
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:57
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:31
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:35
+  from: devin
+  text: put on hold — [antigravity] implementing cap-denial backoff + day_cap reconciliation
+claim: {}

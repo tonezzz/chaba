@@ -1,0 +1,147 @@
+id: opencode-lane-s4-drills-staged-lane-enve-48cbe3
+title: 'opencode-lane S4 drills: staged lane_envelopes fail con01 admission — artifact.path mismatch'
+column: backlog
+updated: 2026-12-31 15:36
+priority: high
+spec: 'Found 2026-12-31 via /queue blocked verdicts. The auto-created opencode-lane S4 write-job drills (KNB-3825
+  docs-reports-note, OPS-3824 program-note, OPS-3826 regex-terms, possibly siblings) are target_host-pinned to con01
+  with staged lane_envelopes — but con01 rejects them deterministically: "staged lane_envelope fails this host admission
+  contract deterministically (lane artifact must match the declared relative artifact path) — retrying cannot help;
+  re-stage or edit the envelope/card to clear (no attempt burned)".
+
+
+  The envelope stubs artifact.path=docs/reports/s4-write-job-lane-notes.md (template value) which does not match
+  each card''s actual deliverable path — so all S4 write-job cards are permanent dead-letters. Fix the envelope
+  generator to derive artifact.path (and verifier ref) from the card spec/deliverable, then re-stage the affected
+  cards'' envelopes (or re-queue after fix). Verify by re-checking /queue eligible for the S4 refs after restage.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798703327
+  touched_paths:
+  - docs/reports/s4-write-job-lane-notes.md
+  - host:con01
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 14:48
+  from: chaba
+  text: classified as devin (fallback conf 0.20)
+- at: 2026-12-31 14:48
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): dispatch-wt-clean-tony-omen-daily-cadence (host:con01);
+    job-mddb-follower-con01-bind-addr (host:con01); netdata-alert-flood-host-pressure (host:con01); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
+    (host:con01) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-agent-ready-verdicts-claim-eligib-f6a805'' (review/idle
+    shares eligible, mismatch, reject)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-promote-con01-s4-program'' (backlog/queued shares
+    admission, drill)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-s4-write-job-regex-terms'' (backlog/queued shares
+    regex, term)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    envelope, mismatch, reject, stage, staged)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''test-executor-contract-py-15-failures-on-f81b9a'' (backlog/idle
+    shares affected, contract, knb)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-queue-time-executor-opencode-s-06a7d2'' (backlog/queued
+    shares envelope, letter)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares doe,
+    stage)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares stage, template)'
+- at: 2026-12-31 14:49
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31 by devin: spec written from live /queue verdicts + board-api source
+    — verified same session'
+- at: 2026-12-31 14:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.26 > 0.7)'
+- at: 2026-12-31 14:49
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:49
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.68 > 1.0)'
+- at: 2026-12-31 14:49
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.63 > 1.5)'
+- at: 2026-12-31 14:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.98 > 0.75)'
+- at: 2026-12-31 14:49
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-31 14:50
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:50
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:57
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 15:16
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 15:19
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:31
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+ref: OPS-3835
+spec_verified: '2026-12-31'

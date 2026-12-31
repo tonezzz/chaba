@@ -35,6 +35,7 @@ firewall:
     - "allow in on tailscale0 (all traffic — tailnet)"
     - "allow 22/tcp (ssh — key-only)"
     - "allow 8080/tcp (caddy — Ada funnel backend)"
+    - "allow 5201/tcp from 192.168.2.0/24 (iperf3-lan-bench — on-demand LAN cable throughput test, no persistent daemon; SYS-3649)"
   note: "Installed + enabled 2026-10-06. tailscale ts-input/ts-forward
         chains continue under tailscaled; libvirt virbr0 dnsmasq :53
         unaffected (bridge, not inbound). Funnel ingress arrives via

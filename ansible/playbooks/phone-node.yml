@@ -94,25 +94,25 @@
     nestagent_src_candidates:
       - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba-tony-dell/scripts/host/chaba-phone/nest-agent.py"
       - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba/scripts/host/chaba-phone/nest-agent.py"
-    # Canonical supervisor stack dir (OPS-3008) — same checkout candidates
-    # as nest-agent; deploy-stack ships every file below to the phone.
-    phone_stack_src_candidates:
-      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba-tony-dell/scripts/host/chaba-phone"
-      - "{{ lookup('env', 'HOME') }}/CascadeProjects/chaba/scripts/host/chaba-phone"
+    # Canonical supervisor stack dir (OPS-3008) — staged from the controller
+    # checkout to /tmp/chaba-phone-stack on idc03 so deploy-stack always
+    # ships the exact version from the playbook checkout/worktree.
+    phone_stack_controller_dir: "{{ playbook_dir }}/../../scripts/host/chaba-phone"
+    phone_stack_stage_dir: "/tmp/chaba-phone-stack"
     phone_stack_files:
-      - { name: svc.sh,            dst: "svc.sh",             mode: "0755" }
-      - { name: start-all.sh,      dst: "start-all.sh",       mode: "0755" }
+      - { name: svc.sh,              dst: "svc.sh",               mode: "0755" }
+      - { name: start-all.sh,        dst: "start-all.sh",         mode: "0755" }
       - { name: chaba-services.conf, dst: ".chaba-services.conf", mode: "0644" }
-      - { name: nest_outbox.py,    dst: "nest_outbox.py",     mode: "0644" }
-      - { name: nest-agent.py,     dst: "nest-agent.py",      mode: "0644" }
+      - { name: nest_outbox.py,      dst: "nest_outbox.py",       mode: "0644" }
+      - { name: nest-agent.py,       dst: "nest-agent.py",        mode: "0644" }
+      - { name: opencode-proxy.sh,   dst: "opencode-proxy.sh",    mode: "0755" }
       # cast lane (card phone-screen-to-tv-hls-cast) — flag-gated leaves,
       # inert until ~/cast-hls.on exists; safe to ship any time.
-      - { name: cast-hls.sh,       dst: "cast-hls.sh",        mode: "0755" }
-      - { name: hls-serve.py,      dst: "hls-serve.py",       mode: "0755" }
+      - { name: cast-hls.sh,         dst: "cast-hls.sh",          mode: "0755" }
+      - { name: hls-serve.py,        dst: "hls-serve.py",         mode: "0755" }
       # leaf payloads captured from device 2026-12-30 (OPS-3567) — were
       # device-only until now; conf leaves reference them via require-path.
-      - { name: telemetry.py,      dst: "telemetry.py",       mode: "0644" }
-      - { name: opencode-proxy.sh, dst: "opencode-proxy.sh",  mode: "0755" }
+      - { name: telemetry.py,       dst: "telemetry.py",         mode: "0644" }
     # Guarded stanza appended once to ~/start-all.sh by proxy-apply —
     # starts ~/opencode-proxy.sh when nothing listens on 127.0.0.1:4096.
     phone_proxy_stanza_file: "{{ playbook_dir }}/../files/chaba-phone/start-all-opencode-proxy.snippet"
@@ -325,11 +325,15 @@
       failed_when: false
       when: phone_action in ['proxy-status', 'proxy-apply']
 
-    - name: Probe proxy stanza + log on phone (read-only)
+    - name: Probe proxy supervisor + stanza + log on phone (read-only)
       ansible.builtin.command: >-
         timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
         {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-        'grep -n opencode-proxy ~/start-all.sh; echo "--log--"; tail -n 8 ~/opencode-proxy.log 2>/dev/null || true'
+        'echo "--daemon--"; pgrep -af "svc[.]sh" || true;
+         echo "--conf--"; grep -n opencode-proxy ~/.chaba-services.conf 2>/dev/null || true;
+         echo "--start-all--"; grep -n opencode-proxy ~/start-all.sh 2>/dev/null || true;
+         echo "--svc-log--"; tail -n 6 ~/.svc-state/opencode-proxy.log 2>/dev/null || true;
+         echo "--proxy-log--"; tail -n 6 ~/opencode-proxy.log 2>/dev/null || true'
       register: phone_proxy_stanza
       changed_when: false
       failed_when: false
@@ -361,11 +365,13 @@
       changed_when: false
       when: phone_action == 'proxy-apply'
 
-    - name: Append opencode-proxy stanza to phone start-all.sh (idempotent)
+    - name: Append opencode-proxy stanza to phone start-all.sh (legacy fallback only)
       ansible.builtin.shell: >-
         timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
         {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-        'grep -q opencode-proxy ~/start-all.sh &&
+        'grep -q opencode-proxy ~/.chaba-services.conf 2>/dev/null &&
+         { echo "supervised via chaba-services.conf — skipping legacy start-all stanza"; exit 0; };
+         grep -q opencode-proxy ~/start-all.sh &&
          { echo "stanza already present"; exit 0; } ||
          { echo {{ lookup("file", phone_proxy_stanza_file) | b64encode }} | base64 -d >> ~/start-all.sh &&
            echo "stanza appended"; }'
@@ -462,13 +468,20 @@
 
     # ---------- deploy-stack verb (OPS-3008 supervisor reconcile) ----------
 
-    - name: Resolve canonical stack source dir on idc03
-      ansible.builtin.shell: >-
-        for d in {{ phone_stack_src_candidates | join(' ') }}; do
-        [ -f "$d/svc.sh" ] && [ -f "$d/start-all.sh" ] &&
-        [ -f "$d/chaba-services.conf" ] && [ -f "$d/nest-agent.py" ] &&
-        { echo "$d"; exit 0; }; done; exit 1
-      register: phone_stack_src
+    - name: Ensure controller stack stage dir on idc03
+      ansible.builtin.file:
+        path: "{{ phone_stack_stage_dir }}"
+        state: directory
+        mode: "0755"
+      changed_when: false
+      when: phone_action == 'deploy-stack'
+
+    - name: Stage canonical stack files from controller checkout to idc03
+      ansible.builtin.copy:
+        src: "{{ phone_stack_controller_dir }}/{{ item.name }}"
+        dest: "{{ phone_stack_stage_dir }}/{{ item.name }}"
+        mode: "{{ item.mode }}"
+      loop: "{{ phone_stack_files }}"
       changed_when: false
       when: phone_action == 'deploy-stack'
 
@@ -476,11 +489,7 @@
       ansible.builtin.command: >-
         timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
         {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-        "for f in svc.sh start-all.sh nest-agent.py nest_outbox.py
-         .chaba-services.conf cast-hls.sh hls-serve.py
-         telemetry.py opencode-proxy.sh; do
-         [ -f ~/\$f ] && cp ~/\$f ~/\$f.bak-$(date +%Y%m%d-%H%M%S);
-         done; true"
+        'ts=$(date +%Y%m%d-%H%M%S); for f in svc.sh start-all.sh nest-agent.py nest_outbox.py opencode-proxy.sh .chaba-services.conf cast-hls.sh hls-serve.py telemetry.py; do [ -f ~/"$f" ] && cp ~/"$f" ~/"$f.bak-$ts"; done; true'
       changed_when: false
       when: phone_action == 'deploy-stack'
 
@@ -488,34 +497,33 @@
       ansible.builtin.command: >-
         timeout 30 scp -i {{ phone_ssh_key }} -P {{ phone_ssh_port }}
         {{ phone_ssh_opts }}
-        {{ phone_stack_src.stdout }}/{{ item.name }}
+        {{ phone_stack_stage_dir }}/{{ item.name }}
         tony@{{ phone_tailnet_ip }}:~/{{ item.dst }}
       loop: "{{ phone_stack_files }}"
       changed_when: true
       when: phone_action == 'deploy-stack'
 
     - name: Set modes + sha256-verify all deployed files
-      ansible.builtin.shell: >-
+      ansible.builtin.shell: |
         set -e
-        cd {{ phone_stack_src.stdout }}
-        want=$(for f in {{ phone_stack_files | map(attribute='name') | join(' ') }}; do
-          sha256sum "$f"; done | awk '{print $1"  "$2}' | sort)
-        got=$(timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
-          {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-          'cd ~ && sha256sum svc.sh start-all.sh .chaba-services.conf
-           nest_outbox.py nest-agent.py cast-hls.sh hls-serve.py
-           telemetry.py opencode-proxy.sh 2>/dev/null'
+        cd {{ phone_stack_stage_dir }}
+        want=$(for f in {{ phone_stack_files | map(attribute='name') | join(' ') }}; do sha256sum "$f"; done | awk '{print $1"  "$2}' | sort)
+        got=$(timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }} {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }} \
+          'cd ~ && sha256sum svc.sh start-all.sh .chaba-services.conf nest_outbox.py nest-agent.py opencode-proxy.sh cast-hls.sh hls-serve.py telemetry.py 2>/dev/null' \
           | awk '{n=$2; sub(/^\./,"",n); print $1"  "n}' | sort)
-        [ "$want" = "$got" ] || {
-          echo "SHA MISMATCH"; echo "want: $want"; echo "got:  $got"; exit 1; }
-        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
-          {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-          'chmod 755 ~/svc.sh ~/start-all.sh ~/cast-hls.sh ~/hls-serve.py
-           ~/opencode-proxy.sh;
-           chmod 644 ~/.chaba-services.conf
-           ~/nest-agent.py ~/nest_outbox.py ~/telemetry.py && echo modes-ok'
+        [ "$want" = "$got" ] || { echo "SHA MISMATCH"; echo "want: $want"; echo "got:  $got"; exit 1; }
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }} {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }} \
+          'chmod 755 ~/svc.sh ~/start-all.sh ~/opencode-proxy.sh ~/cast-hls.sh ~/hls-serve.py && chmod 644 ~/.chaba-services.conf ~/nest-agent.py ~/nest_outbox.py ~/telemetry.py && echo modes-ok'
         echo "sha256 all match ($(echo "$want" | wc -l) files); modes set"
       register: phone_stack_sha
+      changed_when: false
+      when: phone_action == 'deploy-stack'
+
+    - name: Stop legacy pre-OPS-3008 svc.sh leaf wrappers before daemon launch
+      ansible.builtin.command: >-
+        timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'pkill -f "svc[.]sh (phoneapp|telemetry|nest-agent|board-watch|dcim-sync)" 2>/dev/null || true'
       changed_when: false
       when: phone_action == 'deploy-stack'
 
@@ -535,15 +543,17 @@
         'for i in 1 2 3 4 5 6; do
          pgrep -f "bash .*svc[.]sh" >/dev/null && break; sleep 5; done;
          echo "-- daemon --"; pgrep -af "svc[.]sh";
-         echo "-- leaves --"; pgrep -af "phoneapp[.]py|telemetry[.]py|nest-agent[.]py|opencode-proxy|socat.*40[9]6" | head -8;
+         echo "-- leaves --"; pgrep -af "phoneapp[.]py|telemetry[.]py|nest-agent[.]py|opencode-proxy|socat.*40[9]6" | head -10;
          echo "-- sshd tcp --"; (exec 3<>/dev/tcp/127.0.0.1/8022 && head -c 4 <&3) 2>/dev/null || echo no-banner;
          echo "-- svc.log --"; tail -n 8 ~/svc.log 2>/dev/null'
       register: phone_stack_verify
       changed_when: false
       retries: 3
       delay: 10
-      until: "'svc.sh supervisor start' in (phone_stack_verify.stdout | default('')) or 'dead — spawning' in (phone_stack_verify.stdout | default(''))"
-      when: phone_action == 'deploy-stack'
+      until: "'-- daemon --' in (phone_stack_verify.stdout | default('')) and 'svc.sh' in (phone_stack_verify.stdout | default(''))"
+      when:
+        - phone_action == 'deploy-stack'
+        - not ansible_check_mode
 
     - name: Restart nest-agent on phone (svc.sh respawns new code)
       ansible.builtin.command: >-
@@ -569,11 +579,43 @@
       retries: 2
       delay: 5
       until: phone_stack_nestup.rc == 0
-      when: phone_action == 'deploy-stack'
+      when:
+        - phone_action == 'deploy-stack'
+        - not ansible_check_mode
+
+    - name: Verify opencode-proxy health on phone after deploy-stack (~60s)
+      ansible.builtin.command: >-
+        timeout 90 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'code=""; for i in 1 2 3 4 5 6; do
+         code=$(curl -s -m 8 -o /dev/null -w "%{http_code}" http://127.0.0.1:4096/global/health);
+         [ "$code" = "200" ] && break; sleep 10; done; echo "$code"'
+      register: phone_stack_proxy_health
+      changed_when: false
+      failed_when: false
+      when:
+        - phone_action == 'deploy-stack'
+        - not ansible_check_mode
+
+    - name: Assert opencode-proxy health after deploy-stack when required
+      ansible.builtin.assert:
+        that:
+          - phone_stack_proxy_health.stdout is match('200')
+        fail_msg: >-
+          opencode-proxy health is {{ phone_stack_proxy_health.stdout | default('?') }},
+          not 200 — deploy-stack succeeded but upstream chain unhealthy.
+          Re-run with -e phone_proxy_health_required=false to waive,
+          or check ~/opencode-proxy.log on the phone.
+      when:
+        - phone_action == 'deploy-stack'
+        - phone_proxy_health_required | bool
+        - not ansible_check_mode
 
     - name: Show deploy-stack verification output
       ansible.builtin.debug:
-        msg: "{{ phone_stack_verify.stdout_lines | default(['(verify skipped)']) }}"
+        msg:
+          - "{{ phone_stack_verify.stdout_lines | default(['(verify skipped)']) }}"
+          - "proxy_health={{ phone_stack_proxy_health.stdout | default('?') }}"
       when: phone_action == 'deploy-stack'
 
     - name: Reject unknown phone_action

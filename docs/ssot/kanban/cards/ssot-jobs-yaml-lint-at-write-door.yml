@@ -1,0 +1,159 @@
+id: ssot-jobs-yaml-lint-at-write-door
+title: 'lint docs/ssot/jobs/*.yml at write time — 3rd ci-gate break today from plain-scalar '': '' bugs'
+column: backlog
+updated: 2026-12-31 15:36
+tags:
+- ci
+- ssot
+- kanban
+spec: '2026-12-30/31 saw THREE master-breaking ci-gate failures from invalid YAML in docs/ssot/jobs/** (settrade-api-productize
+  plain-scalar '': '', chaba-phone-supervisor-reconcile title '': '', uv-python-tooling-survey misnested mapping)
+  — each fails ''Validate all SSOT files'' and blocks EVERY open PR until manually fixed. The validator exists (scripts/validate-ssot
+  or ci-gate step) but only runs post-merge in CI.
+
+
+  Done: job-YAML writes get linted before they land — either (a) pre-commit hook running the same YAML parse over
+  docs/ssot/jobs/** on commit, or (b) a board-api/producer-side check when job files are generated (jobs are producer-written
+  — find the writer and add yaml.safe_load round-trip before save), or (c) both. Verify: intentionally-broken job
+  YAML is rejected at the door, not at ci-gate.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: KNB-3800
+comms:
+- at: 2026-12-31 08:37
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): vi-set-fcf-scorer-consumer (docs/ssot/jobs) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares break,
+    door, safe, writer, yaml)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares door, today,
+    writer, yaml)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nondevin-session-end-capture'' (backlog/queued shares commit, hook,
+    until)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-nvidia-driver-update-regenerate-roo-7241ee'' (backlog/idle
+    shares break, post, yaml)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-supervisor-reconcile'' (review/done shares reconcile,
+    supervisor)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-supervisor-reconcile-spec-gap'' (backlog/queued shares
+    reconcile, supervisor)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares saw, until)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-api-productize-recon-depth-moni-1a8efd'' (review/done
+    shares productize, settrade)'
+- at: 2026-12-31 14:42
+  from: devin
+  text: 'dispatch planning (2026-12-31): queued same wave as OPS-3336 (devin-lane cap backoff — touches board-api.py
+    _devin_lane_gate + kanban-dispatch.py + runner-agent.py). To avoid same-file collision: prefer spec option (a)
+    pre-commit hook linting docs/ssot/jobs/** — no board-api.py change needed. If option (b) board-api write-door
+    check is chosen, queue after OPS-3336 merges. Wave note: OPS-3336 first (recurrence-preventer for the daily_cap
+    poll storm), this second.'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: classified as devin (fallback conf 0.07)
+- at: 2026-12-31 14:42
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): vi-set-fcf-scorer-consumer (docs/ssot/jobs); weaviate-cms-pages-bench-arm-mddb-export
+    (docs/ssot/jobs) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.80 > 0.7)'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.15 > 1.0)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.86 > 0.75)'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 14:57
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:57
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 15:03
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:31
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798702922
+  lane: devin
+  lane_source: fallback
+claim: {}

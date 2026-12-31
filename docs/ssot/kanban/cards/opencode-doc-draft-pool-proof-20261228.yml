@@ -1,7 +1,7 @@
 id: opencode-doc-draft-pool-proof-20261228
 title: 'doc-draft staged-lane proof: pool host table (OPS-3530)'
-column: backlog
-updated: 2026-12-31 07:50
+column: done
+updated: 2026-12-31 10:31
 brief: Live proof that doc-draft admission + 4-host pool work end-to-end. Draft a short markdown note listing the
   opencode staged-lane pool hosts and their stage.
 priority: low
@@ -15,8 +15,8 @@ spec: 'Write a markdown report to the declared artifact path listing the opencod
 action:
   type: dispatch
   repo: chaba
-  agent_profile: doc-draft
-  artifact: evals/opencode-lane/out/opencode-doc-draft-pool-proof-20261228.md
+  profile: doc-draft
+  host: idc02
   lane: free_lane
   verify_contains:
   - mn01
@@ -24,10 +24,17 @@ action:
   - idc02
   - con01
   - S3
-  status: queued
-  queued_at: 1798678251
+  status: done
+  queued_at: 1798686900
+  attempts: 1
+  last_failure: 'start failed: staged profile admission contract: profile_denied_model:litellm/agent-local'
+  sweep:
+    stale_running: 2026-12-28 16:13
+    session_gone: 2026-12-28 16:13
   executor: opencode
+  agent_profile: doc-draft
   task_class: report
+  artifact: evals/opencode-lane/out/opencode-doc-draft-pool-proof-20261228.json
   lane_envelope:
     id: opencode-doc-draft-pool-proof-20261228
     card: opencode-doc-draft-pool-proof-20261228
@@ -36,22 +43,22 @@ action:
     target_host: idc02
     executor: opencode
     profile: doc-draft
-    model: litellm/agent-local
+    model: litellm/gemini-3.5-flash-lite
     provider: litellm
     unattended: true
     mcp_allowlist: []
     allowed_paths:
     - evals/opencode-lane/out/
     artifact:
-      path: evals/opencode-lane/out/opencode-doc-draft-pool-proof-20261228.md
+      path: evals/opencode-lane/out/opencode-doc-draft-pool-proof-20261228.json
       schema: 'evals/opencode-lane/profiles/doc-draft/fixture/task.yaml #contract.required_fields'
     verifier:
       type: held_out_py
       ref: evals/opencode-lane/profiles/doc-draft/fixture/verify.py
     escalation:
-      on_fail: manual
+      on_fail: retry_stronger
       allowed_on_fail:
-      - manual
+      - retry_stronger
       max_retries: 1
     rollback:
       kind: none
@@ -59,77 +66,14 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 1
-  last_failure: 'start failed: staged profile admission contract: profile_denied_model:litellm/agent-local'
-  sweep:
-    stale_running: 2026-12-28 16:13
-    session_gone: 2026-12-28 16:13
-  model: litellm/agent-local
-  target_host: idc02
-  host: idc02
-  profile: doc-draft
-  result: 'start failed: staged profile admission contract: profile_denied_model:litellm/agent-local'
+  runner: idc02
+  task_id: opencode-doc-draft-pool-proof-20261228-1798686954
+  result: 'exit=0 evin-task-opencode-doc-draft-pool-proof-20261228-1798686954.service - runner opencode-doc-draft-pool-proof-20261228
+    staged read-only profile. | devin-task-opencode-doc-draft-pool-proof-20261228-1798686954.service: Consumed 14.944s
+    CPU time.'
+  verified: true
 ref: OPS-3540
 comms:
-- at: 2026-12-28 16:10
-  from: chaba
-  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-28 16:40'
-- at: 2026-12-28 16:10
-  from: chaba
-  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
-    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
-- at: 2026-12-28 16:10
-  from: kk-mac
-  text: claimed
-- at: 2026-12-28 16:10
-  from: kk-mac
-  text: 'finished (failed): start failed: opencode executor: list indices must be integers or slices, not str —
-    attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
-- at: 2026-12-28 16:10
-  from: chaba
-  text: 'kk-mac retry backoff: fail 1/3 — next claim not before 12-28 16:40'
-- at: 2026-12-28 16:12
-  from: devin
-  text: retry requested
-- at: 2026-12-28 16:12
-  from: kk-mac
-  text: claimed
-- at: 2026-12-28 16:12
-  from: kk-mac
-  text: 'finished (failed): start failed: opencode executor: list indices must be integers or slices, not str —
-    auto-retry queued (attempt 2/2) (column -> backlog)'
-- at: 2026-12-28 16:12
-  from: chaba
-  text: 'kk-mac retry backoff: fail 1/3 — next claim not before 12-28 16:42'
-- at: 2026-12-28 16:12
-  from: con01
-  text: claimed
-- at: 2026-12-28 16:12
-  from: chaba
-  text: started devin-task-opencode-doc-draft-pool-proof-20261228-1798449153 on con01 (dispatch executor=opencode
-    profile=doc-draft)
-- at: 2026-12-28 16:13
-  from: chaba
-  text: 'merge-sweep: devin-task-opencode-doc-draft-pool-proof-20261228-1798448942 no longer active on con01 but
-    card still says running — sweeping its branch'
-- at: 2026-12-28 16:13
-  from: chaba
-  text: 'merge-sweep: no session/worktree found for devin-task-opencode-doc-draft-pool-proof-20261228-1798448942
-    on con01 — if the work was never pushed it may be gone'
-- at: 2026-12-28 16:15
-  from: con01
-  text: 'finished (failed): exit=1 evin-task-opencode-doc-draft-pool-proof-20261228-1798449153.service: Failed with
-    result ''exit-code''. | devin-task — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
-- at: 2026-12-28 16:15
-  from: chaba
-  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-28 16:45'
-- at: 2026-12-28 16:17
-  from: devin
-  text: 'Pool proof achieved despite exit=1 bookkeeping: staged envelope claimed+ran on mn01, idc02, con01. idc02
-    (run ...-1798448942-20261228-160915) and con01 (...-1798449153-20261228-161250) both verdict=pass, artifact_landed=true,
-    all verify checks green — units exited 1 only because agent-local scratch-cwd probing produced tool_denial denials
-    (glob:/, glob:repo-path). Root cause + fix options filed as OPS-3545. mn01 attempt died earlier on provider.no-route
-    (agent-local model disabled in opencode.js'
 - at: 2026-12-28 16:46
   from: devin
   text: 'First live staged dispatch results: envelope staged + claimed on mn01 (first-ever lane job on that host
@@ -757,7 +701,78 @@ comms:
 - at: 2026-12-31 07:50
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-31 08:20'
+- at: 2026-12-31 08:20
+  from: idc02
+  text: claimed
+- at: 2026-12-31 08:20
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: profile_denied_model:litellm/agent-local
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-31 08:20
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-31 09:20'
+- at: 2026-12-31 10:14
+  from: devin
+  text: retry requested
+- at: 2026-12-31 10:14
+  from: devin
+  text: 'routing edited: executor cleared, stale envelope dropped (lane_envelope, agent_profile, task_class, target_host,
+    artifact), model cleared by devin: KNB-3781 re-stage: drop stale agent-local envelope so queue re-stages with
+    current default_for_lane resolution'
+- at: 2026-12-31 10:14
+  from: devin
+  text: put on hold — re-stage sequencing — queue follows immediately
+- at: 2026-12-31 10:15
+  from: chaba
+  text: staged lane_envelope (profile=doc-draft model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/mn01/tony-dell/tony-omen
+    executor=opencode)
+- at: 2026-12-31 10:15
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 10:15
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (host:idc02);
+    checkout-untracked-artifact-hygiene (host:idc02, host:mn01); claude-lane-billing-dead-queue-keeps-rou-918b44
+    (host:idc02, host:tony-omen); conformance-lib-bench-ungated-staging (host:tony-omen) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-31 10:15
+  from: idc02
+  text: claimed
+- at: 2026-12-31 10:16
+  from: chaba
+  text: started devin-task-opencode-doc-draft-pool-proof-20261228-1798686954 on idc02 (dispatch executor=opencode
+    profile=doc-draft)
+- at: 2026-12-31 10:16
+  from: idc02
+  text: 'finished (ok): exit=0 evin-task-opencode-doc-draft-pool-proof-20261228-1798686954.service - runner opencode-doc-draft-pool-proof-202612'
+- at: 2026-12-31 10:16
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/opencode-doc-draft-pool-proof-20261228-1798686954/artifact.out
+    sha256=59683304dbdf429eaf7426d4290c46d815257a2d250d971504c5187ad35e0b59; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-31 10:16
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/opencode-doc-draft-pool-proof-20261228-1798686954/artifact.out
+    sha256=59683304dbdf429eaf7426d4290c46d815257a2d250d971504c5187ad35e0b59; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-opencode-doc-draft-pool-proof-20261228-1798686954'',
+    ''commit'', ''-q'', ''-m'', ''artifact: opencode-doc-draft-pool-proof-20261228 verified opencode profile-run
+    output'''
+- at: 2026-12-31 10:16
+  from: devin
+  text: 're-staged + re-queued (KNB-3781 analysis): the original envelope pinned litellm/agent-local, which the
+    doc-draft profile deliberately banned the same day (scratch-cwd tool denials). Every pool host then burned attempts
+    on the identical host-invariant contract failure. Sequence: retry -> card-set clear executor+model (auto-dropped
+    stale envelope) -> hold -> queue; fresh envelope staged with litellm/gemini-3.5-flash-lite (profile default_for_lane),
+    attempts reset. Claim-time contract probe (new, c'
+- at: 2026-12-31 10:31
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 spec_verified: '2026-12-28'
 ansible: 'na: read-only opencode lane proof artifact under evals/opencode-lane/out/; no host configuration'
 claim:
-  since: 2026-12-31 07:50
+  since: 2026-12-31 10:15
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-31 10:31
+  note: verified — evidence checks green, closing itself

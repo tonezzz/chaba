@@ -1,0 +1,188 @@
+id: trading-gods-wave3-registry
+title: Register wave-3 God candidates in strategy-registry.json (single-writer to avoid merge collisions)
+column: done
+updated: 2026-12-31 15:37
+priority: medium
+tags:
+- trading
+- registry
+- strategy-eval
+spec: 'ONE card owns all strategy-registry.json edits for the 2026-12-31 assessment wave — concurrent eval dispatches
+  must NOT touch the registry (scorecards only; verdicts applied here or by milestone checker). Add candidate entries
+  (status: candidate, wave: 3, primary_horizon, edge_hypothesis, universe, data_ready_after where accumulating):
+  (1) tfex-options-sentiment — put/call OI ratio + IV skew + front-month basis as SET50 regime filter, data tfex/options
+  accumulating since 2026-12-25, eval-eligible ~2027-02; (2) set-biglot-flow — SET biglot trade prints vs symbol
+  returns, data/settrade_flow since 2026-12-24, eligible ~2027-02; (3) set-short-interest — NVDR short position
+  + set_short_sales_daily squeeze/fade, accumulating since 2026-12-18, eligible ~2027-01; (4) set-fundamental-value
+  — placeholder candidate gated on set50-filings-fundamentals-extract merge; (5) pead-earnings-drift, set-news-sentiment-drift,
+  gold-flow-composite, set-insider-selling-veto as candidates once their eval cards produce artifacts. Include plan:{cadence,gate_inputs}
+  blocks where declared-rule daily plans apply (strategies/declared.py zero-Python path). Bump cumulative trial
+  counter only for actually-scored variants.'
+ref: OPS-3818
+comms:
+- at: 2026-12-31 14:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''earnings_surprise'' (verdict/NULL owned by lab-set-pead-study)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares concurrent,
+    edit, since, writer)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-insider-selling-veto'' (backlog/idle shares candidate, insider,
+    selling, veto)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pead-earnings-drift'' (backlog/idle shares candidate, earning,
+    god, pead)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-flow-backfill-and-tier-sync'' (backlog/idle shares flow, nvdr,
+    short)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, writer)'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=report_triage; claude pool unavailable)
+- at: 2026-12-31 14:37
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.40 > 0.75)'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'mn01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.00 > 1.0)'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.01 > 0.7)'
+- at: 2026-12-31 14:38
+  from: chaba
+  text: 'idc03 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:38
+  from: chaba
+  text: 'tony-macbook defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the
+    card stays queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:38
+  from: chaba
+  text: 'con01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'idc02 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'tony-omen defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card
+    stays queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 15:18
+  from: tony-dell
+  text: claimed
+- at: 2026-12-31 15:20
+  from: chaba
+  text: started devin-task-25691231-152041-one-card-owns-all-strategy-reg on tony-dell (dispatch executor=antigravity)
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): vi-th-pit-book.py caches (candidates/views) are NOT in the shared data tier
+    — on; "This card has now burned 4 dispatches on the same blocker: chaba-phone publish ; GOTCHA: set50_factsheets/
+    is 1.1G of the ~1.5G gold-lab data dir — excluded from; [chaba-phone-parallel-session-collisions] primer injected
+    8 lesson(s): "chaba-ph; [settrade-api-productize-recon-depth-moni-1a8efd] primer injected 8 lesson(s): "; runbook
+    docs/kb/board-triage-close-candidates.md: Board triag'
+- at: 2026-12-31 15:22
+  from: devin
+  text: Inspecting strategy-registry.json, wave-3 data collectors/cards, and declared.py/milestone checker contracts
+    before adding entries.
+- at: 2026-12-31 15:27
+  from: devin
+  text: 'Registered wave-3 candidates (1)-(4) in experiments/trading-strategy-eval/strategy-registry.json (commit
+    da309e7fef0 on dispatch/25691231-152041-one-card-owns-all-strategy-reg): tfex-options-sentiment (data_ready_after
+    2027-02-01), set-biglot-flow (data_ready_after 2027-02-01), set-short-interest (data_ready_after 2027-01-18),
+    and set-fundamental-value (placeholder gated on set50-filings-fundamentals-extract). Added daily-close plan
+    blocks for (1)-(3) verified via strategies/declared.py; kept cu'
+- at: 2026-12-31 15:31
+  from: chaba
+  text: 'merge-sweep: devin-task-25691231-152041-one-card-owns-all-strategy-reg no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-31 15:32
+  from: chaba
+  text: 'merge-sweep: merged 412b7c09 (dispatch/25691231-152041-one-card-owns-all-strategy-reg from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691231-152041-one-card-owns-all-strategy-reg.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-25691231-152041-one-card-owns-all-strategy-reg.md
+    declares not-done/partial: "(5) Register pead-earnings-drift, set-news-sentiment-drift, ")'
+- at: 2026-12-31 15:32
+  from: local
+  text: 'pub milestone: card verified: trading-gods-wave3-registry on idc03 — merged 412b7c09 (dispatch/25691231-152041-one-card-owns-all-strategy-reg
+    from tony-dell) -> origin/master — verified — h — merged 412b7c09 (dispatch/25691231-152041-one-card-owns-all-strategy-reg
+    from tony-dell) -> origin/master — verified — held in review (spec coverage incomplete  [evt-d439bb10f7fcf38a]'
+- at: 2026-12-31 15:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691231-152041-one-card-owns-all-strategy-reg,
+    branch dispatch/25691231-152041-one-card-owns-all-strategy-reg on tony-dell'
+- at: 2026-12-31 15:35
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-high
+- at: 2026-12-31 15:35
+  from: chaba
+  text: pushed dispatch/25691231-152041-one-card-owns-all-strategy-reg to origin
+- at: 2026-12-31 15:35
+  from: chaba
+  text: dispatch/25691231-152041-one-card-owns-all-strategy-reg already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-31 15:37
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691231-152041-one-card-owns-all-strategy-reg — nothing to
+    verify'
+- at: 2026-12-31 15:37
+  from: tony
+  text: closed by tony
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798702648
+  task_class: report_triage
+  executor: antigravity
+  executor_source: queue
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691231-152041-one-card-owns-all-strategy-reg
+  sweep:
+    stale_running: 2026-12-31 15:31
+  verified: true
+claim:
+  since: 2026-12-31 15:18
+review_kind: verify

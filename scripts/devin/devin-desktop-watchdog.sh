@@ -15,7 +15,8 @@
 #      kill), the whole app is TERM'd so the dead-app path below restarts
 #      it — that is the only reliable recovery (observed 2026-09-22).
 #   2. If the main devin-desktop process is gone, clean up orphaned
-#      app-devin-desktop-*.scope units and tool-spawned children
+#      app-devin*desktop-*.scope units (systemd escapes '-' as \x2d in the
+#      app-id portion: app-devin\x2ddesktop-<pid>.scope) and tool-spawned children
 #      (headless Chrome, probes) that keep burning CPU after a crash.
 #   3. Detect new AppArmor userns denials and renderer crashes in the
 #      journal and log + desktop-notify them (once per event).
@@ -288,7 +289,7 @@ if ! main_pid >/dev/null || [ -z "$(main_pid)" ]; then
         systemctl --user stop "$scope" 2>/dev/null
         orphans=$((orphans + 1))
     done < <(systemctl --user list-units --type=scope --state=active \
-                 --no-legend 'app-devin-desktop-*' 2>/dev/null)
+                 --no-legend 'app-devin*desktop-*' 2>/dev/null)
 
     # Tool-spawned children that outlive the app (headless browser, probes).
     # Recheck first: a fresh instance may have just started (race guard).

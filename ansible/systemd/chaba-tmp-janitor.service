@@ -1,0 +1,12 @@
+[Unit]
+Description=Chaba tmp janitor — size-triggered /tmp cleaner for tmpfs usrquota hosts
+Documentation=https://github.com/tonezzz/chaba
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/chaba-tmp-janitor.sh
+# Size trigger lives in the script (TMP_JANITOR_HIGH_PCT); nice it so a
+# big rm -rf never competes with the desktop session.
+Nice=10
+IOSchedulingClass=idle

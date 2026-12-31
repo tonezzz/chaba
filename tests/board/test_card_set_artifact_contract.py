@@ -82,9 +82,11 @@ class CardSetArtifactContractTest(unittest.TestCase):
                 self._set(card, bad)
             self.assertNotIn("artifact_contract", card["action"])
 
-    def test_contract_edit_drops_stale_envelope(self):
+    def test_contract_edit_invalidating_envelope_refused(self):
         # the contract rides inside lane_envelope.artifact — editing
-        # it must invalidate the staged envelope like a class edit
+        # it would invalidate the staged envelope. KNB-3541 refuses the
+        # resulting unstaged-opencode state; clear/re-pin the executor
+        # in the same request when that is intended.
         card = self._card(action={
             "type": "dispatch", "status": "queued",
             "lane": "free_lane",
@@ -92,8 +94,26 @@ class CardSetArtifactContractTest(unittest.TestCase):
             "executor": "opencode",
             "lane_envelope": {"executor": "opencode",
                               "profile": "ops-bounded-report"}})
-        self._set(card, {"required_fields": ["root_cause"]})
+        with self.assertRaises(ValueError):
+            self._set(card, {"required_fields": ["root_cause"]})
+        self.assertIn("lane_envelope", card["action"])
+
+    def test_contract_edit_allowed_when_executor_cleared(self):
+        card = self._card(action={
+            "type": "dispatch", "status": "queued",
+            "lane": "free_lane",
+            "agent_profile": "ops-bounded-report",
+            "executor": "opencode",
+            "lane_envelope": {"executor": "opencode",
+                              "profile": "ops-bounded-report"}})
+        self.api.do_card_set(
+            card, {"set": {"artifact_contract":
+                               {"required_fields": ["root_cause"]},
+                           "executor": ""},
+                   "reason": "declare fields and unpin for restaging"},
+            "devin")
         self.assertNotIn("lane_envelope", card["action"])
+        self.assertIn("artifact_contract", card["action"])
 
     def test_frozen_while_running(self):
         card = self._card(action={
@@ -151,7 +171,20 @@ class CardSetAgentProfileTest(unittest.TestCase):
                        "reason": "x"}, "devin")
         self.assertNotIn("agent_profile", card["action"])
 
-    def test_profile_edit_drops_stale_envelope(self):
+    def test_profile_edit_invalidating_envelope_refused(self):
+        card = self._card(action={
+            "type": "dispatch", "status": "queued",
+            "lane": "free_lane", "executor": "opencode",
+            "agent_profile": "ops-readonly",
+            "lane_envelope": {"executor": "opencode",
+                              "profile": "ops-readonly"}})
+        with self.assertRaises(ValueError):
+            self.api.do_card_set(
+                card, {"set": {"agent_profile": "ops-bounded-report"},
+                       "reason": "repin"}, "devin")
+        self.assertIn("lane_envelope", card["action"])
+
+    def test_profile_edit_allowed_when_executor_cleared(self):
         card = self._card(action={
             "type": "dispatch", "status": "queued",
             "lane": "free_lane", "executor": "opencode",
@@ -159,9 +192,13 @@ class CardSetAgentProfileTest(unittest.TestCase):
             "lane_envelope": {"executor": "opencode",
                               "profile": "ops-readonly"}})
         self.api.do_card_set(
-            card, {"set": {"agent_profile": "ops-bounded-report"},
-                   "reason": "repin"}, "devin")
+            card, {"set": {"agent_profile": "ops-bounded-report",
+                           "executor": ""},
+                   "reason": "repin profile and unpin for restaging"},
+            "devin")
         self.assertNotIn("lane_envelope", card["action"])
+        self.assertEqual(card["action"]["agent_profile"],
+                         "ops-bounded-report")
 
 
 if __name__ == "__main__":

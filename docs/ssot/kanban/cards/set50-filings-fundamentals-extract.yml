@@ -1,0 +1,137 @@
+id: set50-filings-fundamentals-extract
+title: SET50 filings -> fundamentals panel extraction (enables set-fundamental-value God)
+column: backlog
+updated: 2026-12-31 15:36
+priority: high
+tags:
+- trading
+- set
+- fundamentals
+- data
+spec: 'Enabling stage for proposed God set-fundamental-value (H3-months, vi-quality-value analogue for SET). Data
+  already collected, unparsed: experiments/gold-thb-usd-causality/data/set50_factsheets/{filings,mda_pdfs,f45_pdfs,api,panels}
+  (~1.3G) + fundamentals_panel.jsonl (32k rows, mostly endpoint metadata). Task: build a parser/extractor that turns
+  SET e-filing zips + factsheet API payloads into a quarterly fundamentals panel (revenue, net profit, EPS, equity,
+  PE/PB/ROE/profit-growth, dividend yield) per ticker per quarter, point-in-time by filing date (no lookahead).
+  Output: data/set50_fundamentals_panel.parquet/csv + provenance manifest. Done-when: panel covers >=3y quarterly
+  for SET50 universe with filing-date PIT stamps; report docs/reports/trading-strategy-eval/set50-fundamentals-extract-<date>.{md,json}.
+  Feeds card set-fundamental-value-eval (queue after this merges).'
+ref: OPS-3813
+comms:
+- at: 2026-12-31 14:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares net, turn)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-verdict'' (lab/idle shares point, quarterly)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-turnover-target'' (backlog/queued shares quarter, turn)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares feed,
+    panel, quality, row, ticker)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares build, equity, thb,
+    ticker)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares panel, pit, set50, universe)'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: classified as devin (kw:experiment* conf 1.00)
+- at: 2026-12-31 14:37
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.40 > 0.75)'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.00 > 1.0)'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.01 > 0.7)'
+- at: 2026-12-31 14:38
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:38
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:41
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 14:42
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-31 14:47
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:57
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:59
+  from: devin
+  text: 'feasibility probe 2026-12-31 (inline, read-only): filings/ holds 64 ticker dirs; each *.zip contains FINANCIAL_STATEMENTS.XLSX
+    + NOTES.DOCX + AUDITOR_REPORT.DOC (e.g. filings/AOT/22094599.zip). The XLSX is directly parseable — no PDF extraction
+    needed for the core panel. Also check f45_pdfs + api/ payloads for dividend/earnings fields. Spec confirmed
+    feasible.'
+- at: 2026-12-31 15:20
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:31
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:36
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798702647
+  lane: devin
+  lane_source: kw
+claim: {}

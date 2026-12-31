@@ -1,0 +1,79 @@
+id: chaba-phone-navidrome-caddy-lan
+title: 'chaba-phone: route Subsonic/Navidrome LAN through tony-dell Caddy :80'
+column: done
+updated: 2026-12-31 15:37
+brief: Use http://192.168.2.67/apps/navidrome (already proxied on tony-dell Caddy :80) instead of UFW-blocked 192.168.2.67:4533
+  to eliminate the 3s LAN timeout on cold Navidrome connects.
+priority: low
+tags:
+- chaba-phone
+- music
+- navidrome
+spec: Change Subsonic.BASES[0] to http://192.168.2.67/apps/navidrome, default activeBase to BASES[0], lower connectTimeout
+  to 2s, keep http://100.68.142.13:4533 as tailnet fallback, and pin order in SubsonicTest.
+ansible: 'na: Android app code in chaba-phone repo — no host/service config'
+ref: OPS-3846
+comms:
+- at: 2026-12-31 15:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 100, 168, 192, fallback)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares music, navidrome, subsonic)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares caddy, route)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares caddy, through)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares caddy)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares blocked)'
+- at: 2026-12-31 15:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares http, instead)'
+- at: 2026-12-31 15:17
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31, ansible=na: Android app code in chaba-phone repo — no host/service
+    config by devin: initial card catalog from Chaba App quality audit'
+- at: 2026-12-31 15:24
+  from: devin
+  text: '[antigravity] Shipped in chaba-phone @ 00312c8 (vc134 / 0.9.134+00312c8, sha256=3cf5d927f2e934257269ae129485cb1f62c86b6ada79ab7f6f423a03fbd9ddf2):
+    switched Subsonic.BASES[0] to http://192.168.2.67/apps/navidrome (verified HTTP 200 on dell Caddy :80), default
+    activeBase=BASES[0], connectTimeout=2s, pinned in SubsonicTest. Verified green on tony-omen.'
+- at: 2026-12-31 15:24
+  from: devin
+  text: moved doing -> review
+- at: 2026-12-31 15:37
+  from: tony
+  text: closed by tony
+spec_verified: '2026-12-31'
+review_kind: verify
+action:
+  status: done

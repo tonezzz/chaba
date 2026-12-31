@@ -246,6 +246,7 @@ class CatalogV2Test(unittest.TestCase):
         leaf = {k for k, v in self.doc["tools"].items()
                 if v.get("class") == "leaf"}
         self.assertEqual(leaf, {"devin_dispatch_watch", "claude_dispatch",
+                                "agy_dispatch",
                                 "devin_dispatch_prune", "dispatch_queue",
                                 "dispatch_repos", "card_schema",
                                 "cards_dump", "report_ledger_rs",

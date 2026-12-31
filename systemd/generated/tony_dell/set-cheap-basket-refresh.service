@@ -2,7 +2,7 @@
 Description=SET cheap-basket monthly refresh — bars + basket + overlays (job:set-cheap-basket-refresh, rendered from ssot.jobs.yml — do not edit)
 ConditionPathExists=%h/CascadeProjects/chaba/experiments/trading-strategy-eval/refresh_set_bars.py
 ConditionPathExists=%h/CascadeProjects/chaba/experiments/trading-strategy-eval/build_cheap_basket.py
-ConditionPathExists=%h/CascadeProjects/chaba/scripts/set-cheap-basket-commit.sh
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/trading/set/set-cheap-basket-commit.sh
 
 [Service]
 Type=oneshot
@@ -12,5 +12,5 @@ ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy
 ExecStart=%h/.venvs/settfex/bin/python %h/CascadeProjects/chaba/experiments/trading-strategy-eval/distress_screen.py
 ExecStart=%h/.venvs/settfex/bin/python %h/CascadeProjects/chaba/experiments/trading-strategy-eval/profit_screen.py
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/experiments/trading-strategy-eval/build_cheap_basket.py
-ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/set-cheap-basket-commit.sh
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/trading/set/set-cheap-basket-commit.sh
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-cheap-basket-refresh --host tony_dell --unit %n

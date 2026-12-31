@@ -1,0 +1,66 @@
+id: recall-l2-corpus-gap-canonical-doc-prior
+title: 'recall-ablation L2 corpus-gap: canonical SSOT docs lose to kanban cards'
+column: done
+updated: 2026-12-31 14:07
+brief: 'memory-recall-miss-miner flagged 4 persistent corpus-gap misses (decision-request-options, lesson-sink,
+  restic-backup, scheduled-job-check) + 1 ranking-gap (telemetry-retention). Root cause verified live: expect_ref
+  files exist but rank 42-959 in L2 BM25 because kanban/cards + card-archive files are small, keyword-dense, and
+  win the +5/term filename boost. Canonical docs (ssot.jobs.yml, ssot.kanban.yml, ssot.knowledge-capture.yml, ssot.mddb-retention.yml)
+  dilute across thousands of chunks.'
+priority: medium
+spec: 'Fix scripts/chaba/recall-ablation.py _rank(): add a canonical-doc prior so SSOT canon outranks ephemeral
+  cards for ''where is X documented'' questions. Suggested shape: boost docs/ssot/*.yml + docs/ssot/infrastructure/
+  + docs/ssot/kanban/ssot.*.yml; demote docs/ssot/kanban/cards*/ and card-archive/. Must re-run recall-ablation.py
+  on tony_dell (needs ~/.local/share/chaba/context.md + report.yml — L0/L1 empty elsewhere) and verify: the 5 miss
+  cases improve AND overall R@5 does not regress. Miss-miner signature change = success signal.'
+ref: OPS-3812
+comms:
+- at: 2026-12-31 14:04
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:04
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): checkout-untracked-artifact-hygiene (docs/ssot);
+    conformance-sweep-20261230 (docs/ssot) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 14:04
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 14:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-golden-miss-watch'' (backlog/idle shares change, miner,
+    miss, persistent, recall, signature)'
+- at: 2026-12-31 14:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-l1l2-pull-arm-ranking'' (review/idle shares improve, rank,
+    ranking)'
+- at: 2026-12-31 14:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares exist, improve,
+    local, prior)'
+- at: 2026-12-31 14:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares because, exist,
+    infrastructure, suggested)'
+- at: 2026-12-31 14:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-chaba-archive-digest-lesson-body-exc-89b8a4'' (backlog/queued
+    shares archive, chunk, lesson)'
+- at: 2026-12-31 14:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''backup-auto-freshness'' (review/done shares backup, success)'
+- at: 2026-12-31 14:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-qwen3-coder-8b-stage1'' (review/done shares question,
+    small)'
+- at: 2026-12-31 14:07
+  from: devin
+  text: 'DONE inline (Devin session). Shipped e8430e0cb5e on master: _path_prior() in scripts/chaba/recall-ablation.py
+    — canonical ssot.*/infrastructure x4.0, jobs reports x0.5, kanban cards/card-archive/archive x0.10, multiplied
+    into file score. Verified on 26-case golden set: L2 R@1 0.154->0.269, R@5 0.308->0.423. Miss cases: lesson-sink
+    42->2 HIT, telemetry-retention 49->6, decision-request-options 248->28, restic-backup 98->15, scheduled-job-check
+    959->109. Residual misses are vocabulary-mismatch (qu'
+- at: 2026-12-31 14:07
+  from: devin
+  text: closed by devin
+action:
+  status: done

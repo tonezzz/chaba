@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-31 06:43
+updated: 2026-12-31 14:52
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -773,6 +773,19 @@ comms:
   text: '[backup-freshness-watch] NEW finding: restic-idc03-gdrive (restic@idc03) — stale — last_ok 26.2h ago >
     26h limit — heartbeat-age=26.2h'
   req: bfw-restic-idc03-gdrive-new-e2
+- at: 2026-12-31 12:03
+  from: chaba
+  text: 'review-sweep(backup-auto-freshness): still failing — backup-heartbeat: 26 repo(s) checked, 4 failing —
+    obsidian-vault-backup-idc03: stale — last_ok 33.0h ago > 26h limit; restic-idc03-gdrive: stale — last_ok 31.5h
+    ago > 26h limit; secrets-backup-idc03: stale — last_ok 33.0h ago > 26h limit; yomi-backup-idc03: stale — last_ok
+    36.0h ago > 26h limit. Card stays in review.'
+- at: 2026-12-31 14:52
+  from: devin
+  text: 'DIAGNOSIS (2026-12-31 inline sweep): the 4 stale idc03 backups (obsidian-vault, secrets, yomi, restic-gdrive)
+    were SKIPPED by ConditionPathExists=!saturation-shed.active during the 03:00-04:30 window — saturation-shed.active
+    existed then, cleared since (verified absent now, load 2.7-4.3). Services report Result=success on skip so timers
+    look green while heartbeats starve. Expect self-heal tonight if no shed; if it recurs nightly the shed predicate
+    is eating the backup window — options: exempt ba'
 action:
   status: done
 spec_verified: '2026-12-29'

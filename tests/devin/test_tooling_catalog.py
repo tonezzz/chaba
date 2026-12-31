@@ -28,10 +28,10 @@ DOC = json.loads(MANIFEST.read_text())
 class LoadAndIterate(unittest.TestCase):
     def test_real_manifest_loads_as_v2(self):
         self.assertEqual(tc.schema_version(DOC), 2)
-        self.assertEqual(len(tc.iter_tools(DOC)), 12)
+        self.assertEqual(len(tc.iter_tools(DOC)), 13)
         self.assertGreater(len(tc.iter_deploys(DOC)), 40)
         self.assertEqual(len(tc.iter_external(DOC)), 5)
-        self.assertEqual(len(tc.iter_catalog_only(DOC)), 6)
+        self.assertEqual(len(tc.iter_catalog_only(DOC)), 48)
 
     def test_v1_manifest_still_reads(self):
         v1 = {"schemaVersion": 1,
@@ -151,6 +151,34 @@ class UncatalogedClassifier(unittest.TestCase):
                 self.assertEqual(tc.uncataloged([name], DOC, host=host),
                                  [], f"{name} still UNCATALOGED on {host}")
 
+    def test_catalog_gaps_2026_12_31_closed(self):
+        # runner-tooling-catalog-gaps: every UNCATALOGED name from the
+        # 2026-12-31 fleet audit must subtract on each host it was
+        # observed on — repo-source names via deploys, host-local via
+        # catalog_only.
+        observed = {
+            "caddy-inode-watch": ["idc02"],
+            "dell-reboot-after-fleet.sh": ["tony-dell"],
+            "deploy-ada.sh": ["idc03"],
+            "disk-offload-wd750g.sh": ["tony-dell"],
+            "embed-verify-gated-post.py": ["idc03"],
+            "fleet-reboot.sh": ["tony-dell"],
+            "gguf-add-pre.py": ["mn01"],
+            "gmail-netdata-hygiene.py": ["idc03"],
+            "mcp-debug": ["con01", "idc03", "tony-dell",
+                          "tony-macbook", "tony-omen"],
+            "os-update-run.sh": ["tony-dell"],
+            "tony-dell-mcp-health.sh": ["tony-dell", "tony-omen"],
+            "yt-dub-fixmap.th.json": ["tony-omen"],
+            "yt-live.sh": ["tony-dell", "tony-omen"],
+            "yt-vtt-dub.py": ["tony-dell"],
+            "yt-whisper-vtt.py": ["tony-dell"],
+        }
+        for name, hosts in observed.items():
+            for host in hosts:
+                self.assertEqual(tc.uncataloged([name], DOC, host=host),
+                                 [], f"{name} still UNCATALOGED on {host}")
+
     def test_dotfiles_and_empty_skipped(self):
         self.assertEqual(tc.uncataloged([".hidden", ""], DOC), [])
 
@@ -203,13 +231,13 @@ class AuditContext(unittest.TestCase):
     def test_context_shape(self):
         ctx = tc.audit_context(REPO)
         self.assertEqual(ctx["schemaVersion"], 2)
-        self.assertEqual(len(ctx["tools"]), 12)
+        self.assertEqual(len(ctx["tools"]), 13)
         for t in ctx["tools"]:
             self.assertTrue(t["sha256"])
             self.assertIn(t["class"], ("required", "leaf"))
         self.assertTrue(all("want_sha256" in d for d in ctx["deploys"]))
         self.assertEqual(len(ctx["external"]), 5)
-        self.assertEqual(len(ctx["catalog_only"]), 6)
+        self.assertEqual(len(ctx["catalog_only"]), 48)
         for e in ctx["catalog_only"]:
             self.assertTrue(e["dest"])
             self.assertTrue(e["hosts"])
