@@ -1,0 +1,56 @@
+id: 2026-12-31-con01-mddb-follower-bind-addr
+title: con01 mddb-follower.service tailscale IP bind race at boot
+date: 2026-12-31
+card: job-mddb-follower-con01-bind-addr
+ref: MEM-3683
+status: staged-in-repo
+targets: [con01]
+
+diagnosis:
+  symptom: >-
+    mddb-follower.service on con01 failed permanently after boot on
+    2026-12-30 (restart counter 11) with
+    `listen tcp 100.72.146.39:11123: bind: cannot assign requested address`.
+  root_cause: >-
+    con01 rebooted at 2026-12-30 00:42:45; mddb-follower.service started at
+    00:43:10 (user unit After=network-online.target cannot order against
+    system tailscaled.service), while tailscale0 did not receive
+    100.72.146.39 until ~00:46:34 (~230s post-boot). Attempt 0 spent 2m20s
+    opening indexes and failed at 00:45:37; once OS page cache was warm,
+    subsequent restarts failed in ~1s each with default RestartSec=100ms,
+    exhausting StartLimitBurst=5 inside 10s at 00:45:56 (38s before
+    tailscale0 came up). Sibling con01 containers (ollama, n8n,
+    immich-server, tei-rerank-bge) hit the same bind error until 00:46:34
+    but survived via RestartSec=5..10.
+  live_state_checked: >-
+    2026-12-31 16:00+07 on con01: mddb-follower.service active/running since
+    07:18:57 (started manually at 01:11:58 after the Dec 30 boot failure),
+    NRestarts=0, /v1/health healthy, /v1/replication/status connected=true,
+    lag_entries=0.
+
+decision:
+  choice: ExecStartPre tailscale0 address wait + RestartSec=10 + TimeoutStartSec=360
+  rationale: >-
+    Kept tailnet-only bind (100.72.146.39:11123/:11124) instead of 0.0.0.0
+    because con01 is a public VPS and mddb-follower runs with
+    MDDB_AUTH_ENABLED=false / MDDB_TLS_ENABLED=false.
+
+changes:
+  - file: stacks/con01/mddb-follower/mddb-follower.container
+    detail: >-
+      Added ExecStartPre polling `/usr/bin/ip -4 -o addr show dev tailscale0 up`
+      for `100.72.146.39/` up to 300s (60 x 5s), RestartSec=10, and
+      TimeoutStartSec=360.
+
+deploy_required:
+  note: >-
+    Dispatch worktree only — live host deploy must run from controller
+    tony-dell after merge to master (container-quadlet-converge.yml owns
+    stacks/<host>/<svc>/*.container, not jobs-units-converge.yml).
+  commands:
+    - "scripts/ansible-run.sh playbooks/container-quadlet-converge.yml --check --diff --limit con01"
+    - "scripts/ansible-run.sh playbooks/container-quadlet-converge.yml --limit con01"
+    - "ssh con01 'systemctl --user restart mddb-follower.service && systemctl --user show mddb-follower.service -p ExecStartPre -p RestartSec -p TimeoutStartUSec'"
+  rollback: >-
+    Revert stacks/con01/mddb-follower/mddb-follower.container and re-run
+    container-quadlet-converge.yml --limit con01.

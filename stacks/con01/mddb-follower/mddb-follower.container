@@ -35,7 +35,14 @@ Environment=MDDB_VECTOR_ALGORITHMS=flat,quantized
 Environment=MDDB_FREELIST_SYNC=true
 
 [Service]
+# Wait for tailscale0 to carry 100.72.146.39 before podman/mddbd binds
+# :11123/:11124. User units cannot order After=system tailscaled.service,
+# and on 2026-12-30 con01 boot tailscale0 took ~230s while default
+# RestartSec=100ms tripped StartLimitBurst=5 inside 10s (counter 11).
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 60); do /usr/bin/ip -4 -o addr show dev tailscale0 up 2>/dev/null | grep -Fq "100.72.146.39/" && exit 0; sleep 5; done; echo "mddb-follower: 100.72.146.39 not present on tailscale0 after 300s" >&2; exit 1'
 Restart=on-failure
+RestartSec=10
+TimeoutStartSec=360
 TimeoutStopSec=70
 
 [Install]
