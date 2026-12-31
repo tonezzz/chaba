@@ -1,0 +1,76 @@
+id: promote-pr-green-merge-loop-to-declared-b543a8
+title: Promote pr-green-merge loop to declared ssot.jobs.yml systemd timer
+column: backlog
+updated: 2026-12-31 18:51
+brief: 'A nohup bash loop (~/.local/bin/pr-green-merge.sh, pid-launched 2026-12-31) merges green PRs on tonezzz/chaba
+  every 10min during the dispatch-PR treadmill. It is undeclared: dies on reboot, invisible to audit-hosts/drift
+  checks, no job-runs telemetry.'
+priority: medium
+spec: 'Convert the interim loop into a first-class job.
+
+
+  Current interim (running now, stop via ~/.local/state/chaba/pr-green-merge.stop):
+
+  - script: ~/.local/bin/pr-green-merge.sh — every PR_MERGE_INTERVAL=600s, gh pr list open non-draft on tonezzz/chaba,
+  merge --squash --admin when ALL checks are pass (pending/fail/skip => skip), log ~/.local/state/chaba/pr-green-merge.log
+
+
+  Done when:
+
+  1. scripts/ops/pr-green-merge.sh (or .py) committed to repo — bash version is fine, move logic verbatim incl.
+  stop-file and logging
+
+  2. Job entry in docs/ssot/infrastructure/ssot.jobs.yml — host tony_dell (gh auth lives here), dispatch systemd,
+  on_calendar every ~10min (*:0/10 or *-*-* *.min), persistent false (missed runs are fine), timeout 5m, exec the
+  repo script
+
+  3. render-jobs.py --host tony_dell --ids <id> --install; verify timer armed + a manual service run logs correctly
+
+  4. Retire the nohup loop (touch stop file) once the unit is verified
+
+  5. Consider guards before declaring: skip PRs with label/wip, cap merges per run, or require ci-gate pass specifically
+  — review whether --admin squash on every green PR is the desired permanent policy vs. human review for non-trivial
+  diffs.
+
+
+  Refs: card-ops-sweep PR closeout flow; host-hygiene-rules declared-or-dead units.'
+ref: OPS-3871
+comms:
+- at: 2026-12-31 18:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 18:51
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): finance-dq-report-ssot-jobs-port (docs/ssot/infrastructure/ssot.jobs.yml);
+    os-update-scheduled-cadence-20261222 (docs/ssot/infrastructure/ssot.jobs.yml) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-31 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pr-review-autoapprove-low-risk-paths'' (review/idle shares armed,
+    green, human, prs, require)'
+- at: 2026-12-31 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares die, min,
+    move, policy)'
+- at: 2026-12-31 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares non,
+    reboot, systemd)'
+- at: 2026-12-31 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-surfaces'' (backlog/idle shares committed, entry,
+    render)'
+- at: 2026-12-31 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares auth, reboot, systemd)'
+- at: 2026-12-31 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares invisible, systemd)'
+- at: 2026-12-31 18:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares auth, launched)'
