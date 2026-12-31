@@ -1,7 +1,7 @@
 id: conformance-ollama-models-gated-apply-idc02-fold
 title: 'ollama-models.yml: gated-apply card traceability + idc02 litellm fold bug'
 column: backlog
-updated: 2026-12-31 14:26
+updated: 2026-12-31 14:29
 brief: 'Conformance drift from sweep 20261229: model-pull apply lacks card_id/approval gate and the LiteLLM leg
   check is folded on the wrong host.'
 priority: medium
@@ -41,8 +41,6 @@ spec: 'Context: conformance audit of ansible/playbooks/ollama-models.yml + ansib
 action:
   type: dispatch
   repo: chaba
-  executor: devin
-  lane: free_lane
   touched_paths:
   - ansible/playbooks/ollama-models.yml
   - ansible/playbooks/tasks/ollama-models-converge.yml
@@ -52,7 +50,7 @@ action:
   - host:idc03
   - playbooks/ollama-models.yml
   - scripts/ops/ollama-catalog-check.py
-  status: queued
+  status: idle
   queued_at: 1798638421
   attempts: 1
   result: 'zombie claim: restart failed: devin-lane gate: devin-lane gate: daily_cap'
@@ -697,6 +695,13 @@ comms:
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:29
+  from: devin
+  text: 'routing edited: lane cleared, executor cleared by devin: lanes-restructure: re-route free_lane+devin via
+    PR #612 rules'
+- at: 2026-12-31 14:29
+  from: devin
+  text: 'put on hold — lanes-restructure: unqueue for fresh routing'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
 claim:
