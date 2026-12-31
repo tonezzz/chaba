@@ -1,0 +1,68 @@
+id: ssot-jobs-yaml-lint-at-write-door
+title: 'lint docs/ssot/jobs/*.yml at write time — 3rd ci-gate break today from plain-scalar '': '' bugs'
+column: backlog
+updated: 2026-12-31 08:37
+tags:
+- ci
+- ssot
+- kanban
+spec: '2026-12-30/31 saw THREE master-breaking ci-gate failures from invalid YAML in docs/ssot/jobs/** (settrade-api-productize
+  plain-scalar '': '', chaba-phone-supervisor-reconcile title '': '', uv-python-tooling-survey misnested mapping)
+  — each fails ''Validate all SSOT files'' and blocks EVERY open PR until manually fixed. The validator exists (scripts/validate-ssot
+  or ci-gate step) but only runs post-merge in CI.
+
+
+  Done: job-YAML writes get linted before they land — either (a) pre-commit hook running the same YAML parse over
+  docs/ssot/jobs/** on commit, or (b) a board-api/producer-side check when job files are generated (jobs are producer-written
+  — find the writer and add yaml.safe_load round-trip before save), or (c) both. Verify: intentionally-broken job
+  YAML is rejected at the door, not at ci-gate.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: KNB-3800
+comms:
+- at: 2026-12-31 08:37
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): vi-set-fcf-scorer-consumer (docs/ssot/jobs) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares break,
+    door, safe, writer, yaml)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares door, today,
+    writer, yaml)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nondevin-session-end-capture'' (backlog/queued shares commit, hook,
+    until)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-nvidia-driver-update-regenerate-roo-7241ee'' (backlog/idle
+    shares break, post, yaml)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-supervisor-reconcile'' (review/done shares reconcile,
+    supervisor)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-supervisor-reconcile-spec-gap'' (backlog/queued shares
+    reconcile, supervisor)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares saw, until)'
+- at: 2026-12-31 08:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-api-productize-recon-depth-moni-1a8efd'' (review/done
+    shares productize, settrade)'
