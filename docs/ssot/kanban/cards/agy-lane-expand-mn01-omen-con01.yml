@@ -1,0 +1,131 @@
+id: agy-lane-expand-mn01-omen-con01
+title: Antigravity lane expansion — enable agy on mn01/tony-omen/con01
+column: backlog
+updated: 2026-12-31 15:26
+brief: 'Capacity follow-up discovered while rerouting OPS-3655: only tony-dell currently serves executor=antigravity,
+  but mn01, tony-omen and con01 already have the agy binary plus a GEMINI_API_KEY-bearing ada-pi-pwa.env file. Enabling
+  them would remove the single-host agy bottleneck; runner-agent restarts make this approval-gated.'
+priority: medium
+spec_verified: '2026-12-31'
+ansible: ansible/playbooks/runner-lane.yml
+tags:
+- dispatch
+- antigravity
+- capacity
+- ansible
+spec: 'Verified 2026-12-31: tony-dell is the only host with AGY_LANES=1/auth-ok. Read-only probes show agy binary
+  and ~/.config/secrets/ada-pi-pwa.env present on mn01, tony-omen and con01; idc02/idc03 lack the agy binary. Work
+  if approved: (1) update ansible/inventory/host_vars/<host>/vars.yml runner_lane_dropins with agy-lane.conf matching
+  tony-dell (AGY_LANES=1, AGY_AUTH_MODE=api_key, AGY_API_KEY_FILE=%h/.config/secrets/ada-pi-pwa.env, AGY_MODEL=gemini-4-hydrogen-high);
+  (2) preflight ansible/playbooks/runner-lane.yml --check --diff --limit one canary host, then apply through scripts/ansible-run.sh;
+  (3) verify /queue host meta lanes.antigravity.ok and an executor=antigravity card verdict; (4) repeat/extend to
+  remaining hosts. Restart effect: runner-agent.service restarts; active dispatch units are separate systemd units
+  and should continue, but the poll loop blips. Rollback: remove the dropin, daemon-reload, restart runner-agent,
+  verify lane false. Do not enable idc02/idc03 until agy is installed there.'
+action:
+  type: dispatch
+  status: idle
+  queued_at: 1798705576
+  touched_paths:
+  - ansible/inventory/host_vars
+  - ansible/playbooks/runner-lane.yml
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:mn01
+  - host:tony-dell
+  - host:tony-omen
+  - scripts/ansible-run.sh
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 15:26
+  from: chaba
+  text: classified as devin (fallback conf 0.14)
+- at: 2026-12-31 15:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:idc03, host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares pwa, reload,
+    through, while)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    config, currently, reload, serve, until)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares installed,
+    inventory, until)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-ollama-models-gated-apply-idc02-fold'' (review/done
+    shares apply, approval, lack)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pr-review-autoapprove-low-risk-paths'' (review/idle shares already,
+    approval, bottleneck)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''test-executor-contract-py-15-failures-on-f81b9a'' (backlog/idle
+    shares extend, lack, while)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares approved, high)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nondevin-session-end-capture'' (doing/running shares antigravity,
+    until)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:26
+  from: devin
+  text: 'raised request enable-antigravity-beyond-tony-dell-mn01-e5c1be: Enable Antigravity beyond tony-dell? mn01/tony-omen/con01
+    already have binary+key file; enabling requires runner-agent r'
+- at: 2026-12-31 15:26
+  from: devin
+  text: put on hold
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.00 > 0.75)'
+- at: 2026-12-31 15:26
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 2.93 > 1.0)'
+ref: OPS-3849
+requests:
+- id: enable-antigravity-beyond-tony-dell-mn01-e5c1be
+  ask: Enable Antigravity beyond tony-dell? mn01/tony-omen/con01 already have binary+key file; enabling requires
+    runner-agent restart per host. Recommended canary first.
+  status: open
+  at: 2026-12-31 15:26
+  from: devin
+  options:
+  - id: canary-mn01
+    label: ★ Enable mn01 canary first
+    action: queue
+  - id: all-three
+    label: Enable mn01+tony-omen+con01
+    action: queue
+  - id: stay-dell-only
+    label: Stay dell-only for now
+    action: hold
+  suggested: canary-mn01 — ★ Enable mn01 canary first
