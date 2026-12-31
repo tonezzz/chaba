@@ -1,0 +1,111 @@
+id: weaviate-cms-pages-sync-job-timer
+title: Recurring CMSPage sync job — daily mddb ada-cms-pages* -> weaviate CMSPage (bench verdict a)
+column: backlog
+updated: 2027-01-01 02:38
+brief: 'Bench verdict (a): weaviate-cms beat mddb-semantic on the cms subset (recall@5 0.9444 vs 0.6667). CMSPage
+  class is live on :8084 with 13,241 chunks from a one-shot ingest; this card promotes the ingest script to a daily
+  systemd timer on tony_omen so the dual-store stays fresh.'
+auto_done_when:
+- file_exists:systemd/generated/tony_omen/weaviate-cms-pages-sync.timer
+- service_active:weaviate-cms-pages-sync.timer@tony-omen
+autonomy: t2
+tags:
+- weaviate
+- mddb
+- cms
+- job
+- sync
+spec: "Recurring CMSPage sync job — bench verdict (a).\n\nCONTEXT: docs/reports/bench-retrieval-cms-pages-2027-01-01.{md,json}
+  — weaviate-cms beat mddb-semantic on the 18-query cms subset (recall@5 0.9444 vs 0.6667, MRR 0.8302 vs 0.5296;
+  th queries 1.0 vs 0.5). Decision trail: docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml
+  + runbook docs/ssot/jobs/mddb/2027-01-01-weaviate-cms-pages-bench-arm.yml. CMSPage class already live on weaviate
+  :8084 (13,241 chunks, deterministic UUIDs per collection|key|lang|chunkIndex).\n\nBUILD: promote scripts/weaviate/index-cms-pages.py
+  to a daily systemd timer on tony_omen (same host as weaviate-index; it has ~/venv-embeddings — MUST pin chonkie==1.7.0,
+  chonkie 2.x produces different chunk boundaries — plus sentence-transformers for --local-embed; remote :5000/embed
+  batch is too slow for bulk: 64x512tok >170s on CPU).\n\nEngine command (cwd /home/tony/CascadeProjects/chaba exec
+  checkout):\n  ~/venv-embeddings/bin/python scripts/weaviate/index-cms-pages.py --refresh-export --resume-from-weaviate
+  --local-embed --batch-size 256\n\nSchedule: daily after weaviate-index (02:00) — suggest 03:30. Add ssot.jobs.yml
+  entry (suggest id weaviate-cms-pages-sync) + rendered systemd units per repo convention (ansible-first: check
+  ansible/ for existing weaviate-index role before writing ad-hoc units).\n\nKNOWN GAPS to handle or explicitly
+  accept in the job doc:\n- Upsert-only: docs deleted from mddb or shrinking chunk counts leave stale CMSPage chunks.
+  Minimum: document; better: reconcile pass deleting CMSPage chunks whose path is absent from the fresh export or
+  whose chunkIndex >= new totalChunks.\n- weaviate GraphQL pagination caps offset+limit<=10,000 — fetch_existing_doc_chunks
+  misses the tail ~1-2k chunks so every run re-upserts them (~2k redundant embeds/day). Acceptable, or switch to
+  cursor/after pagination.\n- Changed-doc stale tail chunks (new chunk count < old) — same reconcile fixes it.\n\nBOUNDARY
+  RULE (docs/kb/jev-weaviate-architecture-assessment.md): dual-store — CMSPage holds re-embedded MiniLM 384d vectors
+  computed locally; mddb keeps bge-m3 vectors; vectors never cross-reference.\n\nDONE WHEN (job card — merged is
+  NOT done): systemd timer installed+active on tony_omen — auto_done_when: file_exists:systemd/generated/<host-key>/weaviate-cms-pages-sync.timer
+  + service_active:weaviate-cms-pages-sync.timer@tony-omen + first service run rc=0 or documented reason it has
+  not fired yet; ssot.jobs.yml entry committed; job doc under docs/ssot/jobs/ written; jobs-render-drift.py clean
+  for the new unit."
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/kb/jev-weaviate-architecture-assessment.md
+  - docs/reports/bench-retrieval-cms-pages-2027-01-01
+  - docs/ssot/jobs
+  - docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml
+  - docs/ssot/jobs/mddb/2027-01-01-weaviate-cms-pages-bench-arm.yml
+  - host:tony-omen
+  - scripts/weaviate/index-cms-pages.py
+  - systemd/generated
+  status: queued
+  queued_at: 1798745921
+  task_class: report_triage
+  executor: antigravity
+  executor_source: queue
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-01 02:38
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=report_triage; claude pool unavailable)
+- at: 2027-01-01 02:38
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): nestcode-p0-followup-reps-ref-tests-spec-gap (host:tony-omen);
+    nestcode-p0-followup-tails-spec-gap (host:tony-omen); vi-set-fcf-scorer-consumer (docs/ssot/jobs); weaviate-cms-pages-bench-arm-mddb-export-spec-gap
+    (docs/kb/jev-weaviate-architecture-assessment.md, docs/ssot/jobs, docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-cms-pages-bench-arm-mddb-export'' (review/done shares
+    arm, cmspage, dual, export, mrr, recall)'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares clean,
+    exec, installed, role)'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-cms-pages-bench-arm-mddb-export-spec-gap'' (backlog/queued
+    shares arm, export, ingest, weaviate)'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares handle,
+    runbook)'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-usb-ssd-boot-spare-sd-spec-gap'' (backlog/idle shares
+    committed, runbook)'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares beat,
+    reference)'
+- at: 2027-01-01 02:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares exist, fetch, them,
+    trail)'
+ref: MEM-3902
