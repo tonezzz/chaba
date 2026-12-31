@@ -27,6 +27,27 @@ class _FakeTarget:
 
 
 class DevinUsageBrakeTest(unittest.TestCase):
+    def test_eval_negative_balance_does_not_alert_by_default(self):
+        dump = {
+            "text": (
+                "Daily quota 0% used Resets in 16 minutes "
+                "Weekly quota 0% used Resets in 3 days "
+                "On-demand usage Your on-demand usage $3.83 "
+                "Remaining balance -$0.28 No on-demand balance remaining."
+            )
+        }
+        orig = mod.DEVIN_ALERT_ON_DEMAND_BALANCE
+        try:
+            mod.DEVIN_ALERT_ON_DEMAND_BALANCE = False
+            ev = mod.eval_devin_usage(dump)
+            self.assertEqual(ev["status"], "ok")
+            self.assertEqual(ev["findings"]["remaining_balance_usd"], -0.28)
+            mod.DEVIN_ALERT_ON_DEMAND_BALANCE = True
+            ev_on = mod.eval_devin_usage(dump)
+            self.assertEqual(ev_on["status"], "crit")
+        finally:
+            mod.DEVIN_ALERT_ON_DEMAND_BALANCE = orig
+
     def test_eval_parses_negative_balance_and_reset_windows(self):
         dump = {
             "text": (

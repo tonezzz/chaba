@@ -57,6 +57,11 @@ DEVIN_PACE_DAILY_CAP_PCT = int(os.environ.get(
     "DEVIN_PACE_DAILY_CAP_PCT", "25"))
 DEVIN_PACE_WEEKLY_RESERVE_PCT = int(os.environ.get(
     "DEVIN_PACE_WEEKLY_RESERVE_PCT", "80"))
+# On-demand balance alerting disabled by default (2026-12-31 policy:
+# no on-demand top-up; operate strictly inside Pro $15/mo quota).
+# Balance is still parsed into findings for _sync_devin_brake.
+DEVIN_ALERT_ON_DEMAND_BALANCE = os.environ.get(
+    "DEVIN_ALERT_ON_DEMAND_BALANCE", "0") == "1"
 ALERT_REPEAT_S = 12 * 3600
 ALERT_LABEL = "aihub-credit-usage-sweep"
 # Graphical-session env keys borrowed for a chrome relaunch (the sweep
@@ -593,7 +598,7 @@ def eval_devin_usage(dump: dict) -> Dict[str, Any]:
         if v is not None and v >= 100:
             worst = "crit"
     bal = findings.get("remaining_balance_usd")
-    if bal is not None:
+    if DEVIN_ALERT_ON_DEMAND_BALANCE and bal is not None:
         if bal < 1:
             worst = "crit"
         elif bal < 5 and worst == "ok":
