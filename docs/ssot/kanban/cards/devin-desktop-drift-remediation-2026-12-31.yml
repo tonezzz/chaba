@@ -2,7 +2,7 @@ id: devin-desktop-drift-remediation-2026-12-31
 title: 'devin-desktop drift remediation: gpu-off mn01+macbook done; earlyoom-avoid mn01+omen pending; dell renderer
   code-132 under mem pressure'
 column: review
-updated: 2026-12-31 13:04
+updated: 2026-12-31 13:10
 brief: 'Fleet drift found by devin-desktop-health playbook (PR #601). gpu-off pin applied+verified on mn01/tony-macbook
   2026-12-31. Remaining: earlyoom-avoid on mn01+tony-omen (playbook parameterized, needs approved run); dell renderer-gone
   code 132 (SIGILL) crashes correlate with ~3.5GiB free + heavy swap — needs memory-pressure correlation study.'
@@ -92,4 +92,11 @@ comms:
 
     2. ROOT CAUSE of no-auto-restart: watchdog-autorestart flag renamed by session-prune pid 372004 on Sep 22, never
     restored (restore path exists but didn''t survive that run). Flag restored on dell — watchdog w'
+- at: 2026-12-31 13:10
+  from: devin
+  text: 'MITIGATION DEPLOYED 13:2x — chrome-memory-saver.yml (PR #610 merged): HighEfficiencyModeEnabled=true +
+    MemorySaverModeSavings=1 (balanced) via /etc/opt/chrome/policies/managed/chaba-mem-saver.json on tony-dell,
+    mn01, idc02, tony-omen. Applies without Chrome restart; verify task passed on all 4. Targets the 5.1GB chrome
+    footprint driving code-132 crashes. Watch: tab discards may increase reloads — bump to savings=2 or per-site
+    exceptions if UX degrades.'
 review_kind: verify
