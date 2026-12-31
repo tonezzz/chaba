@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2027-01-01 03:24
+updated: 2027-01-01 04:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,41 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-28 18:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse
-    — journal: 154 attempt(s), 21 success(es), consec-fail=0'
-  req: jhs-idc03-kanban-sync-new-e42
-- at: 2026-12-28 18:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: market-news-refresh (Hourly market-report news block refresh (:10))
-    — consecutive-failures:3 — journal: 39 attempt(s), 11 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "market-news-refresh", "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_e'''
-  req: jhs-idc03-market-news-refresh-new-e7
-- at: 2026-12-28 18:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: or-credits-poll (Hourly OpenRouter credits snapshot) — consecutive-failures:3
-    — journal: 39 attempt(s), 36 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "or-credits-poll",
-    "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
-    "mddb_error'''
-  req: jhs-idc03-or-credits-poll-new-e0
-- at: 2026-12-28 18:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-cam-wall-pull-vps-rec-e53
-- at: 2026-12-28 19:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
-    30s)) — timer-no-next-elapse — journal: 846 attempt(s), 846 success(es), consec-fail=0'
-  req: jhs-idc03-cam-wall-pull-vps-new-e53
-- at: 2026-12-28 19:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-kanban-brief (Kanban Eisenhower brief + T2 auto-close ->
-    CMS kanban-brief) — consecutive-failures:4 — journal: 81 attempt(s), 2 success(es), consec-fail=4 — last error:
-    ''{"ok": true, "job": "chaba-kanban-brief", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_er'''
-  req: jhs-idc03-chaba-kanban-brief-new-e14
 - at: 2026-12-28 19:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: embed-lane-news (Embed lane — news title vectors (nomic) refresh)
@@ -1035,6 +1000,44 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
     — journal: 13 attempt(s), 12 success(es), consec-fail=0'
   req: jhs-idc03-wp-news-digest-new-e27
+- at: 2027-01-01 04:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-fleet-vitals (Fleet host vitals snapshot only (fleet-dock
+    freshness lane)) — units-missing:chaba-fleet-vitals.service,chaba-fleet-vitals.timer'
+  req: jhs-idc03-chaba-fleet-vitals-new-e0
+- at: 2027-01-01 04:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
+    approval -> prod deploy)) — timer-no-next-elapse — journal: 187 attempt(s), 187 success(es), consec-fail=0'
+  req: jhs-idc03-deploy-preflight-new-e46
+- at: 2027-01-01 04:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: device-telemetry-prune (Device telemetry retention prune (7d))
+    — timer-no-next-elapse'
+  req: jhs-idc03-device-telemetry-prune-new-e18
+- at: 2027-01-01 04:23
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (5 job(s)):
+
+    - chaba-fleet-vitals: units-missing:chaba-fleet-vitals.service,chaba-fleet-vitals.timer (consec=0, failing since
+    2027-01-01)
+
+    - deploy-preflight: timer-no-next-elapse (consec=0, failing since 2027-01-01)
+
+    - device-telemetry-prune: timer-no-next-elapse (consec=0, failing since 2027-01-01)
+
+    - job-run-distill: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since 2026-12-31)
+
+    - wp-news-digest: timer-no-next-el'
+  req: jhs-idc03-summary-2027-01-01
+- at: 2027-01-01 04:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-cam-wall-pull-vps-rec-e61
+- at: 2027-01-01 04:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: mddb-backup — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-mddb-backup-rec-e14
 action:
   status: done
 spec_verified: '2026-12-29'
