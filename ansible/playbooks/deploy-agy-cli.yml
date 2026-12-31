@@ -23,14 +23,24 @@
       delegate_to: localhost
       register: agy_src_stat
 
-    - name: Assert controller agy binary and target architecture
+    - name: Probe CPU pclmulqdq support (required by agy Go binary)
+      ansible.builtin.command:
+        cmd: "grep -qE '\\bpclmulqdq\\b' /proc/cpuinfo"
+      register: agy_pclmul
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Assert controller agy binary, x86_64 arch, and pclmulqdq flag
       ansible.builtin.assert:
         that:
           - agy_src_stat.stat.exists
           - ansible_facts["architecture"] == "x86_64"
+          - agy_pclmul.rc == 0
         fail_msg: >-
-          Requires controller {{ agy_src_bin }} and x86_64 target
-          (got {{ ansible_facts["architecture"] }} on {{ inventory_hostname }}).
+          Requires controller {{ agy_src_bin }}, x86_64 target
+          (got {{ ansible_facts["architecture"] }}), and pclmulqdq CPU flag
+          (missing on {{ inventory_hostname }} — agy would SIGILL).
 
     - name: Ensure ~/.local/bin exists
       ansible.builtin.file:
