@@ -721,9 +721,15 @@ REF_ID_HINTS = (
 
 
 def _ref_seed() -> int:
-    """Highest ref number already on the board (for first-run init)."""
+    """Highest ref number on disk — live cards plus cards/archive/
+    snapshots (an archived ref is still spoken for; _ref_users checks
+    both trees)."""
     hi = 0
-    for cand in CARD_DIR.glob("*.yml"):
+    cands = list(CARD_DIR.glob("*.yml"))
+    adir = CARD_DIR / "archive"
+    if adir.is_dir():
+        cands += list(adir.glob("*.yml"))
+    for cand in cands:
         r = _cand_id_ref(cand).get("ref") or ""
         m = re.match(r"^[A-Z]{3}-(\d{4})$", str(r))
         if m:
@@ -760,6 +766,15 @@ def _ref_state_path() -> "Path | None":
 
 _ref_seed_hi: dict = {"n": None}
 _ref_hi_mem: dict = {"n": 0}
+# Re-seed cadence (board-api-ref-allocator-collision-guard): card files
+# can arrive via git merge — dispatch worktrees, kanban-commit pulls,
+# the card-union merge driver — without ever passing the write door, so
+# a once-per-process seed goes stale and the allocator re-issues a ref
+# that already exists on disk. Re-scanning the card tree at this cadence
+# is cheap (text scan, no YAML parse) and the seed only ever moves up.
+_REF_SEED_TTL_S = float(os.environ.get(
+    "BOARD_API_REF_SEED_TTL_S", "300"))
+_ref_seed_at = {"t": 0.0}
 
 
 def _ref_disk() -> int:
@@ -776,10 +791,17 @@ def _ref_disk() -> int:
 
 
 def _ref_floor() -> int:
-    """Committed-card seed, computed once per process (~900 file scans
-    on first call only), then monotonic."""
-    if _ref_seed_hi["n"] is None:
-        _ref_seed_hi["n"] = _ref_seed()
+    """Committed-card seed, refreshed at most every _REF_SEED_TTL_S
+    (externally-merged card files would otherwise stay invisible to
+    the allocator for the life of the process), then monotonic —
+    never moves backwards."""
+    now = time.monotonic()
+    if (_ref_seed_hi["n"] is None
+            or now - _ref_seed_at["t"] > _REF_SEED_TTL_S):
+        hi = _ref_seed()
+        if _ref_seed_hi["n"] is None or hi > _ref_seed_hi["n"]:
+            _ref_seed_hi["n"] = hi
+        _ref_seed_at["t"] = now
     return _ref_seed_hi["n"]
 
 
@@ -4873,6 +4895,21 @@ def do_create(body: dict, frm: str) -> dict:
         card["help"] = help_txt[:4000]
     want_ref = str(body.get("ref") or "").strip().upper()
     if REF_RE.match(want_ref):
+        # explicit refs are first-class claims — but they must not
+        # duplicate a ref already carried by another card file, the
+        # same uniqueness /card-set enforces on edits
+        # (board-api-ref-allocator-collision-guard: two creates carrying
+        # ref OPS-3765 broke validate+ci-gate for every open PR).
+        # The card being created is not on disk yet; the id exclusion
+        # is defensive symmetry with do_card_set.
+        cid = str(card.get("id") or "")
+        clash = [cidd for _p, cidd in _ref_users(want_ref)
+                 if cidd != cid]
+        if clash:
+            raise ValueError(
+                f"ref {want_ref} already used by "
+                f"{', '.join(clash[:5])} — refs must be unique; "
+                "omit ref to auto-allocate or pick a free CAT-NNNN")
         note_ref(want_ref)   # explicit ref reserves its number (OPS-1037)
         card["ref"] = want_ref
     else:
