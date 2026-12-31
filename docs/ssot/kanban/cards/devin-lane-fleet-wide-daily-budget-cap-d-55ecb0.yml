@@ -1,7 +1,7 @@
 id: devin-lane-fleet-wide-daily-budget-cap-d-55ecb0
 title: 'Devin lane: fleet-wide daily budget + cap-denial backoff'
 column: backlog
-updated: 2026-12-31 15:31
+updated: 2026-12-31 15:35
 brief: 'Which limit actually bites (verified 2026-12-25 via /devin-lane status): the fleet semaphore, not per-host
   budgets. effective_cap is decayed-pinned at 1 (static BOARD_API_DEVIN_CAP=3) by 8-11 rate-limit holds/day (~2h
   fleet hold/day); throughput ~1 concurrent devin session. sessions_per_day=12 is per-host and only enforced in
@@ -57,7 +57,7 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: idle
   queued_at: 1798702918
 ref: OPS-3336
 comms:
@@ -184,4 +184,7 @@ comms:
 - at: 2026-12-31 15:31
   from: chaba
   text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-31 15:35
+  from: devin
+  text: put on hold — [antigravity] implementing cap-denial backoff + day_cap reconciliation
 claim: {}
