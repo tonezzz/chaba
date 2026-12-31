@@ -1,7 +1,7 @@
 id: chaba-phone-status-signals
 title: 'Chaba App: enrich debug /status + instrument silent agents'
-column: backlog
-updated: 2027-01-01 00:02
+column: doing
+updated: 2027-01-01 00:23
 brief: Debug /status emits only version/persona/ws_state/log_tail while the app knows far more. Merge DeviceOps.statusJson
   fields, expose per-agent Diagnostics chips, control/hb/screen-capture/dcim state; add Diagnostics.status emitters
   to agents that report nothing (dcim, location, wakeword, recorder, screencapture, debugserver).
@@ -28,10 +28,13 @@ spec: 'Two-part signal upgrade for the Chaba phone app debug plane.
   still green; assembleDebug builds.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798624134
   lane: devin
   lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-30 16:48
   from: chaba
@@ -700,6 +703,11 @@ comms:
 - at: 2027-01-01 00:02
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2027-01-01 00:23
+  from: con01
+  text: claimed
 note: Repo ~/CascadeProjects/chaba-phone. Follow-up to OPS-3760 debug server. Manual/session work — repo not in
   dispatch whitelist.
 ref: OPS-3775
+claim:
+  since: 2027-01-01 00:23
