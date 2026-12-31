@@ -1,7 +1,7 @@
 id: ada-memory-merge-proposals-cms-publish-hardening
 title: Harden ada-memory-merge-proposals CMS publish against MDDB wedge/restart
 column: backlog
-updated: 2027-01-01 01:42
+updated: 2027-01-01 02:49
 brief: 'Follow-up from timer-alert-idc03-ada-memory-merge-proposals (2026-12-29): the weekly job''s proposal scan
   is healthy, but publish_report still has two sharp edges — the commit-but-drop verify can surface a bare HTTP
   404 instead of the real /add failure, and the 10-attempt CMS retry budget can exceed the unit''s 1200s TimeoutStartSec
@@ -297,6 +297,10 @@ comms:
 - at: 2027-01-01 01:42
   from: chaba
   text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2027-01-01 02:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T20:17:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 ref: MEM-3634
 spec_verified: '2026-12-29'
 ansible: 'na: python script + unit tests only; no host/service config change'
