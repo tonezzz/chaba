@@ -1,0 +1,63 @@
+id: colab-pack-kanban-triage-scorer
+title: 'Colab pack: nightly LLM triage-scoring of kanban backlog'
+column: backlog
+updated: 2026-12-31 20:34
+priority: medium
+spec: 'Wave item under KNB-3724 (colab-pack-wave-backlog-gpu-llm-cards). Idea (Tony 2026-12-31): batch-score the
+  ~236-card backlog with an open-weight LLM on the Colab T4 lane — dispatchability/readiness, executor fit, collision
+  hints — written back via board-api so triage stops being manual sweeps. OVERLAP CHECK FIRST: bench-kanban-triage.py
+  (OPS-3719) already runs a daily live-corpus triage bench on idc03 (--limit 25, lanes l0/flash-lite, --emit-inbox
+  anomaly signals), and dispatch-iteration-shadow (OPS-3866) already scores urgency x resource-fit into iterations.jsonl
+  every 15min. This pack must add what those do NOT: (a) full-backlog coverage not limit-25, (b) a bigger model
+  than flash-lite (qwen3:8b warm on the T4 lane, or bigger via COLAB_GPU_TYPE), (c) output as board-api /card-set
+  hints (priority/spec_verified suggestions) or a scored digest report — NOT card mutations. Inputs: GET /cards
+  snapshot (cards.json dump or board-api). Output: scores.jsonl + optional CMS/report page. Done: one pack run over
+  full backlog, scores landed, comparison vs bench-triage gold labels documented. CCU cost ~1-2 per run.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: KNB-3881
+comms:
+- at: 2026-12-31 20:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-iteration-control'' (doing/idle shares iteration, resource,
+    urgency)'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares batch,
+    ccu, colab, gpu, llm, pack)'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-stage-1-ansible-dry-run-actuat-9c7e39'' (review/idle
+    shares 3866, iteration)'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/queued
+    shares colab, llm, pack, scored)'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares cost, idea, iteration)'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares coverage, documented)'
+- at: 2026-12-31 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-verdict'' (lab/idle shares comparison, shadow)'
