@@ -1,7 +1,7 @@
 id: kk-mac-runner-agent-physical-update
 title: 'kk-mac: update runner-agent on the Mac (physical access) — unblocks claim-deny removal'
 column: backlog
-updated: 2026-12-31 08:36
+updated: 2026-12-31 14:42
 tags:
 - fleet
 - kk-mac
@@ -61,3 +61,23 @@ comms:
 - at: 2026-12-31 08:36
   from: chaba
   text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares finish, tail)'
+- at: 2026-12-31 14:42
+  from: devin
+  text: 'raised request physical-access-needed-on-kk-mac-run-as-f3dba9: Physical access needed on kk-mac (run as
+    kkkakk): cd ~/CascadeProjects/chaba && git pull --ff-only && install -m 755 scr'
+requests:
+- id: physical-access-needed-on-kk-mac-run-as-f3dba9
+  ask: 'Physical access needed on kk-mac (run as kkkakk): cd ~/CascadeProjects/chaba && git pull --ff-only && install
+    -m 755 scripts/board/runner-agent.py ~/.local/bin/runner-agent && launchctl kickstart -k gui/$(id -u)/ai.chaba.runner-agent
+    — then confirm runner-agent.log shows clean /ready with no crash-claim. Full commands in card spec. After it
+    defers/claims cleanly, devin removes the runner_claim_deny entry.'
+  status: open
+  at: 2026-12-31 14:42
+  from: devin
+  options:
+  - id: done
+    label: Done — runner updated on kk-mac
+    action: close
+  - id: blocked
+    label: Blocked / need help
+    action: hold
