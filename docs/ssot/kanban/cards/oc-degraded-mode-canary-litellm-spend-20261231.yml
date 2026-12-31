@@ -1,0 +1,89 @@
+id: oc-degraded-mode-canary-litellm-spend-20261231
+title: 'Report: litellm spend by alias, last 24h (opencode degraded-mode canary)'
+column: backlog
+updated: 2026-12-31 20:16
+priority: low
+tags:
+- opencode-lane
+- canary
+- report
+spec: 'Produce a short report of LiteLLM spend over the last 24 hours, broken down by requested alias/model. Use
+  the LiteLLM SpendLogs (postgres on idc02, container litellm — query via podman exec psql or the gateway admin
+  API at http://100.123.163.11:4000). For each alias report: call count, success/failure counts, total spend USD.
+  Highlight the top 5 spenders and any alias with spend but zero successes. Deliverable: JSON artifact per the lane
+  contract with fields card, host, summary, findings (list), evidence (list of queries run), recommendation. This
+  is a read-only report task — do not modify anything.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798722971
+  touched_paths:
+  - host:idc02
+  lane: free_lane
+  executor: devin
+  task_class: report_triage
+comms:
+- at: 2026-12-31 20:16
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-31 20:16
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-31 20:16
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 20:16
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): agy-lane-idc02-pclmul-sigill (host:idc02); bench-v2-recurring-event-qrel-staleness
+    (host:idc02); opencode-phone-termux-proxy-durable-spec-gap (host:idc02); runner-agent-drift-false-positive-stale-checkout
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares produce, total)'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares container,
+    podman, success)'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares container, podman)'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded,
+    mode)'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    24h, count)'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nondevin-session-end-capture'' (backlog/idle shares contract, produce)'
+- at: 2026-12-31 20:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 100, query)'
+- at: 2026-12-31 20:16
+  from: devin
+  text: 'routing edited: lane=free_lane, task_class=report_triage, spec_verified=2026-12-31, auto_done_when=[''evals/opencode-lane/out/oc-degraded-mode-canary-litellm-spend-20261231.json
+    exists with verdict=pass''] by devin: OPS-3873 post-fix verification canary'
+ref: OPS-3879
+spec_verified: '2026-12-31'
+auto_done_when:
+- evals/opencode-lane/out/oc-degraded-mode-canary-litellm-spend-20261231.json exists with verdict=pass
