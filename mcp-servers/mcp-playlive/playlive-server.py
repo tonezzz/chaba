@@ -341,16 +341,44 @@ def _update_focus_lock():
         pass
 
 
-def _write_focus_item(inbox_dir: str, host: str, playlive_url: str, error: str):
+def _post_inbox_entry(board_api: str, payload: dict) -> bool:
+    """Deliver the focus item via board-api /inbox — the write door.
+
+    Direct file drops into docs/ssot/focus-inbox only commit on the served
+    checkout; on exec/readonly checkouts they strand (2026-12-30: ~90
+    playlive-failover-unreachable files in the tony-dell mirror)."""
+    focus = payload["focus"]
+    body = {
+        "label": focus["label"],
+        "title": payload["title"],
+        "subtitle": payload["subtitle"],
+        "text": focus["text"],
+        "priority": focus["priority"],
+        "tags": focus["tags"],
+        "missing_info": focus["missing_info"],
+        "safe_to_parallel": focus["safe_to_parallel"],
+        "subtasks": focus["subtasks"],
+        "owner": payload["ownership"]["owner"],
+    }
+    try:
+        req = urllib.request.Request(
+            f"{board_api.rstrip('/')}/inbox",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return 200 <= resp.status < 300
+    except Exception:
+        return False
+
+
+def _write_focus_item(focus_cfg: dict, host: str, playlive_url: str, error: str):
     if _focus_already_flagged():
         return
-    try:
-        os.makedirs(inbox_dir, exist_ok=True)
-    except OSError:
-        return
+    inbox_dir = focus_cfg.get("inbox_dir", "")
+    board_api = os.environ.get("BOARD_API") or focus_cfg.get("board_api") or ""
     ts = datetime.datetime.utcnow().strftime("%Y-%m-%d-%H%M%S")
-    filename = f"{ts}-playlive-self-heal-failed.yml"
-    path = os.path.join(inbox_dir, filename)
     payload = {
         "title": "PlayLive daemon not reachable after self-heal",
         "subtitle": f"playlived at {playlive_url} is unreachable on {host}",
@@ -382,6 +410,17 @@ def _write_focus_item(inbox_dir: str, host: str, playlive_url: str, error: str):
             "date": datetime.datetime.utcnow().strftime("%Y-%m-%d"),
         },
     }
+    if board_api and _post_inbox_entry(board_api, payload):
+        _update_focus_lock()
+        return
+    if not inbox_dir:
+        return
+    try:
+        os.makedirs(inbox_dir, exist_ok=True)
+    except OSError:
+        return
+    filename = f"{ts}-playlive-self-heal-failed.yml"
+    path = os.path.join(inbox_dir, filename)
     try:
         with open(path, "w") as f:
             yaml.safe_dump(payload, f, sort_keys=False, default_flow_style=False, allow_unicode=True)
@@ -446,7 +485,7 @@ def playlive_self_heal(dry_run: bool = False) -> str:
     result["health"] = after
     result["message"] = "playlived still unhealthy after restart"
     if focus_cfg.get("enabled"):
-        _write_focus_item(focus_cfg.get("inbox_dir", ""), host, playlive_url, str(after.get("error", "unknown")))
+        _write_focus_item(focus_cfg, host, playlive_url, str(after.get("error", "unknown")))
         result["focus_flagged"] = True
     else:
         result["focus_flagged"] = False
