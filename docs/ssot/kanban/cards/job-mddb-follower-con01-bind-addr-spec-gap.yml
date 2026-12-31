@@ -1,0 +1,97 @@
+id: job-mddb-follower-con01-bind-addr-spec-gap
+title: 'job-mddb-follower-con01-bind-addr: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-31 17:31
+brief: 'Auto-carded by merge-sweep: dispatch 20261231-155845-job-mddb-follower-service-on-c covered only part of
+  job-mddb-follower-con01-bind-addr''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: ansible/playbooks/jobs-units-converge.yml
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of job-mddb-follower-con01-bind-addr — spec_coverage gap declared by dispatch 20261231-155845-job-mddb-follower-service-on-c
+  (outcome doc dispatch-outcome-20261231-155845-job-mddb-follower-service-on-c.md).
+
+  Parent card: docs/ssot/kanban/cards/job-mddb-follower-con01-bind-addr.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=job-mddb-follower-con01-bind-addr sig=848ed414dab30fbb run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Deploy updated quadlet to con01 and verify live unit properties
+
+
+  --- parent spec (context) ---
+
+  Job mddb-follower.service on con01 dies with `listen tcp 100.72.146.39:11123: bind: cannot assign requested address`
+  (restart counter 11, journalctl --user -u mddb-follower.service). Tailscale IP not present when unit starts, or
+  stale after tailscale reconfig. Fix: add ExecStartPre wait-for-tailscale/address check, or bind to a stable interface
+  address. Found during fleet-chronic-job-failures-triage 2026-12-30.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/job-mddb-follower-con01-bind-addr.yml
+  - host:con01
+  status: queued
+  queued_at: 1798713087
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 17:31
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-31 17:31
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): open-jev-memory-footprint-omen-con01 (host:con01)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''job-mddb-follower-con01-bind-addr'' (review/done shares addr, address,
+    assign, bind, follower, requested)'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 100, root, tailscale)'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bench-quadlets-must-stop-after-eval'' (backlog/idle shares 100,
+    quadlet)'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares bind,
+    quadlet)'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares quadlet, user)'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares die,
+    wait)'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''roster-shim-idc03-install'' (backlog/queued shares listen, root)'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    parent)'
+- at: 2026-12-31 17:31
+  from: chaba
+  text: auto-carded from job-mddb-follower-con01-bind-addr's spec_coverage gap — dispatch 20261231-155845-job-mddb-follower-service-on-c
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261231-155845-job-mddb-follower-service-on-c.md)
+    carry the context
+ref: OPS-3867
