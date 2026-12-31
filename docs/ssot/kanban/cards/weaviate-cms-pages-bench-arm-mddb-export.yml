@@ -1,7 +1,7 @@
 id: weaviate-cms-pages-bench-arm-mddb-export
 title: weaviate CMSPage bench arm — mddb ada-cms-pages export + hybrid retrieval bench (decides dual-store a/b)
-column: doing
-updated: 2026-12-31 15:57
+column: backlog
+updated: 2026-12-31 16:06
 brief: 'Bench-before-build step from weaviate-ada-cms-pages-coverage-dual-sto-5c5a49: one-shot export of mddb ada-cms-pages
   banks into a weaviate CMSPage class, extend the retrieval bench with a cms-pages weaviate arm, and let recall@5/MRR
   decide whether the recurring sync job (option a) is worth building or we stay mddb-only (option b).'
@@ -69,19 +69,19 @@ action:
   - scripts/bench-retrieval-mddb-weaviate.py
   - scripts/chunk-text.py
   - scripts/weaviate/schema.json
-  status: running
+  status: failed
   queued_at: 1798705085
   task_class: verify_only
   attempts: 2
-  last_failure: 'exit=1 evin-task-20261231-145432-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
-    | devin-task-20261231-145432-gate-first-do-not-start-ingest.service: Consumed 5.070s CPU time over 5.417s wall
-    clock time, 291.2M memory peak.'
+  last_failure: 'exit=3 D | devin-task-20261231-155506-gate-first-do-not-start-ingest.service: Failed with result
+    ''exit-code''. | devin-task-20261231-155506-gate-first-do-not-start-ingest.service: Consumed 39.662s CPU time,
+    1017.1M memory peak, 0B memory swap peak.'
   sweep:
     stale_running: 2026-12-31 05:02
     verify_deferred: 2026-12-31 05:02
-  result: 'exit=1 evin-task-20261231-145432-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
-    | devin-task-20261231-145432-gate-first-do-not-start-ingest.service: Consumed 5.070s CPU time over 5.417s wall
-    clock time, 291.2M memory peak.'
+  result: 'exit=3 D | devin-task-20261231-155506-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
+    | devin-task-20261231-155506-gate-first-do-not-start-ingest.service: Consumed 39.662s CPU time, 1017.1M memory
+    peak, 0B memory swap peak.'
   executor: antigravity
   executor_source: queue
   runner: con01
@@ -521,6 +521,14 @@ comms:
   from: devin
   text: 'starting attempt 2 on con01: gate check passed (weaviate-ssotdocument-corpus-expansion-i-72f11d closed
     done; SSOTDocument count=177453). Exporting 4 ada-cms-pages* collections from mddb :11027.'
+- at: 2026-12-31 16:06
+  from: con01
+  text: 'finished (failed): exit=3 D | devin-task-20261231-155506-gate-first-do-not-start-ingest.service: Failed
+    with result ''exit-code''. | devin-ta — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-31 16:06
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261231-155506-gate-first-do-not-start-ingest (429) — con01
+    holds antigravity-lane claims ~30m; other lanes keep flowing
 claim:
   since: 2026-12-31 15:54
-  session: 20261231-155506-gate-first-do-not-start-ingest
