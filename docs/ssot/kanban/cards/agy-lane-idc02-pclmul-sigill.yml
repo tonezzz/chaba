@@ -1,0 +1,108 @@
+id: agy-lane-idc02-pclmul-sigill
+title: idc02 agy lane blocked — copied CLI SIGILLs on missing pclmul CPU feature
+column: backlog
+updated: 2026-12-31 16:00
+brief: 'PR #616 declares idc02 AGY-enabled, but the controller agy binary cannot execute on idc02 (missing pclmul).
+  Choose/build a compatible path or drop the declaration.'
+priority: medium
+spec_verified: '2026-12-31'
+ansible: ansible/playbooks/deploy-agy-cli.yml + ansible/playbooks/runner-lane.yml
+tags:
+- agy
+- idc02
+- lane-expansion
+- cpu-compat
+spec: "Follow-up from PR #616 AGY lane expansion verification (2026-12-31 15:59 ICT).\n\nObserved:\n- origin/master
+  declares agy-lane.conf for idc02, but live /queue still reports lanes.antigravity={ok:false, enabled:false}.\n-
+  Read-only probe before mutation: idc02 had no ~/.local/bin/agy, no agy-lane.conf drop-in, key file present.\n-
+  Ran the existing ansible/playbooks/deploy-agy-cli.yml --limit idc02 after clean --check. It copied the controller's
+  unmodified /home/tony/.local/bin/agy, but the post-install probe failed before runner-lane could be applied:\n
+  \ rc=-4 / SIGILL, stderr: \"FATAL ERROR: This binary was compiled with pclmul enabled, but this feature is not
+  available on this processor (go/sigill-fail-fast).\"\n- Rolled back immediately by removing only the just-copied
+  ~/.local/bin/agy; verified absent.\n- CPU evidence: idc02 is x86_64 QEMU Virtual CPU version 2.5+; /proc/cpuinfo
+  has aes but no pclmulqdq flag.\n\nDecision needed: how to handle idc02 in the declared 6-host AGY lane expansion.\n\nConstraints:\n-
+  Do not apply runner-lane.yml on idc02 while the only available agy binary SIGILLs; a drop-in would falsely mark
+  the lane enabled.\n- Do not expose or copy secret values.\n- Any VM CPU-flag change needs explicit maintenance-window/rollback
+  handling.\n- If choosing a portable build, prove `agy --version` and a harmless authenticated/help probe on idc02
+  before enabling AGY_LANES.\n\nDone condition:\n- Either idc02 live-reports lanes.antigravity ok:true enabled:true
+  after runner-lane convergence, or the idc02 agy declaration is removed/annotated as unsupported with evidence
+  and the lane inventory truthfully says 5 hosts."
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - ansible/playbooks/deploy-agy-cli.yml
+  - host:idc02
+ref: OPS-3860
+comms:
+- at: 2026-12-31 16:00
+  from: tony
+  text: Captured from live verification so the idc02 portion of the AGY expansion is not silently dropped.
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (host:idc02);
+    checkout-untracked-artifact-hygiene (host:idc02); finance-dq-report-ssot-jobs-port (host:idc02); fix-failing-daily-lanes-ansible-audit-dr-f40ded
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares applied, either)'
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares handle,
+    mutation)'
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''test-cast-loop-breaker-patches-apply-clean-fails-on-master'' (backlog/queued
+    shares apply, clean, drop, fast, master, origin)'
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares blocked, cpu, declare,
+    execute)'
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares secret, value, virtual)'
+- at: 2026-12-31 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    clean, ict, verification)'
+- at: 2026-12-31 16:00
+  from: devin
+  text: 'raised request idc02-cannot-run-the-controller-s-unmodi-2c37e2: idc02 cannot run the controller''s unmodified
+    agy binary because the QEMU vCPU lacks pclmul (SIGILL verified; bad copy ro'
+requests:
+- id: idc02-cannot-run-the-controller-s-unmodi-2c37e2
+  ask: idc02 cannot run the controller's unmodified agy binary because the QEMU vCPU lacks pclmul (SIGILL verified;
+    bad copy rolled back). Which path should the AGY expansion take?
+  status: open
+  at: 2026-12-31 16:00
+  from: devin
+  options:
+  - id: build-portable-agy
+    label: build or obtain a GOAMD64/v1-compatible agy binary for idc02, verify agy --version there, then apply
+      runner-lane ★
+    action: queue
+  - id: vm-cpu-flag
+    label: change the idc02 QEMU CPU flags/model to expose pclmulqdq — requires maintenance-window approval and
+      rollback plan
+    action: queue
+  - id: drop-idc02-agy
+    label: drop/annotate the idc02 AGY declaration; operate the truthful 5-host AGY lane
+    action: queue
+  - id: hold
+    label: hold — leave declared in git but do not deploy yet
+    action: hold
+  suggested: build-portable-agy — build or obtain a GOAMD64/v1-compatible agy binary for idc02, verify agy --version
+    there, then apply runner-lane ★
