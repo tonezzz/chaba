@@ -74,6 +74,9 @@ playbooks/deploy-litellm-gateway.yml  # FROZEN-ROLLBACK-DO-NOT-CONVERGE: idc03
                                     # STALE stacks/idc03 config if run — never
                                     # a converge path (MEM-1879)
 playbooks/verify-litellm-gateway.yml  # read-only OPS-1363 invariant gate (idc02)
+playbooks/ollama-models.yml           # read-only per-host Ollama /api/tags vs ssot.ollama-models.yml
+                                      # + idc02 LiteLLM leg check; gated apply needs
+                                      # ollama_models_apply=true+card_id/card_ref+--limit
 playbooks/cloudflare-dns-converge.yml # CF zone DNS desired-state converge (surf-thailand.com;
                                     # report-only default, cf_dns_apply+card_id to mutate,
                                     # never deletes — see inventory/cloudflare/)
