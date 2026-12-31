@@ -1,0 +1,58 @@
+id: 2026-12-31-idc02-agy-cli-sigill
+date: 2026-12-31
+area: ops
+title: idc02 AGY CLI deploy probe failed on missing pclmul CPU feature; bad copy rolled back
+card: agy-lane-idc02-pclmul-sigill
+ref: OPS-3860
+status: blocked-decision-needed
+
+context: >-
+  PR #616 declares AGY_LANES=1 for idc02 as part of the six-host expansion,
+  but live /queue still showed lanes.antigravity={ok:false, enabled:false}.
+  Read-only diagnosis found no agy-lane.conf drop-in and no ~/.local/bin/agy;
+  the key file was present.
+
+preflight:
+  agy_cli_check: >-
+    scripts/ansible-run.sh --bin ansible-playbook playbooks/deploy-agy-cli.yml
+    --check --diff --limit idc02: ok=5 changed=1 unreachable=0 failed=0;
+    the binary copy was the only pending change.
+  runner_lane_check: >-
+    runner-lane.yml --check --diff --limit idc02 failed exactly as designed:
+    AGY_LANES=1 declared but no agy binary resolves on idc02.
+
+apply_attempt:
+  playbook: ansible/playbooks/deploy-agy-cli.yml
+  command: scripts/ansible-run.sh playbooks/deploy-agy-cli.yml --limit idc02
+  result: >-
+    binary copy changed=1, then post-install probe failed rc=-4 with:
+    "FATAL ERROR: This binary was compiled with pclmul enabled, but this
+    feature is not available on this processor (go/sigill-fail-fast)."
+  controller_binary: /home/tony/.local/bin/agy (unmodified, checksum-gated copy)
+  cpu_evidence: >-
+    idc02 x86_64, QEMU Virtual CPU version 2.5+; /proc/cpuinfo has aes but no
+    pclmulqdq flag.
+
+rollback:
+  action: removed only the just-copied ~/.local/bin/agy on idc02
+  verify: test ! -e ~/.local/bin/agy -> verified-absent
+  runner_lane_apply: not attempted; lane drop-in remains absent
+
+current_state:
+  idc02_agy_binary: absent
+  idc02_agy_dropin: absent
+  queue_lane: lanes.antigravity={ok:false, enabled:false}
+  note: >-
+    runner-lane.yml must not be applied while the copied binary SIGILLs;
+    that would falsely mark the lane enabled.
+
+decision_card: OPS-3860 agy-lane-idc02-pclmul-sigill
+lessons:
+  - >-
+    deploy-agy-cli's binary-exists preflight cannot detect CPU instruction
+    incompatibility before copy; keep the post-copy `agy --version` probe as a
+    hard gate and roll back the copied binary immediately on SIGILL.
+  - >-
+    QEMU virtual CPU feature flags are part of executor-lane capacity, not a
+    mere packaging detail: x86_64 architecture alone is insufficient for this
+    agy build.
