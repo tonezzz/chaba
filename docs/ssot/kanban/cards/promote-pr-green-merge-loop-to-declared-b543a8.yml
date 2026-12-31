@@ -1,7 +1,7 @@
 id: promote-pr-green-merge-loop-to-declared-b543a8
 title: Promote pr-green-merge loop to declared ssot.jobs.yml systemd timer
 column: backlog
-updated: 2026-12-31 19:48
+updated: 2026-12-31 19:54
 brief: 'A nohup bash loop (~/.local/bin/pr-green-merge.sh, pid-launched 2026-12-31) merges green PRs on tonezzz/chaba
   every 10min during the dispatch-PR treadmill. It is undeclared: dies on reboot, invisible to audit-hosts/drift
   checks, no job-runs telemetry.'
@@ -81,3 +81,10 @@ comms:
     1 — PR lifecycle automation (same loop, more verbs):\n a) auto-rebase: on CONFLICTING, temp worktree + git merge
     origin/master; push only if card-union driver resolves cleanly, abort otherwise (manual pattern proven on #580/#583
     2026-12-31)\n b) superseded detection: same card"
+- at: 2026-12-31 19:54
+  from: devin
+  text: 'Phase 3 note — remote branch GC partially done manually 2026-12-31: deleted 1,366 origin branches that
+    were ancestors of master (refs 1568->203). Remaining 203 are unmerged: active dispatch branches + squash-merged
+    PR branches needing per-branch PR-state verification before delete. Reaper job should implement exactly that
+    check: for each origin branch, find associated PR; delete remote branch iff PR merged/closed AND branch not
+    protected AND no open PR references it.'
