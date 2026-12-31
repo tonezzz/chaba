@@ -1,7 +1,7 @@
 id: nestcode-p0-followup-tails
 title: 'NestCode follow-up tails: omen stage-1 screen + weak stage-2 completion'
-column: backlog
-updated: 2026-12-31 18:59
+column: doing
+updated: 2026-12-31 19:00
 brief: 'Finish the partial runs from nestcode-p0-followup-reps-ref-tests: omen ollama stage-1 screen (qwen3:14b,
   hermes3:8b/3b, phi3, qwen3:0.6b x pc/pct templates) and weak stage-2 arms (or-free-gemma31b pct tail, llama3.2:3b
   @ omen direct-vs-pct x reps2). Then heldout-score any completed rows and update evals/nestcode/reports/2026-12-30-p0-followup-reps-ref-tests.md
@@ -43,7 +43,7 @@ spec: 'Follow-up to card nestcode-p0-followup-reps-ref-tests (report evals/nestc
   arms have >=2 reps summarized, report updated.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798718391
   touched_paths:
   - evals/nestcode/heldout_rust.py
@@ -58,7 +58,7 @@ action:
   - host:tony-omen
   task_class: report_triage
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-30 04:16
     zero_commit: 2026-12-30 04:16
@@ -71,14 +71,8 @@ action:
   result: 'exit=3 task-20261231-182909-follow-up-to-card-nestcode-p0-.service: Failed with result ''exit-code''.
     | devin-task-20261231-182909-follow-up-to-card-nestcode-p0-.service: Consumed 35.403s CPU time over 30min 2.921s
     wall clock time, 1.3G memory peak.'
+  runner: tony-macbook
 comms:
-- at: 2026-12-30 11:10
-  from: chaba
-  text: 'primer injected 8 lesson(s): [nestcode-pseudocode-rust-eval] P0 pilot DONE + committed (dba6f8d): harness
-    arm; [nestcode-p0-followup-reps-ref-tests] primer injected 8 lesson(s): [nestcode-pse; [nestcode-p0-followup-tails]
-    primer injected 8 lesson(s): [nestcode-pseudocode-r; [nestcode-pseudocode-rust-eval] close-out: run-C hermes3:8b
-    pc arm harvested + f; [nestcode-qwen3-coder-8b-stage1-spec-gap] primer injected 8 lesson(s): "Spec-gap; [nestcode-qwen3-coder-8b-stage1]
-    primer injected 8 lesson(s):'
 - at: 2026-12-30 11:13
   from: tony-omen
   text: 'finished (failed): exit=1 evin-task-20261230-111006-follow-up-to-card-nestcode-p0-.service: Failed with
@@ -780,6 +774,9 @@ comms:
 - at: 2026-12-31 18:59
   from: chaba
   text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-31 19:29'
+- at: 2026-12-31 19:00
+  from: tony-macbook
+  text: claimed
 ref: OPS-3692
 claim:
-  since: 2026-12-31 18:28
+  since: 2026-12-31 19:00
