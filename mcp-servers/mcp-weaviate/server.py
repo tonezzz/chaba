@@ -6,8 +6,10 @@ performs hybrid BM25 + vector search over the SSOTDocument collection.
 """
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -15,6 +17,20 @@ from mcp.server.fastmcp import FastMCP
 mcp = FastMCP("mcp-weaviate")
 
 SEARCH_URL = os.environ.get("WEAVIATE_SEARCH_URL", "http://localhost:3002").rstrip("/")
+
+# Recurring-title dedupe (OPS-3762): shared with the retrieval bench so
+# both see identical post-processing. Degrade to identity if the repo
+# module is absent (e.g. partial checkout).
+try:
+    sys.path.insert(
+        0, str(Path(__file__).resolve().parents[2] / "scripts" / "weaviate"))
+    from hit_dedupe import dedupe_hits, hit_date_key  # noqa: E402
+except Exception:  # pragma: no cover - defensive fallback
+    def dedupe_hits(hits):  # type: ignore
+        return list(hits), 0
+
+    def hit_date_key(hit):  # type: ignore
+        return ""
 
 
 def _post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -42,20 +58,26 @@ def search_kb(
     limit: int = 10,
     type: str = "",
     category: str = "",
+    sort: str = "",
 ) -> str:
     """Semantic search over the KB/SSOT knowledge base.
 
     Uses hybrid BM25 + vector search with all-MiniLM-L6-v2 embeddings.
+    Recurring-title duplicates (focus-inbox events, dispatch outcomes,
+    spec-gap cards — N docs per event differing only by date/hash) are
+    collapsed to the newest sibling; `dedup.collapsed` reports how many
+    hits were folded away.
 
     Args:
         query: Natural language search query.
         limit: Max results to return (default 10, max 50).
         type: Optional filter by document type: ssot, kb, docs, architecture, session.
         category: Optional filter by category: infrastructure, apps, sessions, etc.
+        sort: "" (default, relevance) or "recent" (newest lastModified first).
 
     Returns:
-        JSON array of matching documents with title, path, type, similarity score,
-        content snippet, and tags.
+        JSON object with results (title, path, type, similarity score,
+        content snippet, tags), total, mode, and dedup stats.
     """
     if not query or not query.strip():
         return json.dumps({"error": "query is required"})
@@ -66,13 +88,17 @@ def search_kb(
     if category:
         filters["category"] = category
 
+    want = max(1, min(limit, 50))
+    # Over-fetch so title-dedupe can refill the page with distinct docs
+    # instead of shrinking it (recurring families run 5-10x duplicated).
+    fetch = min(max(want * 3, want), 50)
     try:
         payload: dict[str, Any] = {
             "query": query,
-            "limit": min(limit, 50),
+            "limit": fetch,
             "filters": filters,
         }
-        return json.dumps(_post("/search", payload), ensure_ascii=False, indent=2)
+        data = _post("/search", payload)
     except urllib.error.HTTPError as exc:
         return json.dumps({
             "error": f"Search API HTTP {exc.code}",
@@ -81,6 +107,22 @@ def search_kb(
         })
     except Exception as exc:
         return json.dumps({"error": str(exc), "search_url": SEARCH_URL})
+
+    hits = data.get("results") or []
+    kept, collapsed = dedupe_hits(hits)
+    if sort == "recent":
+        kept = sorted(kept, key=hit_date_key, reverse=True)
+    out_hits = kept[:want]
+
+    data["results"] = out_hits
+    data["total"] = len(out_hits)
+    data["mode"] = "hybrid+dedup"
+    data["dedup"] = {
+        "collapsed": collapsed,
+        "fetched": len(hits),
+        "surviving": len(kept),
+    }
+    return json.dumps(data, ensure_ascii=False, indent=2)
 
 
 @mcp.tool()

@@ -1117,13 +1117,16 @@ function nyItemHtml(it) {
 let lanesData = {q: null, dl: null, br: null, err: 0};
 async function pollLanes() {
   try {
-    // board4 adds two cheap reads for the fleet dock: /health (api
-    // uptime + outbox/wp-write vitals) and /lock-stats (held locks)
-    const extra = B4 ? [getApi('/health'), getApi('/lock-stats')] : [];
+    // board4 adds three cheap reads for the fleet dock: /health (api
+    // uptime + outbox/wp-write vitals), /lock-stats (held locks) and
+    // /fleet-vitals (latest host-vitals snapshot — load/mem/disk per
+    // host from the fleet-status producer, ~daily cadence)
+    const extra = B4 ? [getApi('/health'), getApi('/lock-stats'),
+                        getApi('/fleet-vitals')] : [];
     const [q, dl, br, ...rest] = await Promise.all([
       getApi('/queue'), getApi('/devin-lane'), getApi('/brake'), ...extra]);
     lanesData = {q, dl, br, hlth: rest[0] || null,
-                 locks: rest[1] || null, err: 0};
+                 locks: rest[1] || null, fv: rest[2] || null, err: 0};
   } catch (e) { lanesData.err++; }
   renderLanes();
   if (B4) renderFleet();
@@ -2124,7 +2127,7 @@ function renderFleet() {
   const collapsed = !!panelCollapsed.fleet;
   const cls = 'dock' + (collapsed ? ' collapsed' : '');
   if (el.className !== cls) el.className = cls;
-  const {q, hlth, locks} = lanesData;
+  const {q, hlth, locks, fv} = lanesData;
   const queued = (q && Array.isArray(q.queued)) ? q.queued : [];
   const claimed = (q && Array.isArray(q.claimed)) ? q.claimed : [];
   const waiting = (q && Array.isArray(q.human_waiting)) ? q.human_waiting : [];
@@ -2169,6 +2172,44 @@ function renderFleet() {
     ((hosts[b].active || []).length - (hosts[a].active || []).length)
     || ((canClaim[b] || 0) - (canClaim[a] || 0))
     || a.localeCompare(b));
+  // host vitals — /fleet-vitals is the fleet-status producer's latest
+  // snapshot (~daily cadence, not live). Normalize dash/underscore so
+  // queue host ids match probe aliases; a stale/missing/failed read
+  // renders cells dimmed or '—', never a crash.
+  const fvHosts = (fv && fv.ok !== false && fv.hosts
+                   && typeof fv.hosts === 'object') ? fv.hosts : {};
+  const fvBy = {};
+  for (const [k, v] of Object.entries(fvHosts))
+    fvBy[String(k).replace(/-/g, '_')] = v;
+  const fvAge = (fv && typeof fv.age_s === 'number') ? fv.age_s : null;
+  const fvStale = fvAge == null || fvAge > ((fv && fv.stale_after_s) || 93600)
+                  || !!(fv && fv.stale);
+  const vitCell = (h) => {
+    const v = fvBy[String(h).replace(/-/g, '_')];
+    if (!v)
+      return '<td class="pr-2 py-px text-slate-700" title="no vitals snapshot for this host">—</td>';
+    const num = x => (typeof x === 'number' && isFinite(x)) ? x : null;
+    const ld = num(v.load), mem = num(v.mem_avail), dsk = num(v.disk);
+    const memC = mem == null ? 'text-slate-600'
+      : mem < 5 ? 'text-red-400' : mem < 10 ? 'text-amber-300'
+      : 'text-slate-300';
+    const dskC = dsk == null ? 'text-slate-600'
+      : dsk > 95 ? 'text-red-400' : dsk > 85 ? 'text-amber-300'
+      : 'text-slate-300';
+    const bits = [`load1 ${ld == null ? '?' : ld.toFixed(2)}`,
+                  `mem avail ${mem == null ? '?' : mem + '%'}`,
+                  `disk used ${dsk == null ? '?' : dsk + '%'}`];
+    if (num(v.failed)) bits.push(`${v.failed} failed unit(s)`);
+    if (v.reboot) bits.push('reboot required');
+    if (num(v.upgradable)) bits.push(`${v.upgradable} upgradable pkgs`);
+    const tip = `vitals snapshot ${fv && fv.at ? fv.at : '?'} ` +
+      `(${fvAge == null ? '?' : agoS(fvAge)} ago)` +
+      (fvStale ? ' — STALE' : '') + '\n' + bits.join(' · ');
+    return `<td class="pr-2 py-px whitespace-nowrap${fvStale ? ' opacity-60' : ''}" title="${esc(tip)}">` +
+      `<span class="text-slate-400">${ld == null ? '·' : ld.toFixed(2)}</span> ` +
+      `<span class="${memC}">${mem == null ? '·' : mem + '%'}</span> ` +
+      `<span class="${dskC}">${dsk == null ? '·' : dsk + '%'}</span></td>`;
+  };
   if (names.length) {
     const topWhy = h => {
       const w = blkWhy[h];
@@ -2178,6 +2219,7 @@ function renderFleet() {
     body += '<div class="mt-1.5 overflow-x-auto"><table class="w-full text-[11px] leading-4">' +
       '<thead><tr class="text-slate-500 text-left whitespace-nowrap">' +
       '<th class="pr-2 font-normal">host</th><th class="pr-2 font-normal">hb</th>' +
+      '<th class="pr-2 font-normal" title="machine vitals from the fleet-status snapshot (~daily): load1 · mem avail% · disk used%">vitals</th>' +
       '<th class="pr-2 font-normal text-right" title="live runner claims">▶</th>' +
       '<th class="pr-2 font-normal text-right" title="queued cards this host can claim">+elig</th>' +
       '<th class="pr-2 font-normal text-right" title="blocked verdicts">~blk</th>' +
@@ -2203,6 +2245,7 @@ function renderFleet() {
       body += `<tr class="border-t border-slate-800/60" title="${esc(tip)}">` +
         `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ` <span class="text-orange-300">⊘${esc(unavail)}</span>` : ''}</td>` +
         `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</td>` +
+        vitCell(h) +
         `<td class="pr-2 py-px text-right text-sky-300">${act || ''}</td>` +
         `<td class="pr-2 py-px text-right text-sky-200/80">${canClaim[h] || 0}</td>` +
         `<td class="pr-2 py-px text-right text-slate-500">${blk[h] || ''}</td>` +
@@ -2247,12 +2290,14 @@ function renderFleet() {
   }
   const held = (locks && locks.held_now) ? Object.keys(locks.held_now).length : 0;
   if (held) vit.push(`<span class="text-amber-300">${held} lock${held > 1 ? 's' : ''} held</span>`);
+  if (fvAge != null)
+    vit.push(`<span class="${fvStale ? 'text-amber-300' : ''}">vitals snap ${agoS(fvAge)} ago${fvStale ? ' (stale)' : ''}</span>`);
   if (vit.length)
     body += `<div class="text-[10px] text-slate-500 mt-1.5">${vit.join(' · ')}</div>`;
 
   const hostCount = names.length;
   const full = dockHeadHtml('Fleet', hostCount, collapsed,
-    'fleet at one glance — pipeline flow, per-host claims + queue capacity, api vitals (read-only, 30s refresh)') +
+    'fleet at one glance — pipeline flow, per-host claims + queue capacity + vitals snapshot, api vitals (read-only, 30s refresh)') +
     `<div class="dock-body">${body || '<div class="text-[11px] text-slate-600 italic px-1 py-2">no queue data yet</div>'}</div>`;
   if (el.dataset.fleetsig === full) return;
   el.dataset.fleetsig = full;

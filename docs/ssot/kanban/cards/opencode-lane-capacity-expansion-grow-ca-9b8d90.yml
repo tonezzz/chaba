@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-30 21:06
+updated: 2026-12-31 07:54
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -48,7 +48,7 @@ action:
   executor: devin
   lane: free_lane
   status: queued
-  queued_at: 1798595578
+  queued_at: 1798678269
   attempts: 0
   sweep:
     conflict_sig: 8b0a9951273d|scripts/devin/runner-tooling.manifest.json
@@ -59,121 +59,10 @@ action:
     spec_cov_carded: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
     zero_commit_streak: 0
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
+  result: 'exit=0 /share/devin-dispatch/tasks/20261231-000101-phase-1-pool-expansion-no-code/transcript.json | devin-task-20261231-000101-phase-1-pool-expansion-no-code.service:
+    Consumed 37.319s CPU time over 8min 13.228s wall clock time, 649.6M memory peak.'
 ref: OPS-3725
 comms:
-- at: 2026-12-29 11:11
-  from: devin
-  text: 'attempt 8 done: outcome doc committed (5b0ce96). No new code needed — phases 1/2/6 verified live across
-    5 hosts (tony-dell joined the S3 pool). Phase 5 blocker found + requested: GEMINI_FREE_KEYS_07/_08 are empty
-    placeholders in mddb-gemini.env on idc02+idc03; Phase 3 awaits Tony''s attested S3->S4 lane_gate run on idc02.'
-- at: 2026-12-29 11:21
-  from: con01
-  text: 'finished (ok): exit=0 –5 partial/not-done. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261229-110824-phase-1-pool-ex'
-- at: 2026-12-29 11:21
-  from: chaba
-  text: ran under executor=devin provider=devin model=swe-2-flash-medium
-- at: 2026-12-29 11:21
-  from: chaba
-  text: pushed dispatch/20261229-110824-phase-1-pool-expansion-no-code to origin
-- at: 2026-12-29 11:21
-  from: chaba
-  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
-- at: 2026-12-29 11:21
-  from: chaba
-  text: 'test gate timed out — docs-only diff merged anyway (gate: timeout-override)'
-- at: 2026-12-29 11:21
-  from: chaba
-  text: auto-merged 8bd7c4f9 (dispatch/20261229-110824-phase-1-pool-expansion-no-code) → origin/master
-- at: 2026-12-29 11:21
-  from: chaba
-  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-110824-phase-1-pool-expansion-no-code,
-    branch dispatch/20261229-110824-phase-1-pool-expansion-no-code'
-- at: 2026-12-29 11:23
-  from: chaba
-  text: 'merge-sweep: verified — held in review (open request(s) [''phase-5-blocker-gemini-free-ke''] block close)'
-- at: 2026-12-29 11:23
-  from: chaba
-  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
-    (3 item(s): Phase 3 — S4 artifact_write: lane_gate promote evidence (5 verified write jobs + rollback drills)
-    on idc02, then promote; Phase 4 — S5 branch-code: enable profile, pick strong-tier model, independent verifier
-    + promote evidence; Phase 5 — mint GEMINI_FREE_KEYS_07/_08, restore exhausted flash-free legs after ~07:00Z
-    reset)'
-- at: 2026-12-29 15:53
-  from: tony
-  text: 'answered phase-5-blocker-gemini-free-keys-07-08-a-20d2b3: Wire _07/_08 legs now anyway (will 403 until
-    keys land)'
-- at: 2026-12-29 15:53
-  from: chaba
-  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
-- at: 2026-12-29 15:54
-  from: tony
-  text: queued for processing
-- at: 2026-12-29 15:54
-  from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): ada-opencode-approval-probe (host:idc02); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap
-    (host:tony-omen); chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap (host:con01); chaba-phone-termux-offload-spec-gap-spec-gap
-    (host:con01) — auto-extracted hints, verify before parallel dispatch'
-- at: 2026-12-29 15:54
-  from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 15:54
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 0.90 > 0.8)'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
-- at: 2026-12-29 15:55
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
-- at: 2026-12-29 15:57
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.98 > 1.5)'
-- at: 2026-12-29 16:00
-  from: chaba
-  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 16:03
-  from: devin
-  text: 'Triage (2026-12-29): blocked/queued (capacity) — queued but deferred by fleet devin concurrency cap. spec_verified
-    2026-12-28. Next: retry when cap clears; keep as capacity plan driver.'
-- at: 2026-12-29 16:04
-  from: chaba
-  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
-- at: 2026-12-29 16:04
-  from: con01
-  text: claimed
-- at: 2026-12-29 16:05
-  from: chaba
-  text: started devin-task-20261229-160542-phase-1-pool-expansion-no-code on con01 (dispatch executor=devin)
-- at: 2026-12-29 16:05
-  from: chaba
-  text: 'primer injected 8 lesson(s): [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 8 (110824, con01):
-    re-; [opencode-lane-capacity-expansion-grow-ca-9b8d90] merge-sweep: dispatch/20261229; [opencode-lane-capacity-expansion-grow-ca-9b8d90]
-    merge-sweep: landing devin-tas; [opencode-lane-capacity-expansion-grow-ca-9b8d90] primer injected 8 lesson(s):
-    [; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile admission refus; lane_envelope stage/lane
-    mismatch (S3 envelope staged on an S'
-- at: 2026-12-29 16:10
-  from: chaba
-  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
-    isn''t auto-merged; auto-retry queued (attempt 2/2) (column -> backlog)'
-- at: 2026-12-29 16:10
-  from: chaba
-  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report ''failed'') — unmerged partial work
-    isn''t auto-merged; auto-retry queued (attempt 2/2)'
-- at: 2026-12-29 16:16
-  from: chaba
-  text: 'idc03 defers: fleet devin-lane gate: fleet devin concurrency cap reached — another session holds the slot'
-- at: 2026-12-29 16:16
-  from: con01
-  text: claimed
 - at: 2026-12-29 16:19
   from: chaba
   text: started devin-task-20261229-161852-phase-1-pool-expansion-no-code on con01 (dispatch executor=devin)
@@ -797,6 +686,133 @@ comms:
 - at: 2026-12-30 21:06
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:35
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:36
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 22:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-30 23:48
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.23 > 0.75)'
+- at: 2026-12-30 23:50
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:51
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:52
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 00:00
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-31 00:01
+  from: chaba
+  text: started devin-task-20261231-000101-phase-1-pool-expansion-no-code on tony-macbook (dispatch executor=devin)
+- at: 2026-12-31 00:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-lane-promote-con01-lane-stage-s-f4f0d3] primer injected 8 lesson(s):
+    [; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 12 (mn01) DONE — verif; [opencode-lane-capacity-expansion-grow-ca-9b8d90]
+    attempt 13 (con01) DONE — veri; [opencode-lane-capacity-expansion-grow-ca-9b8d90] attempt 9 (160542, con01):
+    Pha; [timer-alert-idc03-fleet-jobs-report] finished (failed): profile admission refus; lane_envelope stage/lane
+    mismatch (S3 envelope staged on an S'
+- at: 2026-12-31 00:09
+  from: devin
+  text: 'attempt 15 (tony-macbook) DONE — commits 4524775+1ae2c57 on dispatch/20261231-000101. Recovered stranded
+    attempt-14 outcome doc (its config hunk was already in master). NEW WORK: Phase 5 COMPLETE — post-07:00Z-reset
+    probes showed gemini-3.5-flash healthy on ALL 10 free keys (_02/_03 recovered, _06 rotated valid); restored
+    _02/_03 legs so flash-free=10/10 in repo stacks/idc02/litellm/config.yaml AND live idc02 (~/.config/litellm/config.yaml,
+    backup .bak-ops3530-20261230-1715), litellm restarted, '
+- at: 2026-12-31 00:14
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261231-000101-phase-1-pool-expansion-no-code/transcript.json
+    | devin-task-20261231-'
+- at: 2026-12-31 00:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-31 00:14
+  from: chaba
+  text: pushed dispatch/20261231-000101-phase-1-pool-expansion-no-code to origin
+- at: 2026-12-31 00:14
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 00:14
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 00:14
+  from: chaba
+  text: auto-merged 4aa734e3 (dispatch/20261231-000101-phase-1-pool-expansion-no-code) → origin/master
+- at: 2026-12-31 00:14
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-000101-phase-1-pool-expansion-no-code,
+    branch dispatch/20261231-000101-phase-1-pool-expansion-no-code'
+- at: 2026-12-31 07:51
+  from: tony
+  text: queued for processing
+- at: 2026-12-31 07:51
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (host:idc02);
+    chaba-pytest-suite-tony-omen-44-failures (host:tony-omen); checkout-untracked-artifact-hygiene (host:idc02,
+    host:mn01); claude-lane-billing-dead-queue-keeps-rou-918b44 (host:idc02, host:tony-omen) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-31 07:51
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:51
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:51
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:51
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-31 07:54
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -931,6 +947,5 @@ requests:
   suggested: tony-fasttrack — I run lane_gate fast-track S3->S4 on idc02 myself
   answer: tony-fasttrack — I run lane_gate fast-track S3->S4 on idc02 myself
 claim:
-  since: 2026-12-30 05:28
+  since: 2026-12-31 00:00
 review_kind: verify
-awaiting_action: true

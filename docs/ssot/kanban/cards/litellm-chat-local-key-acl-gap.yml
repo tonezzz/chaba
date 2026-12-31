@@ -1,0 +1,229 @@
+id: litellm-chat-local-key-acl-gap
+title: Audit chat-local callers still on mddb-gemini.env LITELLM_KEY (403 key_model_access_denied)
+column: backlog
+updated: 2026-12-31 07:44
+brief: 'Found during roster-shim-idc03-install (2026-12-31): nest-ask.py via mddb-gemini.env LITELLM_KEY got 403
+  key_model_access_denied on model chat-local at the idc02 gateway; litellm-chaba.env (chaba virtual key) answers
+  200. Fleet chat-local jobs already use litellm-chaba.env, but scripts/ada/litellm_chat.py still defaults LITELLM_ENV_FILE->mddb-gemini.env
+  with DEFAULT_MODEL=chat-local — any caller relying on the default 403s.'
+priority: low
+tags:
+- litellm
+- secrets
+- idc03
+spec: 'On idc03: (1) grep callers of scripts/ada/litellm_chat.py / news-digest.py / wp-comment-sync.py that reach
+  the litellm gateway with model chat-local and no LITELLM_ENV_FILE/LITELLM_KEY override — list them. (2) For each
+  live caller decide: repoint env_file to ~/.config/secrets/litellm-chaba.env (ssot.jobs.yml env_file pattern) OR
+  grant chat-local to the mddb-gemini key in the idc02 litellm config if that key is meant to be generic. (3) If
+  litellm_chat.py default is the only gap, change DEFAULT_ENV_FILE or add a fallback chain (chaba env first, mddb-gemini
+  second) and note in docstring. (4) Verify one real chat-local call per affected caller. Never print key values.'
+action:
+  type: dispatch
+  lane: codemod
+  touched_paths:
+  - host:idc02
+  - host:idc03
+  - scripts/ada/litellm_chat.py
+  status: queued
+  queued_at: 1798654986
+ansible: 'na: uncategorized — triage on first touch'
+ref: SEC-3789
+comms:
+- at: 2026-12-31 01:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:idc03) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''roster-shim-idc03-install'' (doing/running shares config, during,
+    install, roster, shim)'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares 200,
+    print, secret)'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares config, gemini, secret, value, virtual)'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares during,
+    them)'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares pattern, them)'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares ask, decide)'
+- at: 2026-12-31 01:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board4-fleet-table-mark-suspended-claim-3e6f56'' (backlog/queued
+    shares denied)'
+- at: 2026-12-31 01:23
+  from: chaba
+  text: queued for processing
+- at: 2026-12-31 01:23
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); chaba-phone-persona-gated-claim-human-check (host:idc03) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-31 01:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.02 > 0.7)'
+- at: 2026-12-31 01:23
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.57 > 1.5)'
+- at: 2026-12-31 01:24
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:24
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:24
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:27
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:31
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-31 01:40
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.82 > 0.75)'
+- at: 2026-12-31 01:45
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.88 > 0.8)'
+- at: 2026-12-31 02:00
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-31 02:13
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:14
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:21
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:26
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:45
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:57
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 03:24
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-31 03:48
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:48
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~28m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 04:18
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~257s left)'
+- at: 2026-12-31 04:18
+  from: chaba
+  text: 'mn01 defers: staggered release window (~53s left)'
+- at: 2026-12-31 04:19
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~138s left)'
+- at: 2026-12-31 04:19
+  from: chaba
+  text: 'con01 defers: staggered release window (~57s left)'
+- at: 2026-12-31 04:20
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:22
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:22
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:23
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 06:41
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 07:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-31 07:41
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.06 > 0.75)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 07:44
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+claim: {}

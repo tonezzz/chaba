@@ -1,0 +1,120 @@
+id: 2026-12-31-chaba-phone-supervisor-reconcile
+title: "chaba-phone supervisor reconcile (OPS-3008) — ONE hierarchy: svc.sh daemon owns all leaves, nest-agent.py is phone-home only"
+card: chaba-phone-supervisor-reconcile
+ref: OPS-3008
+parent_cards: [honor-phone-devnest-edge-eval (OPS-0061), phone-node-service-drift-start-all (OPS-3567)]
+date: 2026-12-31
+dispatch: 20261231-005628-two-supervisors-now-coexist-on
+host: con01 (authoring + local unit test) -> idc03 (deploy via phone-node.yml deploy-stack) -> Honor X5d
+status: code-complete, unit-tested locally — LIVE DEPLOY PENDING (Termux frozen ~4h at authoring; phone-dependent done-whens expect multi-hour blocks per KNOWN_PITFALLS)
+
+summary: |
+  Two supervisors coexisted on the Honor X5d: nest-agent.py (watchdog +
+  heartbeat + phone-cmd, built 2026-12-18) and ~/svc.sh (per-service
+  respawn wrappers invoked by start-all.sh, added 2026-12-22). Both
+  could restart the same leaf -> restart storms / split-brain. Reconciled
+  into the agreed asymmetric hierarchy: svc.sh is now a supervisor
+  DAEMON owning every leaf; nest-agent.py keeps only phone-home logic
+  plus a last-resort "is svc.sh alive" check.
+
+  IMPORTANT spec correction found in card comms (2026-12-22 20:05): the
+  on-device svc.sh was NEVER a daemon — it was a per-service respawn
+  wrapper (backoff 5s x6 -> 30s cap) called by start-all.sh's pgrep-
+  guarded sup() calls. The reconcile therefore REPLACES both files with
+  new canonical versions rather than editing in place.
+
+design: |
+  Boot chain (unchanged): ~/.termux/boot/00-start.sh -> ~/start-all.sh
+    -> ~/svc.sh (daemon) -> leaves per ~/.chaba-services.conf.
+
+  start-all.sh — flock-serialized (~/.start-all.flock, wait 60s) entry
+    point. ONLY ensures the svc.sh daemon runs: liveness = flock probe
+    on ~/.svc-daemon.lock (daemon holds it for life). Invoked by boot,
+    phone-watchdog ssh-recovery, nest-agent last-resort, phone-cmd
+    `restart`, ~/.bashrc hook. Never supervises leaves itself.
+
+  svc.sh — supervisor daemon. flock ~/.svc-daemon.lock single-instance;
+    10s tick re-reads ~/.chaba-services.conf (live add/remove/edit);
+    per-service state in ~/.svc-state/; >=3 quick fails -> 300s cooldown
+    (a stable 90s uptime resets the counter); optional health-url probe
+    every 60s -> 3 consecutive non-200 -> kill + respawn; per-service
+    logs ~/.svc-state/<name>.log; ~/svc.log bounded 512K rotate.
+    Liveness checks: `pgrep:<ERE>` (comma = OR alternatives) or
+    `tcp:<port>` (127.0.0.1 connect + banner bytes — used for sshd
+    because `pgrep -f 'sshd.*8022'` NEVER matches the real cmdline and a
+    CachedFreezer-frozen sshd accepts TCP but sends no banner).
+    require-path field lets retired/missing files self-disable.
+
+  nest-agent.py — leaf of svc.sh (respawn owned by supervisor). Keeps:
+    heartbeat -> /job honor-x5d (15min), phone-cmd channel (2min poll,
+    allowlisted verbs + exec), store-and-forward outbox, pidfile
+    single-instance guard. ADDED: ensure_supervisor() every 60s —
+    pgrep 'svc[.]sh' + flock test on ~/.svc-daemon.lock; dead ->
+    start-all.sh. REMOVED: heal() leaf checks (sshd/phoneapp/dcim),
+    ensure_opencode_proxy() + proxy health watch (moved into svc.sh
+    conf health-url), SERVICES list, proxy globals. `restart` verb:
+    svc|supervisor -> kill daemon + start-all; agent|nest -> execv
+    self-restart; leaf names -> pkill + start-all (svc.sh respawns).
+
+  chaba-services.conf — TSV leaf table (name, check, require-path,
+    start-cmd, health-url). Leaves: sshd(tcp:8022), phoneapp.py, 
+    telemetry.py (require-path guarded — LIVE de-facto per OPS-3567),
+    nest-agent.py, opencode-proxy (pgrep script|socat + /global/health
+    probe). RETIRED documented do-not-re-add: board-watch.py,
+    dcim-sync-loop.sh (native InboxAgent/DcimSyncWorker replacements).
+
+files: |
+  Canonical (this commit):
+    scripts/host/chaba-phone/svc.sh            — supervisor daemon (new)
+    scripts/host/chaba-phone/start-all.sh      — flock launcher (rewritten)
+    scripts/host/chaba-phone/chaba-services.conf— leaf table -> ~/.chaba-services.conf
+    scripts/host/chaba-phone/nest-agent.py     — leaf-only agent (healed stripped)
+    ansible/playbooks/phone-node.yml           — new gated verb deploy-stack
+  On-device (after deploy-stack): ~/svc.sh ~/start-all.sh
+    ~/.chaba-services.conf ~/nest-agent.py ~/nest_outbox.py
+    (timestamped .bak-* of each pre-deploy file kept on phone)
+
+deploy: |
+  ansible/playbooks/phone-node.yml -e phone_action=deploy-stack
+    -e phone_apply=true -e card_id=chaba-phone-supervisor-reconcile
+    --limit idc03
+  Sequence: resolve canonical src on idc03 -> timestamped backups ->
+  scp 5 files -> sha256 verify all -> chmod -> bash ~/start-all.sh
+  (daemon ADOPTS live leaves via pgrep checks — no restart storm) ->
+  verify daemon+leaves+sshd banner -> pkill nest-agent (supervisor
+  guard asserted first) -> wait respawn -> report. proxy-apply verb
+  kept for compat; its start-all stanza is harmless under the new
+  file (port-guarded) — opencode-proxy is now a conf leaf.
+
+local_verification: |
+  svc.sh + start-all.sh exercised on con01 with HOME=/tmp/svc-test:
+  - daemon spawn via start-all (flock), second start-all = silent no-op,
+    direct second svc.sh = clean flock-exit
+  - dead leaf -> respawn next tick (fail #1, #2 observed)
+  - 3rd quick fail -> cooldown armed + last spawn; during cooldown
+    dead leaf NOT respawned, throttle-logged once per 300s
+  - log lines single-copy after fix (log() stdout-only; start-all owns
+    the ~/svc.log redirect — was double-logging)
+  - BUG FOUND+FIXED by test: sw() arg order wrote state to wrong
+    filenames (fails/cooldown/hf never persisted) — caught because
+    cooldown never engaged; fixed to sw <name> <field> <value>
+  bash -n + py_compile clean on all files.
+
+pending_live_verification: |
+  Card VERIFY block (kill each service -> exactly one restart by svc.sh;
+  kill svc.sh -> nest-agent revives; kill nest-agent -> svc.sh revives;
+  24h no-duplicate check) + MDDB device-state update all require the
+  phone UNFROZEN. At authoring: Termux stack frozen ~4h (ssh :8022
+  banner timeout via idc03 jump, phoneapp :8000 dead, adb mDNS endpoint
+  offline); native Chaba app alive (vc131) and auto-revive already
+  firing ~30min cadence. Run deploy-stack + the kill-matrix when ssh
+  returns; expected adoption path means deploy itself restarts nothing.
+
+terminal_case: |
+  Both supervisors dead -> only Termux reopen / device boot revives
+  (00-start.sh -> start-all.sh). The native foreground Chaba app's
+  revive verb (OPS-0075 lane) is the last external poke. svc.sh being
+  dead while leaves live is self-healing via nest-agent 60s check;
+  nest-agent dead while svc.sh lives is self-healing via svc.sh leaf
+  respawn — the asymmetric pair covers single-supervisor loss; only
+  double-loss needs external revive.

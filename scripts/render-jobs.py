@@ -133,6 +133,43 @@ def validate(man):
     cfg = man.get("config", {})
     hosts = set(cfg.get("repo", {}))
     tick = dur_s(cfg.get("dispatcher_min_interval", "60s"))
+    shed = cfg.get("saturation_shed") or {}
+    if not isinstance(shed, dict):
+        errs.append("config.saturation_shed must be a host-keyed map")
+        shed = {}
+    for host, pol in shed.items():
+        if host not in hosts:
+            errs.append(f"config.saturation_shed.{host}: host not in config.repo")
+            continue
+        if not isinstance(pol, dict):
+            errs.append(f"config.saturation_shed.{host}: must be a map")
+            continue
+        if "enabled" in pol and not isinstance(pol["enabled"], bool):
+            errs.append(f"config.saturation_shed.{host}: enabled must be a bool")
+        for key in ("load_per_core_enter", "load_per_core_exit"):
+            try:
+                float(pol.get(key, 0))
+            except (TypeError, ValueError):
+                errs.append(f"config.saturation_shed.{host}: {key} must be numeric")
+        for key in ("enter_samples", "exit_samples"):
+            try:
+                if int(pol.get(key, 0)) < 1:
+                    raise ValueError
+            except (TypeError, ValueError):
+                errs.append(f"config.saturation_shed.{host}: {key} must be a positive int")
+        if pol.get("enabled") and not pol.get("flag_path"):
+            errs.append(f"config.saturation_shed.{host}: enabled policy needs flag_path")
+        ex = pol.get("exempt_jobs", [])
+        if ex is not None and not (
+            isinstance(ex, list) and all(isinstance(x, str) for x in ex)
+        ):
+            errs.append(f"config.saturation_shed.{host}: exempt_jobs must be a list of job ids")
+    job_ids = {j.get("id") for j in man.get("jobs", [])}
+    for host, pol in shed.items():
+        if isinstance(pol, dict):
+            for jid in pol.get("exempt_jobs") or []:
+                if jid not in job_ids:
+                    errs.append(f"config.saturation_shed.{host}: unknown exempt job {jid}")
     for j in man.get("jobs", []):
         jid = j.get("id", "?")
         for f in ("id", "name", "host", "dispatch", "exec"):
@@ -159,6 +196,8 @@ def validate(man):
                 )
         if j.get("dispatch") == "systemd" and "on_calendar" not in j and "every" not in j:
             errs.append(f"{jid}: systemd jobs need on_calendar: or every:")
+        if "saturation_shed" in j and not isinstance(j["saturation_shed"], bool):
+            errs.append(f"{jid}: saturation_shed must be a bool when present")
         if j.get("dispatch") == "systemd":
             # job-run-metadata-unified-sink contract: every systemd job
             # must declare emit intent — true wires the ExecStopPost
@@ -228,6 +267,15 @@ def render_service(j, man):
     if j.get("start_limit_interval") is not None:
         lines.append(f"StartLimitIntervalSec={systemd_dur(j['start_limit_interval'])}")
         lines.append(f"StartLimitBurst={int(j['start_limit_burst'])}")
+    # Saturation shedding (OPS-3744): a host-local watchdog owns the flag;
+    # the renderer only wires the start predicate. While the flag exists,
+    # non-exempt timer starts skip cleanly instead of adding batch work to
+    # an already saturated host. Exemptions are host policy because they
+    # are control-plane/datastore protectors, not ordinary batch work.
+    shed = (cfg.get("saturation_shed") or {}).get(j.get("host")) or {}
+    if shed.get("enabled") and j.get("saturation_shed", True) \
+            and j.get("id") not in set(shed.get("exempt_jobs") or []):
+        lines.append(f"ConditionPathExists={esc('!' + str(shed['flag_path']))}")
     # condition_path: string or list — unit is skipped (not failed) when
     # absent; for jobs whose ExecStart lands via a not-yet-merged branch.
     cp = j.get("condition_path")

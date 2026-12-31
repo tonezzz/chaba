@@ -11,6 +11,7 @@
 #
 # Env:  MDDB_URL   (default http://100.102.134.91:11026/v1 — idc03 tailnet)
 #       NEST_ROLE  (e.g. apple-silicon-workstation)
+#       OLLAMA_VERSION_URL  optional ollama /api/version probe override
 #       HEARTBEAT_EXTRA_CMD  optional command adding a "extra" JSON field
 #
 # Install (macOS): deploy alongside net.adanest.heartbeat.plist.
@@ -42,7 +43,8 @@ lan_ip() {
 }
 
 svc_ollama() {
-  curl -s -m 3 -o /dev/null -w "%{http_code}" "http://127.0.0.1:11434/api/version" 2>/dev/null | grep -q 200 \
+  url="${OLLAMA_VERSION_URL:-http://127.0.0.1:11434/api/version}"
+  curl -s -m 3 -o /dev/null -w "%{http_code}" "$url" 2>/dev/null | grep -q 200 \
     && echo true || echo false
 }
 

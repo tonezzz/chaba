@@ -1,12 +1,18 @@
 id: settrade-api-market-data-investigation
 title: Settrade API investigation — odd-lot + intraday market data access
 column: backlog
-updated: 2026-12-30 18:22
+updated: 2026-12-31 07:53
 tags:
 - trading
 - set
 - data-source
-spec: 'From report-win-manipulation-study (KNB-3124) addendum 4. Goal: determine whether Settrade API (api.settrade.com) can provide (a) odd-lot trade data and (b) intraday bars for tier-2 microcaps — the missing data layer for pump-and-dump detection. Current state: only email sync exists (scripts/settrade_email_sync.py, Hotmail Graph); NO API credentials in ~/.config/secrets. Blocker: needs Tony to register a Settrade API app (app key/secret) at the developer portal, OR confirm whether retail accounts include API access. Investigation steps once creds exist: enumerate market-data endpoints, test odd-lot availability per-symbol, compare coverage vs Yahoo. Related: set-dist-climax-scanner (DEV-3208), set-intraday-watchlist shipped 2026-12-25 (master 6622bd7adc7).'
+spec: 'From report-win-manipulation-study (KNB-3124) addendum 4. Goal: determine whether Settrade API (api.settrade.com)
+  can provide (a) odd-lot trade data and (b) intraday bars for tier-2 microcaps — the missing data layer for pump-and-dump
+  detection. Current state: only email sync exists (scripts/settrade_email_sync.py, Hotmail Graph); NO API credentials
+  in ~/.config/secrets. Blocker: needs Tony to register a Settrade API app (app key/secret) at the developer portal,
+  OR confirm whether retail accounts include API access. Investigation steps once creds exist: enumerate market-data
+  endpoints, test odd-lot availability per-symbol, compare coverage vs Yahoo. Related: set-dist-climax-scanner (DEV-3208),
+  set-intraday-watchlist shipped 2026-12-25 (master 6622bd7adc7).'
 ref: OPS-3320
 comms:
 - at: 2026-12-25 09:46
@@ -17,10 +23,12 @@ comms:
   text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
 - at: 2026-12-25 09:46
   from: chaba
-  text: 'possible duplicate/overlap: live card ''set-dist-climax-scanner'' (backlog/idle shares climax, dist, microcap, scanner)'
+  text: 'possible duplicate/overlap: live card ''set-dist-climax-scanner'' (backlog/idle shares climax, dist, microcap,
+    scanner)'
 - at: 2026-12-25 09:46
   from: chaba
-  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm, credential, secret)'
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm, credential,
+    secret)'
 - at: 2026-12-25 09:46
   from: chaba
   text: 'possible duplicate/overlap: live card ''aihub-bridge-hardening'' (backlog/idle shares dump, settrade)'
@@ -29,34 +37,57 @@ comms:
   text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares dump, settrade)'
 - at: 2026-12-25 09:46
   from: chaba
-  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares bar, intraday, register, symbol, yahoo)'
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares bar, intraday, register,
+    symbol, yahoo)'
 - at: 2026-12-25 09:46
   from: chaba
   text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares symbol, trade, yahoo)'
 - at: 2026-12-25 09:46
   from: chaba
-  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares master, related)'
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares master,
+    related)'
 - at: 2026-12-25 09:50
   from: devin
-  text: 'Odd-lot dig done (report addendum 5). CANONICAL SOURCE FOUND: SET Market Data API marketplace.set.or.th — OAQ security-stat endpoint includes EQSO/EQIO odd-lot segments + oddLotFlag on quote API. Free api-key via set.or.th/smartmarketplace (SET-assigned credentials — likely needs email request to infoproducts@set.or.th). Verified live: endpoints respond (400 without key, no Incapsula). ALSO found on settrade.com public API (warmed-session access works): /api/set/biglot (daily block trades/symbol'
+  text: 'Odd-lot dig done (report addendum 5). CANONICAL SOURCE FOUND: SET Market Data API marketplace.set.or.th
+    — OAQ security-stat endpoint includes EQSO/EQIO odd-lot segments + oddLotFlag on quote API. Free api-key via
+    set.or.th/smartmarketplace (SET-assigned credentials — likely needs email request to infoproducts@set.or.th).
+    Verified live: endpoints respond (400 without key, no Incapsula). ALSO found on settrade.com public API (warmed-session
+    access works): /api/set/biglot (daily block trades/symbol'
 - at: 2026-12-25 15:05
   from: devin
-  text: 'Credentials received + stored at ~/.config/secrets/set-marketplace.env (SET_API_KEY 16ch, SET_API_SECRET 44ch). VERIFICATION FAILED: all marketplace.set.or.th endpoints return ''api key doesn''t found'' with header api-key (correct per spec PDF). Likely cause: these are the SMART Marketplace APP credentials — spec step 3 says you must log into smartmarketplace and CREATE an API key there; the generated key is probably a different value than the app id. OR the key needs product entitlement/propagati'
+  text: 'Credentials received + stored at ~/.config/secrets/set-marketplace.env (SET_API_KEY 16ch, SET_API_SECRET
+    44ch). VERIFICATION FAILED: all marketplace.set.or.th endpoints return ''api key doesn''t found'' with header
+    api-key (correct per spec PDF). Likely cause: these are the SMART Marketplace APP credentials — spec step 3
+    says you must log into smartmarketplace and CREATE an API key there; the generated key is probably a different
+    value than the app id. OR the key needs product entitlement/propagati'
 - at: 2026-12-25 17:19
   from: devin
-  text: 'Update 2026-12-25 (devin session): Settrade Open API (open-api.settrade.com) evaluated and ruled OUT for market data — it is a broker trading API (account/orders/portfolio for algo order placement), not a market-data feed; no odd-lot endpoints. Auth = ECDSA-signed login at /api/oam/v1/{broker_id}/broker-apps/{app_code}/login; Tony''s saved Application ID/Secret are the right credential type but the app is not registered under his broker TNS/Thanachart (016 returns BrokerApp not found; ALGO apps e'
+  text: 'Update 2026-12-25 (devin session): Settrade Open API (open-api.settrade.com) evaluated and ruled OUT for
+    market data — it is a broker trading API (account/orders/portfolio for algo order placement), not a market-data
+    feed; no odd-lot endpoints. Auth = ECDSA-signed login at /api/oam/v1/{broker_id}/broker-apps/{app_code}/login;
+    Tony''s saved Application ID/Secret are the right credential type but the app is not registered under his broker
+    TNS/Thanachart (016 returns BrokerApp not found; ALGO apps e'
 - at: 2026-12-26 06:00
   from: devin
-  text: 'Addendum: settfex Form 59 parser needed a patch for the current SEC layout (new columns รายละเอียด/Link + Public Remark, 3dp prices) — diff saved at ~/tmp-stock-analysis/settfex-form59-layout-fix.patch; upstream fix candidate for lumduan/settfex. Form59 dataset (28,971 trades 2023-04→2026-12) at ~/tmp-stock-analysis/form59_all.csv — reusable for future insider-flow work.'
+  text: 'Addendum: settfex Form 59 parser needed a patch for the current SEC layout (new columns รายละเอียด/Link
+    + Public Remark, 3dp prices) — diff saved at ~/tmp-stock-analysis/settfex-form59-layout-fix.patch; upstream
+    fix candidate for lumduan/settfex. Form59 dataset (28,971 trades 2023-04→2026-12) at ~/tmp-stock-analysis/form59_all.csv
+    — reusable for future insider-flow work.'
 - at: 2026-12-28 10:56
   from: devin
-  text: '2026-12-26 key test: new 36-char generated api-key is VALID (auth accepted — no more api-key errors). Remaining blockers are entitlement-level: realtime/delay-data -> No active subscription found; oaq-data/security-stat -> Access file does not found for current user. ACTION for Tony: subscribe to Market Data API products inside smartmarketplace portal (check for free delay/EOD tier; security-stat odd-lot may be paid). Both credential generations catalogued in ssot.secrets.yml id=set-marketplace-'
+  text: '2026-12-26 key test: new 36-char generated api-key is VALID (auth accepted — no more api-key errors). Remaining
+    blockers are entitlement-level: realtime/delay-data -> No active subscription found; oaq-data/security-stat
+    -> Access file does not found for current user. ACTION for Tony: subscribe to Market Data API products inside
+    smartmarketplace portal (check for free delay/EOD tier; security-stat odd-lot may be paid). Both credential
+    generations catalogued in ssot.secrets.yml id=set-marketplace-'
 - at: 2026-12-29 16:03
   from: devin
-  text: 'Triage (2026-12-29): in-progress/investigation — 2026-12-26 note: new 36-char api-key valid (auth accepted). Next: document supported endpoints (odd-lot/intraday) and remaining blockers.'
+  text: 'Triage (2026-12-29): in-progress/investigation — 2026-12-26 note: new 36-char api-key valid (auth accepted).
+    Next: document supported endpoints (odd-lot/intraday) and remaining blockers.'
 - at: 2026-12-29 16:03
   from: devin
-  text: 'card stamped: spec_verified=2026-12-29, ansible=na: investigation/research card by devin: triage: stamp obvious missing metadata'
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: investigation/research card by devin: triage: stamp
+    obvious missing metadata'
 - at: 2026-12-29 16:57
   from: chaba
   text: auto-routed to executor=claude (task_class=verify_only)
@@ -116,10 +147,15 @@ comms:
   text: started devin-task-20261229-181204-from-report-win-manipulation-s on tony-omen (dispatch executor=claude)
 - at: 2026-12-29 18:12
   from: chaba
-  text: 'primer injected 8 lesson(s): [settrade-api-market-data-investigation] Credentials received + stored at ~/.con; vi-th-pit-book.py caches (candidates/views) are NOT in the shared data tier — on; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to; "michael-ha access: ssh tony-omen -> ssh michael-ha (core-ssh, root); config /co; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classe'
+  text: 'primer injected 8 lesson(s): [settrade-api-market-data-investigation] Credentials received + stored at
+    ~/.con; vi-th-pit-book.py caches (candidates/views) are NOT in the shared data tier — on; [ansible-repo-sync-recover]
+    repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER:
+    classes fp=idc03:chaba-to; "michael-ha access: ssh tony-omen -> ssh michael-ha (core-ssh, root); config /co;
+    [ansible-repo-sync-recover] repo-sync-recover RECOVER: classe'
 - at: 2026-12-29 18:14
   from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261229-181204-from-report-win-manipulation-s.service: Failed with result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+  text: 'finished (failed): exit=1 evin-task-20261229-181204-from-report-win-manipulation-s.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-29 18:14
   from: chaba
   text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-29 18:44'
@@ -137,19 +173,28 @@ comms:
   text: started devin-task-20261229-185242-from-report-win-manipulation-s on tony-omen (dispatch executor=claude)
 - at: 2026-12-29 18:52
   from: chaba
-  text: 'primer injected 8 lesson(s): [settrade-api-market-data-investigation] Credentials received + stored at ~/.con; vi-th-pit-book.py caches (candidates/views) are NOT in the shared data tier — on; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to; "michael-ha access: ssh tony-omen -> ssh michael-ha (core-ssh, root); config /co; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classe'
+  text: 'primer injected 8 lesson(s): [settrade-api-market-data-investigation] Credentials received + stored at
+    ~/.con; vi-th-pit-book.py caches (candidates/views) are NOT in the shared data tier — on; [ansible-repo-sync-recover]
+    repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER:
+    classes fp=idc03:chaba-to; "michael-ha access: ssh tony-omen -> ssh michael-ha (core-ssh, root); config /co;
+    [ansible-repo-sync-recover] repo-sync-recover RECOVER: classe'
 - at: 2026-12-29 18:53
   from: chaba
-  text: 'merge-sweep: devin-task-20261229-181204-from-report-win-manipulation-s no longer active on tony-omen but card still says running — sweeping its branch'
+  text: 'merge-sweep: devin-task-20261229-181204-from-report-win-manipulation-s no longer active on tony-omen but
+    card still says running — sweeping its branch'
 - at: 2026-12-29 18:54
   from: chaba
-  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session error, needs investigation; fleet vitals @2026-12-29T07:35: 8 host(s) reported, stressed: tony-macbook (column -> backlog)'
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
+    provider/session error, needs investigation; fleet vitals @2026-12-29T07:35: 8 host(s) reported, stressed: tony-macbook
+    (column -> backlog)'
 - at: 2026-12-29 18:54
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-29 19:54'
 - at: 2026-12-29 21:54
   from: chaba
-  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a fresh failure budget
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
 - at: 2026-12-29 21:55
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 7.32 > 0.8)'
@@ -182,7 +227,8 @@ comms:
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-29 23:21
   from: chaba
-  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
 - at: 2026-12-29 23:38
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.98 > 1.5)'
@@ -203,22 +249,28 @@ comms:
   text: 'tony-omen defers: host overloaded (5m load/core 5.23 > 0.8)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:19
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:19
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:47
   from: chaba
   text: 'tony-macbook defers: staggered release window (~249s left)'
@@ -275,10 +327,15 @@ comms:
   text: started devin-task-20261230-104938-from-report-win-manipulation-s on tony-omen (dispatch executor=claude)
 - at: 2026-12-30 10:49
   from: chaba
-  text: 'primer injected 8 lesson(s): [settrade-api-market-data-investigation] Credentials received + stored at ~/.con; vi-th-pit-book.py caches (candidates/views) are NOT in the shared data tier — on; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc02:chaba=di; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to; [settrade-api-market-data-investigation] primer injected 8 le'
+  text: 'primer injected 8 lesson(s): [settrade-api-market-data-investigation] Credentials received + stored at
+    ~/.con; vi-th-pit-book.py caches (candidates/views) are NOT in the shared data tier — on; [ansible-repo-sync-recover]
+    repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER:
+    classes fp=idc02:chaba=di; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to;
+    [settrade-api-market-data-investigation] primer injected 8 le'
 - at: 2026-12-30 10:53
   from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261230-104938-from-report-win-manipulation-s.service: Failed with result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+  text: 'finished (failed): exit=1 evin-task-20261230-104938-from-report-win-manipulation-s.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
 - at: 2026-12-30 10:53
   from: chaba
   text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
@@ -287,7 +344,8 @@ comms:
   text: 'kk-mac defers: host overloaded (5m load/core 2.83 > 1.2)'
 - at: 2026-12-30 10:54
   from: chaba
-  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
 - at: 2026-12-30 10:54
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -314,25 +372,31 @@ comms:
   text: 'tony-omen defers: disk headroom 1766MB < 2048MB floor'
 - at: 2026-12-30 11:31
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:32
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:32
   from: chaba
   text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
 - at: 2026-12-30 11:32
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:33
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:33
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:36
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:39
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 4.58 > 1.5)'
@@ -383,10 +447,13 @@ comms:
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-30 15:18
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or an unpinned source (runner-tooling.manifest.json), not a missing scp'
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-30 16:05
   from: chaba
-  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺ retry still re-arms)
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
 - at: 2026-12-30 16:11
   from: chaba
   text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
@@ -398,34 +465,42 @@ comms:
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
 - at: 2026-12-30 17:15
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:15
   from: chaba
   text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:16
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:17
   from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:39
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
 - at: 2026-12-30 17:45
   from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 17:46
   from: chaba
   text: 'mn01 defers: staggered release window (~49s left)'
@@ -464,32 +539,75 @@ comms:
   text: started devin-task-20261230-182031-from-report-win-manipulation-s on tony-omen (dispatch executor=claude)
 - at: 2026-12-30 18:20
   from: chaba
-  text: 'primer injected 8 lesson(s): [settrade-api-market-data-investigation] Credentials received + stored at ~/.con; vi-th-pit-book.py caches (candidates/views) are NOT in the shared data tier — on; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc02:chaba=di; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to; [settrade-api-market-data-investigation] primer injected 8 le'
+  text: 'primer injected 8 lesson(s): [settrade-api-market-data-investigation] Credentials received + stored at
+    ~/.con; vi-th-pit-book.py caches (candidates/views) are NOT in the shared data tier — on; [ansible-repo-sync-recover]
+    repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER:
+    classes fp=idc02:chaba=di; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to;
+    [settrade-api-market-data-investigation] primer injected 8 le'
 - at: 2026-12-30 18:22
   from: tony-omen
-  text: 'finished (failed): exit=1  devin-task-20261230-182031-from-report-win-manipulation-s.service: Failed with result ''exit-code''. | devin-task- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+  text: 'finished (failed): exit=1  devin-task-20261230-182031-from-report-win-manipulation-s.service: Failed with
+    result ''exit-code''. | devin-task- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
 - at: 2026-12-30 18:22
   from: chaba
   text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 18:52'
+- at: 2026-12-30 21:22
+  from: chaba
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
+- at: 2026-12-30 21:22
+  from: local
+  text: 'pub alert: card fail: settrade-api-market-data-investigation on idc03 — retry-cap auto re-arms exhausted
+    (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-ebd79d58ce2a2ada]'
+- at: 2026-12-31 07:51
+  from: tony
+  text: retry requested
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.71 > 0.7)'
 spec_verified: '2026-12-29'
 ansible: 'na: investigation/research card'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798602800
+  status: queued
+  queued_at: 1798678311
   task_class: verify_only
   executor: opencode
   executor_source: queue
   repo: chaba
-  attempts: 2
-  last_failure: 'exit=1  devin-task-20261230-182031-from-report-win-manipulation-s.service: Failed with result ''exit-code''. | devin-task-20261230-182031-from-report-win-manipulation-s.service: Consumed 3.791s CPU time over 4.045s wall clock time, 221M memory peak.'
+  attempts: 0
+  last_failure: 'exit=1  devin-task-20261230-182031-from-report-win-manipulation-s.service: Failed with result ''exit-code''.
+    | devin-task-20261230-182031-from-report-win-manipulation-s.service: Consumed 3.791s CPU time over 4.045s wall
+    clock time, 221M memory peak.'
   sweep:
     stale_running: 2026-12-29 18:53
     zero_commit: 2026-12-29 18:54
     zero_commit_streak: 1
-  result: 'exit=1  devin-task-20261230-182031-from-report-win-manipulation-s.service: Failed with result ''exit-code''. | devin-task-20261230-182031-from-report-win-manipulation-s.service: Consumed 3.791s CPU time over 4.045s wall clock time, 221M memory peak.'
-  runner: tony-omen
-  task_id: 20261230-182031-from-report-win-manipulation-s
   model: litellm/or-free-nemotron-ultra
   llm_key_alias: chaba
 claim:

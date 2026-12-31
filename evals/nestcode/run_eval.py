@@ -297,6 +297,51 @@ def litellm_generate(base: str, model: str, prompt: str,
     raise last
 
 
+def openai_generate(base: str, model: str, prompt: str,
+                    max_tokens: int = 2048,
+                    timeout: int = 600) -> tuple[str, dict]:
+    """OpenAI-compatible /v1/chat/completions, no auth — for tailnet-local
+    servers like mn01 bitnet-server (llama-server fork). Same retry policy
+    as litellm_generate minus the bearer key."""
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": max_tokens,
+        "temperature": 0.2,
+        "stream": False,
+    }
+    body = json.dumps(payload).encode()
+    req = urllib.request.Request(
+        base.rstrip("/") + "/v1/chat/completions", data=body,
+        headers={"Content-Type": "application/json"},
+    )
+    last = None
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                d = json.load(r)
+                content = d["choices"][0]["message"].get("content")
+                if content is None:
+                    raise RuntimeError("empty content")
+                return content, d.get("usage") or {}
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (429, 500, 502, 503, 504):
+                raise
+            wait = 20 * (attempt + 1)
+            print(f"[openai] {e.code} busy — retry in {wait}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+        except (TimeoutError, urllib.error.URLError,
+                ConnectionResetError) as e:
+            last = e
+            wait = 20 * (attempt + 1)
+            print(f"[openai] {type(e).__name__} — retry in {wait}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+    raise last
+
+
 def ollama_generate(base: str, model: str, prompt: str,
                     num_predict: int = 2048, timeout: int = 600) -> tuple[str, dict]:
     body = json.dumps(
@@ -673,17 +718,24 @@ def main() -> None:
                     help="comma list of direct|pc|pct")
     ap.add_argument("--stage1-model", default="qwen3:0.6b")
     ap.add_argument("--stage2-model", default="qwen3:14b")
-    ap.add_argument("--stage1-backend", choices=["ollama", "litellm"],
+    ap.add_argument("--stage1-backend",
+                    choices=["ollama", "litellm", "openai"],
                     default=None, help="default: same as --backend")
-    ap.add_argument("--stage2-backend", choices=["ollama", "litellm"],
+    ap.add_argument("--stage2-backend",
+                    choices=["ollama", "litellm", "openai"],
                     default=None, help="default: same as --backend")
     ap.add_argument("--ollama", default="http://tony-omen:11434")
-    ap.add_argument("--backend", choices=["ollama", "litellm"],
+    ap.add_argument("--backend", choices=["ollama", "litellm", "openai"],
                     default="ollama")
     ap.add_argument("--litellm",
                     default=os.environ.get(
                         "NESTCODE_LITELLM", "http://100.102.134.91:4000"),
                     help="LiteLLM proxy base URL (backend=litellm)")
+    ap.add_argument("--openai",
+                    default=os.environ.get(
+                        "NESTCODE_OPENAI", "http://100.106.196.22:11680"),
+                    help="OpenAI-compatible base URL, no auth "
+                         "(backend=openai — e.g. mn01 bitnet-server)")
     ap.add_argument("--reasoning-effort", default=None,
                     choices=["low", "medium", "high"],
                     help="litellm backend: cap reasoning-model thinking "
@@ -758,6 +810,12 @@ def main() -> None:
                 return litellm_generate(
                     endpoint, model, prompt, max_tokens=num_predict,
                     reasoning_effort=args.reasoning_effort)
+            warm = lambda model: gen(model, "ok", 64)  # noqa: E731
+        elif backend == "openai":
+            endpoint = args.openai
+            def gen(model, prompt, num_predict):
+                return openai_generate(
+                    endpoint, model, prompt, max_tokens=num_predict)
             warm = lambda model: gen(model, "ok", 64)  # noqa: E731
         else:
             def gen(model, prompt, num_predict):

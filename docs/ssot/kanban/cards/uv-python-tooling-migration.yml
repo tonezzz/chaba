@@ -1,0 +1,142 @@
+id: uv-python-tooling-migration
+title: Migrate fleet Python provisioning to uv (playbooks + pipx tools + doc-archive uv.lock pilot)
+column: backlog
+updated: 2026-12-31 07:43
+brief: 'Execute the adopt-selectively recommendation from uv-fleet-python-tooling-standard: install uv on idc02/idc03/con01,
+  migrate 4 playbook venv sites, move 7 pipx tools to uv tool, pilot uv.lock on doc-archive.'
+priority: medium
+tags:
+- rust
+- python
+- tooling
+- uv
+- deps
+- ansible
+spec: "Follow-up to uv-fleet-python-tooling-standard (BEN-3293 survey, recommendation: adopt-selectively — full
+  record docs/ssot/jobs/infrastructure/2026-12-31-uv-python-tooling-survey.yml).\n\nSCOPE — four workstreams:\n\n1.
+  Install uv on the 3 missing VPS hosts: idc02, idc03, con01. Static binary to ~/.local/bin/uv via the astral.sh
+  installer (recipe already in docs/ssot/infrastructure/ssot.host-tools.yml uv entry — no ansible converge exists
+  today; add one or extend scripts/host-capability-bootstrap.sh). Then `uv self update` pin/floor >=0.13 and bring
+  mn01 (0.12.15), tony-dell (0.13.7), tony-macbook (0.13.0) to the same floor.\n\n2. Migrate the 4 playbook venv/pip
+  sites to uv:\n   - ansible/playbooks/deploy-doc-archive.yml — `python3 -m venv` -> `uv venv`, `venv/bin/pip install
+  -r requirements.txt` -> `uv pip install --python venv/bin/python -r requirements.txt`\n   - ansible/playbooks/search-index-converge.yml
+  — bank-harvest venv + `pip install pypdf cryptography` -> uv equivalents\n   - ansible/playbooks/bench-edu-manage.yml
+  — project venv + ansible pip module -> uv venv + uv pip\n   - ansible/playbooks/gemini-context-cache-proof.yml
+  — `pip install --target` -> `uv pip install --target`\n   Audit: `grep -rn \"python3 -m venv\" ansible/` for any
+  stragglers (host-capability-bootstrap.sh, scripts/ops/yt-whisper-vtt.py also matched).\n\n3. pipx -> uv tool migration:
+  tony-omen (esphome 2026.8.2, ghostroute 1.0, mcp 2.0.0, py-spy 0.4.4, workflows-mcp 6.5.0) and mn01 (podman-compose
+  1.6.0, vncdotool 1.4.2). For each: `uv tool install <pkg>` (pin ==current version), verify shim in ~/.local/bin
+  resolves, then remove the pipx copy. Check first: ghostroute/mcp name collisions with other provisioned binaries;
+  podman-compose — confirm no systemd unit hardcodes the pipx venv path; esphome data lives in ~/.local/share/esphome
+  (safe). tony-dell's pipx 1.8.0 has zero tools — remove the package after confirming nothing references it.\n\n4.
+  uv.lock pilot on doc-archive ONLY: stacks/idc01/doc-archive/requirements.txt is already ==-pinned and deployed
+  to idc03 ~/.local/share/doc-archive/venv by deploy-doc-archive.yml. Add pyproject.toml + `uv lock` in that dir
+  (or `uv pip compile` intermediate), update the playbook to `uv sync`/`uv pip install -r uv.lock`, verify doc-archive.service
+  still healthy after redeploy. Do NOT repo-wide migrate the other 22 requirements.txt — per-service follow-ups
+  later.\n\nCONSTRAINTS:\n- NEVER `uv run` long-lived services — it holds ~/.cache/uv/.lock for process lifetime;
+  units must exec .venv/bin/<tool> directly (known pitfall).\n- No rewriting of existing venvs — uv only for new/changed
+  provisioning.\n- No uv for apt-owned system python/pip.\n- Playbook changes follow the ansible-first governed
+  workflow (check --diff, gated apply vars, verify by surface).\n- Update declaring SSOT in same job: ssot.host-software.yml
+  (add uv capability probe), ssot.host-tools.yml (uv optional->useful, pipx demote/remove), ssot.jobs.yml only if
+  units change.\n\nDONE WHEN: uv present + >=0.13 on idc02/idc03/con01/mn01; 4 playbooks use uv venv/uv pip and
+  pass --check --diff; 7 pipx tools migrated and verified; doc-archive redeployed from uv.lock with service healthy;
+  SSOT updated."
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - ansible/playbooks/bench-edu-manage.yml
+  - ansible/playbooks/deploy-doc-archive.yml
+  - ansible/playbooks/gemini-context-cache-proof.yml
+  - ansible/playbooks/search-index-converge.yml
+  - docs/ssot/infrastructure/ssot.host-tools.yml
+  - docs/ssot/jobs/infrastructure/2026-12-31-uv-python-tooling-survey.yml
+  - host:con01
+  - host:idc01
+  - host:idc02
+  - host:idc03
+  - host:mn01
+  - host:tony-dell
+  - host:tony-macbook
+  - host:tony-omen
+  - scripts/host-capability-bootstrap.sh
+  - scripts/ops/yt-whisper-vtt.py
+  - stacks/idc01/doc-archive/requirements.txt
+  status: queued
+  queued_at: 1798650420
+  target_host: idc02
+  lane: devin
+  lane_source: kw
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2026-12-31 00:07
+  from: chaba
+  text: spec host pin — target_host=idc02
+- at: 2026-12-31 00:07
+  from: chaba
+  text: classified as devin (kw:provision* conf 1.00)
+- at: 2026-12-31 00:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'spec-refs: 9 refs — 8 ok, 1 stale, 0 missing (declared-truth corpus) [STALE] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:idc03, host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-fleet-python-tooling-standard'' (doing/running shares dep, pip,
+    pipx, python, rust, standard)'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares hold, migrated, podman, stack, systemd)'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares constraint, hold, pinned, static, wide)'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''roster-shim-idc03-install'' (backlog/queued shares deployed, install,
+    nothing, shim, stack)'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    converge, idc01, stack)'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares apt,
+    pkg, playbook, systemd)'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rust-cli-arsenal-runner-ux'' (backlog/idle shares adopt, binary,
+    rust, tooling)'
+- at: 2026-12-31 00:07
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:15
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-31 02:56
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+ref: OPS-3786

@@ -11,8 +11,11 @@ priority: high
 note: 'Auto-recovered 2026-12-30: all bootstrap checks pass.'
 help: 'Per-check fixes:
 
-  - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
-  on missing dispatch_repos helpers (idc01, 860 behind).'
+  - tool-pin: A deployed tool''s sha differs from the pin read from origin/master (scripts/devin/runner-tooling.manifest.json).
+  Refresh the checkout FIRST (git -C ~/CascadeProjects/chaba pull --ff-only), then run scripts/devin/sync-runner-tools.sh.
+  If the checkout matches the pin but the install does not, the sync was skipped — check the sync-runner-tools journal
+  line (dirty source / no pin / never-downgrade). Do not edit the manifest on a host; bump it in the same commit
+  as the tool.'
 updated: '2026-12-30'
 comms:
 - at: 2026-12-28 12:01

@@ -1,0 +1,236 @@
+id: fleet-dock-vitals-fresher-than-daily-hos-aee53d
+title: 'fleet dock vitals: fresher-than-daily host telemetry'
+column: backlog
+updated: 2026-12-31 07:49
+priority: low
+tags:
+- board
+- fleet-dock
+- telemetry
+spec: 'Follow-up to board4-fleet-dock-add-per-host-vitals-co-390753. The fleet dock vitals column (load/mem/disk
+  per host) reads GET /fleet-vitals, which tails the latest line of ~/.local/state/fleet-vitals.jsonl — appended
+  once DAILY by chaba-fleet-status (07:35 on tony_dell/tony_omen/idc03). Vitals can be ~24h stale at poll time;
+  the column renders snapshot age + dims when stale, but fresher data would make it decision-grade.
+
+
+  Options to freshen (pick one):
+
+  1. Runner-reported vitals: extend POST /ready payload with {load, mem_avail_pct, disk_pct} — runners already compute
+  load-per-core and read /proc/meminfo+df for the claim gates; board-api stores per-host vitals in the ready verdicts
+  state and /queue or /fleet-vitals surfaces the freshest report per host. Freshest (per claim pass ~minutes), but
+  touches runner-agent.py fleet-wide (runner-tooling.manifest.json pin bump + _self_update propagation).
+
+  2. Higher-cadence producer: a lightweight vitals-only timer (e.g. hourly) reusing fleet-status.py collect_vitals()/record_vitals_snapshot()
+  — the jsonl stays the single source, no runner changes. Costs N ssh probes per run per render host; a job-card
+  change needing render-jobs + install evidence.
+
+  3. Accept daily + rendered age (status quo shipped 2026-12-31).
+
+
+  Done when: the vitals column reflects telemetry <1h old during fleet activity, OR a documented decision that daily
+  cadence is sufficient.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798656558
+  touched_paths:
+  - host:idc03
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-31 01:49
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-31 01:49
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-31 01:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 01:49
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:idc03); chaba-phone-persona-gated-claim-human-check
+    (host:idc03); checkout-untracked-artifact-hygiene (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board4-fleet-dock-add-per-host-vitals-co-390753'' (doing/running
+    shares 390753, board4, dock, load, mem, telemetry)'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-phoneapp-py-live-vitals-status-js-092889'' (backlog/idle
+    shares avail, mem, pct, proc, snapshot, telemetry)'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board4-fleet-table-mark-suspended-claim-3e6f56'' (backlog/queued
+    shares board4, dock, telemetry)'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares pct, tail)'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, extend,
+    pick, ssh)'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (review/done shares cadence, producer,
+    rendered, surface)'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares during,
+    old, touch)'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.89 > 0.7)'
+- at: 2026-12-31 01:49
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:50
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:50
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-31 01:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.56 > 1.5)'
+- at: 2026-12-31 01:56
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 02:00
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-31 02:12
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-31 02:13
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:14
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:21
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:26
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:45
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:57
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 03:24
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-31 03:48
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:48
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~28m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 04:18
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~257s left)'
+- at: 2026-12-31 04:18
+  from: chaba
+  text: 'mn01 defers: staggered release window (~53s left)'
+- at: 2026-12-31 04:19
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~138s left)'
+- at: 2026-12-31 04:19
+  from: chaba
+  text: 'con01 defers: staggered release window (~58s left)'
+- at: 2026-12-31 04:20
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:21
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:22
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:23
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 06:41
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 07:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.77 > 0.7)'
+ref: KNB-3792

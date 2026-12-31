@@ -45,10 +45,11 @@ CENSUS = [
      "eval_mtf.py VARIANTS (15) x close/next-open fills where run; "
      "2026-12-12 dispatch scored first 7"),
     ("gold-paper-books",
-     6, 8,
+     9, 11,
      "gold-eval books: insample, insample-hyst, insample-vol + "
-     "oos/oos-hyst/oos-mtf-verify/oos-sm2t15mh730/oos-vol "
-     "(vi-scoreboard-2026-12-15.json)"),
+     "oos/oos-hyst/oos-mtf-verify/oos-sm2t15mh730/oos-vol/"
+     "oos-sm3mh730/oos-sm3/oos-sm3t15 "
+     "(vi-scoreboard-2026-12-15.json; sm3* added 2026-12-31)"),
     ("gold-research-evals",
      80, 120,
      "trended_grid 15 cells + trended_knn_grid 24 + flow/score_window/"

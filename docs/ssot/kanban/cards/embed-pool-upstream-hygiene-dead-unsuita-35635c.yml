@@ -1,7 +1,7 @@
 id: embed-pool-upstream-hygiene-dead-unsuita-35635c
 title: 'embed-pool upstream hygiene: dead/unsuitable upstreams in race list'
-column: backlog
-updated: 2026-12-30 17:11
+column: done
+updated: 2026-12-30 21:21
 autonomy: t2
 tags:
 - ops
@@ -28,6 +28,7 @@ action:
   - host:idc03
   - host:kk-mac
   - host:kk-mac-dependent
+  status: done
 ansible: 'na: ssot.jobs.yml unit-env edit + jobs-units-converge, no playbook mutation'
 ref: OPS-3776
 comms:
@@ -90,4 +91,14 @@ comms:
     con01 ollama is saturated serving bge-m3 (client-cancel 400s while model loads) - it becomes a valid upstream
     once loaded. Pool currently has 2 healthy upstreams (idc03-local 0.49s, idc02 0.77s); remaining work = move
     kk-mac-dependent 11447/11446 to DEFER-only while kk-mac down + prune con01-if-unneeded, via declaring SSOT source.'
+- at: 2026-12-30 21:21
+  from: devin
+  text: 'DONE inline (no dispatch needed): (1) kk-mac leg disabled in ssot.embed-pool.yml + converged live via embed-pool-converge.yml
+    (PR #581) - :11447 dropped from EMBED_POOL_DEFER_UPSTREAMS, verified in running unit env. (2) con01 nomic-embed-text
+    pull declared in ssot.ollama-models.yml (bge-m3 was already its pool model - pool model_space is bge-m3 only,
+    so con01 was never actually broken for pool duty; my earlier 404 was a wrong-model probe). (3) Live verify:
+    pool embed :11436 -> 200/1.03s (omen pr'
+- at: 2026-12-30 21:21
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-30'

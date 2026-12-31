@@ -186,8 +186,8 @@ model_list:
   # (100.102.134.91:11434, CPU-only llama-server) to tony-omen ollama
   # (100.75.102.88:11434, GTX 1650) — idc03 CPU saturation was stalling
   # mddb-ops /v1/add writes fleet-wide. Both models already pulled on
-  # omen; moondream pulled same day. idc03 ollama stays up for direct
-  # consumers + nomic-embed legs below.
+  # omen; moondream pulled same day. idc03 ollama is embedding-only
+  # loopback :11454 (OPS-3744); it has no generative LiteLLM leg.
   - model_name: ollama-llama3.2
     litellm_params:
       model: ollama_chat/llama3.2:3b
@@ -299,7 +299,9 @@ model_list:
   - model_name: ollama-nomic-embed
     litellm_params:
       model: ollama/nomic-embed-text
-      api_base: http://100.102.134.91:11434
+      # rollback-safety update (OPS-3744): never direct at idc03 :11434;
+      # embed traffic enters the raced embed-pool-shim instead.
+      api_base: http://100.102.134.91:11436
       timeout: 60
   - model_name: ollama-nomic-embed
     litellm_params:

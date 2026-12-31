@@ -27,7 +27,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from run_eval import (STAGE1_TEMPLATE, STAGE1_PC_TEMPLATE,  # noqa: E402
                       extract_json, litellm_generate, ollama_generate,
-                      iter_corpus)
+                      openai_generate, iter_corpus)
 
 PROMPT_CAP = 6000
 
@@ -36,11 +36,16 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", default="rust-tasks.jsonl")
     ap.add_argument("--ollama", default="http://tony-omen:11434")
-    ap.add_argument("--backend", choices=["ollama", "litellm"],
+    ap.add_argument("--backend", choices=["ollama", "litellm", "openai"],
                     default="ollama")
     ap.add_argument("--litellm",
                     default=os.environ.get(
                         "NESTCODE_LITELLM", "http://100.102.134.91:4000"))
+    ap.add_argument("--openai",
+                    default=os.environ.get(
+                        "NESTCODE_OPENAI", "http://100.106.196.22:11680"),
+                    help="OpenAI-compatible base URL, no auth "
+                         "(backend=openai — e.g. mn01 bitnet-server)")
     ap.add_argument("--models", required=True,
                     help="comma list of ollama model names")
     ap.add_argument("--templates", default="pc,pct",
@@ -65,6 +70,12 @@ def main() -> None:
         def gen(model, prompt, num_predict):
             return litellm_generate(
                 args.litellm, model, prompt, max_tokens=num_predict,
+                timeout=900)
+        warm = lambda model: gen(model, "ok", 64)  # noqa: E731
+    elif args.backend == "openai":
+        def gen(model, prompt, num_predict):
+            return openai_generate(
+                args.openai, model, prompt, max_tokens=num_predict,
                 timeout=900)
         warm = lambda model: gen(model, "ok", 64)  # noqa: E731
     else:
@@ -115,7 +126,10 @@ def main() -> None:
                            "template": tname, "model": model,
                            "backend": args.backend,
                            "endpoint": (args.litellm if args.backend
-                                        == "litellm" else args.ollama)}
+                                        == "litellm"
+                                        else args.openai
+                                        if args.backend == "openai"
+                                        else args.ollama)}
                     t0 = time.time()
                     try:
                         text, usage = gen(model, tmpl.format(prompt=ctx),

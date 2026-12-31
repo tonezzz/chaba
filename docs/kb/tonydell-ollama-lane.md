@@ -13,7 +13,7 @@ idc03), which forwards idc03 loopback port **11446** to tony-dell
 - `chat-local` — `ollama_chat/qwen2.5:7b-instruct` @ `127.0.0.1:11446`
 - `ollama-qwen7b` — same model, same tunnel
 - `ollama-nomic-embed` — LB leg @ `127.0.0.1:11446`
-  (other leg: idc03 ollama `100.102.134.91:11434`)
+  (other leg: embed-pool-shim `100.102.134.91:11436`; idc03 local ollama is only embedding fallback on loopback `127.0.0.1:11454`, not a LiteLLM upstream)
 
 Deployed 2026-11-07 (card SYS-1082 `idc02-capacity-rearrangement`,
 option `ollama-on-tony-dell`): idc02 was overcommitted — chat-local and
@@ -37,7 +37,7 @@ direct/local consumers, clamped (`OLLAMA_MAX_LOADED_MODELS=1`,
 ### Operational Notes
 - **Host sleep**: tony-dell is a desktop — if it sleeps, the tunnel and
   all `*:11446` routes die. chat-local keeps its `llama3.2:3b@ollama`
-  (idc03) fallback; a dead nomic leg surfaces as LiteLLM LB errors on
+  (tony-omen, via admission shim) fallback; a dead nomic leg surfaces as LiteLLM LB errors on
   ~half of embed calls — watch `ollama-nomic-embed` error rates if
   embeds start failing.
 - **Env management**: `OLLAMA_*` env is converged by

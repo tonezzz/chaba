@@ -56,10 +56,16 @@ capabilities:
     probe: 'H="$(tailscale ip -4 2>/dev/null | head -n1 || true)"; [ -n "$H" ] || H="$(hostname -I 2>/dev/null | awk "{print \$1}" || true)"; [ -n "$H" ] || H="$(ipconfig getifaddr en0 2>/dev/null || true)"; [ -n "$H" ] || H="$(ifconfig 2>/dev/null | awk "/inet / && \$2 != \"127.0.0.1\" {print \$2; exit}" || true)"; [ -n "$H" ] || H=127.0.0.1; curl -fsS --max-time 10 "http://$H:11434/api/tags" | grep -q bge-m3'
     bootstrap: ollama_pull_bge_m3
     note: ollama service running AND bge-m3 model present (probe falls back tailscale/hostname-I/ipconfig/ifconfig/localhost for macOS portability)
+  ollama_bge_m3_loopback_11454:
+    probe: 'curl -fsS --max-time 10 "http://127.0.0.1:11454/api/tags" | grep -q bge-m3'
+    bootstrap: ollama_pull_bge_m3
+    note: idc03-only embedding fallback probe (OPS-3744) — the permanent
+      local daemon is loopback :11454; :11434 belongs to the ephemeral
+      Colab reverse tunnel and must not satisfy this capability.
   node:
-    probe: 'node --version || $HOME/.local/bin/node --version'
+    probe: 'node --version || $HOME/.local/node24/bin/node --version || $HOME/.local/node/bin/node --version || $HOME/.local/bin/node --version'
     bootstrap: node
-    note: user-space node per new-host-onboarding §3 — ssot-validate + dispatch need it
+    note: user-space node per new-host-onboarding §3 — ssot-validate + dispatch need it; probe also covers the ~/.local/node24 + ~/.local/node prefixes used by the OpenChamber pane on idc02 (card conformance-openchamber-update-ungated-patch-loss)
   podman:
     probe: 'podman --version'
     bootstrap: manual
@@ -112,9 +118,9 @@ hosts:
   con01:
     capabilities: [python3, venv, python_ml, ollama_bge_m3, opencode, devin_cli]
   idc02:
-    capabilities: [python3, venv, ollama_bge_m3, opencode, devin_cli]
+    capabilities: [python3, venv, node, ollama_bge_m3, opencode, devin_cli]
   idc03:
-    capabilities: [python3, venv, ollama_bge_m3, podman, opencode, devin_cli]
+    capabilities: [python3, venv, ollama_bge_m3_loopback_11454, podman, opencode, devin_cli]
   kk-mac:
     capabilities: [python3, venv, ollama_bge_m3]
   tony-macbook:

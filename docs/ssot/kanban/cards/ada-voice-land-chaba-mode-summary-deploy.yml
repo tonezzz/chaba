@@ -1,7 +1,7 @@
 id: ada-voice-land-chaba-mode-summary-deploy
 title: 'ada-voice: land CHABA_MEMORY session-summary fix + prod deploy gate'
 column: backlog
-updated: 2026-12-30 20:24
+updated: 2026-12-31 07:58
 brief: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane). Lands stranded commit bfe62e5b
   (CHABA_MEMORY=1 guest lanes skip _update_summary MDDB/bank writes — kills the KeyError ''personal'' bank spam
   on ada-guest :8011) onto ada-voice origin/main, then deploy-preflight owns the idc03 prod deploy on approve.'
@@ -92,18 +92,42 @@ action:
   - tests/test_memory_banks.py
   - tests/test_memory_pending.py
   status: queued
-  queued_at: 1798625721
-  attempts: 1
+  queued_at: 1798678391
+  attempts: 0
   sweep:
     stale_running: 2026-12-30 17:15
-    zero_commit_streak: 0
-  verified: false
+    close_held: 2026-12-31 00:45
+    spec_cov_carded: ada-voice-land-chaba-mode-summary-deploy-spec-gap
   last_failure: unit did not exit 0 (exit_code=1) — unmerged partial work isn't auto-merged
+  result: 'exit=0 /share/devin-dispatch/tasks/20261231-001621-land-deploy-dispatch-carries-d/transcript.json | devin-task-20261231-001621-land-deploy-dispatch-carries-d.service:
+    Consumed 20.444s CPU time over 1min 43.820s wall clock time, 411.6M memory peak.'
 deploy:
   target: ada-voice-prod
   note: 'Carries the deploy: gate for the CHABA_MEMORY session-summary landing (parent ada-voice-chaba-mode-session-summary-wri-1c17d7;
     Tony approved ''push branch, merge to main, run canonical ada deploy on idc03 (restart ada-guest)'' 2026-12-29).
     On approve deploy-preflight runs ~/.local/bin/deploy-ada.sh on'
+  status: deployed
+  preflight:
+    at: 2026-12-31 00:29
+    merge_sha: null
+    files: '?'
+    tests: see card comms (close-out gate)
+    comms_tail:
+    - 'done: git am of chaba-mode-summary-bfe62e5b.patch.txt clean on origin/main 8fc7fd0 -> fix commit 31e95c3
+      (+8 backend/con'
+    - 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261231-001621-land-deploy-dispatch-carries-d/transcript.json
+      | devin'
+    - ran under executor=devin provider=devin
+    - pushed dispatch/20261231-001621-land-deploy-dispatch-carries-d to origin
+    - 'test gate failed — merge held: tests/test_ada_consult.py'
+    - 'worktree kept: unmerged commits — HEAD not in origin/main'
+  request_id: deploy-ada-voice-land-chaba-mode-summary-deploy
+  deployed_at: 2026-12-31 07:58
+  deploy_rc: 0
+  verify:
+    ok: true
+    status: 200
+    body_head: '{"ok":true,"conversation_memory":{"summary_cached":false,"summary_ts":0.0,"recall_running":false,"gemini":{"keys_configured":1,"exhausted_key_models":0,"reset_at":"2026-12-31T15:00:00+07:00","simulate'
 ref: OPS-3738
 comms:
 - at: 2026-12-30 11:12
@@ -379,5 +403,233 @@ comms:
 - at: 2026-12-30 20:24
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:32
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:35
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:36
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 23:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.37 > 0.7)'
+- at: 2026-12-30 23:16
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 23:20
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 23:26
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-30 23:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.23 > 0.75)'
+- at: 2026-12-30 23:51
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:51
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:10
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:15
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-31 00:16
+  from: chaba
+  text: started devin-task-20261231-001621-land-deploy-dispatch-carries-d on tony-macbook (dispatch executor=devin)
+- at: 2026-12-31 00:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-voice-chaba-mode-session-summary-wri-1c17d7] landing status for answered
+    re; ada-voice landings have a standard card shape: repo=ada-voice + patch attachment; [ada-voice-land-chaba-mode-summary-deploy]
+    primer injected 8 lesson(s): [ada-voi; [ada-voice-land-zombie-session-reaper-deploy] Triage (2026-12-29): ready/blocked;
+    "merge-sweep ''suite timeout (300s)'' holds the ada-voice merge but the runner''s o; pwa_server in CHABA_MODE
+    still runs ConversationMemory._updat'
+- at: 2026-12-31 00:16
+  from: devin
+  text: 'attempt 2: prior run was rate-limit killed after committing e53c8ed locally (never pushed). Patch re-fetched
+    from chaba origin/master; applying via git am on fresh worktree @8fc7fd0'
+- at: 2026-12-31 00:18
+  from: devin
+  text: 'done: git am of chaba-mode-summary-bfe62e5b.patch.txt clean on origin/main 8fc7fd0 -> fix commit 31e95c3
+    (+8 backend/conversation_memory.py only, chaba_memory.enabled() early return in _update_summary). Gates: tool-lint
+    clean, pytest test_memory_pending+test_memory_banks 117 passed, AST ok, CHABA_MEMORY=1 smoke returns immediately.
+    Outcome doc committed as 80e22ab on dispatch/20261231-001621-land-deploy-dispatch-carries-d. spec_coverage:
+    patch-apply/gates/outcome=done, deploy=not-done (deploy-pr'
+- at: 2026-12-31 00:19
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261231-001621-land-deploy-dispatch-carries-d/transcript.json
+    | devin-task-20261231-'
+- at: 2026-12-31 00:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 00:19
+  from: chaba
+  text: pushed dispatch/20261231-001621-land-deploy-dispatch-carries-d to origin
+- at: 2026-12-31 00:19
+  from: chaba
+  text: 'test gate failed — merge held: tests/test_ada_consult.py'
+- at: 2026-12-31 00:19
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/main'
+- at: 2026-12-31 00:29
+  from: chaba
+  text: 'raised request deploy-ada-voice-land-chaba-mode-summary-deploy: Deploy ada-voice-land-chaba-mode-summary-deploy
+    to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/deploy'
+- at: 2026-12-31 00:29
+  from: chaba
+  text: 'deploy gate: preflight done — approval request deploy-ada-voice-land-chaba-mode-summary-deploy raised (default
+    hold)'
+- at: 2026-12-31 00:30
+  from: chaba
+  text: 'merge-sweep: merged 89638f86 (dispatch/20261231-001621-land-deploy-dispatch-carries-d from tony-macbook)
+    -> origin/main — marked verified (exit_code=0; outcome doc dispatch-outcome-20261231-001621-land-deploy-dispatch-carries-d.md)
+    — held in review (open request(s) [''deploy-ada-voice-land-chaba-mo''] block close)'
+- at: 2026-12-31 00:30
+  from: local
+  text: 'pub milestone: card verified: ada-voice-land-chaba-mode-summary-deploy on idc03 — merged 89638f86 (dispatch/20261231-001621-land-deploy-dispatch-carries-d
+    from tony-macbook) -> origin/main — verified — — merged 89638f86 (dispatch/20261231-001621-land-deploy-dispatch-carries-d
+    from tony-macbook) -> origin/main — verified — held in review (open request(s) [''deploy [evt-919620a12140f07a]'
+- at: 2026-12-31 00:30
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-001621-land-deploy-dispatch-carries-d,
+    branch dispatch/20261231-001621-land-deploy-dispatch-carries-d on tony-macbook'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''deploy-ada-voice-land-chaba-mo''] block close)'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (1 item(s): deploy:{target: ada-voice-prod} — merge-sweep lands on main; deploy-preflight raises approve at
+    review; deploy-ada.sh on idc03 restarts ada-guest :8011)'
+- at: 2026-12-31 07:49
+  from: tony
+  text: 'answered deploy-ada-voice-land-chaba-mode-summary-deploy: approve — run the deploy now'
+- at: 2026-12-31 07:49
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'deploy gate: approved — running ~/.local/bin/deploy-ada.sh on idc03'
+- at: 2026-12-31 07:53
+  from: tony
+  text: queued for processing
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt,
+    host:idc03, host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted
+    hints, verify before parall'
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:54
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-31 07:54
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:54
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-31 07:58
+  from: chaba
+  text: 'deploy gate: DEPLOYED — rc=0 verify=True
+
+    -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+
+    2315 passed, 73 warnings, 33 subtests passed in 244.19s (0:04:04)
+
+    [deploy] drain: no live ws sessions
+
+    [deploy] restarting: ada-ha-tony ada-ha-ada ada-chaba ada-guest ada-ai-kraut ada-tg-relay-kk ada-tg-relay-mn
+    ada-kk ada-line-relay ada-tg-relay
+
+    [deploy] active: ada-ha-tony
+
+    [deploy] active: ada-ha-ada
+
+    [deploy] active: ada-chaba
+
+    [deploy] active: ada-guest
+
+    [deploy] active: ada-ai-kraut
+
+    '
 claim:
-  since: 2026-12-30 17:11
+  since: 2026-12-31 00:15
+review_kind: verify
+requests:
+- id: deploy-ada-voice-land-chaba-mode-summary-deploy
+  ask: 'Deploy ada-voice-land-chaba-mode-summary-deploy to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/deploy-ada.sh
+
+    rollback: git revert the merge commit on ada-voice (see comms)
+
+    verify: GET http://127.0.0.1:8002/api/health must return ok
+
+
+    Preflight: merge=? files=? tests=see card comms (close-out gate)'
+  status: answered
+  at: 2026-12-31 00:29
+  from: chaba
+  options:
+  - approve — run the deploy now
+  - hold — keep merged, do not deploy
+  - abort — do not deploy
+  suggested: hold — keep merged, do not deploy
+  answer: approve — run the deploy now

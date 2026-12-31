@@ -1,7 +1,7 @@
 id: idc03-host-cpu-saturation-wedge-residual-spec-gap
 title: 'idc03-host-cpu-saturation-wedge-residual: spec-gap remainder (2 item(s))'
-column: backlog
-updated: 2026-12-30 17:00
+column: done
+updated: 2026-12-30 22:51
 brief: 'Auto-carded by merge-sweep: dispatch 20261230-111821-evidence-2026-12-29-07-50-olla covered only part of
   idc03-host-cpu-saturation-wedge-residual''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -41,7 +41,7 @@ action:
   - docs/ssot/kanban/cards/idc03-host-cpu-saturation-wedge-residual.yml
   - host:idc03
   - host:tony-dell
-  status: idle
+  status: done
   queued_at: 1798606796
   lane: devin
   lane_source: fallback
@@ -212,5 +212,53 @@ comms:
   from: devin
   text: put on hold — Tony asked to process this card in the current interactive Devin session; holding queued dispatch
     to avoid a duplicate runner while work proceeds here.
+- at: 2026-12-30 22:30
+  from: chaba
+  text: ansible-run playbook playbooks/ollama-tune.yml limit=idc03 apply=True check=False rc=0 dur=25s git=4fcc251d035
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-30 22:41
+  from: chaba
+  text: ansible-run playbook playbooks/jobs-units-converge.yml limit=idc03 apply=True check=False rc=0 dur=451s
+    git=f23b62392cb host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-30 22:50
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-30, ansible=ansible/playbooks/ollama-tune.yml by devin: OPS-3744 executed
+    through governed ansible lanes: ollama-tune.yml plus jobs-units-converge.yml; live infra refs verified during
+    apply/final verification'
+- at: 2026-12-30 22:51
+  from: devin
+  text: 'OPS-3744 completed in-session and verified on idc03.
+
+
+    Commits on origin/master:
+
+    - 4fcc251d035 Retire idc03 generative Ollama serving and shed saturated jobs
+
+    - 0598d9513e1 Align idc03 Ollama quadlet with tune policy
+
+    Execution checkouts on idc03, tony-dell, and tony-omen were verified at/containing 0598d9513e1 after sync.
+
+
+    Governed apply:
+
+    - noul gate clear, p_safe=0.9959, for the idc03 ollama restart/unit install.
+
+    - ansible/playbooks/ollama-tune.yml applied OLLAMA_HOST 127.0.0.1:11434 -> 127.0.0.1'
+- at: 2026-12-30 22:51
+  from: devin
+  text: closed by devin
+- at: 2026-12-30 22:51
+  from: devin
+  text: '# Session handoff — OPS-3744 idc03 generative Ollama retirement and saturation shedding (2026-12-30 22:51
+    +0700)
+
+    - objective: OPS-3744 idc03 generative Ollama retirement and saturation shedding
+
+    - as_of: 2026-12-30 22:51 +0700
+
+    - current_state: done — card idc03-host-cpu-saturation-wedge-residual-spec-gap closed done; tony-dell:/home/tony/CascadeProjects/chaba/reports/ansible-benchmark/ops3744-idc03/20261230T152515Z/EVIDENCE.md
+
+    - canonical_refs: card OPS-3744/idc03-host-cpu-saturation-wedge-residu'
 ref: OPS-3744
-ansible: ansible/playbooks/idc03-memory-guard.yml
+ansible: ansible/playbooks/ollama-tune.yml
+spec_verified: '2026-12-30'

@@ -1,0 +1,86 @@
+title: roster-shim install on idc03 — /apps/roster-shim mount 502s fixed
+date: 2026-12-31
+dispatch: 20261231-011037-on-idc03-1-run-stacks-services
+card: roster-shim-idc03-install
+ref: SYS-3675
+scope: |
+  Card roster-devin-nest-shims (done 2026-11-24) shipped
+  stacks/services/roster-shim/ + verified in /tmp but deploy was
+  gate-held; install.sh never ran on idc03, so the declared
+  /apps/roster-shim -> 127.0.0.1:8796 tailscale-serve mount proxied to
+  a dead port and the roster page devin/nest lanes 502'd. This job ran
+  the install, minted lane keys, seeded the roster bootstrap artifact,
+  verified the ws contract loopback + through the edge, and declared
+  the unit.
+
+changes: |
+  - idc03 (live, not repo): ~/.local/share/roster-shim/{roster-shim.py,
+    nest-ask.py,lanes.yml,.venv} + ~/.config/systemd/user/
+    roster-shim.service via stacks/services/roster-shim/install.sh;
+    unit enabled+active (127.0.0.1:8796, lanes devin,nest).
+  - idc03 ~/.config/secrets/roster-shim.env (0600, NOT committed):
+    ROSTER_SHIM_KEYS=ada-devin-<24hex>,ada-nest-<24hex> — two minted
+    keys, one per roster contact. EnvironmentFile=- in the unit.
+  - tony-macbook ~/.config/secrets/roster-bootstrap.txt (0600, NOT
+    committed): appended &key.devin=<k1>&key.nest=<k2> to the existing
+    #key.* fragment — Tony's one-paste Seed-box URL now covers all six
+    roster contacts. roster-keys.json gained two provenance entries
+    (roster-shim.env@idc03 slots).
+  - stacks/services/roster-shim/verify.sh — good-key probe now resolves
+    keys INSIDE the remote python ($ROSTER_SHIM_KEY else every
+    ROSTER_SHIM_KEYS entry in the remote secrets env file); env vars do
+    not cross ssh so the old remote os.environ.get always missed.
+    Probes every configured key (full turn on key[0], ready+history on
+    the rest), reports ws close codes explicitly, TURN_TIMEOUT 600s
+    (env ROSTER_SHIM_TURN_TIMEOUT). Also fixed two latent bugs: "$PORT"
+    inside the single-quoted ssh arg expanded on the REMOTE shell
+    (unset -> port 80, every ws probe FAILed ConnectionRefused) — now
+    interpolated locally; and f-string `missing or 'none'` contained a
+    literal ' that broke the outer sq quoting — removed.
+  - stacks/services/roster-shim/lanes.yml — nest backend env:
+    LITELLM_ENV_FILE=${HOME}/.config/secrets/litellm-chaba.env. The
+    mddb-gemini.env LITELLM_KEY 403s key_model_access_denied on
+    chat-local at the idc02 gateway (post MEM-1879 migration);
+    litellm-chaba.env (chaba virtual key) answers 200.
+  - docs/ssot/infrastructure/ssot.audit.hosts.yml — idc03
+    expected_services += roster-shim.service (declared-or-dead).
+
+verification: |
+  - install.sh idc03: unit active, "roster-shim on 127.0.0.1:8796
+    lanes=devin,nest".
+  - verify.sh idc03 (patched): health 200 both lanes; bad-key close
+    4401 "bad api_key" both lanes; good-key[0] devin
+    ready+history+turn missing=none ("ping"->"pong" via devin -p, ~4s);
+    good-key[1] ready+history; same for nest ("Pong. Nest is online."
+    via litellm chat-local, ~5s).
+  - Edge consumer proof from tony-macbook:
+    GET https://idc03.taila0626a.ts.net/apps/roster-shim/{devin,nest}/health
+    -> HTTP 200 both; wss://.../apps/roster-shim/devin/ws bad key ->
+    close 4401, good key -> ready (devin+nest).
+
+pending: |
+  - Tony pastes the updated roster-bootstrap.txt URL into the roster
+    Seed box once (browser localStorage — cannot be done by an agent).
+    Until then the roster page shows devin/nest as "needs key".
+
+rollback: |
+  systemctl --user disable --now roster-shim.service on idc03; rm
+  ~/.config/systemd/user/roster-shim.service ~/.local/share/roster-shim
+  ~/.config/secrets/roster-shim.env; tailscale serve mount can stay
+  (harmless 502) or `tailscale serve --https=443 --set-path=
+  /apps/roster-shim off`.
+
+lessons: |
+  - verify.sh's ws probe NEVER worked: "$PORT" inside the single-quoted
+    ssh arg expanded remotely (unset -> :80) and the good-key path read
+    ROSTER_SHIM_KEY from the remote env where ssh never delivers it.
+    Any "verified" claim for this script before 2026-12-31 was
+    loopback/selftest only.
+  - Literal ' inside the ssh-arg-embedded python breaks quote pairing —
+    keep the heredoc python double-quote-only.
+  - Post-MEM-1879 the idc03 mddb-gemini.env LITELLM_KEY lost chat-local
+    access; litellm-chaba.env is the working idc03 chat key. Other
+    consumers of mddb-gemini.env LITELLM_* may hit the same 403 — worth
+    a sweep if chat-local calls start failing elsewhere.
+  - ExecBackend spec.env + ${VAR} expansion in lanes.yml is the clean
+    way to repoint a lane's credentials file without touching code.

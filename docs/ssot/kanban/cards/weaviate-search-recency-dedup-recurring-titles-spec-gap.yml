@@ -1,0 +1,198 @@
+id: weaviate-search-recency-dedup-recurring-titles-spec-gap
+title: 'weaviate-search-recency-dedup-recurring-titles: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-31 07:43
+brief: 'Auto-carded by merge-sweep: dispatch 20261231-014444-weakness-found-in-knb-3664-ben covered only part of
+  weaviate-search-recency-dedup-recurring-titles''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of weaviate-search-recency-dedup-recurring-titles — spec_coverage gap declared by dispatch 20261231-014444-weakness-found-in-knb-3664-ben
+  (outcome doc dispatch-outcome-20261231-014444-weakness-found-in-knb-3664-ben.md).
+
+  Parent card: docs/ssot/kanban/cards/weaviate-search-recency-dedup-recurring-titles.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=weaviate-search-recency-dedup-recurring-titles sig=fc4f93c0ed66b0e9 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: bench v2 inbox subset improves without fixture changes
+
+
+  --- parent spec (context) ---
+
+  Weakness found in KNB-3664 bench closeout: focus-inbox/dispatch-outcomes/kanban spec-gap producers emit N identical-title
+  docs per recurring event (retry-storm, dead-edge, ada-hub-persona remainders). Hybrid search returns arbitrary-date
+  siblings; the newest is not preferred — bench misses i01/i02/k05/d02 are all this pattern. Live-verified via mcp-weaviate
+  search_kb: query retry-storm returns five same-title items, newest absent from top-5. FIX (cheap): in the search_kb
+  MCP wrapper (mcp-weaviate server), post-process hits — group by normalized title (strip leading date prefix),
+  keep newest by lastModified/path-date, report collapsed count. Optional: expose sort=recent param using lastModified
+  property. Alternative/complement: query-time boost in bench-retrieval script is NOT the fix — fix belongs in the
+  consumer wrapper so all callers benefit. DONE WHEN: search_kb for retry-storm returns the 2026-12-29 item first
+  (or collapsed single hit), bench v2 inbox subset improves without fixture changes.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/weaviate-search-recency-dedup-recurring-titles.yml
+  status: queued
+  queued_at: 1798659133
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-31 02:32
+  from: chaba
+  text: classified as codemod (kw:recurring conf 1.00)
+- at: 2026-12-31 02:32
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bench-v2-recurring-event-qrel-staleness'' (backlog/queued shares
+    3664, knb, newest, recurring, retrieval, sibling)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares ben, context,
+    identical, subset)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-search-recency-dedup-recurring-titles'' (review/done shares
+    boost, dedup, hit, recency, recurring, weaviate)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares ben, coverage, pattern,
+    them)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, count, parent, storm)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-digest-limit-100-arbitrary-page'' (backlog/queued shares arbitrary,
+    recent)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-cms-pages-bench-arm-mddb-export'' (backlog/failed shares
+    coverage, hybrid, recurring, retrieval, weaviate)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: auto-carded from weaviate-search-recency-dedup-recurring-titles's spec_coverage gap — dispatch 20261231-014444-weakness-found-in-knb-3664-ben
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261231-014444-weakness-found-in-knb-3664-ben.md)
+    carry the context
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.27 > 0.7)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.05 > 0.8)'
+- at: 2026-12-31 02:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 6.61 > 1.5)'
+- at: 2026-12-31 02:33
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:33
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:33
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:33
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:36
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.94 > 0.75)'
+- at: 2026-12-31 02:45
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:56
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 03:12
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-31 03:24
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-31 03:48
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~28m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 04:18
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~258s left)'
+- at: 2026-12-31 04:18
+  from: chaba
+  text: 'mn01 defers: staggered release window (~55s left)'
+- at: 2026-12-31 04:19
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~139s left)'
+- at: 2026-12-31 04:19
+  from: chaba
+  text: 'con01 defers: staggered release window (~60s left)'
+- at: 2026-12-31 04:20
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:21
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:22
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:23
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 06:41
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+ref: OPS-3797

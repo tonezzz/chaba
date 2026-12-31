@@ -49,6 +49,7 @@ async function hybridSearch(query, vector, limit, filters) {
         category
         tags
         language
+        lastModified
         _additional { score }
       }
     }
@@ -110,6 +111,7 @@ async function handleSearch(req, res) {
       category: r.category,
       tags: r.tags || [],
       language: r.language,
+      lastModified: r.lastModified || null,
       similarity: parseFloat(parseFloat(r._additional?.score || 0).toFixed(4)),
     }));
 

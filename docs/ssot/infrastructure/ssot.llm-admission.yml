@@ -21,7 +21,9 @@
 #
 # Port allocation: 11450-11452 on idc03 tailnet IP — verified free
 # 2026-12-07 (ss -tln shows 11434-11436, 11445-11448 only). Block reserved
-# for this shim; do not reuse for other services.
+# for this shim; do not reuse for other services. 11453 is the reserved
+# disabled colab-ollama shim listener below. 11454 is idc03's local
+# embedding-only Ollama loopback (OPS-3744), NOT a shim listener.
 #
 # Upstream fields:
 #   listen:       "tailnet_ip:port" the shim binds for THIS upstream.
@@ -152,7 +154,7 @@ shim:
 hosts:
   idc03-ollama:
     listen: "100.102.134.91:11450"
-    upstream: "http://127.0.0.1:11434"    # loopback-only since SYS-3598
+    upstream: "http://127.0.0.1:11454"    # embedding-only loopback since OPS-3744
     probe: local
     cpu_cores: 4               # informational; local probe reads os.cpu_count()
     max_load_per_core: 1.5
@@ -160,12 +162,15 @@ hosts:
     min_mem_avail_mb: 1500     # 15GiB box is chronically pressured — tighter floor
     enabled: false
     note: >-
-      DISABLED 2026-12-29 (SYS-3598): idc03 ollama moved to loopback-only —
-      idc03 is embed-fallback infrastructure, not a generative host, and
-      the tailnet :11434 bind was the entry point for unplanned eval
-      traffic that saturated the 4-core VPS (zombie generations outlived
-      client timeouts). Re-enable only if a declared generative consumer
-      returns; embed traffic uses embed-pool-shim :11436 instead.
+      DISABLED 2026-12-29/30 (SYS-3598 + OPS-3744): idc03 ollama is
+      embedding-fallback infrastructure, not a generative host. The direct
+      tailnet :11434 bind was the entry point for unplanned eval traffic;
+      moving it loopback-only was insufficient because upstream-fwd-11448
+      still proxied tailnet callers into the same local daemon. The local
+      daemon now listens on loopback :11454, leaving :11434 exclusively
+      for the ephemeral Colab reverse tunnel. Do not re-enable this
+      upstream for generative traffic; embed traffic uses embed-pool-shim
+      :11436 instead.
 
   tony-dell-ollama:
     listen: "100.102.134.91:11451"

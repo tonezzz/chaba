@@ -1,16 +1,17 @@
 id: ollama
 host: idc03
 description: >-
-  ollama container — embedding model serving for mddb vector search
-  (:11434 tailnet bind).
+  ollama container — embedding-only local fallback for mddb vector search.
+  Loopback-only on :11454 since OPS-3744; :11434 is reserved for the
+  ephemeral Colab reverse tunnel and must never silently serve idc03 CPU.
 verify: >-
-  curl -sf http://100.102.134.91:11434/api/tags -o /dev/null
+  curl -sf http://127.0.0.1:11454/api/tags -o /dev/null
 requires:
   - "tool:podman"
   - "vol:ollama-data — model store (podman named volume)"
 state: []
 ports:
-  - "100.102.134.91:11434 — Ollama API (tailnet)"
+  - "127.0.0.1:11454 — Ollama API (loopback, embedding-only)"
 restore: >-
   podman start + pull the embed models; idc01 has the same image stopped
   (warm standby).

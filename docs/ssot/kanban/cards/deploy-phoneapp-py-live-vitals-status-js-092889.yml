@@ -1,0 +1,80 @@
+id: deploy-phoneapp-py-live-vitals-status-js-092889
+title: deploy phoneapp.py live-vitals status.json to chaba-phone (fleet-status-phone-vitals-lane)
+column: backlog
+updated: 2026-12-31 00:34
+brief: phoneapp.py now synthesizes live vitals on GET /status.json (battery_pct, battery_temp_c, wifi_rssi, mem_avail_mb,
+  storage_free, net_type via termux-api+/proc+statvfs over the frozen telemetry.py snapshot) — merged via fleet-status-phone-vitals-lane-spec-gap.
+  Deploy to the Honor phone so fleet-status phone lane shows live values.
+priority: low
+ansible: ansible/playbooks/phone-node.yml
+tags:
+- phone
+- deploy
+- fleet-status
+- chaba-phone
+spec: 'Deploy canonical scripts/host/chaba-phone/phoneapp.py (live-vitals status_doc, card fleet-status-phone-vitals-lane-spec-gap)
+  to the Honor NAA-LX2 so GET http://100.92.65.6:8000/status.json returns live vitals instead of the frozen telemetry.py
+  snapshot.
+
+
+  Precondition: phone unfrozen — first run the read-only probe verb of ansible/playbooks/phone-node.yml (phone_action=status;
+  run from idc03, keys never leave idc03). If the ssh/:8000 probes still fail (CachedFreezerManager blackhole, see
+  docs/kb/android-honor-freezer-recovery.md), STOP and report deferred — do not force, do not reboot.
+
+
+  Deploy (only when probes pass): same playbook, phone_action=deploy-app with phone_apply=true and card_id=<this
+  card> — it scp+sha256-verifies canonical phoneapp.py, restarts via svc.sh, polls :8000.
+
+
+  Verify consumer surface (not just producer): curl -s http://100.92.65.6:8000/status.json shows vitals_src=phoneapp-live,
+  fresh ts, and the six fields; then run scripts/chaba/fleet-status.py --check (or wait for next render) and confirm
+  the - phone line shows status.json <1m old with batt/temp/rssi/mem/free/net live. SSOT: docs/ssot/apps/ssot.apps.android-node.yml.'
+ref: OPS-3787
+comms:
+- at: 2026-12-31 00:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); chaba-phone-persona-gated-claim-human-check (host:idc03) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares 100,
+    android, reboot, ssh, termux)'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 100, reboot, wifi)'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares force,
+    leave)'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-offline-20261230'' (backlog/idle shares reboot, true)'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/queued shares 100,
+    fresh, honor, phoneapp, ssh, termux)'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-service-drift-start-all'' (doing/idle shares canonical,
+    node, svc, telemetry)'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board4-fleet-dock-add-per-host-vitals-co-390753'' (backlog/queued
+    shares mem, telemetry, vital)'
+- at: 2026-12-31 00:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares field, line)'

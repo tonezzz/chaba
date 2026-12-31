@@ -5695,6 +5695,18 @@ READY_STALE_S = int(os.environ.get("BOARD_API_READY_STALE_S", "900"))
 READY_HOST_TTL_S = int(os.environ.get("BOARD_API_READY_HOST_TTL_S",
                                       str(7 * 86400)))
 
+# --- fleet host vitals snapshot (board4 fleet dock) ---------------------
+# scripts/chaba/fleet-status.py appends ~/.local/state/fleet-vitals.jsonl
+# on its render hosts (idc03 is one); GET /fleet-vitals tails the last
+# line for the board's 30s poll — a cheap file read, never a live probe
+# (the per-host /host-status fan-out is too heavy for N hosts x 30s).
+FLEET_VITALS_FILE = Path(os.environ.get(
+    "BOARD_API_FLEET_VITALS",
+    str(Path.home() / ".local/state/fleet-vitals.jsonl")))
+# daily 07:35 producer cadence + slack — older means the producer missed
+FLEET_VITALS_STALE_S = int(os.environ.get(
+    "BOARD_API_FLEET_VITALS_STALE_S", str(26 * 3600)))
+
 # --- fleet rate-limit brake (KNB-2301, proposed) ----------------------
 # Shared, advisory, short-lived signal: a runner that observed a
 # provider 429 POSTs the throttled family so other runners slow
@@ -10731,6 +10743,67 @@ def queue_view() -> dict:
             "claimed": claimed}
 
 
+def fleet_vitals_view() -> dict:
+    """GET /fleet-vitals — latest host-vitals snapshot from the
+    fleet-status producer (card board4-fleet-dock vitals column).
+
+    Reads only the tail of ~/.local/state/fleet-vitals.jsonl — one
+    appended jsonl line per producer run — so the board's 30s poll
+    stays O(file tail) with no locks and no upstream calls. Producer
+    keys are compact (d/m/l/f/u/o/rb/s); they are expanded here so
+    consumers get self-describing fields. A missing/stale snapshot is
+    data, not an error — hosts render absent/dimmed, never a 5xx."""
+    out = {"ok": True, "at": "", "age_s": None,
+           "stale_after_s": FLEET_VITALS_STALE_S, "stale": True,
+           "hosts": {}}
+    try:
+        size = FLEET_VITALS_FILE.stat().st_size
+        with FLEET_VITALS_FILE.open("rb") as fh:
+            fh.seek(max(0, size - 262144))
+            tail = fh.read().decode("utf-8", "replace")
+    except FileNotFoundError:
+        out["note"] = "no fleet-vitals snapshot on this host yet"
+        return out
+    except Exception as e:
+        return {"ok": False,
+                "error": f"fleet-vitals unreadable: {e}"[:160]}
+    lines = [ln for ln in tail.splitlines() if ln.strip()]
+    if not lines:
+        out["note"] = "fleet-vitals snapshot file is empty"
+        return out
+    try:
+        snap = json.loads(lines[-1])
+    except Exception:
+        return {"ok": False, "error": "fleet-vitals snapshot unparseable"}
+    at_s = str(snap.get("at") or "")
+    out["at"] = at_s
+    try:
+        ts = datetime.fromisoformat(at_s)
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone(timedelta(hours=7)))
+        age = time.time() - ts.timestamp()
+        out["age_s"] = max(0, int(age))
+        out["stale"] = age > FLEET_VITALS_STALE_S
+    except (TypeError, ValueError):
+        pass
+    vit = snap.get("v")
+    hosts = {}
+    for alias, m in (vit.items() if isinstance(vit, dict) else []):
+        if not isinstance(m, dict):
+            continue
+        hosts[str(alias)] = {
+            "load": m.get("l"),
+            "mem_avail": m.get("m"),
+            "disk": m.get("d"),
+            "failed": m.get("f"),
+            "uptime": m.get("u"),
+            "upgradable": m.get("o"),
+            "reboot": bool(m.get("rb")),
+            "sw_behind": m.get("s") or 0}
+    out["hosts"] = hosts
+    return out
+
+
 def _commit_outbox_pending() -> int | None:
     """Pending durable commit-outbox entries (gave-up writes awaiting
     the sweep). None when the dir can't be listed — never raises: this
@@ -10880,6 +10953,11 @@ class H(BaseHTTPRequestHandler):
         if path == "/queue":
             try:
                 return self._send(200, queue_view())
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+        if path == "/fleet-vitals":
+            try:
+                return self._send(200, fleet_vitals_view())
             except Exception as e:
                 return self._send(500, {"error": str(e)})
         if path == "/host-status":

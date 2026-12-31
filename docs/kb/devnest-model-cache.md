@@ -75,7 +75,7 @@ to consume:
 1. **Point an (isolated) server at it** — fastest for smoke:
    `OLLAMA_MODELS=<root>/ollama-models OLLAMA_HOST=127.0.0.1:11435 ollama serve`
    (proven on con01 + an `--rm` podman container on idc03; keep it off the
-   production port — con01 prod ollama is :11434, idc03 quadlet is :11434).
+   production port — con01 prod ollama is :11434, idc03 embedding fallback is loopback :11454).
 2. **Merge into the user's store** — pull with `--root ~/.ollama/models`
    (macOS default) so the main `ollama` service sees it; blobs land via
    quarantine + atomic rename, never half-written.
@@ -123,8 +123,8 @@ consumers. (First proven 2026-10-29: con01→kk-mac temporary HTTP path.)
   tool — cache first, let the consumer's normal `ollama pull` be replaced
   by `pull`, and point isolated serves at the cache with OLLAMA_MODELS.
 - con01 prod `ollama.service` (quadlet, tailnet :11434, embed-pool
-  upstream) and idc03 prod `ollama.service` (quadlet :11434, mddb
-  fallback) must not be restarted/touched by cache work.
+  upstream) and idc03 prod `ollama.service` (quadlet loopback :11454,
+  embedding-only fallback) must not be restarted/touched by cache work.
 - Model refs and public registry URLs are fine in logs/index; never paste
   signed blob URLs or tokens into chat/cards.
 - `tmp/ollama-extract` on con01 is a disposable ollama binary for

@@ -10,17 +10,17 @@
 #   tony-dell  system unit /etc/systemd/system/ollama.service (User=ollama,
 #              loopback :11434)        -> managed drop-in 60-chaba-ollama-tune.conf
 #   tony-omen  user unit ~/.config/systemd/user/ollama.service
-#              (0.0.0.0:11434, 19-model zoo; GTX 1650 alive since
+#              (0.0.0.0:11434, curated model set; GTX 1650 alive since
 #              OPS-1572 reboot — restart re-enumerated GPU, runners
 #              offload to CUDA0 as of 2026-12-04)
 #                                        -> managed drop-in 60-chaba-ollama-tune.conf
 #   idc02      rootless quadlet ~/.config/containers/systemd/ollama.container
 #                                        -> Environment= lines converged in place
-#   idc03      rootless quadlet, Network=host, OLLAMA_HOST=127.0.0.1:11434
-#                                        (loopback-only since 2026-12-29,
-#                                        SYS-3598 — tailnet :11434 closed)
-#                                        -> same; version 0.35.1 stale until
-#                                           ollama_tune_upgrade=true
+#   idc03      rootless quadlet, Network=host, OLLAMA_HOST=127.0.0.1:11454
+#                                        (embedding-only loopback since 2026-12-30
+#                                        OPS-3744; :11434 reserved for Colab tunnel)
+#                                        -> same; live 0.40.21 verified 2026-12-30,
+#                                           ollama_tune_upgrade=true only for future pulls
 #
 # Modes (ollama_tune_mode):
 #   snapshot  read-only: capture unit env, in-server env, /api/version,
@@ -113,8 +113,9 @@
           OLLAMA_MAX_LOADED_MODELS: "2"
       idc03:
         kind: quadlet
-        api: http://127.0.0.1:11434   # loopback-only since SYS-3598; probed on-host
+        api: http://127.0.0.1:11454   # embedding-only loopback since OPS-3744; probed on-host
         env:
+          OLLAMA_HOST: "127.0.0.1:11454"
           OLLAMA_NUM_PARALLEL: "2"
           OLLAMA_KEEP_ALIVE: "30m"
           OLLAMA_MAX_LOADED_MODELS: "3"

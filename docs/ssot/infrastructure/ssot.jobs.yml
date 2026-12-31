@@ -14,6 +14,28 @@ config:
   failure_policy:
     backoff_factor: 2
     backoff_cap: 4h
+  saturation_shed:
+    idc03:
+      enabled: true
+      flag_path: '%h/var/chaba/state/saturation-shed.active'
+      state_path: '%h/var/chaba/state/saturation-shed-state.json'
+      report_dir: '%h/var/chaba/reports/saturation-shed'
+      load_per_core_enter: 1.5
+      load_per_core_exit: 1.0
+      enter_samples: 2
+      exit_samples: 5
+      exempt_jobs:
+        - saturation-shed
+        - ollama-generative-guard
+        - board-api-watchdog
+        - litellm-liveliness-watchdog
+        - mddb-cms-wedge-watchdog
+        - mddb-memory-guard
+        - mddb-memory-sampler
+        - embed-upstream-watch
+        - embed-pool-capacity-kk-mac
+        - ada-nest-heartbeat-idc03
+        - chaba-repo-sync
   repo:
     tony_dell: '%h/CascadeProjects/chaba'
     tony_omen: '%h/CascadeProjects/chaba'
@@ -814,6 +836,50 @@ jobs:
     'podman restart' — same banks, adds post-restart verification.
     Skips while mddb-backup runs. Complements mddb-ops-daily-restart
     (daily 04:30, ops bank only).
+- id: saturation-shed
+  name: Host saturation load shedding — activation gate for non-essential jobs
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 1min
+  persistent: true
+  timeout: 30s
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/saturation-shed.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/saturation-shed.py --host idc03
+  emit_metrics: [active, load1, cores, load_per_core, event]
+  emit_metrics_from: '%h/var/chaba/reports/saturation-shed/latest.json'
+  note: >-
+    OPS-3744 / SYS-3598 residual. Maintains
+    %h/var/chaba/state/saturation-shed.active using load-per-core
+    hysteresis (enter >=1.5 for 2 consecutive minutes, clear <=1.0 for
+    5 consecutive minutes). render-jobs.py wires
+    ConditionPathExists=!<flag> into non-exempt idc03 systemd job units,
+    so saturated periods skip new batch starts cleanly instead of failing
+    units or stopping timers. Already-running jobs are not killed; bounded
+    TimeoutStartSec drains them. The exempt set is the control plane that
+    must keep observing or protecting datastore/embed/repo-sync state.
+    This is activation shedding, not a cgroup/kill mechanism.
+- id: ollama-generative-guard
+  name: Ollama generative guard — keep idc03 embedding-only
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 2min
+  persistent: true
+  timeout: 30s
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/ollama-generative-guard.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/ollama-generative-guard.py
+  emit_metrics: [ok, violations]
+  emit_metrics_from: '%h/var/chaba/reports/ollama-generative-guard/latest.json'
+  note: >-
+    OPS-3744 / SYS-3598 residual. idc03 Ollama remains installed only as
+    the local nomic-embed-text/bge-m3 last-resort embedding fallback;
+    generative serving is retired (llama3.2/moondream consumers moved to
+    tony-omen in ADA-1697 and the service is loopback-only since
+    SYS-3598). The guard unloads any resident model outside the embedding
+    allowlist but never deletes reproducible model blobs. Cold
+    llama/moondream blobs may remain on disk until an explicit cleanup
+    decision; they consume no CPU/RAM while unloaded.
 - id: mddb-cms-wedge-watchdog
   name: mddb-cms wedge watchdog (:11027 health + write-canary probes -> alert + gated auto-restart)
   host: idc03
@@ -4101,7 +4167,9 @@ jobs:
   every: 5m
   timeout: 30s
   exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
-  env: {NEST_ROLE: control-plane}
+  env:
+    NEST_ROLE: control-plane
+    OLLAMA_VERSION_URL: http://127.0.0.1:11454/api/version
 - id: ada-nest-heartbeat-tony-omen
   name: Ada Nest heartbeat — tony-omen
   host: tony_omen
@@ -6990,18 +7058,18 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     first run deep-fetches since 2014 once, then windowed like the
     rest.'
 - id: gold-paper-trade
-  name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
+  name: Gold paper-trade ledgers — daily OOS refresh (baseline + vol + MTF sell-cap variants)
   host: tony_dell
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 06:45:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-vol --vol-buy-max 1.0 --vol-sell-min 1.0 --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-sm2t15mh730 --mtf-sell-max 2 --trail-pct 15 --max-hold-days 730 --fill next-open --mtf-log >> %h/gold-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-vol --vol-buy-max 1.0 --vol-sell-min 1.0 --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-sm2t15mh730 --mtf-sell-max 2 --trail-pct 15 --max-hold-days 730 --fill next-open --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-sm3mh730 --mtf-sell-max 3 --max-hold-days 730 --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-sm3 --mtf-sell-max 3 --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-sm3t15 --mtf-sell-max 3 --trail-pct 15 --mtf-log >> %h/gold-eval/paper/cron.log 2>&1'
   note: 'OPS-2055 — paper-trade the new-ideas gold strategy (buy r5_xau<=0
     & THB-below-med20-hysteresis; sell r5>+3% & THB-above; convert <=21d;
     96.5% BG units). Runs baseline + volume-filtered variants daily after
-    the 06:30 lab collect. Ledgers: ~/gold-eval/paper/ledger_{oos,oos-vol}.csv.
+    the 06:30 lab collect. Ledgers: ~/gold-eval/paper/ledger_{oos,oos-vol,oos-sm2t15mh730,oos-sm3mh730,oos-sm3,oos-sm3t15}.csv.
     Hysteresis buf 0.03 added 2026-12-08 (median-hover flapping fix).
     --mtf-log added 2026-12-12 (OPS-2214): observe-only mtf_w/m/q/y/score
     columns, no gate — builds OOS evidence for the MTF overlay.
@@ -7010,7 +7078,18 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     parallel forward evidence for the giveback-bounded sell-cap variant
     (in-sample +45.8k vs unbounded sellmax5 +47.5k, ~96% of upside with
     a real exit floor). Paper-only; invented params flagged for veto —
-    approved 2026-12-13.'
+    approved 2026-12-13.
+    oos-sm3mh730 / oos-sm3 / oos-sm3t15 added 2026-12-31 (card
+    gold-sell-side-mtf-cap-oos, edge-exhaust gold-regime-map
+    docs/reports/edge-exhaust/gold-regime-map-2026-12-15): the regime
+    map''s only positive variant direction is restricting sells when
+    mtf_score is high — sell_max<=3 degenerates to ~buy-and-hold,
+    sm3-mh730 +43.5k vs base +28.2k in-sample (6 RTs, thin). sm3mh730 =
+    --mtf-sell-max 3 --max-hold-days 730 (close fill, matching the
+    in-sample grid + oos baseline so the 30d ledger diff isolates the
+    sell-cap); oos-sm3 isolates the pure cap; oos-sm3t15 adds the 15%
+    trail bound. Current mtf_score pinned +4.0 => variants stay long
+    through this regime — that IS the hypothesis under test.'
 - id: set-paper-trade
   name: SET paper-trade ledgers — daily OOS refresh (MAI dual-momentum)
   host: tony_dell
@@ -7345,6 +7424,95 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     warm and the 07:30 factor refresh; persistent=true catches missed
     days. State/journal: ~/set-eval/shadow-alerts/{state.json,
     journal.jsonl}; log ~/set-eval/shadow-alerts.log.'
+- id: meta-policy-forward
+  name: Meta-policy PHASE-4 monthly forward shadow books — 6 monthly-grid rules vs set-sector-paper oos ledger
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-02 08:30:00'
+  persistent: true
+  timeout: 10m
+  after: set-sector-paper.service
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba && experiments/gold-thb-usd-causality/.venv/bin/python experiments/trading-strategy-eval/meta_policy_forward.py >> %h/set-eval/meta-policy-forward.log 2>&1'
+  condition_path: '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/meta_policy_forward.py'
+  note: 'Trading Strategy Evaluation Program — PHASE 4 paper-promotion
+    infra (card trading-meta-policy-forward-shadow-install / OPS-3430
+    scope 1; parent trading-meta-policy-chess-layer; runner merged
+    2026-12-26 commit 7b0619a1d). Monthly mark-only shadow books for
+    the six MONTHLY-grid meta-policy switching rules
+    (always-sector-mom12, always-gold-thb-bh, ew3-sector-gold-cash,
+    meta-regime-gate-flat, meta-regime-gate-gold,
+    meta-dual-momentum) against the live set-sector-paper
+    forward-OOS ledger
+    (~/set-eval/paper/ledger_sector_sector-mom12-oos_mom12_regime6m*.csv).
+    No orders, no promotion — observation ledgers only; in-sample
+    found no rule beating always-sector-mom12 on Sharpe, so ALL
+    monthly-grid candidates accrue forward evidence in parallel and
+    the first to separate gets the TRL promotion path via
+    meta_policy_promotion.py. Schedule: 2nd-of-month 08:30 ICT, after
+    set-sector-paper (07:40, 15m cap + 5m rand) writes the just-closed
+    month-end oos row — after: is belt-and-braces ordering. Runner
+    defaults already match the tony-dell layout
+    (--set-eval-dir ~/set-eval/paper, --data-dir
+    experiments/gold-thb-usd-causality/data, --out
+    docs/reports/trading-strategy-eval/meta-policy/forward/). Idempotent
+    via state.json last_decision — re-runs skip processed decision
+    dates. Until the first oos decision lands (2026-12-31 close,
+    written by the 2027-01-02 set-sector-paper run) the runner takes
+    the graceful empty-ledger path: writes summary.json with
+    forward_rows=0 + deferred_rules and exits 0. The three
+    daily-grid rules (meta-vol-target, meta-dd-breaker,
+    meta-cadence-dual-mom) are shadowed by sibling job
+    meta-policy-forward-daily into the same forward dir, not this
+    runner. Outputs land in the exec checkout
+    docs/reports/trading-strategy-eval/meta-policy/forward/
+    {shadow-<rule>.nav.csv,state.json,summary.json}; log
+    ~/set-eval/meta-policy-forward.log.'
+- id: meta-policy-forward-daily
+  name: Meta-policy PHASE-4 daily forward marks + daily-grid shadow books (vol-target/dd-breaker/cadence-dual-mom)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 09:40:00'
+  persistent: true
+  timeout: 1h
+  nice: 10
+  exec:
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/meta_policy_daily_marks.py >> %h/set-eval/meta-policy-daily.log 2>&1'
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/meta_policy_forward_daily.py >> %h/set-eval/meta-policy-daily.log 2>&1'
+  condition_path:
+  - '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/meta_policy_daily_marks.py'
+  - '%h/CascadeProjects/chaba/experiments/trading-strategy-eval/meta_policy_forward_daily.py'
+  note: 'OPS-3430 scope 2 install (card
+    trading-meta-policy-forward-shadow-install; code landed
+    2026-12-26 commit 44b792ae9 — see job doc
+    docs/ssot/jobs/trading/2026-12-26-meta-policy-daily-marks.yml).
+    Daily 09:40 ICT — after the morning data refreshes
+    (gold-thb-usd-lab 06:30 xau_usd/usd_thb, thai-assets-lab 06:50
+    mai.csv, set-stock-screen 07:20 + set-factor-paper 07:30
+    set_pit_stocks) and clear of the 08:10-09:15 paper-ledger cluster
+    (set-lowvol/set-52whigh/set-buyback/set-flow/trading-daily-brief/
+    set50-review-watch). ExecStart chain (oneshot — step 2 runs only
+    if step 1 succeeds): (1) meta_policy_daily_marks.py rebuilds
+    per-arm daily nav marks for the 6 tradeable sleeve arms on the
+    sleeve-tapes common basis (set_pit_stocks_tr tr_close +
+    cost_model_v2 per-name costs — literally the Phase-0 tapes
+    extended by new data; MAI arms re-run score_wave1.run_mai on
+    live mai.csv; vi-quality-value reads the newest committed
+    vi-th-pit-book-tr artifact; mai-proxy-ew recorded unavailable —
+    no forward proxy) -> docs/reports/trading-strategy-eval/
+    meta-policy/forward/marks/<arm>.nav.csv + manifest.json
+    (gitignored regenerable intermediates); (2)
+    meta_policy_forward_daily.py accrues the three daily-grid shadow
+    books into the SAME forward dir as the monthly runner so
+    meta_policy_promotion.py consumes them unchanged. Seed state
+    committed 2026-12-26 (state-daily.json + shadow-*.nav.csv,
+    books reconstructed by decision-replay — no history backfill);
+    daily runs accrue new marks idempotently via state-daily.json
+    last_date. Cost convention identical to monthly books: flat
+    15bp/side |dw| + 5bp sleeve-switch. nice=10: the full-history
+    mark rebuild is the heavy step (equity arms load the TR panel +
+    cost panel); 1h cap. Log ~/set-eval/meta-policy-daily.log.'
 - id: set-intraday-collect
   name: SET intraday collector — Yahoo 5m/15m/1h forward accumulation
   host: tony_dell

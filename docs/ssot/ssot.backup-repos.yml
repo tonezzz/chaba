@@ -216,6 +216,22 @@ repos:
       directly with --tag lab-data (home-tier snaps are too big to
       copy wholesale; lab data had NO off-sdb copy before).
 
+  - id: restic-tony-dell-lab
+    host: tony_dell
+    unit: dell-restic-lab.service
+    job: dell-restic-lab
+    kind: restic
+    cadence: daily
+    stale_after_h: 26
+    age_probe: none    # restic-dell.env like its siblings — `at` is the signal
+    note: >-
+      card backup-second-copy-sdb (OPS-2402): dedicated daily leg for the
+      gitignored lab dataset (experiments/gold-thb-usd-causality/data,
+      ~1-2G irreplaceable history) into /dell-backup/restic tagged `lab`;
+      dell-restic-offsite copies tag `lab` (latest 3) to idc03 Sundays.
+      Job shipped 2026-12-14 without a heartbeat repo — declared
+      2026-12-30 after backup-freshness-watch flagged undeclared-backup-job.
+
   # --- mddb bank backups ---
   - id: mddb-backup-idc03
     host: idc03

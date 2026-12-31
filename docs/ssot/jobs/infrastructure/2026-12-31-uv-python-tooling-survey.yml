@@ -1,0 +1,155 @@
+title: uv fleet Python tooling survey — recommendation + per-host gap list
+date: 2026-12-31
+dispatch: 20261231-000117-from-ben-3293-uv-astral-sh-rus
+card: uv-fleet-python-tooling-standard
+ref: BEN-3293 / OPS-3296
+parent_context: ssot.host-tools.yml already declares uv (optional) + pipx (useful);
+  runner-tooling.manifest.json package_managed already knows uv/uvx/pipx names and
+  ~/.local/share/uv/{tools,python} link markers.
+
+summary: |
+  Fleet survey (live ssh probe, 2026-12-31) + cold-path benchmark on tony-dell.
+  uv is already the de-facto standard on all four uv-installed hosts for
+  venv/pip work (lib-bench.yml, ML GPU venv recipe in ssot.host-software.yml).
+  The three py3.12 VPS hosts that run most service venvs (idc02, idc03,
+  con01) have neither uv nor pipx — only apt pip 24.0. pipx is nearly dead
+  weight: tony-dell's pipx 1.8.0 has ZERO installed tools; only tony-omen
+  (5 tools) and mn01 (2 tools) use it, all console-script tools that
+  `uv tool install` covers 1:1. Recommendation: adopt-selectively —
+  standardize uv for venv creation / package installs / tool installs in
+  playbooks and new work, close the 3-host uv gap, migrate the 7 pipx
+  tools, pilot uv.lock on doc-archive. Do NOT rewrite existing venvs or
+  mandate uv for apt-owned python.
+
+fleet_survey:
+  method: ssh probe per host — python3 -V, uv --version, pipx --version + pipx list --short, python3 -m pip --version
+  hosts:
+    tony-dell:
+      python: "3.14.4"
+      uv: "0.13.7 (~/.local/bin/uv, static binary)"
+      pipx: "1.8.0 /usr/bin/pipx (apt) — ZERO tools installed (dead weight)"
+      pip: "25.1.1"
+      gap: "pipx unused — candidate for removal once tools confirmed absent"
+    tony-omen:
+      python: "3.14.4"
+      uv: "0.14.0 (~/.local/bin/uv)"
+      pipx: "apt — 5 tools: esphome 2026.8.2, ghostroute 1.0, mcp 2.0.0, py-spy 0.4.4, workflows-mcp 6.5.0"
+      pip: "25.1.1"
+      gap: "migrate 5 pipx tools to `uv tool install`; also holds ~11 ~/.venvs/* + ~/.local/share/{batch-transcribe,tuya}/venv"
+    tony-macbook:
+      python: "3.14.4"
+      uv: "0.13.0 (~/.local/bin/uv)"
+      pipx: none
+      pip: "NONE (No module named pip) — already uv-only in practice"
+      gap: none
+    mn01:
+      python: "3.14.4"
+      uv: "0.12.15 (~/.local/bin/uv — OLDEST fleet version)"
+      pipx: "apt — 2 tools: podman-compose 1.6.0, vncdotool 1.4.2"
+      pip: "25.1.1"
+      gap: "uv version floor; migrate 2 pipx tools"
+    idc02:
+      python: "3.12.3"
+      uv: NONE
+      pipx: none
+      pip: "24.0 (apt)"
+      gap: "install uv — playlived/headless lane host"
+    idc03:
+      python: "3.12.3"
+      uv: NONE
+      pipx: none
+      pip: "24.0 (apt)"
+      gap: "install uv — PRIMARY service host: doc-archive venv + ~/.venvs/{camwall,devjev-p0,mha-push,laya-bench,cms-render} + ~/jobenv + ~/.local/venv-sidecar + repo .venv/.venv-bench/open-jev/ada-voice venvs"
+    con01:
+      python: "3.12.3"
+      uv: NONE
+      pipx: none
+      pip: "24.0 (apt)"
+      gap: "install uv — DR/absorber VPS, mddb-follower"
+    kk-mac:
+      status: "member device, ssh_enabled:false — not surveyed"
+    idc01: retired 2026-11-14; chaba-phone (Termux) excluded by design
+
+uv_version_drift: "0.12.15 (mn01) .. 0.14.0 (tony-omen) — recommend a floor (>=0.13) or manifest pin when converging"
+
+q2_uv_tool_covers_pipx_usecases:
+  verdict: YES for all observed use
+  evidence: >-
+    Every pipx-installed tool fleet-wide is a console-script app in an
+    isolated env — exactly `uv tool install`'s model (shim in ~/.local/bin,
+    env in ~/.local/share/uv/tools, already a runner-tooling link_marker).
+    `uvx`/`uv tool run` replaces `pipx run`. No pipx inject/shared-libs or
+    pipx-specific workflows found in playbooks/scripts.
+  pipx_tools_to_migrate:
+    - {host: tony-omen, tools: [esphome, ghostroute, mcp, py-spy, workflows-mcp]}
+    - {host: mn01, tools: [podman-compose, vncdotool]}
+  caveats:
+    - esphome keeps device data under ~/.local/share/esphome (independent of installer) — safe
+    - verify each shim resolves post-migration; ghostroute/mcp names may collide with other provisioned binaries — check before install
+    - podman-compose on mn01: confirm no systemd unit hardcodes the pipx venv path before removing pipx
+
+q3_venv_benchmark:
+  host: tony-dell (py3.14.4, uv 0.13.7), /tmp scratch, same dep set as search-index-converge bank-harvest (pypdf + cryptography)
+  results:
+    python3_m_venv: "3.30 s"
+    venv_pip_install_pypdf_cryptography: "3.45 s"
+    total_pip_path: "~6.75 s"
+    uv_venv: "0.06 s (no pip bootstrap — by design)"
+    uv_pip_install_same_deps: "0.96 s"
+    total_uv_path: "~1.02 s"
+  speedup: "~6.6x end-to-end cold-ish; venv creation alone ~55x"
+  notes: >-
+    uv pip timing benefits from the shared uv cache (warm on tony-dell);
+    cold-cache installs still beat pip typically 2-5x. The dominant win is
+    skipping ensurepip bootstrap — every playbook `python3 -m venv` +
+    `pip install` pays ~3.3s bootstrap + resolver overhead per host.
+    Playbook paths affected: deploy-doc-archive.yml (venv + pip -r),
+    search-index-converge.yml (bank-harvest venv + pip install),
+    bench-edu-manage.yml (venv + ansible pip module), gemini-context-cache-proof.yml
+    (pip install --target — different shape, uv pip install --target also works).
+
+q4_lockfile_candidates:
+  repo_state: "0 pyproject.toml / 0 uv.lock in repo; 23 requirements.txt files"
+  confirmed_deployed_pip_service_venvs:
+    - "idc03 ~/.local/share/doc-archive/venv — deployed by deploy-doc-archive.yml from stacks/idc01/doc-archive/requirements.txt (pinned ==versions: fastapi==0.129.0, uvicorn, pillow) — doc-archive.service RUNNING"
+    - "idc03 ~/.venvs/{camwall,devjev-p0,mha-push,laya-bench,cms-render} + ~/jobenv + ~/.local/venv-sidecar"
+    - "idc03 repo venvs: chaba-tony-dell/.venv, .venv-bench, open-jev/.venv, ada-voice/.venv"
+    - "tony-omen ~/.venvs/* (11 dirs) + ~/.local/share/{batch-transcribe,tuya}/venv"
+  requirements_txt_service_dirs:
+    - stacks/idc01/doc-archive (deployed -> idc03) — pinned
+    - apps/cms-render — >= pins
+    - stacks/tony-dell/{gev-gemini,gesture-relay,notebooklm-rest}
+    - tony-dell/status-data-api
+    - scripts/embeddings (flask+sentence-transformers, == pins)
+    - mcp-servers/{mcp-colab,mcp-gpu,mcp-llama,mcp-kornia}, mcp/mcp-{gpu,llama}
+  verdict: >-
+    uv.lock is worth piloting on doc-archive first (already ==-pinned,
+    playbook-deployed, single service). Most other requirements.txt use
+    >= ranges — uv.lock would add real reproducibility there, but adopt
+    per-service, not repo-wide. `uv pip compile requirements.txt >
+    requirements.lock` is the low-friction intermediate if full pyproject
+    migration is unwanted.
+
+recommendation: adopt-selectively
+  rationale: >-
+    uv already won the tooling war on 4/7 Linux hosts and on every host
+    that lacks system pip (tony-macbook is uv-only de facto). The gap is
+    not adoption ambiguity — it is that the three hosts running most
+    service venvs (idc02/idc03/con01) never got uv installed, and pipx
+    survives only where it has 7 tools total. Selective = standardize uv
+    for all NEW/CHANGED python provisioning + the enumerated playbooks +
+    tool installs; leave existing venvs and apt-owned pip alone; pilot
+    uv.lock on one service.
+  fleetwide_end_state:
+    - "uv installed on idc02, idc03, con01 (static binary ~/.local/bin/uv; installer per ssot.host-tools.yml uv entry — no ansible converge exists today, add one or extend host-capability-bootstrap.sh)"
+    - "uv version floor >=0.13 fleet-wide (mn01 at 0.12.15, dell/macbook at 0.13.x)"
+    - "playbooks use `uv venv` + `uv pip install` (4 known sites; grep `python3 -m venv` in ansible/ is the audit)"
+    - "pipx tools -> `uv tool install`; pipx package removable fleet-wide once omen/mn01 tools migrated and dell's empty pipx confirmed"
+    - "ssot.host-software.yml gains a uv capability probe; ssot.host-tools.yml uv entry promoted optional->useful"
+  explicit_non_goals:
+    - "no rewriting of existing venvs — they keep working; uv only for new/changed provisioning"
+    - "no `uv run` for long-lived services — it holds ~/.cache/uv/.lock for process lifetime; exec .venv/bin/<tool> directly (known pitfall)"
+    - "no uv for apt-owned system python/pip"
+    - "no repo-wide pyproject/uv.lock migration — per-service pilot only"
+
+follow_up_card_filed: "uv-python-tooling-migration (playbook migration + host gap close + pipx->uv tool + doc-archive uv.lock pilot)"

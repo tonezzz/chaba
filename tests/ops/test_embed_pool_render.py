@@ -5,8 +5,9 @@ of embed-pool upstreams; the renderer emits exactly the enabled hosts'
 URLs split primary/overflow, disabled hosts (idc03 local exclusion,
 macbook unverified) never reach the drop-in, and the manifest validates
 clean. Membership tracks the live SSOT: idc02 is overflow (MEM-1880),
-kk-mac re-enabled via the :11447 admission shim and tony-dell via the
-:11446 tunnel (both enabled 2026-12-07/08).
+tony-dell via the :11446 tunnel (enabled 2026-12-08); kk-mac's :11447
+shim leg is disabled while the host is unreachable (OPS-3776,
+2026-12-30).
 """
 
 from __future__ import annotations
@@ -37,21 +38,23 @@ class EmbedPoolRenderTest(unittest.TestCase):
     def test_enabled_membership(self):
         prim, ovf = mod.pool_members(self.doc)
         # omen is the sole primary racer; idc02/con01 are CPU overflow,
-        # kk-mac + tony-dell ride their loopback tunnel/shim upstreams.
+        # tony-dell rides its loopback tunnel upstream; kk-mac's shim leg
+        # is disabled while the host is unreachable.
         self.assertEqual(prim, ["http://100.75.102.88:11434"])
         self.assertEqual(
             ovf,
             ["http://100.123.163.11:11434", "http://100.72.146.39:11434",
-             "http://127.0.0.1:11447", "http://127.0.0.1:11446"])
+             "http://127.0.0.1:11446"])
 
     def test_disabled_hosts_never_render(self):
         content = mod.render_content(self.doc)
         # idc03's local ollama (deliberate exclusion), macbook's
-        # unverified node, and the raw tailnet binds of kk-mac/tony-dell
-        # (both render via loopback tunnel/shim upstreams instead) stay
-        # out of the drop-in.
+        # unverified node, kk-mac's disabled :11447 shim leg, and the
+        # raw tailnet binds of kk-mac/tony-dell (tony-dell renders via
+        # its loopback tunnel upstream instead) stay out of the drop-in.
         for dead in ("100.108.217.17", "100.102.134.91:11434",
-                     "100.77.76.112", "100.68.142.13"):
+                     "127.0.0.1:11454", "100.77.76.112", "100.68.142.13",
+                     "127.0.0.1:11447"):
             self.assertNotIn(dead, content)
 
     def test_plan_shape_for_shim_host(self):
@@ -65,7 +68,7 @@ class EmbedPoolRenderTest(unittest.TestCase):
         self.assertIn(
             "Environment=EMBED_POOL_DEFER_UPSTREAMS="
             "http://100.123.163.11:11434,http://100.72.146.39:11434,"
-            "http://127.0.0.1:11447,http://127.0.0.1:11446,"
+            "http://127.0.0.1:11446,"
             "http://100.102.134.91:11440\n",
             plan["content"])
         self.assertIn("EMBED_POOL_TIMEOUT_S=16", plan["content"])
@@ -80,7 +83,7 @@ class EmbedPoolRenderTest(unittest.TestCase):
         self.assertEqual(
             plan["expected_defer_upstreams"],
             ["http://100.123.163.11:11434", "http://100.72.146.39:11434",
-             "http://127.0.0.1:11447", "http://127.0.0.1:11446",
+             "http://127.0.0.1:11446",
              "http://100.102.134.91:11440"])
 
     def test_plan_empty_off_shim_host(self):
