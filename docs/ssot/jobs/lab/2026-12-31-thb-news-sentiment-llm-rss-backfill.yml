@@ -1,0 +1,118 @@
+title: 'Lab+Colab: thb-news-sentiment-llm-v2 — Google News RSS corpus backfill 2024-01->present, pack submitted to T4 lane'
+subtitle: >-
+  OPS-2742 / card colab-pack-llm-scored-thb-set-news-senti-6ef514;
+  GDELT artlist declared dead fleet-wide, RSS after:/before: idiom
+  replaces it; 2008 gated articles staged for Qwen3-8B scoring
+icon: newspaper
+
+decision:
+  summary: >
+    The USD/THB sentiment construct is the weakest link in the
+    causality lab (OPS-2456 context-only verdict; live lexicon ~0 corr
+    with daily USD/THB returns). The Colab lane is the designed bulk
+    scorer: pack thb-news-sentiment-llm ran DONE on 2026-12-25 but only
+    over a 278-row/10-day RSS-archive subset. This session replaced the
+    dead corpus path and staged the real backfill.
+
+    GDELT DOC 2.0 artlist is DEAD for backfill — re-probed 2027-01-01
+    from tony-dell AND idc03: even a single clean request returns
+    "Please limit requests to one every 5 seconds" (a policy change,
+    not our throttle; the 2026-12-22 fleet-wide 429s were the same
+    wall). fetch_thb_news_corpus.py docstring marked DEPRECATED.
+
+    Replacement: scripts/colab/fetch_thb_news_rss.py — the
+    harvest.py-verified Google News RSS idiom (OPS-2719): after:/
+    before: operators reach back years, ~100-item cap -> month-unit
+    bisection, disk-cached units, paced requests, resumable state.
+    Feeds mirror news_sentiment.py's thb asset verbatim (same query,
+    hl/gl/ceid, require_any, drop_title_re) PLUS a corpus-only
+    context_re FX/macro gate — bare require_any let ~75% of gated en
+    titles be non-FX "X baht" stories (lottery, porn-site fines,
+    baht buses, converter spam); the LLM would zero them but they
+    dilute the daily mean and inflate n_headlines.
+
+    Harvest result: 2008 gated articles over 738 covered days
+    (2024-01-01 -> 2026-12-31; th 1717 / en 291; avg 2.7/day, max 18).
+    Thai feed is dominated by daily ค่าเงินเปิดเช้านี้ fix reports and
+    BOT/rate coverage — exactly the sentiment-dense material the
+    lexicon construct could never reach historically.
+
+    Pack: scripts/colab/packs/thb-news-sentiment-llm-v2/ (pack.yml +
+    run_sentiment.py unchanged from v1 + inputs/corpus.jsonl). Same
+    Qwen3-8B NF4 prestage chain, same daily CSV contract
+    (date,score,n_headlines; + = baht bullish) so
+    research/usdthb_sentiment_legs.py + sentiment_overlay_eval.py
+    consume it unchanged. SUBMITTED to Drive 2027-01-01 via
+    colab_pack_submit — demand marker written; lane arbiter
+    (tony-macbook, ~20min tick) picks it up as batch demand. NOTE:
+    colab_pack_submit uploads pack.yml + inputs/ ONLY — run_sentiment.py
+    was rclone-copied separately (v1 got it the same way); future pack
+    authors should check every run_sh-referenced file lands on Drive.
+
+  v1_validation: >
+    Pulled v1 outputs from Drive (rclone): 278/278 scored, verdict
+    pass, 86.8s wall on T4, zero parse failures after the 7b3a3eb
+    '+1' fix. 10-day series (2026-12-13..23) is uniformly bearish
+    (-0.03..-0.57 daily mean). Same-day corr vs USD/THB log returns
+    = -0.256 (n=9) — correct sign (sentiment+ = baht bull = USD/THB
+    down) but noise at this n; next-day +0.155. Only 1 day overlaps
+    the live constructs so no construct-vs-construct corr possible.
+    Live constructs over their own ~7-9d windows show +0.47..+0.67
+    same-day corr — POSITIVE, i.e. anti-predictive sign or pure
+    noise; consistent with the weak-construct verdict, not evidence
+    of skill. Real verdict needs the v2 backfill overlap.
+
+  quota: >
+    colab_pack_status quota line at submit: 169.7 GPU-min actual +
+    ~570 est pending, "no budget set" — COLAB_QUOTA_ENFORCE has no
+    COLAB_MONTHLY_GPU_MIN so nothing refuses; est pack cost ~2-4
+    GPU-min (v1 wall was 87s + model load/prep). Well under the
+    200 CCU/month AI Pro allotment. Setting the budget is tracked on
+    card colab-lane-auto-start-queue-on-runtime-r-a0d597 (OPS-2756).
+
+verification:
+  - >-
+    python3 -c ast.parse on fetch_thb_news_rss.py; smoke
+    --max-units 2 --dry-run (Nov 2026: 192 gated articles, 6 requests,
+    bisection worked); full run 2024-01-01->2026-12-31 completed in
+    395s: units=72 requests=102 cache_hits=36 items=10382 gated=3060
+    new=2008.
+  - >-
+    Corpus inspected: 738/1096 days covered (358 zero-article days,
+    concentrated early-2024 where RSS recall thins); title sample en
+    ~90% FX/macro after context gate; th titles are daily fix reports
+    + BOT/rate news.
+  - >-
+    rclone lsf gdrive:ada-nest/packs/thb-news-sentiment-llm-v2/ shows
+    pack.yml + run_sentiment.py + inputs/corpus.jsonl; demand marker
+    queue/demand/thb-news-sentiment-llm-v2.json present.
+  - >-
+    Pack run + validation are LANE-SIDE and pending: the T4 queue
+    drains name-sorted after JOBS, so kk-video preview-v2 / img-gen
+    packs may run first; thb-news-sentiment-llm-v2 sorts near the end.
+    Runtime 94138a52 (T4, Drive mounted) was fresh at submit; if it
+    dies first the done markers make the queue resumable next boot.
+
+followups:
+  - "When packs/thb-news-sentiment-llm-v2/done lands: pull
+    out/daily_sentiment_thb.csv + article_scores.jsonl, compute
+    same-day + lagged corr vs usd_thb.csv returns over the full
+    2024->present overlap, and the per-leg table vs the GDELT/lexicon
+    verdicts (card step 4). If it beats context-only, propose as the
+    live/history construct — decision for Tony (card step 5)."
+  - "Consumer wiring: the LLM series is a THIRD construct —
+    usdthb_sentiment_legs.py load_sentiment() reads fixed filenames
+    (news_sentiment_thb.csv live + news_sentiment_thb_hist.csv GDELT);
+    consuming the Colab series needs either a news_sentiment_thb_llm.csv
+    + small load_sentiment patch, or a --sentiment-file arg. Do NOT
+    overwrite news_sentiment_thb.csv — the live LLM (gemini-2.5-
+    flash-lite, OPS-2827) is already accumulating there."
+  - "colab_pack_submit gap: it uploads pack.yml + inputs/ only — any
+    other pack-dir files (run_*.py, helpers) must be rclone-copied by
+    hand or the pack fails at run_sh. Worth a server.py fix or a
+    pack-preflight check that every run_sh-referenced path exists on
+    Drive."
+  - "GDELT artlist may recover or GDELT may offer an approved bulk
+    channel (the rate-limit text points at the ngrams dataset + a
+    contact email) — revisit only if title-level history beyond
+    Google News RSS recall is needed; RSS recall for 2024+ looks solid."
