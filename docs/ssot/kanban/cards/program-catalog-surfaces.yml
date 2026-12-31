@@ -1,0 +1,82 @@
+id: program-catalog-surfaces
+title: 'P2: program catalog surfaces — GET /programs + idic03 regen job + drift wiring'
+column: backlog
+updated: 2026-12-31 14:44
+brief: 'Expose the program catalog: board-api GET /programs (+ ?program=<slug> drill-down) reading docs/ssot/generated/programs.yml;
+  ssot.jobs.yml entry on idc03 to re-render after kanban-commit (or hourly); drift-gate wiring so the committed
+  file can''t go stale. Epic: program-catalog (KNB-3827).'
+priority: medium
+program: chaba-ci
+blocked_by: program-catalog-renderer
+tags:
+- catalog
+- board-api
+- ssot
+spec: "SCOPE (P2 of epic program-catalog / KNB-3827 — depends on P1 renderer KNB-3828):\n\n1. board-api GET /programs\n
+  \  - Read docs/ssot/generated/programs.yml fresh per request (file is small; no cache invalidation needed) — same
+  serve pattern as GET /report-ledger and GET /data-assets.\n   - Response: full rollup JSON. Optional ?program=<slug>
+  returns just that program block + its member card ids; ?format=yaml returns the raw file.\n   - Read-only; no
+  WP/mddb creds involved. Follow the existing GET handler conventions in scripts/board/board-api.py (look at how
+  /report-ledger and /data-assets are wired).\n   - Consider a compact mode for board UI/NestBot (?fields= or compact=)
+  consistent with /cards projections — only if trivial; don't gold-plate.\n\n2. Regeneration job\n   - Add entry
+  to docs/ssot/infrastructure/ssot.jobs.yml: run scripts/render-programs-catalog.py on idc03 served checkout (~/CascadeProjects/chaba-tony-dell)
+  — cadence: after kanban-commit.timer OR hourly, whichever the existing jobs conventions support (look at how report-ledger/kanban-commit-adjacent
+  jobs are declared; mirror dispatch/type fields exactly).\n   - Rendered systemd units go through the normal render-jobs
+  pipeline (systemd/generated + install on host per ssot.jobs.yml conventions).\n\n3. Drift gate\n   - P1 adds the
+  repo-side freshness check; P2 verifies it actually runs in the scheduled lane (ci-standard is manual — if the
+  freshness check only lives there, mirror the jobs-render-drift scheduled-lane pattern or add to an existing daily
+  audit on idc02).\n\n4. Verify by surface (sweep-duty rule): producer proof = file regenerates + GET /programs
+  200; consumer proof = actually fetch the endpoint and confirm rollup numbers match a manual render.\n\nDONE WHEN:
+  GET /programs live on idc03:10000 returns the rollup; ?program=<slug> drill-down works; regen job declared in
+  ssot.jobs.yml and observed running once; stale-file drift is caught by a scheduled check."
+verify: curl GET /programs returns rollup matching a fresh local render; ssot.jobs.yml entry present + rendered
+  unit installed on idc03; drift check fires on a deliberately stale file (test then revert).
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3830
+comms:
+- at: 2026-12-31 14:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:idc03, host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-renderer'' (backlog/idle shares 3827, epic, freshness,
+    generated, knb, mirror)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog'' (backlog/idle shares epic, generated, pattern,
+    renderer, rollup, serve)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (doing/running shares 200,
+    mode, proof, through)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (backlog/queued shares expose, field)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-promote-con01-s4-program'' (backlog/queued shares
+    drill, proof)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares field, served,
+    small, yaml)'
