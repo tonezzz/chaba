@@ -1,7 +1,7 @@
 id: bench-v2-recurring-event-qrel-staleness
 title: 'bench v2: recurring-event qrels go stale under newest-sibling dedupe'
 column: doing
-updated: 2027-01-01 00:02
+updated: 2027-01-01 00:06
 priority: medium
 tags:
 - bench
@@ -542,6 +542,12 @@ comms:
     DONE inline (Devin session). Shipped ; [weaviate-search-recency-dedup-recurring-titles-spec-gap] possible duplicate/ove;
     Weaviate SSOTDocument `title` is the file NAME (index-ssot.mjs), not the doc''s Y; [recall-l2-corpus-gap-canonical-doc-prior]
     possible duplicate'
+- at: 2027-01-01 00:06
+  from: devin
+  text: 'dispatch started (worktree dispatch-wt-20270101-000202). Probe of live weaviate arm: i01/i02 have same-group
+    siblings in top hits (group-aware qrels will flip them); k05 qrel itself ranks 6th — its top hit is the a36937
+    chain-sibling in a DIFFERENT parent dir, so strict (title,dir) grouping keeps it a miss; will surface it via
+    explicit cross-dir sibling diagnostics. Implementing option (a) now.'
 ref: BEN-3793
 claim:
   since: 2027-01-01 00:00
