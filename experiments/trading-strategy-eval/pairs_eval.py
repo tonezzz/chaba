@@ -204,18 +204,14 @@ def _roster_month(args):
         sb_w = slice(max(0, ib - _ROSTER_WIN), ib)
         ta, tb = da[sa_w], db[sb_w]
         va_w, vb_w = va[sa_w], vb[sb_w]
-        # common dates
-        ci, cj = np.intersect1d(ta, tb, return_indices=True)
-        # intersect1d returns sorted unique of ta with indices into
-        # ta and tb — but we need (ta_idx, tb_idx) pairs; use
-        # searchsorted on tb instead for exact pairing
+        # common dates: intersect1d returns (common, idx_in_ta,
+        # idx_in_tb) — indices align with the sorted common values
+        ci, idx_a, idx_b = np.intersect1d(ta, tb,
+                                          return_indices=True)
         if len(ci) < _ROSTER_MIN:
             continue
-        # map: positions in ta-window and tb-window for each common d
-        pos_a = np.searchsorted(ta, ci)
-        pos_b = np.searchsorted(tb, ci)
-        la = va_w[pos_a]
-        lb = vb_w[pos_b]
+        la = va_w[idx_a]
+        lb = vb_w[idx_b]
         dg = _pair_diag(la, lb)
         if dg is None:
             continue
