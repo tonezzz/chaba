@@ -1,0 +1,53 @@
+id: trading-gods-wave3-registry
+title: Register wave-3 God candidates in strategy-registry.json (single-writer to avoid merge collisions)
+column: backlog
+updated: 2026-12-31 14:15
+priority: medium
+tags:
+- trading
+- registry
+- strategy-eval
+spec: 'ONE card owns all strategy-registry.json edits for the 2026-12-31 assessment wave — concurrent eval dispatches
+  must NOT touch the registry (scorecards only; verdicts applied here or by milestone checker). Add candidate entries
+  (status: candidate, wave: 3, primary_horizon, edge_hypothesis, universe, data_ready_after where accumulating):
+  (1) tfex-options-sentiment — put/call OI ratio + IV skew + front-month basis as SET50 regime filter, data tfex/options
+  accumulating since 2026-12-25, eval-eligible ~2027-02; (2) set-biglot-flow — SET biglot trade prints vs symbol
+  returns, data/settrade_flow since 2026-12-24, eligible ~2027-02; (3) set-short-interest — NVDR short position
+  + set_short_sales_daily squeeze/fade, accumulating since 2026-12-18, eligible ~2027-01; (4) set-fundamental-value
+  — placeholder candidate gated on set50-filings-fundamentals-extract merge; (5) pead-earnings-drift, set-news-sentiment-drift,
+  gold-flow-composite, set-insider-selling-veto as candidates once their eval cards produce artifacts. Include plan:{cadence,gate_inputs}
+  blocks where declared-rule daily plans apply (strategies/declared.py zero-Python path). Bump cumulative trial
+  counter only for actually-scored variants.'
+ref: OPS-3818
+comms:
+- at: 2026-12-31 14:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''earnings_surprise'' (verdict/NULL owned by lab-set-pead-study)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares concurrent,
+    edit, since, writer)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-insider-selling-veto'' (backlog/idle shares candidate, insider,
+    selling, veto)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pead-earnings-drift'' (backlog/idle shares candidate, earning,
+    god, pead)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-flow-backfill-and-tier-sync'' (backlog/idle shares flow, nvdr,
+    short)'
+- at: 2026-12-31 14:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, writer)'
