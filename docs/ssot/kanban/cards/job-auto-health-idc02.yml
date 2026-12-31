@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-31 09:27
+updated: 2026-12-31 12:03
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,10 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-25 21:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-log-shipper-rec-e44
 - at: 2026-12-25 22:26
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
@@ -1027,6 +1023,10 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: checkout-writer-audit-idc02 (Checkout single-writer lint (daily
     06:50)) — units-missing:checkout-writer-audit-idc02.service,checkout-writer-audit-idc02.timer'
   req: jhs-idc02-checkout-writer-audit-idc02-new-e0
+- at: 2026-12-31 12:03
+  from: chaba
+  text: 'review-sweep(job-auto-health): still failing — job-health-sweep @idc02 last_run=2026-12-31T11:27:57+07:00
+    43 job(s), 2 failing: ansible-audit-board, checkout-writer-audit-idc02. Card stays in review.'
 action:
   status: done
 spec_verified: '2026-12-29'
