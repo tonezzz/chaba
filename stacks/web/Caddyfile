@@ -207,6 +207,17 @@ http://127.0.0.1:8080 {
 		}
 	}
 
+	# Chaba house persona lane (ada-chaba :8008) — same-origin LAN relay for
+	# chaba-phone House persona (was missing, causing 404 -> tailnet fallback).
+	handle /apps/ha/ada-chaba {
+		redir * /apps/ha/ada-chaba/ 308
+	}
+	handle /apps/ha/ada-chaba/* {
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
 	handle /apps/ha/ada-michael {
 		redir * /apps/ha/ada-michael/ 308
 	}
