@@ -1,0 +1,8 @@
+[Unit]
+Description=Weekly finance data-quality report publish (Reports:Finance-Data-Quality -> wiki) (job:finance-dq-report, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/finance-dq-report.py --apply
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job finance-dq-report --host idc02 --unit %n
