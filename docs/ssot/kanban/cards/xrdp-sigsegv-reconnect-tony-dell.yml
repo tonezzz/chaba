@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell
 title: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
-column: backlog
-updated: 2026-12-31 15:36
+column: doing
+updated: 2026-12-31 15:55
 priority: medium
 tags:
 - xrdp
@@ -520,15 +520,18 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:55
+  from: con01
+  text: claimed
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798705087
   task_class: verify_only
   repo: chaba
-  attempts: 0
+  attempts: 1
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261229-184734-intermittent-xrdp-0-10-1-4-1ub/transcript.json
     | devin-task-20261229-184734-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 7min 29.081s CPU time, 494.9M
     memory peak, 0B memory swap peak.'
@@ -543,8 +546,9 @@ action:
     verify_hold: 2026-12-31 14:47
   executor: antigravity
   executor_source: queue
+  runner: con01
 claim:
-  since: 2026-12-31 07:59
+  since: 2026-12-31 15:55
 requests:
 - id: xrdp-sigsegv-eval-done-job-doc-docs-ssot-56e190
   ask: 'xrdp SIGSEGV eval done (job doc docs/ssot/jobs/infrastructure/2026-12-29-xrdp-sigsegv-reconnect-eval.yml):
@@ -564,4 +568,3 @@ requests:
   answer: Apply enable_dynamic_resizing=false to [Xorg] in /etc/xrdp/xrdp.ini + restart xrdp.service only (recommended
     — surgical, reversible, kills crash class, keeps egfx)
 review_kind: verify
-awaiting_action: true
