@@ -9,14 +9,21 @@ tags:
 generated: disk-trend-watch
 area: monitoring
 priority: medium
-note: 85% used, growing 7.4 GiB/day -> full in ~6.0d
+note: 85% used, growing 6.8 GiB/day -> full in ~6.5d
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-31 14:52
+updated: 2026-12-31 20:04
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2026-12-31 14:52
   from: devin
   text: 'Sweep 2026-12-31: / at 85% (46G free of 290G). Still elevated but not yet critical — watch trend.'
+- at: 2026-12-31 20:04
+  from: devin
+  text: 'Blocker analysis 2026-12-31: / at 85% (246G/290G, 45G free) — stable since the stray 24.7G mddb-backup-idc03
+    delete, no leak. Breakdown: ~/.local 37G (containers 14G), ~/CascadeProjects 34G, ~/mddb-backups-idc03 23G (legit
+    offloaded backups), ~/colibri-models 22G, ~/backups 21G, ~/web-srv 19G, ~/devjev-nest-assets 9.5G, ~/wt-salvage
+    7.4G, ~/dell-moved-20261020 6.7G (migration leftovers — prime prune candidate), ~/.ollama 6.3G, ~/.cache 6.3G,
+    ~/audio-cpp-eval 3.6G. No single consumer dominates — '
