@@ -2,13 +2,20 @@ id: runner-auto-tony-omen
 title: Runner host `tony-omen` fails 7 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on tony-omen that will strand dispatch cards. Read the note,
   fix on the host, close the card.
-column: done
+column: review
 review_kind: triage
 generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
-priority: medium
-note: 'Auto-recovered 2026-12-31: all bootstrap checks pass.'
+priority: high
+note: 'Failing: chaba clone 305 commits behind origin/master (limit 200); runner-agent: checkout sha 24c8ba9820b117bb
+  != pin 01112654c6368e8a — chaba clone is stale/divergent; ~/.local/bin/runner-agent sha e3e936e4580df8a8 != pin
+  01112654c6368e8a — installed build is stale; dispatch-repos: checkout sha b062609519f34f5b != pin 7f0b9b326f907b83
+  — chaba clone is stale/divergent; ~/.local/bin/tony-dell-mcp-health.sh sha 042712e08357b498 != repo 70c73ae914e15fe6
+  (scripts/tony-dell-mcp-health.sh) — installed copy drifted; redeploy via manual. If the host copy is intentionally
+  ahead, port it into the repo FIRST; ~/.local/bin/yt-live.sh sha 2cce588ec086f93b != repo 43e1a6a352a06597 (scripts/ops/yt-live.sh)
+  — installed copy drifted; redeploy via manual. If the host copy is intentionally ahead, port it into the repo
+  FIRST; ~/.local/bin/runner-agent sha e3e936e4580df8a8 != repo 01112654c6368e8a — installe'
 help: 'Per-check fixes:
 
   - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
