@@ -1,7 +1,7 @@
 id: trading-tracks-consolidation
 title: Collapse scripts/vi-*, set-*, gold-* into tracks/ CLIs on trading_core
 column: review
-updated: 2027-01-01 01:31
+updated: 2027-01-01 01:32
 brief: Move the ~61 flat trading scripts in scripts/ into a tracks/ layout where each track (vi-score, vi-paper,
   set-*-paper, gold-*, settrade) is a thin CLI over the shared trading_core package.
 priority: medium
@@ -38,11 +38,6 @@ spec: 'Depends on trading-core-library (OPS-3707) — can run parallel with OPS-
   ExecStart resolves; a dry-run of one job per track (vi-paper-refresh, set-paper-trade, gold-paper-trade) succeeds.'
 ref: OPS-3710
 comms:
-- at: 2026-12-30 15:18
-  from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-30 16:06
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -736,6 +731,10 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270101-011445-depends-on-trading-core-librar,
     branch dispatch/20270101-011445-depends-on-trading-core-librar'
+- at: 2027-01-01 01:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20270101-011445-depends-on-trading-core-librar no longer active on con01 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
 action:
@@ -753,6 +752,8 @@ action:
   runner: con01
   task_id: 20270101-011445-depends-on-trading-core-librar
   verified: true
+  sweep:
+    stale_running: 2027-01-01 01:32
 claim:
   since: 2027-01-01 01:13
 review_kind: verify
