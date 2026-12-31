@@ -6847,6 +6847,19 @@ jobs:
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     RandomizedDelaySec=30min has no renderer equivalent — codified
     without it (fires at exactly 05:30 + Persistent catch-up).'
+- id: devin-dispatch-prune
+  name: Weekly prune of merged dispatch/* branches + worktrees — tony-omen (Sun 06:30)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 06:30:00'
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/devin/devin-dispatch-prune.sh
+  note: 'added 2026-12-31 (OPS-3369/disk-auto-tony-omen-home): omen had NO
+    dispatch-prune coverage — 124 worktrees / 97G accumulated, /home hit
+    91%. Script already at ~/.local/bin/devin-dispatch-prune; 06:30 sits
+    1h after dell''s 05:30 run. Same merged-only guards apply.'
 - id: ha-auth-watch
   name: HA invalid-auth watch (every 15min)
   host: tony_dell

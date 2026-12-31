@@ -45,7 +45,7 @@ MANIFEST = REPO / "docs/ssot/infrastructure/ssot.jobs.yml"
 FLEET_SHARED_IDS = frozenset("""
 cam-wall-pull-vps chaba-data-sync chaba-fleet-status chaba-handoff-refs chaba-kb-audit chaba-render-memory
 chaba-repo-sync chaba-system-report chrome-sw-cache-gc data-quality-audit devin-cleanup
-devin-dispatch-watch devin-session-hide devin-session-prune
+devin-dispatch-prune devin-dispatch-watch devin-session-hide devin-session-prune
 devin-taskdir-prune devin-vacuum-idle devin-watchdog dispatch-wt-clean findings-sync
 fleet-restic-backup gmail-token-watch google-calendar-token-watch job-health-sweep kk-mac-model-status log-shipper
 log-shipper-severe mddb-backup mddb-pre-upgrade-prune
