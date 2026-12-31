@@ -793,6 +793,13 @@ router_settings:
       - model: or-free-nemotron-ultra
         disable_fallbacks: true
       - ollama-llama3.2
+    # ollama-qwen7b had NO fallback group — direct callers died terminally
+    # on ollama 'server busy / max pending requests' 503s (SpendLogs
+    # 2026-12-30/31, card OPS-3798). Delegate to chat-local: same
+    # qwen2.5:7b-instruct@tonydell primary (cooldown makes the retry
+    # fail-fast), then chat-local's maintained chain (kkmac -> CF ->
+    # or-free pins -> llama3.2 tail).
+    - ollama-qwen7b: [chat-local]
     # voice-free: free-first interactive fallback (ada-voice degraded text turns).
     # Independent $0 pools first; OR :free pinned (shared daily cap); paid lite
     # pinned as last-resort safety net; slow/ephemeral tail.
