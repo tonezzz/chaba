@@ -2374,6 +2374,31 @@ tools:
     still not an opencode: row — the generated
     ada-ocb/opencode.mcp.json models ada-voice's canonical
     opencode/opencode.json where host-absolute commands do not belong.
+- name: mcp.blood-browser
+  kind: provider
+  sig: per-tool via mcp_list_tools
+  policy: mixed
+  backend: blood-browser via npx (@context-dot-dev/blood-browser@0.1.13)
+  transport: stdio-mcp
+  agents:
+  - devin
+  surfaces:
+    devin: blood-browser
+  source: ~/.config/devin/mcp_config.json
+  notes: >-
+    Card eval-blood-browser — evaluated 2026-12-30/31 on tony-dell,
+    verdict adopt-worthy as a lightweight render/fetch layer. From-
+    scratch headless browser in Blood (Context.dev), no Chromium,
+    ~26MB single binary, ~8MB RSS. Verified: page render/extract/
+    screenshot/eval incl. client-side JS; REST serve (/v1/*, /health,
+    /metrics, worker pool); MCP stdio + streamable HTTP; Playwright
+    connectOverCDP end-to-end; `run` script mode completed a full
+    login flow (the-internet.herokuapp.com). Secret-bound credentials
+    only; post-secret sessions drop evaluate/images/scripts. Native
+    --tools flag restricts the exposed surface (no mcp-allowlist
+    wrapper). Pre-alpha, TLS unaudited — lane-local tooling. Open:
+    fleet install path (npx-on-demand vs npm -g pin) and a real-job
+    trial vs the playlive/Playwright path.
 - name: mcp.debug
   kind: provider
   sig: per-tool via mcp_list_tools
