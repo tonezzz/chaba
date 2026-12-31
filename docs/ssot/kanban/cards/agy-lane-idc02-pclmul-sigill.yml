@@ -1,7 +1,7 @@
 id: agy-lane-idc02-pclmul-sigill
 title: idc02 agy lane blocked — copied CLI SIGILLs on missing pclmul CPU feature
 column: backlog
-updated: 2026-12-31 16:45
+updated: 2026-12-31 17:14
 brief: 'PR #616 declares idc02 AGY-enabled, but the controller agy binary cannot execute on idc02 (missing pclmul).
   Choose/build a compatible path or drop the declaration.'
 priority: medium
@@ -33,7 +33,7 @@ action:
   touched_paths:
   - ansible/playbooks/deploy-agy-cli.yml
   - host:idc02
-  status: queued
+  status: idle
   queued_at: 1798708653
   lane: devin
   lane_source: kw
@@ -141,6 +141,10 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 17:14
+  from: devin
+  text: 'put on hold — kanban-iteration-control consolidation (OPS-3866): Tony directive — all dispatch/ansible-iteration
+    work consolidates into one session; do not re-queue until OPS-3866 releases it'
 requests:
 - id: idc02-cannot-run-the-controller-s-unmodi-2c37e2
   ask: idc02 cannot run the controller's unmodified agy binary because the QEMU vCPU lacks pclmul (SIGILL verified;
