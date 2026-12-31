@@ -1,6 +1,6 @@
 id: chaba-app-kanban-subapp
 title: 'Chaba App: Kanban subapp — swipe-column board'
-column: backlog
+column: doing
 updated: 2026-12-31 07:50
 brief: 'New Kanban tile in Chaba App: swipe left/right between Doing, Needs Tony, Backlog, Review, Lab, Done panels.
   Tap a card for a detail sheet with answers/actions. All data via existing board-api reads; no backend changes.'
@@ -28,19 +28,20 @@ spec: "Add a 'kanban' module to the Chaba Android app (~/CascadeProjects/chaba-p
   after refresh)."
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798678205
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 evin-task-20261230-224124-add-a-kanban-module-to-the-cha.service: Failed with result ''exit-code''.
     | devin-task-20261230-224124-add-a-kanban-module-to-the-cha.service: Consumed 3.769s CPU time over 3.967s wall
     clock time, 232.7M memory peak.'
   sweep:
     stale_running: 2026-12-30 22:45
     verify_deferred: 2026-12-30 22:45
+  runner: tony-omen
 comms:
 - at: 2026-12-30 10:00
   from: chaba
@@ -427,6 +428,9 @@ comms:
   from: chaba
   text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 07:50
+  from: tony-omen
+  text: claimed
 note: 'Repo: ~/CascadeProjects/chaba-phone (dev.chaba.phone, Kotlin/Compose). NOT in devin-dispatch repos.conf whitelist
   — manual/session work, not auto-dispatchable.'
 ref: KNB-3729
@@ -434,4 +438,4 @@ spec_verified: '2026-12-30'
 ansible: 'na: local repo work in ~/CascadeProjects/chaba-phone — no live infra touched by the change itself; board-api
   is the read/write door'
 claim:
-  since: 2026-12-30 22:39
+  since: 2026-12-31 07:50
