@@ -36,6 +36,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
@@ -110,6 +112,121 @@ def _drift_converge_hint(cid: str) -> str:
         if (cid or "").startswith(prefix):
             return hint
     return "declared converge playbook for the finding class"
+
+
+# Stage-1 ansible actuation (OPS-3876): dry-run only. For each
+# would-assess-drift verdict, run the mapped playbook with
+# --check --diff and record what ansible WOULD change. Check mode
+# never mutates; the ledger entry is the Stage-2 evidence base.
+# Disabled unless DISPATCH_ITERATION_DRYRUN=1 (or run_once(dry_run=True)).
+DRYRUN_ENV = "DISPATCH_ITERATION_DRYRUN"
+DRYRUN_MAX = int(os.environ.get("DISPATCH_ITERATION_DRYRUN_MAX", "5"))
+DRYRUN_TIMEOUT = int(os.environ.get("DISPATCH_ITERATION_DRYRUN_TIMEOUT", "300"))
+
+# runner-auto-<host> cards are per-host findings — scope the check to
+# that host or a fleet playbook --check takes >10min (measured
+# 2026-12-31: deploy-runner-tools fleet check exceeded 180s x5).
+DRYRUN_HOST_LIMITS = {"idc03", "tony-dell", "tony-omen", "tony-macbook",
+                      "mn01", "con01", "idc02", "kk-mac", "kk-macbook"}
+
+
+def _dryrun_limit(cid: str) -> str | None:
+    if (cid or "").startswith("runner-auto-"):
+        host = cid[len("runner-auto-"):]
+        if host in DRYRUN_HOST_LIMITS:
+            return host
+    return None
+
+# drift-card id prefix -> repo-relative playbook for --check --diff.
+# Only playbooks that exist are used; unmapped prefixes record
+# skipped=no-playbook-mapped (honest coverage, not silent drops).
+DRIFT_DRYRUN_PLAYBOOKS = [
+    ("runner-auto-", "ansible/playbooks/deploy-runner-tools.yml"),
+    ("runner-tool-drift", "ansible/playbooks/deploy-runner-tools.yml"),
+    ("ansible-runner-tools-drift", "ansible/playbooks/deploy-runner-tools.yml"),
+    ("ansible-log-shipper", "ansible/playbooks/log-shipper.yml"),
+    ("ansible-host-software", "ansible/playbooks/software-update.yml"),
+    ("ansible-network-drift", "ansible/playbooks/network-drift-audit.yml"),
+    ("ansible-fleet-service-drift", "ansible/playbooks/fleet-health.yml"),
+    ("ansible-worktree-audit", "ansible/playbooks/audit-worktrees.yml"),
+]
+_RECAP_CHANGED = re.compile(r"changed=(\d+)")
+
+
+def _dryrun_playbook_for(cid: str) -> str | None:
+    for prefix, rel in DRIFT_DRYRUN_PLAYBOOKS:
+        if (cid or "").startswith(prefix):
+            return rel
+    return None
+
+
+def run_playbook_check(repo: Path, playbook_rel: str,
+                       timeout: int = DRYRUN_TIMEOUT,
+                       limit: str | None = None,
+                       runner=None) -> dict:
+    """ansible-playbook --check --diff. Check mode is read-only by
+    contract; `runner` is injectable for tests. Prefers the canonical
+    scripts/ansible-run.sh wrapper (pins ansible.cfg + vault, appends
+    to the ansible-runs ledger) when present."""
+    pb = repo / playbook_rel
+    if not pb.exists():
+        return {"skipped": f"playbook missing: {playbook_rel}"}
+    if runner is None:
+        wrapper = repo / "scripts" / "ansible-run.sh"
+        extra = ["--limit", limit] if limit else []
+        if wrapper.exists():
+            argv = [str(wrapper), playbook_rel.removeprefix("ansible/"),
+                    "--check", "--diff", *extra]
+        else:
+            exe = shutil.which("ansible-playbook")
+            if not exe:
+                return {"skipped": "ansible-playbook not on PATH"}
+            argv = [exe, playbook_rel, "--check", "--diff", *extra]
+
+        def runner():
+            return subprocess.run(argv, cwd=repo, capture_output=True,
+                                  text=True, timeout=timeout)
+    try:
+        r = runner()
+    except subprocess.TimeoutExpired:
+        return {"error": f"timeout after {timeout}s"}
+    except Exception as e:  # noqa: BLE001 — ledger must record, not crash
+        return {"error": f"{type(e).__name__}: {e}"}
+    out = (r.stdout or "") + (r.stderr or "")
+    changed = sum(int(m) for m in _RECAP_CHANGED.findall(out))
+    res = {"playbook": playbook_rel, "rc": r.returncode,
+           "changed": changed}
+    if limit:
+        res["limit"] = limit
+    tail = [ln for ln in out.splitlines() if ln.strip()][-5:]
+    if tail:
+        res["tail"] = tail
+    return res
+
+
+def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
+                      runner=None) -> list | None:
+    """Annotate would-assess-drift plan items with would_apply results.
+    Returns the results list for the record, or None when disabled."""
+    if not dry_run:
+        return None
+    results = []
+    for p in plan:
+        if p.get("verdict") != "would-assess-drift":
+            continue
+        rel = _dryrun_playbook_for(p.get("id") or "")
+        if rel is None:
+            p["would_apply"] = {"skipped": "no check-mode playbook mapped"}
+            continue
+        if len(results) >= DRYRUN_MAX:
+            p["would_apply"] = {"skipped": f"dry-run cap {DRYRUN_MAX}/tick"}
+            continue
+        res = run_playbook_check(repo, rel, limit=_dryrun_limit(p.get("id") or ""),
+                                 runner=runner)
+        res["id"] = p.get("id")
+        p["would_apply"] = res
+        results.append(res)
+    return results
 
 # Phase-3 resource model: per-line activation slots. devin is live
 # (devin_lane inflight vs effective_cap); the rest are declared
@@ -653,7 +770,9 @@ def _hist(values) -> dict:
 
 
 def run_once(api: str, repo: Path, fetch=fetch_json,
-             state_dir: Path = STATE_DIR, write_ledger: bool = True) -> dict:
+             state_dir: Path = STATE_DIR, write_ledger: bool = True,
+             dry_run: bool | None = None,
+             dry_runner=None) -> dict:
     started = time.time()
     payloads, health = collect(fetch, api, repo)
     now = datetime.now(_BANGKOK)
@@ -662,6 +781,11 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     card_by_id = {c.get("id"): c for c in cards if isinstance(c, dict)}
     prior = _prior_verdicts(state_dir) if write_ledger else {}
     decision = decide(items, payloads, card_by_id, prior=prior)
+
+    if dry_run is None:
+        dry_run = os.environ.get(DRYRUN_ENV) == "1"
+    actuation = _actuation_dryrun(decision["plan"], repo, dry_run,
+                                  runner=dry_runner)
 
     record = {
         "iteration": len(_read_iterations(state_dir)) + 1 if write_ledger else 0,
@@ -672,6 +796,8 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
         "sources": health,
         "decision": decision,
     }
+    if actuation is not None:
+        record["actuation"] = {"mode": "dry-run", "results": actuation}
 
     if write_ledger:
         state_dir.mkdir(parents=True, exist_ok=True)
@@ -714,6 +840,16 @@ def print_summary(record: dict) -> None:
             for line, r in res.items()))
     if s.get("carried"):
         print(f"  carried (same verdict as last tick): {s['carried']}")
+    act = record.get("actuation")
+    if act is not None:
+        ran = [r for r in act["results"] if "skipped" not in r
+               and "error" not in r]
+        skipped = sum(1 for p in d["plan"]
+                      if isinstance(p.get("would_apply"), dict)
+                      and "skipped" in p["would_apply"])
+        print(f"  dry-run actuation: {len(ran)} playbook checks, "
+              f"{sum(r.get('changed', 0) for r in ran)} would-change tasks"
+              + (f", {skipped} skipped" if skipped else ""))
     for p in d["plan"][:15]:
         print(f"    {p['verdict']:<12} {p['urgency']:>3} {p['kind']:<15} "
               f"{p['id']}  {p['reason'][:80]}")
@@ -728,6 +864,9 @@ def main(argv=None) -> int:
     ap.add_argument("--repo", default=str(REPO_DEFAULT), type=Path)
     ap.add_argument("--state-dir", default=STATE_DIR, type=Path)
     ap.add_argument("--no-ledger", action="store_true")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="run mapped playbooks in ansible --check mode "
+                         "for would-assess-drift items (read-only)")
     ap.add_argument("--json", action="store_true", help="dump full record")
     args = ap.parse_args(argv)
 
@@ -740,7 +879,8 @@ def main(argv=None) -> int:
         ap.error("nothing to do — pass --once (shadow tick)")
 
     record = run_once(args.api, args.repo, state_dir=args.state_dir,
-                      write_ledger=not args.no_ledger)
+                      write_ledger=not args.no_ledger,
+                      dry_run=True if args.dry_run else None)
     if args.json:
         print(json.dumps(record, indent=2, sort_keys=True))
     else:
