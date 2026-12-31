@@ -1,0 +1,79 @@
+---
+title: "Weaviate CMSPage bench arm — completed, verdict (a): build recurring sync job"
+subtitle: >
+  2027-01-01 ~02:35 +07: dispatch
+  weaviate-ada-cms-pages-coverage-dual-sto-5c5-spec-gap-474bbd (gen-2
+  spec-gap remainder of weaviate-ada-cms-pages-coverage-dual-sto-5c5a49).
+  Finished the cms-pages weaviate bench arm MEM-3691 left partial
+  (11,099/13,087 chunks) and ran the pre-registered a/b decision.
+icon: gauge
+card: weaviate-ada-cms-pages-coverage-dual-sto-5c5-spec-gap-474bbd
+ref: MEM-3665
+status: done
+owner: devin
+
+summary: |
+  Decision doc docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml
+  pre-registered: after KNB-3664 shipped, extend fixtures/bench-retrieval
+  with a cms-pages weaviate arm, bench, then build sync job (a) or close
+  (b) on numbers. MEM-3691 (weaviate-cms-pages-bench-arm-mddb-export)
+  built the arm — CMSPage class on :8084, export of 4 ada-cms-pages*
+  mddb collections, chonkie 512/50 chunking, fixture +18 cms queries
+  (12 en/th + 6 kk/mn) — but stopped at 11,099/13,087 chunks inside its
+  dispatch timeout. This dispatch completed the remainder:
+
+    - Re-exported mddb :11027 -> data/cms-pages-export.jsonl (gitignored):
+      2,309 docs (ada-cms-pages 2,112 + -kk 168 + -kk-dev 19 + -mn 10).
+    - Chunker parity: tony-omen's venv has chonkie 1.7.0; chonkie 2.0.0
+      produces DIFFERENT boundaries. Verified 1.7.0 reproduces stored
+      weaviate chunks exactly (4 complete docs, 24 chunks, 0 mismatches).
+    - Local embed parity: all-MiniLM-L6-v2 via sentence-transformers ==
+      :5000/embed-single at cosine ~1.0 (0.99999997/1.00000000). Remote
+      /embed batch (64x~512tok) exceeded 170s on CPU — local embed used
+      instead (~23 chunks/s end-to-end incl. chunking).
+    - Ingest finished: CMSPage Aggregate = 13,241 chunks (832 docs
+      processed, 1,477 skipped idempotently, 8,492 upserted in 6.2min).
+      Note: weaviate GraphQL pagination caps at offset+limit<=10,000, so
+      --resume-from-weaviate re-upserts the tail docs every run —
+      idempotent by deterministic UUID, just redundant embed work.
+    - Bench: scripts/bench-retrieval-mddb-weaviate.py on
+      fixtures/bench-retrieval-mddb-weaviate.json, 68 queries
+      (50 shared + 18 cms), --no-publish. Report:
+      docs/reports/bench-retrieval-cms-pages-2027-01-01.{md,json}.
+
+verdict: |
+  OPTION (a) — weaviate-cms BEATS mddb-semantic on the cms subset:
+
+    arm          recall@5   MRR      p50 ms   p95 ms
+    mddb-cms     0.6667     0.5296   733.6    1209.2   (n=18)
+    weaviate-cms 0.9444     0.8302   595.4    1588.6   (n=18)
+
+  By language: en wv 0.9167 vs mddb 0.75; th wv 1.0 vs mddb 0.5 —
+  the hybrid BM25 leg wins even on Thai despite MiniLM's English
+  bias (the decision doc's kk/mn caveat did not materialize: c13-c18
+  went 5/6 weaviate vs 3/6 mddb). Only weaviate miss: c08
+  (flood-digest-2026-12-21, rank 9 — borderline).
+
+  Shared corpus sanity: weaviate 0.98 vs mddb 0.38 recall@5 —
+  consistent with the 2026-12-23 bench direction.
+
+  Caveat recorded: docs whose mddb content changed since the 2026-12-31
+  ingest may carry stale tail chunks (upsert-only sync, no deletes) —
+  doc-level dedupe keeps qrel scoring correct; a production sync job
+  should add delete/reconcile handling.
+
+  Also fixed: bench script verdict label previously emitted
+  "OPTION (b) ... delete CMSPage" when the cms subset scored n=0
+  (fixtures without cms queries, e.g. bench-retrieval-weaviate-corpus-v2)
+  — that false verdict is what docs/reports/bench-retrieval-weaviate-corpus-v2-2027-01-01.md
+  carries. Script now prints "NO VERDICT — cms subset empty" instead.
+
+followups:
+  - "Filed sync-job card via board-api (weaviate-cms-pages-sync-job-timer or similar) — daily CMSPage re-sync on tony_omen reusing scripts/weaviate/index-cms-pages.py --resume-from-weaviate --local-embed under ~/venv-embeddings; boundary rule stands (dual-store, vectors never cross-reference)."
+  - "Supersedes queued card weaviate-cms-pages-bench-arm-mddb-export-spec-gap — its two uncovered items (finish ingest, run bench+verdict) are done here; commented on the card."
+  - "If sync job lands: consider adding stale-chunk reconcile (delete CMSPage chunks whose doc vanished/shrank in mddb) — upsert-only leaves orphans on doc deletion or chunk-count shrink."
+
+verification:
+  - "curl :8084/v1/graphql Aggregate CMSPage meta.count = 13241 (was 11099 pre-completion)"
+  - "docs/reports/bench-retrieval-cms-pages-2027-01-01.md — cms subset n=18, weaviate-cms recall@5 0.9444 vs mddb 0.6667"
+  - "parity: chonkie 1.7.0 chunks == stored weaviate chunks (24/24); local MiniLM cos ~1.0 vs :5000"
