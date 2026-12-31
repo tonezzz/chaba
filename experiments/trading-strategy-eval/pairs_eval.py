@@ -701,18 +701,17 @@ def main() -> int:
 
     cost_panel = pd.read_pickle(a.cost_panel) \
         if a.cost_mode == "v2" else None
-    nav, ledger, stats = simulate_pairs2(
+    nav, ledger, stats = simulate_pairs(
         px, lut, rosters, me_labels, trading_days, cost_panel,
         cost_mode=a.cost_mode, cost_scale=a.cost_scale,
         borrow_ann=a.borrow_ann, z_in=a.z_in, z_out=a.z_out,
         z_stop=a.z_stop, max_hold=a.max_hold, n_pairs=a.n_pairs,
         pair_frac=PAIR_FRAC, start=a.start, end=a.end)
 
-    nav.to_csv(out / f"nav_pairs_zfade_z{a.z_in}_n{a.n_pairs}.csv",
-               header=["equity"])
+    tag = f"z{a.z_in}_n{a.n_pairs}_{a.cost_mode}x{a.cost_scale}"
+    nav.to_csv(out / f"nav_pairs_{tag}.csv", header=["equity"])
     if len(ledger):
-        ledger.to_csv(out / f"ledger_pairs_zfade_z{a.z_in}_n{a.n_pairs}"
-                            ".csv", index=False)
+        ledger.to_csv(out / f"ledger_pairs_{tag}.csv", index=False)
 
     bench = None
     set_csv = data / "set.csv"
