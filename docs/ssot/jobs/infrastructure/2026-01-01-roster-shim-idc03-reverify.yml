@@ -1,0 +1,75 @@
+title: roster-shim idc03 re-verification — spec-gap closure check
+date: 2027-01-01
+dispatch: 20270101-005141-on-idc03-1-run-stacks-services
+card: roster-shim-idc03-install
+ref: SYS-3675
+parent_job: 2026-12-31-roster-shim-idc03-install.yml
+scope: |
+  Re-dispatch of roster-shim-idc03-install after merge-sweep held the
+  prior run on spec item (3) — the roster page Seed-box paste is a
+  browser-localStorage step only Tony can do. This run re-verified the
+  whole spec live and confirmed item (3) via Tony's answered board
+  request.
+
+findings: |
+  - roster-shim.service on idc03 still active+enabled (up since
+    2026-12-31 01:16 +07), listening 127.0.0.1:8796, lanes devin,nest;
+    EnvironmentFile ~/.config/secrets/roster-shim.env holds exactly 2
+    ada-* keys (0600, values never read into output).
+  - verify.sh idc03 fully green on 2027-01-01 ~00:53 +07: health 200
+    both lanes; bad-key close 4401 "bad api_key" both lanes;
+    good-key[0] ready+history+turn missing=none on BOTH lanes (devin
+    "ping"->"pong" via devin -p; nest litellm chat-local reply);
+    good-key[1] ready+history both lanes.
+  - Edge consumer proof re-run from tony-macbook: GET
+    https://idc03.taila0626a.ts.net/apps/roster-shim/{devin,nest}/health
+    -> 200 both; wss edge probe (run on idc03 against the tailnet name,
+    roster-shim .venv): bad key -> close 4401, good key -> ready, both
+    lanes.
+  - Roster page itself live: https://idc02.taila0626a.ts.net/apps/roster/
+    -> 200 (web origin :8099 on idc02 per ssot.routes.yml
+    tony-ha.surf-thailand.com edge; public URL behind Cloudflare
+    Access); page source carries the devin/nest roster-shim contacts.
+  - Item (3) confirmed: card request
+    roster-shim-is-installed-verified-on-idc-6ba0fd answered by Tony
+    2026-12-31 01:18 — "Seeded — devin/nest lanes connect". Key
+    locations: idc03 ~/.config/secrets/roster-shim.env (service auth)
+    and tony-macbook ~/.config/secrets/roster-bootstrap.txt (seed URL
+    fragment key.devin/key.nest) + roster-keys.json provenance. No
+    web-tony chat history yet — seed stores keys; first turn happens
+    on first message.
+  - Transient incident observed during verify: ~00:23-00:55 +07 the
+    nest lane's litellm chat-local leg timed out — llm-admission-shim
+    on idc03 (:11451/:11452) was 503ing all local ollama upstreams
+    (tony-dell tunnel + tony-omen) under load/temp gates. Self-healed;
+    direct nest-ask.py retry answered "pong" in 8s and the second
+    verify.sh run was fully green. Admission control worked as
+    designed — no action needed beyond noting the free-pool can
+    saturate for ~30min windows.
+
+verification: |
+  - ssh idc03 'systemctl --user is-active roster-shim.service' -> active
+  - bash stacks/services/roster-shim/verify.sh idc03 -> all OK
+    (health 200 x2, bad-key 4401 x2, good-key ready+history+turn
+    missing=none x2, good-key ready+history x2)
+  - curl https://idc03.taila0626a.ts.net/apps/roster-shim/devin/health
+    and .../nest/health -> 200 (from tony-macbook, off-host consumer)
+  - wss edge probe -> 4401 bad / ready good, devin+nest
+  - curl https://idc02.taila0626a.ts.net/apps/roster/ -> 200
+
+rollback: |
+  Nothing new installed this run — verification only. See parent job
+  for roster-shim rollback steps.
+
+lessons: |
+  - roster-shim lane keys are global (ROSTER_SHIM_KEYS feeds
+    allowed_keys() for every lane) — "per lane" in the card spec meant
+    one minted key per roster contact, not per-lane scoping.
+  - llm-admission-shim /health on idc03 exposes per-upstream gate
+    snapshots (eligible/reasons/signals) — first stop when a
+    chat-local/ollama leg times out; 503 windows are upstream
+    saturation, not shim bugs.
+  - nest-ask.py defaults to ~/.config/secrets/mddb-gemini.env whose
+    LITELLM_KEY 403s on chat-local — always run it with
+    LITELLM_ENV_FILE=~/.config/secrets/litellm-chaba.env outside the
+    service (the lane sets it via lanes.yml env:).
