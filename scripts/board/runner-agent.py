@@ -307,6 +307,8 @@ DISPATCH = os.environ.get(
     "DEVIN_DISPATCH", str(Path.home() / ".local/bin/devin-dispatch"))
 CLAUDE_DISPATCH = os.environ.get(
     "CLAUDE_DISPATCH", str(Path.home() / ".local/bin/claude-dispatch"))
+AGY_DISPATCH = os.environ.get(
+    "AGY_DISPATCH", str(Path.home() / ".local/bin/agy-dispatch"))
 
 # --- ADA-0024: dispatch job-lifecycle parity -------------------------
 # The board runner is the ada-ocb pane's remote executor. Devin-console
@@ -379,6 +381,11 @@ def _staged_lane_hosts() -> set:
 # Off by default until the pilot cards prove out (eval: sonnet lane was
 # best tokens-per-verified-fix on runner-dispatch-no-timeout).
 CLAUDE_LANES = os.environ.get("CLAUDE_LANES", "0") == "1"
+# antigravity executor gate (agy-dispatch sibling lane):
+# AGY_LANES=1 marks a host that can serve executor=antigravity cards —
+# needs ~/.local/bin/agy-dispatch + an installed `agy` CLI + auth
+# (GEMINI_API_KEY file in api_key mode, or cached login in account mode).
+AGY_LANES = os.environ.get("AGY_LANES", "0") == "1"
 # lane -> task-scoped opencode profile (opencode-task-agent-profiles).
 # The generic build agent is NEVER an unattended executor: a lane only
 # reaches opencode when a profile resolves (action.profile wins, else
@@ -397,7 +404,7 @@ LANE_PROFILES = {
 # dispatch_repos.EXECUTORS — kept local because this file deploys as a
 # single file and may run where dispatch_repos isn't importable.
 EXECUTORS = {"opencode", "devin", "script", "manual", "kk_mac_local",
-            "nlm_batch", "claude"}
+            "nlm_batch", "claude", "antigravity"}
 # kk_mac_local executor contract (kk-mac-jev-adapter-integration):
 # bounded read-only LLM lane on KKs-Mac-Studio. Try-first, not strict —
 # the admitted task classes mirror kk_mac_llm.ALLOWED_TASKS; a card the
@@ -2542,6 +2549,14 @@ def _claimable(card: dict) -> tuple:
             if not nlm_available():
                 return "", "executor=nlm_batch but no nlm/profile"
             return "dispatch", ""
+        if ex == "antigravity":
+            # Declared Antigravity executor: same contract as claude/
+            # opencode — claimable only where AGY_LANES=1 AND the
+            # agy-dispatch wrapper exists. Never falls back to devin.
+            if not AGY_LANES:
+                return "", "executor=antigravity but AGY_LANES=0"
+            if not Path(AGY_DISPATCH).exists():
+                return "", "executor=antigravity but no agy-dispatch on host"
         if ex == "claude":
             # Declared Claude executor: same contract as opencode —
             # claimable only where the lane can actually run
@@ -2951,6 +2966,17 @@ def executor_defer_reason(card: dict) -> str:
         br = _lane_circuit_reason(card)
         if br:
             return br
+    if ex == "antigravity":
+        missing = []
+        if not AGY_LANES:
+            missing.append("AGY_LANES=0")
+        if not Path(AGY_DISPATCH).exists():
+            missing.append("no agy-dispatch on host")
+        if missing:
+            return (f"executor=antigravity declared but this runner can't "
+                    f"serve it ({', '.join(missing)}) — the card stays "
+                    "queued for an Antigravity-capable runner; it will "
+                    "never silently fall back to devin")
     if ex == "claude":
         missing = []
         if not CLAUDE_LANES:
@@ -3158,6 +3184,72 @@ def claude_billing_hold() -> str:
     return (f"claude billing hold ({int(age / 3600)}h old — credits "
             f"exhausted, auto-lifts in ~{left}h or on a clean run; "
             f"rm {CLAUDE_BILLING_HOLD} to clear early)")
+
+
+def agy_bin() -> str:
+    """Resolve the agy binary the way agy-dispatch does —
+    $AGY_BIN, PATH, then ~/.local/bin/agy. "" when absent."""
+    env = os.environ.get("AGY_BIN") or ""
+    if env and Path(env).is_file():
+        return env
+    for p in os.environ.get("PATH", "").split(":"):
+        c = Path(p) / "agy"
+        if c.is_file() and os.access(c, os.X_OK):
+            return str(c)
+    c = Path.home() / ".local/bin/agy"
+    if c.is_file() and os.access(c, os.X_OK):
+        return str(c)
+    return ""
+
+
+_AGY_AUTH = [0.0, None]
+
+
+def _agy_key_file_ok(path: Path) -> bool:
+    try:
+        for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("export "):
+                line = line[7:].strip()
+            if line.startswith("GEMINI_API_KEY="):
+                val = line.split("=", 1)[1].strip().strip('"').strip("'")
+                return bool(val) and not val.startswith("sk-")
+    except OSError:
+        return False
+    return False
+
+
+def agy_auth_ok() -> bool:
+    """Cheap local auth probe for the antigravity lane (zero tokens,
+    cached ~60s). Returns True when agy_bin() resolves AND either
+    AGY_AUTH_MODE=account, GEMINI_API_KEY is non-empty in env, or a
+    resolved key file contains a non-empty GEMINI_API_KEY= line."""
+    now = time.time()
+    if now - _AGY_AUTH[0] < 60 and _AGY_AUTH[1] is not None:
+        return _AGY_AUTH[1]
+    ok = False
+    if agy_bin():
+        mode = (os.environ.get("AGY_AUTH_MODE") or "api_key").strip()
+        if mode == "account":
+            ok = True
+        elif (os.environ.get("GEMINI_API_KEY") or "").strip():
+            ok = True
+        else:
+            explicit = (os.environ.get("AGY_API_KEY_FILE") or "").strip()
+            candidates = ([Path(explicit)] if explicit else
+                          [Path.home() / ".config/secrets/agy-gemini.env",
+                           Path.home() / ".config/secrets/ada-pi-pwa.env"])
+            ok = any(p.is_file() and _agy_key_file_ok(p) for p in candidates)
+    _AGY_AUTH[0], _AGY_AUTH[1] = now, ok
+    return ok
+
+
+def agy_lane_ready() -> bool:
+    """May this host serve executor=antigravity RIGHT NOW:
+    AGY_LANES=1 + agy-dispatch wrapper + agy binary + auth check."""
+    return bool(AGY_LANES) and Path(AGY_DISPATCH).exists() and agy_auth_ok()
 
 
 def claude_lane_ready() -> bool:
@@ -5552,7 +5644,12 @@ def start_task(card: dict, typ: str) -> tuple:
         # through DISPATCH_MODEL; claude-dispatch validates it against
         # claude ids (sonnet|opus|haiku|claude-*) and falls back to its
         # own default — litellm/lane ids never reach --model.
-        dispatch_bin = CLAUDE_DISPATCH if ex == "claude" else DISPATCH
+        if ex == "antigravity":
+            dispatch_bin = AGY_DISPATCH
+        elif ex == "claude":
+            dispatch_bin = CLAUDE_DISPATCH
+        else:
+            dispatch_bin = DISPATCH
         argv = [dispatch_bin, "start", a.get("repo", "chaba"), task]
     env = dict(os.environ)
     # Executor-aware model resolution
@@ -5629,6 +5726,10 @@ def start_task(card: dict, typ: str) -> tuple:
             # claude-dispatch accepts --effort; action.effort is the
             # card-level knob (eval-tuned: low skipped tests on a code
             # card, so default stays unset = claude's own default).
+            if a.get("effort"):
+                env["DISPATCH_EFFORT"] = str(a["effort"])
+        elif (env.get("DISPATCH_EXECUTOR") or "") == "antigravity":
+            env["DISPATCH_PROVIDER"] = "antigravity"
             if a.get("effort"):
                 env["DISPATCH_EFFORT"] = str(a["effort"])
         else:
