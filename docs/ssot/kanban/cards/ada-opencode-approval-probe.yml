@@ -1,6 +1,6 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
-column: doing
+column: review
 updated: 2026-12-31 07:50
 priority: low
 tags:
@@ -83,7 +83,7 @@ action:
   max_tokens: 50000
   max_wall_time_s: 420
   max_retries: 0
-  status: running
+  status: done
   queued_at: 1798678147
   attempts: 1
   last_failure: 'exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ada-opencode-approval-probe-1798662127.service:
@@ -98,6 +98,10 @@ action:
     verify_hold: 2026-12-30 21:00
   runner: idc02
   task_id: ada-opencode-approval-probe-1798678188
+  result: 'exit=0 Started devin-task-ada-opencode-approval-probe-1798678188.service - runner ada-opencode-approval-probe
+    staged read-only profile. | devin-task-ada-opencode-approval-probe-1798678188.service: Consumed 11.886s CPU
+    time.'
+  verified: true
 comms:
 - at: 2026-11-25 10:45
   from: devin
@@ -640,8 +644,24 @@ comms:
   from: chaba
   text: started devin-task-ada-opencode-approval-probe-1798678188 on idc02 (dispatch executor=opencode profile=ops-readonly
     model=litellm/or-free-nemotron-ultra)
+- at: 2026-12-31 07:50
+  from: idc02
+  text: 'finished (ok): exit=0 Started devin-task-ada-opencode-approval-probe-1798678188.service - runner ada-opencode-approval-probe
+    staged rea'
+- at: 2026-12-31 07:50
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/ada-opencode-approval-probe-1798678188/artifact.out
+    sha256=b0113efc5b2c0779593d0c0b485a34ca4ef6c4f0b9dca6b9380ab29257000625; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-31 07:50
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/ada-opencode-approval-probe-1798678188/artifact.out
+    sha256=b0113efc5b2c0779593d0c0b485a34ca4ef6c4f0b9dca6b9380ab29257000625; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-ada-opencode-approval-probe-1798678188'',
+    ''commit'', ''-q'', ''-m'', ''artifact: ada-opencode-approval-probe verified opencode profile-run output'',
+    ''--'', ''evals/opencode-lane/out/'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 claim:
   since: 2026-12-31 07:49
-  session: ada-opencode-approval-probe-1798678188
 spec_verified: '2026-12-29'
+review_kind: verify
