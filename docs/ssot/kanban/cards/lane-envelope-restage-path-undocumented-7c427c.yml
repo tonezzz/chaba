@@ -1,7 +1,7 @@
 id: lane-envelope-restage-path-undocumented-7c427c
 title: lane-envelope-restage-path-undocumented-hold-queue-only
 column: backlog
-updated: 2026-12-31 18:37
+updated: 2026-12-31 19:05
 brief: Re-staging a lane_envelope on an already-queued card requires do=hold then do=queue — do=retry skips _apply_classify_at_queue
   and do=queue short-circuits 'already queued'. Document it or add a do=restage verb.
 priority: low
@@ -48,3 +48,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
     shares returned)'
+- at: 2026-12-31 19:05
+  from: devin
+  text: 'Update from OPS-3869 live run (2026-12-31): the restage path works (hold->queue) but revealed a second
+    trap — explicit lane=free_lane pins skip queue-time classification so task_class is never stamped, and _lane_envelope_plan
+    then defaults to LANE_PROFILES[free_lane]=ops-readonly (host-facts fixture profile) instead of ops-bounded-report.
+    Correct degraded-mode recipe: /card-set {lane:free_lane, task_class:report_triage} (task_class IS card-settable)
+    -> stale envelope auto-drops -> hold->queue ->'
