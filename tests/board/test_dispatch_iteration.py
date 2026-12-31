@@ -329,6 +329,23 @@ class Decide(unittest.TestCase):
         self.assertEqual(plan["oc"]["verdict"], "would-hold")
         self.assertIn("capacity full", plan["oc"]["reason"])
 
+    def test_ansible_stamp_routes_to_playbook_verdict(self):
+        c = card("pb", priority="high",
+                 ansible="ansible/playbooks/deploy-runner-tools.yml")
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["pb"]["verdict"], "would-run-playbook")
+        self.assertIn("deploy-runner-tools", plan["pb"]["reason"])
+
+    def test_ansible_na_stamp_does_not_route(self):
+        c = card("na", priority="high",
+                 ansible="na: monitoring script + systemd job")
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertNotEqual(plan["na"]["verdict"], "would-run-playbook")
+
     def test_attempts_escalate_failed_urgency(self):
         c = card("f", action={"status": "failed", "executor": "devin",
                               "attempts": 3})
