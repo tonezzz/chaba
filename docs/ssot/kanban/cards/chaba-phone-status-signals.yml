@@ -1,7 +1,7 @@
 id: chaba-phone-status-signals
 title: 'Chaba App: enrich debug /status + instrument silent agents'
-column: doing
-updated: 2027-01-01 00:38
+column: review
+updated: 2027-01-01 00:44
 brief: Debug /status emits only version/persona/ws_state/log_tail while the app knows far more. Merge DeviceOps.statusJson
   fields, expose per-agent Diagnostics chips, control/hb/screen-capture/dcim state; add Diagnostics.status emitters
   to agents that report nothing (dcim, location, wakeword, recorder, screencapture, debugserver).
@@ -28,7 +28,7 @@ spec: 'Two-part signal upgrade for the Chaba phone app debug plane.
   still green; assembleDebug builds.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798624134
   lane: devin
   lane_source: kw
@@ -36,15 +36,11 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270101-002420-two-part-signal-upgrade-for-th
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20270101-002420-two-part-signal-upgrade-for-th/transcript.json
+    | devin-task-20270101-002420-two-part-signal-upgrade-for-th.service: Consumed 1min 14.493s CPU time, 694.8M
+    memory peak, 0B memory swap peak.'
+  verified: true
 comms:
-- at: 2026-12-30 16:48
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''chaba-phone-debug-plane-v2'' (review/idle shares 8001, already,
-    capture, consent, debug, debugserver)'
-- at: 2026-12-30 16:48
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
-    death, limit, row)'
 - at: 2026-12-30 16:48
   from: chaba
   text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares pct, row, tail)'
@@ -731,12 +727,18 @@ comms:
     emits on all 4 paths, debugsrv dropped-peer log+event rate-limited 1/min w/ suppressed count, agents{} entries
     carry raw ts, recorder 2 remaining fail paths). Verified on tony-omen /tmp clone: merged-with-main@61254b7 tree
     → testDebugUnitTest PASS + assembleDebug BUILD SUCCESSFUL'
+- at: 2027-01-01 00:44
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20270101-002420-two-part-signal-upgrade-for-th/transcript.json
+    | devin-task-2'
+- at: 2027-01-01 00:44
+  from: chaba
+  text: ran under executor=devin provider=devin
 note: Repo ~/CascadeProjects/chaba-phone. Follow-up to OPS-3760 debug server. Manual/session work — repo not in
   dispatch whitelist.
 ref: OPS-3775
 claim:
   since: 2027-01-01 00:23
-  session: 20270101-002420-two-part-signal-upgrade-for-th
 requests:
 - id: test-a94a8f
   ask: test
@@ -761,3 +763,4 @@ requests:
   - leave unmerged — branch stays on origin for later
   suggested: tony-dell session (OPS-3754 owner) fetches bundle onto feat/debug-status-signals then merges to main
     — no publish-apk.sh
+review_kind: verify
