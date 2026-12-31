@@ -1,0 +1,57 @@
+id: triage-taxonomy-missing-lane-gate-classes
+title: triage_taxonomy missing lane-gate deferral classes (daily_cap, staggered release, executor-unservable)
+column: backlog
+updated: 2026-12-31 08:42
+priority: medium
+spec: 'Found via OPS-3719 gold adjudication (PR #591): the fleet''s dominant queued-card blocker is devin-lane gate:
+  daily_cap + staggered release window + fleet rate-limit hold + executor=opencode OPENCODE_LANES=0 — none map to
+  existing RULES in scripts/triage_taxonomy.py, so l0 classify_comms() and regex gold both miss them (they surface
+  as needs_human/host_overload). Add RULES entries + ACTIONS + ACTION_HINTS + SYSTEM_PROMPT classes for: lane_gate_daily_cap,
+  staggered_release, fleet_rate_limit_hold, executor_unservable (or fold into provider_cooldown/unstaged_envelope
+  semantics — decide). Then re-adjudicate bench-kanban-triage-gold-override.json against the widened taxonomy and
+  consider regenerating l0 gold. Verified live 2026-12-31: ~15/25 queued cards blocked purely by lane-gate throttle.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798681334
+  touched_paths:
+  - scripts/triage_taxonomy.py
+  lane: devin
+  lane_source: jevos
+comms:
+- at: 2026-12-31 08:42
+  from: chaba
+  text: classified as devin (jevos conf 0.67)
+- at: 2026-12-31 08:42
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 08:42
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-31 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-31 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares entry, them, they)'
+- at: 2026-12-31 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares them)'
+- at: 2026-12-31 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-ollama-models-gated-apply-idc02-fold'' (backlog/queued
+    shares fold)'
+- at: 2026-12-31 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares blocked)'
+- at: 2026-12-31 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares them)'
+- at: 2026-12-31 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-golden-miss-watch'' (backlog/idle shares miss)'
+- at: 2026-12-31 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares decide)'
+ref: OPS-3802
