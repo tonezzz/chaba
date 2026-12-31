@@ -1,7 +1,7 @@
 id: tmpfs-worktrees-recovery-kits-on-tmp-jan-5d6eee
 title: tmpfs worktrees/recovery kits on /tmp — janitor can reap active checkouts; roots should move to disk
 column: backlog
-updated: 2026-12-31 15:41
+updated: 2026-12-31 16:28
 priority: medium
 tags:
 - infra
@@ -100,4 +100,18 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-31 by devin: all references verified firsthand this session: PR #580
     open via GitHub API, janitor journal logs on dell, kit moved to ~/var/chaba/, worktree registrations checked'
+- at: 2026-12-31 16:28
+  from: devin
+  text: 'OPTION A SHIPPED — PR #629 merged + deployed fleet-wide (2026-12-31 ~16:30)
+
+
+    ansible/files/tmp-janitor.sh now:
+
+    1. Skips git checkouts — [ -e "$path/.git" ] protects linked worktrees (.git pointer file) AND clones (.git
+    dir). Verified live: /tmp/pr580 (open PR #580), /tmp/pr583, /tmp/chaba-deploy-qwen7b all skipped on forced dry-run.
+
+    2. TMP_JANITOR_EXCLUDE env — space-separated basename globs for one-off live paths. Verified: ''uvbench chrome-main-cache''
+    both honored.
+
+    3. DONE LOG now reports ''skip'
 spec_verified: '2026-12-31'
