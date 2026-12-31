@@ -13,6 +13,11 @@
 #   - Deletes largest-first until usage <= TMP_JANITOR_TARGET_PCT.
 #   - Never touches dot-entries, systemd-private-*, .X11-unix/.ICE-unix,
 #     or anything modified inside the age window (live work protection).
+#   - Never touches git checkouts (.git file = linked worktree/submodule,
+#     .git dir = clone) — they can hold uncommitted/unpushed work
+#     (SYS-3853: /tmp/pr580 nearly got reaped while PR #580 was open).
+#   - TMP_JANITOR_EXCLUDE: space-separated globs matched on the entry
+#     basename for one-off live paths the age check can't protect.
 #
 # Installed by ansible/playbooks/tmp-janitor.yml; runs from
 # chaba-tmp-janitor.timer (every 30 min). Env overrides are for the
@@ -26,6 +31,7 @@ TARGET_PCT="${TMP_JANITOR_TARGET_PCT:-50}"
 MIN_AGE_HOURS="${TMP_JANITOR_MIN_AGE_HOURS:-24}"
 DRY_RUN="${TMP_JANITOR_DRY_RUN:-0}"
 LOCK_FILE="${TMP_JANITOR_LOCK:-/run/chaba-tmp-janitor.lock}"
+EXCLUDE_GLOBS="${TMP_JANITOR_EXCLUDE:-}"
 
 log() { echo "$(date -Iseconds) tmp-janitor: $*"; }
 
@@ -65,11 +71,39 @@ if [ "${#CANDIDATES[@]}" -eq 0 ]; then
     exit 0
 fi
 
+is_excluded() {
+    local name="$1" pat
+    for pat in $EXCLUDE_GLOBS; do
+        # shellcheck disable=SC2053  # glob match is the point
+        [ "$name" = $pat ] && return 0
+    done
+    return 1
+}
+
 freed_kb=0
+skipped=0
 for path in "${CANDIDATES[@]}"; do
     cur=$(df --output=pcent "$TMP_DIR" | tail -1 | tr -dc '0-9')
     [ "${cur:-100}" -le "$TARGET_PCT" ] && break
-    size_kb=$(du -sk "$path" 2>/dev/null | cut -f1 || echo 0)
+    name=$(basename -- "$path")
+    if [ -e "$path/.git" ]; then
+        log "skip $path — git checkout (worktree/clone), may hold uncommitted work"
+        skipped=$((skipped + 1))
+        continue
+    fi
+    if is_excluded "$name"; then
+        log "skip $path — matches TMP_JANITOR_EXCLUDE"
+        skipped=$((skipped + 1))
+        continue
+    fi
+    # du can print a valid total then exit non-zero on unreadable
+    # subdirs — under pipefail the bare substitution would abort the
+    # whole sweep via set -e, and '|| echo 0' appended a second line
+    # that poisoned the arithmetic (2026-12-31: /tmp/snap-private-tmp
+    # killed the sweep at candidate ~560/4400). head -1 + '|| true' +
+    # numeric guard keeps size_kb a single integer and the loop alive.
+    size_kb=$(du -sk "$path" 2>/dev/null | head -1 | cut -f1 || true)
+    [[ "$size_kb" =~ ^[0-9]+$ ]] || size_kb=0
     if [ "$DRY_RUN" = "1" ]; then
         log "DRY-RUN would remove $path (${size_kb}K)"
     else
@@ -79,4 +113,4 @@ for path in "${CANDIDATES[@]}"; do
 done
 
 end=$(df --output=pcent "$TMP_DIR" | tail -1 | tr -dc '0-9')
-log "done: freed ~${freed_kb}K, $TMP_DIR now at ${end}% (target <= ${TARGET_PCT}%)"
+log "done: freed ~${freed_kb}K, skipped ${skipped} protected, $TMP_DIR now at ${end}% (target <= ${TARGET_PCT}%)"
