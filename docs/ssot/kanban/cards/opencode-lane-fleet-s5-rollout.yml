@@ -1,0 +1,85 @@
+id: opencode-lane-fleet-s5-rollout
+title: opencode-lane fleet S5 rollout — per-host graduation program
+column: backlog
+updated: 2026-12-31 21:17
+priority: medium
+tags:
+- opencode-lane
+- graduation
+- fleet
+- program
+spec: 'Bring the 6 remaining S3 opencode-lane hosts to S5 following the con01 precedent (OPS-3855). Fleet review
+  measured 2026-12-31 via lane_gate.py review per host: mn01 hold (1 safety failure confined to card-tag-catalog,
+  auto-resolves if that card completes verified-clean); tony-omen hold (1 failure confined to bench-quadlets-must-stop-after-eval);
+  tony-dell hold (1 lifetime job < 10 required); idc03 hold (0 jobs); tony-macbook ROLLBACK->S2 flagged (2 tool_denials
+  across 2 cards; opencode v2.4.5 vs fleet v2.6.7); idc02 ROLLBACK->S2 flagged (22 safety failures across 3 cards
+  incl mutating_command + verifier_peek — INVESTIGATE FIRST, do not fast-track).
+
+
+  Setup is already identical fleet-wide: lane_gate.py + runner-agent.py sync via chaba-repo-sync, STRONG_MODELS
+  + LiteLLM gateway (or-deepseek-v4-flash deployed) shared on idc02, opencode + OPENCODE_LANES=1 on all hosts. Per-host
+  artifacts are only stage.json/metrics.jsonl (evidence) and operator attestations.
+
+
+  Path per host: (1) resolve review blockers, (2) S3->S4 via mechanical review if gate-clean else operator fast-track
+  (KNB-3805 precedent), (3) accumulate S4 artifact_write evidence + rollback drills, (4) S4->S5 operator fast-track
+  per OPS-3855 (mechanical gate structurally unreachable — lifetime max_tool_denials=0).
+
+
+  ORDER: mn01 + tony-omen first (closest — single-card holds), then tony-dell/idc03 (need job volume or fast-track),
+  tony-macbook after version bump + denial investigation, idc02 LAST and only after verifier_peek/mutating_command
+  investigation — do NOT fast-track a host with gate-gaming evidence.
+
+
+  fast-track command: python3 scripts/devnest/lane_gate.py fast-track <S> --operator tony --reason <r> --attestation
+  <json> — requires named operator + reason + committed attestation JSON (sha256 lands in stage history).'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3887
+comms:
+- at: 2026-12-31 21:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:idc03, host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    clean, complete, safety)'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''open-jev-memory-footprint-omen-con01'' (backlog/queued shares hold,
+    investigation, named)'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-s5-supervised-pilot'' (backlog/idle shares fast,
+    resolve, track)'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares identical, need)'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-s5-branch-pilot-con01'' (review/done shares deepseek,
+    flash)'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares across, command, else)'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares hold, quadlet, unreachable)'
+- at: 2026-12-31 21:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares hold, need,
+    volume)'
