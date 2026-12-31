@@ -659,7 +659,11 @@ function rowHtml(c, ctx) {
     `</div></div>`;
 }
 
-function colHtml(col) {
+// column model — colHtml split into head / docks / keyed list items so
+// renderBoard can reconcile per card instead of swapping whole columns
+// (board5 flash fix: a single card change used to rebuild its entire
+// column — every card row re-rendered, scroll/focus/drag state lost)
+function colModel(col) {
   const all = cardsFor(col.id);
   const norm = all.filter(c => !AUTO_RE.test(c.id));
   const autos = all.filter(c => AUTO_RE.test(c.id));
@@ -667,29 +671,36 @@ function colHtml(col) {
   let moreRow = '';
   if (col.id === 'done' && q === '' && !moreOpen.has('done')
       && vis.length > PAGE) {
-    moreRow = `<div class="more-tog" data-col="done">▸ show ${vis.length - PAGE} more</div>`;
+    moreRow = `<div class="more-tog" data-col="done" data-k="more">▸ show ${vis.length - PAGE} more</div>`;
     vis = vis.slice(0, PAGE);
   } else if (col.id === 'done' && moreOpen.has('done') && q === ''
       && norm.length > PAGE) {
-    moreRow = `<div class="more-tog" data-col="done">▾ show less</div>`;
+    moreRow = `<div class="more-tog" data-col="done" data-k="more">▾ show less</div>`;
   }
-  let inner = vis.map(c => rowHtml(c, col.id)).join('')
-    || '<div class="text-slate-600 text-[11px] italic px-1 py-2">—</div>'
-    + moreRow;
+  const items = [];
+  const visRows = vis.map(c => rowHtml(c, col.id));
+  // legacy precedence preserved: rows || ('—' + moreRow) — moreRow only
+  // ever rendered in the empty case (where it is always '' today)
+  if (visRows.length) {
+    vis.forEach((c, i) => items.push({key: c.id, html: visRows[i]}));
+  } else {
+    items.push({key: 'empty', html: '<div class="text-slate-600 text-[11px] italic px-1 py-2" data-k="empty">—</div>'});
+    if (moreRow) items.push({key: 'more', html: moreRow});
+  }
   const autoVis = autos.filter(c => matchQ(c, q));
   const diskVis = autoVis.filter(isOpsDisk);
   const autoRest = autoVis.filter(c => !isOpsDisk(c));
   if (diskVis.length) {
     const dopen = diskOpen[col.id] !== false || q !== '';
-    inner += `<div class="autobox mt-1">` +
+    items.push({key: 'autodisk', html: `<div class="autobox mt-1" data-k="autodisk">` +
       `<div class="auto-tog disk-tog" data-col="${col.id}">${dopen?'▾':'▸'} 💾 ops-disk (${diskVis.length})</div>` +
-      (dopen ? `<div class="mt-1">${diskVis.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + `</div>`;
+      (dopen ? `<div class="mt-1">${diskVis.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + `</div>`});
   }
   if (autoRest.length) {
     const open = !!autoOpen[col.id] || q !== '';
-    inner += `<div class="autobox mt-1">` +
+    items.push({key: 'auto', html: `<div class="autobox mt-1" data-k="auto">` +
       `<div class="auto-tog" data-col="${col.id}">${open?'▾':'▸'} automation (${autoRest.length})</div>` +
-      (open ? `<div class="mt-1">${autoRest.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + '</div>';
+      (open ? `<div class="mt-1">${autoRest.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + '</div>'});
   }
   const hot = col.id === 'doing' && all.length > 0;
   const nVis = vis.length + autoVis.length;
@@ -724,6 +735,9 @@ function colHtml(col) {
       if (auto >= 15) countHtml = countHtml.replace('col-count"', 'col-count warn"');
     }
   }
+  const head = `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
+    countHtml + subHtml +
+    `<span class="col-tog">${cl ? '▸' : '▾'}</span></div>`;
   // board4: fleet dock mounts inside the doing column (between the
   // col-head and the card list) — class seeded from persisted collapse
   // state so board re-renders don't flicker it open for a poll cycle
@@ -734,12 +748,56 @@ function colHtml(col) {
   // B4_BLOCK_JS so the id stays unique
   const lanesDock = (B4 && col.id === 'doing')
     ? `<div class="dock${panelCollapsed.lanes ? ' collapsed' : ''}" id="lanes-panel" style="margin:2px 6px 4px">${lanesDockHtml}</div>` : '';
-  return `<div class="col${cl}${hot ? ' doing-hot' : ''}${col.id === 'lab' ? ' col-virtual' : ''}" data-col="${col.id}">` +
-    `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
-    countHtml + subHtml +
-    `<span class="col-tog">${cl ? '▸' : '▾'}</span></div>` +
-    fleetDock + lanesDock +
-    `<div class="col-list">${inner}</div></div>`;
+  return {id: col.id,
+          cls: 'col' + cl + (hot ? ' doing-hot' : '') + (col.id === 'lab' ? ' col-virtual' : ''),
+          head, docks: fleetDock + lanesDock, items};
+}
+function colHtmlFromModel(m) {
+  return `<div class="${m.cls}" data-col="${m.id}">` + m.head + m.docks +
+    `<div class="col-list">${m.items.map(i => i.html).join('')}</div></div>`;
+}
+// keyed reconciliation of one column's .col-list: replace only the card
+// rows / fragments whose markup changed, keep order, drop vanished keys.
+// Sigs live JS-side (colHeadSig/colItemSig) so they survive the element
+// recreations a full rebuild performs.
+function reconcileCol(colEl, m) {
+  if (colEl.className !== m.cls) colEl.className = m.cls;
+  if (colHeadSig[m.id] !== m.head) {
+    const he = colEl.querySelector('.col-head');
+    if (he) he.outerHTML = m.head;
+    colHeadSig[m.id] = m.head;
+  }
+  const listEl = colEl.querySelector('.col-list');
+  if (!listEl) return;
+  const byKey = new Map();
+  for (const ch of listEl.children) {
+    const k = ch.dataset.id || ch.dataset.k;
+    if (k) byKey.set(k, ch);
+  }
+  const seen = new Set();
+  const tpl = document.createElement('template');
+  let prev = null;
+  for (const it of m.items) {
+    const sk = m.id + '|' + it.key;
+    seen.add(it.key);
+    let node = byKey.get(it.key);
+    if (node && colItemSig[sk] === it.html) {
+      // unchanged — keep the live node (scroll/focus/drag survive)
+    } else {
+      tpl.innerHTML = it.html;
+      const fresh = tpl.content.firstElementChild;
+      if (node) node.replaceWith(fresh); else listEl.insertBefore(fresh, prev ? prev.nextSibling : listEl.firstChild);
+      node = fresh;
+      colItemSig[sk] = it.html;
+    }
+    if (node.previousElementSibling !== prev)
+      listEl.insertBefore(node, prev ? prev.nextSibling : listEl.firstChild);
+    prev = node;
+  }
+  for (const ch of [...listEl.children]) {
+    const k = ch.dataset.id || ch.dataset.k;
+    if (!k || !seen.has(k)) ch.remove();
+  }
 }
 
 // column visibility — hiddenCols persisted in localStorage; the board
@@ -823,17 +881,17 @@ function toggleTicker() {
   applyTicker();
 }
 
-// per-column render signatures — renderBoard swaps only the columns whose
-// markup actually changed instead of rebuilding all of #board every poll
-// (board5 flash fix: full-board innerHTML swaps on every card change
-// blinked the whole page and reset every column's scroll/focus/drag state)
-const colSig = {};
+// per-column render signatures — renderBoard reconciles only what
+// changed instead of rebuilding all of #board every poll (board5 flash
+// fix: full-board innerHTML swaps on every card change blinked the
+// whole page and reset every column's scroll/focus/drag state)
+const colHeadSig = {}, colItemSig = {};
 function renderBoard() {
   if (document.getElementById('q').value !== q) document.getElementById('q').value = q;
   const visCols = COLS.filter(c => !hiddenCols.has(c.id));
   const bel = document.getElementById('board');
-  const parts = visCols.map(c => ({id: c.id, html: colHtml(c)}));
-  const bhtml = parts.map(p => p.html).join('')
+  const models = visCols.map(colModel);
+  const bhtml = models.map(colHtmlFromModel).join('')
     || '<div class="text-slate-500 text-sm p-4 italic">all columns hidden — use the ▦ columns menu</div>';
   // markup IS the signature; identical string => skip the DOM swap
   // entirely (same trick as renderNeedsYou's nysig / renderTicker's
@@ -845,21 +903,23 @@ function renderBoard() {
     bel.dataset.bsig = bhtml;
     const existing = [...bel.children]
       .filter(el => el.classList.contains('col'));
-    // per-column patch when the column set + order is unchanged; any
-    // structural change (hidden column toggled, empty-state) falls back
-    // to a full rebuild
-    const orderOk = parts.length > 0 && existing.length === parts.length &&
-      existing.every((el, i) => el.dataset.col === parts[i].id);
+    // structural changes (hidden column toggled, empty state, first
+    // paint) fall back to a full rebuild; steady-state card churn goes
+    // through reconcileCol per column below
+    const orderOk = models.length > 0 && existing.length === models.length &&
+      existing.every((el, i) => el.dataset.col === models[i].id);
     if (!orderOk) {
       bel.innerHTML = bhtml;
-      for (const k in colSig) delete colSig[k];
-      for (const p of parts) colSig[p.id] = p.html;
+      for (const k in colHeadSig) delete colHeadSig[k];
+      for (const k in colItemSig) delete colItemSig[k];
+      for (const m of models) {
+        colHeadSig[m.id] = m.head;
+        for (const it of m.items) colItemSig[m.id + '|' + it.key] = it.html;
+      }
     } else {
-      for (const p of parts) {
-        if (colSig[p.id] === p.html) continue;
-        const el = bel.querySelector('.col[data-col="' + p.id + '"]');
-        colSig[p.id] = p.html;
-        if (el) el.outerHTML = p.html;
+      for (const m of models) {
+        const el = bel.querySelector('.col[data-col="' + m.id + '"]');
+        if (el) reconcileCol(el, m);
       }
     }
     wireBoard();
