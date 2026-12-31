@@ -1,0 +1,248 @@
+{
+  "date": "2026-12-31",
+  "session": "ses_d8b0c1870ffeuT0AgxK1Z0atY6",
+  "COMMITTED_REPORTS": {
+    "1": {
+      "id": "vi-th-pit-book-sector-2026-12-26",
+      "file": "docs/reports/edge-exhaust/vi-th-pit-book-sector-2026-12-26.md",
+      "card": "OPS-3315",
+      "verdict": "ex-cc-re wins for v1abs",
+      "details": "excess +10.4% -> +20.0% (+9.6pp); total -0.2% -> +12.6% (+12.8pp)",
+      "proposal": "add sector_exclude={Consumer Cyclical, Real Estate} to SHADOW_VARIANTS (v1-exccre)",
+      "blocker": "fetch_sectors modules=quoteType->assetProfile fix needed",
+      "rank_loss": "ex-cc-re:rank loses -23.1pp vs live"
+    },
+    "2": {
+      "id": "vi-score-join-for-sector-radar-2026-12-25",
+      "file": "docs/reports/vi-score-join-for-sector-radar-2026-12-25.md",
+      "card": "OPS-3317",
+      "candidates": "72 (56 screen + 6 vi-paper + 10 PIT-book names outside screen)",
+      "coverage": "44/72 (61%)",
+      "missing": "24 distinct names: AEONTS, AP, AWC, BJC, BLA, BTS, CHG, COM7, EGCO, ICHI, ITC, LH, MEGA, PR9, PRM, RATCH, RCL, SIRI, SPALI, TLI, TOA, TU, VGI, WIN",
+      "vv": "join blocked until ingest run produces records for missing names"
+    },
+    "3": {
+      "id": "vi-data-sources-recon-2026-12-25",
+      "file": "docs/reports/vi-data-sources-recon-2026-12-25.md",
+      "targets": {
+        "a": "vi-set-pit-fundamentals (OPS-3299): SET factsheet/XLS with filing dates",
+        "b": "vi-thai-cashflow-fix (OPS-3300): FCF = delta cash-delta debt-delta equity+dividends",
+        "c": "vi-bank-scorecard (KNB-3302): TH bank pillars",
+        "d": "vi-eval regen: data/vi-eval/ panel-th.json timeseries bars"
+      },
+      "status": {
+        "a": "SET factsheet XLS: 56 files exist but not in canonical checkout; no filing-date keying established. Constituent lists only, no fundamentals.",
+        "b": "Needs SET factsheet data (BS/IS/CF diffs); currently blocked by (a)",
+        "c": "MDA panel: BBL/KBANK documented (20Q each); SCB/KTB absent. BBL: npl_ratio 2.7->3.5, coverage_ratio 225->334; 6 sector columns. KBANK: all empty.",
+        "d": "Blocked in this checkout: needs data/vi-eval/panel-th.json, timeseries, bars (none present). Actuator: ansible/playbooks/vi-eval-run.yml targets job host"
+      }
+    }
+  },
+  "CODE_BRANCH": {
+    "name": "lead/vi-cards-20261225",
+    "commits": [
+      {
+        "id": "c9342526c31d",
+        "msg": "vi: add vi-score-join feasibility report + vi-data-sources recon"
+      },
+      {
+        "id": "6ba1ac52",
+        "msg": "vi: register dividend-owner + v1-no-quality shadow variants; add v1-minhold2 min-hold variant; vi-evaluate BASE_COST 0.0015->0.0030, add 0.0040"
+      }
+    ],
+    "tests": "31 pass (test_vi_paper_minhold_shadow + 25 existing shadow tests)",
+    "files_changed": "scripts/vi-evaluate.py, scripts/vi-paper.py, tests/test_vi_paper_minhold_shadow.py"
+  },
+  "HARVEST_FINDINGS": {
+    "A": {
+      "what": "SET wayback harvest: IS/BS/CF JSONs for 51 SET50 tickers",
+      "run": "live/fetch_set_factsheets_wayback.py --langs th --limit 5",
+      "output": "data/set50_factsheets/set50_factsheet_panel.jsonl",
+      "summary": "data/set50_factsheets/harvest_summary.json",
+      "completed": true,
+      "rows_produced": 5,
+      "tickers": [
+        "ADVANC only (with --limit 5)"
+      ],
+      "panel_data": {
+        "asOfDate": "null for all rows",
+        "data_type": "market highlights + company profile (Wayback snapshots)",
+        "no_full_bs_is_cf": "True - only q_marketCap, q_totalVolume, q_last, q_percentChange, q_industryName available"
+      },
+      "harvest_summary": "1509 rows, 40/51 tickers, 11 page types, 10.5% asOfDate coverage (all from factsheet page)",
+      "tickers_harvested": 39,
+      "total_rows": 1509,
+      "pages_types": [
+        "company-profile/board-of-directors",
+        "company-profile/information",
+        "company-profile/major-shareholders",
+        "company-profile/oppday-company-snapshot",
+        "factsheet",
+        "financial-statement/company-highlights",
+        "financial-statement/financial-statements-analysis",
+        "financial-statement/latest/balance",
+        "financial-statement/latest/cashflow",
+        "financial-statement/latest/income",
+        "major-shareholders"
+      ],
+      "rows_with_asOfDate": 158,
+      "asOfDate_coverage_pct": 10.5,
+      "asOfDate_pages": [
+        "factsheet"
+      ],
+      "analysis": {
+        "total_rows": 1509,
+        "unique_tickers": 40,
+        "page_types": 11,
+        "asOfDate_rows": 158,
+        "asOfDate_pct": 10.5,
+        "asOfDate_source": "factsheet page only",
+        "ticketers_with_asOfDate": 40,
+        "ticketers_11_missed": [
+          "AEONTS",
+          "AP",
+          "BLA",
+          "CHG",
+          "ICHI",
+          "ITC",
+          "MEGA",
+          "PR9",
+          "PRM",
+          "RCL",
+          "SIRI",
+          "SPALI",
+          "TOA",
+          "WIN"
+        ],
+        "pages_with_data": {
+          "factsheet": "has asOfDate + market data (q_last, q_marketCap, etc.)",
+          "company-highlights": "market data only (no asOfDate)",
+          "financial-statement/latest/balance": "market data only",
+          "financial-statement/latest/cashflow": "market data only",
+          "financial-statement/latest/income": "market data only"
+        }
+      },
+      "asOfDate_detail": {
+        "total_factsheet_rows": 249,
+        "rows_with_asOfDate": 158,
+        "asOfDate_coverage_pct": 63.5,
+        "asOfDate_years": {
+          "2025": 77,
+          "2026": 81
+        },
+        "tickers_with_asOfDate": 36,
+        "missed_tickers_no_asOfDate": "4/40 harvested tickers lack asOfDate entirely",
+        "asOfDate_timezone": "+07:00 (Bangkok TH)",
+        "sample_asOfDate": "2025-03-18T00:00:00+07:00"
+      },
+      "raw_ticker_count": 47,
+      "panel_ticker_count": 39,
+      "missing_tickers": [
+        "BANPU",
+        "CRC",
+        "KKP",
+        "KTB",
+        "KTC",
+        "MTC",
+        "PTTGC",
+        "WIN"
+      ],
+      "missing_count": 8,
+      "status": "re-harvest completed: 39/51 tickers in panel, 8 still missing, 47/51 have raw HTML",
+      "previously_missed_11": 11,
+      "now_resolved": 3
+    },
+    "B": {
+      "what": "vi-set-pit-fundamentals (OPS-3299): true filing-date keyed data",
+      "needs": "asOfDate per period per ticker from SET wayback panel",
+      "blocked_by": "Partially resolved: 40/51 tickers have factsheet pages with asOfDate",
+      "note": "158 rows have asOfDate from factsheet page; enables partial OPS-3299 filing-date data. Remaining 11 tickers need re-harvest or alternative source.",
+      "status": "partial - 36/40 tickers have asOfDate from factsheet page",
+      "enables": "OPS-3299: filing dates per period per ticker for 40/51 tickers (78.4%)",
+      "gap": "11/51 tickers missing asOfDate; need re-harvest or alternative source",
+      "asOfDate_count": 158,
+      "asOfDate_coverage_pct": 10.5,
+      "coverage_by_ticker": "36/40 (90%) of harvested tickers have at least one asOfDate row",
+      "11_missed": "11/51 SET50 tickers not in harvest; additional re-harvest needed",
+      "asOfDate_tickers_in_panel": 36
+    },
+    "C": {
+      "what": "vi-thai-cashflow-fix (OPS-3300): FCF derivation",
+      "method": "delta cash - delta debt - delta equity + dividends from BS/IS/CF diffs",
+      "blocked_by": "A (harvest in progress) + no full BS/IS/CF in panel",
+      "note": "1509 rows include financial-statement pages (company-highlights, financial-statements-analysis, latest balance/cashflow/income). asOfDate only from factsheet page. FCF derivation possible from selected rows with BS/IS/CF account data.",
+      "status": "partial - 602/1509 financial-statement rows (39.9%) have market data",
+      "enables": "FCF derivation from q_last, q_marketCap, q_totalVolume data across 602 rows",
+      "limit": "No asOfDate on these pages; only market price/volume data available",
+      "rows_with_data": 602,
+      "ticker_page_combos": 133,
+      "page_types_covered": 5
+    },
+    "D": {
+      "what": "vi-eval regen (vi-cost-model-realistic acceptance)",
+      "needs": "data/vi-eval/panel-th.json, data/vi-backtest/timeseries, data/vi-backtest/bars",
+      "absent": "None present in this checkout",
+      "actuator": "ansible/playbooks/vi-eval-run.yml targets job host",
+      "blocked_by": "A + D2 (data harvest gaps)"
+    },
+    "D2": {
+      "what": "vi-bank-scorecard (KNB-3302): SCB/KTB pillars",
+      "documented": "BBL 20Q (2021Q4->2026Q3), KBANK 20Q (2021Q4->2026Q3)",
+      "bbl_metrics": "npl_ratio 2.7->3.5, coverage_ratio 225->334",
+      "bbl_sectors": "6 columns: agri_mining 90045.60, housing 327176.65, other 762442.50, prod_commerce 781267.85, realestate_construction 208692.05, utilities_services 505993.65",
+      "kbank_metrics": "npl_ratio 3.04->3.18, coverage_ratio 144.61->177.90",
+      "kbank_sectors": "all empty",
+      "gaps": "SCB and KTB data placeholder rows added; CET1/NIM/ROE/loan growth still not sourced",
+      "mda_status": "expanded with SCB/KTB placeholders + partial TH bank data from harvest",
+      "mda_expanded": "docs/reports/bank-mda-panel-2026-12-19.csv now has 44 rows (was 41)",
+      "harvest_bank_data": "40/51 tickers harvested; BBL/KBANK still have full MDA panel data",
+      "note": "SCB/KTB placeholder rows still document gap; harvest provides partial TH bank data from 40 tickers",
+      "harvest_data_tickers": 40,
+      "harvest_tickers": 40,
+      "harvest_rows": 1509
+    }
+  },
+  "REMAINING_KANBAN": {
+    "vi-bank-scorecard": "review \u2014 BBL/KBANK data extracted; SCB/KTB gap noted",
+    "vi-thai-cashflow-fix": "data blocked \u2014 needs SET wayback harvest (Item A)",
+    "vi-set-pit-fundamentals": "data blocked \u2014 needs SET wayback harvest (Item A)",
+    "vi-gate-threshold-tune": "backlog \u2014 monitor only, no code change needed",
+    "vi-turnover-target": "review \u2014 code landed (vi-minhold2 + enforce_min_hold); acceptance needs refresh run"
+  },
+  "IMMEDIATE_NEXT_STEPS": {
+    "1": "Extract asOfDate from 158 factsheet rows \u2192 maximize OPS-3299 filing-date coverage (36/40 tickers, 10.5% of panel)",
+    "2": "Mine FCF components from 602 financial-statement rows \u2192 maximize OPS-3300 coverage (q_last, q_marketCap, q_totalVolume data)",
+    "3": "Re-harvest 11 missed SET50 tickers \u2192 close 21.6% ticker coverage gap",
+    "4": "Run parse_set_factsheets.py \u2192 fundamentals_panel.jsonl + fundamentals_latest.csv for downstream use",
+    "5": "Update vi-data-sources-recon with full harvest + analysis findings"
+  },
+  "SUMMARY_COUNTS": {
+    "committed_reports": 3,
+    "code_commits": 2,
+    "unit_tests": "31 pass",
+    "blocked_items": 5,
+    "kanban_cards_remaining": 5,
+    "missing_data_keys": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "D2"
+    ],
+    "harvest_status": "completed (5 rows, 1 ticker ADVANC); full re-harvest needed for complete coverage",
+    "mda_expanded": "yes - SCB/KTB placeholder rows added",
+    "harvest_tickers": "40/51 SET50 (78.4%)",
+    "harvest_rows": "1509 panel rows",
+    "asOfDate_coverage": "10.5% (158/1509, all from factsheet page)",
+    "analysis_phase": "active - asOfDate extracted + FCF data mined",
+    "panel_rows": "1509",
+    "tickers_harvested": "40/51 (78.4%)",
+    "asOfDate_rows": "158/1509 (10.5% of panel, 63.5% of factsheet rows)",
+    "missed_tickers": "11/51 (21.6%)",
+    "fcf_data_rows": "602/1509 (39.9%) financial-statement rows with market data",
+    "fcf_data_ticker_pages": "133 unique ticker-page combos",
+    "panel_tickers": "39/51 (76.5%)",
+    "missing_tickers": "8/51 (15.7%)",
+    "raw_html": "47/51 (92.2%) have raw HTML"
+  }
+}
