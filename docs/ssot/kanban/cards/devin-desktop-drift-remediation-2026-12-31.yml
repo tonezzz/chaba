@@ -2,7 +2,7 @@ id: devin-desktop-drift-remediation-2026-12-31
 title: 'devin-desktop drift remediation: gpu-off mn01+macbook done; earlyoom-avoid mn01+omen pending; dell renderer
   code-132 under mem pressure'
 column: review
-updated: 2026-12-31 13:10
+updated: 2026-12-31 14:05
 brief: 'Fleet drift found by devin-desktop-health playbook (PR #601). gpu-off pin applied+verified on mn01/tony-macbook
   2026-12-31. Remaining: earlyoom-avoid on mn01+tony-omen (playbook parameterized, needs approved run); dell renderer-gone
   code 132 (SIGILL) crashes correlate with ~3.5GiB free + heavy swap — needs memory-pressure correlation study.'
@@ -99,4 +99,14 @@ comms:
     mn01, idc02, tony-omen. Applies without Chrome restart; verify task passed on all 4. Targets the 5.1GB chrome
     footprint driving code-132 crashes. Watch: tab discards may increase reloads — bump to savings=2 or per-site
     exceptions if UX degrades.'
+- at: 2026-12-31 14:05
+  from: devin
+  text: 'ROOT CAUSE + FIX COMPLETE (2026-12-31 ~14:30)
+
+
+    ROOT CAUSE: /tmp on tony-dell is tmpfs 7.5G mounted with usrquota. ~6G of stale session dirs exhausted tony''s
+    per-user tmpfs quota → every /tmp write returned EDQUOT (122). Devin''s Chromium runs --disable-dev-shm-usage
+    so font/shm cache writes land in /tmp → FATAL font_data_service_impl.cc:379 ''Disk quota exceeded'' → renderer
+    dies during workbench load → ''Unable to load the Devin webapp''. Earlier code-132 crashes were the same pressure
+    spiral. syste'
 review_kind: verify
