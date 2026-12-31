@@ -1,0 +1,92 @@
+title: michael-ha USB SSD boot migration + spare SD site-visit runbook
+subtitle: Pre-flight live verification, Pi 5 BOOT_ORDER & USB port constraints, restore + post-visit checks
+icon: 🔧
+id: 2026-12-31-michael-ha-usb-ssd-boot-runbook
+status: awaiting_site_visit
+owner: tony
+project: chaba
+started: "2026-12-31"
+card: michael-ha-usb-ssd-boot-spare-sd
+ref: HOM-3690
+parent_job: docs/ssot/jobs/home-assistant/2026-12-30-michael-ha-offdevice-backup.yml
+
+context: |
+  Physical-access task at Michael's house — cannot be completed remotely.
+  michael-ha (Raspberry Pi 5, HAOS 18.5, rpi5-64) currently boots from a
+  32GB microSD card manufactured 09/2023 (SK32G-0xcabda65d). Off-device
+  encrypted backups to tony-dell (/dell-backup/michael-ha/) are active.
+
+preflight_verified_2026_12_31:
+  checked_at: "2026-12-31T15:53+07:00"
+  access_note: >-
+    Via ssh tony-omen -> ssh michael-ha (port 22 core_ssh for ha CLI) and
+    ssh -p 2222 root@michael-ha (host OS shell for lsblk/dmesg).
+  host_os:
+    hostname: homeassistant
+    board: rpi5-64
+    haos_version: "18.5"
+    kernel: 6.18.59-haos-raspi
+    boot_slot: "A (18.5, inactive B: 18.4)"
+    data_disk: SK32G-0xcabda65d
+    disk_used_gb: 16.5
+    disk_free_gb: 10.9
+    disk_total_gb: 28.5
+    lsblk_root: mmcblk0 (29.7G mmc) — no USB storage attached
+  stability_and_ups:
+    uptime: "51 days, 5:21 (up since ~2026-11-10, 0 unexpected reboots)"
+    dmesg_mmc_errors: 0
+    dmesg_undervoltage: 0
+    ups_verdict: "NOT indicated — revisit only if reboot events appear in HA history"
+  usb_devices:
+    - "usb 3-2 (ttyUSB0): Sonoff Zigbee 3.0 USB Dongle Plus (ITead cp210x)"
+  backups:
+    ha_mount: "dell_backup active (100.68.142.13 / michael-ha-backups, default_backup_mount=dell_backup)"
+    tony_dell_files:
+      - "/dell-backup/michael-ha/automatic_backup_2026_12_2_2026-12-30_02.46_43325002.tar (1.1G, 2026-12-30 02:51)"
+      - "/dell-backup/michael-ha/home_assistant_core_2026-10-4_2026-11-10.tar (938M)"
+
+site_visit_checklist:
+  bring:
+    - "SATA-USB3 or NVMe-USB3 enclosure + SSD (~$20-40)"
+    - "Second 32GB+ microSD card for on-site spare"
+    - "Laptop + SD/USB reader with Raspberry Pi Imager (rpi-imager)"
+    - "Credentials from tony-dell: ~/.config/secrets/michael-ha-backup-smb.env and ~/.config/secrets/ha-michael-backup-password.env"
+  steps:
+    - >-
+      1. Flash HAOS 18.5 (rpi5-64) with rpi-imager onto BOTH the USB SSD
+      and the spare 32GB+ microSD card.
+    - >-
+      2. Update Pi 5 EEPROM BOOT_ORDER for USB-first boot BEFORE keeping
+      the old SD inserted as fallback: Pi 5 factory BOOT_ORDER=0xf461 tries
+      SD before USB, and HAOS lacks rpi-eeprom-config. Use rpi-imager ->
+      Misc utility images -> Bootloader (Pi 5 family) -> USB Boot on a
+      utility SD, boot once to flash EEPROM, then power off.
+    - >-
+      3. Plug the flashed USB SSD into the free blue USB 3.0 port (keep
+      the Sonoff Zigbee 3.0 USB Dongle Plus in usb 3-2 untouched). Keep
+      the original 32GB SD inserted only after USB-first BOOT_ORDER is
+      confirmed (or boot SSD-only first, then reinsert old SD as fallback).
+    - >-
+      4. Boot HAOS from USB SSD, join tailnet / re-add dell_backup CIFS
+      mount (`ha mounts add dell_backup --usage backup --type cifs
+      --server 100.68.142.13 --share michael-ha-backups --username
+      mha-backup --password <PASS>`), and restore the latest encrypted
+      backup from tony-dell using HA_BACKUP_PASSWORD per restore_recipe in
+      2026-12-30-michael-ha-offdevice-backup.yml.
+    - >-
+      5. Verify spare SD boots (or verify flash + label `HAOS 18.5 rpi5-64
+      spare`) and store on-site at Michael's house.
+
+post_visit_verify:
+  commands:
+    - "ssh tony-omen \"ssh -p 2222 root@michael-ha 'lsblk -o NAME,SIZE,TYPE,TRAN,MODEL,MOUNTPOINTS'\"  # expect root/data on usb transport"
+    - "ssh tony-omen \"ssh michael-ha 'ha host info && ha os info && ha mounts info'\"  # expect disk_total=SSD size, data_disk=USB SSD, dell_backup active"
+  done_when:
+    - "michael-ha boots from USB SSD (lsblk root on usb transport, ha host info disk_* shows SSD)"
+    - "Spare 32G+ SD verified bootable or stored on-site"
+    - "Photos/notes attached to card and closed"
+
+lessons:
+  - "Port-2222 host SSH on michael-ha has lsblk/dmesg; port-22 core_ssh lacks lsblk; neither has rpi-eeprom-config."
+  - "usb 3-2 already holds the Sonoff Zigbee 3.0 USB Dongle Plus — plug the USB SSD into the free USB 3.0 port."
+  - "Pi 5 factory BOOT_ORDER=0xf461 boots SD before USB — use rpi-imager Pi 5 USB Boot utility image before leaving the old SD inserted as fallback."
