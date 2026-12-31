@@ -1580,6 +1580,106 @@
       "delivery": [
         "ansible"
       ]
+    },
+    "deploy_ada": {
+      "dest": "deploy-ada.sh",
+      "source": "scripts/deploy-ada.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "required": false,
+      "deploy": "manual",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local convenience copy; repo source is canonical"
+    },
+    "embed_verify_gated_post": {
+      "dest": "embed-verify-gated-post.py",
+      "source": "scripts/mddb/embed-verify-gated-post.py",
+      "hosts": [
+        "idc03"
+      ],
+      "required": false,
+      "deploy": "manual",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ],
+      "note": "~/.local/bin copy drifts from repo (installed 2026-12-26); ssot.jobs.yml execs the repo path directly \u2014 bin copy is convenience only"
+    },
+    "tony_dell_mcp_health": {
+      "dest": "tony-dell-mcp-health.sh",
+      "source": "scripts/tony-dell-mcp-health.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ],
+      "note": "name says dell but installed on omen too; prior classification needs_decision \u2014 declared leaf pending promote/rename decision"
+    },
+    "yt_live": {
+      "dest": "yt-live.sh",
+      "source": "scripts/ops/yt-live.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ],
+      "note": "yt ops helper; prior classification needs_decision"
+    },
+    "yt_vtt_dub": {
+      "dest": "yt-vtt-dub.py",
+      "source": "scripts/ops/yt-vtt-dub.py",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "manual",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ],
+      "note": "yt ops helper (new since 12-23 audit)"
+    },
+    "yt_whisper_vtt": {
+      "dest": "yt-whisper-vtt.py",
+      "source": "scripts/ops/yt-whisper-vtt.py",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": false,
+      "deploy": "manual",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ],
+      "note": "yt ops helper (new since 12-23 audit)"
+    },
+    "gmail_netdata_hygiene": {
+      "dest": "gmail-netdata-hygiene.py",
+      "source": "ansible/files/idc03/local-bin/gmail-netdata-hygiene.py",
+      "hosts": [
+        "idc03"
+      ],
+      "required": true,
+      "deploy": "ansible:idc03-gmail-netdata-hygiene.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ],
+      "note": "converged by idc03-gmail-netdata-hygiene.yml; user timer depends on it"
     }
   },
   "external": {
@@ -1692,6 +1792,489 @@
         "manual"
       ],
       "note": "git credential helper for github.com; canonical token slot documented in its header (ssot.secrets.yml). Security-sensitive \u2014 deliberately host-local, never a repo deploy."
+    },
+    "archive_pack_py": {
+      "dest": "archive-pack.py",
+      "hosts": [
+        "idc02",
+        "mn01"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "barrier_client_watchdog_sh": {
+      "dest": "barrier-client-watchdog.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "barrier_enforce_lan_sh": {
+      "dest": "barrier-enforce-lan.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "caddy_inode_watch": {
+      "dest": "caddy-inode-watch",
+      "hosts": [
+        "idc02"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install first seen 2026-12-31 audit"
+    },
+    "cast_compose_py": {
+      "dest": "cast-compose.py",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "cast_desktop_thumb_sh": {
+      "dest": "cast-desktop-thumb.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "cast_ha_page_mjs": {
+      "dest": "cast-ha-page.mjs",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "cast_ha_page_sh": {
+      "dest": "cast-ha-page.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "cast_queue_sh": {
+      "dest": "cast-queue.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "chaba_playwright_mcp": {
+      "dest": "chaba-playwright-mcp",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "clip_sync": {
+      "dest": "clip-sync",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "connect2socks_py": {
+      "dest": "connect2socks.py",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "dell_reboot_after_fleet_sh": {
+      "dest": "dell-reboot-after-fleet.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install first seen 2026-12-31 audit"
+    },
+    "devin_launcher_sh": {
+      "dest": "devin-launcher.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "devin_vacuum_when_closed_sh": {
+      "dest": "devin-vacuum-when-closed.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+    },
+    "disk_offload_wd750g_sh": {
+      "dest": "disk-offload-wd750g.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install first seen 2026-12-31 audit"
+    },
+    "dub_batch_sh": {
+      "dest": "dub-batch.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+    },
+    "fleet_reboot_sh": {
+      "dest": "fleet-reboot.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install first seen 2026-12-31 audit"
+    },
+    "gdrive_inventory_py": {
+      "dest": "gdrive-inventory.py",
+      "hosts": [
+        "idc02"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "gemini_tier": {
+      "dest": "gemini-tier",
+      "hosts": [
+        "idc03"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+    },
+    "gguf_add_pre_py": {
+      "dest": "gguf-add-pre.py",
+      "hosts": [
+        "mn01"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install first seen 2026-12-31 audit"
+    },
+    "jack_enroll": {
+      "dest": "jack-enroll",
+      "hosts": [
+        "idc02"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "line_launcher_sh": {
+      "dest": "line-launcher.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "mcp_debug": {
+      "dest": "mcp-debug",
+      "hosts": [
+        "con01",
+        "idc03",
+        "tony-dell",
+        "tony-macbook",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "symlink to ~/mcp-debug/mcp-debug.py checkout \u2014 host-local dev tool, bytes intentionally unchecked"
+    },
+    "mddb_embed_verify_24h_post_py": {
+      "dest": "mddb-embed-verify-24h-post.py",
+      "hosts": [
+        "idc03"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "mddb_follower_watchdog_sh": {
+      "dest": "mddb-follower-watchdog.sh",
+      "hosts": [
+        "idc02"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "mddb_lab_pull_sh": {
+      "dest": "mddb-lab-pull.sh",
+      "hosts": [
+        "idc02"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "open_jev_leash_sh": {
+      "dest": "open-jev-leash.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "os_update_run_sh": {
+      "dest": "os-update-run.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install first seen 2026-12-31 audit"
+    },
+    "phone": {
+      "dest": "phone",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "restart_workflows_mcp": {
+      "dest": "restart-workflows-mcp",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "rika_watchdog_py": {
+      "dest": "rika-watchdog.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "rotate_or_key": {
+      "dest": "rotate-or-key",
+      "hosts": [
+        "idc02",
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "switch_cast_desktop_workspace_sh": {
+      "dest": "switch-cast-desktop-workspace.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "tuya_ir": {
+      "dest": "tuya-ir",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "vacuum_devin_sh": {
+      "dest": "vacuum-devin.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "vcast": {
+      "dest": "vcast",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "xset_blank_5min_sh": {
+      "dest": "xset-blank-5min.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "yomi_failover_to_omen_sh": {
+      "dest": "yomi-failover-to-omen.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install, no repo source as of 2026-12-31 audit; promote candidate if it gains a second consumer or SSOT reference"
+    },
+    "yt_bench_translate_py": {
+      "dest": "yt-bench-translate.py",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+    },
+    "yt_frame_sh": {
+      "dest": "yt-frame.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "source": "host-local (no repo source)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+    },
+    "yt_dub_fixmap_th_json": {
+      "dest": "yt-dub-fixmap.th.json",
+      "hosts": [
+        "tony-omen"
+      ],
+      "source": "host-local data file (fixmap for yt-vtt-dub.py)",
+      "delivery": [
+        "manual"
+      ],
+      "note": "data asset sitting in ~/.local/bin \u2014 not executable; consider relocating next to the script that reads it"
     }
   },
   "package_managed": {
