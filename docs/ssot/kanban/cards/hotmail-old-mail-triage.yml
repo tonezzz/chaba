@@ -13,16 +13,6 @@ tags:
 - triage
 ref: OPS-2681
 comms:
-- at: 2026-12-30 02:47
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 5.19 > 0.8)'
-- at: 2026-12-30 03:05
-  from: chaba
-  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
-- at: 2026-12-30 04:17
-  from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:17
   from: chaba
   text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
@@ -685,6 +675,19 @@ comms:
 - at: 2026-12-31 14:30
   from: devin
   text: 'put on hold — lanes-restructure: unqueue for fresh routing'
+- at: 2026-12-31 14:30
+  from: chaba
+  text: staged lane_envelope (profile=ops-bounded-report model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/mn01/tony-dell/tony-omen
+    executor=opencode)
+- at: 2026-12-31 14:30
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 14:30
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
 spec_verified: '2026-12-19'
 spec: 'Goal: Execute Hotmail old-mail triage as a sibling of the gmail-old-mail-triage-plan (OPS-2680). Host: idc02.
   Repo: chaba. Constraints: Perform triage sweep and re-verify infra identifiers following the verified specification.
@@ -693,8 +696,8 @@ spec: 'Goal: Execute Hotmail old-mail triage as a sibling of the gmail-old-mail-
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798621531
+  status: queued
+  queued_at: 1798702245
   task_class: report_triage
   repo: chaba
   attempts: 1
@@ -705,5 +708,48 @@ action:
     | devin-task-20261230-105815-goal-execute-hotmail-old-mail-.service: Consumed 3.520s CPU time over 4.144s wall
     clock time, 296.5M memory peak.'
   lane: free_lane
+  executor: opencode
+  agent_profile: ops-bounded-report
+  artifact: evals/opencode-lane/out/hotmail-old-mail-triage.json
+  lane_envelope:
+    id: hotmail-old-mail-triage
+    card: hotmail-old-mail-triage
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-bounded-report
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_debug
+    - mcp_health
+    - mcp_get_file
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/hotmail-old-mail-triage.json
+      schema: 'evals/opencode-lane/profiles/ops-bounded-report/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/verifiers/contract_check.py
+    escalation:
+      on_fail: retry_then_manual
+      allowed_on_fail:
+      - retry_then_manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
 claim:
   since: 2026-12-30 10:56
