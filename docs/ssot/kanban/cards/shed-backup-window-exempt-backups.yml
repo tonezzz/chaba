@@ -1,0 +1,66 @@
+id: shed-backup-window-exempt-backups
+title: saturation-shed ate the idc03 backup window — exempt backup jobs
+column: doing
+updated: 2026-12-31 16:19
+brief: '2026-12-31: saturation-shed.active existed during the 03:00-04:30 backup window; obsidian-vault-backup,
+  secrets-backup, yomi-backup, restic all skipped via ConditionPathExists (skip reports Result=success — silent).
+  backup-auto-freshness flagged 4 stale heartbeats ~33h. Flag cleared since but load stays 2.7-4.3 so tonight may
+  shed again.'
+priority: high
+spec: 'Add idc03 backup-family job ids to config.saturation_shed.idc03.exempt_jobs in ssot.jobs.yml: yomi-backup,
+  secrets-backup, obsidian-vault-backup, mddb-backup, mddb-backup-offload, fleet-restic-backup, backup-freshness-watch,
+  backup-heartbeat-watchdog (alert path must survive sheds too). Rationale: backups are the recovery path — shedding
+  them converts a load spike into a durability gap. Then render-jobs --host idc03 --install (or ansible path) and
+  verify units no longer carry the shed condition. Follow-up worth considering separately: max shed duration cap
+  (hysteresis only exits on load<=1.0 — multi-day saturation = indefinite shed).'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3861
+comms:
+- at: 2026-12-31 16:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''backup-auto-freshness'' (review/done shares backup, freshness,
+    heartbeat, success)'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares exit,
+    vault)'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares convert,
+    them)'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares since,
+    survive)'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares cleared, flag)'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-jobs-macbook-fleet-restic-codify'' (backlog/idle shares backup,
+    restic)'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tmpfs-worktrees-recovery-kits-on-tmp-jan-5d6eee'' (backlog/idle
+    shares active, recovery)'
+- at: 2026-12-31 16:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares since, success)'
