@@ -74,6 +74,35 @@ lines:
       - "audit playbooks: audit-fleet-services, audit-edge-upstreams, board-invariants, config-drift, timer-health-converge, deploy-map-audit — COLLECT producers (emit finding cards)"
       - "converge/fix playbooks: fleet-converge, repo-sync-recover, runner-lane, memory-prepare — ACTIVATE targets for drift/finding cards"
       - "job playbooks: ssot.jobs.yml dispatch=ansible entries (mddb-ops-maintenance etc.) — scheduled machines"
+      - id: drift-remediation
+        label: self-heal sub-line — assess -> converge -> verify
+        detection: >-
+          open drift findings the feedback loop already emits:
+          runner-auto-* (runner-agent bootstrap violations),
+          runner-tool-drift*, ansible-{fleet-service,network,
+          runner-tools,log-shipper,worktree-audit,host-software}-drift,
+          config-drift*. The iteration catalog promotes these cards to
+          kind=drift-finding (never dispatch-candidate) and decide()
+          emits would-assess-drift on line
+          infra-actuation/drift-remediation.
+        procedure: >-
+          1. ASSESS — pull the finding card + latest audit transcript
+          (audit-runner-tools.yml / runner-drift-rearm.py parse);
+          classify actionable (DRIFT/MISSING-DEST on pinned tools) vs
+          report-class (DRIFT-INFO/UNCATALOGED -> catalog-gaps card).
+          2. CONVERGE — run the declared playbook --check first, then
+          apply via scripts/ansible-run.sh -e apply -e card_id=<card>
+          (gated-apply contract; deploy-runner-tools.yml for runner
+          drift, fleet-converge for service drift).
+          3. VERIFY — re-run the audit with --verify / re-audit
+          transcript clean, then close the finding card with the
+          evidence in comms. Producer re-files on recurrence.
+        activation_mechanic: >-
+          Phase 6 graduated autonomy: a would-assess-drift streak
+          (carried>=N ticks, finding unchanged) MAY auto-run step 1
+          (read-only assess) unattended; steps 2-3 stay human-gated
+          until the ansible ledger shows clean verify cycles. Never
+          auto-apply — converge always carries card_id + --check diff.
     resources:
       controller: "tony-dell is canonical ansible controller (system ansible-core + vaulted become + ssh); idc03 has no ansible"
       runner: "scripts/ansible-run.sh — CHECK default read-only, APPLY gated by -e apply + card_id (ansible ledger)"

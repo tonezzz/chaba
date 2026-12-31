@@ -346,6 +346,28 @@ class Decide(unittest.TestCase):
         plan = {x["id"]: x for x in self._plan(items, p)}
         self.assertNotEqual(plan["na"]["verdict"], "would-run-playbook")
 
+    def test_drift_card_routes_to_remediation_line(self):
+        c = card("runner-auto-idc02", column="review",
+                 action={"status": "idle"})
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        kinds = {i["kind"] for i in items}
+        self.assertIn("drift-finding", kinds)
+        self.assertNotIn("dispatch-candidate", kinds)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["runner-auto-idc02"]["verdict"],
+                         "would-assess-drift")
+        self.assertEqual(plan["runner-auto-idc02"]["line"],
+                         "infra-actuation/drift-remediation")
+        self.assertIn("deploy-runner-tools", plan["runner-auto-idc02"]["reason"])
+
+    def test_done_drift_card_not_cataloged(self):
+        c = card("runner-auto-idc02", column="done",
+                 action={"status": "done"})
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        self.assertNotIn("drift-finding", {i["kind"] for i in items})
+
     def test_attempts_escalate_failed_urgency(self):
         c = card("f", action={"status": "failed", "executor": "devin",
                               "attempts": 3})
