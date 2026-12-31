@@ -728,12 +728,12 @@ function colHtml(col) {
   // col-head and the card list) — class seeded from persisted collapse
   // state so board re-renders don't flicker it open for a poll cycle
   const fleetDock = (B4 && col.id === 'doing')
-    ? `<div class="dock${panelCollapsed.fleet ? ' collapsed' : ''}" id="fleet-panel" style="margin:2px 6px 4px"></div>` : '';
+    ? `<div class="dock${panelCollapsed.fleet ? ' collapsed' : ''}" id="fleet-panel" style="margin:2px 6px 4px">${fleetDockHtml}</div>` : '';
   // board4: lanes dock rides under fleet inside the doing column —
   // same persisted-collapse seeding; the rail copy is removed once by
   // B4_BLOCK_JS so the id stays unique
   const lanesDock = (B4 && col.id === 'doing')
-    ? `<div class="dock${panelCollapsed.lanes ? ' collapsed' : ''}" id="lanes-panel" style="margin:2px 6px 4px"></div>` : '';
+    ? `<div class="dock${panelCollapsed.lanes ? ' collapsed' : ''}" id="lanes-panel" style="margin:2px 6px 4px">${lanesDockHtml}</div>` : '';
   return `<div class="col${cl}${hot ? ' doing-hot' : ''}${col.id === 'lab' ? ' col-virtual' : ''}" data-col="${col.id}">` +
     `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
     countHtml + subHtml +
@@ -1175,6 +1175,12 @@ function nyItemHtml(it) {
 // brake countdown, devin-lane caps, free_lane->devin leak count.
 // Data: GET /queue + /devin-lane + /brake, all fail-soft, 30s cadence.
 let lanesData = {q: null, dl: null, br: null, err: 0};
+// dock content cache — colHtml re-emits the doing column's dock shells on
+// every board swap; carrying the last rendered html + sig in JS (not on the
+// element, which is recreated) lets the sig guard skip the repaint when
+// nothing changed, so board swaps no longer blank+refill the docks
+let lanesDockHtml = '', lanesSig = '';
+let fleetDockHtml = '', fleetSig = '';
 async function pollLanes() {
   try {
     // board4 adds three cheap reads for the fleet dock: /health (api
@@ -1466,8 +1472,8 @@ function renderLanes() {
   const full = dockHeadHtml('Lanes', total, collapsed,
     'executor/lane state at one glance — ready pools, caps, active runs, click pill to filter (read-only, 30s refresh)') +
     `<div class="dock-body">${html}</div>`;
-  if (el.dataset.lanesig === full) return;
-  el.dataset.lanesig = full;
+  if (lanesSig === full) return;
+  lanesSig = full; lanesDockHtml = full;
   el.innerHTML = full;
 }
 
@@ -2688,7 +2694,10 @@ function renderFleet() {
   if (claimed.length) {
     body += '<div class="mt-1">' + claimed.slice(0, 4).map(c => {
       const t = String(c.title || c.id || c.ref || '').slice(0, 42);
-      const age = c.at ? agoS(Date.now() / 1000 - c.at) : '';
+      // age bucketed to 30s — an exact Date.now() age changed the sig on
+      // every renderFleet call (every board swap), forcing a full dock
+      // rebuild + animation restart each poll (board5 flash fix)
+      const age = c.at ? agoS(Math.floor((Date.now() / 1000 - c.at) / 30) * 30) : '';
       const bg = exBadge(c.action || {});
       return `<div class="text-[11px] text-sky-200 truncate" title="${esc(c.id)} ${esc(c.unit || '')}${age ? ' · running ' + age : ''}">${bg ? bg + ' ' : ''}${esc(hostShort(c.host))} · ${esc(c.ref || c.id)} ${esc(t)}${age ? ` <span class="text-slate-500">${age}</span>` : ''}</div>`;
     }).join('') +
@@ -2727,8 +2736,8 @@ function renderFleet() {
   const full = dockHeadHtml('Fleet', hostCount, collapsed,
     'fleet at one glance — pipeline flow, per-host claims + queue capacity + vitals snapshot, api vitals (read-only, 30s refresh)') +
     `<div class="dock-body">${body || '<div class="text-[11px] text-slate-600 italic px-1 py-2">no queue data yet</div>'}</div>`;
-  if (el.dataset.fleetsig === full) return;
-  el.dataset.fleetsig = full;
+  if (fleetSig === full) return;
+  fleetSig = full; fleetDockHtml = full;
   el.innerHTML = full;
 }
 """
