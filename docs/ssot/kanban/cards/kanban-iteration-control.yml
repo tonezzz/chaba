@@ -1,7 +1,7 @@
 id: kanban-iteration-control
 title: Kanban iteration control — resource/urgency dispatch loop + consolidated ansible audit cycle
 column: doing
-updated: 2026-12-31 18:00
+updated: 2026-12-31 18:21
 priority: high
 tags:
 - dispatch
@@ -144,4 +144,11 @@ comms:
     on con01 429 brake, 22 timer-alerts routed to triage, 1 failed -> would-retry. Ledger at ~/.local/state/dispatch-iteration/.
     Also merged #638 fixing 2 stale lane-routing tests found on master. Next: run shadow ticks on a timer to accumulate
     iterations.jsonl, then'
+- at: 2026-12-31 18:21
+  from: devin
+  text: 'Phase 2b done — dispatch-iteration-shadow timer live on idc03 (PR #640 merged). Declared in ssot.jobs.yml
+    (15min, emit_run), units converged via jobs-units-converge.yml --limit idc03, timer armed next elapse 18:35.
+    Verified end-to-end: manual run on idc03 served checkout -> 236 items, ledger at ~/.local/state/dispatch-iteration/{iterations.jsonl,latest.json}.
+    First timer fire correctly shed-skipped (saturation-shed.active present) — backpressure works as designed. Shadow
+    dataset accumulates from'
 spec_verified: '2026-12-31'
