@@ -1,7 +1,7 @@
 id: ada-voice-land-chaba-mode-summary-deploy
 title: 'ada-voice: land CHABA_MEMORY session-summary fix + prod deploy gate'
 column: review
-updated: 2026-12-31 00:45
+updated: 2026-12-31 07:49
 brief: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane). Lands stranded commit bfe62e5b
   (CHABA_MEMORY=1 guest lanes skip _update_summary MDDB/bank writes — kills the KeyError ''personal'' bank spam
   on ada-guest :8011) onto ada-voice origin/main, then deploy-preflight owns the idc03 prod deploy on approve.'
@@ -534,6 +534,12 @@ comms:
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-voice-land-chaba-mode-summary-deploy-spec-gap
     (1 item(s): deploy:{target: ada-voice-prod} — merge-sweep lands on main; deploy-preflight raises approve at
     review; deploy-ada.sh on idc03 restarts ada-guest :8011)'
+- at: 2026-12-31 07:49
+  from: tony
+  text: 'answered deploy-ada-voice-land-chaba-mode-summary-deploy: approve — run the deploy now'
+- at: 2026-12-31 07:49
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 claim:
   since: 2026-12-31 00:15
 review_kind: verify
@@ -551,7 +557,7 @@ requests:
 
 
     Preflight: merge=? files=? tests=see card comms (close-out gate)'
-  status: open
+  status: answered
   at: 2026-12-31 00:29
   from: chaba
   options:
@@ -559,3 +565,5 @@ requests:
   - hold — keep merged, do not deploy
   - abort — do not deploy
   suggested: hold — keep merged, do not deploy
+  answer: approve — run the deploy now
+awaiting_action: true
