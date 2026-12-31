@@ -889,6 +889,45 @@ class SelfStaleGateTest(unittest.TestCase):
         self.assertEqual(self.mod.self_stale_reason(), "")
         self.assertEqual(self.mod.claimable(_card()), "dispatch")
 
+    def test_canonical_master_match_ignores_stale_checkout(self):
+        # OPS-3875: installed==origin/master while the exec checkout's
+        # HEAD lags — drift must compare the canonical blob, not the
+        # working-tree file, or every claim defers on a false positive.
+        self._deploy(b"master-bytes", b"stale-checkout-bytes")
+
+        class _R:
+            returncode = 0
+            stdout = b"master-bytes"
+
+        with mock.patch("subprocess.run", return_value=_R()):
+            self.assertEqual(self.mod.self_stale_reason(), "")
+        self.assertEqual(self.mod.claimable(_card()), "dispatch")
+
+    def test_canonical_master_drift_still_declines(self):
+        self._deploy(b"old-bytes", b"stale-checkout-bytes")
+
+        class _R:
+            returncode = 0
+            stdout = b"newer-master-bytes"
+
+        with mock.patch("subprocess.run", return_value=_R()):
+            typ, reason = self.mod._claimable(_card())
+        self.assertEqual(typ, "")
+        self.assertIn("drifted", reason)
+
+    def test_git_failure_falls_back_to_working_tree(self):
+        # no git answer -> the old working-tree comparison still gates
+        self._deploy(b"same-bytes", b"other-bytes")
+
+        class _R:
+            returncode = 128
+            stdout = b""
+
+        with mock.patch("subprocess.run", return_value=_R()):
+            typ, reason = self.mod._claimable(_card())
+        self.assertEqual(typ, "")
+        self.assertIn("drifted", reason)
+
     def test_missing_reference_does_not_gate(self):
         snap = self.home / ".local/bin/runner-agent"
         snap.parent.mkdir(parents=True, exist_ok=True)

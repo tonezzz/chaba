@@ -2301,6 +2301,32 @@ def _self_ref() -> Path | None:
     return cand if cand.is_file() else None
 
 
+def _canonical_self_bytes(ref: Path) -> bytes | None:
+    """Canonical bytes for the drift check. Prefers the origin/master
+    blob over the working-tree file: exec checkouts are hourly-synced
+    and legitimately lag/diverge on a fast-moving master, so the
+    working tree is NOT the deploy reference — sync-runner-tools and
+    _self_update converge ~/.local/bin/runner-agent to canonical
+    master. Comparing against a stale HEAD false-positives drift and
+    defers every claim (OPS-3875: idc02 ahead 6/behind 211 yet the
+    installed snapshot already matched origin/master byte-for-byte).
+    Falls back to the working-tree file when git can't answer."""
+    root = ref.parents[2]          # scripts/board/runner-agent.py -> root
+    rel = ref.relative_to(root).as_posix()
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "show", f"origin/master:{rel}"],
+            capture_output=True, timeout=10)
+        if out.returncode == 0 and out.stdout:
+            return out.stdout
+    except Exception:
+        pass
+    try:
+        return ref.read_bytes()
+    except OSError:
+        return None
+
+
 _SELF_STALE: str | None = None
 
 
@@ -2330,16 +2356,20 @@ def _self_stale_check() -> str:
     ref = _self_ref()
     if ref is None or ref.resolve() == me:
         return ""                      # no reference — can't judge drift
+    canon = _canonical_self_bytes(ref)
+    if canon is None:
+        return ""
     try:
-        if ref.read_bytes() == me.read_bytes():
+        if canon == me.read_bytes():
             return ""
     except OSError:
         return ""
-    return (f"installed runner-agent drifted from repo {ref} — "
+    return (f"installed runner-agent drifted from canonical "
+            f"origin/master ({ref}) — "
             "_self_update/sync-runner-tools converge it within a sync "
-            "cycle; persistent drift means a stale checkout or an "
-            "unpinned source (runner-tooling.manifest.json), not a "
-            "missing scp")
+            "cycle; persistent drift means the snapshot is genuinely "
+            "behind master or pinned to an unpinned source "
+            "(runner-tooling.manifest.json), not a missing scp")
 
 
 # ------------------------------------------------- paid_frontier gate --
