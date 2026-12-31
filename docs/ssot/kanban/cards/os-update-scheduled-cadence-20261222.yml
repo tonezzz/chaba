@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2026-12-31 19:31
+updated: 2026-12-31 19:32
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -12,12 +12,6 @@ spec: 'Playbook: ansible/playbooks/os-update.yml (added 2026-12-22, card OPS-297
   + render-jobs.py --install. Reboot stays a separate gated decision either way.'
 ref: OPS-2975
 comms:
-- at: 2026-12-30 04:35
-  from: ada
-  text: 'answer received — resuming: Monthly auto-apply job on tony_dell (first Sunday 03:00, reboot report-only)'
-- at: 2026-12-30 04:35
-  from: chaba
-  text: comment delivered to running session 20261230-021329-playbook-ansible-playbooks-os- on con01
 - at: 2026-12-30 04:36
   from: chaba
   text: 'resume failed: devin-lane gate: fleet devin rate-limit hold active (~10m left) — job holds for a human'
@@ -695,12 +689,18 @@ comms:
 - at: 2026-12-31 19:31
   from: devin
   text: 'put on hold — OPS-3869: restage for ops-bounded-report'
+- at: 2026-12-31 19:32
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-31 19:32
+  from: devin
+  text: queued for processing
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798702246
+  status: queued
+  queued_at: 1798720321
   repo: chaba
   attempts: 0
   sweep:
@@ -708,6 +708,7 @@ action:
     dirty: 1
   lane: free_lane
   task_class: report_triage
+  executor: devin
 claim:
   since: 2026-12-30 02:12
 requests:
