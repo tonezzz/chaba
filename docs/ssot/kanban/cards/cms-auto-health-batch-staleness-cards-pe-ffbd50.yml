@@ -1,7 +1,7 @@
 id: cms-auto-health-batch-staleness-cards-pe-ffbd50
 title: 'cms-auto-health: batch staleness cards per incident, not per automation'
 column: backlog
-updated: 2026-12-31 14:37
+updated: 2026-12-31 14:46
 brief: cms-auto-health files one review card per stale automation; a single MDDB/CMS outage produced 27 review cards
   on 2026-12-20. Batch per incident/root-cause.
 priority: low
@@ -21,14 +21,6 @@ spec: 'Follow-up from kanban-review-heap-auto-triage-spec-gap-spec-gap verificat
   recovery still auto-closes the batch card.'
 ref: KNB-2858
 comms:
-- at: 2026-12-30 04:17
-  from: chaba
-  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-30 04:17
-  from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:19
   from: chaba
   text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
@@ -692,16 +684,22 @@ comms:
 - at: 2026-12-31 14:36
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2026-12-31 14:46
+  from: devin
+  text: 'root cause of the 14:31 failure: same closeout audit bug as the S4 drills — ops-bounded-report writes its
+    report artifact, and the old closeout gated write_attempts (any write fails) instead of write_violations. Fixed
+    in master (closeout gates write_violations), con01 runner pin-verified current. The reverify loop could never
+    pass (exit_code 1 was caused by the closeout failure itself — circular). Retrying fresh.'
+- at: 2026-12-31 14:46
+  from: devin
+  text: retry requested
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798702224
+  status: queued
+  queued_at: 1798703209
   task_class: report_triage
   repo: chaba
-  attempts: 2
-  result: 'exit=1 code=exited, status=1/FAILURE | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
-    Failed with result ''exit-code''. | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
-    Consumed 16.164s CPU time.'
+  attempts: 0
   last_failure: 'exit=1 code=exited, status=1/FAILURE | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
     Failed with result ''exit-code''. | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
     Consumed 16.164s CPU time.'
@@ -749,7 +747,5 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: con01
-  task_id: cms-auto-health-batch-staleness-cards-pe-ffbd50-17987
 claim:
   since: 2026-12-31 14:31
