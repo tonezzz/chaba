@@ -1,7 +1,7 @@
 id: opencode-lane-s4-drill-rollback-evidence-1
 title: 'opencode lane S4 drill 2: rollback evidence — worktree-drop leaves zero trace on master'
-column: doing
-updated: 2026-12-31 14:30
+column: review
+updated: 2026-12-31 14:32
 priority: high
 tags:
 - opencode-lane
@@ -73,11 +73,15 @@ action:
   - evals/opencode-lane/profiles/artifact-write/profile.yml
   - host:con01
   - scripts/devnest/lane_gate.py
-  status: running
+  status: done
   queued_at: 1798702198
   attempts: 1
   runner: con01
   task_id: opencode-lane-s4-drill-rollback-evidence-1-1798702250
+  result: 'exit=0 -1798702250.service - runner opencode-lane-s4-drill-rollback-evidence-1 staged read-only profile.
+    | devin-task-opencode-lane-s4-drill-rollback-evidence-1-1798702250.service: Consumed 10.830s CPU time, 20.9M
+    memory peak, 0B memory swap peak.'
+  verified: true
 ansible: 'na: uncategorized — triage on first touch'
 ref: KNB-3821
 comms:
@@ -170,7 +174,15 @@ comms:
   from: chaba
   text: started devin-task-opencode-lane-s4-drill-rollback-evidence-1-1798702250 on con01 (dispatch executor=opencode
     profile=artifact-write model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-31 14:32
+  from: con01
+  text: 'finished (ok): exit=0 -1798702250.service - runner opencode-lane-s4-drill-rollback-evidence-1 staged read-only
+    profile. | devin-task-op'
+- at: 2026-12-31 14:32
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/opencode-lane-s4-drill-rollback-evidence-1-1798702250/artifact.out
+    sha256=1e20509c54f3af17b0609473123762f9f27be39b2e5439be27b401cd061ed13e; no source changes or code merge claimed;
+    artifact committed to session branch'
 claim:
   since: 2026-12-31 14:30
-  session: opencode-lane-s4-drill-rollback-evidence-1-1798702250
 review_kind: verify
