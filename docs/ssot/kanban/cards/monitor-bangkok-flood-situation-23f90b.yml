@@ -1,7 +1,7 @@
 id: monitor-bangkok-flood-situation-23f90b
 title: Monitor Bangkok flood situation
 column: backlog
-updated: 2026-12-29 15:49
+updated: 2026-12-31 19:09
 verify: Check for new BMA flood alerts or traffic advisories and update flood-report if needed.
 ref: OPS-2557
 comms:
@@ -56,6 +56,21 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: monitoring script + systemd job; implement via ssot.jobs.yml/ansible
     by devin: triage: stamp obvious missing metadata'
+- at: 2026-12-31 19:09
+  from: chaba
+  text: spec host pin — target_host=tony-dell
+- at: 2026-12-31 19:09
+  from: chaba
+  text: classified as devin (jevos conf 0.81)
+- at: 2026-12-31 19:09
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 19:09
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); aihub-bridge-auth-token-activation (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
 requests:
 - id: the-card-monitor-bangkok-flood-83dc4e
   ask: The card 'Monitor Bangkok flood situation' lacks any specified implementation details, data sources, notification
@@ -69,10 +84,17 @@ requests:
   at: 2026-12-20 01:20
   from: backlog-spec-enrich
   answer: ★ Use chaba on tony-dell to implement a scheduled script that scrapes Bangkok flood data and logs to systemd/journal
-awaiting_action: true
 spec: Implement a scheduled script on host tony-dell using the chaba repo that scrapes Bangkok flood data and logs
   output to systemd/journal. Constraints include targeting tony-dell and utilizing systemd/journal for logging.
   The done-condition is verified when a systemd service and timer are active on tony-dell, executing the scraping
   script successfully, and writing structured logs to the journal.
 ansible: 'na: monitoring script + systemd job; implement via ssot.jobs.yml/ansible'
 spec_verified: '2026-12-29'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798718947
+  target_host: tony-dell
+  lane: devin
+  lane_source: jevos
+claim: {}
