@@ -1,7 +1,7 @@
 id: opencode-lane-closeout-exit-code-mismatch-7a1c
 title: 'opencode lane: closeout reverify fails on exit_code mismatch despite run.json success'
 column: review
-updated: 2026-12-31 20:08
+updated: 2026-12-31 20:12
 priority: medium
 tags:
 - opencode-lane
@@ -212,6 +212,13 @@ comms:
     after ~27s. The denials field shows the agent tried shell:mkdir -p evals/opencode-lane/out + shell:python3 -c
     writes — DENIED by the ops-bounded-report profile (read-only shell). Artifact still landed (allowed write tool)
     and the held-out verifier passed, yet the opencode '
+- at: 2026-12-31 20:12
+  from: devin
+  text: 'Fix PR''d: https://github.com/tonezzz/chaba/pull/656 — opencode_profiles controller now exits 0 on verdict==pass
+    when failure_reason is None or tool_denial (denials remain recorded in run.json/metric/ledger). mutating_command/scope_violation/verifier_peek
+    still exit 1. 2 new tests; 125 pass (1 unrelated pre-existing failure on master). Once merged + snapshots converge,
+    bench-quadlets-class runs should close out cleanly. Remaining sub-issue noted earlier: attempt cap counts infra
+    failures (both be'
 ref: OPS-3873
 claim:
   since: 2026-12-31 20:02
