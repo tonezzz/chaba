@@ -1,0 +1,43 @@
+{
+ "card": "bench-quadlets-must-stop-after-eval",
+ "host": "tony-omen",
+ "summary": "Target host tony-omen is online and healthy with normal load (~9.5) and 13 GB available RAM, but swap usage remains high at ~15 GB out of 41 GB due to active processes and persistent bench/eval services.",
+ "findings": [
+  {
+   "claim": "Host load average and memory utilization are within operating bounds.",
+   "evidence": "uptime shows load averages 9.54, 9.62, 9.08; free -m shows 12,964 MB available memory out of 31,257 MB total."
+  },
+  {
+   "claim": "Swap usage is elevated at 15,446 MB out of 40,959 MB total.",
+   "evidence": "free -m output showing Swap used 15446 / 40959."
+  },
+  {
+   "claim": "Several systemd user and system services are in a failed state.",
+   "evidence": "systemctl --user list-units --state=failed shows chaba-pytest-suite.service, tei-embed-bge-m3-cuda.service, xdg-desktop-portal-gtk.service, xdg-desktop-portal.service, xfce4-notifyd.service."
+  }
+ ],
+ "evidence": [
+  {
+   "source": "python3 scripts/devnest/host_snapshot.py",
+   "detail": "Collected full host facts including uptime, load, memory, disk usage, and failed units."
+  },
+  {
+   "source": "uptime",
+   "detail": "Verified system uptime and load averages."
+  },
+  {
+   "source": "free -m",
+   "detail": "Checked RAM and swap usage."
+  },
+  {
+   "source": "df -h",
+   "detail": "Checked mounted filesystem disk usage."
+  },
+  {
+   "source": "systemctl --user list-units --state=failed",
+   "detail": "Checked failed user services."
+  }
+ ],
+ "recommendation": "Implement a systemd timer or eval-completion hook to automatically stop bench/eval quadlets and clean up stale swap when no eval is running.",
+ "confidence": "high"
+}
