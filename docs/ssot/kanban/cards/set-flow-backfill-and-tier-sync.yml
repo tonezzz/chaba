@@ -1,7 +1,7 @@
 id: set-flow-backfill-and-tier-sync
 title: 'SET flow backfill: run --backfill-nvdr/--backfill-short, mirror accrued flow series to shared tier'
 column: backlog
-updated: 2026-12-31 01:37
+updated: 2026-12-31 20:55
 priority: medium
 tags:
 - trading
@@ -106,5 +106,12 @@ comms:
     experiments/gold-thb-usd-causality/data/ (git add -f), so gold-thb-usd-data-commit.sh keeps them fresh daily
     and the tier mirror distributes them; exec-checkout untracked copies resolve upstream-wins automatically. Residual
     scope: (1) --backfill-short N (~6mo) — '
+- at: 2026-12-31 20:55
+  from: devin
+  text: '2026-12-31 catalog probe: forward accrual on tony-dell is working. Current coverage: set_nvdr_stock_daily.csv
+    9,626 rows spanning 2026-11-30..2026-12-30; set_nvdr_outstanding.csv 18,914 rows same span; set_short_sales_daily.csv
+    2,128 rows spanning 2026-12-18..2026-12-30; set-market-expansion.service last result=success at 07:23 ICT. This
+    is now enough for a first cross-sectional December flow study, but still thin for time-series inference; backfill/tier
+    sync remains the right card.'
 spec_verified: '2026-12-29'
 ansible: 'na: one-off data backfill run + tier-mirror path addition; no service/unit config'
