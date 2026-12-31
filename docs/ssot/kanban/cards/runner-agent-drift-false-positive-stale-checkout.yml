@@ -1,7 +1,7 @@
 id: runner-agent-drift-false-positive-stale-checkout
 title: runner-agent drift check false-positives when exec checkout lags origin/master
-column: doing
-updated: 2026-12-31 20:54
+column: review
+updated: 2026-12-31 20:56
 priority: high
 tags:
 - runner-agent
@@ -22,7 +22,7 @@ spec: 'Observed 2026-12-31 ~19:55 +07: queue view showed installed runner-agent 
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798721712
   touched_paths:
   - host:con01
@@ -35,6 +35,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691231-205415-observed-2026-12-31-19-55-07-q
+  result: 'exit=0 5,"output_tokens":2149,"thinking_tokens":620,"cache_read_tokens":102144,"total_tokens":37394}}}
+    | devin-task-25691231-205415-observed-2026-12-31-19-55-07-q.service: Consumed 25.104s CPU time over 46.552s
+    wall clock time, 702.9M memory peak.'
+  merge_pending: true
 comms:
 - at: 2026-12-31 19:55
   from: chaba
@@ -212,7 +216,31 @@ comms:
   text: 'no-op: already fixed upstream on origin/master in commit 9808143ead3 (OPS-3875 / #653), which added _canonical_self_bytes()
     to compare ~/.local/bin/runner-agent against origin/master:scripts/board/runner-agent.py instead of the stale
     working-tree file. Outcome written to dispatch-outcome-25691231-205415-observed-2026-12-31-19-55-07-q.md.'
+- at: 2026-12-31 20:56
+  from: tony-dell
+  text: 'finished (ok): exit=0 5,"output_tokens":2149,"thinking_tokens":620,"cache_read_tokens":102144,"total_tokens":37394}}}
+    | devin-task-2569'
+- at: 2026-12-31 20:56
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-low
+- at: 2026-12-31 20:56
+  from: chaba
+  text: 'session-end checkpoint d4379001: 1 leftover file(s) committed'
+- at: 2026-12-31 20:56
+  from: chaba
+  text: pushed dispatch/25691231-205415-observed-2026-12-31-19-55-07-q to origin
+- at: 2026-12-31 20:56
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 4f378f93d45)
+
+    error: unable to write file docs/dispatch-outcomes/2026-12/dispatch-outcome-20261213-104405-goal-extend-xlsx-panel-jsonl-c.md
+
+    error: unable to write file — 1 commit(s) not in origin/master: work is STRANDED, not merged — merge-sweep picks
+    up pushed dispatch branches; rescue by hand if it stays'
+- at: 2026-12-31 20:56
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-3875
 claim:
   since: 2026-12-31 20:52
-  session: 25691231-205415-observed-2026-12-31-19-55-07-q
+review_kind: verify
