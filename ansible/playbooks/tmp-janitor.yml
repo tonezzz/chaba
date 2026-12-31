@@ -1,0 +1,118 @@
+---
+# tmp-janitor.yml — deploy the size-triggered /tmp cleaner on tmpfs+usrquota
+# hosts. See ansible/files/tmp-janitor.sh header for the incident story
+# (2026-12-31: tony-dell devin-desktop boot killed by EDQUOT font_data
+# FATAL after /tmp filled with stale session dirs).
+#
+# Scope: LINUX hosts with tmpfs /tmp only — tony-dell, tony-omen, mn01.
+# The script itself no-ops on disk-backed /tmp (idc02/idc03/con01) and
+# tony-macbook is macOS (no systemd) so both are excluded from `hosts:`.
+#
+# Usage (run from ansible/):
+#   ansible-run.sh playbooks/tmp-janitor.yml --check
+#   ansible-run.sh playbooks/tmp-janitor.yml
+#   ansible-run.sh playbooks/tmp-janitor.yml --limit tony-dell
+#
+# Tune via extra vars (script reads env; unit can be edited post-deploy):
+#   tmp_janitor_high_pct=70 tmp_janitor_target_pct=55 tmp_janitor_min_age_hours=12
+#
+# Verify on a host:
+#   systemctl list-timers chaba-tmp-janitor.timer
+#   journalctl -u chaba-tmp-janitor.service --since today
+#   TMP_JANITOR_DRY_RUN=1 /usr/local/sbin/chaba-tmp-janitor.sh
+
+- name: Deploy tmp janitor on tmpfs /tmp hosts
+  hosts: "{{ tmp_janitor_hosts | default('tony-dell,tony-omen,mn01') }}"
+  gather_facts: true
+  become: true
+
+  vars:
+    janitor_script: /usr/local/sbin/chaba-tmp-janitor.sh
+    janitor_high_pct: 65
+    janitor_target_pct: 50
+    janitor_min_age_hours: 24
+
+  tasks:
+    - name: Read /tmp fstype
+      ansible.builtin.command: findmnt -n -o FSTYPE --target /tmp
+      changed_when: false
+      check_mode: false
+      register: tmp_fstype
+      failed_when: false
+
+    - name: Require a systemd Linux host with tmpfs /tmp
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] in ['Debian', 'RedHat']
+          - tmp_fstype.stdout | trim == 'tmpfs'
+        fail_msg: >-
+          {{ inventory_hostname }} is {{ ansible_facts['os_family'] }} with
+          {{ tmp_fstype.stdout | trim | default('?') }} /tmp —
+          janitor only targets tmpfs+usrquota hosts.
+
+    - name: Install the janitor script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/tmp-janitor.sh"
+        dest: "{{ janitor_script }}"
+        mode: "0755"
+        owner: root
+        group: root
+      register: janitor_script_deploy
+
+    - name: Install systemd units
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../systemd/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+        owner: root
+        group: root
+      loop:
+        - chaba-tmp-janitor.service
+        - chaba-tmp-janitor.timer
+      register: janitor_units
+
+    - name: Ensure the unit drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/system/chaba-tmp-janitor.service.d
+        state: directory
+        mode: "0755"
+
+    - name: Apply configured thresholds via unit drop-in
+      ansible.builtin.copy:
+        content: |
+          [Service]
+          Environment=TMP_JANITOR_HIGH_PCT={{ janitor_high_pct }}
+          Environment=TMP_JANITOR_TARGET_PCT={{ janitor_target_pct }}
+          Environment=TMP_JANITOR_MIN_AGE_HOURS={{ janitor_min_age_hours }}
+        dest: /etc/systemd/system/chaba-tmp-janitor.service.d/thresholds.conf
+        mode: "0644"
+      register: janitor_dropin
+
+    # Check mode cannot see a unit whose file has not been copied yet, so
+    # preview that step instead of failing on it (same pattern as
+    # zram-swap-deploy.yml).
+    - name: Preview timer enablement in check mode
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: check mode — would daemon-reload,
+          enable and start chaba-tmp-janitor.timer; rerun without --check
+          to converge
+      when: ansible_check_mode
+
+    - name: Reload systemd and enable the timer
+      ansible.builtin.systemd_service:
+        name: chaba-tmp-janitor.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      when:
+        - not ansible_check_mode
+        - janitor_script_deploy.changed or janitor_units.changed or janitor_dropin.changed
+
+    - name: Verify the timer is scheduled
+      ansible.builtin.command: systemctl is-enabled chaba-tmp-janitor.timer
+      changed_when: false
+      check_mode: false
+      register: timer_enabled
+      failed_when: timer_enabled.stdout.strip() not in ['enabled', 'enabled-runtime']
+      when: not ansible_check_mode

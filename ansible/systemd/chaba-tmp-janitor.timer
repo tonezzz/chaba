@@ -1,0 +1,12 @@
+[Unit]
+Description=Run chaba tmp janitor periodically
+
+[Timer]
+# First pass 10 min after boot, then every 30 min. tmpfs refills fast
+# (~1-6G/day on dell); 30 min bounds the window above quota.
+OnBootSec=10min
+OnUnitActiveSec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
