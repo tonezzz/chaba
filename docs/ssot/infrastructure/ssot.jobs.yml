@@ -4936,10 +4936,13 @@ jobs:
     (denylist scan; CHECK_BYPASS_VERIFIED for human-verified probes) —
     and a rotating CONVERGE_CENSUS_DAILY=25 slice of non-curated pairs
     joins the --check --diff sweep, least-recently-attempted first.
-    Census pairs are digest-only: drift cards, never auto-applies,
-    never consult-billed; per-pair error backoff 1d->7d and
-    unreachable 2d live in state["census"]; a flock on
-    converge-check.json.lock makes concurrent runs exit cleanly.
+    Census pairs are digest-only: drift cards, never consult-billed;
+    an auto-tier pair promotes to the classify_apply path after
+    CONVERGE_CENSUS_PROMOTE_CLEAN=3 consecutive successful checks
+    (error streaks demote automatically; digest tier never promotes).
+    Per-pair error backoff 1d->7d and unreachable 2d live in
+    state["census"]; a flock on converge-check.json.lock makes
+    concurrent runs exit cleanly.
     Declare +
     render + install with render-jobs.py --host tony_dell --ids
     ansible-converge-check --install.'
