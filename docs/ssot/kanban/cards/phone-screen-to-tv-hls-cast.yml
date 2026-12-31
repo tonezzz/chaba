@@ -1,7 +1,7 @@
 id: phone-screen-to-tv-hls-cast
 title: Phone screen -> TV cast lane (Shizuku+rish capture, phone-hosted HLS)
 column: doing
-updated: 2027-01-01 00:45
+updated: 2027-01-01 00:58
 brief: 'Cast the Honor phone''s live screen to TONY-TV (Chromecast media_player.tony_tv_cast) with the phone as
   the only host — no tony-omen/dell in the data path. Verified 2026-12-29/30: Termux uid cannot capture (screenrecord
   ''ERROR: no display'', screencap fails); ffmpeg+python3 present; path = Shizuku+rish shell-uid capture -> ffmpeg
@@ -108,10 +108,6 @@ action:
   runner: con01
   task_id: 20270101-004518-goal-live-phone-screen-chromec
 comms:
-- at: 2026-12-30 13:52
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares 100,
-    127, 200, android, currently, exist)'
 - at: 2026-12-30 13:52
   from: chaba
   text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
@@ -814,6 +810,13 @@ comms:
     wave worked fine: con01/mn01 ssh OK from tony-dell (the 1; runbook docs/kb/phone-screen-cast.md: Phone Screen
     -> TV Cast Lane (chaba-phone ; "Chromecast is LAN-only — the cast URL must use the phone''s LAN IP; serve it
     fro; "The update channel (idc03:8447/chaba-phone/version.json) is '
+- at: 2027-01-01 00:58
+  from: devin
+  text: 'Dispatch 20270101-004518 (con01): deploy+verify BLOCKED on physical phone state, two independent blockers.
+    (1) Termux frozen ~45min — ssh banner timeout, phoneapp :8000 dead, adb wireless-debug endpoint dead (port rotated
+    37975->40163->closed, adb stuck offline). (2) Phone roamed OFF home LAN — native app /cmd status reports wifi_ip=172.20.10.3
+    (non-home subnet; Chromecast cannot reach it inbound even if unfrozen). NEW CAPABILITY found: Chaba App DebugServer
+    :8001 binds loopback+TAILNET and stay'
 ref: MED-3756
 spec_verified: '2026-12-30'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
