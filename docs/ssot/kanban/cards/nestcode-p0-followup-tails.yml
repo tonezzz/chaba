@@ -1,7 +1,7 @@
 id: nestcode-p0-followup-tails
 title: 'NestCode follow-up tails: omen stage-1 screen + weak stage-2 completion'
-column: backlog
-updated: 2026-12-31 15:36
+column: doing
+updated: 2026-12-31 15:52
 brief: 'Finish the partial runs from nestcode-p0-followup-reps-ref-tests: omen ollama stage-1 screen (qwen3:14b,
   hermes3:8b/3b, phi3, qwen3:0.6b x pc/pct templates) and weak stage-2 arms (or-free-gemma31b pct tail, llama3.2:3b
   @ omen direct-vs-pct x reps2). Then heldout-score any completed rows and update evals/nestcode/reports/2026-12-30-p0-followup-reps-ref-tests.md
@@ -43,7 +43,7 @@ spec: 'Follow-up to card nestcode-p0-followup-reps-ref-tests (report evals/nestc
   arms have >=2 reps summarized, report updated.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798703317
   touched_paths:
   - evals/nestcode/heldout_rust.py
@@ -58,7 +58,7 @@ action:
   - host:tony-omen
   task_class: report_triage
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-30 04:16
     zero_commit: 2026-12-30 04:16
@@ -67,11 +67,8 @@ action:
   executor: antigravity
   executor_source: queue
   verified: false
+  runner: tony-macbook
 comms:
-- at: 2026-12-30 04:19
-  from: chaba
-  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 04:46
   from: chaba
   text: 'tony-macbook defers: staggered release window (~256s left)'
@@ -759,6 +756,9 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 15:52
+  from: tony-macbook
+  text: claimed
 ref: OPS-3692
 claim:
-  since: 2026-12-31 14:32
+  since: 2026-12-31 15:52
