@@ -1,7 +1,7 @@
 id: phone-screen-to-tv-hls-cast
 title: Phone screen -> TV cast lane (Shizuku+rish capture, phone-hosted HLS)
 column: doing
-updated: 2027-01-01 00:58
+updated: 2027-01-01 00:59
 brief: 'Cast the Honor phone''s live screen to TONY-TV (Chromecast media_player.tony_tv_cast) with the phone as
   the only host — no tony-omen/dell in the data path. Verified 2026-12-29/30: Termux uid cannot capture (screenrecord
   ''ERROR: no display'', screencap fails); ffmpeg+python3 present; path = Shizuku+rish shell-uid capture -> ffmpeg
@@ -108,10 +108,6 @@ action:
   runner: con01
   task_id: 20270101-004518-goal-live-phone-screen-chromec
 comms:
-- at: 2026-12-30 13:52
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/queued shares 8000, honor,
-    phoneapp, wifi)'
 - at: 2026-12-30 13:52
   from: chaba
   text: 'possible duplicate/overlap: live card ''phone-adb-ansible-connection-plugin'' (backlog/queued shares adb,
@@ -817,6 +813,10 @@ comms:
   from: devin
   text: 'raised request phone-is-frozen-termux-cgroup-frozen-45m-8b87ff: Phone is frozen (Termux cgroup frozen ~45min,
     ssh banner timeout, adb endpoint dead) AND roamed off the home LAN (wifi_i'
+- at: 2027-01-01 00:59
+  from: chaba
+  text: 'raised request job-input-phone-screen-to-tv-hls-cast-1798739952: Job needs your input: Phone is frozen
+    AND off the home LAN — can you unlock it (and is it supposed to be on home wifi)?'
 ref: MED-3756
 spec_verified: '2026-12-30'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
@@ -851,5 +851,19 @@ requests:
   - Phone is off-site for now — defer cast bring-up, keep card open
   - Phone should be home — investigate why it roamed to 172.20.10.x (hotspot/extender/router issue)
   suggested: Phone will be unlocked/on home wifi — re-dispatch deploy-stack + live verify
+- id: job-input-phone-screen-to-tv-hls-cast-1798739952
+  ask: 'Job needs your input: Phone is frozen AND off the home LAN — can you unlock it (and is it supposed to be
+    on home wifi)?'
+  status: open
+  at: 2027-01-01 00:59
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
+  suggested: answer
 review_kind: verify
 awaiting_action: true
