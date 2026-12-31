@@ -57,8 +57,17 @@ journalctl --user -u "trading-daily-*" --since "YYYY-MM-DD" --no-pager
 - set-stock-screen has NO TG path at all (absorbed); its 07:20 run
   writing `data/set50_stock_screen.json` `card_text` IS the deliverable.
 
-## Verified instance
+## Verified instances
 
-2026-12-30 (first fire after merge b48a59d2): brief msg 128 photo at
-08:46 ICT, reconcile msg 135 reply under it, tracks silent, no standalone
-screen post, Topics still disabled → reply-chain carried the thread.
+- 2026-12-30 (first fire after merge b48a59d2): brief msg 128 photo at
+  08:46 ICT, reconcile msg 135 reply under it, tracks silent, no
+  standalone screen post, Topics still disabled → reply-chain carried
+  the thread.
+- 2026-12-31 (re-verified, dispatch 20270101-015211): brief msg 141
+  photo at 08:45 ICT (`market_chart-2026-12-31.png`, 127,260 B),
+  reconcile msg 144 `reply_to=141`, tracks silent (`alert_fire=false`
+  midday+close), set-stock-screen rc=0 with no TG path, gold-tg-report
+  48×/day edit-in-place unchanged. `getChat is_forum` still absent at
+  2026-01-01 01:52 +07 — Topics enable remains the only open step
+  (manual app step; board request
+  `topics-still-not-enabled-on-chabagold-ge-e110ae`).
