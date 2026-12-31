@@ -1,0 +1,90 @@
+id: lane-diversity-enable-agy-lanes-1-on-con-0830dc
+title: 'lane diversity: enable AGY_LANES=1 on con01+mn01 — antigravity lane is single-host on overloaded tony-dell'
+column: backlog
+updated: 2026-12-31 16:42
+priority: high
+spec: '2026-12-31 finding: executor=antigravity is servable ONLY on tony-dell (AGY_LANES=1 in ansible/inventory/host_vars/tony-dell/vars.yml).
+  tony-dell is chronically load-gated (5m load/core ~1.4-1.6 > 1.0 gate), so the entire antigravity lane drains
+  at ~zero — 7+ cards (OPS-3733/3814/3818, DEV-3779, MEM-3683/84, KNB-3792 was re-routed) pile up queued_blocked,
+  and the agy provider rate-limit brake already tripped once fleet-wide.
+
+
+  Verified ready on 2026-12-31: con01 and mn01 already have `agy` + `agy-dispatch` binaries in ~/.local/bin AND
+  ~/.config/secrets/ada-pi-pwa.env (GEMINI key material) — only the AGY_LANES=1 env flag is missing. idc02 has agy-dispatch
+  + secrets but no `agy` on PATH (verify before including).
+
+
+  Done: add AGY_LANES=1 (+ AGY_AUTH_MODE/AGY_API_KEY_FILE/AGY_MODEL matching tony-dell host_vars) to con01/mn01
+  host_vars, run ansible/playbooks/runner-lane.yml --limit con01,mn01 (check mode first; runner-agent is timer-triggered
+  oneshot — env drop-in + daemon-reload, no long downtime), verify /queue shows antigravity cards eligible on the
+  new hosts. Rollback: remove the env lines + re-apply.
+
+
+  Note: agy provider rate-limit brake is fleet-wide — spreading hosts does not raise the provider quota, but it
+  removes the single-host load-gate bottleneck and keeps the lane alive when tony-dell is saturated.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798710135
+  touched_paths:
+  - ansible/inventory/host_vars/tony-dell/vars.yml
+  - ansible/playbooks/runner-lane.yml
+  - host:con01
+  - host:idc02
+  - host:mn01
+  - host:tony-dell
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 16:42
+  from: chaba
+  text: classified as devin (fallback conf 0.33)
+- at: 2026-12-31 16:42
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); agy-lane-idc02-pclmul-sigill (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-chronic-memory-pressure-desktop-bloat'' (backlog/queued
+    shares antigravity, daemon, load)'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-agent-ready-verdicts-claim-eligib-f6a805'' (review/idle
+    shares eligible, ready)'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares pwa, reload)'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''agy-lane-idc02-pclmul-sigill'' (backlog/queued shares agy, binary,
+    blocked, drop)'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares limit, quota, rate, wide)'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares config, gemini, material, secret)'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    config, reload)'
+- at: 2026-12-31 16:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pr-review-autoapprove-low-risk-paths'' (review/idle shares bottleneck,
+    queued, wide)'
+ref: OPS-3864
