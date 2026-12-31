@@ -1653,7 +1653,13 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
            "scope_violations": scope_new, "metric": m,
            "mcp_rendered": man.get("mcp_rendered")}
     (rd / "run.json").write_text(json.dumps(run, indent=1))
-    return run, 0 if pending_review or (run["verdict"] == "pass" and not fr) else 1
+    # OPS-3873: a verified pass must not fail on tool_denial — denials
+    # are recoverable fumbles the profile already blocked (still
+    # recorded in run.json/metric/ledger for gate stats). Real contract
+    # violations (mutating/scope/verifier-peek) still fail the run.
+    ok = pending_review or (run["verdict"] == "pass" and
+                            (not fr or fr == "tool_denial"))
+    return run, 0 if ok else 1
 
 
 def cmd_run(args):
