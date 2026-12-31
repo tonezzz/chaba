@@ -72,12 +72,12 @@ action:
   - host:tony-omen
   - scripts/board/dispatch_repos.py
   - stacks/idc02/litellm/config.yaml
-  status: failed
-  queued_at: 1798679141
+  status: queued
+  queued_at: 1798703981
   task_class: verify_only
   executor: claude
   executor_source: queue
-  attempts: 2
+  attempts: 0
   last_failure: 'reconciled stale claim: unit inactive/dead; Claude billing_error credit balance too low; no worktree/session;
     no new work produced'
   sweep:
@@ -87,15 +87,7 @@ action:
     spec_cov_carded: opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
     verify_hold: 2026-12-31 08:46
     session_gone: 2026-12-31 09:01
-  result: 'reconciled stale claim: unit inactive/dead; Claude billing_error credit balance too low; no worktree/session;
-    no new work produced'
-  runner: tony-omen
-  task_id: 20261231-083719-remainder-of-opencode-lane-cap
 comms:
-- at: 2026-12-29 11:23
-  from: chaba
-  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
-    via /card-set'
 - at: 2026-12-29 11:23
   from: chaba
   text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
@@ -836,6 +828,9 @@ comms:
 - at: 2026-12-31 14:59
   from: tony
   text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-31 14:59
+  from: tony
+  text: retry requested
 ref: OPS-3619
 ansible: 'na: repo config/SSOT lane-pool expansion; host unit changes deploy via existing converge playbooks'
 claim:
