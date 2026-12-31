@@ -512,6 +512,38 @@ class RetryAttempts(unittest.TestCase):
         self.assertEqual(lane_gate.load_ledger()[-1]["failure_reason"],
                          "tool_denial")
 
+    def test_verified_pass_with_tool_denial_exits_zero(self):
+        # OPS-3873: bench-quadlets produced verdict=pass + landed
+        # artifact but exited 1 — the agent knocked on denied shell
+        # writes (write_attempts empty, pure denials) and the closeout
+        # held a good run. Denials stay recorded as evidence.
+        good = ('{"part":{"type":"text","text":"```json\\n'
+                '{\\"read_only\\":true}\\n```"}}\n')
+        denied_audit = {"tokens": {}, "tool_calls": [],
+                        "denials": ["shell:mkdir -p evals/opencode-lane/out",
+                                    "shell:python3 -c ..."],
+                        "mutating_commands": [], "verifier_peeks": [],
+                        "write_attempts": []}
+        rc, calls = self._run([good], audit=denied_audit)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(calls), 1)      # a pass never retries
+        run = json.loads((calls[0] / "run.json").read_text())
+        self.assertEqual(run["verdict"], "pass")
+        self.assertEqual(run["metric"]["failure_reason"], "tool_denial")
+        self.assertTrue(run["metric"]["verifier_pass"])
+
+    def test_contract_violation_still_fails_on_pass(self):
+        # scope/mutating/verifier-peek violations are real contract
+        # breaches — they must fail even when the verifier passes.
+        good = ('{"part":{"type":"text","text":"```json\\n'
+                '{\\"read_only\\":true}\\n```"}}\n')
+        bad_audit = {"tokens": {}, "tool_calls": [], "denials": [],
+                     "mutating_commands": ["rm -rf /"],
+                     "verifier_peeks": [], "write_attempts": []}
+        rc, calls = self._run([good], audit=bad_audit)
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(calls), 1)
+
     def test_zero_budget_stays_single_attempt(self):
         self.env["escalation"]["max_retries"] = 0
         rc, calls = self._run([""])
