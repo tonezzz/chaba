@@ -96,9 +96,9 @@ class BoardApiMetaAndExecutorTest(unittest.TestCase):
                                 for m in card["comms"]))
 
             # Re-pin while already queued
-            msg = self.api.do_action(card, "queue", "tony", executor="opencode")
+            msg = self.api.do_action(card, "queue", "tony", executor="devin")
             self.assertEqual(msg, "already queued")
-            self.assertEqual(card["action"]["executor"], "opencode")
+            self.assertEqual(card["action"]["executor"], "devin")
 
             with self.assertRaises(ValueError):
                 self.api.do_action(card, "queue", "tony", executor="bogus-exec")

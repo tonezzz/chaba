@@ -2292,6 +2292,24 @@ def _auto_arm_followup(card: dict, frm: str, col: str) -> bool:
             and bool(str(card.get("spec") or "").strip()))
 
 
+def _unstaged_opencode_error(action: dict) -> str:
+    """KNB-3541 fail-closed routing validation: an explicit opencode
+    executor is servable only with its typed lane_envelope contract.
+    Without it every capable runner correctly refuses the claim and the
+    card starves queued, so the write doors reject the shape instead.
+    Empty/missing envelopes count as missing; non-dict envelopes are
+    rejected by the caller's shape validation.
+    """
+    a = action or {}
+    if str(a.get("executor") or "").strip() != "opencode":
+        return ""
+    env = a.get("lane_envelope")
+    if isinstance(env, dict) and env:
+        return ""
+    return ("action.executor=opencode requires action.lane_envelope — "
+            "stage action.lane_envelope or drop the executor pin")
+
+
 def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
     """Queue-time classification (OPS-0838). Sets lane (and lane_source);
     the lane->model pick is executor-aware and resolves at claim/launch
@@ -2419,6 +2437,13 @@ def do_action(card: dict, verb: str, frm: str,
     a = _ensure_act(card)
     card.pop("awaiting_action", None)  # any deliberate action is triage
     st = a.get("status", "idle")
+    if verb in ("queue", "retry"):
+        prospective = dict(a)
+        if executor is not None:
+            prospective["executor"] = executor
+        oc_err = _unstaged_opencode_error(prospective)
+        if oc_err:
+            raise ValueError(oc_err)
     if verb == "queue":
         if host is not None and not dr.HOST_ID_RE.match(host):
             raise ValueError(
@@ -4422,6 +4447,9 @@ def do_create(body: dict, frm: str) -> dict:
                     "([a-z0-9][a-z0-9-], max 61)")
         if "lane_envelope" in act and not isinstance(act["lane_envelope"], dict):
             raise ValueError("action.lane_envelope must be an object")
+        oc_err = _unstaged_opencode_error(act)
+        if oc_err:
+            raise ValueError(oc_err)
         key_alias = str(act.get("llm_key_alias") or "").strip().lower()
         if key_alias and key_alias not in LLM_KEY_ALIASES:
             raise ValueError(
@@ -4689,6 +4717,9 @@ def do_create(body: dict, frm: str) -> dict:
             save(p, card)
             return {"message": f"card {cid} not queued — {human}",
                     "id": cid, "status": a.get("status") or "idle"}
+        oc_err = _unstaged_opencode_error(a)
+        if oc_err:
+            raise ValueError(oc_err)
         a["status"] = "queued"
         dr.stamp_queued(a)
         a.pop("runner", None)   # same re-arm semantics as /action do=queue
@@ -5408,6 +5439,22 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     reason = str(body.get("reason") or "").strip()
     if not reason:
         raise ValueError("reason required — routing edits are audited")
+
+    if routing:
+        # KNB-3541: validate the state this edit would leave, not just
+        # the field being edited. lane/executor/task_class/profile
+        # edits invalidate the classifier envelope below, so they are
+        # legal only when the resulting executor is not unstaged
+        # opencode (or the same request re-pins/clears the executor).
+        eff_ex = ex if "executor" in s else str(a.get("executor") or "")
+        eff_env = a.get("lane_envelope")
+        if "lane" in s or "executor" in s or "task_class" in s \
+                or "artifact_contract" in s or "agent_profile" in s:
+            eff_env = None
+        oc_err = _unstaged_opencode_error(
+            {"executor": eff_ex, "lane_envelope": eff_env})
+        if oc_err:
+            raise ValueError(oc_err)
 
     changed = []
     if "lane" in s:
@@ -12520,12 +12567,24 @@ def _selftest() -> None:
         scard, {"set": {"model": "litellm/or-claude-fable-5.1"},
                 "reason": "x"}, "devin"),
         "doesn't resolve for executor")
-    # flipping executor in the SAME call re-validates the namespace —
-    # the litellm id is legal once executor=opencode
-    do_card_set(scard, {"set": {"executor": "opencode",
-                                "model": "litellm/agent-local"},
-                        "reason": "opencode free lane"}, "devin")
-    assert scard["action"]["model"] == "litellm/agent-local"
+    # KNB-3541: even a same-call executor/model flip may not create an
+    # unstaged opencode card — the envelope contract is mandatory.
+    rejects(lambda: do_card_set(
+        scard, {"set": {"executor": "opencode",
+                        "model": "litellm/agent-local"},
+                "reason": "opencode free lane"}, "devin"),
+        "requires action.lane_envelope")
+    assert scard["action"]["executor"] == "devin"
+    # with a typed envelope present, the same namespace rule admits the
+    # litellm id for executor=opencode (model edits do not invalidate it)
+    occard = {"id": "set-oc", "column": "backlog", "tags": [],
+              "action": {"type": "dispatch", "status": "queued",
+                         "executor": "opencode",
+                         "lane_envelope": {"executor": "opencode"}},
+              "comms": []}
+    do_card_set(occard, {"set": {"model": "litellm/agent-local"},
+                         "reason": "opencode free lane"}, "devin")
+    assert occard["action"]["model"] == "litellm/agent-local"
     rejects(lambda: do_card_set(
         scard, {"set": {"model": "bad model!"}, "reason": "x"}, "devin"),
         "model id")
@@ -12573,7 +12632,7 @@ def _selftest() -> None:
         "action.executor must be one of")
     rejects(lambda: do_card_set(
         scard, {"set": {"column": "doing"}, "reason": "x"}, "devin"),
-        "only admits lane|executor|model|tags")
+        "workflow fields move via /action")
     rejects(lambda: do_card_set(
         scard, {"set": {"tags": ["x"]}}, "devin"), "reason required")
     rejects(lambda: do_card_set(scard, {"reason": "x"}, "devin"),
