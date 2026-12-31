@@ -1,7 +1,7 @@
 id: bench-quadlets-must-stop-after-eval
 title: Bench-class quadlets hoard swap — declare-inactive or auto-stop after eval
-column: doing
-updated: 2026-12-31 19:34
+column: backlog
+updated: 2026-12-31 19:38
 brief: Post-eval TEI bench units (tei-embed-bge-m3, tei-rerank-bge, tei-rerank-gte) sat idle with zero connections
   and hoarded ~21G swap on tony-omen, filling swap 100% and driving netdata alert storms (OPS-3369).
 priority: medium
@@ -126,12 +126,19 @@ comms:
     into the devin session on tony-dell. If you hold in-flight work or findings in this scope: (1) post your data/findings
     as a card comment or mddb benchnest doc (run/<date>-<lane>, lane/<lane>, or ref/), (2) then DIVERT — do not
     start new implementation here. Canonical state: mddb benchnest/ref/2026-12-31-devin-consolidation + docs/reports/nestbot-kanban-processing-assessment-ref-2026-12-3'
+- at: 2026-12-31 19:38
+  from: tony-macbook
+  text: 'finished (failed): exit=1 sk-bench-quadlets-must-stop-after-eval-1798720365.service: Failed with result
+    ''exit-code''. | devin-task-bench-qua — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-31 19:38
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-31 20:08'
 action:
   type: dispatch
   task_class: report_triage
   lane: free_lane
-  status: running
-  queued_at: 1798720309
+  status: queued
+  queued_at: 1798720684
   executor: opencode
   agent_profile: ops-bounded-report
   artifact: evals/opencode-lane/out/bench-quadlets-must-stop-after-eval.json
@@ -175,13 +182,16 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: tony-macbook
   repo: chaba
   attempts: 1
-  task_id: bench-quadlets-must-stop-after-eval-1798720365
+  result: 'exit=1 sk-bench-quadlets-must-stop-after-eval-1798720365.service: Failed with result ''exit-code''. |
+    devin-task-bench-quadlets-must-stop-after-eval-1798720365.service: Consumed 26.162s CPU time over 4min 10.007s
+    wall clock time, 408.2M memory peak.'
+  last_failure: 'exit=1 sk-bench-quadlets-must-stop-after-eval-1798720365.service: Failed with result ''exit-code''.
+    | devin-task-bench-quadlets-must-stop-after-eval-1798720365.service: Consumed 26.162s CPU time over 4min 10.007s
+    wall clock time, 408.2M memory peak.'
 claim:
   since: 2026-12-31 19:32
-  session: bench-quadlets-must-stop-after-eval-1798720365
 auto_done_when:
 - options analysis recorded for bench-quadlet swap hoarding
 - recommendation among declare-inactive / auto-stop hook / MemoryMax drop-ins
