@@ -1,7 +1,7 @@
 id: trading-daily-loop-split
 title: Decompose daily_loop.py (150KB) into per-strategy adapters
 column: backlog
-updated: 2026-12-31 20:17
+updated: 2026-12-31 20:19
 brief: Split the monolithic experiments/trading-strategy-eval/daily_loop.py into a strategies/ adapter layout —
   one module per registry strategy — without changing journal/plan/reconcile semantics.
 priority: medium
@@ -36,9 +36,6 @@ spec: 'Depends on trading-core-library (OPS-3707) — queue after it merges.
   a dry-run of trading-daily-brief produces byte-identical plan records vs pre-refactor baseline.'
 ref: OPS-3709
 comms:
-- at: 2026-12-30 10:39
-  from: chaba
-  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
 - at: 2026-12-30 10:44
   from: chaba
   text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
@@ -722,6 +719,11 @@ comms:
 - at: 2026-12-31 20:17
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
+    behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 20:19
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec_verified: '2026-12-30'
