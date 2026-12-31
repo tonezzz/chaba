@@ -33,6 +33,10 @@ action:
   touched_paths:
   - ansible/playbooks/deploy-agy-cli.yml
   - host:idc02
+  status: queued
+  queued_at: 1798708653
+  lane: devin
+  lane_source: kw
 ref: OPS-3860
 comms:
 - at: 2026-12-31 16:00
@@ -94,6 +98,17 @@ comms:
 - at: 2026-12-31 16:17
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-31 16:17
+  from: chaba
+  text: classified as devin (kw:feature* conf 1.00)
+- at: 2026-12-31 16:17
+  from: tony
+  text: queued for processing
+- at: 2026-12-31 16:17
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (host:idc02);
+    checkout-untracked-artifact-hygiene (host:idc02); finance-dq-report-ssot-jobs-port (host:idc02); fix-failing-daily-lanes-ansible-audit-dr-f40ded
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
 requests:
 - id: idc02-cannot-run-the-controller-s-unmodi-2c37e2
   ask: idc02 cannot run the controller's unmodified agy binary because the QEMU vCPU lacks pclmul (SIGILL verified;
@@ -120,4 +135,4 @@ requests:
     there, then apply runner-lane ★
   answer: build-portable-agy — build or obtain a GOAMD64/v1-compatible agy binary for idc02, verify agy --version
     there, then apply runner-lane ★
-awaiting_action: true
+claim: {}
