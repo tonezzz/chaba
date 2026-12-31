@@ -378,7 +378,7 @@ servers:
   blood-browser:
     name: Blood Browser
     description: From-scratch headless browser (Context.dev, no Chromium) — page render, scraping and automation over stdio MCP
-    implementation: npx -y @context-dot-dev/blood-browser@0.1.13 mcp --tools goto,search,tree,elements,markdown,html,text,links,metadata,tables,extract,evaluate,screenshot,pdf,wait,click,fill,select,press,hover,scroll,check,upload,cookies,forms,find,tabs
+    implementation: npx -y @context-dot-dev/blood-browser@0.1.13 mcp --tools goto,search,markdown,html,screenshot,links,tree,elements,forms,structured_data,find,click,hover,fill,select,check,press,scroll,wait,extract,evaluate,cookies,tabs,upload
     wrapper: none
     filter: none
     single_instance: false
@@ -405,6 +405,14 @@ servers:
       (read + interaction verbs; the `agent` one-shot task runner,
       which can drive a model loop, is deliberately excluded). No
       mcp-allowlist.py wrapper — the upstream flag IS the filter.
+      GOTCHA (hit 2026-12-31): --tools names must be MCP tool names
+      exactly — the CLI render names (text, pdf, metadata, tables)
+      are NOT MCP tools, and one bad name makes the server exit at
+      startup (Devin log: 'connection closed: initialize response').
+      Valid set is the 25 names in `tools/list`: goto, search,
+      markdown, html, screenshot, links, tree, elements, forms,
+      structured_data, find, click, hover, fill, select, check,
+      press, scroll, wait, extract, evaluate, cookies, tabs, upload.
       Hosts need node+npx on PATH (dell ~/.local/bin, omen /usr/bin —
       both verified 2026-12-31); npx fetches the pinned version on
       first use. Fleet install path (npm -g pin vs npx-on-demand) and
