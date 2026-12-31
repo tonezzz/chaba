@@ -1,0 +1,50 @@
+id: lane-envelope-restage-path-undocumented-7c427c
+title: lane-envelope-restage-path-undocumented-hold-queue-only
+column: backlog
+updated: 2026-12-31 18:37
+brief: Re-staging a lane_envelope on an already-queued card requires do=hold then do=queue — do=retry skips _apply_classify_at_queue
+  and do=queue short-circuits 'already queued'. Document it or add a do=restage verb.
+priority: low
+tags:
+- kanban
+- opencode-lane
+- ux
+spec: 'Found 2026-12-31 during OPS-3869 (opencode-degraded-mode-capacity-plan): a queued card pinned lane=free_lane
+  via /card-set had no lane_envelope. do=queue returned ''already queued'' (early return before _apply_classify_at_queue);
+  do=retry re-queued but never runs classification/staging (board-api.py do_action verb==retry branch returns before
+  _apply_classify_at_queue). Only do=hold -> do=queue stages the envelope. Fix options: (a) document the hold->queue
+  path in docs/kb/board-api-write-door.md; (b) let do=queue on an already-queued card re-run _apply_classify_at_queue
+  when lane/executor changed since queue; (c) add do=restage verb. Recommend (a)+(b).'
+ref: KNB-3870
+comms:
+- at: 2026-12-31 18:37
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 18:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-degraded-mode-capacity-plan-4716f9'' (backlog/idle shares
+    degraded, envelope, mode, plan, queued)'
+- at: 2026-12-31 18:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded,
+    door, mode, since)'
+- at: 2026-12-31 18:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-service-drift-start-all'' (doing/idle shares had, since)'
+- at: 2026-12-31 18:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares staging)'
+- at: 2026-12-31 18:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares returned)'
+- at: 2026-12-31 18:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares recommend)'
+- at: 2026-12-31 18:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-flow-backfill-and-tier-sync'' (backlog/idle shares short)'
+- at: 2026-12-31 18:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares returned)'
