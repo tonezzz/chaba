@@ -1,7 +1,7 @@
 id: bench-quadlets-must-stop-after-eval
 title: Bench-class quadlets hoard swap — declare-inactive or auto-stop after eval
-column: doing
-updated: 2026-12-31 21:56
+column: review
+updated: 2026-12-31 22:01
 brief: Post-eval TEI bench units (tei-embed-bge-m3, tei-rerank-bge, tei-rerank-gte) sat idle with zero connections
   and hoarded ~21G swap on tony-omen, filling swap 100% and driving netdata alert storms (OPS-3369).
 priority: medium
@@ -166,11 +166,27 @@ comms:
   from: chaba
   text: started devin-task-bench-quadlets-must-stop-after-eval-1798728986 on tony-omen (dispatch executor=opencode
     profile=ops-bounded-report)
+- at: 2026-12-31 22:01
+  from: tony-omen
+  text: 'finished (ok): exit=0 _MODULE='''' SDL_IM_MODULE='''' XMODIFIERS='''' |   Set IM_CONFIG_CURRENT_DESKTOP
+    <- ''UNDEFINED'' | devin-task-bench-qua'
+- at: 2026-12-31 22:01
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/bench-quadlets-must-stop-after-eval-1798728986/artifact.out
+    sha256=bd396424afbfaf430fa0e6400901afb91e4906ef9d2b0392d658944992938244; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-31 22:01
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/bench-quadlets-must-stop-after-eval-1798728986/artifact.out
+    sha256=bd396424afbfaf430fa0e6400901afb91e4906ef9d2b0392d658944992938244; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-bench-quadlets-must-stop-after-eval-1798728986'',
+    ''commit'', ''-q'', ''-m'', ''artifact: bench-quadlets-must-stop-after-eval verified opencode profile-run output'',
+    ''--'', '''
 action:
   type: dispatch
   task_class: report_triage
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798728980
   executor: opencode
   agent_profile: ops-bounded-report
@@ -222,10 +238,14 @@ action:
     wall clock time, 657.7M memory peak.'
   runner: tony-omen
   task_id: bench-quadlets-must-stop-after-eval-1798728986
+  result: 'exit=0 _MODULE='''' SDL_IM_MODULE='''' XMODIFIERS='''' |   Set IM_CONFIG_CURRENT_DESKTOP <- ''UNDEFINED''
+    | devin-task-bench-quadlets-must-stop-after-eval-1798728986.service: Consumed 30.898s CPU time over 4min 14.012s
+    wall clock time, 608.7M memory peak.'
+  verified: true
 claim:
   since: 2026-12-31 21:56
-  session: bench-quadlets-must-stop-after-eval-1798728986
 auto_done_when:
 - options analysis recorded for bench-quadlet swap hoarding
 - recommendation among declare-inactive / auto-stop hook / MemoryMax drop-ins
 - explicit statement whether converge/unit changes are required
+review_kind: verify
