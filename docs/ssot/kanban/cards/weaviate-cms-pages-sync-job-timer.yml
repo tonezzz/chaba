@@ -1,6 +1,6 @@
 id: weaviate-cms-pages-sync-job-timer
 title: Recurring CMSPage sync job — daily mddb ada-cms-pages* -> weaviate CMSPage (bench verdict a)
-column: backlog
+column: doing
 updated: 2027-01-01 02:38
 brief: 'Bench verdict (a): weaviate-cms beat mddb-semantic on the cms subset (recall@5 0.9444 vs 0.6667). CMSPage
   class is live on :8084 with 13,241 chunks from a one-shot ingest; this card promotes the ingest script to a daily
@@ -50,11 +50,13 @@ action:
   - host:tony-omen
   - scripts/weaviate/index-cms-pages.py
   - systemd/generated
-  status: queued
+  status: running
   queued_at: 1798745921
   task_class: report_triage
   executor: antigravity
   executor_source: queue
+  runner: tony-omen
+  attempts: 1
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2027-01-01 02:38
@@ -112,5 +114,10 @@ comms:
   from: tony
   text: 'card stamped: spec_verified=2027-01-01 by tony: spec references verified live 2027-01-01: CMSPage=13241
     chunks on :8084, bench report + job doc committed on dispatch branch'
+- at: 2027-01-01 02:38
+  from: tony-omen
+  text: claimed
 ref: MEM-3902
 spec_verified: '2027-01-01'
+claim:
+  since: 2027-01-01 02:38
