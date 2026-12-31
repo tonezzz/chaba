@@ -1,7 +1,7 @@
 id: fix-chaba-archive-digest-lesson-body-exc-89b8a4
 title: 'Fix chaba-archive-digest: lesson body exceeds 200k cap (chunk/restructure digest)'
-column: backlog
-updated: 2026-12-31 12:41
+column: done
+updated: 2026-12-31 14:07
 priority: high
 tags:
 - timer-alert
@@ -60,7 +60,7 @@ spec: 'Goal: Fix `chaba-archive-digest.service` (idc03, weekly Sun 05:12) which 
   checkout sync (chaba-repo-sync/kanban-commit); verify on idc03 after sync before declaring done.'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798552467
   touched_paths:
   - docs/ssot/jobs/ops/2026-12-29-chaba-archive-digest-idc03-exit-code.yml
@@ -272,6 +272,15 @@ comms:
 - at: 2026-12-31 12:41
   from: chaba
   text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:07
+  from: devin
+  text: 'VERIFIED DONE — chaba-archive-digest.service ran green twice consecutively on idc03 after PR #608 deployed
+    via served-checkout sync: 12:41 run rc=0 and 14:07 run rc=0 (result=success, mddb 200). Both upserted 2 chunks:
+    kanban-shipped-digest (179k) + kanban-shipped-digest-p2 (17.6k) for the current 916-card 7d window — the exact
+    volume that used to HTTP-400. Stale-part sweep is live via /lesson op=list+delete.'
+- at: 2026-12-31 14:07
+  from: devin
+  text: closed by devin
 note: follow-up to timer-alert-idc03-chaba-archive-digest — RCA verified, fix is producer-side
 ref: OPS-3659
 spec_verified: '2026-12-29'
