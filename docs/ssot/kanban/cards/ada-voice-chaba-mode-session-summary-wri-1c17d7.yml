@@ -1,7 +1,7 @@
 id: ada-voice-chaba-mode-session-summary-wri-1c17d7
 title: 'ada-voice: CHABA_MODE session summary writes hit missing personal bank (KeyError spam)'
 column: backlog
-updated: 2026-12-31 07:49
+updated: 2026-12-31 07:50
 spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary()
   (backend/conversation_memory.py ~line 961) still tries to write the session summary to bank personal and raises
   KeyError unknown-or-unassigned memory bank as an unretrieved task exception at every session end. Non-fatal but
@@ -9,11 +9,6 @@ spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 gue
   (edit on tony-dell, push origin main). Evidence: journalctl --user -u ada-guest.service on idc03.'
 ref: ADA-3238
 comms:
-- at: 2026-12-29 16:56
-  from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): conformance-netdata-mn01-gated-apply-gaps (host:idc03);
-    ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b (host:idc03, host:tony-dell) — auto-extracted hints, verify before
-    parallel dispatch'
 - at: 2026-12-29 16:56
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -716,6 +711,10 @@ comms:
 - at: 2026-12-31 07:49
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-31 07:50
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-31T01:13:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
