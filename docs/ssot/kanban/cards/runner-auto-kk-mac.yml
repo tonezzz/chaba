@@ -8,7 +8,7 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: medium
-note: 'Failing: chaba clone 62997 commits behind origin/master (limit 200); runner-agent: checkout sha 92b7c37882484616
+note: 'Failing: chaba clone 62979 commits behind origin/master (limit 200); runner-agent: checkout sha 92b7c37882484616
   != pin 1e1c1c64d2e50155 — chaba clone is stale/divergent; ~/.local/bin/runner-agent sha 92b7c37882484616 != pin
   1e1c1c64d2e50155 — installed build is stale; devin-dispatch: checkout sha 7a2882235e727f17 != pin 00eb0595f2c0ccce
   — chaba clone is stale/divergent; ~/.local/bin/devin-dispatch sha 7a2882235e727f17 != pin 00eb0595f2c0ccce — installed
@@ -65,7 +65,7 @@ help: 'Per-check fixes:
 
   - runner-agent: Usually self-heals within one chaba-repo-sync tick (sync-runner-tools.sh via git-safe-pull). Manual:
   scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent && ssh <host> chmod +x ~/.local/bin/runner-agent'
-updated: 2026-12-31 08:48
+updated: 2026-12-31 12:03
 comms:
 - at: 2026-11-26 13:30
   from: devin
@@ -192,6 +192,13 @@ comms:
     snapshot, and a full 530MB git bundle of master@b39747bf527f as air-gap fallback if github is unreachable. (2)
     PR #596 merged scripts/ops/kk-mac-rejoin.sh — controller-side one-shot: ssh preflight -> dirty/divergence guards
     -> ff-pull -> sync-runner-tools ->'
+- at: 2026-12-31 12:03
+  from: chaba
+  text: 'review-sweep(runner-auto): still failing — 9 bootstrap violation(s) on kk-mac: clone-stale: chaba clone
+    62997 commits behind origin/master (limit 200); tool-pin: runner-agent: checkout sha 92b7c37882484616 != pin
+    1e1c1c64d2e50155 — chaba clon; tool-pin: ~/.local/bin/runner-agent sha 92b7c37882484616 != pin 1e1c1c64d2e50155
+    — install; tool-pin: devin-dispatch: checkout sha 7a2882235e727f17 != pin 00eb0595f2c0ccce — chaba cl; tool-pin:
+    ~/.local/bin/devin-dispatch sha 7a2882235e727f17 != pin 00eb05'
 action:
   status: done
 spec_verified: '2026-12-19'
