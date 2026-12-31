@@ -1,7 +1,7 @@
 id: opencode-executor-envelope-queue-gate
 title: 'Queue door: refuse executor=opencode without lane_envelope'
 column: review
-updated: 2026-12-31 13:53
+updated: 2026-12-31 14:09
 brief: Author-pinned executor=opencode with no action.lane_envelope passes every write door, queues fine, then every
   runner defers forever — silent starvation with no escalation. Validate at queue/card-set time instead.
 priority: medium
@@ -101,6 +101,13 @@ comms:
 - at: 2026-12-31 13:53
   from: devin
   text: moved backlog -> review
+- at: 2026-12-31 14:09
+  from: devin
+  text: 'PR #611 merged to master as e1ede5b14df (squash) after CI green: ci-gate/syntax/tooling-contracts all success.
+    Local validation before merge: board-api selftest ok; focused suites 9/9, 78/78, 42/42, 7/7, 11/11, 37/37, 7/7,
+    5/5. Deployment/closeout still pending: idc03 served checkout must converge to e1ede5b14df and chaba-board-api.service
+    must restart before the live write door runs the new gate; restart is a production service action and is not
+    yet performed in this session.'
 spec_verified: '2026-12-29'
 ansible: 'na: board-api/queue validation code change'
 review_kind: verify
