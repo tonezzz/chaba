@@ -1,0 +1,110 @@
+id: program-catalog-surfaces-spec-gap
+title: 'program-catalog-surfaces: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2027-01-01 00:47
+brief: 'Auto-carded by merge-sweep: dispatch 20270101-003031-scope-p2-of-epic-program-catal covered only part of
+  program-catalog-surfaces''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: uncategorized — triage on first touch'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: "REMAINDER of program-catalog-surfaces — spec_coverage gap declared by dispatch 20270101-003031-scope-p2-of-epic-program-catal
+  (outcome doc dispatch-outcome-20270101-003031-scope-p2-of-epic-program-catal.md).\nParent card: docs/ssot/kanban/cards/program-catalog-surfaces.yml
+  — read its spec and comms for full context; deliver ONLY the uncovered items below (earlier phases already merged
+  — do not redo them).\nspec-gap-chain: gen=1 root=program-catalog-surfaces sig=b3ab2166ea5bf3fb run=1\n\nUNCOVERED
+  SPEC ITEMS:\n- Live verification on idc03:10000 and programs-catalog-regen.timer active on idc03\n\n--- parent
+  spec (context) ---\nSCOPE (P2 of epic program-catalog / KNB-3827 — depends on P1 renderer KNB-3828):\n\n1. board-api
+  GET /programs\n   - Read docs/ssot/generated/programs.yml fresh per request (file is small; no cache invalidation
+  needed) — same serve pattern as GET /report-ledger and GET /data-assets.\n   - Response: full rollup JSON. Optional
+  ?program=<slug> returns just that program block + its member card ids; ?format=yaml returns the raw file.\n   -
+  Read-only; no WP/mddb creds involved. Follow the existing GET handler conventions in scripts/board/board-api.py
+  (look at how /report-ledger and /data-assets are wired).\n   - Consider a compact mode for board UI/NestBot (?fields=
+  or compact=) consistent with /cards projections — only if trivial; don't gold-plate.\n\n2. Regeneration job\n
+  \  - Add entry to docs/ssot/infrastructure/ssot.jobs.yml: run scripts/render-programs-catalog.py on idc03 served
+  checkout (~/CascadeProjects/chaba-tony-dell) — cadence: after kanban-commit.timer OR hourly, whichever the existing
+  jobs conventions support (look at how report-ledger/kanban-commit-adjacent jobs are declared; mirror dispatch/type
+  fields exactly).\n   - Rendered systemd units go through the normal render-jobs pipeline (systemd/generated +
+  install on host per ssot.jobs.yml conventions).\n\n3. Drift gate\n   - P1 adds the repo-side freshness check;
+  P2 verifies it actually runs in the scheduled lane (ci-standard is manual — if the freshness check only lives
+  there, mirror the jobs-render-drift scheduled-lane pattern or add to an existing daily audit on idc02).\n\n4.
+  Verify by surface (sweep-duty rule): producer proof = file regenerates + GET /programs 200; consumer proof = actually
+  fetch the endpoint and confirm rollup numbers match a manual render.\n\nDONE WHEN: GET /programs live on idc03:10000
+  returns the rollup; ?program=<slug> drill-down works; regen job declared in ssot.jobs.yml and observed running
+  once; stale-file drift is caught by a scheduled check."
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/generated/programs.yml
+  - docs/ssot/infrastructure/ssot.jobs.yml
+  - docs/ssot/kanban/cards/program-catalog-surfaces.yml
+  - host:idc02
+  - host:idc03
+  - host:tony-dell
+  - scripts/board/board-api.py
+  - scripts/render-programs-catalog.py
+  - systemd/generated
+  status: queued
+  queued_at: 1798739251
+  task_class: verify_only
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-01 00:47
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=verify_only; claude pool unavailable)
+- at: 2027-01-01 00:47
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'spec-refs: 5 refs — 4 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm, consumer,
+    gen)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-renderer'' (review/done shares 3827, epic, freshness,
+    generated, knb, mirror)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-surfaces'' (review/done shares 3827, drill, entry,
+    epic, generated, hourly)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog'' (backlog/idle shares epic, generated, pattern,
+    renderer, rollup, serve)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, fetch, format,
+    pattern, them)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares field, served,
+    small, yaml)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    pattern, serve, side)'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: auto-carded from program-catalog-surfaces's spec_coverage gap — dispatch 20270101-003031-scope-p2-of-epic-program-catal
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270101-003031-scope-p2-of-epic-program-catal.md)
+    carry the context
+ref: OPS-3895
