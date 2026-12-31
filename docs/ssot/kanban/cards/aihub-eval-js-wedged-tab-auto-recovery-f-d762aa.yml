@@ -21,8 +21,8 @@ spec: '2026-12-30 ~10:36-10:54 ICT the wma1.settrade.com tab wedged: every eval_
   next natural wedge OR inject test by reloading tab mid-run.'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798696879
+  status: queued
+  queued_at: 1798702255
   touched_paths:
   - host:tony-dell
   - scripts/lib/settrade_api.py
@@ -32,6 +32,9 @@ action:
   repo: chaba
   attempts: 0
   last_failure: 'start failed: devin-lane gate: devin-lane gate: daily_cap'
+  lane: free_lane
+  lane_source: kw
+  executor: devin
 comms:
 - at: 2026-12-30 11:06
   from: chaba
@@ -611,6 +614,21 @@ comms:
 - at: 2026-12-31 14:30
   from: devin
   text: 'put on hold — lanes-restructure: unqueue for fresh routing'
+- at: 2026-12-31 14:30
+  from: chaba
+  text: classified as free_lane (kw:probe* conf 1.00)
+- at: 2026-12-31 14:30
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-31 14:30
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 14:30
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); conformance-lib-bench-ungated-staging (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
 ref: SYS-3737
 ansible: 'na: repo code change - eval_js retry/reload across scripts/lib consumers; no repeatable host provisioning'
 claim:
