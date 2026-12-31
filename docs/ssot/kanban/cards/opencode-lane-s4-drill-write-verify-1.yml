@@ -1,7 +1,7 @@
 id: opencode-lane-s4-drill-write-verify-1
 title: 'opencode lane S4 drill 1: bounded artifact write + held-out verify'
-column: review
-updated: 2026-12-31 14:22
+column: backlog
+updated: 2026-12-31 14:29
 priority: high
 tags:
 - opencode-lane
@@ -71,15 +71,9 @@ action:
   - evals/opencode-lane/out/s4-drill-write-verify-1.md
   - evals/opencode-lane/profiles/artifact-write/profile.yml
   - host:con01
-  status: done
-  queued_at: 1798701389
-  runner: con01
-  attempts: 1
-  task_id: opencode-lane-s4-drill-write-verify-1-1798701506
-  result: 'exit=0 ed devin-task-opencode-lane-s4-drill-write-verify-1-1798701506.service - runner opencode-lane-s4-drill-write-verify-1
-    staged read-only profile. | devin-task-opencode-lane-s4-drill-write-verify-1-1798701506.service: Consumed 8.977s
-    CPU time.'
-  verified: false
+  status: queued
+  queued_at: 1798702196
+  attempts: 0
 ansible: 'na: uncategorized — triage on first touch'
 ref: KNB-3820
 comms:
@@ -144,6 +138,15 @@ comms:
 - at: 2026-12-31 14:22
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile event audit failed'
+- at: 2026-12-31 14:29
+  from: devin
+  text: 'closeout hold root-caused + fixed: the audit gated write_attempts (any write) instead of write_violations
+    (out-of-path writes) — every legitimately landed artifact failed its own closeout. Fix in master (0b37e2687c8),
+    con01 runner converged. The drill evidence itself was CLEAN: 0 denials, 1 in-path write, 0 violations — the
+    write path works; only the gate was wrong. Re-arming.'
+- at: 2026-12-31 14:29
+  from: devin
+  text: retry requested
 claim:
   since: 2026-12-31 14:18
 review_kind: verify
