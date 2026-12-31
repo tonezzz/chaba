@@ -1,7 +1,7 @@
 id: trading-daily-loop-split
 title: Decompose daily_loop.py (150KB) into per-strategy adapters
 column: review
-updated: 2027-01-01 01:17
+updated: 2027-01-01 01:18
 brief: Split the monolithic experiments/trading-strategy-eval/daily_loop.py into a strategies/ adapter layout —
   one module per registry strategy — without changing journal/plan/reconcile semantics.
 priority: medium
@@ -36,9 +36,6 @@ spec: 'Depends on trading-core-library (OPS-3707) — queue after it merges.
   a dry-run of trading-daily-brief produces byte-identical plan records vs pre-refactor baseline.'
 ref: OPS-3709
 comms:
-- at: 2026-12-30 12:21
-  from: chaba
-  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-30 14:11
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 1.81 > 0.8)'
@@ -730,6 +727,11 @@ comms:
   from: chaba
   text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20270101-010713-depends-on-trading-core-librar.md
     declares not-done/partial: "common interface: plan(date)->plan record, transitions(state")'
+- at: 2027-01-01 01:18
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as trading-daily-loop-split-spec-gap
+    (1 item(s): common interface: plan(date)->plan record, transitions(state)->alerts, adapter metadata {strategy_id,
+    method, invalidation source})'
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
 action:

@@ -1,0 +1,109 @@
+id: trading-daily-loop-split-spec-gap
+title: 'trading-daily-loop-split: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2027-01-01 01:18
+brief: 'Auto-carded by merge-sweep: dispatch 20270101-010713-depends-on-trading-core-librar covered only part of
+  trading-daily-loop-split''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: repo code refactor, no host/service/inventory change'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of trading-daily-loop-split — spec_coverage gap declared by dispatch 20270101-010713-depends-on-trading-core-librar
+  (outcome doc dispatch-outcome-20270101-010713-depends-on-trading-core-librar.md).
+
+  Parent card: docs/ssot/kanban/cards/trading-daily-loop-split.yml — read its spec and comms for full context; deliver
+  ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=trading-daily-loop-split sig=cec9acf85ba444a8 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - common interface: plan(date)->plan record, transitions(state)->alerts, adapter metadata {strategy_id, method,
+  invalidation source}
+
+
+  --- parent spec (context) ---
+
+  Depends on trading-core-library (OPS-3707) — queue after it merges.
+
+
+  Context: experiments/trading-strategy-eval/daily_loop.py is a single 150KB file with 107 functions; it hand-rolls
+  per-strategy plan builders inside if/elif chains. shadow_alerts.py (70KB) similarly accumulates per-strategy alert
+  adapters. strategy-registry.json lists 39 strategies; active statuses (candidate, incubate-paper) each need plan()/alerts()/marks()
+  behavior.
+
+
+  Work: introduce experiments/trading-strategy-eval/strategies/ (or trading/strategies/ if card 1 establishes that
+  layout) with one adapter module per ACTIVE registry strategy exposing a common interface: plan(date)->plan record,
+  transitions(state)->alerts, adapter metadata {strategy_id, method, invalidation source}. daily_loop.py becomes
+  a thin orchestrator: load registry -> dispatch to adapters -> append journal/publish — reusing card-1 ledger/publish
+  core. Strategies without an adapter keep the explicit ''monitor — no daily adapter yet'' plan (existing contract,
+  never silence).
+
+
+  Constraints: journal.jsonl/marks.jsonl/loop_state.json formats UNCHANGED (shadow_alerts.overlay_marks and reconcile
+  consumers depend on them); /publish idempotency keys unchanged; wiki journal page output unchanged; all 6 active
+  strategies (mai-dual-momentum, sector-mom12, vi-quality-value, sector-mom12-ls, set-daily-gainer-ls, session-intraday)
+  keep identical plan content — verify by diffing a dry-run brief before/after.
+
+
+  Done condition: daily_loop.py < ~800 lines of orchestration only; each active strategy has its own adapter file;
+  a dry-run of trading-daily-brief produces byte-identical plan records vs pre-refactor baseline.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/trading-daily-loop-split.yml
+  - experiments/trading-strategy-eval/daily_loop.py
+  - experiments/trading-strategy-eval/strategies
+  status: queued
+  queued_at: 1798741076
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 01:18
+  from: chaba
+  text: classified as devin (fallback conf 0.17)
+- at: 2027-01-01 01:18
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 01:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-daily-loop-split'' (review/done shares 150kb, adapter,
+    journal, layout, module, plan)'
+- at: 2027-01-01 01:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-tracks-consolidation'' (doing/running shares core, layout,
+    paper, refactor, thin)'
+- at: 2027-01-01 01:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares context, identical,
+    need, record)'
+- at: 2027-01-01 01:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, format, overlay,
+    shadow, them, thin)'
+- at: 2027-01-01 01:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-shared-purged-wf-harness'' (backlog/idle shares candidate,
+    dual, inside, mai)'
+- at: 2027-01-01 01:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares paper, produce,
+    registry)'
+- at: 2027-01-01 01:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    mark, parent)'
+- at: 2027-01-01 01:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares publish,
+    transition)'
+- at: 2027-01-01 01:18
+  from: chaba
+  text: auto-carded from trading-daily-loop-split's spec_coverage gap — dispatch 20270101-010713-depends-on-trading-core-librar
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270101-010713-depends-on-trading-core-librar.md)
+    carry the context
+ref: OPS-3899
