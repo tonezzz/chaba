@@ -126,6 +126,45 @@ class FleetVitalsViewTest(unittest.TestCase):
         self.assertEqual(r["hosts"], {})
         self.assertIn("note", r)
 
+    def _cadence_file(self, interval_s: int, age_s: int,
+                      n: int = 8) -> None:
+        """n snapshot lines `interval_s` apart, newest `age_s` old."""
+        now = datetime.now(timezone.utc)
+        lines = []
+        for i in range(n):
+            at = now - timedelta(seconds=age_s + (n - 1 - i) * interval_s)
+            lines.append(_snap(at, ["tony-dell"]))
+        self.snap.write_text("\n".join(lines) + "\n")
+
+    def test_high_cadence_tightens_stale_window(self):
+        """30-min producer (chaba-fleet-vitals): stale_after_s drops to
+        ~3x cadence and a 2h-old tail dims instead of coasting fresh
+        under the 26h daily ceiling."""
+        self._cadence_file(interval_s=1800, age_s=2 * 3600)
+        r = self.view()
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["stale_after_s"], 5400)
+        self.assertTrue(r["stale"])
+        self.assertGreater(r["age_s"], 5400)
+
+    def test_daily_cadence_keeps_ceiling(self):
+        """24h producer: 3x cadence exceeds the cap, so stale_after_s
+        stays at FLEET_VITALS_STALE_S and a 3h-old tail is fresh."""
+        self._cadence_file(interval_s=86400, age_s=3 * 3600)
+        r = self.view()
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["stale_after_s"], self.mod.FLEET_VITALS_STALE_S)
+        self.assertFalse(r["stale"])
+
+    def test_cadence_floor_bounds_tight_producers(self):
+        """A sub-20min cadence floors stale_after_s at 1h — one missed
+        run must not dim the column."""
+        self._cadence_file(interval_s=300, age_s=2 * 3600)
+        r = self.view()
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["stale_after_s"], 3600)
+        self.assertTrue(r["stale"])
+
 
 class FleetVitalsRouteTest(unittest.TestCase):
     """do_GET /fleet-vitals over loopback — same fixture style as

@@ -8726,6 +8726,36 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     tony_dell entry note for full semantics. idc03 reads its own
     job-health-sweep state + mcp-fleet reports locally; drift and
     nesttools sources come from tony_dell over ssh.'
+- id: chaba-fleet-vitals
+  name: Fleet host vitals snapshot only (fleet-dock freshness lane)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:21/30:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba/fleet-status.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/fleet-status.py --vitals-only
+  note: 'Card fleet-dock-vitals-fresher-than-daily-hos-aee53d (option 2) —
+    the fleet dock vitals column reads board-api GET /fleet-vitals, which
+    tails ~/.local/state/fleet-vitals.jsonl on idc03 (the only board-api
+    host — /apps/board-api reverse-proxies here from every web edge).
+    The daily chaba-fleet-status render left snapshots ~24h stale;
+    --vitals-only runs collect_vitals()+collect_mddb()+
+    record_vitals_snapshot() only (~9 parallel ssh probes + 3 mddb HTTP,
+    seconds) so the column stays <1h fresh. 30-min cadence absorbs one
+    missed run; board-api derives stale_after_s from observed snapshot
+    cadence so a dead producer dims after ~1.5h instead of 26h.
+    idc03-only on purpose: tony_dell/tony_omen jsonl copies feed only
+    their own daily memory render (forecast/growth), not the dock.
+    NO heartbeat pulse by design — update_heartbeat is the dead-renderer
+    detector and this lane must not mask a dead daily run.
+    Activation: committed units in systemd/generated/idc03/ are copied +
+    enabled by jobs-units-converge auto-apply after merge — no manual
+    install. Only ordering constraint: chaba-repo-sync on idc03 (exec
+    checkout, 15-min cadence) must land --vitals-only before the first
+    fire or that run exits argparse-2 once and self-heals next tick.'
 - id: chaba-handoff-refs
   name: Handoff refs rollup for chaba memory (mddb refs + inbox + reports -> ~/.local/share/chaba/handoff-refs.md)
   host: tony_dell

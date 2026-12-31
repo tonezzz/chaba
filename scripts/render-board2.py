@@ -1190,7 +1190,7 @@ async function pollLanes() {
     // board4 adds three cheap reads for the fleet dock: /health (api
     // uptime + outbox/wp-write vitals), /lock-stats (held locks) and
     // /fleet-vitals (latest host-vitals snapshot — load/mem/disk per
-    // host from the fleet-status producer, ~daily cadence)
+    // host from the fleet-status producer, ~30min cadence on idc03)
     const extra = B4 ? [getApi('/health'), getApi('/lock-stats'),
                         getApi('/fleet-vitals')] : [];
     const [q, dl, br, ...rest] = await Promise.all([
@@ -2534,7 +2534,8 @@ function renderFleet() {
     || ((canClaim[b] || 0) - (canClaim[a] || 0))
     || a.localeCompare(b));
   // host vitals — /fleet-vitals is the fleet-status producer's latest
-  // snapshot (~daily cadence, not live). Normalize dash/underscore so
+  // snapshot (~30min cadence via chaba-fleet-vitals on idc03, not live).
+  // Normalize dash/underscore so
   // queue host ids match probe aliases; a stale/missing/failed read
   // renders cells dimmed or '—', never a crash.
   const fvHosts = (fv && fv.ok !== false && fv.hosts

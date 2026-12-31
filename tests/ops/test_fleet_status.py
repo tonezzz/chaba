@@ -13,6 +13,7 @@ import unittest
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "chaba" / "fleet-status.py"
@@ -242,6 +243,39 @@ class MddbRender(unittest.TestCase):
                           hb={}, mddb=[{"name": "cms",
                                         "err": "TimeoutError: x"}])
         self.assertIn("- mddb: unreachable", text)
+
+
+class VitalsOnly(unittest.TestCase):
+    """--vitals-only lane (card fleet-dock-vitals-fresher-than-daily):
+    probes + snapshot append only — no render, no heartbeat pulse."""
+
+    def test_records_snapshot_and_exits_zero(self):
+        seen = {}
+
+        def fake_record(vitals, mddb=None):
+            seen["vitals"] = vitals
+            seen["mddb"] = mddb
+
+        vitals = [{"host": "tony-dell", "ok": True, "load": 0.5}]
+        mddb = [{"name": "cms", "bytes": 1}]
+        with mock.patch.object(mod, "collect_vitals",
+                               return_value=vitals), \
+             mock.patch.object(mod, "collect_mddb",
+                               return_value=mddb), \
+             mock.patch.object(mod, "record_vitals_snapshot",
+                               side_effect=fake_record):
+            rc = mod.vitals_only()
+        self.assertEqual(rc, 0)
+        self.assertIs(seen["vitals"], vitals)
+        self.assertIs(seen["mddb"], mddb)
+
+    def test_all_hosts_dark_exits_one(self):
+        with mock.patch.object(mod, "collect_vitals", return_value=[]), \
+             mock.patch.object(mod, "collect_mddb", return_value=[]), \
+             mock.patch.object(mod, "record_vitals_snapshot") as rec:
+            rc = mod.vitals_only()
+        self.assertEqual(rc, 1)
+        rec.assert_called_once()  # still appends (mddb-only line is data)
 
 
 if __name__ == "__main__":
