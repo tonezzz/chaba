@@ -2,7 +2,7 @@ id: vi-us-edgar-fox-shares-0-421-unit-scale-b178e5
 title: 'vi-us-edgar: FOX shares=0.421 unit-scale bug — stale dei cover fact (val=1, 2019) poisons wavg-share scaler
   -> IV $61.6B'
 column: backlog
-updated: 2026-12-29 16:19
+updated: 2026-12-31 19:09
 tags:
 - vi-quant
 - data-quality
@@ -52,6 +52,21 @@ comms:
 - at: 2026-12-29 16:19
   from: devin
   text: 'card stamped: spec_verified=2026-12-29 by devin: bulk triage: stamp missing metadata'
+- at: 2026-12-31 19:09
+  from: chaba
+  text: spec host pin — target_host=tony-dell
+- at: 2026-12-31 19:09
+  from: chaba
+  text: classified as devin (fallback conf 0.08)
+- at: 2026-12-31 19:09
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 19:09
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); aihub-bridge-auth-token-activation (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
 requests:
 - id: the-kanban-card-identifies-a-b-4ae48d
   ask: The kanban card identifies a bug in scripts/vi-us-edgar.py related to a stale 2019 dei EntityCommonStockSharesOutstanding
@@ -66,7 +81,6 @@ requests:
   from: backlog-spec-enrich
   escalated_at: 2026-12-21 13:22
   answer: ★ Use repo chaba on host tony-dell to fix the edgar script bug
-awaiting_action: true
 spec: 'Goal: Fix the Edgar script bug where a stale DEI cover fact (value=1, 2019) poisons the wavg-share scaler
   and causes an incorrect IV of $61.6B for FOX shares (0.421 unit-scale). Host: tony-dell. Repo: chaba. Constraints:
   Use repo chaba on host tony-dell as specified by the owner answer, and only modify the designated edgar script
@@ -76,3 +90,11 @@ spec: 'Goal: Fix the Edgar script bug where a stale DEI cover fact (value=1, 201
   instead of $61.6B.'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798718941
+  target_host: tony-dell
+  lane: devin
+  lane_source: fallback
+claim: {}
