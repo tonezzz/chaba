@@ -1,7 +1,7 @@
 id: claude-api-access-turned-off-credit-bala-0fe27a
 title: Claude API access turned off + credit balance low
 column: review
-updated: 2026-12-31 19:14
+updated: 2026-12-31 19:17
 priority: medium
 tags:
 - ops
@@ -74,6 +74,10 @@ comms:
     sha256=df115e9180d5ecdd8c0e496ff26296a478b19497d470e200b166f33b67bd9363; no source changes or code merge claimed;
     artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-claude-api-access-turned-off-credit-bala-0fe27a-17987'',
     ''commit'', ''-q'', ''-m'', ''artifact: claude-api-access-turned-off-credit-bala-0fe27a verified opencode pr'
+- at: 2026-12-31 19:17
+  from: tony
+  text: 'raised request phase-2-decision-audit-complete-via-open-b5bb25: Phase-2 decision (audit complete via opencode
+    report): the Anthropic API credit issue is NOT fleet-critical — executor=c'
 action:
   type: dispatch
   task_class: report_triage
@@ -138,3 +142,19 @@ auto_done_when:
 - which fleet lanes/routes/keys touch the Anthropic API (litellm claude routes, subagent models, secrets refs)
 - fund-vs-retire recommendation included
 review_kind: verify
+requests:
+- id: phase-2-decision-audit-complete-via-open-b5bb25
+  ask: 'Phase-2 decision (audit complete via opencode report): the Anthropic API credit issue is NOT fleet-critical
+    — executor=claude lanes fail closed via claude_lane_ready(), OR-backed Claude routes use separate OpenRouter
+    credits, and the only direct ANTHROPIC_API_KEY consumer is non-production apps/dev/v0 playground. Audit recommends:
+    retire/leave Anthropic keys unconfigured + route Claude workloads via OpenRouter. How do you want to resolve?'
+  status: open
+  at: 2026-12-31 19:17
+  from: tony
+  options:
+  - Retire Anthropic API keys — rely on fail-closed claude lane + OpenRouter for Claude workloads (audit recommendation)
+  - Top up/re-enable Anthropic API credits anyway
+  - Keep keys configured but unfunded — revisit later
+  - Other
+  suggested: Retire Anthropic API keys — rely on fail-closed claude lane + OpenRouter for Claude workloads (audit
+    recommendation)
