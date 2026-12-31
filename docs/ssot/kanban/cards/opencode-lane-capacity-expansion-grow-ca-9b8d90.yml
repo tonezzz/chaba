@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-31 14:29
+updated: 2026-12-31 14:32
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -47,8 +47,8 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: idle
-  queued_at: 1798678269
+  status: queued
+  queued_at: 1798702373
   attempts: 0
   sweep:
     conflict_sig: 8b0a9951273d|scripts/devin/runner-tooling.manifest.json
@@ -63,18 +63,6 @@ action:
     Consumed 37.319s CPU time over 8min 13.228s wall clock time, 649.6M memory peak.'
 ref: OPS-3725
 comms:
-- at: 2026-12-30 02:01
-  from: chaba
-  text: 'merge-sweep: dispatch/20261229-201318-phase-1-pool-expansion-no-code already in origin/master — marked
-    verified (exit_code=0; outcome doc dispatch-outcome-20261229-201318-phase-1-pool-expansion-no-code.md) — held
-    in review (multi-item spec but no dispatch-outcome doc for 20261230-015922-phase-1-pool-expansion-no-code on
-    origin — coverage unverifiable: "Phase 1 — pool expansion (no code)", "Phase 2 — coverage (small code)", "Phase
-    3 — S4 artifact_write", "Phase 4 — S5 branch_code (needs Tony deci'
-- at: 2026-12-30 02:01
-  from: local
-  text: 'pub milestone: card verified: opencode-lane-capacity-expansion-grow-ca-9b8d90 on idc03 — dispatch/20261229-201318-phase-1-pool-expansion-no-code
-    already in origin/master — verified — held in review (multi-item — dispatch/20261229-201318-phase-1-pool-expansion-no-code
-    already in origin/master — verified — held in review (multi-item spec but no dispatch-outcome doc for 20 [evt-b4309e14121b571a]'
 - at: 2026-12-30 02:03
   from: devin
   text: 'raised request phase-3-s4-unblock-ops-3545-tool-denial-d992f7: Phase 3 S4 unblock: OPS-3545 tool_denial
@@ -792,6 +780,15 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=6s git=34823f33081
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 14:32
+  from: tony
+  text: queued for processing
+- at: 2026-12-31 14:32
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (host:idc02);
+    chaba-pytest-suite-tony-omen-44-failures (host:tony-omen); checkout-untracked-artifact-hygiene (host:idc02,
+    host:mn01); conformance-lib-bench-ungated-staging (host:tony-omen) — auto-extracted hints, verify before parallel
+    dispatch'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
