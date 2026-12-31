@@ -1,7 +1,7 @@
 id: opencode-doc-draft-pool-proof-20261228
 title: 'doc-draft staged-lane proof: pool host table (OPS-3530)'
 column: backlog
-updated: 2026-12-31 08:20
+updated: 2026-12-31 10:14
 brief: Live proof that doc-draft admission + 4-host pool work end-to-end. Draft a short markdown note listing the
   opencode staged-lane pool hosts and their stage.
 priority: low
@@ -28,8 +28,8 @@ action:
   - idc02
   - con01
   - S3
-  status: failed
-  queued_at: 1798678251
+  status: queued
+  queued_at: 1798686898
   executor: opencode
   task_class: report
   lane_envelope:
@@ -63,23 +63,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 2
+  attempts: 0
   last_failure: 'start failed: staged profile admission contract: profile_denied_model:litellm/agent-local'
   sweep:
     stale_running: 2026-12-28 16:13
     session_gone: 2026-12-28 16:13
-  model: litellm/agent-local
-  target_host: idc02
-  host: idc02
-  profile: doc-draft
-  result: 'start failed: staged profile admission contract: profile_denied_model:litellm/agent-local'
-  runner: idc02
 ref: OPS-3540
 comms:
-- at: 2026-12-28 16:10
-  from: kk-mac
-  text: 'finished (failed): start failed: opencode executor: list indices must be integers or slices, not str —
-    attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-28 16:10
   from: chaba
   text: 'kk-mac retry backoff: fail 1/3 — next claim not before 12-28 16:40'
@@ -762,6 +752,9 @@ comms:
 - at: 2026-12-31 08:20
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-31 09:20'
+- at: 2026-12-31 10:14
+  from: devin
+  text: retry requested
 spec_verified: '2026-12-28'
 ansible: 'na: read-only opencode lane proof artifact under evals/opencode-lane/out/; no host configuration'
 claim:
