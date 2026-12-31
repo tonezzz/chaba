@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2026-12-31 19:27
+updated: 2026-12-31 19:31
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -12,12 +12,6 @@ spec: 'Playbook: ansible/playbooks/os-update.yml (added 2026-12-22, card OPS-297
   + render-jobs.py --install. Reboot stays a separate gated decision either way.'
 ref: OPS-2975
 comms:
-- at: 2026-12-30 04:29
-  from: chaba
-  text: 'resume failed: devin-lane gate: fleet devin rate-limit hold active (~16m left) — job holds for a human'
-- at: 2026-12-30 04:31
-  from: chaba
-  text: 'resume failed: devin-lane gate: fleet devin rate-limit hold active (~14m left) — job holds for a human'
 - at: 2026-12-30 04:34
   from: chaba
   text: 'resume failed: devin-lane gate: fleet devin rate-limit hold active (~12m left) — job holds for a human'
@@ -689,6 +683,18 @@ comms:
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 19:31
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared, task_class=report_triage, auto_done_when=[''cadence decision
+    recorded: scheduled os-update.yml timer vs manual-only'', ''options analysis incl. package-backlog risk'', ''explicit
+    statement whether ssot.jobs.yml + render install is required''] by devin: OPS-3869 spec-split: decision portion
+    -> opencode report_triage'
+- at: 2026-12-31 19:31
+  from: devin
+  text: 'SPEC-SPLIT (OPS-3869 degraded-mode, 2026-12-31): decision/analysis portion routed to opencode ops-bounded-report
+    (lane=free_lane, task_class=report_triage). auto_done_when narrowed to the decision deliverable — implementation
+    follow-up stays a separate card/devin dispatch if the recommendation needs it. Decision memo only — playbook/ssot.jobs.yml
+    implementation becomes a follow-up if scheduled cadence wins.'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
@@ -701,8 +707,7 @@ action:
     stale_running: 2026-12-30 02:31
     dirty: 1
   lane: free_lane
-  lane_source: kw
-  executor: devin
+  task_class: report_triage
 claim:
   since: 2026-12-30 02:12
 requests:
@@ -738,3 +743,7 @@ requests:
   answer: 'Decided on the sibling request: monthly auto-apply job on tony_dell (first Sunday 03:00, reboot report-only).
     First run = pilot (--check or single-host limit) before fleet-wide.'
 awaiting_action: true
+auto_done_when:
+- 'cadence decision recorded: scheduled os-update.yml timer vs manual-only'
+- options analysis incl. package-backlog risk
+- explicit statement whether ssot.jobs.yml + render install is required
