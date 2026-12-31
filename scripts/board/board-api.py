@@ -227,6 +227,10 @@ Endpoints (after prefix strip):
                   (database-tier catalog, card lab-database-catalog;
                   regenerate via scripts/data-asset-catalog-db.py —
                   read-only)
+  GET  /programs[?program=<slug>&format=yaml&compact=1]
+                -> rollup JSON (or raw YAML) of docs/ssot/generated/programs.yml
+                  (program catalog, card program-catalog-surfaces;
+                  regenerate via scripts/render-programs-catalog.py — read-only)
   GET  /ansible/catalog[?q=&host=&name=&limit=]
                 -> read-only playbook discovery over ansible/playbooks/
                   (name, README description, per-play hosts+vars keys).
@@ -10617,6 +10621,47 @@ def phone_status_view() -> dict:
 REPORT_LEDGER_YML = REPO / "docs/ssot/generated/report-ledger.yml"
 
 
+PROGRAMS_YML = REPO / "docs/ssot/generated/programs.yml"
+
+
+def programs_view(q: dict):
+    """GET /programs — read surface over the generated program catalog
+    (card program-catalog-surfaces). Regenerate with
+    scripts/render-programs-catalog.py; this endpoint only reads, never writes."""
+    if not PROGRAMS_YML.exists():
+        return {"ok": False, "error": "programs catalog not generated",
+                "hint": "run scripts/render-programs-catalog.py on a repo checkout"}
+    raw = PROGRAMS_YML.read_text()
+    if _q1(q, "format").strip().lower() == "yaml":
+        return ("yaml", raw)
+    try:
+        data = yaml.load(raw, Loader=_YAML_LOAD) or {}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"programs catalog unreadable: {e}"}
+    slug = _q1(q, "program").strip()
+    if slug:
+        progs = data.get("programs") or {}
+        if slug not in progs:
+            return {"ok": False, "error": f"unknown program: {slug}",
+                    "programs": sorted(progs.keys())}
+        return {"ok": True, "generated_at": data.get("generated_at"),
+                "program": slug, **progs[slug]}
+    if _q1(q, "compact").strip().lower() in ("1", "true", "yes"):
+        progs = data.get("programs") or {}
+        compact_progs = {
+            k: {
+                "status": v.get("status"),
+                "cards": v.get("cards"),
+                "open_requests": v.get("open_requests"),
+                "flags": v.get("flags"),
+            }
+            for k, v in progs.items()
+        }
+        return {"ok": True, "generated_at": data.get("generated_at"),
+                "totals": data.get("totals"), "programs": compact_progs}
+    return {"ok": True, **data}
+
+
 def report_ledger_view(q: dict) -> dict:
     """GET /report-ledger — read surface over the generated report-request
     ledger (card lab-report-request-ledger). Regenerate with
@@ -11603,6 +11648,17 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, data_assets_view(parse_qs(url.query)))
         if path == "/data-assets-db":
             return self._send(200, data_assets_db_view(parse_qs(url.query)))
+        if path == "/programs":
+            res = programs_view(parse_qs(url.query))
+            if isinstance(res, tuple) and res[0] == "yaml":
+                body = res[1].encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/yaml; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            return self._send(200 if res.get("ok") else 404, res)
         if path == "/ansible/catalog":
             return self._send(200, ansible_catalog_view(parse_qs(url.query)))
         if path == "/brake":
