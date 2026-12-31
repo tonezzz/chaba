@@ -1,0 +1,140 @@
+id: nestcode-p0-followup-tails-spec-gap
+title: 'nestcode-p0-followup-tails: spec-gap remainder (3 item(s))'
+column: backlog
+updated: 2026-12-31 20:02
+brief: 'Auto-carded by merge-sweep: dispatch 20261231-190141-follow-up-to-card-nestcode-p0- covered only part of
+  nestcode-p0-followup-tails''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: eval-harness work, no host config changes'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of nestcode-p0-followup-tails — spec_coverage gap declared by dispatch 20261231-190141-follow-up-to-card-nestcode-p0-
+  (outcome doc dispatch-outcome-20261231-190141-follow-up-to-card-nestcode-p0-.md).
+
+  Parent card: docs/ssot/kanban/cards/nestcode-p0-followup-tails.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=nestcode-p0-followup-tails sig=9db97ad20bbe28f8 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 1. Stage-1 screen omen (5 models x 2 templates = 110 rows)
+
+  - 3. Weak stage-2 llama3.2:3b @ omen (44 rows)
+
+  - 4. Heldout-score completed p2/p3 rows
+
+
+  --- parent spec (context) ---
+
+  Follow-up to card nestcode-p0-followup-reps-ref-tests (report evals/nestcode/reports/2026-12-30-p0-followup-reps-ref-tests.md).
+  Partial results live worktree-local/gitignored — if that worktree is gone, regenerate via the commands below (dedup
+  keys make reruns idempotent; litellm/ollama lanes were congested at dispatch close).
+
+
+  DO:
+
+  1. Stage-1 screen omen: python3 evals/nestcode/stage1_screen.py --ollama http://tony-omen.taila0626a.ts.net:11434
+  --models qwen3:14b,hermes3:8b,hermes3:3b,phi3,qwen3:0.6b --templates pc,pct --corpus evals/nestcode/rust-tasks.jsonl
+  --out evals/nestcode/results-stage1-screen-omen.jsonl — record stage1_parse_ok per model; requires tony-omen load
+  < ~10 (was 20-85 during parent dispatch).
+
+  2. Weak stage-2 gemma31b: rerun parent command python3 evals/nestcode/run_eval.py --lang rust --arms direct,pct
+  --corpus evals/nestcode/rust-tasks.jsonl --limit 11 --backend litellm --stage1-backend litellm --stage1-model
+  gemini-3.5-flash-lite-free --stage2-backend litellm --stage2-model or-free-gemma31b --rust-host tony-dell --rust-dir
+  "~/nestcode-eval-gemma/crate" --rust-target "~/nestcode-eval-gemma/target" --fix-iters 3 --reps 2 --store-raw
+  --out evals/nestcode/results-rust-p2-gemma31b.jsonl
+
+  3. Weak stage-2 llama3.2:3b @ omen: same but --stage2-backend ollama --stage2-model llama3.2:3b --ollama http://tony-omen.taila0626a.ts.net:11434
+  --rust-dir "~/nestcode-eval-llama/crate" --rust-target "~/nestcode-eval-llama/target" --out evals/nestcode/results-rust-p3-llama32.jsonl
+
+  4. Heldout-score completed p2/p3 rows: python3 evals/nestcode/heldout_rust.py --score <results.jsonl> (check --help
+  for exact flag).
+
+  5. Update report + ssot.nest-bench.yml nestcode status with weak-stage-2 verdict (does pc edge hold when stage-2
+  is weaker?).
+
+
+  DONE WHEN: omen screen has parse_ok for all 5 models x 2 templates (or documented host-blocker), weak stage-2
+  arms have >=2 reps summarized, report updated.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/nestcode-p0-followup-tails.yml
+  - evals/nestcode/heldout_rust.py
+  - evals/nestcode/reports/2026-12-30-p0-followup-reps-ref-tests.md
+  - evals/nestcode/results-rust-p2-gemma31b.jsonl
+  - evals/nestcode/results-rust-p3-llama32.jsonl
+  - evals/nestcode/results-stage1-screen-omen.jsonl
+  - evals/nestcode/run_eval.py
+  - evals/nestcode/rust-tasks.jsonl
+  - evals/nestcode/stage1_screen.py
+  - host:tony-dell
+  - host:tony-omen
+  status: queued
+  queued_at: 1798722107
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 20:02
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-31 20:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); aihub-bridge-auth-token-activation (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (review/done shares 14b, arm, completed,
+    direct, followup, gemma31b)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares direct,
+    doe, followup, qwen3, rep, weaker)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares gitignored,
+    jsonl, merged, store, worktree)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-phoneapp-py-live-vitals-status-js-092889'' (backlog/idle
+    shares merged, net, pct)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares gen, lang)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    net, parent)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares arm, dir,
+    hold, worktree)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares command, exact, task)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: auto-carded from nestcode-p0-followup-tails's spec_coverage gap — dispatch 20261231-190141-follow-up-to-card-nestcode-p0-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261231-190141-follow-up-to-card-nestcode-p0-.md)
+    carry the context
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.70 > 0.7)'
+ref: OPS-3877
