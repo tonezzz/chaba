@@ -1,7 +1,7 @@
 id: aihub-eval-js-wedged-tab-auto-recovery-f-d762aa
 title: aihub eval_js wedged-tab auto-recovery for non-lib consumers
 column: backlog
-updated: 2026-12-31 14:27
+updated: 2026-12-31 14:30
 priority: medium
 tags:
 - aihub
@@ -21,7 +21,7 @@ spec: '2026-12-30 ~10:36-10:54 ICT the wma1.settrade.com tab wedged: every eval_
   next natural wedge OR inject test by reloading tab mid-run.'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798696879
   touched_paths:
   - host:tony-dell
@@ -29,9 +29,6 @@ action:
   - scripts/ops/aihub-cmd.py
   - scripts/ops/settrade-flow-capture.py
   - scripts/settrade_aihub_portfolio.py
-  lane: free_lane
-  lane_source: kw
-  executor: devin
   repo: chaba
   attempts: 0
   last_failure: 'start failed: devin-lane gate: devin-lane gate: daily_cap'
@@ -603,6 +600,17 @@ comms:
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:30
+  from: devin
+  text: 'routing edited: lane cleared, executor cleared by devin: lanes-restructure: re-route free_lane+devin via
+    PR #612 rules'
+- at: 2026-12-31 14:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 14:30
+  from: devin
+  text: 'put on hold — lanes-restructure: unqueue for fresh routing'
 ref: SYS-3737
 ansible: 'na: repo code change - eval_js retry/reload across scripts/lib consumers; no repeatable host provisioning'
 claim:
