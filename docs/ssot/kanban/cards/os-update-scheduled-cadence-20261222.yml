@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2026-12-31 09:39
+updated: 2026-12-31 10:14
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -12,13 +12,6 @@ spec: 'Playbook: ansible/playbooks/os-update.yml (added 2026-12-22, card OPS-297
   + render-jobs.py --install. Reboot stays a separate gated decision either way.'
 ref: OPS-2975
 comms:
-- at: 2026-12-22 10:06
-  from: devin
-  text: 'Update after OPS-2974 landed (e638cb7a07d): fleet-status now surfaces upgradable backlog + reboot-required
-    continuously in every memory render — the ''report-only'' visibility half of option (b) is effectively delivered
-    for free. Remaining decision is only whether to AUTO-APPLY dist-upgrade on a timer (option a) vs keep manual
-    maintenance windows. Recommend keeping manual + the new vitals warnings; auto-apply on prod hosts is a policy
-    call for Tony.'
 - at: 2026-12-22 12:32
   from: chaba
   text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
@@ -701,6 +694,9 @@ comms:
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:14
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.91 > 0.7)'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
