@@ -1,7 +1,7 @@
 id: weaviate-cms-pages-bench-arm-mddb-export
 title: weaviate CMSPage bench arm — mddb ada-cms-pages export + hybrid retrieval bench (decides dual-store a/b)
 column: backlog
-updated: 2026-12-31 11:15
+updated: 2026-12-31 14:32
 brief: 'Bench-before-build step from weaviate-ada-cms-pages-coverage-dual-sto-5c5a49: one-shot export of mddb ada-cms-pages
   banks into a weaviate CMSPage class, extend the retrieval bench with a cms-pages weaviate arm, and let recall@5/MRR
   decide whether the recurring sync job (option a) is worth building or we stay mddb-only (option b).'
@@ -69,23 +69,18 @@ action:
   - scripts/bench-retrieval-mddb-weaviate.py
   - scripts/chunk-text.py
   - scripts/weaviate/schema.json
-  status: failed
-  queued_at: 1798668080
+  status: queued
+  queued_at: 1798702340
   task_class: verify_only
   executor: claude
   executor_source: queue
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261231-080713-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
-    | devin-task-20261231-080713-gate-first-do-not-start-ingest.service: Consumed 3.364s CPU time over 3.874s wall
-    clock time, 204.8M memory peak.'
-  result: 'exit=1 evin-task-20261231-080713-gate-first-do-not-start-ingest.service: Failed with result ''exit-code''.
     | devin-task-20261231-080713-gate-first-do-not-start-ingest.service: Consumed 3.364s CPU time over 3.874s wall
     clock time, 204.8M memory peak.'
   sweep:
     stale_running: 2026-12-31 05:02
     verify_deferred: 2026-12-31 05:02
-  runner: tony-omen
-  task_id: 20261231-080713-gate-first-do-not-start-ingest
 ref: MEM-3691
 comms:
 - at: 2026-12-30 03:11
@@ -364,5 +359,8 @@ comms:
   from: local
   text: 'pub alert: card fail: weaviate-cms-pages-bench-arm-mddb-export on idc03 — retry-cap auto re-arms exhausted
     (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-f9f185876098bff7]'
+- at: 2026-12-31 14:32
+  from: tony
+  text: retry requested
 claim:
   since: 2026-12-31 08:05
