@@ -189,6 +189,8 @@ class RenderBoard2AgyUiTest(unittest.TestCase):
                 .replace("__ARCHIVE_URL__", "archive.html"))
         for needle in (
             ".ex-antigravity",
+            '.col[data-col="doing"]:not(.collapsed):has(#fleet-panel)',
+            "text-amber-300 whitespace-nowrap",
             "antigravity: ['✦', 'ex-antigravity']",
             "ex-pick",
             "data-exfilter",
@@ -211,6 +213,17 @@ class RenderBoard2AgyUiTest(unittest.TestCase):
                 r = subprocess.run(["node", "--check", str(p)],
                                    capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, f"script {idx} syntax error:\n{r.stderr}")
+
+    def test_ui_cdp_eval_syntax_and_help(self):
+        script = REPO / "scripts" / "ops" / "ui-cdp-eval.mjs"
+        self.assertTrue(script.is_file())
+        chk = subprocess.run(["node", "--check", str(script)],
+                             capture_output=True, text=True)
+        self.assertEqual(chk.returncode, 0, chk.stderr)
+        hlp = subprocess.run(["node", str(script), "--help"],
+                             capture_output=True, text=True)
+        self.assertEqual(hlp.returncode, 0, hlp.stderr)
+        self.assertIn("--board-preview", hlp.stdout)
 
 
 if __name__ == "__main__":
