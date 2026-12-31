@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell
 title: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
 column: doing
-updated: 2026-12-31 15:59
+updated: 2026-12-31 16:03
 priority: medium
 tags:
 - xrdp
@@ -544,6 +544,10 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/xrdp-disable-dynamic-resizing.yml limit=tony-dell apply=True check=False
     rc=0 dur=28s git=1165dda95e6 host=con01 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 16:03
+  from: devin
+  text: 'raised request applied-enable-dynamic-resizing-false-un-ac0271: Applied enable_dynamic_resizing=false under
+    [Xorg] in /etc/xrdp/xrdp.ini on tony-dell and restarted xrdp.service (idempo'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
@@ -590,4 +594,17 @@ requests:
     — surgical, reversible, kills crash class, keeps egfx)
   answer: Apply enable_dynamic_resizing=false to [Xorg] in /etc/xrdp/xrdp.ini + restart xrdp.service only (recommended
     — surgical, reversible, kills crash class, keeps egfx)
+- id: applied-enable-dynamic-resizing-false-un-ac0271
+  ask: Applied enable_dynamic_resizing=false under [Xorg] in /etc/xrdp/xrdp.ini on tony-dell and restarted xrdp.service
+    (idempotency verified changed=0, *:3389 active). Please retry RDP from chaba-phone (aFreeRDP) — fresh login
+    + reconnect — and report result.
+  status: open
+  at: 2026-12-31 16:03
+  from: devin
+  options:
+  - Phone RDP login + reconnect succeeded (no SIGSEGV — ready to close)
+  - Phone RDP still crashes / fails (open xrdp >=0.10.5 upgrade or client egfx workaround)
+  - Deferred — keep in review until tested
+  suggested: Phone RDP login + reconnect succeeded (no SIGSEGV — ready to close)
 review_kind: verify
+awaiting_action: true
