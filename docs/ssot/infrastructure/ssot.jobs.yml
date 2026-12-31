@@ -7659,10 +7659,20 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     experiments/gold-thb-usd-causality/data, --out
     docs/reports/trading-strategy-eval/meta-policy/forward/). Idempotent
     via state.json last_decision — re-runs skip processed decision
-    dates. Until the first oos decision lands (2026-12-31 close,
-    written by the 2027-01-02 set-sector-paper run) the runner takes
+    dates. Until the first oos decision row lands the runner takes
     the graceful empty-ledger path: writes summary.json with
-    forward_rows=0 + deferred_rules and exits 0. The three
+    forward_rows=0 + deferred_rules and exits 0. First-real-mark
+    timing (verified 2027-01-01, spec-gap card
+    trading-meta-policy-forward-shadow-install-spec-gap): the -oos
+    ledger marks month-end PAIRS — a row needs the decision
+    month-end AND the next month-end as earn_month, so the first
+    eligible decision (2026-12-31 close, earns January) is only
+    writable once January month-end prices exist (~2027-01-29) and
+    lands via the 2027-02-02 set-sector-paper run. The 2027-01-02
+    fires of BOTH jobs still see zero eligible oos rows (verified
+    by month_ends simulation on live set.csv) — expected empty-ledger
+    rc=0, NOT a failure. meta-policy-forward''s first real-mark run
+    is therefore 2027-02-02 ~08:33. The three
     daily-grid rules (meta-vol-target, meta-dd-breaker,
     meta-cadence-dual-mom) are shadowed by sibling job
     meta-policy-forward-daily into the same forward dir, not this
