@@ -1,7 +1,7 @@
 id: cms-auto-health-batch-staleness-cards-pe-ffbd50
 title: 'cms-auto-health: batch staleness cards per incident, not per automation'
-column: doing
-updated: 2026-12-31 14:33
+column: backlog
+updated: 2026-12-31 14:34
 brief: cms-auto-health files one review card per stale automation; a single MDDB/CMS outage produced 27 review cards
   on 2026-12-20. Batch per incident/root-cause.
 priority: low
@@ -21,9 +21,6 @@ spec: 'Follow-up from kanban-review-heap-auto-triage-spec-gap-spec-gap verificat
   recovery still auto-closes the batch card.'
 ref: KNB-2858
 comms:
-- at: 2026-12-30 03:43
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 13.16 > 0.8)'
 - at: 2026-12-30 04:17
   from: chaba
   text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
@@ -693,19 +690,23 @@ comms:
 - at: 2026-12-31 14:33
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 14:34
+  from: con01
+  text: 'finished (failed): exit=1 code=exited, status=1/FAILURE | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
+    Failed  — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798702224
   task_class: report_triage
   repo: chaba
   attempts: 2
-  result: 'exit=1 evin-task-20261230-105635-follow-up-from-kanban-review-h.service: Failed with result ''exit-code''.
-    | devin-task-20261230-105635-follow-up-from-kanban-review-h.service: Consumed 4.059s CPU time over 4.207s wall
-    clock time, 273.3M memory peak.'
-  last_failure: 'exit=1 evin-task-20261230-105635-follow-up-from-kanban-review-h.service: Failed with result ''exit-code''.
-    | devin-task-20261230-105635-follow-up-from-kanban-review-h.service: Consumed 4.059s CPU time over 4.207s wall
-    clock time, 273.3M memory peak.'
+  result: 'exit=1 code=exited, status=1/FAILURE | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
+    Failed with result ''exit-code''. | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
+    Consumed 16.164s CPU time.'
+  last_failure: 'exit=1 code=exited, status=1/FAILURE | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
+    Failed with result ''exit-code''. | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
+    Consumed 16.164s CPU time.'
   lane: free_lane
   executor: opencode
   agent_profile: ops-bounded-report
@@ -754,4 +755,3 @@ action:
   task_id: cms-auto-health-batch-staleness-cards-pe-ffbd50-17987
 claim:
   since: 2026-12-31 14:31
-  session: cms-auto-health-batch-staleness-cards-pe-ffbd50-17987
