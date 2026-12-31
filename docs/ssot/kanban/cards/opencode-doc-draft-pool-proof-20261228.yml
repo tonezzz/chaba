@@ -1,6 +1,6 @@
 id: opencode-doc-draft-pool-proof-20261228
 title: 'doc-draft staged-lane proof: pool host table (OPS-3530)'
-column: doing
+column: review
 updated: 2026-12-31 10:16
 brief: Live proof that doc-draft admission + 4-host pool work end-to-end. Draft a short markdown note listing the
   opencode staged-lane pool hosts and their stage.
@@ -24,7 +24,7 @@ action:
   - idc02
   - con01
   - S3
-  status: running
+  status: done
   queued_at: 1798686900
   attempts: 1
   last_failure: 'start failed: staged profile admission contract: profile_denied_model:litellm/agent-local'
@@ -68,20 +68,12 @@ action:
     timeout_s: 420
   runner: idc02
   task_id: opencode-doc-draft-pool-proof-20261228-1798686954
+  result: 'exit=0 evin-task-opencode-doc-draft-pool-proof-20261228-1798686954.service - runner opencode-doc-draft-pool-proof-20261228
+    staged read-only profile. | devin-task-opencode-doc-draft-pool-proof-20261228-1798686954.service: Consumed 14.944s
+    CPU time.'
+  verified: true
 ref: OPS-3540
 comms:
-- at: 2026-12-28 16:13
-  from: chaba
-  text: 'merge-sweep: devin-task-opencode-doc-draft-pool-proof-20261228-1798448942 no longer active on con01 but
-    card still says running — sweeping its branch'
-- at: 2026-12-28 16:13
-  from: chaba
-  text: 'merge-sweep: no session/worktree found for devin-task-opencode-doc-draft-pool-proof-20261228-1798448942
-    on con01 — if the work was never pushed it may be gone'
-- at: 2026-12-28 16:15
-  from: con01
-  text: 'finished (failed): exit=1 evin-task-opencode-doc-draft-pool-proof-20261228-1798449153.service: Failed with
-    result ''exit-code''. | devin-task — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 - at: 2026-12-28 16:15
   from: chaba
   text: 'con01 retry backoff: fail 1/3 — next claim not before 12-28 16:45'
@@ -760,8 +752,23 @@ comms:
   from: chaba
   text: started devin-task-opencode-doc-draft-pool-proof-20261228-1798686954 on idc02 (dispatch executor=opencode
     profile=doc-draft)
+- at: 2026-12-31 10:16
+  from: idc02
+  text: 'finished (ok): exit=0 evin-task-opencode-doc-draft-pool-proof-20261228-1798686954.service - runner opencode-doc-draft-pool-proof-202612'
+- at: 2026-12-31 10:16
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/opencode-doc-draft-pool-proof-20261228-1798686954/artifact.out
+    sha256=59683304dbdf429eaf7426d4290c46d815257a2d250d971504c5187ad35e0b59; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-31 10:16
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/opencode-doc-draft-pool-proof-20261228-1798686954/artifact.out
+    sha256=59683304dbdf429eaf7426d4290c46d815257a2d250d971504c5187ad35e0b59; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-opencode-doc-draft-pool-proof-20261228-1798686954'',
+    ''commit'', ''-q'', ''-m'', ''artifact: opencode-doc-draft-pool-proof-20261228 verified opencode profile-run
+    output'''
 spec_verified: '2026-12-28'
 ansible: 'na: read-only opencode lane proof artifact under evals/opencode-lane/out/; no host configuration'
 claim:
   since: 2026-12-31 10:15
-  session: opencode-doc-draft-pool-proof-20261228-1798686954
+review_kind: verify
