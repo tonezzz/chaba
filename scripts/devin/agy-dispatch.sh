@@ -507,6 +507,9 @@ stay the authoritative answer channel.
 If the work produces a decision, runbook, or new infra, write it to
 docs/ssot/jobs/<domain>/<date>-<slug>.yml or reports/ before ending —
 leave a trail.
+Session-end durable-pointer contract: before ending, this session MUST
+leave a durable pointer (repo commit, card comms via board-api /comment,
+or focus-inbox entry via /inbox); MDDB-only writes are index, not store.
 
 Task: $task
 EOF

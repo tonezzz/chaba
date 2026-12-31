@@ -462,6 +462,9 @@ def agent_prompt(env: dict, prof: dict) -> str:
         git_rail,
         "- No service changes, "
         "package installs, or deletions.",
+        "- Session-end durable-pointer contract: every session MUST leave "
+        "a durable pointer (repo commit, card comms, or focus-inbox entry); "
+        "MDDB-only writes are index, not store.",
         "- When the artifact content is complete, output it and stop.",
     ]
     return str(prof.get("rails") or "") + "\n" + "\n".join(rails)

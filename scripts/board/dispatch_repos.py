@@ -4922,6 +4922,65 @@ def close_out(card: dict) -> dict:
         sh(["git", "-C", str(repo), "worktree", "prune"], timeout=30)
 
 
+def _nondevin_artifact_summary(res: dict, card: dict | None = None) -> str:
+    """Summarize durable artifacts produced by a non-Devin session
+    (opencode / antigravity / etc.) for card comms and focus-inbox.
+    Pairs with OPS-3732 (mddb-ref-artifact-landing-audit) as the
+    detection net when no repo artifact landed."""
+    se = res.get("session") or {}
+    ex = str(se.get("executor") or res.get("executor") or "").strip()
+    if not ex or ex == "devin":
+        return ""
+    if not (ex.startswith("opencode") or ex in {"antigravity", "claude", "hermes"}):
+        return ""
+    parts = []
+    if res.get("merged_sha"):
+        parts.append(f"merged={str(res['merged_sha'])[:8]}")
+    elif res.get("pushed") and se.get("branch"):
+        parts.append(f"branch={se['branch']}")
+    tid = se.get("task_id") or ""
+    if tid:
+        parts.append(f"outcome=dispatch-outcome-{tid}.md")
+    art = str(((card or {}).get("action") or {}).get("artifact") or "").strip()
+    if art:
+        parts.append(f"artifact={art}")
+    if not parts or res.get("empty_session"):
+        return (f"session-end artifact summary ({ex}): no durable repo "
+                "artifact landed (OPS-3732 landing audit covers any "
+                "unlanded mddb ref)")
+    return f"session-end artifact summary ({ex}): " + ", ".join(parts)
+
+
+def emit_nondevin_inbox_summary(card: dict, res: dict,
+                                api_url: str | None = None) -> bool:
+    """Best-effort POST /inbox summary for non-Devin session close-out.
+    Fail-soft: never blocks close_out."""
+    summary = _nondevin_artifact_summary(res, card)
+    if not summary:
+        return False
+    base = (api_url or os.environ.get("DEVIN_BOARD_API")
+            or os.environ.get("BOARD_API") or "").strip().rstrip("/")
+    if not base:
+        return False
+    cid = str((card or {}).get("id") or "unknown")
+    se = res.get("session") or {}
+    payload = json.dumps({
+        "label": f"session-end:{cid}",
+        "text": f"[{cid}] {summary}",
+        "tags": ["session-end", str(se.get("executor") or "non-devin")],
+        "owner": "devin",
+    }).encode()
+    try:
+        import urllib.request
+        req = urllib.request.Request(
+            f"{base}/inbox", data=payload,
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return 200 <= getattr(resp, "status", 200) < 300
+    except Exception:
+        return False
+
+
 def close_out_notes(res: dict) -> list:
     """Comms lines for a close_out() result — shared by kanban-dispatch
     (local cards) and runner-agent (remote cards)."""
@@ -4939,6 +4998,9 @@ def close_out_notes(res: dict) -> list:
         if se.get("profile"):
             bits.append(f"profile={se['profile']}")
         notes.append("ran under " + " ".join(bits))
+    nd_summary = _nondevin_artifact_summary(res)
+    if nd_summary:
+        notes.append(nd_summary)
     cp = res.get("checkpoint") or {}
     if cp.get("committed"):
         notes.append(f"session-end checkpoint {cp['sha'][:8]}: "
