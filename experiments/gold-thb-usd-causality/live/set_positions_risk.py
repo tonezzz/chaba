@@ -30,6 +30,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import set_nvdr_flow as nvdr_flow
+except ImportError:
+    nvdr_flow = None
+
 try:
     import yaml
 except ImportError:  # gold-lab venv has no pyyaml — sector_map.yml is
@@ -266,6 +272,9 @@ def section():
     baskets_of = _ticker_baskets()
     fz_txt = (f"fz12 {fz12:+.2f} · fz24 {fz24:+.2f}" if fz12 is not None
               and fz24 is not None else "z n/a")
+    nvdr_sigs = (nvdr_flow.stock_signals()
+                 if nvdr_flow else {})
+    nvdr_ctx = nvdr_flow.market_line() if nvdr_flow else ""
 
     rows = []
     for p in positions:
@@ -302,6 +311,8 @@ def section():
             "weight": weight, "pnl": pnl, "src": src, "trend": trend,
             "vs200": vs200, "dd52": dd52, "stop": stop, "dist": dist,
             "flow": flow, "risk": risk, "why": why,
+            "nvdr": (nvdr_flow.cell(t, nvdr_sigs.get(t))
+                     if nvdr_flow else "—"),
         })
     rows.sort(key=lambda r: -r["weight"])
 
@@ -311,10 +322,14 @@ def section():
          "set-trail shadow variants, flow = monthly foreign-flow "
          "z-labels''", "",
          f"book ฿{total:,.0f} · {len(rows)} positions · "
-         f"SET flow {fmonth}: {fz_txt}", "",
+         f"SET flow {fmonth}: {fz_txt}", ""]
+    if nvdr_ctx:
+        L += [f"{nvdr_ctx} — per-name = net NVDR value 20d · "
+              "NVDR%vol · 🔥=NVDR≥10% of underlying vol", ""]
+    L += [
          "{|- class=\"wikitable\" style=\"font-size:0.9em\"",
          "! ticker !! qty !! px !! vs cost !! weight !! vs SMA200 !! "
-         "52w dd !! stop !! dist !! flow !! risk"]
+         "52w dd !! stop !! dist !! flow !! nvdr !! risk"]
     for r in rows:
         pnl = f"{r['pnl']:+.1f}%" if r["pnl"] is not None else "?"
         vs200 = f"{r['vs200']:+.1f}%" if r["vs200"] is not None else "?"
@@ -327,7 +342,7 @@ def section():
             f"|-\n| {r['t']}{stale} || {r['qty']:,.0f} || "
             f"{r['px']:.2f} || {pnl} || {r['weight']:.1f}% || "
             f"{vs200} || {dd52} || {stop} || {dist} || "
-            f"{r['flow'] or '—'} || "
+            f"{r['flow'] or '—'} || {r['nvdr']} || "
             f"'''{r['risk']}''' {r['why']}")
     L += ["|}", ""]
     return L
