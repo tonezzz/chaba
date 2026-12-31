@@ -27,6 +27,11 @@ STATE = REPO / "docs/ssot/kanban/.render-state-board2"
 # /srv/public mount, so each render mirrors them into the app dir where
 # Caddy's file_server exposes them as attachments/<card-id>/<file>
 ATTACH_SRC = REPO / "docs/ssot/kanban/attachments"
+# precompiled Tailwind utilities for the board page — copied into each
+# app dir as tw.css (replaces the cdn.tailwindcss.com runtime compiler,
+# whose post-render style re-injection caused the whole-column flash);
+# rebuild via scripts/board/build-board-tw.sh after template edits
+TW_CSS = REPO / "scripts/board/tw.board.css"
 POLL_SECONDS = 4
 
 # reuse the data pipeline from render-board.py (same dir, dash filename)
@@ -60,7 +65,6 @@ PAGE = r"""<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a1a2e">
   <title>Board</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     html { font-size: 16px; }
     .bg-bg { background-color: #1a1a2e; }
@@ -253,6 +257,12 @@ PAGE = r"""<!doctype html>
                           background:rgba(5,9,20,.55); }
     }
   </style>
+  <!-- Precompiled Tailwind utilities (scripts/board/build-board-tw.sh).
+       Replaces cdn.tailwindcss.com, whose runtime observer re-injected
+       styles after every board render — the whole-column flash. Kept
+       AFTER the custom <style> so utilities win ties, matching the CDN's
+       append-to-head cascade position. -->
+  <link rel="stylesheet" href="tw.css">
 </head>
 <body class="bg-bg text-slate-100 min-h-screen flex flex-col" style="height:100vh">
   <nav class="bg-card border-b border-slate-700 px-3 py-2 flex items-center gap-3">
@@ -3009,6 +3019,7 @@ def main():
                 ensure_ascii=False, default=str))
             app_path.with_name("archive.html").write_text(ARCHIVE_PAGE)
         app_path.write_text(page)
+        shutil.copyfile(TW_CSS, app_path.with_name("tw.css"))
         # ~40-byte build stamp the slim-poll client fetches each tick —
         # mismatch => served page predates this render, reload once
         app_path.with_name("ver.txt").write_text(ver + "\n")
