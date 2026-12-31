@@ -5679,6 +5679,25 @@ jobs:
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Runs the SERVED checkout's dispatcher
     (chaba-tony-dell) like the hand unit; hand OnBootSec=2min vs rendered 1min — accepted drift.
+- id: dispatch-iteration-shadow
+  name: Kanban iteration shadow tick — collect/catalog/decide/ledger (OPS-3866)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 15min
+  timeout: 5m
+  exec: /usr/bin/python3 /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/dispatch_iteration.py --once --repo /home/tony/CascadeProjects/chaba-tony-dell
+  note: >-
+    Phase-2 shadow loop of the production-line complex (card
+    kanban-iteration-control OPS-3866; taxonomy
+    docs/ssot/infrastructure/ssot.production-lines.yml). GET-only by
+    construction — collects board/fleet/lane signals, catalogs work
+    items, scores urgency x resource-fit, appends
+    ~/.local/state/dispatch-iteration/iterations.jsonl. --activate is
+    refused (phase-6 gate); this timer only measures what the loop
+    WOULD do so graduated autonomy is earned on data, not vibes.
+    Runs the SERVED checkout like auto-dispatch; same 15min cadence so
+    plan-vs-actual diffs line up tick-for-tick.
 - id: chaba-archive-digest
   name: Weekly kanban archive digest -> Education lesson
   host: idc03
