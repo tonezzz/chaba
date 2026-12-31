@@ -98,7 +98,7 @@ PAGE = r"""<!doctype html>
     .ex-pill { display:inline-flex; align-items:center; gap:3px; padding:1px 5px;
                border-radius:4px; border:1px solid #334155; background:#0f172a;
                font-size:10px; line-height:1.4; cursor:pointer; color:#cbd5e1;
-               white-space:nowrap; }
+               white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
     .ex-pill:hover { border-color:#64748b; background:#1e293b; }
     .ex-pill.on { border-color:#38bdf8; background:#0c2d42; color:#e0f2fe; }
     .col-list { flex:1; min-height:0; overflow-y:auto; padding:2px 6px 6px; }
@@ -122,6 +122,9 @@ PAGE = r"""<!doctype html>
        hide them with the column strip like the card list (inert on
        board2/3 where #lanes-panel stays in the rail) */
     .col.collapsed #fleet-panel, .col.collapsed #lanes-panel { display:none; }
+    /* board4: give doing extra width when Fleet/Lanes docks are mounted so
+       the host table & executor pills breathe without crowding other columns */
+    .col[data-col="doing"]:not(.collapsed):has(#fleet-panel) { flex:1.65 1 0; min-width:340px; }
     .col-tog { font-size:10px; color:#64748b; line-height:1; }
     .col.collapsed .col-tog { transform:rotate(90deg); }
 
@@ -1219,12 +1222,11 @@ function renderLanes() {
     const denyRetry = (typeof dl.retry_after_s === 'number' && dl.retry_after_s > 0)
       ? Math.round(dl.retry_after_s / 3600) + 'h' : '';
     html += `<div class="text-[11px] text-slate-300 mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">` +
-      `<span>devin sem: cap <b>${dl.cap}</b>` +
+      `<span class="whitespace-nowrap">devin sem: cap <b>${dl.cap}</b>` +
       (dl.effective_cap !== dl.cap ? ` → <b class="text-amber-300">${dl.effective_cap}</b>` : '') +
-      ` · inflight <b>${inflight}</b>` +
-      (dayStats && dayStats.rate_limits ? ` · <span class="text-amber-300">${dayStats.rate_limits} 429s</span>` : '') +
-      `</span>` +
-      (deny ? `<span class="px-1 rounded bg-red-950/70 border border-red-700/60 text-red-200 text-[10px]">⛔ ${esc(deny)}${denyRetry ? ' · ' + denyRetry : ''}</span>` : '') +
+      ` · inflight <b>${inflight}</b></span>` +
+      (dayStats && dayStats.rate_limits ? `<span class="text-amber-300 whitespace-nowrap">${dayStats.rate_limits} 429s</span>` : '') +
+      (deny ? `<span class="px-1 rounded bg-red-950/70 border border-red-700/60 text-red-200 text-[10px] whitespace-nowrap">⛔ ${esc(deny)}${denyRetry ? ' · ' + denyRetry : ''}</span>` : '') +
       `</div>`;
   }
   // aggregate per-executor readiness + active runs from /ready meta
@@ -1285,10 +1287,8 @@ function renderLanes() {
     const bits = [];
     if (ready.length) bits.push(ready.join(','));
     else if (hold.length) bits.push('hold');
-    if (an) bits.push(an + (poolCap[p] ? '/' + poolCap[p] : '') + ' run');
+    if (an) bits.push(an + (poolCap[p] ? '/' + poolCap[p] : ''));
     if (qn) bits.push(qn + 'q');
-    if (p === 'antigravity' && metaInfo && (metaInfo.auth || modelShort))
-      bits.push([metaInfo.auth, modelShort].filter(Boolean).join('·'));
     const tipParts = [`click to filter board by ex:${p}`,
       `${qn} queued`, `${an} active`];
     if (ready.length) tipParts.push(`ready: ${ready.join(', ')}`);
