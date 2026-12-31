@@ -1,0 +1,105 @@
+title: 'Trading tracks consolidation — per-track entry CLIs over trading_core'
+subtitle: OPS-3710 close-out — scripts/trading/{vi,set,gold}/ are now runnable track CLIs
+card: trading-tracks-consolidation
+date: 2027-01-01
+icon: console
+
+context: >
+  Card spec: collapse the ~61 flat vi-*/set-*/gold-* scripts into tracks,
+  each with ONE entry CLI importing trading_core, per-experiment scripts
+  invoked not copied, ssot.jobs.yml ExecStarts updated atomically.
+  Waves 1+2 (PRs #619, #623, merged 2026-12-31) did the moves: all vi-*
+  -> scripts/trading/vi/, set/gold ops wrappers + settrade_* ->
+  scripts/trading/{set,gold}/, ExecStarts + generated units re-rendered.
+  This dispatch added the missing CLI layer and re-verified the done
+  condition end-to-end.
+
+layout:
+  vi-quant: >
+    scripts/trading/vi/ — 49 scripts (score/paper/evaluate/us-*/flags/
+    backtest/th-*/cohort/decay/div/fcf/observer/rank/scoreboard/
+    skill-eval/verdict) + commit wrappers. Entry:
+    `python3 scripts/trading/vi <script> [args...]`.
+  set-research: >
+    scripts/trading/set/ (settrade_aihub_portfolio, settrade_email_sync,
+    4 commit wrappers) + experiments/gold-thb-usd-causality/{live,
+    research}/ set-named scripts (set_*, *_set_*, set50_*) +
+    scripts/{lab,ops}/settrade_* + experiments/fdi-sector-impact set_*
+    files. Entry: `python3 scripts/trading/set <script> [args...]`.
+  gold: >
+    scripts/trading/gold/ (gold-thb-usd-data-commit.sh) + the whole
+    experiments/gold-thb-usd-causality lab minus set-claimed files
+    (root *.py + live/+research/ non-set scripts — the experiment IS
+    the gold-thb-usd lab). Entry: `python3 scripts/trading/gold
+    <script> [args...]`.
+  misc: >
+    scripts/candle-backtest.py stays at scripts/ top level per spec
+    ("stays shared or moves into core") — it already imports
+    trading_core.market_data.bars.
+  partition_rule: >
+    Inside experiments/gold-thb-usd-causality/, a script belongs to the
+    set track iff its stem matches set_*, *_set_*, or set50_*; all
+    other experiment scripts are gold-lab scope. Name-based, documented
+    in scripts/trading/gold/__main__.py.
+
+cli:
+  dispatcher: scripts/trading/_trackcli.py
+  entries: 'scripts/trading/{vi,set,gold}/__main__.py — `python3 <dir>` runs __main__'
+  features:
+    - "--list inventories the track's scripts with repo-relative paths"
+    - "--status reports trading_core.registry status_counts + script count"
+    - subcommand = file stem; unambiguous normalized suffixes resolve
+      (e.g. `vi us-score`, `set paper-trade`)
+    - everything after the script name passes through verbatim — the
+      underlying script's own --help/flags are never eaten
+    - .sh wrappers dispatch via bash; experiment .py prefer the
+      experiment's .venv/bin/python when present (prod parity), else
+      sys.executable; cwd = repo root or experiment root matching the
+      jobs' `cd` convention
+  note: >
+    Jobs keep their direct ExecStart paths — the CLI is the discovery +
+    uniform-invocation layer for humans/agents, not a job dependency.
+    experiments/trading-strategy-eval/ is OPS-3709's tree and is not
+    indexed by these CLIs.
+
+fixes:
+  - >
+    scripts/trading_core/registry.py: DEFAULT_REGISTRY used
+    parents[3] but the file sits at scripts/trading_core/registry.py
+    (repo root = parents[2]) — latent off-by-one from OPS-3707, broke
+    on first real consumer (`--status`). Fixed to parents[2].
+
+verification_2027_01_01:
+  execstart_audit: >
+    All ssot.jobs.yml exec/cd-relative script paths under scripts/,
+    experiments/, systemd/, ansible/ resolve in the repo (121 tokens
+    checked; the only misses are non-trading jobs pointing at sibling
+    checkouts ada-voice/trade or genuinely-absent ada/ops scripts —
+    pre-existing drift unrelated to this card).
+  loose_scripts: >
+    scripts/ top level has zero vi-*/set-*/gold-* loose trading
+    scripts. Remaining trading-adjacent top-level files are spec-exempt:
+    candle-backtest.py (shared), portfolio_*/picks-tracker/etoro-*/
+    tns-estatement-positions/royal-group-study/trade-lesson-* (not in
+    the spec's track groups).
+  dry_runs:
+    vi-paper-refresh: >
+      `VI_PAPER_LEDGER=<scratch> VI_PAPER_REPORT_DIR=<scratch>
+      VI_PAPER_NOTIFY_DRYRUN=1 VI_AUTO_PROMOTE=0 python3
+      scripts/trading/vi/vi-paper.py refresh --thai 10` on con01 —
+      rc=0; universe fetch, 10 names scored with all shadow scorers,
+      83/83 bars, 14 shadow NAVs, top-quintile select=3, ledger+report
+      written to scratch only. (`--thai 2` correctly trips the
+      >=3-selected guard — abort path verified too.)
+    set-paper-trade: >
+      `python3 scripts/trading/set set-paper-trade --from 2026-12-12
+      --tag cli-dryrun` with HOME=<scratch> — rc=0; ledger/trades/
+      summary written to scratch ~/set-eval/paper only; experiment
+      .venv auto-selected by the CLI.
+    gold-paper-trade: >
+      `python3 scripts/trading/gold paper-trade --from 2026-12-01
+      --tag cli-dryrun` with HOME=<scratch> (scratch
+      ~/CascadeProjects/chaba -> worktree symlink feeds the script's
+      HOME-relative LAB path) — rc=0; artifacts in scratch
+      ~/gold-eval/paper only.
+  tests: '83 vi/candle pytest green; py_compile clean on all new files'
