@@ -1,6 +1,6 @@
 id: job-mddb-follower-con01-bind-addr
 title: 'mddb-follower con01: bind cannot-assign-requested-address (restart x11)'
-column: backlog
+column: doing
 updated: 2026-12-31 15:57
 spec: 'Job mddb-follower.service on con01 dies with `listen tcp 100.72.146.39:11123: bind: cannot assign requested
   address` (restart counter 11, journalctl --user -u mddb-follower.service). Tailscale IP not present when unit
@@ -694,12 +694,19 @@ comms:
 - at: 2026-12-31 15:57
   from: chaba
   text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-31 15:57
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798702215
   task_class: report_triage
   executor: antigravity
   executor_source: queue
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-31 15:57
 ansible: ansible/playbooks/jobs-units-converge.yml
