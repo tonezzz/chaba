@@ -2968,5 +2968,36 @@ class SpecGapChainBudgetTest(unittest.TestCase):
             .get("spec_cov_carded"), live["id"])
 
 
+class NonGitExecutorSkipTest(unittest.TestCase):
+    """Non-git executors (hermes, nlm_batch) never create worktrees or
+    branches — sweep_card must skip them without probing or flagging."""
+
+    def test_skips_hermes_and_nlm_batch_without_probe_or_flag(self):
+        cases = (
+            ("hermes", "doing", "running"),
+            ("hermes", "review", "done"),
+            ("nlm_batch", "doing", "running"),
+            ("nlm_batch", "review", "done"),
+        )
+        for ex, col, st in cases:
+            card = {
+                "id": f"nongit-{ex}-{col}",
+                "column": col,
+                "action": {
+                    "type": "dispatch",
+                    "executor": ex,
+                    "status": st,
+                    "runner": "idc02",
+                    "task_id": f"nongit-{ex}-123",
+                },
+            }
+            with self.subTest(executor=ex, column=col, status=st):
+                with mock.patch.object(ms, "session_probe") as mp, \
+                        mock.patch.object(ms, "flag_once") as mf:
+                    self.assertFalse(ms.sweep_card(card, {}, dry=False))
+                    mp.assert_not_called()
+                    mf.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
