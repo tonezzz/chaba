@@ -1,7 +1,7 @@
 id: bench-v2-recurring-event-qrel-staleness
 title: 'bench v2: recurring-event qrels go stale under newest-sibling dedupe'
 column: doing
-updated: 2027-01-01 00:15
+updated: 2027-01-01 00:16
 priority: medium
 tags:
 - bench
@@ -36,6 +36,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270101-000202-follow-up-from-ops-3762-weavia
+  sweep:
+    stale_running: 2027-01-01 00:16
 comms:
 - at: 2026-12-31 02:01
   from: chaba
@@ -555,6 +557,10 @@ comms:
     reports match_kind=exact|group + cross_dir_siblings diagnostics; --strict-qrels A/B flag. Bench v2 rerun live:
     weaviate recall@5 0.875->0.9583 — i01/i02 flip to HIT rank1 match_kind=group (i02 pinned file even deleted from
     git, siblings still resolve); k05 stays rank-6 miss but now EXP'
+- at: 2027-01-01 00:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20270101-000202-follow-up-from-ops-3762-weavia no longer active on tony-omen but
+    card still says running — sweeping its branch'
 ref: BEN-3793
 claim:
   since: 2027-01-01 00:00
