@@ -1,7 +1,7 @@
 id: colab-pack-wave-backlog-gpu-llm-cards
 title: Colab pack wave — convert backlog GPU/LLM cards into queue packs for T4 efficiency
 column: backlog
-updated: 2026-12-30 17:06
+updated: 2026-12-31 16:28
 brief: 'Backlog scan 2026-12-29 found ~8 cards shaped for the Colab T4 lane. Plan: package them as ada-nest packs
   so the batch lane drains them during idle windows (keepalive amortizes reprovision; est_ccu tracked per pack).'
 priority: medium
@@ -104,3 +104,10 @@ comms:
     has a 40-try escalating-backoff budget (~hours per slice) and is still running on tony-dell (fetch3.log). Fixed
     a real bug found mid-flight: bad-json GDELT responses were being cached as empty slices (poisoned window) —
     now skipped, fix on both fetchers (95a4561). Watcher auto-pub'
+- at: 2026-12-31 16:28
+  from: devin
+  text: 'SET-pack GDELT status 2026-12-31 ~09:30Z: ~30h continuous 429s. Just proved it is IP-level throttling on
+    idc03 egress — even query=thailand (trivial) returns the rate-limit page. Fetch-loop still running (attempt
+    6/20, try 5/40) so it keeps grinding, but the pre-agreed fallbacks (simpler THEME / shorter window) will NOT
+    help — the block is per-IP not per-query. Real options: (a) keep grinding and hope the IP block decays (datacenter
+    ASN blocks can last days); (b) switch fetch source — Google New'
