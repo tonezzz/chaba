@@ -1,0 +1,74 @@
+id: forecast-postgres-mirror-reconcile
+title: Forecast Postgres mirror reconcile/backfill — one canonical prediction missing
+column: backlog
+updated: 2026-12-31 20:54
+brief: Postgres forecast mirror is best-effort and has no reconciliation pass; JSONL canonical currently has 432
+  unique predictions vs Postgres 431.
+priority: medium
+tags:
+- forecast,data-quality,postgres,gold
+spec: 'Verified 2026-12-31 on tony-dell: ~/gold-eval/forecast/predictions.jsonl has 432 rows / 432 unique prediction_id.
+  chaba-postgres-16 chaba.forecast_predictions has 431 rows / 431 unique ids. Missing id 31d2bbd688f7cb37d53cd25f,
+  created_ts 2026-12-14T13:01:08Z, producer gold_tg_report.py, asset XAU_THB_BG — plausibly the first row predating
+  the mirror. There are zero extra DB ids, so this is a backfill/reconcile gap rather than divergence. Also pg_stat_user_tables
+  n_live_tup reports 0 for forecast tables even though exact COUNT(*) returns rows, so data-asset-catalog-db approximate
+  row counts are misleading until ANALYZE/exact-count probing. Done-when: a bounded reconcile/backfill path inserts
+  missing JSONL predictions/resolutions idempotently (ON CONFLICT DO NOTHING), verifies JSONL-vs-PG id-set equality,
+  and the DB catalog either exact-counts small forecast tables or labels pg_stat values as estimates.'
+ansible: none
+ref: MED-3885
+comms:
+- at: 2026-12-31 20:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); aihub-bridge-auth-token-activation (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares backfill,
+    canonical, jsonl)'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-backfill-sweep'' (backlog/idle shares backfill, effort)'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-usd-pressure-rotation-portfolio-validation'' (backlog/idle
+    shares rather, row)'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares exact)'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-flow-composite'' (doing/running shares xau)'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''longer-horizon-jump-hazard-score-decay-a-49b3c6'' (backlog/idle
+    shares prediction)'
+- at: 2026-12-31 20:54
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31, ansible=none by devin: Live evidence verified on tony-dell by direct
+    JSONL/podman psql comparison; no host-service change required for investigation'
+- at: 2026-12-31 20:54
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+spec_verified: '2026-12-31'
