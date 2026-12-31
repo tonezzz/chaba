@@ -1,0 +1,73 @@
+id: job-run-index
+title: 'P5: job-run index — generated catalog over docs/ssot/jobs/** (1749 records, no index)'
+column: backlog
+updated: 2026-12-31 14:44
+brief: 'docs/ssot/jobs/<domain>/<date>-<slug>.yml holds ~1749 job-run records across ~40 domain folders with no
+  index. Generate docs/ssot/generated/job-runs.yml (or per-domain views) so ''what ran recently'' is queryable and
+  feeds the program catalog''s activity signal. Epic: program-catalog (KNB-3827) — independent of P1, same pattern.'
+priority: low
+program: chaba-ci
+tags:
+- catalog
+- ssot
+- jobs
+spec: "SCOPE (P5 of epic program-catalog / KNB-3827 — can run parallel to P1, same renderer pattern):\n\n1. Survey
+  docs/ssot/jobs/ record schema first — records carry title/date/dispatch/card/ref/parent/source/summary/changes/verified
+  (see docs/ssot/jobs/infrastructure/2026-12-30-runner-tooling-manifest-schema-gaps.yml for a full example). Schema
+  may vary by era — the indexer must tolerate missing fields.\n\n2. scripts/render-job-runs-catalog.py -> docs/ssot/generated/job-runs.yml:\n
+  \  - Per-domain blocks (folder name = domain): count, last_run date, recent N records (date, slug, card ref if
+  present, one-line summary).\n   - Cross-domain 'recent' view: last 30d runs sorted by date.\n   - DO-NOT-EDIT
+  header, deterministic output, --out/--days/--json flags — mirror render-jobs-catalog.py.\n   - Domain folder names
+  roughly correspond to programs (ada, gev, yt-dub, trading, kanban, infrastructure...) — emit a `program_hint`
+  mapping table; P1's last_activity can consume this later (note the integration point in the file header, don't
+  build the coupling in v1).\n\n3. Tests mirroring the renderer test pattern; freshness check alongside P1's.\n\n4.
+  Optional v2 (note in spec, don't build): feed job-run recency into program-catalog last_activity.\n\nDONE WHEN:
+  generated index committed; `python3 scripts/render-job-runs-catalog.py --days 30` answers 'what ran this month'
+  per domain; tests green; freshness wired."
+verify: generated/job-runs.yml committed; spot-check 3 domains against raw files; pytest green; re-run produces
+  zero diff.
+ref: OPS-3832
+comms:
+- at: 2026-12-31 14:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ssot-jobs-yaml-lint-at-write-door (docs/ssot/jobs);
+    vi-set-fcf-scorer-consumer (docs/ssot/jobs); weaviate-cms-pages-bench-arm-mddb-export (docs/ssot/jobs) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-surfaces'' (backlog/idle shares 3827, committed,
+    epic, generated, knb, render)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-backfill-sweep'' (backlog/idle shares 3827, dub, epic,
+    knb, slug)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-renderer'' (backlog/idle shares 3827, build, emit,
+    epic, freshness, generated)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog'' (backlog/idle shares emit, epic, generated, manifest,
+    pattern, renderer)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares change, edit,
+    field, line)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares deterministic, domain)'
+- at: 2026-12-31 14:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares generate, scope)'
+- at: 2026-12-31 14:44
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31 by devin: refs verified live in session 2026-12-31'
+spec_verified: '2026-12-31'
