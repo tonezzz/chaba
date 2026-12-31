@@ -1,7 +1,7 @@
 id: roster-shim-idc03-install
 title: Install roster-shim on idc03 — /apps/roster-shim mount 502s (upstream never deployed)
 column: doing
-updated: 2027-01-01 00:59
+updated: 2027-01-01 01:02
 brief: 'Found during ada-persona-split-leftovers serve-drift check: ssot.routes.yml idc03-serve.mounts declares
   /apps/roster-shim -> 127.0.0.1:8796 and the mount IS live in the node edge config, but nothing listens on :8796
   — roster page devin/nest lanes 502. Root cause: card roster-devin-nest-shims (done 2026-11-24) shipped stacks/services/roster-shim/
@@ -34,14 +34,11 @@ action:
   sweep:
     close_held: 2026-12-31 01:31
     spec_cov_carded: roster-shim-idc03-install-spec-gap
+    stale_running: 2027-01-01 01:02
   runner: tony-macbook
   task_id: 20270101-005141-on-idc03-1-run-stacks-services
 ref: SYS-3675
 comms:
-- at: 2026-12-29 23:13
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''ada-persona-split-leftovers'' (doing/running shares leftover, mount,
-    persona, serve, split)'
 - at: 2026-12-29 23:13
   from: chaba
   text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares config,
@@ -747,6 +744,10 @@ comms:
     Tony answered the seed request 2026-12-31 — "Seeded — devin/nest lanes connect"; key locations recorded (idc03
     env file + tony-macbook roster-bootstrap.txt/roster-keys.json). (4) verify.sh idc03 all green: health 200 x2,
     bad-key close 4401 x2, good-key ready+history+turn missing=none '
+- at: 2027-01-01 01:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20270101-005141-on-idc03-1-run-stacks-services no longer active on tony-macbook
+    but card still says running — sweeping its branch'
 spec_verified: '2026-12-29'
 ansible: 'na: self-contained install.sh in stacks/services/roster-shim (venv+user unit), no playbook covers it'
 claim:
@@ -768,3 +769,4 @@ requests:
   suggested: Seeded — devin/nest lanes connect
   answer: Seeded — devin/nest lanes connect
 review_kind: verify
+awaiting_action: true
