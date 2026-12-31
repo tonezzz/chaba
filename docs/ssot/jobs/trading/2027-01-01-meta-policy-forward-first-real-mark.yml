@@ -1,0 +1,78 @@
+title: Meta-policy forward shadow — first-real-mark timing verified (corrected to 2027-02-02)
+subtitle: spec-gap remainder of trading-meta-policy-forward-shadow-install —
+  done-when "first real-mark run rc=0 after January ledger rows exist" resolved
+  as documented-reason-not-fired; earlier Jan-2 estimate corrected
+icon: flask
+
+card: trading-meta-policy-forward-shadow-install-spec-gap
+parent_card: trading-meta-policy-forward-shadow-install
+date: 2027-01-01
+ops: OPS-3430
+report:
+  status: done
+  completed_at: "2027-01-01"
+  dispatch: dispatch/25700101-015955-remainder-of-trading-meta-poli
+  summary: |
+    VERIFIED on tony-dell 2027-01-01 ~02:00 ICT:
+
+      * meta-policy-forward.timer enabled+active, next fire
+        2027-01-02 08:33 ICT (monthly *-*-02 08:30 + rand); LAST=never
+        (first scheduled fire is Jan-2 — the Dec-31 00:57 run was the
+        install-time manual verification, Result=success rc=0).
+      * meta-policy-forward-daily.timer enabled+active; ran on
+        schedule 2026-12-31 09:41 Result=success rc=0 (job-emit ok),
+        next fire 2027-01-01 09:44. Daily-grid shadow books already
+        accrue REAL marks: shadow-meta-{vol-target,dd-breaker,
+        cadence-dual-mom}.nav.csv have 5 marks each through
+        2026-12-30 (state-daily.json last_date=2026-12-30).
+      * set-sector-paper.timer next fire 2027-01-02 07:44 ICT.
+      * oos ledger absent: ~/set-eval/paper has NO
+        ledger_sector_sector-mom12-oos_mom12_regime6m*.csv — the
+        monthly runner correctly takes the graceful empty-ledger
+        path (summary.json forward_rows=0).
+
+    CORRECTED TIMELINE (supersedes the Jan-2 estimate in
+    2026-12-31-meta-policy-forward-jobs-install.yml):
+
+    The -oos ledger (live/set_sector_paper.py --from 2026-12-14
+    --tag sector-mom12-oos) writes one row per month-end PAIR
+    (date=decision month-end, earn_month=next month-end). A row for
+    decision date D can only be written once the NEXT month-end's
+    prices exist. The first eligible decision month-end is
+    2026-12-31, whose earn_month is the January month-end (~Jan 29)
+    — so its row is written by the 2027-02-02 set-sector-paper run,
+    NOT 2027-01-02.
+
+    Verified empirically: month_ends() over live set.csv (ends
+    2026-12-30; Dec-31 bar lands in this morning's refresh) yields
+    ZERO eligible oos rows both now and after the Dec-31 bar is
+    added — 2026-12-31/2026-12-30 is always the LAST month-end with
+    no successor until January data accrues.
+
+    EXPECTED CADENCE:
+      2027-01-02 07:44  set-sector-paper: full-history ledger gains
+                        (2026-11-30 -> 2026-12-31) row; -oos still
+                        empty ("no rows").
+      2027-01-02 08:33  meta-policy-forward: empty-ledger rc=0 —
+                        expected, NOT the first real-mark run.
+      2027-02-02 07:44  set-sector-paper writes FIRST oos row
+                        (date=2026-12-31, earn_month~2027-01-29).
+      2027-02-02 08:33  meta-policy-forward FIRST REAL-MARK RUN —
+                        shadow-<rule>.nav.csv get their first rows
+                        (nav ~0.998 for invested rules after entry
+                        cost), state.json last_decision=2026-12-31.
+      2027-03-02        second oos row (2027-01-29 decision) lands;
+                        first NONZERO monthly return credited.
+
+    VERIFY on/after 2027-02-02:
+      ssh tony-dell 'systemctl --user show meta-policy-forward.service \
+        -p Result -p ExecMainStatus'
+      ls ~/set-eval/paper/ledger_sector_sector-mom12-oos_mom12_regime6m*.csv
+      tail ~/set-eval/meta-policy-forward.log
+      cat ~/CascadeProjects/chaba/docs/reports/trading-strategy-eval/meta-policy/forward/summary.json
+      head ~/CascadeProjects/chaba/docs/reports/trading-strategy-eval/meta-policy/forward/shadow-*.nav.csv
+
+    Failure coverage: emit_run=true on both jobs — job-emit records
+    every run to ~/var/chaba/reports/job-runs.jsonl and the fleet
+    jobs sweep cards failed units, so a silent Feb-2 miss surfaces
+    through normal job-health monitoring.

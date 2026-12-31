@@ -58,6 +58,18 @@ report:
     from the committed 2026-12-26 seed state; the first job-run
     marks rebuild extends them through the latest close.
 
+    CORRECTION (2027-01-01, card
+    trading-meta-policy-forward-shadow-install-spec-gap): the
+    first-real-mark date above is WRONG by one month. The -oos
+    ledger marks month-end PAIRS (decision month-end + next
+    month-end as earn_month), so the 2026-12-31 decision row needs
+    January month-end prices (~2027-01-29) and is written by the
+    2027-02-02 set-sector-paper run — the 2027-01-02 fires of both
+    jobs still see zero eligible oos rows (verified by month_ends
+    simulation). meta-policy-forward's first real-mark run is
+    2027-02-02 ~08:33 ICT. See
+    docs/ssot/jobs/trading/2027-01-01-meta-policy-forward-first-real-mark.yml.
+
     Install mechanics: units scp'd to ~/.config/systemd/user +
     daemon-reload + enable --now ahead of merge (dispatch evidence
     path); jobs-units-converge will reinstall the identical committed
