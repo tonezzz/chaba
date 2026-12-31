@@ -1,0 +1,68 @@
+id: saturation-shed-long-active-starves-jobs
+title: idc03 saturation-shed long-active — control/data jobs starved
+column: backlog
+updated: 2026-12-31 20:44
+brief: Catalog scan found saturation-shed active ~22h; hundreds of job skips/hour including watchdogs and data producers.
+priority: high
+tags:
+- ops,idc03,saturation-shed,follow-up
+spec: 'Evidence 2026-12-31 ~20:43 ICT: after OPS-3744, /home/tony/var/chaba/state/saturation-shed.active has remained
+  active nearly continuously since 2026-12-30 15:45Z. journalctl --user --since "1 hour ago" shows 471 lines containing
+  saturation-shed.active. Skipped units include log-shipper-severe, deploy-window, gold-ext-watchdog, kasset-ext-watchdog,
+  fix-guard, chaba-report-watch plus normal batch jobs. Load at sample was only 3.51 4.10 4.67 on 4 cores (load/core
+  0.675 in latest sample, exit_streak=2), but the flag remains because the 1m load occasionally resets the 5-cool-sample
+  streak. Impact: data/catalog freshness is degrading; e.g. idc03 news_candidates last write 2026-12-30 10:36Z.
+  Decide/fix: (a) exempt observability/control-plane watchdogs + critical data producers, and/or (b) use load5 or
+  a higher/less brittle clear condition, while preserving the goal of shedding non-essential work during real saturation.
+  Done-when: control-plane watchdogs are not skipped during moderate load, the flag clears after sustained normal
+  load, and data producers resume without disabling saturation protection.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3884
+comms:
+- at: 2026-12-31 20:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''open-jev-memory-footprint-omen-con01'' (backlog/queued shares critical,
+    ict, plu, sustained)'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-selftest-actionable-and-ws'' (review/idle shares clear,
+    exempt)'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-distinguish-saturation-shed-388b6a'' (backlog/idle
+    shares producer, saturation, shed, skip)'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares higher, non, scan)'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares candidate,
+    impact, show)'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares line, starve)'
+- at: 2026-12-31 20:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, ict)'
