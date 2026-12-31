@@ -1,7 +1,7 @@
 id: kanban-iteration-control
 title: Kanban iteration control — resource/urgency dispatch loop + consolidated ansible audit cycle
 column: doing
-updated: 2026-12-31 20:14
+updated: 2026-12-31 20:19
 priority: high
 tags:
 - dispatch
@@ -178,4 +178,10 @@ comms:
     --emit-inbox bridges eval outputs into COLLECT: unsafe>0/gold-coverage<0.5/all-blocked -> focus-inbox, clean-streak==min_clean_runs
     -> promotion ask (human gate kept). (3) bench-kanban-triage-daily unit reinstalled with --emit-inbox; first
     live signal possible at tomorrow 0'
+- at: 2026-12-31 20:19
+  from: devin
+  text: 'Stage-1 dry-run actuation shipped as PR #657 (auto-merge armed, stacked on #651): would-assess-drift verdicts
+    now run ansible --check --diff via ansible-run.sh, results land as would_apply in iterations.jsonl. runner-auto-<host>
+    findings are --limit scoped (~25s vs >10min fleet). New hourly job dispatch-iteration-dryrun on tony_dell (ansible
+    controller). Live-verified: found real runner-agent drift on idc03 read-only. This is the Stage-2 evidence base.'
 spec_verified: '2026-12-31'
