@@ -1,7 +1,7 @@
 id: ada-voice-land-chaba-mode-summary-deploy
 title: 'ada-voice: land CHABA_MEMORY session-summary fix + prod deploy gate'
-column: review
-updated: 2026-12-31 07:52
+column: backlog
+updated: 2026-12-31 07:53
 brief: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane). Lands stranded commit bfe62e5b
   (CHABA_MEMORY=1 guest lanes skip _update_summary MDDB/bank writes — kills the KeyError ''personal'' bank spam
   on ada-guest :8011) onto ada-voice origin/main, then deploy-preflight owns the idc03 prod deploy on approve.'
@@ -91,17 +91,14 @@ action:
   - scripts/tool-lint.py
   - tests/test_memory_banks.py
   - tests/test_memory_pending.py
-  status: done
-  queued_at: 1798625721
-  attempts: 2
+  status: queued
+  queued_at: 1798678391
+  attempts: 0
   sweep:
     stale_running: 2026-12-30 17:15
     close_held: 2026-12-31 00:45
     spec_cov_carded: ada-voice-land-chaba-mode-summary-deploy-spec-gap
-  verified: true
   last_failure: unit did not exit 0 (exit_code=1) — unmerged partial work isn't auto-merged
-  runner: tony-macbook
-  task_id: 20261231-001621-land-deploy-dispatch-carries-d
   result: 'exit=0 /share/devin-dispatch/tasks/20261231-001621-land-deploy-dispatch-carries-d/transcript.json | devin-task-20261231-001621-land-deploy-dispatch-carries-d.service:
     Consumed 20.444s CPU time over 1min 43.820s wall clock time, 411.6M memory peak.'
 deploy:
@@ -543,6 +540,16 @@ comms:
 - at: 2026-12-31 07:52
   from: chaba
   text: 'deploy gate: approved — running ~/.local/bin/deploy-ada.sh on idc03'
+- at: 2026-12-31 07:53
+  from: tony
+  text: queued for processing
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt,
+    host:idc03, host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted
+    hints, verify before parall'
 claim:
   since: 2026-12-31 00:15
 review_kind: verify
@@ -569,4 +576,3 @@ requests:
   - abort — do not deploy
   suggested: hold — keep merged, do not deploy
   answer: approve — run the deploy now
-awaiting_action: true
