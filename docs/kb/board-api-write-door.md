@@ -135,7 +135,10 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   `/card-set`, and `/action do=queue|retry` refuse the pin when
   `action.lane_envelope` is absent or empty — the error is
   `action.executor=opencode requires action.lane_envelope — stage
-  action.lane_envelope or drop the executor pin`. `/card-set` does not
+  action.lane_envelope or drop the executor pin`. Live-verified
+  2026-12-31 after PR #611 deployed: a `/card` probe carrying that invalid
+  pin returned HTTP 400 with the same error and left no card behind.
+  `/card-set` does not
   author envelopes; the normal route is to leave `executor` unset and
   pin `lane=free_lane` so queue-time staging derives the envelope, or
   re-pin/clear the executor. A routing edit that invalidates an already
