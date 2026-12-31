@@ -1,7 +1,7 @@
 id: shed-backup-window-exempt-backups
 title: saturation-shed ate the idc03 backup window — exempt backup jobs
-column: doing
-updated: 2026-12-31 16:19
+column: done
+updated: 2026-12-31 16:23
 brief: '2026-12-31: saturation-shed.active existed during the 03:00-04:30 backup window; obsidian-vault-backup,
   secrets-backup, yomi-backup, restic all skipped via ConditionPathExists (skip reports Result=success — silent).
   backup-auto-freshness flagged 4 stale heartbeats ~33h. Flag cleared since but load stays 2.7-4.3 so tonight may
@@ -64,3 +64,15 @@ comms:
 - at: 2026-12-31 16:19
   from: chaba
   text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares since, success)'
+- at: 2026-12-31 16:23
+  from: devin
+  text: 'DONE + deployed. d2d931ddf4a on master: added 8 backup-family ids to config.saturation_shed.idc03.exempt_jobs;
+    rendered idc03 units re-installed on host (render-jobs --install), daemon-reloaded. Verified live: all 7 backup/watch
+    units no longer carry ConditionPathExists=!saturation-shed.active. Tonight''s 03:00 window runs regardless of
+    load. Follow-up noted in spec: max shed-duration cap still open (hysteresis only exits at load<=1.0 — multi-day
+    saturation = indefinite shed for non-exempt jobs).'
+- at: 2026-12-31 16:23
+  from: devin
+  text: closed by devin
+action:
+  status: done
