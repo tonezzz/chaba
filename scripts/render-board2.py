@@ -181,6 +181,12 @@ PAGE = r"""<!doctype html>
       100%{box-shadow:0 0 0 0 rgba(56,189,248,0);} }
     /* fleet host dot — green pulse = actively claiming (board4 table) */
     .fdot-live { animation:fdotpulse 1.6s infinite; }
+    /* narrow viewports: tighten the fleet table so it fits the doing
+       column instead of relying on overflow scroll alone */
+    @media (max-width: 900px) {
+      #fleet-panel table { font-size:10px; }
+      #fleet-panel td, #fleet-panel th { padding-right:4px; }
+    }
     @keyframes fdotpulse {
       0%{box-shadow:0 0 0 0 rgba(110,231,183,.55);}
       70%{box-shadow:0 0 0 5px rgba(110,231,183,0);}
@@ -2093,6 +2099,17 @@ B4_BLOCK_JS = r"""
 // it inside the doing column on every board render
 { const _rl = document.querySelector('#rail #lanes-panel');
   if (_rl) _rl.remove(); }
+// fleet table column sort — null key keeps the default
+// active→eligible→name order; delegated click survives board re-renders
+let fleetSortKey = null, fleetSortDir = 1;
+document.getElementById('board').addEventListener('click', (e) => {
+  const th = e.target.closest('th[data-fsort]');
+  if (!th) return;
+  const k = th.dataset.fsort;
+  if (fleetSortKey === k) fleetSortDir = -fleetSortDir;
+  else { fleetSortKey = k; fleetSortDir = 1; }
+  renderFleet();
+});
 function hostShort(h) { return String(h || '?').replace(/^tony-/, ''); }
 function agoS(s) {
   s = Math.max(0, Math.round(s || 0));
@@ -2222,17 +2239,47 @@ function renderFleet() {
       if (!w) return '';
       return Object.entries(w).sort((a, b) => b[1] - a[1])[0][0];
     };
+    // clickable column sort — null key keeps the default
+    // active→eligible→name order; click toggles asc/desc per column
+    if (fleetSortKey) {
+      const fvLoad = h => {
+        const v = fvBy[String(h).replace(/-/g, '_')];
+        const n = v && v.load;
+        return (typeof n === 'number' && isFinite(n)) ? n : -1;
+      };
+      const sortVal = {
+        host: h => hostShort(h).toLowerCase(),
+        hb: h => (hosts[h] || {}).stale ? 1e15 : (((hosts[h] || {}).age_s) ?? 1e15),
+        vit: fvLoad,
+        act: h => ((hosts[h] || {}).active || []).length,
+        elig: h => canClaim[h] || 0,
+        blk: h => blk[h] || 0,
+        nrpt: h => unr[h] || 0,
+        run: h => runOn[h] || 0,
+        next: h => nextPos[h] ?? 1e9,
+        why: topWhy,
+      }[fleetSortKey];
+      if (sortVal) names.sort((a, b) => {
+        const va = sortVal(a), vb = sortVal(b);
+        const c = (typeof va === 'string')
+          ? va.localeCompare(String(vb)) : (va || 0) - (vb || 0);
+        return c * fleetSortDir || a.localeCompare(b);
+      });
+    }
+    const fth = (key, label, right, tip) =>
+      `<th data-fsort="${key}" class="pr-2 font-normal cursor-pointer select-none hover:text-slate-300${right ? ' text-right' : ''}" title="${esc(tip || 'click to sort')}">${label}${fleetSortKey === key ? (fleetSortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
     body += '<div class="mt-1.5 overflow-x-auto"><table class="w-full text-[11px] leading-4">' +
       '<thead><tr class="text-slate-500 text-left whitespace-nowrap">' +
-      '<th class="pr-2 font-normal" title="dot: green=pulse claiming · green=idle available · amber=self-gated (overload/disk/cap) · red=stale heartbeat · grey+⊘=policy-blocked">host</th><th class="pr-2 font-normal">hb</th>' +
-      '<th class="pr-2 font-normal" title="machine vitals from the fleet-status snapshot (~daily): load1 · mem avail% · disk used%">vitals</th>' +
-      '<th class="pr-2 font-normal text-right" title="live runner claims">▶</th>' +
-      '<th class="pr-2 font-normal text-right" title="queued cards this host can claim">+elig</th>' +
-      '<th class="pr-2 font-normal text-right" title="blocked verdicts">~blk</th>' +
-      '<th class="pr-2 font-normal text-right" title="queued cards this host sent no verdict for">?nrpt</th>' +
-      '<th class="pr-2 font-normal text-right" title="running cards on host">run</th>' +
-      '<th class="pr-2 font-normal text-right" title="lowest queue pos this host can claim">next</th>' +
-      '<th class="font-normal" title="most common block reason">block reason</th>' +
+      fth('host', 'host', false, 'dot: green=pulse claiming · green=idle available · amber=self-gated (overload/disk/cap) · red=stale heartbeat · grey+⊘=policy-blocked — click to sort') +
+      fth('hb', 'hb', false, 'heartbeat age — click to sort (stale last)') +
+      fth('vit', 'vitals', false, 'machine vitals from the fleet-status snapshot (~daily): load1 · mem avail% · disk used% — click to sort by load1') +
+      fth('act', '▶', true, 'live runner claims — click to sort') +
+      fth('elig', '+elig', true, 'queued cards this host can claim — click to sort') +
+      fth('blk', '~blk', true, 'blocked verdicts — click to sort') +
+      fth('nrpt', '?nrpt', true, 'queued cards this host sent no verdict for — click to sort') +
+      fth('run', 'run', true, 'running cards on host — click to sort') +
+      fth('next', 'next', true, 'lowest queue pos this host can claim — click to sort') +
+      fth('why', 'block reason', false, 'most common block reason — click to sort') +
       '</tr></thead><tbody>';
     // self-gate reasons — the host is alive and eligible but throttling
     // itself (load/disk/local cap/kill switch/budget cap), as opposed to
