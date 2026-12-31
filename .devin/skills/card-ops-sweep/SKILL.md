@@ -91,9 +91,15 @@ paths/hosts look disjoint:
   (`vc = max(gitCount, channelVc+1) + EXTRA_OFFSET`), but ordering is
   still the planner's job: any card whose spec mentions chaba-phone,
   APK publish, `adb install`, or version codes shares ONE serialization
-  lane — queue `queue after <id> merges` between them. Prefer per-session
-  branches (`phone/<card-id>`) and publish only from the tony-dell sync
-  point; adb side-installs must not outrun the channel floor.
+  lane — queue `queue after <id> merges` between them. Decided
+  convention (Tony, request card-ops-serialization-is-now-documented-
+  f92396): per-session branches `phone/<card-id>`, publish only from
+  the tony-dell sync point, and side-installs ONLY via chaba-phone
+  `scripts/adb-install.sh` — it bumps the channel `floor.json` on
+  idc03 so `publish-apk.sh` can never compute a versionCode below a
+  device-installed build (patch:
+  docs/reports/2027-01-01-chaba-phone-parallel-collisions-floor.patch,
+  pending operator apply to chaba-phone).
 
 Mark the intended order on each card via comms (`wave N`, `queue after
 <id> merges`, `inline`) — the board, not the dispatcher's memory, is the

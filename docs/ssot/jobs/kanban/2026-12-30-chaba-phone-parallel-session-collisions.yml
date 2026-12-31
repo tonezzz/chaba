@@ -42,10 +42,17 @@ decision:
     comms notes regardless of file/host disjointness. This is the
     "serialize chaba-phone work via card-ops collision check" option —
     the only one fully implementable inside the chaba repo from a
-    dispatch worktree. (2) Phone-repo layer: raised as a board request
-    for Tony — per-session branches (phone/<card-id>) and adb
-    side-installs writing the channel floor are chaba-phone repo /
-    operator-hands changes this dispatch cannot land.
+    dispatch worktree. (2) Phone-repo layer: board request
+    card-ops-serialization-is-now-documented-f92396 — Tony answered
+    2026-12-30: "Per-session branches phone/<card-id> + publish only
+    from tony-dell sync point + adb side-installs write the channel
+    floor". Implemented 2026-12-31 by spec-gap dispatch (attempt 2,
+    salvaging attempt-1's con01 scratch work): chaba-phone commit
+    733f083 on branch phone/chaba-phone-parallel-session-collisions-
+    spec-gap (base origin/main 61254b7), delivered as format-patch
+    docs/reports/2027-01-01-chaba-phone-parallel-collisions-floor.patch
+    — pending operator `git am` + push (dispatch cannot push
+    chaba-phone).
   rejected:
     - "Doing nothing beyond publish-apk.sh monotonicity: monotonic vc
       prevents VERSION_DOWNGRADE but does not stop push rejections or
@@ -63,17 +70,36 @@ implementation:
      collisions.yml — this runbook."
   - "Board request on the card: choose phone-side durable convention
      (per-session branch naming + adb channel-floor write) — the part
-     that lives in chaba-phone itself."
+     that lives in chaba-phone itself. ANSWERED 2026-12-30 (f92396):
+     per-session branches phone/<card-id> + publish only from tony-dell
+     sync point + adb side-installs write the channel floor."
+  - "docs/reports/2027-01-01-chaba-phone-parallel-collisions-floor.patch
+     — chaba-phone change set (spec-gap dispatch 2026-12-31): new
+     scripts/adb-install.sh (install + device-verified versionCode +
+     flocked floor.json bump on idc03), new scripts/floor-bump.py,
+     publish-apk.sh floors at max(version.json, floor.json) pre- and
+     post-build, README parallel-session conventions section."
+  - ".devin/skills/card-ops-sweep/SKILL.md — shared-resource bullet now
+     names the decided convention and the patch location."
 
 verification:
   doc: >-
     SKILL.md renders as a new subsection after the numbered queue-
     planning list; rule text matches the card spec's 'serialize via
     card-ops collision check' option verbatim in intent.
+  phone_repo: >-
+    floor-bump.py unit-verified locally (ratchet-up only, rejects bad
+    vc); publish-apk.sh + adb-install.sh pass bash -n; patch applies
+    cleanly onto origin/main 61254b7 (attempt-1 base was 10 commits
+    back — upstream delta touched only the LAN-mirror tail, no hunk
+    overlap). Live channel verified: version.json vc134 served at
+    :8447; floor.json lands in the same served dir on idc03.
   pending: >-
-    Phone-repo convention (per-session branches / adb floor write)
-    pending Tony's board answer — cannot be verified or landed from a
-    chaba worktree.
+    Operator apply: `git am` the patch on chaba-phone main (or cherry-
+    pick 733f083 from the dispatch scratch clone), push, then first
+    real adb-install.sh run writes floor.json. Until applied, bare
+    `adb install -r` side-installs still leave the heartbeat blind
+    window — convention is procedural only.
 
 re_enable_runbook: >-
   If collisions recur despite serialization: (1) check whether the two
