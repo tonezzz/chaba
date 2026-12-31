@@ -278,6 +278,66 @@ class Decide(unittest.TestCase):
         self.assertEqual(plan["timer-alert-x-thing"]["verdict"],
                          "would-triage")
 
+    def test_metered_floor_is_higher_than_free(self):
+        # Same card shape, executor is the only difference: devin is
+        # metered (floor 30) so a medium/2d card (urgency 24) observes;
+        # opencode is free (floor 20) so it queues.
+        dev = card("dv", priority="medium",
+                   action={"status": "idle", "executor": "devin",
+                           "type": "repo"})
+        oc = card("oc", priority="medium",
+                  action={"status": "idle", "executor": "opencode",
+                          "type": "report"})
+        p = payloads(cards={"cards": [dev, oc]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["dv"]["verdict"], "observe")
+        self.assertIn("floor 30", plan["dv"]["reason"])
+        self.assertEqual(plan["oc"]["verdict"], "would-queue")
+
+    def test_capacity_demotes_would_queue_overflow(self):
+        # opencode pool = 4 hosts -> 4 slots; 5 high-urgency candidates
+        # means the lowest-urgency one demotes to would-hold.
+        cards = [card(f"oc{i}", priority="high",
+                      action={"status": "idle", "executor": "opencode",
+                              "type": "report"})
+                 for i in range(5)]
+        # stagger urgency via age so ordering is deterministic
+        for i, c in enumerate(cards):
+            c["updated"] = (NOW - timedelta(days=1 + i)).isoformat()
+        p = payloads(cards={"cards": cards})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        verdicts = [plan[f"oc{i}"]["verdict"] for i in range(5)]
+        self.assertEqual(verdicts.count("would-queue"), 4)
+        self.assertEqual(verdicts.count("would-hold"), 1)
+        held = [i for i in range(5) if plan[f"oc{i}"]["verdict"]
+                == "would-hold"][0]
+        self.assertEqual(held, 0)   # youngest = lowest urgency demoted
+        self.assertIn("capacity full", plan[f"oc{held}"]["reason"])
+
+    def test_opencode_pool_gated_by_unhealthy_vitals(self):
+        c = card("oc", priority="high",
+                 action={"status": "idle", "executor": "opencode",
+                         "type": "report"})
+        hosts = {h: {"load": 99.0, "mem_avail": 1}
+                 for h in di.OPENCODE_POOL_HOSTS}
+        p = payloads(cards={"cards": [c]},
+                     fleet_vitals={"ok": True, "hosts": hosts})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["oc"]["verdict"], "would-hold")
+        self.assertIn("capacity full", plan["oc"]["reason"])
+
+    def test_attempts_escalate_failed_urgency(self):
+        c = card("f", action={"status": "failed", "executor": "devin",
+                              "attempts": 3})
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        # medium 20 + age(2d)=4 + FAILED 15 + attempts 3*5=15 -> 54
+        self.assertGreaterEqual(plan["f"]["urgency"], 50)
+
 
 class RunOnce(unittest.TestCase):
     def _routes(self):
@@ -310,6 +370,20 @@ class RunOnce(unittest.TestCase):
                          "/request", "/inbox", "/ready"):
                 self.assertFalse(path.startswith(door),
                                  f"shadow tick touched mutation door {door}")
+
+    def test_carried_streak_across_iterations(self):
+        # Same board twice -> second tick's plan marks the card carried=1.
+        fetch = FakeFetch(self._routes())
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "state"
+            di.run_once("http://test", Path(td), fetch=fetch,
+                        state_dir=state)
+            rec2 = di.run_once("http://test", Path(td), fetch=fetch,
+                               state_dir=state)
+        plan = {p["id"]: p for p in rec2["decision"]["plan"]}
+        self.assertEqual(plan["a"]["carried"], 1)
+        # host-local job_health may add its own carried items
+        self.assertGreaterEqual(rec2["decision"]["summary"]["carried"], 1)
 
     def test_activate_refused(self):
         rc = di.main(["--activate"])

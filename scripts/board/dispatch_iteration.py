@@ -65,10 +65,27 @@ METERED_EXECUTORS = {"devin", "claude", "antigravity"}
 MANUAL_EXECUTORS = {"manual"}
 
 PRIORITY_SCORE = {"high": 30, "medium": 20, "low": 10}
-AGE_CAP_SCORE = 20          # backlog age contributes up to +20
+AGE_CAP_SCORE = 30          # backlog age contributes up to +30
 FAILED_BONUS = 15           # last action failed -> retry candidate
+ATTEMPT_ESCALATION = 5      # +5 per prior attempt on failed cards (cap 15)
 BLOCKED_BONUS = 10          # open requests/awaiting -> someone must act
 QUEUE_FLOOR = 20            # minimum urgency to propose queueing
+METERED_FLOOR_BONUS = 10    # metered lanes must clear floor+10 — spend is scarce
+
+# Phase-3 resource model: per-line activation slots. devin is live
+# (devin_lane inflight vs effective_cap); the rest are declared
+# conservative capacities — shadow mode measures, phase 6 enforces.
+STATIC_LINE_CAPACITY = {
+    "agent-work/free-opencode": 4,   # idc02/con01/mn01/tony-omen pool
+    "agent-work/antigravity": 2,
+    "agent-work/claude": 2,
+    "agent-work/kk_mac_local": 1,
+    "agent-work/nlm_batch": 2,
+    "agent-work/hermes": 1,
+}
+OPENCODE_POOL_HOSTS = ["idc02", "con01", "mn01", "tony-omen"]
+HOST_LOAD_MAX = 12.0        # 1-min load above this = host not claimable
+HOST_MEM_MIN_GB = 4         # mem_avail below this = host not claimable
 
 
 def now_iso() -> str:
@@ -225,9 +242,12 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
                 age_days=round(_age_days(c.get("updated"), now), 2))
         if status in ("failed", "error") and col != "done":
             add("failed", c, status=status,
-                executor=a.get("executor") or "")
+                executor=a.get("executor") or "",
+                priority=c.get("priority") or "",
+                age_days=round(_age_days(c.get("updated"), now), 2))
         if awaiting and status not in ("queued", "running", "claimed"):
-            add("awaiting", c, open_requests=len(_open_requests(c)))
+            add("awaiting", c, open_requests=len(_open_requests(c)),
+                age_days=round(_age_days(c.get("updated"), now), 2))
 
     ny = (payloads.get("needs_you") or {}).get("items") or []
     for it in ny:
@@ -317,20 +337,142 @@ def _lane_available(executor: str, signals: dict) -> tuple[bool, str]:
     return True, f"executor {executor!r} unclassified — fail open"
 
 
+def _age_score(days: float) -> int:
+    """Piecewise backlog-age urgency: slow burn early, accelerating
+    once a card has waited ~3d, saturating at AGE_CAP_SCORE ~9d."""
+    if days <= 3:
+        return min(6, int(days * 2))
+    if days <= 14:
+        return min(AGE_CAP_SCORE, 6 + int((days - 3) * 4))
+    return AGE_CAP_SCORE
+
+
 def _urgency(item: dict, card: dict | None) -> int:
     score = PRIORITY_SCORE.get(item.get("priority") or "", 0)
-    score += min(AGE_CAP_SCORE, int((item.get("age_days") or 0) * 2))
+    score += _age_score(item.get("age_days") or 0)
     if item.get("kind") == "failed" or \
             (_act(card or {}) or {}).get("status") in ("failed", "error"):
         score += FAILED_BONUS
+        attempts = int((_act(card or {}) or {}).get("attempts") or 0)
+        score += min(15, attempts * ATTEMPT_ESCALATION)
     if item.get("kind") in ("awaiting", "ask") or item.get("open_requests"):
         score += BLOCKED_BONUS
     return score
 
 
+def _host_healthy(vitals_entry: dict | None) -> bool:
+    """fleet_vitals host gate for pool capacity. Missing entry or
+    missing vitals payload -> unhealthy (conservative)."""
+    if not isinstance(vitals_entry, dict):
+        return False
+    try:
+        if float(vitals_entry.get("load") or 0) > HOST_LOAD_MAX:
+            return False
+        if float(vitals_entry.get("mem_avail") or 0) < HOST_MEM_MIN_GB:
+            return False
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _line_slots(payloads: dict, card_by_id: dict) -> dict:
+    """Per-line activation capacity for this tick.
+
+    open = capacity - claimed(running) - queued(pending): a line whose
+    queue already meets/exceeds capacity has no headroom for new
+    proposals, no matter the live semaphore. devin capacity comes from
+    devin_lane (effective_cap vs inflight); static lines use declared
+    capacities. fleet_vitals gates the opencode pool to healthy hosts;
+    absent vitals -> full static pool (claim-time probe stays the real
+    check — shadow just budgets)."""
+    vitals = ((payloads.get("fleet_vitals") or {}).get("hosts")) or {}
+    vitals_present = bool(vitals)
+    healthy = [h for h in OPENCODE_POOL_HOSTS
+               if (not vitals_present) or _host_healthy(vitals.get(h))]
+
+    dl = payloads.get("devin_lane") or {}
+    dl_ok = dl.get("ok") is not False
+    slots: dict[str, dict] = {}
+    devin_cap = int(dl.get("effective_cap") or dl.get("cap") or 0) \
+        if dl_ok else 0
+    slots["agent-work/devin"] = {
+        "capacity": devin_cap,
+        "claimed": int(dl.get("inflight") or 0) if dl_ok else 0,
+        "queued": 0, "open": 0, "cost": "metered",
+        "source": "devin_lane"}
+    for line, cap in STATIC_LINE_CAPACITY.items():
+        slots[line] = {"capacity": cap if line != "agent-work/free-opencode"
+                       else len(healthy),
+                       "claimed": 0, "queued": 0, "open": 0,
+                       "cost": "metered" if line in
+                       {"agent-work/antigravity", "agent-work/claude"}
+                       else "free",
+                       "source": "static" + ("+fleet_vitals" if line ==
+                                             "agent-work/free-opencode"
+                                             else "")}
+    for line, s in slots.items():
+        s["open"] = s["capacity"]
+
+    # claimed = running now; queued = already-promised future work.
+    # Both consume headroom; queued never drives open negative.
+    queue = payloads.get("queue") or {}
+    for q in queue.get("claimed") or []:
+        card = card_by_id.get(q.get("id")) or {}
+        ex = _act(card).get("executor") or "devin"
+        line = EXECUTOR_LINE.get(ex, "agent-work/devin")
+        if line in slots:
+            slots[line]["claimed"] += 1
+    for q in queue.get("queued") or []:
+        card = card_by_id.get(q.get("id")) or {}
+        ex = _act(card).get("executor") or "devin"
+        line = EXECUTOR_LINE.get(ex, "agent-work/devin")
+        if line in slots:
+            slots[line]["queued"] += 1
+    for s in slots.values():
+        s["open"] = max(0, s["capacity"] - s["claimed"] - s["queued"])
+    if vitals_present:
+        slots["agent-work/free-opencode"]["healthy_hosts"] = healthy
+    return slots
+
+
+def _prior_verdicts(state_dir: Path, limit: int = 200) -> dict:
+    """Hysteresis input: {card_id: {"verdict": v, "streak": n}} from
+    the ledger tail — consecutive ticks ending at the newest record
+    that carried the same verdict for that id."""
+    seqs: dict[str, list] = {}
+    for rec in _read_iterations(state_dir)[-limit:]:
+        plan = ((rec.get("decision") or {}).get("plan")) or []
+        seen = set()
+        for p in plan:
+            pid = p.get("id")
+            if not pid or pid in seen:
+                continue
+            seen.add(pid)
+            seqs.setdefault(pid, []).append(p.get("verdict"))
+    out = {}
+    for pid, seq in seqs.items():
+        # seq is oldest->newest; streak counts the newest run of equals
+        newest = seq[-1]
+        streak = 0
+        for v in reversed(seq):
+            if v != newest:
+                break
+            streak += 1
+        out[pid] = {"verdict": newest, "streak": streak}
+    return out
+
+
 def decide(items: list[dict], payloads: dict,
-           card_by_id: dict) -> dict:
-    """Score items and emit the shadow activation plan."""
+           card_by_id: dict, prior: dict | None = None) -> dict:
+    """Score items and emit the shadow activation plan.
+
+    Phase 3: urgency (priority + accelerating age + failure/blocked
+    signals) x resource-fit (lane brake + per-line slot budget +
+    metered-cost floor). would-queue proposals are capped by remaining
+    line capacity, allocated highest-urgency first; overflow demotes
+    to would-hold. `prior` carries last tick's verdicts for the
+    carried-streak hysteresis signal."""
+    prior = prior or {}
     plan = []
     for it in items:
         kind = it["kind"]
@@ -338,6 +480,8 @@ def decide(items: list[dict], payloads: dict,
         executor = it.get("executor") or _act(card).get("executor") or "devin"
         line = EXECUTOR_LINE.get(executor, "agent-work/devin")
         urgency = _urgency(it, card)
+        floor = QUEUE_FLOOR + (METERED_FLOOR_BONUS
+                               if executor in METERED_EXECUTORS else 0)
 
         verdict, reason = "observe", "informational — already in flight or waiting"
         if kind == "dispatch-candidate":
@@ -347,12 +491,12 @@ def decide(items: list[dict], payloads: dict,
                 ok, why = _lane_available(executor, payloads)
                 if not ok:
                     verdict, reason = "would-hold", why
-                elif urgency >= QUEUE_FLOOR:
+                elif urgency < floor:
+                    verdict, reason = "observe", \
+                        f"urgency {urgency} < floor {floor}"
+                else:
                     verdict, reason = "would-queue", \
                         f"urgency={urgency} line={line} ({why})"
-                else:
-                    verdict, reason = "observe", \
-                        f"urgency {urgency} < floor {QUEUE_FLOOR}"
         elif kind == "failed":
             ok, why = _lane_available(executor or "devin", payloads)
             verdict = "would-retry" if ok else "would-hold"
@@ -369,14 +513,38 @@ def decide(items: list[dict], payloads: dict,
         elif kind == "job-failure":
             verdict, reason = "would-card", "job failure — intake producer candidate"
 
+        pv = prior.get(it.get("id")) or {}
+        carried = pv.get("streak", 0) \
+            if pv.get("verdict") == verdict else 0
         plan.append({"id": it.get("id"), "kind": kind, "ref": it.get("ref"),
                      "title": it.get("title"), "executor": executor,
-                     "line": line, "urgency": urgency,
+                     "line": line, "urgency": urgency, "floor": floor,
+                     "carried": carried,
                      "verdict": verdict, "reason": reason})
 
     order = {"would-queue": 0, "would-retry": 1, "would-answer": 2,
              "would-card": 3, "would-triage": 4, "would-flag": 5,
              "would-hold": 6, "observe": 7, "skip": 8}
+    plan.sort(key=lambda p: (order.get(p["verdict"], 9), -p["urgency"]))
+
+    # Capacity pass: would-queue proposals are only as real as the
+    # line's remaining slots. Allocate highest-urgency first; overflow
+    # demotes to would-hold so the plan reflects resource reality.
+    slots = _line_slots(payloads, card_by_id)
+    cands = sorted((p for p in plan if p["verdict"] == "would-queue"),
+                   key=lambda p: (-p["urgency"], p["id"] or ""))
+    for p in cands:
+        s = slots.get(p["line"])
+        if s is None:
+            continue                      # unclassified line — fail open
+        if s["open"] > 0:
+            s["open"] -= 1
+            s["allocated"] = s.get("allocated", 0) + 1
+        else:
+            p["verdict"] = "would-hold"
+            p["reason"] = (f"line {p['line']} capacity full "
+                           f"({s['claimed'] + s['queued'] + s.get('allocated', 0)}"
+                           f"/{s['capacity']})")
     plan.sort(key=lambda p: (order.get(p["verdict"], 9), -p["urgency"]))
 
     # Shadow diff: what the board actually has queued vs what we would queue.
@@ -391,6 +559,16 @@ def decide(items: list[dict], payloads: dict,
             "items": len(items),
             "by_kind": _hist(it["kind"] for it in items),
             "by_verdict": _hist(p["verdict"] for p in plan),
+            "resources": {line: {"capacity": s["capacity"],
+                                 "claimed": s["claimed"],
+                                 "queued": s["queued"],
+                                 "open": s["open"],
+                                 "cost": s["cost"],
+                                 "source": s["source"],
+                                 **({"healthy_hosts": s["healthy_hosts"]}
+                                    if "healthy_hosts" in s else {})}
+                          for line, s in sorted(slots.items())},
+            "carried": sum(1 for p in plan if p.get("carried")),
             "shadow_diff": {
                 # Snapshot comparison only — a card can't be both a
                 # backlog candidate and already-queued in one tick, so
@@ -419,7 +597,8 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     items = catalog(payloads, now)
     cards = ((payloads.get("cards") or {}).get("cards")) or []
     card_by_id = {c.get("id"): c for c in cards if isinstance(c, dict)}
-    decision = decide(items, payloads, card_by_id)
+    prior = _prior_verdicts(state_dir) if write_ledger else {}
+    decision = decide(items, payloads, card_by_id, prior=prior)
 
     record = {
         "iteration": len(_read_iterations(state_dir)) + 1 if write_ledger else 0,
@@ -465,6 +644,13 @@ def print_summary(record: dict) -> None:
     print(f"  would-queue: {len(sd['would_queue'])} of "
           f"{sd['backlog_candidates']} backlog candidates "
           f"(board queued now: {sd['actual_queued_count']})")
+    res = s.get("resources") or {}
+    if res:
+        print("  line slots: " + ", ".join(
+            f"{line.split('/')[-1]} {r['open']}/{r['capacity']}"
+            for line, r in res.items()))
+    if s.get("carried"):
+        print(f"  carried (same verdict as last tick): {s['carried']}")
     for p in d["plan"][:15]:
         print(f"    {p['verdict']:<12} {p['urgency']:>3} {p['kind']:<15} "
               f"{p['id']}  {p['reason'][:80]}")
