@@ -523,6 +523,7 @@ ACTION_KEYS = ("type", "repo", "host", "labels", "button", "model",
                "expect", "lane",
                "subject_host", "llm_key_alias", "lane_envelope", "nlm_notebook",
                "nlm_source_file", "nlm_source_text", "nlm_source_url",
+               "hermes_seed_file", "hermes_max_lessons",
                "verify_contains", "verify_sections", "verify_regex",
                "verify_min_terms", "touched_paths")
 
@@ -4481,13 +4482,32 @@ def do_create(body: dict, frm: str) -> dict:
                     raise ValueError(
                         "executor=claude task_class must be in "
                         f"{sorted(dr.CLAUDE_TASK_CLASSES)}")
+            elif ex == "hermes":
+                if tc not in dr.HERMES_TASK_CLASSES:
+                    raise ValueError(
+                        "executor=hermes task_class must be in "
+                        f"{sorted(dr.HERMES_TASK_CLASSES)}")
             elif ex or tc not in (dr.KK_MAC_TASK_CLASSES
                                   | dr.CLAUDE_TASK_CLASSES):
                 raise ValueError(
                     "action.task_class is only valid with "
-                    "executor=kk_mac_local/claude or, without an "
+                    "executor=kk_mac_local/claude/hermes or, without an "
                     "executor, an admitted class in "
                     f"{sorted(dr.KK_MAC_TASK_CLASSES | dr.CLAUDE_TASK_CLASSES)}")
+        if "hermes_seed_file" in act and act.get("hermes_seed_file") is not None:
+            hsf = act.get("hermes_seed_file")
+            if (not isinstance(hsf, str) or len(hsf) > 200
+                    or hsf.startswith("/") or ".." in hsf.split("/")
+                    or not hsf.startswith("evals/hermes-lesson-polish/")):
+                raise ValueError(
+                    "action.hermes_seed_file must be a safe repo-relative path "
+                    "under evals/hermes-lesson-polish/ (<=200 chars)")
+        if "hermes_max_lessons" in act and act.get("hermes_max_lessons") is not None:
+            hml = act.get("hermes_max_lessons")
+            if (not isinstance(hml, int) or isinstance(hml, bool)
+                    or not (1 <= hml <= 20)):
+                raise ValueError(
+                    "action.hermes_max_lessons must be an int between 1 and 20")
         if ex == "kk_mac_local" and tc not in dr.KK_MAC_TASK_CLASSES:
             raise ValueError(
                 "executor=kk_mac_local requires action.task_class in "

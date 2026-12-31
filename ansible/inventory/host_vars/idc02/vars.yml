@@ -16,6 +16,11 @@ runner_lane_dropins:
   # list and re-run runner-lane.yml.
   staged-lane-pool.conf:
   - OPENCODE_STAGED_LANE_HOSTS=idc02,con01,mn01,tony-omen,tony-dell
+  # OPS-1477 v2 shadow canary: enable bounded executor=hermes on idc02
+  # with live upserts explicitly disabled (shadow-only).
+  hermes-lane.conf:
+  - HERMES_LANES=1
+  - HERMES_LIVE_UPSERT=0
 # Netdata streaming: send every chart to the tony-omen parent (fleet
 # default — only idc03 filters, see its host_vars). Managed by
 # playbooks/netdata-streaming.yml.

@@ -5,10 +5,15 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+os.environ["BOARD_API_COMMIT"] = "0"
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "board"))
@@ -224,6 +229,148 @@ class HermesExecutorWiringTest(unittest.TestCase):
                 self.assertIn("hermes fail (shadow): 5/6 passed", notes[0])
             finally:
                 Path.home = orig_home
+
+    def test_start_hermes_lane_forwards_seed_and_max_and_rejects_traversal(self):
+        with tempfile.TemporaryDirectory() as td:
+            fake_home = Path(td) / "home"
+            fake_home.mkdir()
+            fake_root = Path(td) / "repo"
+            runner = fake_root / "scripts" / "hermes" / "hermes_lesson_polish_runner.py"
+            runner.parent.mkdir(parents=True)
+            runner.write_text("# stub\n")
+            captured = []
+
+            class FakeDr:
+                @staticmethod
+                def repos():
+                    return {"chaba": {"path": str(fake_root)}}
+
+            saved = (
+                self.ra.HERMES_LANES,
+                self.ra.hermes_available,
+                self.ra.dr_module,
+                self.ra.rt_launch,
+            )
+            orig_home = Path.home
+            try:
+                self.ra.HERMES_LANES = True
+                self.ra.hermes_available = lambda: True
+                self.ra.dr_module = lambda: FakeDr
+                self.ra.rt_launch = lambda u, desc, shell, timeout_s=900: (
+                    captured.append(shell) or ""
+                )
+                Path.home = staticmethod(lambda: fake_home)
+
+                # Safe seed + max forwarded
+                u, tid, err = self.ra.start_hermes_lane({
+                    "id": "hermes-canary-1",
+                    "action": {
+                        "type": "dispatch", "repo": "chaba",
+                        "executor": "hermes", "task_class": "lesson_polish",
+                        "hermes_seed_file": "evals/hermes-lesson-polish/seed-2026-12-29.json",
+                        "hermes_max_lessons": 1,
+                    },
+                }, "runner-hc1")
+                self.assertEqual(err, "")
+                self.assertEqual(u, "devin-task-hc1")
+                self.assertEqual(tid, "hc1")
+                self.assertIn("--seed-file evals/hermes-lesson-polish/seed-2026-12-29.json", captured[0])
+                self.assertIn("--max-lessons 1", captured[0])
+
+                # Traversal seed rejected
+                u2, tid2, err2 = self.ra.start_hermes_lane({
+                    "id": "hermes-bad-seed",
+                    "action": {
+                        "type": "dispatch", "repo": "chaba",
+                        "executor": "hermes", "task_class": "lesson_polish",
+                        "hermes_seed_file": "evals/hermes-lesson-polish/../../etc/passwd",
+                    },
+                }, "runner-hc2")
+                self.assertEqual(u2, "")
+                self.assertEqual(tid2, "")
+                self.assertIn("hermes_seed_file", err2)
+                self.assertEqual(len(captured), 1)
+            finally:
+                (
+                    self.ra.HERMES_LANES,
+                    self.ra.hermes_available,
+                    self.ra.dr_module,
+                    self.ra.rt_launch,
+                ) = saved
+                Path.home = orig_home
+
+
+class HermesBoardApiAndRunnerSafetyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.api = _load("board_api", REPO / "scripts" / "board" / "board-api.py")
+
+    def test_do_create_hermes_validation(self):
+        with tempfile.TemporaryDirectory() as td:
+            cdir = Path(td)
+            saved_dir = self.api.CARD_DIR
+            saved_render = getattr(self.api, "render", None)
+            try:
+                self.api.CARD_DIR = cdir
+                if saved_render is not None:
+                    self.api.render = lambda *a, **kw: None
+                with mock.patch.object(self.api, "_coverage_overlap_notes", return_value=[]):
+                    res = self.api.do_create({
+                        "id": "hermes-canary-ok",
+                        "title": "Hermes canary test",
+                        "column": "backlog",
+                        "action": {
+                            "type": "dispatch",
+                            "repo": "chaba",
+                            "executor": "hermes",
+                            "task_class": "lesson_polish",
+                            "target_host": "idc02",
+                            "hermes_seed_file": "evals/hermes-lesson-polish/seed-2026-12-29.json",
+                            "hermes_max_lessons": 1,
+                        },
+                    }, "tony")
+                self.assertEqual(res["id"], "hermes-canary-ok")
+                self.assertTrue((cdir / "hermes-canary-ok.yml").is_file())
+
+                bad_cases = [
+                    {"task_class": "summary"},
+                    {"task_class": "lesson_polish", "hermes_seed_file": "evals/hermes-lesson-polish/../secret.json"},
+                    {"task_class": "lesson_polish", "hermes_seed_file": "/etc/passwd"},
+                    {"task_class": "lesson_polish", "hermes_seed_file": "evals/other/seed.json"},
+                    {"task_class": "lesson_polish", "hermes_max_lessons": 0},
+                    {"task_class": "lesson_polish", "hermes_max_lessons": 21},
+                    {"task_class": "lesson_polish", "hermes_max_lessons": True},
+                ]
+                for idx, patch_act in enumerate(bad_cases):
+                    act = {"type": "dispatch", "repo": "chaba", "executor": "hermes"}
+                    act.update(patch_act)
+                    with self.subTest(patch_act=patch_act):
+                        with self.assertRaises(ValueError):
+                            self.api.do_create({
+                                "id": f"hermes-bad-{idx}",
+                                "title": "Bad hermes card",
+                                "column": "backlog",
+                                "action": act,
+                            }, "tony")
+            finally:
+                self.api.CARD_DIR = saved_dir
+                if saved_render is not None:
+                    self.api.render = saved_render
+
+    def test_runner_refuses_seed_file_with_live_upsert(self):
+        with tempfile.TemporaryDirectory() as td:
+            runner = REPO / "scripts" / "hermes" / "hermes_lesson_polish_runner.py"
+            p = subprocess.run(
+                [
+                    sys.executable, str(runner),
+                    "--out-dir", td,
+                    "--seed-file", "evals/hermes-lesson-polish/seed-2026-12-29.json",
+                    "--live-upsert",
+                ],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(p.returncode, 2)
+            self.assertIn("shadow-only", p.stderr)
 
 
 if __name__ == "__main__":

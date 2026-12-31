@@ -5595,6 +5595,18 @@ def start_hermes_lane(card: dict, unit: str) -> tuple:
     tc = str(a.get("task_class") or "lesson_polish").strip()
     model = str(a.get("model") or os.environ.get("HERMES_MODEL",
                                                  "gemini-3.5-flash-lite")).strip()
+    seed_rel = a.get("hermes_seed_file")
+    if seed_rel is not None:
+        if (not isinstance(seed_rel, str) or len(seed_rel) > 200
+                or seed_rel.startswith("/") or ".." in seed_rel.split("/")
+                or not seed_rel.startswith("evals/hermes-lesson-polish/")):
+            return "", "", (f"hermes_seed_file {seed_rel!r} must be a safe "
+                            "repo-relative path under evals/hermes-lesson-polish/")
+    max_l = a.get("hermes_max_lessons")
+    if max_l is not None:
+        if (not isinstance(max_l, int) or isinstance(max_l, bool)
+                or not (1 <= max_l <= 20)):
+            return "", "", f"hermes_max_lessons {max_l!r} must be int 1..20"
     tid = unit.removeprefix("runner-")
     taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
     try:
@@ -5614,6 +5626,10 @@ def start_hermes_lane(card: dict, unit: str) -> tuple:
         "--repo-root", str(root),
         "--model", model,
     ]
+    if seed_rel:
+        argv_h += ["--seed-file", seed_rel]
+    if max_l is not None:
+        argv_h += ["--max-lessons", str(max_l)]
     shell = (f"cd {shlex.quote(str(taskdir))} && "
              f"{shlex.join(argv_h)} > run.log 2>&1")
     u2 = f"devin-task-{tid}"

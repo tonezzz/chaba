@@ -137,6 +137,7 @@ def main() -> int:
     ap.add_argument("--model", default=os.environ.get("HERMES_MODEL", "gemini-3.5-flash-lite"))
     ap.add_argument("--toolsets", default="mcp-lesson-polish-shadow")
     ap.add_argument("--max-lessons", type=int, default=10)
+    ap.add_argument("--seed-file", default="")
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--live-upsert", action="store_true",
                     default=os.environ.get("HERMES_LIVE_UPSERT", "0") == "1")
@@ -145,6 +146,11 @@ def main() -> int:
     if args.task_class not in ALLOWED_TASKS:
         print(f"hermes runner: unsupported task_class={args.task_class!r} "
               f"(allowed: {sorted(ALLOWED_TASKS)})", file=sys.stderr)
+        return 2
+    if args.seed_file and args.live_upsert:
+        print("hermes runner: --seed-file is strictly shadow-only "
+              "(cannot combine with --live-upsert / HERMES_LIVE_UPSERT=1)",
+              file=sys.stderr)
         return 2
 
     repo_root = Path(args.repo_root)
@@ -181,7 +187,32 @@ def main() -> int:
     )
     env_path = pilot_mod.write_hermes_env(hermes_home, key_val)
 
-    lessons = _fetch_flagged_lessons(args.board_api, audit_mod.audit_one, args.max_lessons)
+    if args.seed_file:
+        root_resolved = repo_root.resolve()
+        seed_path = (repo_root / args.seed_file).resolve()
+        if root_resolved not in seed_path.parents or not seed_path.is_file():
+            print(f"hermes runner: invalid or missing --seed-file={args.seed_file!r}",
+                  file=sys.stderr)
+            return 2
+        seed_data = json.loads(seed_path.read_text(encoding="utf-8"))
+        raw_lessons = seed_data.get("lessons") or []
+        lessons = []
+        for rec in raw_lessons[:args.max_lessons]:
+            if not isinstance(rec, dict):
+                continue
+            item = dict(rec)
+            if not item.get("flags_seed"):
+                aud = audit_mod.audit_one(
+                    str(item.get("slug") or item.get("id") or ""),
+                    str(item.get("topic") or item.get("title") or ""),
+                    str(item.get("level") or ""),
+                    str(item.get("next_review") or ""),
+                    str(item.get("content") or ""),
+                )
+                item["flags_seed"] = aud["flags"]
+            lessons.append(item)
+    else:
+        lessons = _fetch_flagged_lessons(args.board_api, audit_mod.audit_one, args.max_lessons)
     results: list[dict] = []
     upserted = 0
     try:
@@ -270,6 +301,7 @@ def main() -> int:
         "card_id": args.card_id,
         "task_class": args.task_class,
         "mode": mode,
+        "seed_file": args.seed_file or None,
         "model": args.model,
         "key_alias": key_alias,
         "total": len(results),
