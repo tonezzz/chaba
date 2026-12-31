@@ -478,6 +478,14 @@ Also check for a duplicate instance: clicking the launcher while the first insta
 - **Display drift (pending Tony decision — DEV-1603 request):** physical foreground is tty2/:0, a GDM-launched LXQt session since 2026-11-30 ~08:59; `xfce-seat.service` still runs :1/vt7 behind it and `barrier-pin-vt` yields to the real session. Watchdog auto-restart targets :0 (user-owned socket wins the `display_targets` heuristic) — correct for what Tony sees; if the seat returns to :1 it retargets automatically.
 - **Upgrade path:** `apt install devin-desktop` (windsurf-stable.codeiumdata.com apt repo); bundled CLI self-updates via `devin update` — needs a pty, use `script -qec "... devin update" /dev/null` over ssh.
 
+## /tmp tmpfs quota kills devin-desktop boot (learned 2026-12-31, card MED-3806)
+
+- **Signature:** window opens but shows "Unable to load the Devin webapp" or stays blank; `main.log` stalls after `Fallback application storage initialized`; NO `window1/` log dir appears; crashpad gets a fresh `.dmp`. `--verbose` foreground run reveals the fatal line: `FATAL:components/services/font_data/font_data_service_impl.cc:379 Check failed: . : Disk quota exceeded (122)`.
+- **Mechanism:** `/tmp` is a tmpfs mounted with `usrquota` on the desktop/laptop fleet (dell 7.5G, omen 16G, mn01 3.6G, macbook 7.6G; idc hosts use real disk). Chromium runs `--disable-dev-shm-usage` → shared-memory + font-cache writes land in `/tmp`. When stale session dirs fill the tmpfs past tony's per-user quota, every `/tmp` write returns EDQUOT → font service CHECK-fails → renderer dies during workbench load. Mimics the chunk-manifest bug but the files on disk are fine (`dpkg -V` clean).
+- **Diagnose:** `dd if=/dev/zero of=/tmp/.wtest bs=1M count=50` → `Disk quota exceeded`; `findmnt -no OPTIONS /tmp` shows `usrquota`; `df -h /tmp` near-full. Do NOT chase app caches first — check `/tmp` quota before deleting `~/.config/Devin` caches.
+- **Fix:** delete stale `/tmp` dirs (check `stat` ages + `/proc/*/cwd` holders first). Ubuntu's `systemd-tmpfiles-clean` only removes `/tmp` entries >10d — far too slow for ~1-6G/day accumulation; a size-triggered janitor is carded.
+- **Fleet note (2026-12-31):** tmpfs+usrquota hosts = tony-dell, tony-omen, mn01, tony-macbook. mn01's 3.6G tmpfs was at 50% — next most likely to hit the cliff.
+
 ## What was observed today
 
 - Installed version: `devin-desktop 3.10.23-1789035177`.
