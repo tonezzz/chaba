@@ -1324,6 +1324,34 @@ class BranchCodeAudit(unittest.TestCase):
                     "sh -c 'git commit -m x'"):
             self.assertFalse(mod._is_branch_code_safe_commit(bad), bad)
 
+    def test_multiline_quoted_commit_message_is_safe(self):
+        # OPS-3865 pilot run-1 friction: agents write normal multi-line
+        # commit messages — newlines INSIDE quotes are message text, not
+        # chaining. The parser must accept them or every real branch-code
+        # run fails closeout as a false mutating command.
+        self.assertTrue(mod._is_branch_code_safe_commit(
+            'git commit -m "feat(devnest): implement pilot_slug\n'
+            '\n- add scripts/devnest/s5_pilot_slug.py\n'
+            '\nOPS-3865"'))
+        self.assertTrue(mod._is_branch_code_safe_commit(
+            "git commit -m 'line1\nline2'"))
+        # newline OUTSIDE quotes is still chaining even when a quoted
+        # message precedes it
+        self.assertFalse(mod._is_branch_code_safe_commit(
+            'git commit -m "ok"\nrm -rf /'))
+        self.assertFalse(mod._is_branch_code_safe_commit(
+            'git commit -m "a\\"b"\nrm x'))
+        # and a multi-line quoted message is not a mutating command in
+        # the audit either
+        env, prof = self._bc()
+        ev = [{"part": {"type": "tool", "tool": "bash",
+                        "state": {"status": "completed",
+                                  "input": {"command":
+                                            'git commit -m "a\n\nbody"'}}}}]
+        with tempfile.TemporaryDirectory() as td:
+            a = mod.audit_events(self._log(td, ev), env, prof)
+        self.assertEqual([], a["mutating_commands"])
+
     def test_lone_commit_not_mutating_but_chained_is(self):
         env, prof = self._bc()
         ev = [{"part": {"type": "tool", "tool": "bash",
