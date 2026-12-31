@@ -608,6 +608,12 @@ function rowHtml(c, ctx) {
     (nat ? `<span class="badge bg-slate-700/80 text-slate-300" title="attachments">📎${nat}</span> ` : '') +
     (ny ? `<span class="badge bg-amber-800/80 text-amber-100" title="open requests/asks">❓${ny}</span> ` : '') +
     (ncm ? `<span class="badge bg-slate-700/80 text-slate-300" title="comments">💬${ncm}</span>` : '') +
+    (() => { const sg = (typeof SUGGEST !== 'undefined') ? SUGGEST[c.id] : null;
+      if (!sg) return '';
+      const short = {close: '✓close', retry: '↺retry', queue: '▶queue'}[sg.do] || sg.label;
+      const cls = {close: 'bg-teal-800/80 text-teal-100', retry: 'bg-red-800/80 text-red-100',
+                   queue: 'bg-sky-800/70 text-sky-200'}[sg.do] || 'bg-slate-700/80 text-slate-300';
+      return `<span class="badge ${cls}" title="suggested: ${esc(sg.label)}${sg.reason ? ' — ' + esc(sg.reason) : ''}">💡${esc(short)}</span> `; })() +
     `</div></div>`;
 }
 
@@ -1546,6 +1552,67 @@ function activityHtml(c) {
     `</div></div>`;
 }
 
+// respond panel (card respond-panel): the consolidated "what do you need
+// from me" surface at the bottom of the card modal — open questions,
+// the suggested verb (from close-assessments.json suggestions), every
+// other status-valid verb, and a one-line why. All controls reuse the
+// existing delegated handlers (.act/.abtn -> /action, .mv -> move,
+// .rq-opt/.ask-opt -> /respond) — nothing here mutates directly.
+function respondPanelHtml(c) {
+  const a = c.action || {};
+  const st = a.status || 'idle';
+  const col = c.column || 'backlog';
+  const sg = SUGGEST[c.id];
+  const w = waitInfo(c);
+  const asks = [];
+  const ao = askOf(c);
+  if (ao && ao.question && ao.status !== 'answered')
+    asks.push({q: ao.question, ctl: askAnswerHtml(c)});
+  for (const r of (c.requests || []))
+    if (r.status !== 'answered')
+      asks.push({q: r.ask, ctl: reqAnswerHtml(c, r)});
+  const live = ['running', 'claimed', 'starting', 'verifying'].includes(st);
+  const B = 'act abtn text-xs rounded px-2 py-1';
+  const id = esc(c.id);
+  let verbs = '';
+  if (st === 'queued')
+    verbs += `<button class="${B} bg-amber-700 hover:bg-amber-600 text-white" data-do="hold" data-id="${id}">⏳ cancel queue</button> `;
+  else if (live)
+    verbs += `<span class="text-xs text-sky-300 self-center">⚙ ${esc(st)} — runner owns it</span> `;
+  else {
+    if (['failed', 'error', 'stalled', 'done'].includes(st))
+      verbs += `<button class="${B} bg-slate-700 hover:bg-slate-600" data-do="retry" data-id="${id}">↺ retry</button> `;
+    if (col !== 'done')
+      verbs += `<button class="${B} ${sg && sg.do === 'close' ? 'bg-teal-700 hover:bg-teal-600' : 'bg-emerald-800 hover:bg-emerald-700'} text-white" data-do="close" data-id="${id}">${sg && sg.do === 'close' ? '✓ safe-close' : '✓ close'}</button> `;
+    if (!['human', 'unserved'].includes(w.kind)
+        && !['queued', 'running', 'done'].includes(st)
+        && (a.type || !['doing', 'done', 'verified', 'review'].includes(col)))
+      verbs += `<button class="${B} ${sg && sg.do === 'queue' ? 'bg-sky-600 hover:bg-sky-500' : 'bg-sky-800 hover:bg-sky-700'} text-white" data-do="queue" data-id="${id}">▶ queue</button> `;
+  }
+  const mvSel = col !== 'done'
+    ? `<select class="mv text-xs bg-slate-800 border border-slate-700 rounded px-2 py-1" data-id="${id}">` +
+      `<option value="">move to…</option>` +
+      (DATA.columns || []).map(x => `<option ${x.id === col ? 'selected' : ''}>${esc(x.id)}</option>`).join('') +
+      `</select>` : '';
+  const why = (sg && sg.reason)
+    || (w && w.kind !== 'triage' ? (w.next || w.reason) : '')
+    || (a.last_failure ? 'last failure: ' + String(a.last_failure).slice(0, 120) : '');
+  if (!asks.length && !verbs && !mvSel && !why) return '';
+  let h = `<div class="mt-4 border border-slate-700/60 rounded-lg bg-slate-900/40 p-3">` +
+    `<div class="text-[10px] uppercase tracking-wide text-slate-400 mb-1.5">✋ respond</div>`;
+  if (asks.length)
+    h += `<div class="text-xs text-amber-300 mb-1">❓ ${asks.length} question${asks.length > 1 ? 's' : ''} need${asks.length > 1 ? '' : 's'} an answer</div>`;
+  for (const q of asks)
+    h += `<div class="text-xs text-slate-300 mb-0.5">· ${esc(q.q)}</div>` + q.ctl;
+  if (sg)
+    h += `<div class="text-[11px] mt-1 ${sg.do === 'close' ? 'text-teal-300' : 'text-amber-300'}">💡 suggested: <b>${esc(sg.label)}</b>${sg.reason ? ' — ' + esc(sg.reason) : ''}</div>`;
+  if (verbs || mvSel)
+    h += `<div class="flex flex-wrap gap-1.5 mt-2 items-center">${verbs}${mvSel}</div>`;
+  if (why && !sg)
+    h += `<div class="text-[10px] text-slate-500 mt-1">${esc(why)}</div>`;
+  return h + '</div>';
+}
+
 function detailHtml(c) {
   const a = c.action || {};
   const ca = CLOSE_AS[c.id];
@@ -1584,6 +1651,7 @@ function detailHtml(c) {
     h += '<div class="mt-4"><div class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">Comms</div>' +
       log.map(m => `<div class="text-xs border-l-2 border-slate-700 pl-2 py-1"><span class="text-slate-500">${esc(m.at||m.ts||'')} · ${esc(m.from||m.who||'')}</span><br>${esc(m.text||m.msg||'')}${attachHtml(m.text||m.msg||'')}</div>`).join('') + '</div>';
   }
+  h += respondPanelHtml(c);
   h += `<div class="flex gap-1.5 mt-4"><input id="cm" class="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs" placeholder="comment…">` +
        `<button id="cm-btn" class="text-xs bg-slate-700 hover:bg-slate-600 rounded px-3">Post</button></div>`;
   return h;
