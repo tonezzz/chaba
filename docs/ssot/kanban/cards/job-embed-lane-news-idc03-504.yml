@@ -1,7 +1,7 @@
 id: job-embed-lane-news-idc03-504
 title: 'embed-lane-news idc03: upstream embed lane HTTP 504 after 3 tries'
 column: backlog
-updated: 2026-12-31 14:30
+updated: 2026-12-31 14:31
 spec: 'Job embed-lane-news on idc03 fails chronically: 3 tries then HTTP 504 from the embed lane backend (~idc03:1144x).
   Service-side problem, not a job defect. Investigate embed-lane capacity/health (see embed-pool-capacity-producer);
   may need lane restart or upstream timeout raise. Found during fleet-chronic-job-failures-triage 2026-12-30.'
@@ -648,6 +648,10 @@ comms:
 - at: 2026-12-31 14:30
   from: chaba
   text: 'mn01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:31
+  from: chaba
+  text: 'idc03 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
     queued for an Antigravity-capable runner; it will never silently fall back to devin'
 action:
   type: dispatch
