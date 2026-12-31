@@ -1,0 +1,89 @@
+id: kanban-iteration-control
+title: Kanban iteration control — resource/urgency dispatch loop + consolidated ansible audit cycle
+column: doing
+updated: 2026-12-31 17:13
+priority: high
+tags:
+- dispatch
+- control-loop
+- ansible
+- program
+spec: 'PROGRAM CARD — consolidation hub (Tony directive 2026-12-31, devin session on tony-dell).
+
+
+  DESIGN (Tony, verbatim intent): dispatch jobs that match available resources & urgency; collect all errors and
+  other input at once; automatically catalog and process the cards waiting for it — streamline everything.
+
+
+  SCOPE = two merged surfaces:
+
+  (A) The ansible audit->fix->verify iteration loop: scheduled audit playbooks collect fleet data -> drift/finding
+  cards -> dispatch fixes -> next run verifies + catalogs.
+
+  (B) The kanban dispatch control loop: each iteration collects board state + host capacity + finished-job results/errors
+  -> decides which host/service/executor receives next jobs -> dispatches -> collects outcomes -> catalogs for the
+  next iteration.
+
+
+  EXISTING MACHINERY THIS SUBSUMES/EXTENDS: board-api /cards+/queue verdicts, runner-agent claim loop, lane_envelope
+  staging (dispatch_repos.lane_envelope_plan), auto_dispatch_batch.py (15min top-up, idc03), lane-reclass-sweep,
+  merge-sweep, answer/request/focus-inbox sweeps, ansible audit playbooks (audit-fleet-services, audit-edge-upstreams,
+  board-invariants, config-drift, timer-health-converge, deploy-map-audit), job-auto-health monitor cards, gate-history.jsonl
+  A1/A2 metrics.
+
+
+  CONSOLIDATION DIRECTIVE: all sessions stop work on related cards immediately and record state in card comms; this
+  session owns the design + implementation. Related cards were un-queued/held with reason pointing here.
+
+
+  OPEN DESIGN QUESTIONS: single writer for dispatch decisions (board-api vs dedicated loop), where the iteration
+  state/catalog lives (MDDB vs docs/ssot/generated), how urgency is scored, how ansible playbooks become job primitives
+  vs staying ops-only, dedup/idempotency across iterations, what happens to auto_dispatch_batch (supersede or wrap).'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3866
+comms:
+- at: 2026-12-31 17:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:idc03, host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares across, batch, everything)'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares config, generated, related)'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares finding,
+    jsonl, merged)'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares dedicated,
+    directive, map)'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares config, scope)'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mail-tidy-ai-triage-junk'' (backlog/idle shares immediately, inbox)'
+- at: 2026-12-31 17:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares error, metric)'
