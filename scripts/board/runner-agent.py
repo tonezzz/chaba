@@ -404,7 +404,7 @@ LANE_PROFILES = {
 # dispatch_repos.EXECUTORS — kept local because this file deploys as a
 # single file and may run where dispatch_repos isn't importable.
 EXECUTORS = {"opencode", "devin", "script", "manual", "kk_mac_local",
-            "nlm_batch", "claude", "antigravity"}
+            "nlm_batch", "claude", "antigravity", "hermes"}
 # kk_mac_local executor contract (kk-mac-jev-adapter-integration):
 # bounded read-only LLM lane on KKs-Mac-Studio. Try-first, not strict —
 # the admitted task classes mirror kk_mac_llm.ALLOWED_TASKS; a card the
@@ -431,6 +431,12 @@ CLAUDE_TASK_CLASSES = {
 # (~/.local/bin/nlm + ~/.notebooklm). Output is an artifact file — no
 # repo write, no push creds, so push_capable() does not gate it.
 NLM_LANES = os.environ.get("NLM_LANES", "0") == "1"
+# hermes executor (OPS-1477 shadow pilot v2 18/18, 2026-12-29):
+# bounded non-git Hermes Agent runner for R0/R1 MCP tasks. Disabled by
+# default; HERMES_LIVE_UPSERT=0 defaults the runner to shadow-only.
+HERMES_LANES = os.environ.get("HERMES_LANES", "0") == "1"
+HERMES_BIN = Path(os.environ.get("HERMES_BIN",
+                                 str(Path.home() / ".local/bin/hermes")))
 NLM_BIN = Path(os.environ.get("NLM_BIN",
                               str(Path.home() / ".local/bin/nlm")))
 NLM_PROFILE = Path.home() / ".notebooklm"
@@ -2363,6 +2369,8 @@ def _lane_envelope_conflict(card: dict) -> str:
             resolved = "devin"
         elif lane == "nlm_batch":
             resolved = "nlm_batch"
+        elif lane == "hermes":
+            resolved = "hermes"
         elif lane == "codemod":
             resolved = "script"
         else:
@@ -2557,6 +2565,14 @@ def _claimable(card: dict) -> tuple:
                 return "", "executor=antigravity but AGY_LANES=0"
             if not Path(AGY_DISPATCH).exists():
                 return "", "executor=antigravity but no agy-dispatch on host"
+        if ex == "hermes" or (not ex and a.get("lane") == "hermes"):
+            # Declared hermes executor: bounded non-git MCP runner.
+            # Requires HERMES_LANES=1 + hermes CLI; never falls back to devin.
+            if not HERMES_LANES:
+                return "", "executor=hermes but HERMES_LANES=0"
+            if not hermes_available():
+                return "", "executor=hermes but no hermes CLI on host"
+            return "dispatch", ""
         if ex == "claude":
             # Declared Claude executor: same contract as opencode —
             # claimable only where the lane can actually run
@@ -3090,6 +3106,11 @@ def executor_defer_reason(card: dict) -> str:
             return ("executor=nlm_batch declared but this runner lacks "
                     "nlm — the card stays queued for a NotebookLM-capable "
                     "runner; it will never silently fall back to devin")
+    if ex == "hermes" or (not ex and a.get("lane") == "hermes"):
+        if (a.get("type") or "dispatch") == "dispatch" and not hermes_available():
+            return ("executor=hermes declared but this runner lacks "
+                    "hermes — the card stays queued for a Hermes-capable "
+                    "runner; it will never silently fall back to devin")
     if ex == "devin" and task_runtime() != "systemd" \
             and (a.get("type") or "dispatch") == "dispatch":
         return ("executor=devin declared but this runner is launchd — "
@@ -3185,6 +3206,11 @@ def opencode_needs_standalone(oc_bin: str) -> bool:
 def nlm_available() -> bool:
     """nlm CLI installed and an auth profile exists."""
     return NLM_BIN.is_file() and NLM_PROFILE.is_dir()
+
+
+def hermes_available() -> bool:
+    """Hermes CLI binary present (HERMES_BIN or PATH)."""
+    return HERMES_BIN.is_file() or bool(shutil.which("hermes"))
 
 
 def claude_bin() -> str:
@@ -5543,6 +5569,122 @@ def finish_nlm_lane(cid: str, ent: dict, card: dict) -> tuple:
                    f"run.log tail: {log or '(none)'}"]
 
 
+def start_hermes_lane(card: dict, unit: str) -> tuple:
+    """Run a bounded non-git Hermes Agent task (OPS-1477 v2).
+
+    Shells scripts/hermes/hermes_lesson_polish_runner.py inside an
+    isolated per-task HERMES_HOME under the task dir; never touches
+    ~/.hermes/config.yaml or ~/.hermes/kanban.db. Defaults to shadow-only
+    unless HERMES_LIVE_UPSERT=1."""
+    if not HERMES_LANES:
+        return "", "", ("HERMES_LANES=0 on this runner — the hermes "
+                        "executor is disabled; it will never fall back "
+                        "to devin")
+    if not hermes_available():
+        return "", "", ("hermes lane needs ~/.local/bin/hermes or "
+                        "hermes on PATH")
+    a = _act(card)
+    cid = card.get("id") or ""
+    repo = str(a.get("repo") or "chaba")
+    dr = dr_module()
+    ent = (dr.repos().get(repo) if dr else None) or {}
+    root = Path(ent.get("path") or "")
+    script = root / "scripts" / "hermes" / "hermes_lesson_polish_runner.py"
+    if not script.is_file():
+        return "", "", f"scripts/hermes/hermes_lesson_polish_runner.py missing in {root}"
+    tc = str(a.get("task_class") or "lesson_polish").strip()
+    model = str(a.get("model") or os.environ.get("HERMES_MODEL",
+                                                 "gemini-3.5-flash-lite")).strip()
+    seed_rel = a.get("hermes_seed_file")
+    if seed_rel is not None:
+        if (not isinstance(seed_rel, str) or len(seed_rel) > 200
+                or seed_rel.startswith("/") or ".." in seed_rel.split("/")
+                or not seed_rel.startswith("evals/hermes-lesson-polish/")):
+            return "", "", (f"hermes_seed_file {seed_rel!r} must be a safe "
+                            "repo-relative path under evals/hermes-lesson-polish/")
+    max_l = a.get("hermes_max_lessons")
+    if max_l is not None:
+        if (not isinstance(max_l, int) or isinstance(max_l, bool)
+                or not (1 <= max_l <= 20)):
+            return "", "", f"hermes_max_lessons {max_l!r} must be int 1..20"
+    tid = unit.removeprefix("runner-")
+    taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
+    try:
+        taskdir.mkdir(parents=True, exist_ok=True)
+        (taskdir / "meta.json").write_text(json.dumps({
+            "card": cid, "task": tid, "host": HOST,
+            "executor": "hermes", "repo": repo,
+            "task_class": tc, "model": model}, indent=1))
+    except OSError as e:
+        return "", "", f"taskdir: {e}"
+    argv_h = [
+        "python3", str(script),
+        "--task-class", tc,
+        "--card-id", cid,
+        "--board-api", API,
+        "--out-dir", str(taskdir),
+        "--repo-root", str(root),
+        "--model", model,
+    ]
+    if seed_rel:
+        argv_h += ["--seed-file", seed_rel]
+    if max_l is not None:
+        argv_h += ["--max-lessons", str(max_l)]
+    shell = (f"cd {shlex.quote(str(taskdir))} && "
+             f"{shlex.join(argv_h)} > run.log 2>&1")
+    u2 = f"devin-task-{tid}"
+    try:
+        htmax = int(a.get("timeout_s") or 0) or 900
+    except (TypeError, ValueError):
+        htmax = 900
+    err = rt_launch(u2, f"runner {cid} hermes {tc}", shell,
+                    timeout_s=htmax)
+    if err:
+        return "", "", err
+    return u2, tid, ""
+
+
+def finish_hermes_lane(cid: str, ent: dict, card: dict) -> tuple:
+    """hermes closeout: verdict.json in the task dir is the evidence.
+    Returns (may_merge, notes) — always False (non-git executor, no
+    branch merge) so finish posts review with pass/fail counts."""
+    tid = ent.get("tid") or ""
+    if not tid:
+        u = ent.get("unit") or ""
+        tid = (u[len("devin-task-"):]
+               if u.startswith("devin-task-") else "")
+    if not tid:
+        return True, []
+    taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
+    try:
+        meta = json.loads((taskdir / "meta.json").read_text())
+    except Exception:
+        return True, []
+    if str(meta.get("executor") or "") != "hermes":
+        return True, []
+    vpath = taskdir / "verdict.json"
+    if vpath.is_file() and vpath.stat().st_size:
+        try:
+            v = json.loads(vpath.read_text())
+        except Exception as e:
+            return False, [f"hermes verdict.json unreadable: {e}"]
+        status = "pass" if v.get("ok") else "fail"
+        return False, [
+            f"hermes {status} ({v.get('mode', 'shadow')}): "
+            f"{v.get('passed', 0)}/{v.get('total', 0)} passed, "
+            f"{v.get('upserted', 0)} upserted, "
+            f"model={v.get('model', '?')} "
+            f"({vpath})"
+        ]
+    log = ""
+    try:
+        log = (taskdir / "run.log").read_text()[-300:]
+    except OSError:
+        pass
+    return False, [f"hermes produced no verdict.json — "
+                   f"run.log tail: {log or '(none)'}"]
+
+
 def start_task(card: dict, typ: str) -> tuple:
     """Kick off the claimed card; returns (unit_name, task_id, error)."""
     cid = card["id"]
@@ -5642,6 +5784,12 @@ def start_task(card: dict, typ: str) -> tuple:
                 return start_nlm_lane(card, unit)
             except Exception as e:
                 return "", "", f"nlm_batch executor: {e}"
+        if ex == "hermes" or (not ex and
+                              str(a.get("lane") or "") == "hermes"):
+            try:
+                return start_hermes_lane(card, unit)
+            except Exception as e:
+                return "", "", f"hermes executor: {e}"
         if ex == "manual" or (ex and ex not in EXECUTORS):
             return "", "", (f"action.executor={ex or '?'!r} cannot be "
                             "auto-claimed — fail closed")
@@ -6086,6 +6234,9 @@ def finish_pass(st: dict) -> bool:
                     changed = True
                     continue  # still claimed — no finish post yet
             elif may_merge:
+                if may_merge:
+                    may_merge, hermes_notes = finish_hermes_lane(cid, ent, card)
+                    notes += hermes_notes
                 if may_merge:
                     may_merge, nlm_notes = finish_nlm_lane(cid, ent, card)
                     notes += nlm_notes
@@ -6741,6 +6892,9 @@ def claim_executor(card: dict) -> str:
     if ex == "nlm_batch" or \
             (not ex and str(a.get("lane") or "") == "nlm_batch"):
         return "nlm_batch"
+    if ex == "hermes" or \
+            (not ex and str(a.get("lane") or "") == "hermes"):
+        return "hermes"
     if ex:
         return ex
     if not declared and os.environ.get("JEV_LANE", "0") == "1":
