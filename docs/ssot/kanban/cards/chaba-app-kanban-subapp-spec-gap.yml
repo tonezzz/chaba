@@ -1,0 +1,100 @@
+id: chaba-app-kanban-subapp-spec-gap
+title: 'chaba-app-kanban-subapp: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2027-01-01 00:31
+brief: 'Auto-carded by merge-sweep: dispatch 25700101-001154-add-a-kanban-module-to-the-cha covered only part of
+  chaba-app-kanban-subapp''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: local repo work in ~/CascadeProjects/chaba-phone — no live infra touched by the change itself; board-api
+  is the read/write door'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: "REMAINDER of chaba-app-kanban-subapp — spec_coverage gap declared by dispatch 25700101-001154-add-a-kanban-module-to-the-cha
+  (outcome doc dispatch-outcome-25700101-001154-add-a-kanban-module-to-the-cha.md).\nParent card: docs/ssot/kanban/cards/chaba-app-kanban-subapp.yml
+  — read its spec and comms for full context; deliver ONLY the uncovered items below (earlier phases already merged
+  — do not redo them).\nspec-gap-chain: gen=1 root=chaba-app-kanban-subapp sig=f16ddf37337cff36 run=1\n\nUNCOVERED
+  SPEC ITEMS:\n- Verify: assembleDebug or unit-testable compile; manual smoke on device\n\n--- parent spec (context)
+  ---\nAdd a 'kanban' module to the Chaba Android app (~/CascadeProjects/chaba-phone, package dev.chaba.phone).\n\nDecisions
+  (Tony, 2026-12-30): six swipe panels in this order — 1 Doing, 2 Needs Tony, 3 Backlog, 4 Review, 5 Lab, 6 Done;
+  full actions (not read-only); Done shows recent ~50 cards only.\n\nImplementation outline:\n1. modules/Modules.kt
+  — add ChabaModule(\"kanban\", \"Kanban\", \"board columns · swipe\", Icons.Filled.ViewKanban, \"live\").\n2. ui/ChabaHome.kt
+  — route module.id == \"kanban\" -> KanbanScreen(Modifier.padding(pad)).\n3. data/BoardApi.kt — add:\n   - cards(column,
+  limit): GET /cards?column=<col>&compact=2&comms_tail=0&limit=<n> (done -> limit=50 sorted by updated desc; others
+  limit=100)\n   - cardDetail(id): GET /card/<id>?compact=2&comms_tail=8\n   - move(id, column): POST /action {id,
+  do:\"move\", column, from:\"tony\"}\n   - reuse existing act()/respond*/verify()/needsYou().\n4. ui/KanbanScreen.kt
+  — HorizontalPager + TabRow page-indicator strip showing panel name + count badge per panel. Needs Tony panel reuses
+  the /board/needs-you feed (NyItem kinds) with existing NyCard/AnswerControls; column panels render compact card
+  rows: ref · title · priority chip · updated age · action_status chip · brief one-liner. Pull-to-refresh + ~60s
+  poll while open; inline error text like NeedsYouScreen.\n5. Card detail — tap card -> ModalBottomSheet (or detail
+  screen): brief, note, comms_tail, open requests/asks with AnswerControls, action row (queue/hold/retry/close +
+  move-to-column). Extract shared board composables (NyCard, AnswerControls, actionButtons, KindChip) from NeedsYouScreen.kt
+  into a shared ui/board file instead of duplicating.\n6. Done panel: GET /cards?column=done&compact=1&limit=50
+  — ~500 done cards exist; never fetch unbounded.\n\nConstraints: all writes go through board-api doors only (/action
+  /respond /comment) — same as NeedsYouScreen. Follow existing screen conventions (Surface/Column/LazyColumn, Material3,
+  rememberCoroutineScope). Verify: assembleDebug or unit-testable compile; manual smoke on device/emulator opening
+  each panel, answering a request, moving a card.\n\nDone-when: Kanban tile on home grid opens swipe panels; each
+  panel lists its cards with counts; card detail sheet answers requests and runs actions; moves persist (visible
+  after refresh)."
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/chaba-app-kanban-subapp.yml
+  status: queued
+  queued_at: 1798738309
+  task_class: verify_only
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-01 00:31
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=verify_only; claude pool unavailable)
+- at: 2027-01-01 00:31
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-app-kanban-subapp'' (review/done shares panel, sheet, subapp,
+    swipe, tap, tile)'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares boardapi,
+    door, instead, pull, respond)'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    chain, feed, limit, panel, refresh)'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''card-tag-catalog'' (review/done shares count, like, show, them)'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/idle shares 100, 60s,
+    root, while)'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 100, answering, error, root)'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares ask, door, feed,
+    reuse)'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    device, icon, row)'
+- at: 2027-01-01 00:31
+  from: chaba
+  text: auto-carded from chaba-app-kanban-subapp's spec_coverage gap — dispatch 25700101-001154-add-a-kanban-module-to-the-cha
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25700101-001154-add-a-kanban-module-to-the-cha.md)
+    carry the context
+ref: OPS-3893
