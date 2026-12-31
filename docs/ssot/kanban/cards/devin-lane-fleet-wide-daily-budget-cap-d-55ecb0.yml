@@ -1,7 +1,7 @@
 id: devin-lane-fleet-wide-daily-budget-cap-d-55ecb0
 title: 'Devin lane: fleet-wide daily budget + cap-denial backoff'
 column: backlog
-updated: 2026-12-31 17:14
+updated: 2026-12-31 19:26
 brief: 'Which limit actually bites (verified 2026-12-25 via /devin-lane status): the fleet semaphore, not per-host
   budgets. effective_cap is decayed-pinned at 1 (static BOARD_API_DEVIN_CAP=3) by 8-11 rate-limit holds/day (~2h
   fleet hold/day); throughput ~1 concurrent devin session. sessions_per_day=12 is per-host and only enforced in
@@ -192,4 +192,8 @@ comms:
   text: 'kanban-iteration-control consolidation (OPS-3866, Tony directive 2026-12-31): this card touches the dispatch/ansible-iteration
     control surface now owned by one session. If you are a session working it: post your current state/findings
     as a comm, then stop — do not implement further. Backlog cards need no action; OPS-3866 catalogs them.'
+- at: 2026-12-31 19:26
+  from: chaba
+  text: ansible-run playbook playbooks/board-api-devin-cap.yml limit=idc03 apply=True check=False rc=0 dur=6s git=6d60a2cc95d
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 claim: {}
