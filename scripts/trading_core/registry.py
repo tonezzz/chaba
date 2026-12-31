@@ -12,8 +12,8 @@ import json
 from pathlib import Path
 
 # Default location relative to the repo root (scripts/trading_core/
-# registry.py -> parents[3] = repo root).
-DEFAULT_REGISTRY = (Path(__file__).resolve().parents[3]
+# registry.py -> parents[2] = repo root).
+DEFAULT_REGISTRY = (Path(__file__).resolve().parents[2]
                     / "experiments" / "trading-strategy-eval"
                     / "strategy-registry.json")
 
