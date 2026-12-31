@@ -1,7 +1,7 @@
 id: open-jev-memory-footprint-omen-con01
 title: open-jev memory footprint — 34% RAM on con01, named in omen swap-in thrash alerts
 column: backlog
-updated: 2026-12-31 20:19
+updated: 2026-12-31 20:43
 brief: 'Found during OPS-3369 investigation (2026-12-31): open-jev venv python holds 34.1% of con01''s 24G RAM (~8.2G)
   plus text-embeddings-router rerankers at 16%+12%. On tony-omen the Netdata alarm literally named Sustained swap-in
   - open-jev reclaim thrash hit Critical 12.7GB/s-equivalent alert at 15:25 ICT today. open-jev may be legitimately
@@ -20,14 +20,57 @@ ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
   status: queued
-  queued_at: 1798707142
+  queued_at: 1798724614
   touched_paths:
   - host:con01
   - host:idc03
   - host:tony-omen
   target_host: idc03
-  lane: devin
-  lane_source: fallback
+  lane: free_lane
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/open-jev-memory-footprint-omen-con01.json
+  lane_envelope:
+    id: open-jev-memory-footprint-omen-con01
+    card: open-jev-memory-footprint-omen-con01
+    task_class: report
+    stage: S1
+    target_host: idc03
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_debug
+    - mcp_health
+    - mcp_get_file
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/open-jev-memory-footprint-omen-con01.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
 comms:
 - at: 2026-12-31 15:52
   from: chaba
@@ -143,4 +186,29 @@ comms:
   text: 'mn01 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 20:43
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: stage verified read-only/research card to idle
+    opencode pool while devin is on daily_cap'
+- at: 2026-12-31 20:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 20:43
+  from: devin
+  text: put on hold
+- at: 2026-12-31 20:43
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 lane_pool=con01/idc02/idc03/mn01/tony-dell/tony-macbook/tony-omen
+    executor=opencode)
+- at: 2026-12-31 20:43
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 20:43
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
 ref: OPS-3857
+claim: {}
