@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-31 12:03
+updated: 2026-12-31 14:52
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,10 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-16 05:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: report-distill — was failing (timer-no-next-elapse), now green.'
-  req: jhs-con01-report-distill-rec-e3
 - at: 2026-12-16 06:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (timer-no-next-elapse), now green.'
@@ -1122,6 +1118,11 @@ comms:
   from: chaba
   text: 'review-sweep(job-auto-health): still failing — job-health-sweep @con01 last_run=2026-12-31T11:24:30+07:00
     24 job(s), 1 failing: checkout-writer-audit-con01. Card stays in review.'
+- at: 2026-12-31 14:52
+  from: devin
+  text: 'Sweep 2026-12-31: checkout-writer-audit-con01 fails units-missing — the rendered unit was never installed
+    on con01 (job declared in ssot.jobs.yml but render-jobs --install not run there). Either install via render-jobs
+    --host con01 or drop the host entry if con01 shouldn''t run it.'
 action:
   status: done
 spec_verified: '2026-12-29'

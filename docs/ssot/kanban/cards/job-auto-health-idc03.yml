@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-31 12:03
+updated: 2026-12-31 14:52
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,10 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-28 16:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-cam-wall-pull-vps-rec-e52
 - at: 2026-12-28 16:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse; consecutive-failures:5),
@@ -1046,6 +1042,13 @@ comms:
   from: chaba
   text: 'review-sweep(job-auto-health): still failing — job-health-sweep @idc03 last_run=2026-12-31T11:26:49+07:00
     132 job(s), 2 failing: checkout-writer-audit-idc03, job-run-distill. Card stays in review.'
+- at: 2026-12-31 14:52
+  from: devin
+  text: 'Sweep 2026-12-31: 2 failing = checkout-writer-audit-idc03 + job-run-distill. (1) checkout-writer-audit
+    is the NEW OPS-3765 lint exiting 1 on WARN findings: 4 checkouts flagged (exec litter, served 67-unpushed +
+    3 litter, kanban-sync/vault missing hooksPath, vault 198715 behind). Lint working as designed — burn-down carded
+    separately. (2) job-run-distill hit its 10m timeout at 06:34 under host load (TERM killed, mddb write had succeeded).
+    Transient unless it recurs.'
 action:
   status: done
 spec_verified: '2026-12-29'
