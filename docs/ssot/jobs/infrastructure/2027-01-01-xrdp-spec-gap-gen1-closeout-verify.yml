@@ -1,0 +1,75 @@
+title: tony-dell xrdp spec-gap gen-1 closeout — apply confirmed live, items remain delegated to open board request
+date: 2027-01-01
+dispatch: 20270101-020935-remainder-of-xrdp-sigsegv-reco
+card: xrdp-sigsegv-reconnect-tony-dell-spec-gap
+parent_card: xrdp-sigsegv-reconnect-tony-dell
+root_card: xrdp-sigsegv-reconnect-tony-dell
+ref: OPS-2968 / OPS-3640
+scope: |
+  Gen-1 spec-gap remainder (re-dispatch after a lane-gate zombie claim —
+  the prior attempt never ran the work). Uncovered items carried forward
+  verbatim: (1) have Tony retry RDP from phone, (2) if reproducible,
+  restart xrdp+xrdp-sesman in approved window. This run re-verified live
+  state on tony-dell over SSH (read-only) after the 2026-12-31 ansible
+  apply executed — state has materially advanced since the gen-2
+  re-verification (2026-12-30-xrdp-spec-gap-gen2-reverify.yml).
+
+live_state_2027-01-01_02:10_PHT: |
+  - /etc/xrdp/xrdp.ini: enable_dynamic_resizing=false at line 241,
+    directly under the [Xorg] header (line 240) — the approved
+    workaround is LIVE (applied 2026-12-31 ~15:59 via
+    ansible/playbooks/xrdp-disable-dynamic-resizing.yml, rc=0,
+    idempotency verified changed=0 per card comms 16:03).
+  - xrdp.service restarted 2026-12-31 15:59:42 (pid 2468022) and
+    xrdp-sesman restarted same second (pid 2468021, "sesman asked to
+    terminate" -> new pid listening on sesman.socket). Both active,
+    listening on *:3389, up ~10h at check time.
+  - ZERO RDP connection attempts since the apply: /var/log/xrdp.log
+    (396 bytes, rotated 12-31) contains only the startup banner; no
+    established :3389 sockets; journalctl -u xrdp.service since
+    2026-12-30 shows only the service restart — no SIGSEGV, no
+    dynamic_monitor_open_response errors, no channel failures.
+    Last crash remains 2026-12-22 07:08; last connection attempt ever
+    remains pre-apply. Tony has NOT yet retried from the phone.
+  - No :10 X session exists (host rebooted 2026-12-25; only the gdm
+    console Xorg vt2 session is up) — the reconnect-to-existing-session
+    precondition is still absent; next phone login is a fresh session.
+  - Board request applied-enable-dynamic-resizing-false-un-ac0271 on
+    root card xrdp-sigsegv-reconnect-tony-dell: still OPEN (raised
+    2026-12-31 16:03). It asks Tony to retry RDP from chaba-phone
+    (aFreeRDP) — fresh login + reconnect — and report; options cover
+    success / still-crashes / deferred. awaiting_action=true on card.
+
+assessment: |
+  Both uncovered items are human/operator-gated with zero remaining
+  dispatchable work for an agent:
+    (1) phone retry requires Tony's physical device — the ask is live
+        via the root card's OPEN board request (verified via board-api
+        2027-01-01). This spec-gap card's own earlier request
+        approved-xrdp-workaround-enable-dynamic-2d3734 was answered and
+        its recommended apply has now EXECUTED, so the remaining half
+        of that option ("then retry RDP") is exactly what the root
+        card's open request tracks.
+    (2) the restart precondition — a reproducible crash — was never
+        met: zero RDP attempts since 2026-12-22, and zero since the
+        12-31 apply (re-verified today). Moreover the approved restart
+        already happened as part of the apply: both xrdp.service and
+        xrdp-sesman restarted 2026-12-31 15:59:42 inside Tony's
+        approved window, with no sessions to orphan (post-reboot). If
+        SIGSEGV recurs WITH the workaround live, the next step is the
+        deferred xrdp >=0.10.5 source build — job doc
+        2026-12-29-xrdp-sigsegv-reconnect-eval.yml option C.
+  Marking either item not-done/partial would auto-card an identical
+  gen-3 spec-gap every sweep — the documented process failure this
+  resolution exists to prevent. Gen-2 already resolved the same two
+  items as done-with-delegation-note and verified clean; this run adds
+  the post-apply evidence that makes the delegation concrete.
+
+pending: |
+  - Tony answers applied-enable-dynamic-resizing-false-un-ac0271 on
+    xrdp-sigsegv-reconnect-tony-dell: retry RDP from phone, report
+    success or crash.
+  - On success: root card can close (workaround verified in the field).
+  - On SIGSEGV recurrence with workaround live: escalate to xrdp
+    >=0.10.5 build (no Ubuntu package; upstream 0.10.8 current) or
+    client-side egfx/gfx disable — per eval job doc options C/D.
