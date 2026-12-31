@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell
 title: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
 column: backlog
-updated: 2026-12-31 19:12
+updated: 2026-12-31 19:21
 priority: medium
 tags:
 - xrdp
@@ -630,11 +630,18 @@ comms:
   from: chaba
   text: 'tony-omen defers: provider rate-limited — antigravity lane claims held (source=fleet host=tony-dell expires=2026-12-31T12:25:49Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 19:21
+  from: devin
+  text: 'routing edited: executor cleared by devin: drain auto-routed antigravity backlog under BOARD_AGY_AUTO_ROUTE=0
+    quick-fix throttle'
+- at: 2026-12-31 19:21
+  from: devin
+  text: put on hold
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798709249
   task_class: verify_only
   repo: chaba
@@ -651,8 +658,6 @@ action:
     stale_running: 2026-12-29 19:26
     apply_hold: 2026-12-30 04:35
     verify_hold: 2026-12-31 14:47
-  executor: antigravity
-  executor_source: queue
 claim:
   since: 2026-12-31 15:55
 requests:
@@ -686,4 +691,3 @@ requests:
   - Deferred — keep in review until tested
   suggested: Phone RDP login + reconnect succeeded (no SIGSEGV — ready to close)
 review_kind: verify
-awaiting_action: true
