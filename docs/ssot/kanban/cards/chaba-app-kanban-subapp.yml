@@ -1,7 +1,7 @@
 id: chaba-app-kanban-subapp
 title: 'Chaba App: Kanban subapp — swipe-column board'
-column: doing
-updated: 2027-01-01 00:24
+column: review
+updated: 2027-01-01 00:30
 brief: 'New Kanban tile in Chaba App: swipe left/right between Doing, Needs Tony, Backlog, Review, Lab, Done panels.
   Tap a card for a detail sheet with answers/actions. All data via existing board-api reads; no backend changes.'
 priority: medium
@@ -28,7 +28,7 @@ spec: "Add a 'kanban' module to the Chaba Android app (~/CascadeProjects/chaba-p
   after refresh)."
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798691394
   executor: devin
   repo: chaba
@@ -41,35 +41,10 @@ action:
     verify_deferred: 2026-12-30 22:45
   runner: tony-dell
   task_id: 25700101-001154-add-a-kanban-module-to-the-cha
+  result: 'exit=0 le=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25700101-001154-add-a-kanban-module-to-the-cha.service:
+    Consumed 17min 25.037s CPU time over 13min 15.492s wall clock time, 3.9G memory peak, 3.1G memory swap peak.'
+  verified: true
 comms:
-- at: 2026-12-30 10:00
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 2.02 > 0.8)'
-- at: 2026-12-30 10:00
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 4.80 > 1.5)'
-- at: 2026-12-30 10:01
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 10:01
-  from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 10:24
-  from: chaba
-  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
-- at: 2026-12-30 10:36
-  from: devin
-  text: 'v1 implemented in worktree ~/CascadeProjects/chaba-phone-wt-kanban, branch feat/kanban-module @ b4346aa
-    (off origin/main 7782250). compileDebugKotlin + assembleDebug green; ModulesTest updated for the new tile. Pre-existing
-    env failure noted: SpeakerApiLanesTest.unconfigured-lanes fails when ADA_API_KEY* gradle props are unset (keys
-    are build-time secrets — unrelated to this change). Not pushed yet — awaiting Tony: push branch + PR, or install
-    debug APK on the Honor for smoke first?'
-- at: 2026-12-30 10:44
-  from: chaba
-  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
-- at: 2026-12-30 10:52
-  from: chaba
-  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
 - at: 2026-12-30 10:55
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -767,6 +742,32 @@ comms:
     no sort — bounded compact=1 fetch limit=1000 + client updated-desc top-50), extracted shared composables to
     ui/board/BoardComponents.kt, added PullToRefreshBox. Verified: assembleDebug green, APK built, 12/12 KanbanControllerTest
     + full suite (1 pre-existing SpeakerApiLanesTest'
+- at: 2027-01-01 00:30
+  from: tony-dell
+  text: 'finished (ok): exit=0 le=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25700101-001154-add-a-kanban-module-t'
+- at: 2027-01-01 00:30
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2027-01-01 00:30
+  from: chaba
+  text: pushed dispatch/25700101-001154-add-a-kanban-module-to-the-cha to origin
+- at: 2027-01-01 00:30
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-01 00:30
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2027-01-01 00:30
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2027-01-01 00:30
+  from: chaba
+  text: auto-merged b2543ab5 (dispatch/25700101-001154-add-a-kanban-module-to-the-cha) → origin/master
+- at: 2027-01-01 00:30
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25700101-001154-add-a-kanban-module-to-the-cha,
+    branch dispatch/25700101-001154-add-a-kanban-module-to-the-cha'
 note: 'Repo: ~/CascadeProjects/chaba-phone (dev.chaba.phone, Kotlin/Compose). NOT in devin-dispatch repos.conf whitelist
   — manual/session work, not auto-dispatchable.'
 ref: KNB-3729
@@ -775,7 +776,6 @@ ansible: 'na: local repo work in ~/CascadeProjects/chaba-phone — no live infra
   is the read/write door'
 claim:
   since: 2027-01-01 00:10
-  session: 25700101-001154-add-a-kanban-module-to-the-cha
 requests:
 - id: feat-kanban-module-is-done-verified-on-t-188b82
   ask: feat/kanban-module is done + verified on tony-dell (rebased on main@61254b7, assembleDebug green, 12/12 kanban
@@ -788,3 +788,4 @@ requests:
   - Force-with-lease publish to origin only, no PR
   - Install debug APK on phone for smoke first, then publish
   suggested: Force-with-lease publish to origin + open PR
+review_kind: verify
