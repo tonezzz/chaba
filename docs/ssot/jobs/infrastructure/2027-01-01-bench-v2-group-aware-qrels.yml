@@ -1,0 +1,86 @@
+---
+title: "bench v2 group-aware qrels — recurring-event sibling scoring"
+subtitle: >
+  2027-01-01 ~00:15 +07: dispatch
+  bench-v2-recurring-event-qrel-staleness (follow-up from OPS-3762).
+  Known-item qrels pin ONE sibling of a recurring event; keep-newest
+  dedupe (hit_dedupe.py) makes that pin permanently stale. Option (a)
+  implemented: score() expands each path qrel to all corpus paths
+  sharing its (normalize_title(basename), parent-dir) group key.
+icon: search
+card: bench-v2-recurring-event-qrel-staleness
+ref: OPS-3762
+status: done-code-pending-deploy
+owner: devin
+
+summary: |
+  scripts/weaviate/hit_dedupe.py — new public path_group_key(path):
+  group key for a repo-relative doc path, mirroring _group_key() for
+  Weaviate hits whose title is the file basename (index-ssot.mjs).
+
+  scripts/bench-retrieval-mddb-weaviate.py —
+    build_path_groups(): (group_key -> [paths]) over `git ls-files`,
+      once per run, no live calls (30,408 paths / 26,323 groups).
+    expand_qrel_group(): per query, path-like qrels (contains "/", no
+      "|") expand to every corpus sibling; cms specs untouched.
+    score(..., exact_specs=): reports match (ref), match_kind
+      (exact|group), and cross_dir_siblings — top-10 refs sharing a
+      qrel's normalized title in a DIFFERENT parent dir (diagnostic,
+      never counts relevant).
+    --strict-qrels flag disables expansion for A/B runs.
+    Result JSON gains group_aware_qrels{enabled,rule,corpus_paths,
+      groups}; rows gain qrel_group_sizes; MD report gains a
+      "Recurring-event group qrels" table when group hits or
+      cross-dir siblings occur.
+
+  fixtures/bench-retrieval-weaviate-corpus-v2.json — comment documents
+  the grouping rule; zero query changes.
+
+verification: |
+  Bench v2 rerun (fixtures/bench-retrieval-weaviate-corpus-v2.json, 24
+  queries, live idc02 weaviate :8084 + idc03 mddb :11027, inventory
+  rebuilt via bench-retrieval-inventory.py):
+
+    weaviate arm recall@5: 0.875 strict -> 0.9583 group-aware (21->23/24)
+    weaviate MRR:          0.6771 -> 0.7604
+    mddb arm recall@5:     0.125 -> 0.1875 (16 scored queries)
+
+    i01 retry-storm: miss -> HIT rank 1 match_kind=group
+      (sibling 2026-12-30-230152; qrel group = 1,095 focus-inbox paths;
+      pinned qrel itself absent from candidates)
+    i02 dead-edge-idc02: miss -> HIT rank 1 match_kind=group
+      (sibling 2026-12-30-194631; group = 67 paths — the pinned qrel
+      file was deleted from git after indexing, group expansion still
+      resolves it)
+    k05 spec-gap-238a7a: STILL miss rank=6 — but explicitly grouped:
+      match_kind=exact (the pinned archive card itself is retrieved at
+      rank 6, a borderline ranking miss not staleness) and
+      cross_dir_siblings shows live sibling a36937 at rank 1. Strict
+      (title,parent-dir) grouping correctly does NOT count it: the
+      spec-gap chain spans cards/, cards/archive/, card-archive/ —
+      different parent dirs, which consumer dedupe also keeps separate.
+
+  v1 fixture regression run (68 queries): all 50 shared qrels are
+  singleton groups (group_sizes=1) — zero expansion, zero group
+  matches, zero cross-dir flags; cms subset untouched. weaviate
+  recall@5 0.9118, no errors.
+
+  Raw outputs: docs/reports/bench-retrieval-weaviate-corpus-v2-2027-01-01.{json,md}
+  (group run); strict A/B at /tmp/bench-v2-strict.json (not committed).
+
+residual: |
+  k05 stays a hit@5 miss under option (a) by design — its "staleness"
+  is cross-directory (live card vs archive vs card-archive history of a
+  spec-gap CHAIN), which hit_dedupe dir-scoping deliberately keeps
+  separate. If bench wants chain-siblings to count, that is a
+  different grouping rule (would need card-YAML spec-gap-chain parsing,
+  not filename normalization) — card it only if the rank-6 borderline
+  misses keep mattering.
+
+  mddb arm remains weak on the expanded corpora (recall@5 0.19) —
+  coverage gap, not a scoring artifact; group expansion applies to its
+  path: docrefs identically.
+
+deploy_notes: |
+  Code-only; takes effect on next bench run from any checkout after
+  chaba-repo-sync. No service restarts, no index changes.

@@ -43,13 +43,14 @@ import json
 import math
 import os
 import statistics
+import subprocess
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "weaviate"))
-from hit_dedupe import dedupe_hits  # noqa: E402
+from hit_dedupe import dedupe_hits, normalize_title, path_group_key  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 MDDB = os.environ.get("MDDB_CMS_URL", "http://100.102.134.91:11027").rstrip("/")
@@ -266,6 +267,78 @@ def weaviate_cms_docrefs(arm_result):
     return [r for r, _ in ranked]
 
 
+def build_path_groups():
+    """(normalize_title, parent-dir) -> [repo paths] over `git ls-files`.
+
+    Proxy for the Weaviate SSOTDocument corpus (index-ssot.mjs
+    DOCUMENT_PATTERNS): docrefs only contain actually-indexed hits, so
+    non-corpus paths landing in a group are inert. Computed once per
+    run — no live calls (card bench-v2-recurring-event-qrel-staleness,
+    option a).
+    """
+    try:
+        out = subprocess.run(
+            ["git", "ls-files"], cwd=REPO, capture_output=True,
+            text=True, timeout=60, check=True)
+    except Exception:
+        return {}
+    groups = {}
+    for p in out.stdout.splitlines():
+        if p:
+            groups.setdefault(path_group_key(p), []).append(p)
+    return groups
+
+
+def expand_qrel_group(rel_specs, groups):
+    """Expand path-like qrels to every corpus path sharing the qrel's
+    hit_dedupe group key (normalized title + parent dir) — keep-newest
+    dedupe makes a pinned sibling stale, but any sibling is the same
+    consumer-visible answer. Returns (expanded_specs, group_sizes).
+    """
+    expanded = list(rel_specs)
+    seen = set(rel_specs)
+    group_sizes = {}
+    for spec in rel_specs:
+        if "|" in spec or "/" not in spec:
+            continue
+        sibs = groups.get(path_group_key(spec)) or [spec]
+        group_sizes[spec] = len(sibs)
+        for s in sibs:
+            if s not in seen:
+                seen.add(s)
+                expanded.append(s)
+    return expanded, group_sizes
+
+
+def cross_dir_siblings(ranked_refs, exact_specs, limit=3):
+    """Refs sharing a path-qrel's normalized title but in a DIFFERENT
+    parent dir — recurring-event relatives that strict (title, dir)
+    grouping does not count relevant (e.g. live card vs cards/archive
+    spec-gap chain). Diagnostic only; never affects hit@5/MRR.
+    """
+    qrel_groups = {}
+    for s in exact_specs:
+        if "|" in s or "/" not in s:
+            continue
+        nt = normalize_title(s.rsplit("/", 1)[-1])
+        if len(nt) >= 4:
+            qrel_groups.setdefault(nt, set()).add(path_group_key(s))
+    if not qrel_groups:
+        return []
+    out = []
+    for i, r in enumerate(ranked_refs[:10], 1):
+        if not r.startswith("path:"):
+            continue
+        p = r[len("path:"):]
+        nt = normalize_title(p.rsplit("/", 1)[-1])
+        gk = path_group_key(p)
+        if nt in qrel_groups and gk not in qrel_groups[nt]:
+            out.append({"rank": i, "ref": r})
+            if len(out) >= limit:
+                break
+    return out
+
+
 def matches_qrel(ref, subset, rel_specs):
     if subset == "cms":
         for spec in rel_specs:
@@ -279,21 +352,32 @@ def matches_qrel(ref, subset, rel_specs):
     return ref in {"path:" + k for k in rel_specs}
 
 
-def score(ranked_refs, subset, rel_specs):
+def score(ranked_refs, subset, rel_specs, exact_specs=None):
+    """rel_specs may be group-expanded (recurring-event siblings); pass
+    the original pinned specs as exact_specs so match_kind can tell an
+    exact qrel hit from a group-sibling hit."""
     seen = []
     for r in ranked_refs:
         if r not in seen:
             seen.append(r)
     top5 = seen[:5]
+    exact = exact_specs if exact_specs is not None else rel_specs
     hit5 = any(matches_qrel(r, subset, rel_specs) for r in top5)
     rr = 0.0
     rank = None
+    match = None
+    match_kind = None
     for i, r in enumerate(seen, 1):
         if matches_qrel(r, subset, rel_specs):
             rr = 1.0 / i
             rank = i
+            match = r
+            match_kind = ("exact" if matches_qrel(r, subset, exact)
+                          else "group")
             break
-    return {"hit@5": bool(hit5), "mrr": rr, "rank": rank, "top5": top5}
+    return {"hit@5": bool(hit5), "mrr": rr, "rank": rank, "top5": top5,
+            "match": match, "match_kind": match_kind,
+            "cross_dir_siblings": cross_dir_siblings(seen, exact)}
 
 
 def pct(vals, p):
@@ -321,9 +405,15 @@ def summarize(rows, arm):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture", default=str(FIXTURE))
-    ap.add_argument("--subset", default="all", help="all, shared, or cms")
+    ap.add_argument("--subset", default="all",
+                    help="all, or a fixture subset name (shared, cms, "
+                         "kanban, dispatch, reports, jobs, inbox)")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--no-publish", action="store_true")
+    ap.add_argument("--strict-qrels", action="store_true",
+                    help="disable group-aware qrel expansion "
+                         "(recurring-event siblings count only via the "
+                         "pinned path)")
     ap.add_argument("--out", default=str(OUT_JSON))
     ap.add_argument("--out-md", default=str(OUT_MD))
     args = ap.parse_args()
@@ -334,11 +424,30 @@ def main():
     if args.limit:
         queries = queries[:args.limit]
     key2ref = load_inventory()
+    path_groups = {} if args.strict_qrels else build_path_groups()
+    group_aware = {
+        "enabled": not args.strict_qrels,
+        "rule": "path qrel relevant-set expanded to all git-ls-files "
+                "paths sharing hit_dedupe (normalize_title(basename), "
+                "parent-dir); match_kind=group marks sibling hits, "
+                "cross_dir_siblings lists same-title/different-dir "
+                "relatives (diagnostic only)",
+        "corpus_paths": sum(len(v) for v in path_groups.values()),
+        "groups": len(path_groups),
+    }
 
     rows = []
     for i, q in enumerate(queries):
         row = {"id": q["id"], "subset": q["subset"], "lang": q["lang"],
                "query": q["query"], "relevant": q["relevant"]}
+        exact_specs = q["relevant"]
+        rel_specs = q["relevant"]
+        group_sizes = {}
+        if q["subset"] != "cms" and path_groups:
+            rel_specs, group_sizes = expand_qrel_group(q["relevant"],
+                                                       path_groups)
+        if group_sizes:
+            row["qrel_group_sizes"] = group_sizes
 
         if q["subset"] in WEAVIATE_ONLY_SUBSETS:
             row["mddb"] = {"skipped": "corpus not in mddb", "scored": False}
@@ -349,7 +458,8 @@ def main():
             row["mddb"] = {"arm": "mddb-cms" if q["subset"] == "cms" else "mddb",
                            "wall_ms": round(m["wall_ms"], 1),
                            "server_ms_max": m["server_ms_max"],
-                           "score": score(refs, q["subset"], q["relevant"]),
+                           "score": score(refs, q["subset"], rel_specs,
+                                          exact_specs),
                            "ranked": refs[:10],
                            "per_collection": m["per_collection"],
                            "scored": True}
@@ -366,7 +476,8 @@ def main():
                     "wall_ms": round(w["wall_ms"], 1),
                     "embed_ms": round(w["embed_ms"], 1),
                     "query_ms": round(w["query_ms"], 1),
-                    "score": score(wrefs, q["subset"], q["relevant"]),
+                    "score": score(wrefs, q["subset"], rel_specs,
+                                   exact_specs),
                     "ranked": wrefs[:10],
                     "scored": True}
             except Exception as e:
@@ -381,7 +492,8 @@ def main():
                     "wall_ms": round(w["wall_ms"], 1),
                     "embed_ms": round(w["embed_ms"], 1),
                     "query_ms": round(w["query_ms"], 1),
-                    "score": score(wrefs, q["subset"], q["relevant"]),
+                    "score": score(wrefs, q["subset"], rel_specs,
+                                   exact_specs),
                     "ranked": wrefs[:10],
                     "scored": True}
             except Exception as e:
@@ -390,10 +502,12 @@ def main():
         rows.append(row)
         ms = (row.get("mddb") or {}).get("score") or {}
         ws = (row.get("weaviate") or {}).get("score") or {}
+        mk = {"exact": "", "group": "g"}.get(ws.get("match_kind"), "")
+        xd = "x" if ws.get("cross_dir_siblings") else ""
         print(f"[{i+1}/{len(queries)}] {q['id']} {q['subset']}/{q['lang']} "
               f"mddb hit={ms.get('hit@5','-')} rank={ms.get('rank','-')} "
               f"{(row.get('mddb') or {}).get('wall_ms','-')}ms | "
-              f"wv hit={ws.get('hit@5','-')} rank={ws.get('rank','-')} "
+              f"wv hit={ws.get('hit@5','-')}{mk} rank={ws.get('rank','-')}{xd} "
               f"{(row.get('weaviate') or {}).get('wall_ms','-')}ms",
               flush=True)
 
@@ -432,6 +546,7 @@ def main():
                              "limit": WV_LIMIT,
                              "dedupe": "(collection,key,lang)"}},
         "n_queries": len(rows),
+        "group_aware_qrels": group_aware,
         "overall": {"mddb": summarize(rows, "mddb"),
                     "weaviate": summarize(rows, "weaviate")},
         "by_subset": group(rows, "subset"),
@@ -542,6 +657,40 @@ Card `weaviate-cms-pages-bench-arm-mddb-export` (decision doc `docs/ssot/jobs/md
         md += (f"| {r['id']} | {r['lang']} | {qtxt} | "
                f"{ms.get('hit@5','-')} ({ms.get('rank','-')}) | "
                f"{ws.get('hit@5','-')} ({ws.get('rank','-')}) |\n")
+
+    # Recurring-event group-aware qrel reporting (card
+    # bench-v2-recurring-event-qrel-staleness): which queries matched
+    # via a same-group sibling vs the pinned path, and which misses had
+    # same-title/different-dir relatives in the top ranks.
+    grp_rows = []
+    for r in rows:
+        for arm in ("mddb", "weaviate"):
+            a = r.get(arm) or {}
+            s = a.get("score") or {}
+            if not a.get("scored"):
+                continue
+            if s.get("match_kind") == "group" or s.get("cross_dir_siblings"):
+                grp_rows.append((r["id"], arm, s))
+    if grp_rows:
+        md += """
+## Recurring-event group qrels
+
+Path qrels are expanded to every corpus path sharing the pinned doc's
+`hit_dedupe` group key — (normalize_title(basename), parent dir) — so a
+hit on ANY sibling of a recurring event counts relevant, mirroring the
+keep-newest collapse consumers see. `match_kind=group` = matched a
+sibling, not the pinned path; `cross_dir_siblings` = same normalized
+title in a different parent dir (NOT counted relevant — diagnostic).
+
+| id | arm | hit@5 | rank | match_kind | match | cross-dir siblings |
+|---|---|---|---|---|---|---|
+"""
+        for qid, arm, s in grp_rows:
+            xds = "; ".join(f"#{x['rank']} {x['ref']}"
+                            for x in (s.get("cross_dir_siblings") or []))
+            md += (f"| {qid} | {arm} | {s.get('hit@5')} | {s.get('rank')} | "
+                   f"{s.get('match_kind')} | {s.get('match') or '-'} | "
+                   f"{xds or '-'} |\n")
 
     out_md = Path(args.out_md)
     out_md.parent.mkdir(parents=True, exist_ok=True)

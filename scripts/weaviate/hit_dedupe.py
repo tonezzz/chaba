@@ -91,6 +91,24 @@ def hit_date_key(hit):
     return _path_date_key(hit.get("path") or "")
 
 
+def path_group_key(path):
+    """Group key for a repo-relative doc path.
+
+    Mirrors _group_key() for Weaviate SSOTDocument hits whose ``title``
+    property is the file basename (scripts/weaviate/index-ssot.mjs sets
+    ``title = path.split("/").pop()``). Used by the retrieval bench to
+    expand known-item qrels to recurring-event sibling sets — any corpus
+    path sharing the key is the same consumer-visible answer.
+    """
+    path = path or ""
+    title = path.rsplit("/", 1)[-1]
+    nt = normalize_title(title)
+    if len(nt) < _MIN_KEY_LEN:
+        return ("__raw__" + title, "")
+    parent = path.rsplit("/", 1)[0] if "/" in path else ""
+    return (nt, parent)
+
+
 def _group_key(hit, index):
     path = hit.get("path") or ""
     title = hit.get("title") or ""
