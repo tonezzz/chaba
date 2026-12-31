@@ -154,6 +154,41 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   it wins over `_apply_classify_at_queue` instead of being
   re-classified on the next queue. CLI:
   `board-cli.py card-set CARD --reason "why" [--lane L|''] [--executor E|''] [--tags a,b|--tag-add a --tag-remove b] [--spec-verified DATE|''] [--priority high|medium|low|clear] [--ref CAT-NNNN|'next']`.
+- **Degraded-mode opencode recipe** (OPS-3869, proven live
+  2026-12-31): while `executor=devin|claude|antigravity` lanes are
+  braked, report-shaped cards can be dispatched through the opencode
+  `free_lane` as a ~$0.007/run substitute. Procedure per card:
+  1. `/card-set {lane: free_lane, task_class: report_triage}` — clears
+     any stale/stamped `lane_envelope` when the routing fields change,
+     and leaves `executor` unset (queue-time staging derives
+     `executor=opencode` + the envelope itself; do NOT pin
+     `executor=opencode` — that requires an author envelope and 400s).
+  2. Re-queue so `_apply_classify_at_queue` runs the envelope plan.
+     **Envelope staging happens ONLY at queue time** — this is the
+     trap (KNB-3870): `do=retry` skips classification and `do=queue`
+     on an already-queued card is a no-op, so a routing edit on a
+     queued card silently never stages. The working path is
+     `/action do=hold` (drops to backlog) then `/action do=queue`, or
+     `/card` with `on_exists=queue`.
+  3. `task_class=report_triage` is REQUIRED for a real report: without
+     it the plan can land on the `ops-readonly` profile, which emits a
+     fixed host-health fixture regardless of spec (proven false-done,
+     OPS-3869 comms). `report_triage` stages `ops-bounded-report`
+     (`litellm/gemini-3.5-flash-lite`) which honors the card spec.
+  4. Verify the claim: any pool host with OPENCODE_LANES claims it;
+     artifact lands under `evals/opencode-lane/out/`, the S3 verifier
+     checks it, and merge-sweep auto-closes on `auto_done_when`. A
+     ~10s/243s run costs ≈$0.006 — spend shows in SpendLogs under the
+     staged model.
+  - Vetoes that fall back to `executor=devin` silently (no error —
+    the plan just refuses): `mutating-intent` (spec mentions
+    implement/edit/render/build — even in a conditional
+    "if option (a)" clause), `code-intent`, `task-class-rejected`,
+    foreign-repo/host pins. For those, the opencode part must be a
+    NEW card with a report-only spec (decision memo / audit), leaving
+    implementation on the original devin card.
+  - Stage gate: con01=S5, idc02/mn01/tony-omen/tony-dell=S3;
+    `ops-bounded-report` runs at S1–S3, so any pool host can claim.
 - **`/card` create — coverage-aware dedupe comms** (card
   `ops-priority-door-and-dedupe` FIX 2, 2026-12-19): after a card is
   built, board-api runs an advisory overlap scan and appends
