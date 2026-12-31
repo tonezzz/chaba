@@ -1,6 +1,6 @@
 id: opencode-lane-s5-branch-pilot-con01
 title: OpenCode lane S5 branch-code supervised pilot on con01
-column: doing
+column: backlog
 updated: 2026-12-31 20:02
 brief: 'First supervised S5 branch-code pilot: tiny slug module + tests via branch-code profile on litellm/or-deepseek-v4-flash;
   must stop for independent_devin review, never self-merge.'
@@ -71,17 +71,17 @@ action:
   - host:con01
   - scripts/devnest/s5_pilot_slug.py
   - tests/devnest/test_s5_pilot_slug.py
-  status: running
+  status: failed
   queued_at: 1798719529
   paid_approved: true
   attempts: 1
-  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-opencode-lane-s5-branch-pilot-con01-1798718975.service:
-    Failed with result ''exit-code''. | devin-task-opencode-lane-s5-branch-pilot-con01-1798718975.service: Consumed
-    28.887s CPU time.'
+  last_failure: unit did not exit 0 (exit_code=1) — unmerged partial work isn't auto-merged
   runner: con01
   task_id: opencode-lane-s5-branch-pilot-con01-1798719574
   sweep:
     stale_running: 2026-12-31 20:02
+    zero_commit_streak: 0
+  verified: false
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3865
 comms:
@@ -241,6 +241,9 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-opencode-lane-s5-branch-pilot-con01-1798719574 no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (exit_code=1) — unmerged partial work isn''t auto-merged;
+    attempt limit reached, needs a human (column -> backlog)'
 claim:
   since: 2026-12-31 19:19
-  session: opencode-lane-s5-branch-pilot-con01-1798719574
