@@ -1,7 +1,7 @@
 id: opencode-lane-admission-mismatch-burns-attempts
 title: 'opencode lane: non-target hosts claim staged-envelope cards and burn attempts on admission mismatch'
 column: backlog
-updated: 2026-12-31 09:39
+updated: 2026-12-31 10:16
 priority: high
 tags:
 - opencode-lane
@@ -370,6 +370,13 @@ comms:
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:16
+  from: devin
+  text: 'FIXED in-session, commit ceefb8f8812 (pushed to master): _lane_contract_defer() dry-runs prepare_profile_dispatch
+    (pure validation — all writes happen later in launch_profile_dispatch) at claim time in both opencode claim
+    branches. Deterministic contract mismatches now defer with a board-visible note at zero attempt cost; re-staging
+    clears the defer. Regression tests/board/test_lane_contract_defer.py replays the incident envelope verbatim:
+    stale denied-model defers, re-staged envelope admits, pr'
 ref: KNB-3781
 claim:
   since: 2026-12-31 00:54
