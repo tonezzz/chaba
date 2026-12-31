@@ -1,7 +1,7 @@
 id: kanban-iteration-control
 title: Kanban iteration control — resource/urgency dispatch loop + consolidated ansible audit cycle
 column: doing
-updated: 2026-12-31 19:02
+updated: 2026-12-31 19:37
 priority: high
 tags:
 - dispatch
@@ -158,4 +158,10 @@ comms:
     capacity pass demotes would-queue overflow, metered-cost floor (devin/claude/agy need urgency>=30 vs 20 free),
     accelerating age score + attempt escalation, carried-streak hysteresis from iterations.jsonl. Catalog fix: failed/awaiting
     items now carry priority+age (were urgency-bl'
+- at: 2026-12-31 19:37
+  from: devin
+  text: 'Phase-4 unblock shipped — PR #647 merged + converged on idc03: dispatch-iteration-shadow added to saturation_shed
+    exempt_jobs (GET-only ~1s tick is the sole iterations.jsonl input; shed was starving it to 1 tick/day). Verified
+    live: 19:35 tick ran WITH shed flag active, ledger now 2 ticks, 1.2s CPU. Ticks now accumulate every 15min regardless
+    of load — Phase 4 plan-vs-actual metrics unblocked.'
 spec_verified: '2026-12-31'
