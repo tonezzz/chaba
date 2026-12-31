@@ -1,0 +1,98 @@
+id: tmpfs-worktrees-recovery-kits-on-tmp-jan-5d6eee
+title: tmpfs worktrees/recovery kits on /tmp — janitor can reap active checkouts; roots should move to disk
+column: backlog
+updated: 2026-12-31 15:41
+priority: medium
+tags:
+- infra
+- tmpfs
+- worktree
+- janitor
+spec: 'Context (2026-12-31, found while digging leftover /tmp residents after MED-3806):
+
+
+  /tmp on the desktop fleet is tmpfs (dell 7.5G, omen 16G, mn01 3.6G, macbook 7.6G) with usrquota. Two classes of
+  semi-durable artifacts currently live there:
+
+
+  1. GIT WORKTREES — e.g. /tmp/pr580 (787M) is the registered checkout for OPEN PR #580 (branch pr580-fix, clean,
+  fully pushed). tmp-janitor (chaba-tmp-janitor.timer, every 30min) removes top-level /tmp entries idle >=24h when
+  usage >=65%, targeting <=50%. An open-PR worktree idle >24h during a pressure event gets reaped -> checkout gone
+  (branch safe on origin; recovery = git worktree add + checkout, but annoying and surprising).
+
+
+  2. RECOVERY/ONE-SHOT ARTIFACTS — /tmp/kkmac-rejoin-kit (530M git bundle + rejoin script + pin manifest for offline
+  host kk-mac) sat on tmpfs until manually moved to ~/var/chaba/kkmac-rejoin-kit/ on 2026-12-31. A reboot would
+  have destroyed the only air-gap recovery path. Same class: /tmp/devin-cache-backup-*, session dumps, dispatch
+  bundles.
+
+
+  Also observed: /tmp/chaba-wt-taxonomy (787M, reportedly uncommitted staged work) vanished between ~14:00-15:00
+  with no janitor run and no registered worktree — unverifiable whether work was lost.
+
+
+  Options (pick or combine):
+
+  A. tmp-janitor exclusion: skip top-level entries that are registered git worktrees (detect via `.git` file ->
+  gitdir, or `git worktree list` per known repo) and/or a configurable exclude list (TMP_JANITOR_EXCLUDE). Cheap,
+  keeps status quo roots.
+
+  B. Move worktree/artifact roots off tmpfs: dispatch worktree root and one-shot kit drop zone -> ~/var/chaba/wt/
+  or ~/.local/share/chaba/ (disk-backed, survives reboot). Bigger blast radius — touches dispatch/runner code that
+  creates /tmp worktrees.
+
+  C. Both: exclude registered worktrees now (small script change + playbook redeploy), card the root-move as follow-up.
+
+
+  Recommend C. Verify: create a fake worktree in /tmp, force TMP_JANITOR_HIGH_PCT low + MIN_AGE_HOURS=0 dry-run,
+  confirm skip; then real run at threshold.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: SYS-3853
+comms:
+- at: 2026-12-31 15:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): agy-lane-expand-mn01-omen-con01 (host:mn01); checkout-untracked-artifact-hygiene
+    (host:mn01); fix-failing-daily-lanes-ansible-audit-dr-f40ded (host:kk-mac); os-update-scheduled-cadence-20261222
+    (host:mn01) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares branch,
+    clean, during, entry, force, git)'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares between,
+    min, move, registered, small)'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares cheap,
+    reboot, recommend)'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares cheap,
+    git, safe, survive)'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''roster-shim-idc03-install'' (backlog/queued shares during, leftover,
+    root, tmp)'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares desktop, reboot, root)'
+- at: 2026-12-31 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares currently,
+    during, git, touch, until)'
