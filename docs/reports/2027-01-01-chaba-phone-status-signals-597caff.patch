@@ -1,0 +1,177 @@
+From 597caff77025291b6e80f6e9d1fb68a7c1f3a9dc Mon Sep 17 00:00:00 2001
+From: Devin Fleet <devin-fleet@chaba.local>
+Date: Fri, 1 Jan 2027 00:29:57 +0700
+Subject: [PATCH] fix(diagnostics): screencap capture-fail emits, debugsrv drop
+ rate-limit, agents{} ts (OPS-3775)
+
+- ScreenCapture.capture(): status+event on no-projection, bad metrics,
+  no-frame timeout, and exception paths (spec: capture fail)
+- DebugServer: dropped-peer logging rate-limited to 1/min with
+  suppressed count (spec: rate-limit dropped-peer logs); also emits a
+  throttled Diagnostics event
+- /status agents{} entries now carry raw ts alongside age_s
+  (spec: {chip,detail,ts})
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ .../java/dev/chaba/phone/agent/DebugServer.kt | 34 +++++++++++++++++--
+ .../java/dev/chaba/phone/agent/Recorder.kt    | 11 ++++--
+ .../dev/chaba/phone/agent/ScreenCapture.kt    | 25 ++++++++++++--
+ 3 files changed, 63 insertions(+), 7 deletions(-)
+
+diff --git a/app/src/main/java/dev/chaba/phone/agent/DebugServer.kt b/app/src/main/java/dev/chaba/phone/agent/DebugServer.kt
+index 6bed39f..9e7f40b 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/DebugServer.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/DebugServer.kt
+@@ -58,6 +58,7 @@ class DebugServer(
+     companion object {
+         private const val TAG = "DebugServer"
+         const val PORT = 8001
++        private const val DROP_LOG_INTERVAL_MS = 60_000L
+ 
+         /** sha256("chaba-phone-debug:" + DEVICE_ID) — same value
+          *  phoneapp.py computes for the X-Debug-Token header. */
+@@ -73,6 +74,35 @@ class DebugServer(
+     private val pool = Executors.newFixedThreadPool(4)
+     @Volatile private var running = false
+ 
++    // Wildcard bind sees LAN scans — throttle dropped-peer noise to one
++    // log+event per minute, carrying the suppressed count.
++    private val dropLock = Any()
++    private var droppedSinceLog = 0
++    private var lastDropLogMs = 0L
++
++    /** Returns the drop count to report (0 = suppressed this window). */
++    private fun claimDropReport(): Int = synchronized(dropLock) {
++        droppedSinceLog++
++        val now = System.currentTimeMillis()
++        if (now - lastDropLogMs >= DROP_LOG_INTERVAL_MS) {
++            val n = droppedSinceLog
++            droppedSinceLog = 0
++            lastDropLogMs = now
++            n
++        } else {
++            0
++        }
++    }
++
++    private fun logDroppedPeer(addr: InetAddress?) {
++        val n = claimDropReport()
++        if (n <= 0) return
++        val who = addr?.hostAddress ?: "?"
++        val extra = if (n > 1) " (+${n - 1} more suppressed)" else ""
++        DebugLog.w(TAG, "debug server dropped peer $who$extra")
++        Diagnostics.event("debugsrv", "dropped non-tailnet peer $who$extra")
++    }
++
+     fun start() {
+         if (running) return
+         running = true
+@@ -121,8 +151,7 @@ class DebugServer(
+             // v2: wildcard bind for tailnet-direct access, but drop any
+             // peer that isn't loopback or tailnet CGNAT (100.64.0.0/10).
+             if (!allowedPeer(sock.inetAddress)) {
+-                DebugLog.w(TAG, "debug server dropped peer " +
+-                    sock.inetAddress?.hostAddress)
++                logDroppedPeer(sock.inetAddress)
+                 return
+             }
+             sock.soTimeout = 15_000
+@@ -305,6 +334,7 @@ class DebugServer(
+             agents.put(src, JSONObject()
+                 .put("chip", st.chip)
+                 .put("detail", st.detail)
++                .put("ts", st.ts)
+                 .put("age_s", (now - st.ts) / 1000))
+         }
+         o.put("agents", agents)
+diff --git a/app/src/main/java/dev/chaba/phone/agent/Recorder.kt b/app/src/main/java/dev/chaba/phone/agent/Recorder.kt
+index 3f68938..995a88f 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/Recorder.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/Recorder.kt
+@@ -50,7 +50,10 @@ class Recorder(private val context: Context) {
+         val minBuf = AudioRecord.getMinBufferSize(
+             config.sampleRate, config.channelConfig, AudioFormat.ENCODING_PCM_16BIT
+         )
+-        if (minBuf <= 0) return null
++        if (minBuf <= 0) {
++            Diagnostics.status("rec", "err", "getMinBufferSize failed")
++            return null
++        }
+         val bufferSize = minBuf.coerceAtLeast(config.bytesPerSecond / 10) // >=100ms
+         val r = try {
+             AudioRecord(
+@@ -73,7 +76,11 @@ class Recorder(private val context: Context) {
+         val file = File(dir, "rec_${System.currentTimeMillis()}.wav")
+         val w = try {
+             WavWriter(file, config.sampleRate, config.channels).also { it.open() }
+-        } catch (e: Exception) { r.stop(); r.release(); return null }
++        } catch (e: Exception) {
++            r.stop(); r.release()
++            Diagnostics.status("rec", "err", "WavWriter open failed")
++            return null
++        }
+ 
+         rec = r; wav = w; outFile = file
+         recording = true; level = 0f; elapsedMs = 0L
+diff --git a/app/src/main/java/dev/chaba/phone/agent/ScreenCapture.kt b/app/src/main/java/dev/chaba/phone/agent/ScreenCapture.kt
+index 4921bc9..4cd59ab 100644
+--- a/app/src/main/java/dev/chaba/phone/agent/ScreenCapture.kt
++++ b/app/src/main/java/dev/chaba/phone/agent/ScreenCapture.kt
+@@ -68,14 +68,25 @@ object ScreenCapture {
+ 
+     /** Capture the whole display to a PNG byte array, or null. */
+     fun capture(context: Context): ByteArray? {
+-        val proj = ensureProjection(context) ?: return null
++        val proj = ensureProjection(context)
++        if (proj == null) {
++            Diagnostics.status("screencap", "warn",
++                "capture failed: no projection")
++            Diagnostics.event("screencap", "capture failed: no projection")
++            return null
++        }
+         val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+         val metrics = DisplayMetrics()
+         @Suppress("DEPRECATION")
+         wm.defaultDisplay.getRealMetrics(metrics)
+         val w = metrics.widthPixels
+         val h = metrics.heightPixels
+-        if (w <= 0 || h <= 0) return null
++        if (w <= 0 || h <= 0) {
++            Diagnostics.status("screencap", "warn",
++                "capture failed: bad display metrics")
++            Diagnostics.event("screencap", "capture failed: bad metrics")
++            return null
++        }
+ 
+         val reader = ImageReader.newInstance(
+             w, h, PixelFormat.RGBA_8888, 2)
+@@ -92,7 +103,12 @@ object ScreenCapture {
+                 image = reader.acquireLatestImage()
+                 if (image == null) Thread.sleep(16)
+             }
+-            image ?: return null
++            if (image == null) {
++                Diagnostics.status("screencap", "warn",
++                    "capture failed: no frame in 2s")
++                Diagnostics.event("screencap", "capture failed: no frame")
++                return null
++            }
+             val bmp = imageToBitmap(image, w, h)
+             image.close()
+             val out = java.io.ByteArrayOutputStream()
+@@ -100,6 +116,9 @@ object ScreenCapture {
+             return out.toByteArray()
+         } catch (e: Exception) {
+             DebugLog.e("ScreenCapture", "capture failed", e)
++            Diagnostics.status("screencap", "err",
++                "capture failed: ${e.message}")
++            Diagnostics.event("screencap", "capture failed: ${e.message}")
+             return null
+         } finally {
+             runCatching { vd?.release() }
+-- 
+2.43.0
+
