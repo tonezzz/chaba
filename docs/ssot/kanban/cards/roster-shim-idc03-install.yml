@@ -1,7 +1,7 @@
 id: roster-shim-idc03-install
 title: Install roster-shim on idc03 — /apps/roster-shim mount 502s (upstream never deployed)
 column: backlog
-updated: 2027-01-01 00:02
+updated: 2027-01-01 00:41
 brief: 'Found during ada-persona-split-leftovers serve-drift check: ssot.routes.yml idc03-serve.mounts declares
   /apps/roster-shim -> 127.0.0.1:8796 and the mount IS live in the node edge config, but nothing listens on :8796
   — roster page devin/nest lanes 502. Root cause: card roster-devin-nest-shims (done 2026-11-24) shipped stacks/services/roster-shim/
@@ -36,11 +36,6 @@ action:
     spec_cov_carded: roster-shim-idc03-install-spec-gap
 ref: SYS-3675
 comms:
-- at: 2026-12-29 23:13
-  from: chaba
-  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
-    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
-    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
 - at: 2026-12-29 23:13
   from: chaba
   text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
@@ -743,6 +738,9 @@ comms:
 - at: 2027-01-01 00:02
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2027-01-01 00:41
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
 spec_verified: '2026-12-29'
 ansible: 'na: self-contained install.sh in stacks/services/roster-shim (venv+user unit), no playbook covers it'
 claim:
