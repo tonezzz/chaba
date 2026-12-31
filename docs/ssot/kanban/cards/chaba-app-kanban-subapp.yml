@@ -1,7 +1,7 @@
 id: chaba-app-kanban-subapp
 title: 'Chaba App: Kanban subapp — swipe-column board'
 column: doing
-updated: 2027-01-01 00:12
+updated: 2027-01-01 00:23
 brief: 'New Kanban tile in Chaba App: swipe left/right between Doing, Needs Tony, Backlog, Review, Lab, Done panels.
   Tap a card for a detail sheet with answers/actions. All data via existing board-api reads; no backend changes.'
 priority: medium
@@ -42,9 +42,6 @@ action:
   runner: tony-dell
   task_id: 25700101-001154-add-a-kanban-module-to-the-cha
 comms:
-- at: 2026-12-30 10:00
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 3.42 > 0.7)'
 - at: 2026-12-30 10:00
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.80 > 0.7)'
@@ -758,6 +755,13 @@ comms:
     primer injected 8 lesson(s): [chaba-app-kanban-subapp]; "dispatch-guard blocks git push AND board-api mutations
     vary by session — chaba-; Response-time option actions in board-api (_exec_option_action) detect refusals ;
     [chaba-app-kanban-subapp] finished (failed): exit=1 evin-task'
+- at: 2027-01-01 00:23
+  from: devin
+  text: 'attempt on tony-dell: rebased feat/kanban-module onto main@61254b7 (clean), fixed Done-panel recency (/cards
+    has no sort — now fetches compact=1 limit=1000 bounded, sorts updated desc, keeps 50), extracted shared board
+    composables to ui/board/BoardComponents.kt per spec, added PullToRefreshBox + 60s poll. compileDebugKotlin +
+    assembleDebug green; KanbanControllerTest 12/12 + ModulesTest + NeedsYouScreenTest pass (115 tests, only pre-existing
+    SpeakerApiLanesTest env failure — ADA_API_KEY props un'
 note: 'Repo: ~/CascadeProjects/chaba-phone (dev.chaba.phone, Kotlin/Compose). NOT in devin-dispatch repos.conf whitelist
   — manual/session work, not auto-dispatchable.'
 ref: KNB-3729
