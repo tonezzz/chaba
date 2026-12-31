@@ -1,7 +1,7 @@
 id: settrade-api-market-data-investigation
 title: Settrade API investigation — odd-lot + intraday market data access
 column: backlog
-updated: 2027-01-01 00:02
+updated: 2027-01-01 02:50
 tags:
 - trading
 - set
@@ -15,13 +15,6 @@ spec: 'From report-win-manipulation-study (KNB-3124) addendum 4. Goal: determine
   set-intraday-watchlist shipped 2026-12-25 (master 6622bd7adc7).'
 ref: OPS-3320
 comms:
-- at: 2026-12-25 09:50
-  from: devin
-  text: 'Odd-lot dig done (report addendum 5). CANONICAL SOURCE FOUND: SET Market Data API marketplace.set.or.th
-    — OAQ security-stat endpoint includes EQSO/EQIO odd-lot segments + oddLotFlag on quote API. Free api-key via
-    set.or.th/smartmarketplace (SET-assigned credentials — likely needs email request to infoproducts@set.or.th).
-    Verified live: endpoints respond (400 without key, no Incapsula). ALSO found on settrade.com public API (warmed-session
-    access works): /api/set/biglot (daily block trades/symbol'
 - at: 2026-12-25 15:05
   from: devin
   text: 'Credentials received + stored at ~/.config/secrets/set-marketplace.env (SET_API_KEY 16ch, SET_API_SECRET
@@ -728,6 +721,10 @@ comms:
 - at: 2027-01-01 00:02
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2027-01-01 02:50
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T20:17:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 spec_verified: '2026-12-29'
 ansible: 'na: investigation/research card'
 action:
