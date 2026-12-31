@@ -1,7 +1,7 @@
 id: weaviate-cms-pages-sync-job-timer
 title: Recurring CMSPage sync job — daily mddb ada-cms-pages* -> weaviate CMSPage (bench verdict a)
 column: review
-updated: 2027-01-01 02:49
+updated: 2027-01-01 03:34
 brief: 'Bench verdict (a): weaviate-cms beat mddb-semantic on the cms subset (recall@5 0.9444 vs 0.6667). CMSPage
   class is live on :8084 with 13,241 chunks from a one-shot ingest; this card promotes the ingest script to a daily
   systemd timer on tony_omen so the dual-store stays fresh.'
@@ -62,6 +62,8 @@ action:
     devin-task-20270101-024044-recurring-cmspage-sync-job-ben.service: Consumed 25.251s CPU time over 1min 4.063s
     wall clock time, 991.7M memory peak.'
   verified: false
+  sweep:
+    verify_deferred: 2027-01-01 03:34
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2027-01-01 02:38
@@ -164,6 +166,11 @@ comms:
 - at: 2027-01-01 02:49
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2027-01-01 03:34
+  from: chaba
+  text: 'merge-sweep: merged f4d92d76 (dispatch/20270101-024044-recurring-cmspage-sync-job-ben from tony-omen) ->
+    origin/master but verified withheld — auto_done_when not met (file_exists:systemd/generated/tony_omen/weaviate-cms-pages-sync.timer=fail)
+    — deferred to kanban-act'
 ref: MEM-3902
 spec_verified: '2027-01-01'
 claim:
