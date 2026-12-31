@@ -1,7 +1,7 @@
 id: job-mddb-follower-con01-bind-addr
 title: 'mddb-follower con01: bind cannot-assign-requested-address (restart x11)'
 column: backlog
-updated: 2026-12-31 14:26
+updated: 2026-12-31 14:30
 spec: 'Job mddb-follower.service on con01 dies with `listen tcp 100.72.146.39:11123: bind: cannot assign requested
   address` (restart counter 11, journalctl --user -u mddb-follower.service). Tailscale IP not present when unit
   starts, or stale after tailscale reconfig. Fix: add ExecStartPre wait-for-tailscale/address check, or bind to
@@ -611,12 +611,22 @@ comms:
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:30
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: lanes-restructure: re-route free_lane+devin
+    via PR #612 rules'
+- at: 2026-12-31 14:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 14:30
+  from: devin
+  text: 'put on hold — lanes-restructure: unqueue for fresh routing'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798621524
   task_class: report_triage
   lane: free_lane
-  executor: devin
 claim: {}
 ansible: ansible/playbooks/jobs-units-converge.yml
