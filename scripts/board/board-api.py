@@ -9931,6 +9931,46 @@ def do_phone_heartbeat(body: dict) -> str:
     return f"heartbeat recorded for {device}"
 
 
+def do_sync_now() -> dict:
+    """POST /sync-now — on-demand pull+render (card KNB-3801).
+
+    Collapses the ~15-30min merge→live lag: runs git-safe-pull.sh in the
+    served checkout, then board-render-guard.py (which takes
+    /tmp/board-render.lock itself and card-files render failures).
+    Both steps are subprocesses so a wedged git/render can't park the
+    API worker; ThreadingHTTPServer keeps other requests flowing. Safe
+    to spam — the scripts' own flocks serialize with the timers."""
+    ver_path = REPO / "stacks/web/public/apps/board/ver.txt"
+    try:
+        before = ver_path.read_text().strip()
+    except OSError:
+        before = None
+    out = {"before_ver": before}
+    pull = subprocess.run(
+        ["bash", str(REPO / "scripts/git-safe-pull.sh")],
+        cwd=REPO, capture_output=True, text=True, timeout=180)
+    out["pull"] = {"rc": pull.returncode,
+                   "tail": (pull.stdout + pull.stderr).strip()[-500:]}
+    if pull.returncode != 0:
+        out["ok"] = False
+        out["error"] = "git-safe-pull failed — see pull.tail"
+        return out
+    rend = subprocess.run(
+        [sys.executable,
+         str(REPO / "scripts/board/board-render-guard.py")],
+        cwd=REPO, capture_output=True, text=True, timeout=300)
+    out["render"] = {"rc": rend.returncode,
+                     "tail": (rend.stdout + rend.stderr).strip()[-500:]}
+    try:
+        out["after_ver"] = ver_path.read_text().strip()
+    except OSError:
+        out["after_ver"] = None
+    out["ok"] = rend.returncode == 0
+    if not out["ok"]:
+        out["error"] = "render failed — see render.tail"
+    return out
+
+
 def phone_app_view(now_ts: float) -> dict:
     """App section of GET /phone-status — the heartbeat ingest mirror."""
     try:
@@ -11385,6 +11425,19 @@ class H(BaseHTTPRequestHandler):
                 return self._send(400, {"error": str(e)})
             except Exception as e:
                 return self._send(500, {"error": str(e)})
+
+        # on-demand pull+render (KNB-3801) — collapses the merge→live
+        # lag; local subprocesses under the scripts' own flocks, no
+        # card writes, tailnet-gated like every POST
+        if path == "/sync-now":
+            try:
+                res = do_sync_now()
+            except subprocess.TimeoutExpired as e:
+                return self._send(504, {"error": f"sync-now timeout: {e}"})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+            return self._send(200 if res.get("ok") else 502,
+                              {"via": ident, **res})
 
         # remote-backed mutation endpoints (WP/MDDB) — separate flock so a
         # slow upstream call never stalls card writes; no board re-render
