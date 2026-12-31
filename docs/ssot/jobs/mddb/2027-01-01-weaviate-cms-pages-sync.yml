@@ -1,0 +1,44 @@
+id: weaviate-cms-pages-sync
+date: 2027-01-01
+host: tony_omen
+status: active
+schedule: "*-*-* 03:30:00 (daily, after weaviate-index at 02:00)"
+card: weaviate-cms-pages-sync-job-timer
+decision_ref:
+  - docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml
+  - docs/ssot/jobs/mddb/2027-01-01-weaviate-cms-pages-bench-arm.yml
+  - docs/reports/bench-retrieval-cms-pages-2027-01-01.md
+
+summary: >
+  Promotes scripts/weaviate/index-cms-pages.py to a daily systemd user timer
+  (weaviate-cms-pages-sync.timer) on tony_omen following bench verdict (a),
+  where weaviate-cms beat mddb-semantic on the 18-query cms subset
+  (recall@5 0.9444 vs 0.6667, MRR 0.8302 vs 0.5296; th queries 1.0 vs 0.5).
+
+command:
+  cwd: /home/tony/CascadeProjects/chaba
+  exec: >
+    /home/tony/venv-embeddings/bin/python
+    /home/tony/CascadeProjects/chaba/scripts/weaviate/index-cms-pages.py
+    --refresh-export --resume-from-weaviate --local-embed --batch-size 256
+  venv_requirements:
+    - "chonkie==1.7.0 (pinned; chonkie 2.x produces different chunk boundaries)"
+    - "sentence-transformers (for --local-embed; remote :5000/embed batch is too slow for bulk: 64x512tok >170s on CPU)"
+
+boundary_rule:
+  ref: docs/kb/jev-weaviate-architecture-assessment.md
+  contract: >
+    Dual-store architecture: CMSPage in Weaviate (:8084) holds re-embedded
+    MiniLM 384d vectors computed locally; MDDB (:11027) keeps bge-m3 vectors.
+    Vectors never cross-reference between stores.
+
+known_gaps_accepted:
+  - gap: "Upsert-only: docs deleted from MDDB leave stale CMSPage chunks."
+    status: accepted
+    mitigation: "Future reconcile pass deleting CMSPage chunks whose path is absent from the fresh export."
+  - gap: "Weaviate GraphQL pagination caps offset+limit <= 10,000."
+    status: accepted
+    impact: "fetch_existing_doc_chunks misses the tail ~1-2k chunks, so every run re-upserts them (~2k redundant embeds/day). Acceptable for now; can switch to cursor/after pagination later."
+  - gap: "Changed-doc stale tail chunks when new chunk count < old chunk count."
+    status: accepted
+    mitigation: "Same future reconcile pass deleting chunks with chunkIndex >= new totalChunks."

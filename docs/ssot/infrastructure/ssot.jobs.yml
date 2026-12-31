@@ -12839,6 +12839,21 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     repeat:false entries are skipped while Drive out/verdict.json shows a
     finished run. 22:30 ICT = after Tony''s PC is idle; T4 spend stays
     inside the ~200 CCU/mo envelope (triage pack est <2 CCU/night).'
+- id: weaviate-cms-pages-sync
+  name: Weaviate CMSPage Sync (daily 03:30)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 03:30:00'
+  persistent: true
+  timeout: 1h
+  after: network.target
+  cwd: /home/tony/CascadeProjects/chaba
+  env:
+    WEAVIATE_URL: 'http://100.123.163.11:8084'
+    MDDB_CMS_URL: 'http://100.102.134.91:11027'
+  exec: /home/tony/venv-embeddings/bin/python /home/tony/CascadeProjects/chaba/scripts/weaviate/index-cms-pages.py --refresh-export --resume-from-weaviate --local-embed --batch-size 256
+  note: 'Daily CMSPage sync from MDDB ada-cms-pages* to Weaviate :8084 (bench verdict a, 2027-01-01). Uses ~/venv-embeddings (chonkie==1.7.0 + sentence-transformers) for --local-embed. See docs/ssot/jobs/mddb/2027-01-01-weaviate-cms-pages-sync.yml.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
