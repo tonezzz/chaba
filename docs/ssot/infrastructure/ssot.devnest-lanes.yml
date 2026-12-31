@@ -250,9 +250,12 @@ lanes:
     plane: work
     executor: >-
       lane paid_frontier -> litellm/or-claude-fable-5.1 via the OR
-      weekly-capped key; alternates gemini paid leg, Anthropic native
-      (needs ANTHROPIC_API_KEY). Runs through the devin or opencode
-      executor — it is a model lane, not a separate executor.
+      weekly-capped key; alternates gemini paid leg. Anthropic native
+      API retired 2026-12-31 (OPS-2732 phase-2: key unfunded, claude
+      lane fails closed via claude_lane_ready, Claude workloads route
+      via OpenRouter) — do not re-add ANTHROPIC_API_KEY legs. Runs
+      through the devin or opencode executor — it is a model lane,
+      not a separate executor.
     task_classes:
       - 'contained code tasks needing strong reasoning (t1-class semantic
         fixes: 7/7 in 60s — fastest lane and the only one that explains
