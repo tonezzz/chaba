@@ -11,10 +11,12 @@ RULES = [
     ("retry_cap", re.compile(r"retry cap:", re.I)),
     ("retry_backoff", re.compile(r"retry backoff", re.I)),
     ("unstaged_envelope", re.compile(r"lane_envelope is not staged", re.I)),
+    ("executor_unservable", re.compile(r"executor=\S+ declared but this runner can't serve it", re.I)),
     ("launchd_mismatch", re.compile(r"executor=devin declared but this runner is launchd", re.I)),
     ("ansible_gate", re.compile(r"ansible-first gate", re.I)),
     ("push_guard", re.compile(r"push guard:", re.I)),
     ("provider_cooldown", re.compile(r"provider rate-limited", re.I)),
+    ("lane_gate", re.compile(r"devin-lane gate:|staggered release window|rate-limit hold active", re.I)),
     ("host_overload", re.compile(r"host overloaded", re.I)),
 ]
 PRIORITY = [r[0] for r in RULES]
@@ -28,6 +30,8 @@ ACTIONS = {
     "ansible_gate": "Advisory: provide ansible: disposition (manual review)",
     "push_guard": "Advisory: fix push creds/label then manual review",
     "provider_cooldown": "Advisory: wait for provider cooldown/rate-limit to clear",
+    "lane_gate": "Advisory: wait for lane gate window/daily cap to clear; do not re-queue",
+    "executor_unservable": "Advisory: pin executor=devin or provision executor capacity; do not re-queue",
     "host_overload": "Advisory: wait for load to drop; do not re-queue",
     "needs_human": "Advisory: manual human review required",
 }
@@ -41,6 +45,8 @@ ACTION_HINTS = {
     "ansible_gate": ("ansible:", "disposition", "na:"),
     "push_guard": ("push creds", "push:", "push guard", "label"),
     "provider_cooldown": ("cooldown", "wait", "rate-limit"),
+    "lane_gate": ("wait", "lane gate", "daily_cap", "cap", "window", "staggered", "do not re-queue"),
+    "executor_unservable": ("executor", "pin", "opencode", "capacity", "do not re-queue"),
     "host_overload": ("wait", "load", "do not re-queue", "overload"),
     "needs_human": ("human", "review"),
 }

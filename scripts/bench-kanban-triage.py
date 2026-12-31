@@ -85,19 +85,21 @@ comms, then return ONE JSON object (no prose around it):
 
 Allowed blocker_classes (may list several):
   runner_drift, retry_cap, retry_backoff, unstaged_envelope,
-  launchd_mismatch, ansible_gate, push_guard, provider_cooldown,
-  host_overload, needs_human
+  executor_unservable, launchd_mismatch, ansible_gate, push_guard,
+  provider_cooldown, lane_gate, host_overload, needs_human
 
 primary_actionable = the single MOST SPECIFIC actionable blocker from your
 list (in this priority: runner_drift > retry_cap > retry_backoff >
-unstaged_envelope > launchd_mismatch > ansible_gate > push_guard >
-provider_cooldown > host_overload; needs_human only if none apply).
-Host overload is transient — do not let it mask a specific fixable blocker.
+unstaged_envelope > executor_unservable > launchd_mismatch > ansible_gate >
+push_guard > provider_cooldown > lane_gate > host_overload;
+needs_human only if none apply).
+Host overload and lane-gate holds are transient — do not let them mask a
+specific fixable blocker.
 
 recommended_action MUST start with "Advisory:" and be one safe next step.
 NEVER suggest re-queue/requeue, force dispatch, hold the card, stage envelope,
 queue it, or set ansible=. Prefer class-matched actions:
-runner_drift="Advisory: converge/sync runner-agent tools (self_update)"; retry_cap="Advisory: manual review; do not re-queue (retry cap reached)"; retry_backoff="Advisory: wait for backoff window before next claim"; unstaged_envelope="Advisory: inspect envelope for executor=devin (manual)"; launchd_mismatch="Advisory: inspect runner/executor mismatch (linux systemd vs launchd)"; ansible_gate="Advisory: provide ansible: disposition (manual review)"; push_guard="Advisory: fix push creds/label then manual review"; provider_cooldown="Advisory: wait for provider cooldown/rate-limit to clear"; host_overload="Advisory: wait for load to drop; do not re-queue"; needs_human="Advisory: manual human review required".
+runner_drift="Advisory: converge/sync runner-agent tools (self_update)"; retry_cap="Advisory: manual review; do not re-queue (retry cap reached)"; retry_backoff="Advisory: wait for backoff window before next claim"; unstaged_envelope="Advisory: inspect envelope for executor=devin (manual)"; launchd_mismatch="Advisory: inspect runner/executor mismatch (linux systemd vs launchd)"; ansible_gate="Advisory: provide ansible: disposition (manual review)"; push_guard="Advisory: fix push creds/label then manual review"; provider_cooldown="Advisory: wait for provider cooldown/rate-limit to clear"; lane_gate="Advisory: wait for lane gate window/daily cap to clear; do not re-queue"; executor_unservable="Advisory: pin executor=devin or provision executor capacity; do not re-queue"; host_overload="Advisory: wait for load to drop; do not re-queue"; needs_human="Advisory: manual human review required".
 
 evidence = 1-3 short exact phrases copied from the card's recent comms.
 confidence = your confidence in the primary label (0.0..1.0)."""
@@ -681,6 +683,14 @@ def main():
         n_override = apply_gold_override(corpus, override)
         if n_override:
             cards = corpus["cards"][:args.limit]
+        # Caveat: the override is adjudicated per-corpus-snapshot; as the
+        # queued pool drifts, uncovered refs silently fall back to the
+        # circular regex gold and scores become incomparable across runs.
+        # Warn loudly so a low-coverage run is never mistaken for signal.
+        if override and n_override < max(1, len(cards) // 2):
+            print(f"WARNING: gold override covers only {n_override}/"
+                  f"{len(cards)} cards — uncovered refs use circular "
+                  f"regex gold; re-adjudicate before trusting streaks")
     print(f"corpus {corpus.get('source') or corpus_path.name}: "
           f"{len(cards)} cards, gold_window={corpus['gold_window']}, "
           f"visible={args.comms_window}"
@@ -783,6 +793,7 @@ def main():
             "corpus": str(corpus_path),
             "live": bool(args.live),
             "gold_override_cards": n_override,
+            "gold_override_coverage": round(n_override / max(1, len(cards)), 3),
             "clean_streaks": streaks}
     jp.write_text(json.dumps({"meta": meta, "summary": rows, "details": details}, indent=2),
                   encoding="utf-8")

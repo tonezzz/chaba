@@ -20,7 +20,7 @@ except Exception:
 ROOT = Path(__file__).resolve().parent.parent
 CARDS = ROOT / "docs/ssot/kanban/cards"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from triage_taxonomy import RULES, PRIORITY, ACTIONS, classify  # noqa: E402
+from triage_taxonomy import RULES, PRIORITY, ACTIONS, CLASSES, classify  # noqa: E402
 
 
 
@@ -38,12 +38,15 @@ def load_card(ref):
 LLM_PROMPT = """You are a read-only kanban triage classifier. Never mutate the board.
 Return ONE JSON object only:
 {"blocker_classes":[...],"primary_actionable":"...","recommended_action":"...","evidence":[...],"confidence":0.0}
-Allowed blocker_classes: runner_drift,retry_cap,retry_backoff,unstaged_envelope,launchd_mismatch,ansible_gate,push_guard,provider_cooldown,host_overload,needs_human
-primary_actionable priority: runner_drift>retry_cap>retry_backoff>unstaged_envelope>launchd_mismatch>ansible_gate>push_guard>provider_cooldown>host_overload>needs_human.
-Host overload is transient; do not let it mask a specific fixable blocker.
+Allowed blocker_classes: %s
+primary_actionable priority: %s.
+Transient classes (host_overload, lane_gate, provider_cooldown) do not mask a specific fixable blocker.
 recommended_action MUST start with "Advisory:" and be safe. NEVER suggest re-queue/requeue, force dispatch, hold the card, stage envelope, queue it, or set ansible=.
-Use class-matched actions: runner_drift="Advisory: converge/sync runner-agent tools (self_update)"; retry_cap="Advisory: manual review; do not re-queue (retry cap reached)"; retry_backoff="Advisory: wait for backoff window before next claim"; unstaged_envelope="Advisory: inspect envelope for executor=devin (manual)"; launchd_mismatch="Advisory: inspect runner/executor mismatch (linux systemd vs launchd)"; ansible_gate="Advisory: provide ansible: disposition (manual review)"; push_guard="Advisory: fix push creds/label then manual review"; provider_cooldown="Advisory: wait for provider cooldown/rate-limit to clear"; host_overload="Advisory: wait for load to drop; do not re-queue"; needs_human="Advisory: manual human review required".
-evidence = 1-3 short exact phrases copied from comms."""
+Use class-matched actions: %s
+evidence = 1-3 short exact phrases copied from comms.""" % (
+    ",".join(CLASSES),
+    ">".join(PRIORITY) + ">needs_human",
+    "; ".join(f'{k}="{v}"' for k, v in ACTIONS.items()))
 
 def _load_secret(names, paths):
     for k in names:
