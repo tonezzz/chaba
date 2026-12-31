@@ -1,7 +1,7 @@
 id: opencode-phone-termux-proxy-durable
 title: Make OpenCode phone proxy durable on chaba-phone
 column: backlog
-updated: 2026-12-31 14:26
+updated: 2026-12-31 14:30
 brief: 'OpenCode Android pairing proof 2026-12-21: Termux socat listens on 127.0.0.1:4096 and proxies through ssh
   con01 -> ssh idc02 -> nc 100.123.163.11 4096; /global/health returned 200. Helper $HOME/opencode-proxy.sh exists
   but must currently be rerun after Termux/reboot/process loss. No phone key remains authorized on idc02. Password
@@ -18,14 +18,6 @@ spec: 'Integrate proxy start/restart into the existing Termux boot/start-all/nes
   unless Tony explicitly approves that separate access grant.'
 ref: OPS-2935
 comms:
-- at: 2026-12-30 04:06
-  from: chaba
-  text: dispatch/20261230-033148-integrate-proxy-start-restart- already in origin/master (ancestor check after merge
-    failure)
-- at: 2026-12-30 04:16
-  from: chaba
-  text: 'merge-sweep: verified — held in review (open request(s) [''direct-phone-idc02-4096-path-k'', ''live-verification-is-blocked-c'']
-    block close)'
 - at: 2026-12-30 04:16
   from: chaba
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as opencode-phone-termux-proxy-durable-spec-gap
@@ -696,11 +688,18 @@ comms:
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:30
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: lanes-restructure: re-route free_lane+devin
+    via PR #612 rules'
+- at: 2026-12-31 14:30
+  from: devin
+  text: 'put on hold — lanes-restructure: unqueue for fresh routing'
 ansible: 'na: Termux/phone bootstrap/watchdog config; no fleet ansible host provisioning'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798621543
   task_class: report_triage
   repo: chaba
@@ -717,7 +716,6 @@ action:
     spec_cov_carded: opencode-phone-termux-proxy-durable-spec-gap
     apply_hold: 2026-12-30 04:31
   lane: free_lane
-  executor: devin
 claim:
   since: 2026-12-30 11:10
 requests:
@@ -750,4 +748,3 @@ requests:
   suggested: I will unlock/wake the phone — resume this card for live verify after
   answer: I will unlock/wake the phone — resume this card for live verify after
 review_kind: verify
-awaiting_action: true
