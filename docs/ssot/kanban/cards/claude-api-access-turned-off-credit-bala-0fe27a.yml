@@ -1,7 +1,7 @@
 id: claude-api-access-turned-off-credit-bala-0fe27a
 title: Claude API access turned off + credit balance low
 column: review
-updated: 2026-12-31 19:18
+updated: 2026-12-31 19:22
 priority: medium
 tags:
 - ops
@@ -85,6 +85,13 @@ comms:
 - at: 2026-12-31 19:18
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-31 19:22
+  from: devin
+  text: 'PHASE 2 EXECUTED (Tony decision: retire Anthropic API keys, 2026-12-31): verified zero live consumers —
+    litellm has no anthropic/* legs (all Claude routes are openrouter/*), no ANTHROPIC_API_KEY in any secrets/systemd/litellm
+    env on idc02/con01/mn01/tony-omen/tony-dell (only historical dispatch transcripts), executor=claude fails closed
+    via claude_lane_ready(). Retirement = documentation truth-pass: PR #646 marks Anthropic API retired in ssot.devnest-lanes.yml
+    paid_frontier guidance + apps/dev/v'
 action:
   type: dispatch
   task_class: report_triage
