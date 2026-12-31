@@ -4929,7 +4929,21 @@ jobs:
     model access (chaba/bench/eval keys 403; verified 2026-12-05).
     NOTE consult-flash/pro upstream GEMINI_API_KEY_PAID returned 402
     prepayment-depleted on 2026-12-05 — consult calls error-log until
-    credits return; consult-claude (openrouter) works. Declare +
+    credits return; consult-claude (openrouter) works.
+    Census lane (2026-12-31): converge_census.py statically scans all
+    ansible/playbooks/*.yml each run — tiers auto/digest/manual via
+    module_safe + host resolution + check_mode:false bypass triage
+    (denylist scan; CHECK_BYPASS_VERIFIED for human-verified probes) —
+    and a rotating CONVERGE_CENSUS_DAILY=25 slice of non-curated pairs
+    joins the --check --diff sweep, least-recently-attempted first.
+    Census pairs are digest-only: drift cards, never consult-billed;
+    an auto-tier pair promotes to the classify_apply path after
+    CONVERGE_CENSUS_PROMOTE_CLEAN=3 consecutive successful checks
+    (error streaks demote automatically; digest tier never promotes).
+    Per-pair error backoff 1d->7d and unreachable 2d live in
+    state["census"]; a flock on converge-check.json.lock makes
+    concurrent runs exit cleanly.
+    Declare +
     render + install with render-jobs.py --host tony_dell --ids
     ansible-converge-check --install.'
 - id: conformance-sweep
@@ -6236,7 +6250,9 @@ jobs:
     (sync-ssot-to-mddb sweeps docs/ssot/**) = agents get semantic discovery
     with zero new infra. Weekly Sunday 05:00 — before the vi-paper-monitor
     06:00 block; cheap scan (~30s), no external network except optional
-    MDDB collection list (skip-on-fail).'
+    MDDB collection list (skip-on-fail). Declares the job whose units
+    de57440 hand-committed under systemd/generated/tony_dell/ without an
+    ssot.jobs.yml entry (jobs-render-drift FAIL).'
 - id: trip-wiki-refresh
   name: Daily Cape Town trip wiki + calendar refresh (Drive sources -> QC -> upload)
   host: idc02
@@ -12749,24 +12765,6 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     script moves. Install after merge + repo-sync:
     scripts/render-jobs.py --host tony-dell --ids single-writer-audit
     --install.'
-- id: master-catalog-rebuild
-  name: Master capability catalog weekly rebuild — scan+commit
-  host: tony_dell
-  dispatch: systemd
-  emit_run: true
-  on_calendar: 'Sun *-*-* 05:00:00 Asia/Bangkok'
-  persistent: true
-  timeout: 15m
-  cwd: '%h/CascadeProjects/chaba'
-  exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/catalog/master-catalog-build.py
-  - /bin/bash %h/CascadeProjects/chaba/scripts/catalog/master-catalog-commit.sh
-  note: 'OPS-3808 — declares the job whose units de57440 hand-committed
-    under systemd/generated/tony_dell/ without an ssot.jobs.yml entry
-    (jobs-render-drift FAIL). Weekly scan of jobs/doors/scripts/skills
-    into docs/ssot/generated/master-catalog.yml; master-catalog-commit.sh
-    pathspec-commits + git-safe-pushes so staleness cannot accumulate.
-    chaba-find.py is the consumer CLI.'
 - id: colab-nightly-pack-wave
   name: Nightly Colab pack wave — stage manifest packs to the T4 lane
   host: tony_dell

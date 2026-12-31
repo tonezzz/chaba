@@ -2153,6 +2153,28 @@ def _sweep_stale_mwts(dry: bool) -> int:
     return removed
 
 
+def _check_job_yaml_valid(mwt: Path, base_ref: str) -> str | None:
+    """Validate added/modified docs/ssot/jobs/**/*.yml with yaml.safe_load.
+    Returns an error string if any file fails to parse, else None."""
+    diff = sh(["git", "-C", str(mwt), "diff", "--name-only",
+               "--diff-filter=ACM", f"{base_ref}..HEAD", "--",
+               "docs/ssot/jobs/"], timeout=30)
+    if diff.returncode != 0:
+        return None
+    for rel in diff.stdout.splitlines():
+        rel = rel.strip()
+        if not rel or not rel.endswith((".yml", ".yaml")):
+            continue
+        p = mwt / rel
+        if not p.is_file():
+            continue
+        try:
+            yaml.safe_load(p.read_text(encoding="utf-8"))
+        except yaml.YAMLError as e:
+            return f"{rel}: {e}"
+    return None
+
+
 def merge_strict(repo: Path, sha: str, base_ref: str,
                  base: str) -> dict:
     """--no-ff merge of sha into origin/<base> inside a throwaway
@@ -2202,6 +2224,10 @@ def merge_strict(repo: Path, sha: str, base_ref: str,
                 # guard) — the 2026-10-10 .venv incident class. The merge
                 # is clean but the tree must not reach origin.
                 return {"merged": False, "shadows": shadows}
+            yaml_err = _check_job_yaml_valid(mwt, base_ref)
+            if yaml_err:
+                return {"merged": False,
+                        "error": f"invalid job YAML: {yaml_err[:200]}"}
             push = sh(["git", "-C", str(mwt), "push", "-q", "origin",
                        f"HEAD:{base}"], timeout=90)
             if push.returncode == 0:
