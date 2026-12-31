@@ -649,6 +649,10 @@ function rowHtml(c, ctx) {
     `<span class="chip-extra">${badgeHtml(c, ctx)}</span>` +
     (nat ? `<span class="badge bg-slate-700/80 text-slate-300" title="attachments">📎${nat}</span> ` : '') +
     (ny ? `<span class="badge bg-amber-800/80 text-amber-100" title="open requests/asks">❓${ny}</span> ` : '') +
+    (c.awaiting_action && (c.column || 'backlog') !== 'done' &&
+     !['queued', 'running', 'claimed', 'starting', 'verifying', 'stalled']
+       .includes(((c.action || {}).status) || '')
+      ? `<span class="badge bg-orange-800/80 text-orange-100" title="awaiting_action — queue refused/parked; needs triage (queue it, spec+arm, or close)">⚠ triage</span> ` : '') +
     (ncm ? `<span class="badge bg-slate-700/80 text-slate-300" title="comments">💬${ncm}</span>` : '') +
     (() => { const sg = (typeof SUGGEST !== 'undefined') ? SUGGEST[c.id] : null;
       if (!sg) return '';
