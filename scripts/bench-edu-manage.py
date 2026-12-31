@@ -1988,8 +1988,9 @@ def aggregate(lane_name, task_scores, task_recs):
                       "score": round(op / max(ot, 1), 3),
                       "next_review_default_ok": nr_ok,
                       "creates": len(creates)},
-        "recall": {"correct": sum(1 for s in recc if s.get("recall_ok")),
-                   "total": len(recc)},
+        "recall": {"correct": sum(1 for s in recc if s.get("recall_ok") is True),
+                   "total": sum(1 for s in recc if s.get("recall_ok") is not None),
+                   "unscored": sum(1 for s in recc if s.get("recall_ok") is None)},
         "loop": {"completed": sum(1 for s in task_scores if s["completed"]),
                  "total": len(task_scores),
                  "lat_mean": round(statistics.mean(lat), 1) if lat else None,
@@ -2256,6 +2257,8 @@ def main():
     ap.add_argument("--actor", default="ada")
     ap.add_argument("--real-writes", action="store_true")
     ap.add_argument("--audit-log", default=None)
+    ap.add_argument("--audit-plan", default=None,
+                    help="emit the resolved task plan as JSONL (dry-run review before --real-writes)")
     ap.add_argument("--task-json", default=None)
     ap.add_argument("--sample", type=int, default=0)
     ap.add_argument("--sample-kind", choices=["due","recall","mixed"], default="mixed")
@@ -2327,6 +2330,21 @@ def main():
                                 "query":f"Do we have a lesson about {topic}?","expect_topic":topic})
         tasks = sampled[:args.sample]
         print(f"[canary] sampled {len(tasks)} read-only tasks from live store ({len(rows)} lessons, {len(due)} due, seed={args.sample_seed}) shadow={not args.real_writes}", flush=True)
+
+    if args.audit_plan:
+        plan_path = Path(args.audit_plan)
+        plan_path.parent.mkdir(parents=True, exist_ok=True)
+        meta = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "action": "plan",
+                "store": args.store, "board_api_base": args.board_api_base,
+                "source": args.board_api_source, "real_writes": args.real_writes,
+                "lanes": args.lanes, "reps": args.reps, "tasks": len(tasks)}
+        with plan_path.open("w", encoding="utf-8") as f:
+            f.write(json.dumps(meta, ensure_ascii=False) + "\n")
+            for t in tasks:
+                f.write(json.dumps({"action": "task", "task": t},
+                                   ensure_ascii=False) + "\n")
+        print(f"[audit-plan] wrote {len(tasks)} tasks to {plan_path} (dry-run, no lanes executed)", flush=True)
+        return
 
     if _using_gateway():
         # LiteLLM virtual key, not a Google key. Do not let

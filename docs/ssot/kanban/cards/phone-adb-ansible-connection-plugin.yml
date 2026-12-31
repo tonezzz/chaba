@@ -1,7 +1,7 @@
 id: phone-adb-ansible-connection-plugin
 title: Vendor adb ansible connection plugin for frozen-state phone probes
 column: backlog
-updated: 2026-12-30 18:30
+updated: 2026-12-31 11:17
 brief: 'Optional: vendor the community adb connection-plugin prototype so ansible can run raw/shell tasks against
   the phone over adb for frozen-state probes (dumpsys powergenius, cgroup.freeze reads, keyevent pokes).'
 priority: low
@@ -534,19 +534,100 @@ comms:
   text: 'merge-sweep: dispatch/20261230-182847-no-official-ansible-core-adb-c already in origin/master but verified
     withheld — unit exited 95s ago, no delivered work visible yet — closeout push may still be in flight; re-evaluating
     next pass'
+- at: 2026-12-30 21:30
+  from: chaba
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
+- at: 2026-12-30 21:30
+  from: local
+  text: 'pub alert: card fail: phone-adb-ansible-connection-plugin on idc03 — retry-cap auto re-arms exhausted (2/2)
+    — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-06d6a46512f293c6]'
+- at: 2026-12-31 07:51
+  from: tony
+  text: retry requested
+- at: 2026-12-31 07:51
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 07:51
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 07:51
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 07:52
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 07:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-31 07:59
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 08:13
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-31 08:25
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 08:44
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 08:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.98 > 1.2)'
+- at: 2026-12-31 08:52
+  from: chaba
+  text: 'kk-mac defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-31 09:39
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:52
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:54
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 11:17
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.10 > 0.75)'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798603337
+  status: queued
+  queued_at: 1798678273
   task_class: verify_only
   executor: opencode
   model: litellm/or-free-nemotron-ultra
   llm_key_alias: chaba
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261230-182847-no-official-ansible-core-adb-c.service: Failed with result ''exit-code''.
     | devin-task-20261230-182847-no-official-ansible-core-adb-c.service: Consumed 3.470s CPU time over 3.587s wall
     clock time, 201.2M memory peak.'

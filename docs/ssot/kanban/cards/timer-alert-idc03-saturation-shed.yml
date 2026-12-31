@@ -1,0 +1,91 @@
+id: timer-alert-idc03-saturation-shed
+title: Timer saturation-shed on idc03 unarmed — no next elapse
+column: done
+updated: 2026-12-30 23:32
+priority: high
+auto_done_when:
+- job_green:saturation-shed@idc03
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`saturation-shed.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-30 22:58. Fix: `systemctl --user restart saturation-shed.timer` on the host (jobs-units-converge
+  re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+ref: OPS-3785
+comms:
+- at: 2026-12-30 23:13
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 23:13
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 23:22
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-30 23:12 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-30 23:22
+  from: tony
+  text: closed by tony
+- at: 2026-12-30 23:24
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-30 23:24
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-30 23:24
+  from: chaba
+  text: queued for processing
+- at: 2026-12-30 23:24
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 23:24
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.05 > 0.7)'
+- at: 2026-12-30 23:25
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 23:25
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:25
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.92 > 0.75)'
+- at: 2026-12-30 23:25
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.88 > 0.8)'
+- at: 2026-12-30 23:25
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:26
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-30 23:27
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:27
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:32
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-30 23:28 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-30 23:32
+  from: tony
+  text: closed by tony
+action:
+  status: done
+  type: dispatch
+  queued_at: 1798647875
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+claim: {}

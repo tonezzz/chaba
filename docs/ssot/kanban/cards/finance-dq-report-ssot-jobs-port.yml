@@ -1,0 +1,77 @@
+id: finance-dq-report-ssot-jobs-port
+title: Port rescued finance-dq-report job into ssot.jobs.yml (artifact never landed)
+column: backlog
+updated: 2026-12-30 21:47
+brief: Card finance-dq-report-job-codify-2026-12-28 is done but its artifacts never reached master — found untracked
+  on idc02 exec checkout 2026-12-30, preserved on origin branch rescue/idc02-finance-dq-20261230.
+priority: medium
+program: chaba-ci
+ansible: 'na: repo-code-work, job definition + script port; units render via jobs-units-converge'
+tags:
+- jobs
+- idc02
+- rescue
+spec: 'Port the rescued finance-dq-report job properly: (1) add a job entry to docs/ssot/infrastructure/ssot.jobs.yml
+  (host idc02, dispatch systemd, on_calendar per card intent — weekly or daily, decide from card comms/script cadence)
+  instead of the draft standalone yml; (2) review scripts/ops/finance-dq-report.py from the rescue branch before
+  merging (it was never reviewed); (3) fix exec path — draft pointed into an openchamber chat session dir, needs
+  a stable path; (4) regenerate systemd units via jobs-units-converge rather than hand-carrying systemd/generated
+  files; (5) the draft timer was malformed (OnCalendar*-*-* concatenated) and Description/OnCalendar disagreed on
+  weekly-vs-daily — verify rendered output. Done when: job renders clean, units converge on idc02, first run verified
+  in job-runs.'
+ref: KNB-3783
+comms:
+- at: 2026-12-30 21:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): checkout-untracked-artifact-hygiene (host:idc02);
+    claude-lane-billing-dead-queue-keeps-rou-918b44 (host:idc02); conformance-ollama-models-gated-apply-idc02-fold
+    (host:idc02); conformance-openchamber-update-ungated-patch-loss (host:idc02) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares cadence,
+    decide, systemd, weekly)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares branch,
+    clean, dir, entry)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares checkout, dir,
+    entry)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nightly-report-ledger-refresh-timer-host-46758e'' (backlog/idle
+    shares entry, generated, systemd)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nondevin-session-end-capture'' (backlog/queued shares entry, openchamber,
+    pointed)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-untracked-artifact-hygiene'' (backlog/queued shares checkout,
+    untracked)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares generated, systemd)'
+- at: 2026-12-30 21:47
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-30 by tony: spec refs verified live 2026-12-30: rescue branch origin/rescue/idc02-finance-dq-20261230
+    exists with 4 artifacts; idc02 checkout clean at origin/master; malformed timer + wrong-format job def confirmed
+    in rescued files'
+spec_verified: '2026-12-30'

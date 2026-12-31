@@ -374,7 +374,7 @@ DEVIN_LANE_MODELS = {
     "free_lane": "swe-2-flash-medium",
 }
 LANE_EXECUTORS = {"codemod": "script", "manual": None,
-                "nlm_batch": "nlm_batch"}
+                "nlm_batch": "nlm_batch", "hermes": "hermes"}
 JEVOS = os.environ.get("JEVOS_URL", "http://100.102.134.91:8017")
 
 # The jevos lane question + state shape, shared verbatim with
@@ -446,6 +446,19 @@ def jevos_lane(state: dict, base: str = None, timeout: int = 30):
 #              unchanged. Serving requires CLAUDE_LANES=1 on the
 #              runner plus an authed claude install; declared = fail
 #              closed like opencode, never falls back to devin.
+#   antigravity — the agy-dispatch sibling lane (headless official `agy`
+#              CLI with --no-server and modelProvider=gemini via
+#              GEMINI_API_KEY file, or account mode). Same contract as
+#              claude-dispatch/devin-dispatch — shared task dirs,
+#              devin-task-<id> units, dispatch-wt worktrees — so
+#              close-out is unchanged. Serving requires AGY_LANES=1 on
+#              the runner plus agy-dispatch; declared = fail closed,
+#              never falls back to devin.
+#   hermes   — bounded non-git Hermes Agent runner (scripts/hermes/
+#              hermes_lesson_polish_runner.py). Serving requires
+#              HERMES_LANES=1 + hermes CLI; defaults to shadow-only
+#              (HERMES_LIVE_UPSERT=0); declared = fail closed, never
+#              falls back to devin.
 #   devin    — devin-dispatch, regardless of lane tables/env.
 #   script   — the action.script block via the runner's script path.
 #   manual   — Tony's hands; automation never claims it.
@@ -455,7 +468,7 @@ def jevos_lane(state: dict, base: str = None, timeout: int = 30):
 # executor value outside EXECUTORS is unintelligible — claimants fail
 # closed rather than guess.
 EXECUTORS = {"opencode", "devin", "script", "manual", "kk_mac_local",
-            "nlm_batch", "claude"}
+            "nlm_batch", "claude", "antigravity", "hermes"}
 # Bounded task classes the kk_mac_local executor may ever run — mirrors
 # scripts/devnest/kk_mac_llm.py ALLOWED_TASKS (kept local: board-api
 # validates the contract without importing the devnest package).
@@ -467,6 +480,9 @@ KK_MAC_TASK_CLASSES = {
 # kk_mac_executor.ARTIFACT_ROOTS
 KK_MAC_ARTIFACT_ROOTS = ("evals/kk-mac-lane/out/", "reports/",
                          "docs/reports/")
+# Bounded task classes the hermes executor may ever run — mirrors
+# scripts/hermes/hermes_lesson_polish_runner.py ALLOWED_TASKS.
+HERMES_TASK_CLASSES = {"lesson_polish"}
 MODEL_ID_RE = re.compile(r"^[a-zA-Z0-9._/-]{1,80}$")
 PROFILE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")
 HOST_ID_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,62}$")
@@ -522,8 +538,8 @@ def model_valid_for_executor(model: str, executor: str) -> bool:
     valid — it means the executor default. The opencode lane takes
     provider/model ids ('litellm/x'); the devin path takes bare devin
     ids only — a 'litellm/...' pick exits 'Unknown model' inside the
-    unit. claude-dispatch self-validates its own id space, so the
-    bare-id pass-through is safe there."""
+    unit. claude-dispatch and agy-dispatch self-validate their own id
+    spaces, so the bare-id pass-through is safe there."""
     m = (model or "").strip()
     if not m:
         return True
@@ -538,8 +554,8 @@ def lane_model(lane: str, executor: str) -> str:
     takes DEVIN_LANE_MODELS (devin-native ids — free_lane only;
     paid_frontier has no pick, the paid route stays gated on explicit
     budget approval). Other executors get '' — their launch path owns
-    model selection (claude-dispatch self-validates, script/nlm run
-    no model)."""
+    model selection (claude-dispatch/agy-dispatch self-validate,
+    script/nlm run no model)."""
     ex = executor or "devin"
     if ex == "opencode":
         return LANE_MODELS.get(lane or "", "")

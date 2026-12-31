@@ -22,30 +22,30 @@ variants:
     polish: null
     downstream:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
     host_labels: []
-    notes: "Baseline — raw input straight to llama3.2:3b on idc03.
+    notes: "Baseline — raw input straight to llama3.2:3b on tony-omen.
       Establishes the no-polish floor for every metric."
 
   - id: polish-llama32-llama32
     polish:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
       prompt: normalize_v1
     downstream:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
     host_labels: []
-    notes: "llama3.2:3b as both polisher and receiver on idc03 — cheapest
+    notes: "llama3.2:3b as both polisher and receiver on tony-omen — cheapest
       fully-local variant; measures whether self-polish helps a small model."
 
   - id: polish-llama32-gemini
     polish:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
       prompt: normalize_v1
     downstream:
@@ -58,13 +58,13 @@ variants:
   - id: polish-gate-llama32-llama32
     polish:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
       prompt: normalize_v1
       gate: lang_preserve
     downstream:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
     host_labels: []
     notes: "Same as polish-llama32-llama32 but post-polish gate rejects
@@ -80,7 +80,7 @@ variants:
       gate: lang_preserve
     downstream:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
     host_labels: []
     notes: "TESTED AND REJECTED 2026-10-11: dayyanj T5-small AND T5-base
@@ -137,18 +137,18 @@ variants:
     polish:
       provider: openai_compat
       base_url: http://100.75.102.88:11434/v1
-      model: phi3-gguf:latest
+      model: phi3:latest
       prompt: normalize_v1
       gate: lang_preserve
     downstream:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
     host_labels: []
     notes: "Spec's 'llama-router on omen': the :8001 router was replaced —
-      the existing omen lane is ollama :11434 (phi3-gguf is mcp-llama's
-      DEFAULT_OLLAMA_MODEL). Phi-3-mini 3.8B polish -> llama3.2:3b idc03.
-      lang_preserve gate on (3B-class polishers drift languages)."
+      the existing omen lane is ollama :11434. Phi-3-mini polish ->
+      llama3.2:3b on tony-omen. lang_preserve gate on (3B-class
+      polishers drift languages)."
 
   - id: polish-idc02-llama32-llama32
     polish:
@@ -160,10 +160,10 @@ variants:
       gate: lang_preserve
     downstream:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
     host_labels: []
-    notes: "Same Llama-3.2-3B Q4_K_M as the idc03 baseline, served by
+    notes: "Same Llama-3.2-3B Q4_K_M model class as the baseline, served by
       llama.cpp b11583 CPU on idc02 (user unit micro-bench-llama.service,
       loopback :8114 — start: ssh idc02 systemctl --user start
       micro-bench-llama). Isolates host cost: identical model/prompt, so
@@ -180,7 +180,7 @@ variants:
       gate: lang_preserve
     downstream:
       provider: openai_compat
-      base_url: http://100.102.134.91:11434/v1
+      base_url: http://100.75.102.88:11434/v1
       model: llama3.2:3b
     host_labels: []
     notes: "host-roles offload lane: llama.cpp b11583 VULKAN on tony-macbook

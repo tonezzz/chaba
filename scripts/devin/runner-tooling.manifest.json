@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "updated": "2026-12-30",
-  "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). catalog_only = ansible-rendered/content:-inline/host-local installs with no single byte source to hash (OPS-3186) — presence cataloged per declared hosts, bytes intentionally unchecked, never a deploy target. class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
+  "updated": "2026-12-31",
+  "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). catalog_only = ansible-rendered/content:-inline/host-local installs with no single byte source to hash (OPS-3186) \u2014 presence cataloged per declared hosts, bytes intentionally unchecked, never a deploy target. class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
       "source": "scripts/board/runner-agent.py",
       "dest": "runner-agent",
-      "sha256": "0f4068ed54b2a29a5242b5171c39f169ed1e96403e7c17da8c70c8829ae325ba",
+      "sha256": "1e1c1c64d2e50155de0c1a840d4a06dba1152f3928736b7579ea362e29ce62b3",
       "class": "required",
       "delivery": [
         "repo-sync",
@@ -35,7 +35,21 @@
     "claude_dispatch": {
       "source": "scripts/devin/claude-dispatch.sh",
       "dest": "claude-dispatch",
-      "sha256": "c77b463bf2db37562fa7399905ec0dadd99c36e2d45373dc7c057210900a3fa5",
+      "sha256": "5b7c728ca21724ce5e5543179d069a71d35a7376d93fd590271ef32088b53805",
+      "class": "leaf",
+      "delivery": [
+        "repo-sync",
+        "ansible"
+      ],
+      "scope": "runner-fleet",
+      "bootstrap": false,
+      "update_policy": "content-pin",
+      "note": "leaf: update-only in repo-sync, never bootstrapped without provisioning evidence"
+    },
+    "agy_dispatch": {
+      "source": "scripts/devin/agy-dispatch.sh",
+      "dest": "agy-dispatch",
+      "sha256": "81fff3e910ce1a1bfcdbe72a7318354f1dcfbf79e79d9c72bb4e79f081011f70",
       "class": "leaf",
       "delivery": [
         "repo-sync",
@@ -77,7 +91,7 @@
     "dispatch_repos": {
       "source": "scripts/board/dispatch_repos.py",
       "dest": "dispatch_repos.py",
-      "sha256": "c40e92f9d2032ee21c3f72ab7080c5fe1d2e1d7280bbaafd787cffbaf3aaf057",
+      "sha256": "bfabd470118a715ebbce166b9bf3dc5fb02420fd1a686afe780fcebb69635753",
       "class": "leaf",
       "delivery": [
         "repo-sync",

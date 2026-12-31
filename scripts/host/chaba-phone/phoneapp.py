@@ -54,6 +54,14 @@ COMPOSE_PROV = os.path.join(COMPOSE_DIR, "provenance.jsonl")
 COMPOSE_PROJ = os.path.join(COMPOSE_DIR, "projects.json")
 COMPOSE_PENDING = os.path.join(COMPOSE_DIR, "pending")
 COMPOSE_VO = os.path.join(COMPOSE_DIR, "voiceovers")
+
+# Phone-screen -> Chromecast cast lane (card phone-screen-to-tv-hls-cast).
+# cast-hls.sh + hls-serve.py are svc.sh leaves gated by ~/cast-hls.on —
+# these endpoints only flip that flag; they never widen the :8000 bind
+# (SEC-3569: 127.0.0.1 + tailnet only, unchanged).
+CAST_FLAG = os.path.join(HOME, "cast-hls.on")
+CAST_HLS_DIR = "/sdcard/Android/data/com.termux/files/cast-hls"
+CAST_PORT = int(os.environ.get("CAST_HLS_PORT", "8010"))
 FFMPEG = shutil.which("ffmpeg") or "/data/data/com.termux/files/usr/bin/ffmpeg"
 FFPROBE = shutil.which("ffprobe") or "/data/data/com.termux/files/usr/bin/ffprobe"
 
@@ -238,6 +246,152 @@ def app_proxy(method, path, query="", body=None):
         return 0, "application/json", json.dumps(
             {"error": f"app debug unreachable: {e}"}).encode()
 
+# ---- live vitals for /status.json (card fleet-status-phone-vitals-lane) --
+# ~/status.json was written by telemetry.py, RETIRED 2026-12-23 (OPS-3149),
+# so the file on disk is a frozen snapshot. status_doc() overlays live
+# vitals collected here — termux-api (battery/wifi/telephony) + /proc +
+# statvfs — onto that file on every GET. fleet-status.py's phone lane
+# consumes this endpoint, so the spec fields (battery_pct,
+# battery_temp_c, wifi_rssi, mem_avail_mb, storage_free, net_type) go
+# live again whenever phoneapp can run. Every probe is fail-soft: a
+# missing termux-api binary or dead sensor just yields fewer keys, and
+# when NOTHING resolves the frozen file is served untouched — its own
+# timestamp keeps reporting true staleness instead of a fresh lie.
+TERMUX_BIN = os.path.join(
+    os.environ.get("PREFIX", "/data/data/com.termux/files/usr"), "bin")
+
+
+def _termux_api(cmd, timeout=2):
+    """One termux-api JSON call -> dict|None. Never raises."""
+    exe = os.path.join(TERMUX_BIN, cmd)
+    if not os.path.exists(exe):
+        exe = shutil.which(cmd) or ""
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe], capture_output=True, text=True,
+                           timeout=timeout)
+        if r.returncode != 0:
+            return None
+        d = json.loads(r.stdout or "{}")
+        return d if isinstance(d, dict) else None
+    except Exception:
+        return None
+
+
+def _proc_meminfo_mb():
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) // 1024
+    except Exception:
+        pass
+    return None
+
+
+def _statvfs_free_bytes(path):
+    try:
+        st = os.statvfs(path)
+        return st.f_bavail * st.f_frsize
+    except Exception:
+        return None
+
+
+def _proc_uptime_s():
+    try:
+        with open("/proc/uptime") as f:
+            return float(f.read().split()[0])
+    except Exception:
+        return None
+
+
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def live_vitals():
+    """Best-effort live vitals dict — only keys that resolved are set."""
+    v = {}
+    batt = _termux_api("termux-battery-status")
+    if batt:
+        if _is_num(batt.get("percentage")):
+            v["battery_pct"] = batt["percentage"]
+        if _is_num(batt.get("temperature")):  # tenths of degC
+            v["battery_temp_c"] = round(batt["temperature"] / 10.0, 1)
+        st = str(batt.get("status") or "").strip().lower()
+        if st:
+            v["battery_status"] = st
+    wifi = _termux_api("termux-wifi-connectioninfo")
+    tel = _termux_api("termux-telephony-deviceinfo")
+    if wifi:
+        if _is_num(wifi.get("rssi")):
+            v["wifi_rssi"] = int(wifi["rssi"])
+        if str(wifi.get("supplicant_state") or "") == "COMPLETED":
+            v["net_type"] = "wifi"
+            ssid = str(wifi.get("ssid") or "").strip()
+            if ssid:
+                v["wifi_ssid"] = ssid
+            ip = str(wifi.get("ip") or "").strip()
+            if ip:
+                v["wifi_ip"] = ip
+    if tel:
+        if str(tel.get("data_state") or "").upper() == "CONNECTED":
+            nt = str(tel.get("network_type") or "").strip().lower()
+            if "net_type" not in v:
+                v["net_type"] = nt or "mobile"
+        op = str(tel.get("network_operator")
+                 or tel.get("sim_operator") or "").strip()
+        if op:
+            v["tel_operator"] = op
+    if (wifi is not None or tel is not None) and "net_type" not in v:
+        v["net_type"] = "none"
+    mem = _proc_meminfo_mb()
+    if mem is not None:
+        v["mem_avail_mb"] = mem
+    free = _statvfs_free_bytes(HOME)
+    if free is not None:
+        v["storage_free"] = free  # bytes — fleet-status auto-scales
+    up = _proc_uptime_s()
+    if up is not None:
+        v["uptime_s"] = int(up)
+    return v
+
+
+# Every field live_vitals() can refresh, plus the stale alias names
+# fleet-status.py also reads — purged before the live overlay so a
+# week-old value can never render under a fresh ts.
+_REFRESHABLE = ("battery_pct", "batt_pct", "battery_temp_c",
+                "batt_temp_c", "battery_status", "wifi_rssi", "rssi",
+                "wifi_ssid", "wifi_ip", "net_type", "net",
+                "tel_operator", "sim_operator", "mem_avail_mb",
+                "mem_free_mb", "storage_free", "disk_free",
+                "uptime_s", "uptime")
+
+
+def status_doc():
+    """Merged status doc: frozen ~/status.json + live vitals overlay.
+    When any live vitals resolve, refreshable fields show ONLY live
+    values (stale aliases are purged) and `ts` is stamped now; when
+    nothing resolves the file is served untouched so its own timestamp
+    keeps telling the truth about staleness."""
+    try:
+        with open(os.path.join(HOME, "status.json")) as f:
+            doc = json.load(f)
+        if not isinstance(doc, dict):
+            doc = {}
+    except Exception:
+        doc = {}
+    live = live_vitals()
+    if live:
+        for k in _REFRESHABLE:
+            doc.pop(k, None)
+        doc.update(live)
+        doc["ts"] = time.time()
+        doc["vitals_src"] = "phoneapp-live"
+    return doc
+
+
 def _viz_post(payload):
     data = json.dumps(payload).encode()
     r = urllib.request.Request(VIZ_API, data=data, method="POST",
@@ -386,6 +540,76 @@ def compose_cast(body):
         return code or 502, d
     return 200, {"ok": True, "screen": screen,
                  "delivered": d.get("delivered"), "url": url}
+
+def cast_lan_ip():
+    """LAN IPv4 for the Chromecast URL. hls-serve's /healthz is
+    authoritative (same iface scan its bind uses); UDP-connect route
+    lookup is the fallback when the server isn't up yet."""
+    try:
+        with urllib.request.urlopen(
+                "http://127.0.0.1:%d/healthz" % CAST_PORT, timeout=3) as r:
+            ip = json.loads(r.read() or b"{}").get("lan_ip")
+            if ip:
+                return ip
+    except Exception:
+        pass
+    import socket
+    for dst in ("192.168.2.1", "192.168.1.1"):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect((dst, 80))   # route lookup only — no packets sent
+            ip = s.getsockname()[0]
+            s.close()
+            if ip and not ip.startswith(("127.", "169.254.", "100.")):
+                return ip
+        except Exception:
+            continue
+    return None
+
+
+def cast_status():
+    st = {"enabled": os.path.exists(CAST_FLAG)}
+    pl = os.path.join(CAST_HLS_DIR, "live.m3u8")
+    try:
+        st["playlist_age_s"] = round(time.time() - os.path.getmtime(pl), 1)
+        st["playlist_bytes"] = os.path.getsize(pl)
+    except OSError:
+        st["playlist_age_s"] = None
+    try:
+        st["ts_buffered"] = len([f for f in os.listdir(CAST_HLS_DIR)
+                                 if f.startswith("seg_") and f.endswith(".ts")])
+    except OSError:
+        st["ts_buffered"] = 0
+    ip = cast_lan_ip()
+    st["lan_ip"] = ip
+    st["url"] = ("http://%s:%d/hls/live.m3u8" % (ip, CAST_PORT)) if ip else None
+    # best-effort Shizuku/rish readiness — explains a silent pipeline
+    try:
+        r = subprocess.run(["rish", "-c", "id -u"], capture_output=True,
+                           timeout=5, text=True)
+        st["rish_uid"] = r.stdout.strip() or None
+    except Exception:
+        st["rish_uid"] = None
+    return 200, st
+
+
+def cast_set(enable):
+    if enable:
+        if not os.path.exists(CAST_FLAG):
+            open(CAST_FLAG, "w").close()   # create only — never re-touch
+        # an existing flag keeps its mtime: cast-hls.sh uses flag-mtime vs
+        # playlist-mtime to detect a fresh session vs a svc.sh respawn.
+        return 200, {"ok": True, "enabled": True,
+                     "note": "pipeline starts within ~10s (svc tick); "
+                             "TV playback is driven by scripts/phone/cast-tv.sh"}
+    try:
+        os.remove(CAST_FLAG)
+    except FileNotFoundError:
+        pass
+    return 200, {"ok": True, "enabled": False,
+                 "note": "pipeline exits within one segment; "
+                         "hls-serve closes :%d" % CAST_PORT}
+
 
 def kkapi(method, path, body=None, raw=False):
     data = json.dumps(body).encode() if body is not None else None
@@ -1807,8 +2031,10 @@ def _mcp_call(name, args):
     a = args or {}
     if name == "phone_status":
         try:
-            return True, json.loads(
-                open(os.path.join(HOME, "status.json")).read())
+            doc = status_doc()
+            if doc:
+                return True, doc
+            return False, {"error": "status.json unreadable"}
         except Exception as e:
             return False, {"error": f"status.json unreadable: {e}"}
     if name == "board_attention":
@@ -1980,6 +2206,8 @@ class H(BaseHTTPRequestHandler):
                 code, d = compose_list()
             elif base == "compose_screens":
                 code, d = compose_screens()
+            elif base == "cast_status":
+                code, d = cast_status()
             elif base == "compose_voiceovers":
                 os.makedirs(COMPOSE_VO, exist_ok=True)
                 vos = [{"name": n, "bytes": os.path.getsize(os.path.join(COMPOSE_VO, n))}
@@ -2027,8 +2255,14 @@ class H(BaseHTTPRequestHandler):
             code, ct, raw = app_proxy("GET", "/" + sub, u.query or "")
             self._send(code or 502, raw, ct)
         elif p == "/status.json":
-            try: self._send(200, open(os.path.join(HOME, "status.json"), "rb").read())
-            except Exception: self._send(404, "{}")
+            try:
+                self._send(200, json.dumps(status_doc()))
+            except Exception:
+                try:
+                    self._send(200, open(os.path.join(HOME, "status.json"),
+                                         "rb").read())
+                except Exception:
+                    self._send(404, "{}")
         elif p == "/files/" or p.startswith("/files/"):
             self._send(200, "file listing not enabled", "text/plain")
         else:
@@ -2073,6 +2307,8 @@ class H(BaseHTTPRequestHandler):
             elif sub == "compose": code, d = compose_release(body)
             elif sub == "compose_play": code, d = compose_play(body)
             elif sub == "compose_cast": code, d = compose_cast(body)
+            elif sub == "cast_start": code, d = cast_set(True)
+            elif sub == "cast_stop": code, d = cast_set(False)
             elif sub == "compose_voice_brief": code, d = compose_voice_brief(body)
             elif sub == "compose_style_note": code, d = compose_style_note(body)
             elif sub == "compose_project": code, d = compose_project(body)

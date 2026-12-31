@@ -1920,7 +1920,7 @@ def _verdict_reason(card: dict, ctx: dict) -> str:
     lane = str(a.get("lane") or "").strip()
     if lane == "manual":
         return "lane=manual (Tony's hands)"
-    if lane in ("jules", "nlm_batch"):
+    if lane in ("jules", "nlm_batch", "hermes"):
         return f"remote lane {lane} — not a devin claim"
     ex = str(a.get("executor") or "").strip()
     if ex and ex != "devin":
@@ -2257,12 +2257,12 @@ def main() -> int:
                     print(f"{card['id']}: skipped — lane=manual "
                           "(Tony's hands — never claimed)")
                     continue
-                if str(a.get("lane") or "").strip() in ("jules", "nlm_batch"):
+                if str(a.get("lane") or "").strip() in ("jules", "nlm_batch", "hermes"):
                     # stale jules pins (lane retired 2026-11-20) and
-                    # nlm_batch pins route to a remote runner —
+                    # nlm_batch/hermes pins route to a remote runner —
                     # this dispatcher only runs devin claims
                     print(f"{card['id']}: skipped — remote lane "
-                          "(jules retired / nlm_batch)")
+                          "(jules retired / nlm_batch / hermes)")
                     continue
                 if ex and ex != "devin":
                     why = ("not a known executor"

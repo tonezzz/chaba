@@ -523,6 +523,7 @@ ACTION_KEYS = ("type", "repo", "host", "labels", "button", "model",
                "expect", "lane",
                "subject_host", "llm_key_alias", "lane_envelope", "nlm_notebook",
                "nlm_source_file", "nlm_source_text", "nlm_source_url",
+               "hermes_seed_file", "hermes_max_lessons",
                "verify_contains", "verify_sections", "verify_regex",
                "verify_min_terms", "touched_paths")
 
@@ -720,9 +721,15 @@ REF_ID_HINTS = (
 
 
 def _ref_seed() -> int:
-    """Highest ref number already on the board (for first-run init)."""
+    """Highest ref number on disk — live cards plus cards/archive/
+    snapshots (an archived ref is still spoken for; _ref_users checks
+    both trees)."""
     hi = 0
-    for cand in CARD_DIR.glob("*.yml"):
+    cands = list(CARD_DIR.glob("*.yml"))
+    adir = CARD_DIR / "archive"
+    if adir.is_dir():
+        cands += list(adir.glob("*.yml"))
+    for cand in cands:
         r = _cand_id_ref(cand).get("ref") or ""
         m = re.match(r"^[A-Z]{3}-(\d{4})$", str(r))
         if m:
@@ -759,6 +766,15 @@ def _ref_state_path() -> "Path | None":
 
 _ref_seed_hi: dict = {"n": None}
 _ref_hi_mem: dict = {"n": 0}
+# Re-seed cadence (board-api-ref-allocator-collision-guard): card files
+# can arrive via git merge — dispatch worktrees, kanban-commit pulls,
+# the card-union merge driver — without ever passing the write door, so
+# a once-per-process seed goes stale and the allocator re-issues a ref
+# that already exists on disk. Re-scanning the card tree at this cadence
+# is cheap (text scan, no YAML parse) and the seed only ever moves up.
+_REF_SEED_TTL_S = float(os.environ.get(
+    "BOARD_API_REF_SEED_TTL_S", "300"))
+_ref_seed_at = {"t": 0.0}
 
 
 def _ref_disk() -> int:
@@ -775,10 +791,17 @@ def _ref_disk() -> int:
 
 
 def _ref_floor() -> int:
-    """Committed-card seed, computed once per process (~900 file scans
-    on first call only), then monotonic."""
-    if _ref_seed_hi["n"] is None:
-        _ref_seed_hi["n"] = _ref_seed()
+    """Committed-card seed, refreshed at most every _REF_SEED_TTL_S
+    (externally-merged card files would otherwise stay invisible to
+    the allocator for the life of the process), then monotonic —
+    never moves backwards."""
+    now = time.monotonic()
+    if (_ref_seed_hi["n"] is None
+            or now - _ref_seed_at["t"] > _REF_SEED_TTL_S):
+        hi = _ref_seed()
+        if _ref_seed_hi["n"] is None or hi > _ref_seed_hi["n"]:
+            _ref_seed_hi["n"] = hi
+        _ref_seed_at["t"] = now
     return _ref_seed_hi["n"]
 
 
@@ -2391,7 +2414,8 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
 
 def do_action(card: dict, verb: str, frm: str,
               host: str | None = None,
-              reason: str | None = None) -> str:
+              reason: str | None = None,
+              executor: str | None = None) -> str:
     a = _ensure_act(card)
     card.pop("awaiting_action", None)  # any deliberate action is triage
     st = a.get("status", "idle")
@@ -2399,6 +2423,9 @@ def do_action(card: dict, verb: str, frm: str,
         if host is not None and not dr.HOST_ID_RE.match(host):
             raise ValueError(
                 "host must be a host id ([a-z0-9][a-z0-9.-], max 63)")
+        if executor is not None and executor not in dr.EXECUTORS:
+            raise ValueError(
+                f"invalid action executor (one of {sorted(dr.EXECUTORS)})")
         if st == "queued":
             # a legacy queued manual card is reconciled here, not left
             # looking claimable; classifier-stamped lane=manual counts
@@ -2414,6 +2441,11 @@ def do_action(card: dict, verb: str, frm: str,
                 # settable at card create (/card-set doesn't admit it)
                 a["host"] = host
                 comms_add(card, frm, f"host pin -> {host}")
+            if executor and (str(a.get("executor") or "") != executor
+                             or a.get("executor_source")):
+                a["executor"] = executor
+                a.pop("executor_source", None)
+                comms_add(card, frm, f"executor pin -> {executor}")
             return "already queued"
         if st == "running":
             return "already running"
@@ -2456,6 +2488,10 @@ def do_action(card: dict, verb: str, frm: str,
         a.pop("verified", None)  # stale stamp must not survive a re-queue
         a.pop("merge_pending", None)  # nor the old attempt's merge state
         _ensure_claim(card).pop("session", None)
+        if executor:
+            a["executor"] = executor
+            a.pop("executor_source", None)
+            comms_add(card, frm, f"executor pin -> {executor}")
         msg = _apply_classify_at_queue(card, a)
         if msg:
             return msg
@@ -3043,7 +3079,7 @@ def do_claim(card: dict, body: dict) -> str:
     model = str(body.get("model") or "").strip()
     if lane:
         if lane not in {"codemod", "free_lane", "paid_frontier", "devin",
-                        "manual", "nlm_batch"}:
+                        "manual", "nlm_batch", "hermes"}:
             raise ValueError("invalid action lane")
         # A claim-time lane is classifier output, not author intent —
         # stamp lane_source provenance so the next queue re-evaluates it
@@ -4468,13 +4504,32 @@ def do_create(body: dict, frm: str) -> dict:
                     raise ValueError(
                         "executor=claude task_class must be in "
                         f"{sorted(dr.CLAUDE_TASK_CLASSES)}")
+            elif ex == "hermes":
+                if tc not in dr.HERMES_TASK_CLASSES:
+                    raise ValueError(
+                        "executor=hermes task_class must be in "
+                        f"{sorted(dr.HERMES_TASK_CLASSES)}")
             elif ex or tc not in (dr.KK_MAC_TASK_CLASSES
                                   | dr.CLAUDE_TASK_CLASSES):
                 raise ValueError(
                     "action.task_class is only valid with "
-                    "executor=kk_mac_local/claude or, without an "
+                    "executor=kk_mac_local/claude/hermes or, without an "
                     "executor, an admitted class in "
                     f"{sorted(dr.KK_MAC_TASK_CLASSES | dr.CLAUDE_TASK_CLASSES)}")
+        if "hermes_seed_file" in act and act.get("hermes_seed_file") is not None:
+            hsf = act.get("hermes_seed_file")
+            if (not isinstance(hsf, str) or len(hsf) > 200
+                    or hsf.startswith("/") or ".." in hsf.split("/")
+                    or not hsf.startswith("evals/hermes-lesson-polish/")):
+                raise ValueError(
+                    "action.hermes_seed_file must be a safe repo-relative path "
+                    "under evals/hermes-lesson-polish/ (<=200 chars)")
+        if "hermes_max_lessons" in act and act.get("hermes_max_lessons") is not None:
+            hml = act.get("hermes_max_lessons")
+            if (not isinstance(hml, int) or isinstance(hml, bool)
+                    or not (1 <= hml <= 20)):
+                raise ValueError(
+                    "action.hermes_max_lessons must be an int between 1 and 20")
         if ex == "kk_mac_local" and tc not in dr.KK_MAC_TASK_CLASSES:
             raise ValueError(
                 "executor=kk_mac_local requires action.task_class in "
@@ -4840,6 +4895,21 @@ def do_create(body: dict, frm: str) -> dict:
         card["help"] = help_txt[:4000]
     want_ref = str(body.get("ref") or "").strip().upper()
     if REF_RE.match(want_ref):
+        # explicit refs are first-class claims — but they must not
+        # duplicate a ref already carried by another card file, the
+        # same uniqueness /card-set enforces on edits
+        # (board-api-ref-allocator-collision-guard: two creates carrying
+        # ref OPS-3765 broke validate+ci-gate for every open PR).
+        # The card being created is not on disk yet; the id exclusion
+        # is defensive symmetry with do_card_set.
+        cid = str(card.get("id") or "")
+        clash = [cidd for _p, cidd in _ref_users(want_ref)
+                 if cidd != cid]
+        if clash:
+            raise ValueError(
+                f"ref {want_ref} already used by "
+                f"{', '.join(clash[:5])} — refs must be unique; "
+                "omit ref to auto-allocate or pick a free CAT-NNNN")
         note_ref(want_ref)   # explicit ref reserves its number (OPS-1037)
         card["ref"] = want_ref
     else:
@@ -5694,6 +5764,18 @@ READY_LOCK = Path(os.environ.get("BOARD_API_READY_LOCK",
 READY_STALE_S = int(os.environ.get("BOARD_API_READY_STALE_S", "900"))
 READY_HOST_TTL_S = int(os.environ.get("BOARD_API_READY_HOST_TTL_S",
                                       str(7 * 86400)))
+
+# --- fleet host vitals snapshot (board4 fleet dock) ---------------------
+# scripts/chaba/fleet-status.py appends ~/.local/state/fleet-vitals.jsonl
+# on its render hosts (idc03 is one); GET /fleet-vitals tails the last
+# line for the board's 30s poll — a cheap file read, never a live probe
+# (the per-host /host-status fan-out is too heavy for N hosts x 30s).
+FLEET_VITALS_FILE = Path(os.environ.get(
+    "BOARD_API_FLEET_VITALS",
+    str(Path.home() / ".local/state/fleet-vitals.jsonl")))
+# daily 07:35 producer cadence + slack — older means the producer missed
+FLEET_VITALS_STALE_S = int(os.environ.get(
+    "BOARD_API_FLEET_VITALS_STALE_S", str(26 * 3600)))
 
 # --- fleet rate-limit brake (KNB-2301, proposed) ----------------------
 # Shared, advisory, short-lived signal: a runner that observed a
@@ -9114,12 +9196,45 @@ def do_ready(body: dict) -> str:
     active = []
     for a in (body.get("active") or [])[:50]:
         if isinstance(a, dict) and a.get("id"):
-            active.append({"id": str(a["id"])[:120],
-                           "unit": str(a.get("unit") or "")[:160],
-                           "at": int(a.get("at") or now_ts)})
+            ent = {"id": str(a["id"])[:120],
+                   "unit": str(a.get("unit") or "")[:160],
+                   "at": int(a.get("at") or now_ts)}
+            ex = str(a.get("ex") or "").strip()[:32]
+            if ex:
+                ent["ex"] = ex
+            active.append(ent)
+    meta = {}
+    meta_in = body.get("meta")
+    if isinstance(meta_in, dict):
+        for k in ("cap", "remote_cap"):
+            if k in meta_in:
+                try:
+                    meta[k] = max(0, min(int(meta_in[k]), 256))
+                except (TypeError, ValueError):
+                    pass
+        lanes_in = meta_in.get("lanes")
+        if isinstance(lanes_in, dict):
+            lanes_out = {}
+            for lname, linfo in list(lanes_in.items())[:20]:
+                if not isinstance(lname, str) or not isinstance(linfo, dict):
+                    continue
+                lkey = lname.strip()[:32]
+                if not lkey:
+                    continue
+                clean = {}
+                for bk in ("ok", "enabled", "hold"):
+                    if bk in linfo:
+                        clean[bk] = bool(linfo[bk])
+                for sk in ("auth", "model"):
+                    if linfo.get(sk) is not None:
+                        clean[sk] = str(linfo[sk])[:64]
+                lanes_out[lkey] = clean
+            if lanes_out:
+                meta["lanes"] = lanes_out
     state = _ready_load()
     hosts = state.setdefault("hosts", {})
-    hosts[host] = {"at": now_ts, "verdicts": verdicts, "active": active}
+    hosts[host] = {"at": now_ts, "verdicts": verdicts, "active": active,
+                   "meta": meta}
     # prune hosts silent > READY_HOST_TTL_S so a retired fleet member
     # doesn't keep voting on claimability forever
     for h in list(hosts):
@@ -9919,6 +10034,46 @@ def do_phone_heartbeat(body: dict) -> str:
     return f"heartbeat recorded for {device}"
 
 
+def do_sync_now() -> dict:
+    """POST /sync-now — on-demand pull+render (card KNB-3801).
+
+    Collapses the ~15-30min merge→live lag: runs git-safe-pull.sh in the
+    served checkout, then board-render-guard.py (which takes
+    /tmp/board-render.lock itself and card-files render failures).
+    Both steps are subprocesses so a wedged git/render can't park the
+    API worker; ThreadingHTTPServer keeps other requests flowing. Safe
+    to spam — the scripts' own flocks serialize with the timers."""
+    ver_path = REPO / "stacks/web/public/apps/board/ver.txt"
+    try:
+        before = ver_path.read_text().strip()
+    except OSError:
+        before = None
+    out = {"before_ver": before}
+    pull = subprocess.run(
+        ["bash", str(REPO / "scripts/git-safe-pull.sh")],
+        cwd=REPO, capture_output=True, text=True, timeout=180)
+    out["pull"] = {"rc": pull.returncode,
+                   "tail": (pull.stdout + pull.stderr).strip()[-500:]}
+    if pull.returncode != 0:
+        out["ok"] = False
+        out["error"] = "git-safe-pull failed — see pull.tail"
+        return out
+    rend = subprocess.run(
+        [sys.executable,
+         str(REPO / "scripts/board/board-render-guard.py")],
+        cwd=REPO, capture_output=True, text=True, timeout=300)
+    out["render"] = {"rc": rend.returncode,
+                     "tail": (rend.stdout + rend.stderr).strip()[-500:]}
+    try:
+        out["after_ver"] = ver_path.read_text().strip()
+    except OSError:
+        out["after_ver"] = None
+    out["ok"] = rend.returncode == 0
+    if not out["ok"]:
+        out["error"] = "render failed — see render.tail"
+    return out
+
+
 def phone_app_view(now_ts: float) -> dict:
     """App section of GET /phone-status — the heartbeat ingest mirror."""
     try:
@@ -10588,7 +10743,8 @@ def queue_view() -> dict:
         hosts[h] = {"at": (hb or {}).get("at"),
                     "age_s": int(age),
                     "stale": age > READY_STALE_S,
-                    "active": (hb or {}).get("active") or []}
+                    "active": (hb or {}).get("active") or [],
+                    "meta": (hb or {}).get("meta") or {}}
     # claim availability (KNB-3773): denied/suspended hosts keep their
     # heartbeat + active rows but stop voting in eligible/blocked/
     # unreported — their verdicts are not live claim capacity.
@@ -10729,6 +10885,67 @@ def queue_view() -> dict:
             "counts": {"queued": len(out_q), "human_waiting": len(out_wait),
                        "claimed": len(claimed)},
             "claimed": claimed}
+
+
+def fleet_vitals_view() -> dict:
+    """GET /fleet-vitals — latest host-vitals snapshot from the
+    fleet-status producer (card board4-fleet-dock vitals column).
+
+    Reads only the tail of ~/.local/state/fleet-vitals.jsonl — one
+    appended jsonl line per producer run — so the board's 30s poll
+    stays O(file tail) with no locks and no upstream calls. Producer
+    keys are compact (d/m/l/f/u/o/rb/s); they are expanded here so
+    consumers get self-describing fields. A missing/stale snapshot is
+    data, not an error — hosts render absent/dimmed, never a 5xx."""
+    out = {"ok": True, "at": "", "age_s": None,
+           "stale_after_s": FLEET_VITALS_STALE_S, "stale": True,
+           "hosts": {}}
+    try:
+        size = FLEET_VITALS_FILE.stat().st_size
+        with FLEET_VITALS_FILE.open("rb") as fh:
+            fh.seek(max(0, size - 262144))
+            tail = fh.read().decode("utf-8", "replace")
+    except FileNotFoundError:
+        out["note"] = "no fleet-vitals snapshot on this host yet"
+        return out
+    except Exception as e:
+        return {"ok": False,
+                "error": f"fleet-vitals unreadable: {e}"[:160]}
+    lines = [ln for ln in tail.splitlines() if ln.strip()]
+    if not lines:
+        out["note"] = "fleet-vitals snapshot file is empty"
+        return out
+    try:
+        snap = json.loads(lines[-1])
+    except Exception:
+        return {"ok": False, "error": "fleet-vitals snapshot unparseable"}
+    at_s = str(snap.get("at") or "")
+    out["at"] = at_s
+    try:
+        ts = datetime.fromisoformat(at_s)
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone(timedelta(hours=7)))
+        age = time.time() - ts.timestamp()
+        out["age_s"] = max(0, int(age))
+        out["stale"] = age > FLEET_VITALS_STALE_S
+    except (TypeError, ValueError):
+        pass
+    vit = snap.get("v")
+    hosts = {}
+    for alias, m in (vit.items() if isinstance(vit, dict) else []):
+        if not isinstance(m, dict):
+            continue
+        hosts[str(alias)] = {
+            "load": m.get("l"),
+            "mem_avail": m.get("m"),
+            "disk": m.get("d"),
+            "failed": m.get("f"),
+            "uptime": m.get("u"),
+            "upgradable": m.get("o"),
+            "reboot": bool(m.get("rb")),
+            "sw_behind": m.get("s") or 0}
+    out["hosts"] = hosts
+    return out
 
 
 def _commit_outbox_pending() -> int | None:
@@ -10880,6 +11097,11 @@ class H(BaseHTTPRequestHandler):
         if path == "/queue":
             try:
                 return self._send(200, queue_view())
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+        if path == "/fleet-vitals":
+            try:
+                return self._send(200, fleet_vitals_view())
             except Exception as e:
                 return self._send(500, {"error": str(e)})
         if path == "/host-status":
@@ -11308,6 +11530,19 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send(500, {"error": str(e)})
 
+        # on-demand pull+render (KNB-3801) — collapses the merge→live
+        # lag; local subprocesses under the scripts' own flocks, no
+        # card writes, tailnet-gated like every POST
+        if path == "/sync-now":
+            try:
+                res = do_sync_now()
+            except subprocess.TimeoutExpired as e:
+                return self._send(504, {"error": f"sync-now timeout: {e}"})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+            return self._send(200 if res.get("ok") else 502,
+                              {"via": ident, **res})
+
         # remote-backed mutation endpoints (WP/MDDB) — separate flock so a
         # slow upstream call never stalls card writes; no board re-render
         # needed (cards.json untouched)
@@ -11421,8 +11656,10 @@ class H(BaseHTTPRequestHandler):
                         host = str(body.get("host") or "").strip() or None
                         reason = str(body.get("reason") or "").strip()[:200] \
                             or None
+                        executor = str(body.get("executor") or "").strip() \
+                            or None
                         msg = do_action(card, verb, frm, host=host,
-                                        reason=reason)
+                                        reason=reason, executor=executor)
                         card["updated"] = now()
                         save(p, card)
                         resp_extra["_verify"] = {

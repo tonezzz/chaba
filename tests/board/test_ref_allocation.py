@@ -35,6 +35,11 @@ class RefAllocationTest(unittest.TestCase):
         self.cards.mkdir()
         self._old_card_dir = self.mod.CARD_DIR
         self.mod.CARD_DIR = self.cards
+        # module-level allocator caches are per-process in production;
+        # reset them per test so cases don't leak high-water state
+        self.mod._ref_seed_hi["n"] = None
+        self.mod._ref_hi_mem["n"] = 0
+        self.mod._ref_seed_at["t"] = 0.0
         self.commit_patch = patch.dict("os.environ", {"BOARD_API_COMMIT": "0"})
         self.commit_patch.start()
         self.addCleanup(self.commit_patch.stop)
@@ -76,6 +81,49 @@ class RefAllocationTest(unittest.TestCase):
         self.assertEqual(self.seq(), 600)
         nxt = self.mod.do_create({"id": "next", "title": "next"}, "tony")
         self.assertEqual(nxt["ref"], "OPS-0601")
+
+    def test_duplicate_explicit_ref_rejected(self):
+        # board-api-ref-allocator-collision-guard: two creates carrying
+        # the same explicit ref used to both land (OPS-3765 x2 broke
+        # validate+ci-gate fleet-wide). /card-set already refused dup
+        # refs on edits; the create door now matches it.
+        self.mod.do_create({"id": "first", "title": "first",
+                            "ref": "OPS-3765"}, "tony")
+        with self.assertRaises(ValueError) as ctx:
+            self.mod.do_create({"id": "second", "title": "second",
+                                "ref": "OPS-3765"}, "tony")
+        self.assertIn("OPS-3765", str(ctx.exception))
+        self.assertIn("first", str(ctx.exception))
+        # the rejected create burned no number and wrote no card
+        self.assertFalse((self.cards / "second.yml").exists())
+        auto = self.mod.do_create({"id": "third", "title": "third"},
+                                  "tony")
+        self.assertEqual(auto["ref"], "OPS-3766")
+
+    def test_allocator_rescans_disk_for_merged_refs(self):
+        # card files arriving via git merge never pass the write door —
+        # the once-per-process seed used to stay blind to them forever.
+        # After the TTL the floor re-scans and the allocator skips the
+        # externally-minted number.
+        self.mod.do_create({"id": "first", "title": "first"}, "tony")
+        (self.cards / "merged.yml").write_text(
+            "id: merged\ntitle: merged\nref: OPS-9999\n")
+        # force the next alloc past the TTL without sleeping
+        self.mod._ref_seed_at["t"] = 0.0
+        nxt = self.mod.do_create({"id": "second", "title": "second"},
+                                 "tony")
+        self.assertEqual(nxt["ref"], "OPS-10000")
+
+    def test_allocator_seed_is_monotonic_across_rescans(self):
+        # a rescan must never move the floor backwards even if the disk
+        # scan somehow returns lower (defense against card-tree churn).
+        self.mod.do_create({"id": "first", "title": "first",
+                            "ref": "OPS-5000"}, "tony")
+        self.mod._ref_seed_at["t"] = 0.0
+        (self.cards / "first.yml").unlink()  # card vanished from disk
+        nxt = self.mod.do_create({"id": "second", "title": "second"},
+                                 "tony")
+        self.assertEqual(nxt["ref"], "OPS-5001")
 
 
 if __name__ == "__main__":

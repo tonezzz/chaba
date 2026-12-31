@@ -193,6 +193,19 @@ _claude_run() { # unit worktree prompt_file extra-args...
       "$$CLAUDE_BIN" "$${args[@]}" "$$@" "$$PROMPT" 2>&1 \
         | tee -a "$$TASK_DIR/transcript.jsonl"
       rc=$${PIPESTATUS[0]}
+      # Billing-dead circuit stamp (OPS-3768): claude auth stays valid
+      # while credits are empty — only the run output reveals
+      # billing_error. Stamp a hold the runner-agent lane gate reads so
+      # auto-routed claude cards stop burning claims; a clean rc clears
+      # it (credits restored -> lane self-heals without a deploy).
+      HOLD="$$HOME/.local/state/chaba/claude-billing-hold"
+      if [ "$$rc" -eq 0 ]; then
+        rm -f "$$HOLD"
+      elif tail -c 200000 "$$TASK_DIR/transcript.jsonl" 2>/dev/null \
+           | grep -qiE "billing_error|credit balance is too low|insufficient[^\"]*credit"; then
+        mkdir -p "$$HOME/.local/state/chaba"
+        echo "$$(date +%s) billing_error rc=$$rc" > "$$HOLD"
+      fi
       echo "$$rc" > "$$TASK_DIR/exit_code"; exit "$$rc"' _ "$@"
 }
 

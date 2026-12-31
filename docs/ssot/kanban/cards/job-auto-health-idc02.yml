@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-30 20:25
+updated: 2026-12-31 12:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,116 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-24 16:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-log-shipper-rec-e42
-- at: 2026-12-24 19:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
-    30s)) — timer-no-next-elapse — journal: 935 attempt(s), 935 success(es), consec-fail=0'
-  req: jhs-idc02-cam-wall-pull-vps-new-e52
-- at: 2026-12-24 20:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-cam-wall-pull-vps-rec-e53
-- at: 2026-12-24 22:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
-    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 46 attempt(s), 46 success(es), consec-fail=0'
-  req: jhs-idc02-opencode-models-verify-new-e51
-- at: 2026-12-24 23:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    timer-no-next-elapse — journal: 43 attempt(s), 40 success(es), consec-fail=0'
-  req: jhs-idc02-log-shipper-new-e42
-- at: 2026-12-24 23:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-opencode-models-verify-rec-e52
-- at: 2026-12-25 00:26
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on idc02 (5 job(s)):
-
-    - ansible-audit-board: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
-    2026-12-24)
-
-    - ansible-repo-sync-recover-ff: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing
-    since 2026-12-24)
-
-    - ansible-repo-sync-report: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing
-    since 2026-12-24)
-
-    - ansible-repo-sync-tooling: zero-successes:2 attempt(s), 0 s'
-  req: jhs-idc02-summary-2026-12-25
-- at: 2026-12-25 01:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-log-shipper-rec-e43
-- at: 2026-12-25 09:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
-    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 45 attempt(s), 45 success(es), consec-fail=0'
-  req: jhs-idc02-opencode-models-verify-new-e52
-- at: 2026-12-25 10:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-opencode-models-verify-rec-e53
-- at: 2026-12-25 13:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
-    30s)) — timer-no-next-elapse — journal: 962 attempt(s), 962 success(es), consec-fail=0'
-  req: jhs-idc02-cam-wall-pull-vps-new-e53
-- at: 2026-12-25 13:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
-    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 46 attempt(s), 46 success(es), consec-fail=0'
-  req: jhs-idc02-opencode-models-verify-new-e53
-- at: 2026-12-25 14:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-cam-wall-pull-vps-rec-e54
-- at: 2026-12-25 15:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-opencode-models-verify-rec-e54
-- at: 2026-12-25 17:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
-    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 50 attempt(s), 50 success(es), consec-fail=0'
-  req: jhs-idc02-opencode-models-verify-new-e54
-- at: 2026-12-25 19:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-opencode-models-verify-rec-e55
-- at: 2026-12-25 20:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    timer-no-next-elapse — journal: 50 attempt(s), 47 success(es), consec-fail=0'
-  req: jhs-idc02-log-shipper-new-e43
-- at: 2026-12-25 21:14
-  from: chaba
-  text: 'review-sweep(job-auto-health): still failing — job-health-sweep @idc02 last_run=2026-12-25T20:27:38+07:00
-    37 job(s), 5 failing: ansible-audit-board, ansible-repo-sync-recover-ff, ansible-repo-sync-report, ansible-repo-sync-tooling,
-    log-shipper. Card stays in review.'
-- at: 2026-12-25 21:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
-    30s)) — timer-no-next-elapse — journal: 1080 attempt(s), 1080 success(es), consec-fail=0'
-  req: jhs-idc02-cam-wall-pull-vps-new-e54
-- at: 2026-12-25 21:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-log-shipper-rec-e44
-- at: 2026-12-25 22:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    timer-no-next-elapse — journal: 52 attempt(s), 49 success(es), consec-fail=0'
-  req: jhs-idc02-log-shipper-new-e44
 - at: 2026-12-25 22:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
@@ -1035,6 +925,108 @@ comms:
 - at: 2026-12-30 20:25
   from: chaba
   text: '[job-health-sweep] 1 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-30 21:22
+  from: devin
+  text: 'Verified false positive (devin sweep 2026-12-30 ~21:30): all 11 declared jobs checked via systemctl + job-runs.jsonl
+    — every unit inactive/success, no failed states. Batch flag was stale. No action needed.'
+- at: 2026-12-30 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1114 attempt(s), 1114 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e79
+- at: 2026-12-30 23:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 53 attempt(s), 53 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e74
+- at: 2026-12-30 23:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e80
+- at: 2026-12-31 00:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1153 attempt(s), 1153 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e80
+- at: 2026-12-31 00:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (2 job(s)):
+
+    - ansible-audit-board: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-24)
+
+    - cam-wall-pull-vps: timer-no-next-elapse (consec=0, failing since 2026-12-31)'
+  req: jhs-idc02-summary-2026-12-31
+- at: 2026-12-31 00:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e75
+- at: 2026-12-31 02:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e81
+- at: 2026-12-31 04:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 55 attempt(s), 43 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e61
+- at: 2026-12-31 05:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1167 attempt(s), 1167 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e81
+- at: 2026-12-31 05:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: wp-watch (WP watch (5 min)) — consecutive-failures:3 — journal:
+    664 attempt(s), 626 success(es), consec-fail=3 — last error: ''wp-watch FAIL: [watcher idc02] idc03 heartbeat
+    stale: 23min old (checked 2026-12-30T22:24:18+00:00Z)'''
+  req: jhs-idc02-wp-watch-new-e12
+- at: 2026-12-31 06:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 56 attempt(s), 56 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e75
+- at: 2026-12-31 06:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e82
+- at: 2026-12-31 06:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e62
+- at: 2026-12-31 06:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc02-wp-watch-rec-e13
+- at: 2026-12-31 07:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 58 attempt(s), 46 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e62
+- at: 2026-12-31 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e63
+- at: 2026-12-31 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e76
+- at: 2026-12-31 09:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: checkout-writer-audit-idc02 (Checkout single-writer lint (daily
+    06:50)) — units-missing:checkout-writer-audit-idc02.service,checkout-writer-audit-idc02.timer'
+  req: jhs-idc02-checkout-writer-audit-idc02-new-e0
+- at: 2026-12-31 12:03
+  from: chaba
+  text: 'review-sweep(job-auto-health): still failing — job-health-sweep @idc02 last_run=2026-12-31T11:27:57+07:00
+    43 job(s), 2 failing: ansible-audit-board, checkout-writer-audit-idc02. Card stays in review.'
+- at: 2026-12-31 12:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1131 attempt(s), 1131 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e82
 action:
   status: done
 spec_verified: '2026-12-29'

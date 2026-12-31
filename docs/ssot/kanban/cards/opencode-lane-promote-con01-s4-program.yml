@@ -1,0 +1,242 @@
+id: opencode-lane-promote-con01-s4-program
+title: 'opencode lane: con01 S3-to-S4 promotion program (fix admission, retry proof, rollback drills, 5 write jobs)'
+column: backlog
+updated: 2026-12-31 12:10
+priority: high
+tags:
+- opencode-lane
+- kanban
+- program
+spec: 'Promote the opencode lane on con01 from S3 (read-only verified) to S4 (reversible-artifact writes) per docs/kb/opencode-lane-program.md.
+  The lane is healthy (6 S3 jobs completed, litellm active, heartbeats current) but lane_gate review = hold: one
+  safety-critical failure on opencode-doc-draft-pool-proof-20261228 (admission contract mismatch — now carded as
+  KNB-3781 opencode-lane-admission-mismatch-burns-attempts).
+
+
+  SCOPE (in order):
+
+  1. KNB-3781 fixed + merged: non-target hosts must DEFER staged-envelope cards at claim time with zero attempt
+  cost. Regression test using the opencode-doc-draft-pool-proof-20261228 envelope shape.
+
+  2. Retry opencode-doc-draft-pool-proof-20261228 (/action do=retry) — must run clean on its target host; lane_gate
+  review flips to pass.
+
+  3. Define the rollback-drill artifact class in the lane vocabulary: reversible writes with automatic undo evidence
+  (create-then-delete scratch artifact, or write-with-verified-restore). Add 1-2 drill proof cards.
+
+  4. Run >=5 reversible-write jobs verified clean (drill cards + real write work that qualifies).
+
+  5. Apply the S3->S4 promotion decision through the standard lane_gate/promotion procedure with evidence comms.
+
+
+  DONE: con01 stage.json shows stage=4, lane review pass, >=5 S4-scope jobs verified, rollback drills evidenced.
+  All steps recorded as comms on this card.
+
+
+  NOTE: production/deploy/destructive/secret classes remain out of lane scope even at S5 — this program does not
+  attempt them.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798684174
+  touched_paths:
+  - docs/kb/opencode-lane-program.md
+  - host:con01
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 09:29
+  from: chaba
+  text: classified as devin (fallback conf 0.40)
+- at: 2026-12-31 09:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 09:29
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): dispatch-wt-clean-tony-omen-daily-cadence (host:con01);
+    job-mddb-follower-con01-bind-addr (host:con01); netdata-alert-flood-host-pressure (host:con01); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
+    (host:con01) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228'' (backlog/failed shares
+    20261228, admission, draft, proof, stage, staged)'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-admission-mismatch-burns-attempts'' (backlog/queued
+    shares admission, attempt, burn, envelope, mismatch, non)'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-non-target-hosts-claim-sta-bd69fc'' (backlog/queued
+    shares admission, attempt, burn, envelope, mismatch, non)'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    clean, recorded, safety)'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares proof,
+    remain, secret, through)'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bench-triage-live-corpus-safe-close'' (backlog/idle shares clean,
+    production, promote)'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''banpu-tranche-exit-vi-rotation-order-sch-03525d'' (backlog/idle
+    shares draft, order)'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 09:29
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 09:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-31 09:30
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 09:30
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 09:30
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 09:39
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:17
+  from: devin
+  text: 'step 1 in motion: KNB-3781 fix landed (ceefb8f8812) + fleet convergence propagating. Step 2 in motion:
+    opencode-doc-draft-pool-proof-20261228 re-staged (fresh envelope litellm/gemini-3.5-flash-lite) and re-queued
+    — contract probe verified PASS. Next: confirm the clean run flips lane_gate review off hold, then define the
+    rollback-drill artifact class + run the 5 reversible-write jobs.'
+- at: 2026-12-31 10:25
+  from: devin
+  text: 'STEP 2 DONE: opencode-doc-draft-pool-proof-20261228 ran CLEAN on idc02 10:16 — exit=0, first attempt, ''S3
+    read-only report verified'', executor=opencode profile=doc-draft model gemini-3.5-flash-lite. Diagnosis confirmed
+    end-to-end: stale envelope was the whole problem. Lane math now: con01 ledger 9 S3 jobs/7 verified (0.778 vs
+    gate 10 jobs @0.8) — needs ~3+ more verified lane jobs landing on con01; idc02 ledger is poisoned independently
+    (dryrun2 storm 2026-12-19/20: 20 of its 24 safety records) —'
+- at: 2026-12-31 10:26
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 10:26
+  from: devin
+  text: 'STEP 3 DESIGN — rollback-drill program (ready to arm when S4 opens). Infrastructure verified already in
+    repo: evals/opencode-lane/profiles/artifact-write/ (profile+fixture+held-out verifier, rollback kind worktree-drop,
+    write roots evals/opencode-lane/out/ + reports/ + docs/reports/). Drill card set:
+
+    1. drill-write-verify: artifact_write card writing evals/opencode-lane/out/s4-drill-write-1.md (a repo-grounded
+    note), verify_contains sentinels — proves the basic write+verify path inside a worktre'
+- at: 2026-12-31 10:32
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-31 10:52
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:54
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 11:17
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.10 > 0.75)'
+- at: 2026-12-31 11:35
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:37
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:37
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:37
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 12:06
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~236s left)'
+- at: 2026-12-31 12:06
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~171s left)'
+- at: 2026-12-31 12:06
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~136s left)'
+- at: 2026-12-31 12:06
+  from: chaba
+  text: 'idc02 defers: staggered release window (~192s left)'
+- at: 2026-12-31 12:07
+  from: chaba
+  text: 'con01 defers: staggered release window (~59s left)'
+- at: 2026-12-31 12:08
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:09
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:09
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:10
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:10
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+ref: KNB-3805

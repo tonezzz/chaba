@@ -28,7 +28,7 @@ DOC = json.loads(MANIFEST.read_text())
 class LoadAndIterate(unittest.TestCase):
     def test_real_manifest_loads_as_v2(self):
         self.assertEqual(tc.schema_version(DOC), 2)
-        self.assertEqual(len(tc.iter_tools(DOC)), 12)
+        self.assertEqual(len(tc.iter_tools(DOC)), 13)
         self.assertGreater(len(tc.iter_deploys(DOC)), 40)
         self.assertEqual(len(tc.iter_external(DOC)), 5)
         self.assertEqual(len(tc.iter_catalog_only(DOC)), 6)
@@ -203,7 +203,7 @@ class AuditContext(unittest.TestCase):
     def test_context_shape(self):
         ctx = tc.audit_context(REPO)
         self.assertEqual(ctx["schemaVersion"], 2)
-        self.assertEqual(len(ctx["tools"]), 12)
+        self.assertEqual(len(ctx["tools"]), 13)
         for t in ctx["tools"]:
             self.assertTrue(t["sha256"])
             self.assertIn(t["class"], ("required", "leaf"))

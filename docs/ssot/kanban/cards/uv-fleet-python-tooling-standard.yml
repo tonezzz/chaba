@@ -1,7 +1,7 @@
 id: uv-fleet-python-tooling-standard
 title: Evaluate uv as the fleet Python tooling standard (replace pipx/pip-venv patterns)
-column: backlog
-updated: 2026-12-30 20:24
+column: done
+updated: 2026-12-31 00:16
 brief: Survey uv/pipx/pip usage fleet-wide and recommend whether uv becomes the Python tooling standard.
 priority: low
 ansible: 'na: evaluation/research card — survey is read-only; any migration gets its own card'
@@ -609,17 +609,148 @@ comms:
 - at: 2026-12-30 20:24
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:32
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:34
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:35
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:36
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 22:47
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 23:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.93 > 0.7)'
+- at: 2026-12-30 23:47
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-30 23:49
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.23 > 0.75)'
+- at: 2026-12-30 23:51
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:51
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:52
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 00:00
+  from: con01
+  text: claimed
+- at: 2026-12-31 00:01
+  from: chaba
+  text: started devin-task-20261231-000117-from-ben-3293-uv-astral-sh-rus on con01 (dispatch executor=devin)
+- at: 2026-12-31 00:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [uv-fleet-python-tooling-standard] NOTE: possible file/host overlap with active
+    ; "Two dispatches for the same card can land minutes apart on one host — check `sy; "con01 is no longer ansible-less:
+    it has ansible-playbook in ~/.local/bin and it; The card comms findings JSON truncates ~500 chars — always fetch
+    ~/.local/state/; "`uv run <long-lived service>` holds ~/.cache/uv/.lock for the process lifetime ; "host_vars
+    dicts REPLACE group_vars (no hash merge) — a fleet'
+- at: 2026-12-31 00:01
+  from: devin
+  text: 'started on con01: fleet uv/pipx/pip survey + venv benchmark + requirements.txt scan; will post recommendation
+    in comms'
+- at: 2026-12-31 00:06
+  from: devin
+  text: 'SURVEY + RECOMMENDATION (full record: docs/ssot/jobs/infrastructure/2026-12-31-uv-python-tooling-survey.yml)
+
+
+    Fleet probe (live, 2026-12-31): uv present on tony-dell 0.13.7 / tony-omen 0.14.0 / tony-macbook 0.13.0 / mn01
+    0.12.15; ABSENT on idc02, idc03, con01 (the 3 py3.12 VPS hosts running most service venvs). pipx: tony-dell
+    1.8.0 with ZERO tools (dead), tony-omen 5 tools (esphome, ghostroute, mcp, py-spy, workflows-mcp), mn01 2 tools
+    (podman-compose, vncdotool); absent elsewhere. tony-macbook'
+- at: 2026-12-31 00:07
+  from: devin
+  text: 'DONE: survey + recommendation posted above; durable record committed at docs/ssot/jobs/infrastructure/2026-12-31-uv-python-tooling-survey.yml
+    (branch dispatch/20261231-000117-from-ben-3293-uv-astral-sh-rus, commit b1bade6); migration follow-up filed
+    as OPS-3786 uv-python-tooling-migration (queued, specced). Outcome doc: dispatch-outcome-20261231-000117-from-ben-3293-uv-astral-sh-rus.md'
+- at: 2026-12-31 00:15
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-31 00:15
+  from: chaba
+  text: pushed dispatch/20261231-000117-from-ben-3293-uv-astral-sh-rus to origin
+- at: 2026-12-31 00:15
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 00:15
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-31 00:15
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 00:15
+  from: chaba
+  text: auto-merged 3535a77d (dispatch/20261231-000117-from-ben-3293-uv-astral-sh-rus) → origin/master
+- at: 2026-12-31 00:15
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-000117-from-ben-3293-uv-astral-sh-rus,
+    branch dispatch/20261231-000117-from-ben-3293-uv-astral-sh-rus'
+- at: 2026-12-31 00:16
+  from: con01
+  text: 'finished (ok): exit=0 r dispatch contract. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261231-000117-from-ben-3293-u'
+- at: 2026-12-31 00:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261231-000117-from-ben-3293-uv-astral-sh-rus no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-31 00:16
+  from: chaba
+  text: 'merge-sweep: dispatch/20261231-000117-from-ben-3293-uv-astral-sh-rus already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261231-000117-from-ben-3293-uv-astral-sh-rus.md) — auto-closed'
+- at: 2026-12-31 00:16
+  from: local
+  text: 'pub milestone: card verified: uv-fleet-python-tooling-standard on idc03 — dispatch/20261231-000117-from-ben-3293-uv-astral-sh-rus
+    already in origin/master — verified — auto-closed — dispatch/20261231-000117-from-ben-3293-uv-astral-sh-rus
+    already in origin/master — verified — auto-closed [evt-12b8253be79bd317]'
 spec_verified: '2026-12-25'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798636917
   lane: free_lane
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
     the slot'
   executor: devin
+  runner: con01
+  task_id: 20261231-000117-from-ben-3293-uv-astral-sh-rus
+  result: 'exit=0 r dispatch contract. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261231-000117-from-ben-3293-uv-astral-sh-rus/transcript.json
+    | devin-task-20261231-000117-from-ben-3293-uv-astral-sh-rus.service: Consumed 55.953s CPU time.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-31 00:16
 claim:
-  since: 2026-12-29 22:12
+  since: 2026-12-31 00:00
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-31 00:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261231-000117-from-ben-3293-uv-astral-sh-rus.md

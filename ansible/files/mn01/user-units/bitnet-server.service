@@ -1,0 +1,32 @@
+# Managed by chaba/ansible (mn01-bitnet-server.yml). Do not edit on host.
+# BitNet b1.58 2B4T CPU inference — bitnet.cpp llama-server fork.
+# OpenAI-compatible surface: /v1/models, /v1/chat/completions, /completion.
+# Tailnet-bound only (mn01 tailscale IP) — not exposed on LAN/public.
+[Unit]
+Description=BitNet b1.58 CPU inference server (bitnet.cpp llama-server)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+Type=simple
+# -c is PER-SLOT ctx in this fork (n_ctx_slot == -c value). Default
+# -np auto = 4 slots -> 4x KV waste on a swapless host; eval calls are
+# sequential so -np 1. 4096 = model's trained context_length; nestcode
+# stage-1 prompts (<=6000 chars ~2k tok) + 1024 num_predict overflowed
+# the original -c 2048 ("Context size has been exceeded" 2026-12-31).
+ExecStart=%h/.local/bin/bitnet-llama-server -m %h/models/bitnet/ggml-model-i2_s.gguf --host 100.106.196.22 --port 11680 -c 4096 -np 1 -t 2 --temp 0.2
+Restart=always
+RestartSec=10
+Nice=10
+CPUWeight=50
+# mn01 has 7.1GiB RAM / no swap and earlyoom SIGTERMs at ~10% MemAvailable.
+# Model is 1.13GiB mmap (evictable file pages) + ~0.5GiB anon (KV ctx2048
+# + buffers, -t 2). Cap keeps the unit as the preferred OOM victim so
+# mn-ha-dev / dispatch lane survive pressure; Restart=always self-heals
+# earlyoom's graceful SIGTERM (exit 0), which on-failure would not.
+MemoryMax=3G
+
+[Install]
+WantedBy=default.target

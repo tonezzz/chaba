@@ -2,7 +2,7 @@ id: opencode-free-lane-default-model-dead
 title: free_lane default model litellm/agent-local is disabled in opencode provider maps — all unpinned staged envelopes
   die provider.no-route
 column: done
-updated: 2026-12-30 17:23
+updated: 2026-12-30 21:06
 tags:
 - ops
 - opencode
@@ -317,6 +317,10 @@ comms:
     covers all 5 with OPENCODE_LANES=1 (previous failure was claude executor exit=1, not agent-local). P2 also updated
     scripts/board/runner-agent.py launch_profile_dispatch so empty action.llm_key_alias defaults to DEVNEST with
     shell fallback ${LITELLM_KEY_DEVNEST:-'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc02,idc03,tony-dell,con01,tony-omen,mn01 apply=True
+    check=False rc=0 dur=45s git=a3d6b6c8f57 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 ansible: 'na: config/routing code change in chaba/SSOT; no host provisioning'
 spec_verified: '2026-12-29'
 action:

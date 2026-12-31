@@ -101,11 +101,14 @@ budgets:
       consult-claude was already OR. Revert to gemini/* upstreams when
       the AI Studio cap resets if OR markup matters."
     devnest: "live $20 / 30d, unrestricted models — DevNest dispatch lanes
-      (SEC-1689 P2, minted 2026-12-05). Consumed via
-      action.llm_key_alias=devnest -> LITELLM_KEY_DEVNEST in
-      litellm-keys.env on idc02/tony-dell/idc03 (runner-agent opencode
-      lanes). Splits automated-lane spend off the shared ADA key so a
-      lane storm can't starve interactive opencode."
+      (SEC-1689 P2, minted 2026-12-05; rotated 2026-12-30 after unused
+      orphaned token was absent from all hosts/vaults). Stored in
+      ~/.config/secrets/litellm-devnest.env across all 6 runner hosts
+      (idc02, idc03, tony-dell, con01, tony-omen, mn01) and seeded in
+      each host's Ansible vault. Both staged and non-staged
+      runner-agent.py OpenCode launchers default empty llm_key_alias to
+      this key with ADA/CHABA fallback so lane storms cannot starve
+      interactive opencode."
     ocb: "live $50 / 30d, unrestricted models — OpenChamber pane
       (SEC-1689 P2, minted 2026-12-05). openchamber.service drop-in
       10-litellm-env.conf -> litellm-ocb.env (LITELLM_KEY=LITELLM_KEY_OCB)
@@ -167,6 +170,7 @@ budgets:
       LITELLM_KEY_MDDB: mddb              # $10/30d, 19-model list
       LITELLM_KEY_MICHAEL: michael        # $5/30d, 14-model list
       litellm-chaba.env LITELLM_KEY: chaba
+      litellm-devnest.env LITELLM_KEY_DEVNEST: devnest
     coverage_notes:
       chaba: >-
         50 models after 2026-12-09 fix: all job classes, all gemini
@@ -286,7 +290,9 @@ providers:
     raced pool; sibling = gated tony-dell leg :11451). Repointed off direct
     idc03 :11434 on 2026-12-29 (SYS-3598): idc03 ollama is now
     loopback-only — the tailnet bind was the entry point for unplanned
-    generative eval traffic that saturated the 4-core host. History: briefly
+    generative eval traffic that saturated the 4-core host. OPS-3744 moved
+    that embedding-only daemon to loopback :11454 because
+    upstream-fwd-11448 otherwise still exposed it through the Colab forward. History: briefly
     wired through llm-admission-shim :11450 on 2026-12-07 then reverted
     same day (card llm-admission-shim-prod-wiring): idc03 is chronically
     load1/core >1.5 so the gate denies ~always, and LiteLLM surfaces a
@@ -373,7 +379,9 @@ providers:
     -> idc03 loopback :11434, where the ephemeral Colab T4 worker is
     reverse-SSH'd by eval-colab-qwen3-serve-worker.ipynb (stable key
     embedded in cell 3; idc03 authorized_keys permitlisten :11434 +
-    sshd Match User colabtun AllowTcpForwarding remote — OPS-3166).
+    sshd Match User colabtun AllowTcpForwarding remote — OPS-3166). Since
+    OPS-3744, idc03's local embedding daemon no longer squats on :11434 —
+    if this chain answers it must be the real Colab worker, not idc03 CPU.
     Model colab-gemma3 was chained just before ollama-llama3.2 — REMOVED
     from model_list + all chains 2026-12-30 (card
     litellm-opencode-free-lane-cleanup-prune-61e43d): tunnel dead, ollama

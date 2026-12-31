@@ -9,8 +9,8 @@ version: 1
 updated: 2026-12-28
 
 # Routing model (the one rule that makes the math work)
-# Interactive workstation agents (e.g. antigravity / agy CLI) are NOT DevNest
-# dispatch executor lanes; their tool surface lives in ssot.tools.yml.
+# Interactive workstation Antigravity (`agy`) tool surface lives in
+# ssot.tools.yml; headless `executor=antigravity` runs via agy-dispatch.sh.
 #
 # Entry-level prediction, NOT a bottom-up ladder: the router predicts the
 # cheapest lane expected to PASS and enters there; gate failure escalates
@@ -42,6 +42,14 @@ routing:
     CLAUDE_LANES: "1 = executor=claude cards claimable via
       claude-dispatch.sh (needs authed claude CLI); declared pins
       fail closed, never fall back to devin"
+    AGY_LANES: "1 = executor=antigravity cards claimable via
+      agy-dispatch.sh (official headless `agy -p --no-server`,
+      modelProvider=gemini + GEMINI_API_KEY file or account mode);
+      declared pins fail closed, never fall back to devin"
+    HERMES_LANES: "1 = executor=hermes cards claimable via bounded
+      scripts/hermes/hermes_lesson_polish_runner.py (needs hermes CLI;
+      isolated per-task HERMES_HOME; defaults to HERMES_LIVE_UPSERT=0
+      shadow-only); declared pins fail closed, never fall back to devin"
     JEVOS_URL: "jevos /v1/systemone endpoint; default http://100.102.134.91:8017
       (idc03, primary since 2026-12-06 card jevos-consumer-flip-idc03;
       idc02 :8017 retired to warm standby), idc02 serves
@@ -424,6 +432,38 @@ lanes:
       manual — Tony's hands: hardware, purchases, accounts, physical
       access; per field-ownership rules producers never stomp workflow
       fields
+
+  antigravity:
+    label: Antigravity CLI headless lane (agy-dispatch)
+    status: pilot
+    plane: work
+    executor: >-
+      scripts/devin/agy-dispatch.sh — runs unmodified `agy` CLI in
+      official headless mode (`-p --output-format stream-json --no-server
+      --settings <inline-json>`). Policy-compliant: no OAuth extraction,
+      no LiteLLM proxying, no mutation of ~/.gemini/antigravity-cli/
+      settings.json. Uses `modelProvider: "gemini"` + GEMINI_API_KEY
+      sourced inside the unit from a 0600 env file (default
+      ~/.config/secrets/agy-gemini.env, or ada-pi-pwa.env via
+      AGY_API_KEY_FILE), or AGY_AUTH_MODE=account.
+      Multiple concurrent lanes run isolated via `--no-server` and
+      separate dispatch-wt-<id> worktrees up to RUNNER_CAP, outside the
+      devin-lane semaphore.
+    task_classes:
+      - repo tasks explicitly pinned action.executor=antigravity
+      - R0/R1 pilot cards before any auto-routing
+    verifier: >-
+      dispatch-outcome-<task>.md + terminal stream-json result.status ==
+      SUCCESS + merge-sweep close-out
+    target_host: runner hosts with AGY_LANES=1 + agy CLI + key file
+    expected_cost: Gemini API PAYG per token (or account quota)
+    expected_tokens: session-scale
+    evidence_artifact: >-
+      dispatch-outcome-<task>.md + $DISPATCH_DIR/tasks/<id>/transcript.jsonl
+      (includes usage tokens and conversation_id)
+    escalation: >-
+      declared pins fail closed (never fall back to devin); operator
+      reroutes or re-queues on auth/quota error
 
   manual:
     label: Tony's hands — terminal lane

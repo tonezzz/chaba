@@ -1,0 +1,401 @@
+id: ada-voice-land-chaba-mode-summary-deploy-spec-gap
+title: 'ada-voice-land-chaba-mode-summary-deploy: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-31 12:10
+brief: 'Auto-carded by merge-sweep: dispatch 20261231-001621-land-deploy-dispatch-carries-d covered only part of
+  ada-voice-land-chaba-mode-summary-deploy''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
+  approves (OPS-1116), no host/service config by the dispatch'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-voice-land-chaba-mode-summary-deploy — spec_coverage gap declared by dispatch 20261231-001621-land-deploy-dispatch-carries-d
+  (outcome doc dispatch-outcome-20261231-001621-land-deploy-dispatch-carries-d.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-voice-land-chaba-mode-summary-deploy.yml — read its spec and comms for
+  full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=ada-voice-land-chaba-mode-summary-deploy sig=8f9808b2a67e7027 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - deploy:{target: ada-voice-prod} — merge-sweep lands on main; deploy-preflight raises approve at review; deploy-ada.sh
+  on idc03 restarts ada-guest :8011
+
+
+  --- parent spec (context) ---
+
+  LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane).
+
+
+  Context: card ada-voice-chaba-mode-session-summary-wri-1c17d7 fixed a guest-lane journal spam bug (OPS-3126 /
+  ADA-3238). In CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary() (backend/conversation_memory.py
+  ~line 961) still ran the full MDDB summary / session-doc / candidate-extraction pass at every session end; with
+  no memory banks configured for the guest instance the bank resolution raised KeyError ''unknown or unassigned
+  memory bank personal'' as an unretrieved task exception — non-fatal but log-spam on ada-guest.service (idc03,
+  :8011). The fix already exists as commit bfe62e5b on branch dispatch/20261229-203200-chaba-mode-session-summary,
+  stranded LOCAL-ONLY in tony-dell''s ada-voice clone (dispatch-guard blocks session pushes — same shape as the
+  zombie-session-reaper strand). Tony already answered the parent''s landing request 2026-12-29: ''push branch,
+  merge to main, run canonical ada deploy on idc03 (restart ada-guest)'' — this card operationalizes exactly that
+  through the standard repo=ada-voice close-out + deploy gate.
+
+
+  Delivery material, in order of preference:
+
+
+  1. PRIMARY: git am the attached patch — docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt
+  (git format-patch of bfe62e5b, parent 3579cb55; verified clean apply onto origin/main 4b42784 — backend/conversation_memory.py
+  untouched upstream since the base). It lands on chaba master via this dispatch''s close-out merge; read it from
+  your chaba exec checkout (git -C ~/CascadeProjects/chaba fetch origin master && git -C ~/CascadeProjects/chaba
+  show origin/master:docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt
+  > /tmp/chaba-mode-summary.patch) — if your chaba clone is stale, ssh idc03 cat ~/CascadeProjects/chaba-tony-dell/docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt
+  works too.
+
+
+  2. FALLBACK: fetch the original commit — git -c core.sshCommand=ssh fetch tony-dell:/home/tony/CascadeProjects/ada-voice
+  bfe62e5b65c51ef646d0aeee2abeab29a21c4be8 then cherry-pick it (only if ssh tony-dell reaches from your host).
+
+
+  Your job:
+
+
+  1. In your ada-voice dispatch worktree (cut from origin/main): apply via `git am --3way /tmp/chaba-mode-summary.patch`
+  (or the fallback fetch+cherry-pick). If origin/main moved past 4b42784 and the patch needs fuzz, sanity-check
+  the result: python3 -c "import ast; ast.parse(open(''backend/conversation_memory.py'').read())".
+
+
+  2. Verify scope: `git show --stat HEAD` lists ONLY backend/conversation_memory.py (+8 lines: chaba_memory.enabled()
+  early return at the top of _update_summary) — nothing else.
+
+
+  3. Gates: `python3 scripts/tool-lint.py`; `.venv/bin/python -m pytest tests/test_memory_pending.py tests/test_memory_banks.py
+  -q` (117 passed on tony-dell at commit time). Do NOT chase unrelated suite flakes — the full suite already ran;
+  note any failure honestly in the outcome. Smoke if quick: CHABA_MEMORY=1 python3 -c "import asyncio; from backend.conversation_memory
+  import ConversationMemory; asyncio.run(ConversationMemory(''smoke'')._update_summary())" returns immediately with
+  no MDDB/bank access.
+
+
+  4. Write your dispatch outcome doc inside the ada-voice worktree per dispatch protocol (repo=ada-voice dispatches
+  carry the outcome doc on the session branch — it merges to ada-voice main). spec_coverage: patch-apply=done, gates=done,
+  deploy=not-done (the deploy: gate on THIS card fires at review — deploy-preflight owns it).
+
+
+  HARD RULES: do NOT run deploy-ada.sh or any deploy-* script (dispatch-guard blocks it by design — promotion needs
+  the operator gate); do NOT run git push (close-out pushes your session branch — that IS the delivery); do NOT
+  systemctl/restart anything on idc03; do NOT edit other cards'' YAML. Work only inside your dispatch worktree.
+
+
+  Done-when: your session branch carries the fix commit on top of origin/main; merge-sweep lands it on ada-voice
+  main; deploy-preflight raises the ada-voice-prod approve request when this card hits review — approving it runs
+  deploy-ada.sh on idc03 which ff-merges main, runs the mass-delete/tool-lint/pytest gates, drains live /ws sessions,
+  and restarts ALL pwa_server lanes including ada-guest (:8011) where the KeyError spam originated. Post-merge live
+  check for the next session: journalctl --user -u ada-guest.service on idc03 should show no ''unknown or unassigned
+  memory bank'' KeyError at session end.'
+action:
+  type: dispatch
+  repo: ada-voice
+  touched_paths:
+  - docs/ssot/kanban/attachments/ada-voice-chaba-mode-session-summary-wri-1c17d7/chaba-mode-summary-bfe62e5b.patch.txt
+  - docs/ssot/kanban/cards/ada-voice-land-chaba-mode-summary-deploy.yml
+  - host:idc03
+  - host:tony-dell
+  - scripts/tool-lint.py
+  - tests/test_memory_banks.py
+  - tests/test_memory_pending.py
+  status: queued
+  queued_at: 1798652738
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 00:45
+  from: chaba
+  text: classified as devin (fallback conf 0.12)
+- at: 2026-12-31 00:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03, host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-land-chaba-mode-summary-deploy'' (review/done shares
+    1116, 8011, approve, bfe62e5b, carry, commit)'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-chaba-mode-session-summary-wri-1c17d7'' (backlog/queued
+    shares 1c17d7, hit, keyerror, mode, personal, spam)'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares approve, branch,
+    coverage, enabled, pending, pick)'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares material, tmp, txt, upstream)'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares fetch, guard, home, list, mass, quick)'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, exist, fetch,
+    format, them)'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares git, them, tmp,
+    worktree)'
+- at: 2026-12-31 00:45
+  from: chaba
+  text: auto-carded from ada-voice-land-chaba-mode-summary-deploy's spec_coverage gap — dispatch 20261231-001621-land-deploy-dispatch-carries-d
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261231-001621-land-deploy-dispatch-carries-d.md)
+    carry the context
+- at: 2026-12-31 00:45
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-31 00:46
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.93 > 0.8)'
+- at: 2026-12-31 00:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.63 > 0.7)'
+- at: 2026-12-31 00:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:46
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-31 00:46
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:47
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-31 00:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:09
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.65 > 1.5)'
+- at: 2026-12-31 01:24
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 01:40
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.82 > 0.75)'
+- at: 2026-12-31 02:00
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 02:14
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:26
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:40
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:56
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 03:36
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-31 03:48
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 04:18
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~262s left)'
+- at: 2026-12-31 04:19
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~139s left)'
+- at: 2026-12-31 04:22
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:23
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 06:41
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 06:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-31 06:46
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)
+    [starvation: 353 consecutive defers — needs a human look]'
+- at: 2026-12-31 06:47
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)
+    [starvation: 315 consecutive defers — needs a human look]'
+- at: 2026-12-31 07:02
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.84 > 0.7)'
+- at: 2026-12-31 07:41
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.06 > 0.75)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 08:13
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-31 08:13
+  from: chaba
+  text: 'idc02 defers: staggered release window (~227s left)'
+- at: 2026-12-31 08:14
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~116s left)'
+- at: 2026-12-31 08:14
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~204s left)'
+- at: 2026-12-31 08:16
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~29s left)'
+- at: 2026-12-31 08:17
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:17
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:17
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:18
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:35
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-31 08:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 08:44
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 08:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.98 > 1.2)'
+- at: 2026-12-31 08:52
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-31 09:39
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:52
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:54
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 11:36
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 11:37
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:37
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 11:37
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 12:06
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~231s left)'
+- at: 2026-12-31 12:06
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~164s left)'
+- at: 2026-12-31 12:06
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~132s left)'
+- at: 2026-12-31 12:06
+  from: chaba
+  text: 'idc02 defers: staggered release window (~190s left)'
+- at: 2026-12-31 12:09
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:09
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:10
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:10
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+ref: OPS-3788

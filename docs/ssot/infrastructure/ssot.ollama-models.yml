@@ -52,8 +52,10 @@
 # litellm_endpoints maps each api_base used by ollama legs in
 # stacks/idc02/litellm/config.yaml to the catalog host it lands on.
 # `colab` is the ephemeral Colab T4 worker (reverse-ssh onto idc03
-# loopback :11434) — excluded from drift; when the session dies the leg
-# falls through by design.
+# loopback :11434, surfaced via tailnet :11448) — excluded from drift;
+# when the session dies the leg falls through by design. idc03's local
+# embedding Ollama moved off :11434 to loopback :11454 (OPS-3744) so the
+# two data planes cannot masquerade as each other.
 
 id: ssot.ollama-models
 title: Ollama Model Catalog
@@ -68,8 +70,12 @@ litellm_endpoints:
   http://100.75.102.88:11434: tony-omen        # direct tailnet
   http://127.0.0.1:11447: kk-mac              # kkmac-admission-shim.service (fail-fast gate)
   http://127.0.0.1:11446: tony-dell           # tonydell-ollama-tunnel.service (ssh -L)
-  http://100.102.134.91:11434: idc03         # RETIRED 2026-12-29 (SYS-3598) — ollama now loopback-only; embed entry = :11436 shim
-  http://127.0.0.1:11434: colab               # ephemeral Colab worker — not drift-tracked
+  http://100.102.134.91:11448: colab         # ephemeral Colab worker forward — not drift-tracked
+  http://100.102.134.91:11451: tony-dell      # dell-admission-shim.service (fail-fast gate)
+  http://100.102.134.91:11452: tony-omen      # omen-admission-shim.service (fail-fast gate)
+  http://100.102.134.91:11447: kk-mac         # kkmac-admission-shim.service (fail-fast gate)
+  http://100.102.134.91:11436: embed-pool     # embed-pool-shim.service — validate against enabled pool hosts
+  http://127.0.0.1:11454: idc03               # idc03-local embedding fallback; not a LiteLLM generative upstream
 
 hosts:
   tony-omen:
@@ -116,6 +122,11 @@ hosts:
         keep_alive: 15m              # env default — was a 2.0GiB permanent pin under env=-1
         used_by: [gpu-llama-worker]    # Phi-3-mini-4k-instruct-q4 alias target
         note: also the base for recreating phi3-gguf via `ollama create` if needed
+      - name: qwen3:14b
+        role: chat
+        keep_alive: 15m
+        used_by: [ollama-qwen3-14b-omen, summary]
+        note: live-verified on omen 2026-12-30; larger-than-GPU spill, CPU-assisted
 
   tony-dell:
     tailnet_ip: 100.68.142.13
@@ -163,26 +174,30 @@ hosts:
 
   idc03:
     tailnet_ip: 100.102.134.91
-    endpoint: http://127.0.0.1:11434  # loopback-only since 2026-12-29 (SYS-3598); tailnet embed entry = embed-pool-shim :11436
+    endpoint: http://127.0.0.1:11454  # embedding-only loopback since OPS-3744; :11434 reserved for Colab reverse tunnel
     extras_policy: strict
-    gpu: "cpu-only VPS — embedding fallback lane for mddb"
+    gpu: "cpu-only VPS — embedding-only local fallback; generative serving retired"
     models_drift_note: >-
-      2026-12-29 (SYS-3598): declared embed/spare models below are STALE —
-      /api/tags shows only qwen3:8b actually pulled (an eval landing zone
-      with no declared consumer; embed traffic never used this daemon —
-      embed-pool-shim races omen/idc02/mn01 instead). Re-pull declared
-      models only if a consumer returns.
+      2026-12-30 (OPS-3744): generative serving is retired on this host.
+      bge-m3/nomic-embed-text are the only managed models. llama3.2:3b and
+      moondream:latest are cold reproducible blobs recorded in known_extras,
+      not declared serving capacity; ollama-generative-guard unloads them
+      if anything ever loads them. They are retained pending an explicit
+      disk-cleanup decision — deleting blobs is destructive and unnecessary
+      for CPU relief. The service moved from loopback :11434 to loopback
+      :11454 so upstream-fwd-11448/:11434 can only mean the ephemeral Colab
+      reverse tunnel, never accidental idc03 CPU serving. The earlier
+      2026-12-29 note claiming only qwen3:8b was present did not match the
+      live /api/tags readback.
     models:
       - name: bge-m3:latest
         role: embed
       - name: nomic-embed-text:latest
         role: embed
-        used_by: []      # litellm embed leg repointed to shim :11436 (SYS-3598)
-      - name: llama3.2:3b
-        role: spare
-      - name: moondream:latest
-        role: spare
-        note: vision spare; no litellm leg targets idc03 ollama
+        note: local last-resort embedding fallback; not an embed-pool upstream
+    known_extras:
+      - llama3.2:3b        # cold blob only; generative serving retired, guard unloads if resident
+      - moondream:latest   # cold blob only; vision serving moved to tony-omen, guard unloads if resident
 
   idc02:
     tailnet_ip: 100.123.163.11
@@ -207,6 +222,13 @@ hosts:
       - name: bge-m3:latest
         role: embed
         note: standby embed capacity; no litellm leg
+      - name: nomic-embed-text:latest
+        role: embed
+        note: >-
+          pulled 2026-12-30 (OPS-3776 inline) — nomic-space redundancy
+          for embed lanes that use nomic (embed-lane-news et al);
+          not in the bge-m3 pool model_space but a valid standalone
+          embed upstream.
     # observed installed 2026-12-13 converge digest; presumed DR/absorber
     # chat lane while kk-mac qwen3:8b is the primary. Remove if unintended.
     known_extras: [qwen3:8b]

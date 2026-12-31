@@ -1,0 +1,392 @@
+id: opencode-lane-admission-mismatch-burns-attempts
+title: 'opencode lane: non-target hosts claim staged-envelope cards and burn attempts on admission mismatch'
+column: done
+updated: 2026-12-31 10:25
+priority: high
+tags:
+- opencode-lane
+- kanban
+- bug
+spec: 'opencode-doc-draft-pool-proof-20261228 burned both attempts across 2 hosts (tony-dell, mn01) with: ''start
+  failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class''.
+  The envelope pins target_host=idc02, yet non-target hosts CLAIM the card and fail at admission instead of deferring
+  — each false claim spends an attempt and the card hits cap + human review despite never running.
+
+
+  Expected: a host that isn''t the envelope''s target_host (or can''t satisfy the declared executor/model/class)
+  must DEFER at claim time with zero attempt cost — the claim gate already has _staged_lane_defer for this class
+  of mismatch; either it misses the host/executor axes or the admission comparison happens too late.
+
+
+  WORK: reproduce the admission mismatch path in runner-agent start_opencode_lane vs _claimable/_staged_lane_defer;
+  make the defer cover exactly the axes admission enforces (executor/card/host/model/class) so no claim ever reaches
+  start with a mismatch it could have predicted. Add a regression test using the opencode-doc-draft-pool-proof-20261228
+  envelope shape.
+
+
+  DONE: re-queued mismatched-host cards defer with no attempt spent; opencode-doc-draft-pool-proof-20261228 (or
+  a clone) runs clean on its target host.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798654244
+  touched_paths:
+  - host:idc02
+  - host:mn01
+  - host:tony-dell
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 1
+  result: 'exit=1  devin-task-20261231-005457-opencode-doc-draft-pool-proof-.service: Failed with result ''exit-code''.
+    | devin-task-20261231-005457-opencode-doc-draft-pool-proof-.service: Consumed 3min 8.334s CPU time, 227.1M memory
+    peak, 0B memory swap peak.'
+  last_failure: 'exit=1  devin-task-20261231-005457-opencode-doc-draft-pool-proof-.service: Failed with result ''exit-code''.
+    | devin-task-20261231-005457-opencode-doc-draft-pool-proof-.service: Consumed 3min 8.334s CPU time, 227.1M memory
+    peak, 0B memory swap peak.'
+comms:
+- at: 2026-12-30 21:00
+  from: chaba
+  text: classified as devin (fallback conf 0.24)
+- at: 2026-12-30 21:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 21:00
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell);
+    conformance-ollama-models-gated-apply-idc02-fold (host:idc02) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228'' (backlog/failed shares
+    20261228, admission, draft, proof, staged)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-non-target-hosts-claim-sta-bd69fc'' (backlog/queued
+    shares admission, attempt, bug, burn, envelope, mismatch)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    bug, envelope, mismatch, profile, staged)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/failed shares claimable,
+    envelope, staged)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares have, hit,
+    instead)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''report-ledger-produced-drain'' (backlog/queued shares either, false)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares clean,
+    enforce)'
+- at: 2026-12-30 21:00
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 21:01
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 21:01
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 21:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.61 > 0.7)'
+- at: 2026-12-30 21:01
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.72 > 0.75)'
+- at: 2026-12-30 21:01
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 21:03
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.94 > 0.8)'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:35
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:36
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 22:05
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:02
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:08
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:27
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-31 00:54
+  from: con01
+  text: claimed
+- at: 2026-12-31 00:55
+  from: chaba
+  text: started devin-task-20261231-005457-opencode-doc-draft-pool-proof- on con01 (dispatch)
+- at: 2026-12-31 00:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-doc-draft-pool-proof-20261228] finished (failed): start failed:
+    staged; [opencode-doc-draft-pool-proof-20261228] finished (failed): start failed: staged; [litellm-or-credits-poll-spend-hook-dedup]
+    finished (failed): start failed: stag; [litellm-or-credits-poll-spend-hook-dedup] finished (failed): start failed:
+    stag; [mddb-ref-artifact-landing-audit] finished (failed): start failed: staged profil; [mddb-ref-artifact-landing-audit]
+    finished (failed): start fa'
+- at: 2026-12-31 01:03
+  from: devin
+  text: 'progress: reproduced — envelope pins model=litellm/agent-local (staged pre-OPS-3548) but doc-draft profile
+    default_for_lane.free_lane now resolves litellm/gemini-3.5-flash-lite, so every pool host fails prepare_profile_dispatch
+    expected-fields at start. Fix: extract the deterministic admission contract into a shared check and defer on
+    it at claim.'
+- at: 2026-12-31 01:10
+  from: con01
+  text: 'finished (failed): exit=1  devin-task-20261231-005457-opencode-doc-draft-pool-proof-.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-31 01:10
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-31 01:40'
+- at: 2026-12-31 01:43
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 02:00
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 02:14
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:15
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:21
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:26
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:40
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:56
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 03:01
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.75 > 0.75)'
+- at: 2026-12-31 03:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-31 03:12
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-31 03:13
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-31 03:48
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:49
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 03:50
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-30T21:18:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 04:06
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.93 > 1.5)'
+- at: 2026-12-31 04:18
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~269s left)'
+- at: 2026-12-31 04:18
+  from: chaba
+  text: 'mn01 defers: staggered release window (~61s left)'
+- at: 2026-12-31 04:19
+  from: chaba
+  text: 'con01 defers: staggered release window (~87s left)'
+- at: 2026-12-31 04:19
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~141s left)'
+- at: 2026-12-31 04:20
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:21
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:22
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 04:23
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 06:41
+  from: chaba
+  text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 07:43
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-31 08:13
+  from: chaba
+  text: 'idc02 defers: staggered release window (~230s left)'
+- at: 2026-12-31 08:14
+  from: chaba
+  text: 'mn01 defers: staggered release window (~11s left)'
+- at: 2026-12-31 08:14
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~120s left)'
+- at: 2026-12-31 08:14
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~211s left)'
+- at: 2026-12-31 08:15
+  from: chaba
+  text: 'con01 defers: staggered release window (~41s left)'
+- at: 2026-12-31 08:15
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:16
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~32s left)'
+- at: 2026-12-31 08:16
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:17
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:17
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:17
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:18
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 08:44
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 08:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.98 > 1.2)'
+- at: 2026-12-31 09:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
+- at: 2026-12-31 09:12
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.05 > 0.7)'
+- at: 2026-12-31 09:39
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 10:16
+  from: devin
+  text: 'FIXED in-session, commit ceefb8f8812 (pushed to master): _lane_contract_defer() dry-runs prepare_profile_dispatch
+    (pure validation — all writes happen later in launch_profile_dispatch) at claim time in both opencode claim
+    branches. Deterministic contract mismatches now defer with a board-visible note at zero attempt cost; re-staging
+    clears the defer. Regression tests/board/test_lane_contract_defer.py replays the incident envelope verbatim:
+    stale denied-model defers, re-staged envelope admits, pr'
+- at: 2026-12-31 10:25
+  from: devin
+  text: 'VERIFIED END-TO-END: the re-staged proof card passed on first attempt (exit=0, verified) — confirming both
+    the diagnosis (stale host-invariant envelope) and the fix design. The probe now protects the fleet: any future
+    envelope/profile drift defers at claim at zero attempt cost instead of burning budgets. Fleet convergence of
+    runner-agent ceefb8f8812 propagates via repo-sync + self-update within one cycle. Done-condition evidence complete
+    — closing.'
+- at: 2026-12-31 10:25
+  from: devin
+  text: closed by devin
+ref: KNB-3781
+claim:
+  since: 2026-12-31 00:54

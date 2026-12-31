@@ -32,8 +32,10 @@ tiers:
             prompted-JSON; ~11-15s/call on shared 4GB GPU, async lanes
             only; reasoning stays on phi3 — see
             docs/ssot/jobs/models/2026-10-10-hermes3-t1-eval.yml
-    hosts: omen :11434, idc03 :11434 (tailnet),
-           kk-mac :11434 when online and healthy
+    hosts: >-
+      omen :11434, kk-mac :11434 when online and healthy.
+      idc03 is deliberately absent (OPS-3744): its local Ollama is
+      embedding-only loopback :11454, never a generative lane.
     cost: 0
     availability: >
       KK-Mac is an opportunistic lane: use only while its signed health
@@ -58,30 +60,26 @@ tiers:
 
 current_migrations:
   mddb-embeddings:
-    state: staged
+    state: superseded
     detail: |
-      nomic-embed-text config stored on idc03 mddb (id: nomic-local,
-      isDefault:false, apiUrl loopback :11434). Ollama on idc03
-      already serves nomic (verified live 2026-10-09, 768d). Flip needs
-      EITHER a loopback listener shim for ollama (socat loopback→tailnet :11434) OR
-      MDDB_OUTBOUND_ALLOWLIST env — and an mddb restart either way (config loads at boot;
-      cold vector-index reload ~45min per kb note). Existing collections
-      carry Gemini vectors — a flip means re-embed or dual-stack
-      strategy; decide on the card.
+      Historical nomic-local experiment superseded: production embedding
+      traffic enters embed-pool-shim :11436 / Gemini proxy lanes, while
+      idc03's permanent Ollama is only loopback embedding fallback on
+      :11454 (OPS-3744). Do not revive the old direct loopback :11434
+      route — that port is reserved for the ephemeral Colab tunnel.
     decision_needed: re-embed corpus vs per-collection embedder feature
   ada-vision-describe:
     state: proven-not-deployed
     detail: |
       backend/vision_describe.py is already an OpenAI-compat sidecar
-      (ADA_VISION_MODE=describe|both). moondream on idc03 answers images
-      correctly via /v1/chat/completions (verified 2026-10-09). Flip =
-      env on ada service: ADA_VISION_BASE_URL=loopback :11434/v1
-      (needs loopback shim too — ollama binds tailnet IP), MODEL=moondream,
-      and a non-empty dummy key value (the sidecar gates on key presence;
-      ollama ignores the key). Fails safe to inline Gemini image when the
-      sidecar is down.
-    caution: 20s cold CPU inference on 4vCPU — warm after first call;
-      acceptable for 'what do you see' cam probes, not for realtime turns.
+      (ADA_VISION_MODE=describe|both). moondream serving moved to
+      tony-omen; idc03 vision serving is retired (OPS-3744). Flip = env
+      on ada service: ADA_VISION_BASE_URL=http://100.75.102.88:11434/v1,
+      MODEL=moondream, and a non-empty dummy key value (the sidecar
+      gates on key presence; ollama ignores the key). Fails safe to
+      inline Gemini image when the sidecar is down.
+    caution: omen shares a 4GB GTX 1650; use admission/fallback rather
+      than direct ungated interactive bursts.
 
 bench_evidence:
   measured: "2026-10-14 — reports/model-bench/, docs/ssot/jobs/models/2026-10-14-model-fleet-bench.yml"

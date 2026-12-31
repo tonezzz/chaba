@@ -16,7 +16,7 @@ device:
   os: Android 15 / MagicOS 9, user build, no root
   tailnet_name: chaba-phone  # renamed from honor-x5d 2026-12-19 (verified via tailscale status)
   tailscale_ip: 100.92.65.6
-  lan_ip: 192.168.2.78  # DHCP — floats across SSIDs
+  lan_ip: 192.168.2.80  # DHCP — floats across SSIDs (observed .80 2026-12-31, was .78)
   bluetooth_name: HONOR X5d
 
 software:
@@ -40,37 +40,54 @@ software:
     role: installed WebAPK -> http://localhost:8000/kanban
   - name: MacroDroid + Connectivity Helper
     role: LTE-failover automation — INSTALLED but untested until SIM provisions
+  - name: Shizuku + rish
+    role: "PENDING-BRINGUP (card phone-screen-to-tv-hls-cast) — Shizuku APK gives shell-uid (2000) exec without root via wireless debugging; 'pkg install rish' in Termux exposes it as the rish binary. Required for screenrecord/screencap capture (Termux uid gets 'ERROR: no display'). Runbook: docs/kb/phone-screen-cast.md"
 
-services:  # all supervised by ~/svc.sh restart-loop wrappers, launched by ~/start-all.sh on the phone (Termux home)
+services:  # hierarchy (OPS-3008 reconcile, canonical scripts/host/chaba-phone/):
+  #   ~/.termux/boot/00-start.sh -> ~/start-all.sh (flock launcher)
+  #     -> ~/svc.sh supervisor DAEMON (single instance via ~/.svc-daemon.lock,
+  #        10s tick, owns ALL leaves per ~/.chaba-services.conf,
+  #        3 quick fails -> 300s cooldown, 60s health-url probes)
+  #     -> leaves: sshd(tcp:8022) phoneapp.py telemetry.py nest-agent.py
+  #        opencode-proxy
+  #   nest-agent.py is itself a LEAF — it only watches that svc.sh stays
+  #   alive (last-resort -> start-all.sh); it never heals leaf services.
   - name: sshd
     endpoint: "ssh -i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6 (from idc03)"
     note: tailnet IP 100.92.65.6 is stable; LAN IP floats (192.168.2.x DHCP)
   - name: telemetry.py
-    status: RETIRED 2026-12-23 (OPS-3149 / card chaba-phone-telemetry-residual-port-or-descope — no consumers; runbook trail docs/ssot/jobs/infrastructure/2026-12-23-chaba-phone-telemetry-retire.yml)
-    endpoint: "http://<phone>:8000/status.json — FROZEN snapshot, still served by phoneapp.py; last telemetry.py write 2026-12-23. Fields below are historical, not live."
+    status: "RESTORED de-facto 2026-12-28 (card phone-node-service-drift-start-all): formally RETIRED 2026-12-23 (OPS-3149) then revived — ~/status.json feeds fleet-status phone vitals + watchdog consumer proof. Supervised via chaba-services.conf require-path guard ($HOME/telemetry.py must exist); if the drift card's final verdict is RETIRED, delete the file on-device and the entry self-disables."
+    endpoint: "http://<phone>:8000/status.json — served by phoneapp.py; GET synthesizes LIVE vitals on-device (termux-api battery/wifi/telephony + /proc/meminfo + statvfs storage + /proc/uptime) merged over the frozen file (card fleet-status-phone-vitals-lane-spec-gap, 2026-12-31 — needs phoneapp.py deploy via ansible/playbooks/phone-node.yml -e phone_action=deploy-app -e phone_apply=true to take effect). Until deployed, still the frozen telemetry.py snapshot (last write 2026-12-23)."
     fields: [battery_pct, battery_temp_c, wifi_ssid, wifi_ip, wifi_rssi, net_type, net_ip, data_state, tel_operator, sim_operator, mem_avail_mb, storage_free, accel, light, orientation, gps (every 10th cycle), uptime]
     log: ~/telemetry.jsonl (frozen)
     live_vitals: "Chaba App HeartbeatAgent -> POST /phone-heartbeat every 5min -> board-api GET /phone-status app{} (battery_pct, battery_status, net, ws_state, uptime_s, age_s); freeze/recovery state in watchdog{} — consumed by scripts/chaba/fleet-status.py phone lane (card fleet-status-phone-vitals-lane)"
   - name: phoneapp.py
     endpoint: "http://<phone>:8000/kanban (PWA) / :8000/api/* proxy -> board-api"
-    source: "canonical copy committed at scripts/host/chaba-phone/phoneapp.py (added 2026-12-23 — was on-device only); deploy = scp via idc03 jump + pkill '^python3 .*phoneapp\\.py' (svc.sh respawns; do NOT pkill -f phoneapp.py — matches the svc wrapper too)"
+    source: "canonical copy committed at scripts/host/chaba-phone/phoneapp.py (added 2026-12-23 — was on-device only); deploy = ansible/playbooks/phone-node.yml -e phone_action=deploy-app -e phone_apply=true (scp via idc03 jump + pkill '^python3 .*phoneapp\\.py' — svc.sh daemon respawns on next ~10s tick; anchored pattern avoids matching unrelated cmdlines)"
     features: [kanban columns doing/queued/backlog/review, card detail, request option buttons -> /respond, move/close/hold -> /action, comment -> /comment, focus inbox -> /inbox, attach -> /attach, voice -> /voice (qwen3-asr), vision -> /vision (gemini), newcard -> /api/newcard, viz -> /viznow /vizsend /vizplay, compose -> /compose page + /api/compose_status|_list|_audio|_play endpoints (KK music gen via ACE-Step API on kk-mac:8001, card OPS-2651, app doc ssot.apps.kk-compose.yml), manifest+icons for WebAPK install]
     note: deployed phoneapp.py is now 865 lines (compose slice added 2026-12-23, backup phoneapp.py.bak-compose-* on device) — canonical copy in repo; still NO /api/services or /api/svc_restart routes — svc.sh supervision exists but in-app restart chips were never actually deployed (card comms 2026-12-19 19:09 overstated)
   - name: dcim-sync-loop.sh
+    status: RETIRED 2026-12-23 (card phone-node-service-drift-start-all / OPS-3567 — native DcimSyncWorker -> Immich replaced it, OPS-3147); do NOT re-add to chaba-services.conf
     endpoint: "rsync /sdcard/DCIM -> con01:~/immich-import/android-honor/ every 30min"
     path: "phone --ssh/rsync--> con01 ~/immich-import (rclone mount gdrive:iphone-dcim-import) --> Immich external library /import scan ~15min"
     key: ~/.ssh/id_ed25519 on phone, authorized on con01
   - name: board-watch.py
+    status: RETIRED 2026-12-23 (card phone-node-service-drift-start-all / OPS-3567 — native InboxAgent covers /board/attention); do NOT re-add to chaba-services.conf
     endpoint: "polls board-api /board/attention every 120s"
     role: termux-notification on new open card requests (POST_NOTIFICATIONS granted)
   - name: nest-agent.py
-    role: DevNest pilot agent — 60s watchdog (sshd/phoneapp.py/dcim-sync-loop heal via start-all.sh + opencode-proxy health watch since 2026-12-30, card opencode-phone-termux-proxy-durable), 15min heartbeat to /report, 2min phone-cmd channel, store-and-forward outbox; canonical copy scripts/host/chaba-phone/nest-agent.py
+    role: "DevNest pilot agent — LEAF of svc.sh (respawn owned by supervisor). Jobs: 15min heartbeat -> /report (/job honor-x5d), 2min phone-cmd channel, store-and-forward outbox, LAST-RESORT check that svc.sh daemon is alive (every 60s -> start-all.sh if dead). Leaf heal() REMOVED in OPS-3008 reconcile — svc.sh owns all service restarts; canonical copy scripts/host/chaba-phone/nest-agent.py"
   - name: opencode-proxy.sh
     endpoint: "http://127.0.0.1:4096/global/health (loopback only)"
-    role: "phone -> idc02 opencode-serve bridge for the Android OpenCode app: socat :4096 -> ssh con01 -> ssh idc02 -> nc 100.123.163.11:4096. The tailnet ACL only lets idc02 itself originate :4096, so the phone cannot reach idc02:4096 directly (verified 2026-12-30). Started by the guarded stanza appended to ~/start-all.sh (idempotent port probe, card opencode-phone-termux-proxy-durable) AND health-restarted by nest-agent.py after 3 consecutive non-200s. Deploy/ops: ansible/playbooks/phone-node.yml phone_action=proxy-status|proxy-apply (gated); runbook docs/kb/opencode-phone-proxy.md"
+    role: "phone -> idc02 opencode-serve bridge for the Android OpenCode app: socat :4096 -> ssh con01 -> ssh idc02 -> nc 100.123.163.11:4096. The tailnet ACL only lets idc02 itself originate :4096, so the phone cannot reach idc02:4096 directly (verified 2026-12-30). chaba-services.conf leaf — svc.sh health-probes /global/health every ~60s and restarts after 3 consecutive non-200s (moved from nest-agent.py in OPS-3008). Legacy guarded stanza may still exist in old on-device start-all.sh backups — harmless (port-guarded). Deploy/ops: ansible/playbooks/phone-node.yml phone_action=proxy-status|proxy-apply|deploy-stack (gated); runbook docs/kb/opencode-phone-proxy.md"
     note: "device-local file ~/opencode-proxy.sh (not yet canonical in repo — capture candidate); log ~/opencode-proxy.log"
-  - name: svc.sh (x5)
-    role: restart-loop supervisor — one per service (phoneapp/board-watch/telemetry/dcim-sync/nest-agent); sshd self-daemonizes
+  - name: svc.sh (supervisor DAEMON)
+    role: "single process owning ALL leaf restarts — flock ~/.svc-daemon.lock for life, 10s tick re-reads ~/.chaba-services.conf (live edits), pgrep/tcp liveness per service, >=3 quick fails -> 300s cooldown, health-url probes every 60s, per-service logs in ~/.svc-state/, bounded ~/svc.log (512K rotate). Canonical: scripts/host/chaba-phone/{svc.sh,start-all.sh,chaba-services.conf}; deploy: phone-node.yml -e phone_action=deploy-stack (OPS-3008)"
+  - name: start-all.sh
+    role: "flock-serialized entrypoint — boot chain ~/.termux/boot/00-start.sh -> start-all.sh -> svc.sh daemon -> leaves; also invoked by phone-watchdog ssh-recovery, nest-agent last-resort, phone-cmd restart, ~/.bashrc hook. Only ensures the daemon runs — never supervises leaves itself"
+  - name: cast-hls.sh + hls-serve.py (cast lane — PENDING-BRINGUP)
+    status: "code committed 2026-12-31 (card phone-screen-to-tv-hls-cast), deploy via phone-node.yml deploy-stack; INERT until ~/cast-hls.on exists — svc.sh require-path gate. cast-hls.sh: rish screenrecord --time-limit 3s segments -> ffmpeg -c copy HLS -> /sdcard/Android/data/com.termux/files/cast-hls/live.m3u8 (needs Shizuku+rish on device). hls-serve.py: read-only GET/HEAD /hls/* on :8010 bound 127.0.0.1+LAN+tailnet — the SEC-3569-safe surface, phoneapp :8000 stays off LAN. Host control: scripts/phone/cast-tv.sh {start|stop|status|url}; phoneapp /api/cast_status|cast_start|cast_stop. Runbook: docs/kb/phone-screen-cast.md"
+    note: "LAN IP floats (DHCP) — hls-serve re-resolves + re-execs on change, but Chromecast holds the URL it was given; DHCP reservation on the router is the durable fix (Tony step)"
 
 known_issues:
   - "BOOT_COMPLETED is withheld until first unlock under Android 15 FBE/direct-boot (verified 2026-12-22, OPS-2995): a reboot while the phone stays locked = zero Termux services indefinitely (no sshd/phoneapp/telemetry) even though tailscaled comes up — tailnet-alive + all-TCP-dead is the signature. Unlock once post-boot and the full chain (termux-boot -> 00-start.sh -> start-all.sh) self-restores in ~3min; no manual Termux open needed. Unfixable in Termux — platform constraint; mitigation is detection (watchdog prolonged-outage alert) + keeping battery off 0%."
@@ -78,7 +95,8 @@ known_issues:
   - "phone-watchdog.service on idc03 is a DAEMON (Type=simple Restart=always + 3min timer backstop; canonical source scripts/host/idc03/phone-watchdog.sh; live was v3.6 2160ab284e0 sha256 prefix 64232309e055d08e before the v3.7 guard-only correction). v3.5 exists because v3.4's FileReceiver poke was user-visible: each poke made com.termux itself start TermuxActivity every ~5s while unlocked. Current policy: GUARD keeps the receiver poke cadence ~5s while asleep/locked (where it is effectively invisible), but INUSE_GATE skips the whole poke sequence when the phone reports mWakefulness=Awake AND mDreamingLockscreen=false; ssh failure bypasses that gate because reachability is already degraded. TermuxActivity foregrounding remains a fallback after sustained ssh failure (PHONE_WATCHDOG_FG_AFTER default 120). Verified live 21:05-21:09: zero TermuxFileReceiverActivity/TermuxActivity STARTs while Tony used the phone, versus ~13 receiver/activity starts per 95s under v3.4. Residual: after asleep/locked pokes run, unlocking may land on Termux once per sleep cycle; the Honor manual app-launch exemption is not a complete cure. v3.3 sticky-unfreeze was verified negative on MagicOS and must not be reintroduced. v3.7 makes guard-only the production policy; test/probe remains only when PHONE_WATCHDOG_IMMUNITY_TEST=on because live 2026-12-21 evidence showed 120s immunity false positives and one ~3h outage. ssh probes are async; wake-lock/FGS are already held and do not prevent freezing."
   - "sshd authorized_keys perms broke once -> fixed by re-copy /sdcard/chaba_macbook.pub -> ~/.ssh/authorized_keys chmod 600; recovery copies of all deploy scripts live on /sdcard."
   - "adb tcpip 5555 does NOT survive reboot; wireless debugging (TLS, Settings>Developer options) DOES survive and needs NO pairing code on MagicOS — existing adb RSA keys authorized. Port is ephemeral (seen 35189, 38321); watchdog discovers via mDNS + 30000-50000 scan."
-  - "LAN IP floats across SSIDs (DHCP) -> always prefer tailnet IP or phone helper on tony-macbook."
+  - "LAN IP floats across SSIDs (DHCP) -> always prefer tailnet IP or phone helper on tony-macbook. Observed .80 on 2026-12-31 (was .78); the cast lane needs a router DHCP reservation for a stable Chromecast URL — hls-serve rebinds on IP change but a playing Chromecast keeps the old URL."
+  - "Screen capture needs shell uid: Termux uid gets 'ERROR: no display' from screenrecord and screencap fails (verified 2026-12-30). Path = Shizuku+rish (pending bring-up, card phone-screen-to-tv-hls-cast). CachedFreezerManager also kills any cast when screen off+locked — keep phone awake/unlocked while casting."
   - "SIM (TRUE-H 520/04): detected + APNs provisioned but network DENIES registration (CS rejectCause 17/15, PS cause 7), no LTE fallback confirmed 2026-12-19 — carrier-side, likely new-SIM provisioning; Tony should call TRUE 1331."
 
 wifi_networks_saved:

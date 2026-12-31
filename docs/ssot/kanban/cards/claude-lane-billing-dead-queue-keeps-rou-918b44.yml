@@ -1,7 +1,7 @@
 id: claude-lane-billing-dead-queue-keeps-rou-918b44
 title: claude lane billing-dead — queue keeps routing verify/report cards to a broke executor
-column: backlog
-updated: 2026-12-30 18:46
+column: done
+updated: 2026-12-31 12:28
 priority: high
 spec: 'Found 2026-12-30 fleet assessment: ALL 28 executor=claude queued cards are unrunnable — tony-omen is the
   only CLAUDE_LANES=1 host and its claude CLI returns billing_error "Credit balance is too low" (apiKeySource /login
@@ -21,19 +21,20 @@ action:
   - host:idc02
   - host:tony-dell
   - host:tony-omen
-  status: failed
-  queued_at: 1798629152
+  status: done
+  queued_at: 1798641990
   task_class: verify_only
   executor: opencode
   model: litellm/or-free-nemotron-ultra
   llm_key_alias: chaba
   executor_source: queue
-  attempts: 2
+  attempts: 0
   result: 'exit=1 evin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Failed with result ''exit-code''.
     | devin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Consumed 4.195s CPU time over 4.257s wall
     clock time, 293.2M memory peak.'
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'exit=1 evin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Failed with result ''exit-code''.
+    | devin-task-20261230-180908-found-2026-12-30-fleet-assessm.service: Consumed 4.195s CPU time over 4.257s wall
+    clock time, 293.2M memory peak.'
   runner: tony-omen
   task_id: 20261230-184420-found-2026-12-30-fleet-assessm
   sweep:
@@ -237,5 +238,127 @@ comms:
 - at: 2026-12-30 18:46
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-30 19:46'
+- at: 2026-12-30 21:46
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-30 21:46
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-30 21:46
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-30 21:46
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-30 21:46
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-30 21:47
+  from: chaba
+  text: 'kk-mac defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-30 21:53
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-30 22:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.57 > 0.7)'
+- at: 2026-12-30 22:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-30 22:27
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 23:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.23 > 0.75)'
+- at: 2026-12-31 03:47
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned) [starvation:
+    351 consecutive defers — needs a human look]'
+- at: 2026-12-31 03:47
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned) [starvation:
+    343 consecutive defers — needs a human look]'
+- at: 2026-12-31 03:47
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin [starvation: 357 consecutive
+    defers — needs a human look]'
+- at: 2026-12-31 03:47
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned) [starvation:
+    321 consecutive defers — needs a human look]'
+- at: 2026-12-31 03:47
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin [starvation: 330
+    consecutive defers — needs a human look]'
+- at: 2026-12-31 03:47
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned) [starvation: 349
+    consecutive defers — needs a human look]'
+- at: 2026-12-31 03:48
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned) [starvation:
+    289 consecutive defers — needs a human look]'
+- at: 2026-12-31 03:54
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-31 04:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.29 > 0.7)'
+- at: 2026-12-31 04:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-31 05:50
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.15 > 0.75)'
+- at: 2026-12-31 06:23
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-31 08:39
+  from: devin
+  text: 'OPTION (b) SHIPPED inline 2026-12-31 ~08:45 (dispatch saturated, Devin limit). PR #590 merged: claude-dispatch
+    stamps ~/.local/state/chaba/claude-billing-hold on billing_error in transcript tail; runner-agent claude_billing_hold()
+    (6h TTL) gates claude_lane_ready() + declared-executor claim path — cards defer board-visibly instead of burning
+    attempts. Deployed to omen via sync-runner-tools (runner-agent + claude-dispatch refreshed); hold PRE-STAMPED
+    now so the dead lane is held immediately. Self'
+- at: 2026-12-31 08:39
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-31 12:28
+  from: devin
+  text: 'VERIFIED live 2026-12-31 ~12:10: omen ~/.local/bin/runner-agent + claude-dispatch sha256 match origin/master
+    post-#590; ~/.local/state/chaba/claude-billing-hold stamped (1798681108 billing_error pre-stamped OPS-3768 deploy).
+    claude_lane_ready()/declared-executor claim path gates on the 6h hold — claude cards defer board-visibly, zero
+    attempt burn. Option (a) Anthropic top-up remains Tony''s call; (c) opencode substitution delivered separately
+    via ops-bounded-report (#574-#577, 2 real cards done).'
+- at: 2026-12-31 12:28
+  from: devin
+  text: closed by devin
 claim:
   since: 2026-12-30 18:42
+review_kind: verify

@@ -1,7 +1,7 @@
 id: fleet-status-mddb-growth-metric-likely-b-198301
 title: 'fleet-status mddb growth metric likely bogus: cms +72G/wk on a 5.3G DB'
 column: done
-updated: 2026-12-30 20:14
+updated: 2026-12-30 21:22
 autonomy: t2
 tags:
 - ops
@@ -216,6 +216,16 @@ comms:
 - at: 2026-12-30 20:14
   from: chaba
   text: closed by chaba
+- at: 2026-12-30 21:22
+  from: devin
+  text: 'Items (1) and (3) resolved by investigation - closing card. (1) CHURN SOURCE identified: job-runs collection
+    on mddb-cms churns within its declared 21d/30d retention policy (mddb-jobruns-residue-purge.py exists for ts-less
+    legacy residue; 116k of 707k docs were residue, purge pipeline built). The bloat is bbolt freelist churn - inherent
+    to write-heavy collections, and the scheduled compactor is the designed mitigation. cms compacted 2026-12-29T03:16Z
+    reclaiming 99.6G (104.5G->4.9G live) - system'
+- at: 2026-12-30 21:22
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-30'
 ansible: 'na: metric-source code investigation + fix, no infra mutation'
 claim: {}

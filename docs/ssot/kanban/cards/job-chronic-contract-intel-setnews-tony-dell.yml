@@ -1,7 +1,7 @@
 id: job-chronic-contract-intel-setnews-tony-dell
 title: Chronic job failure — contract-intel-setnews on tony_dell
 column: done
-updated: 2026-12-23 20:08
+updated: 2026-12-30 21:01
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -56,5 +56,10 @@ comms:
   from: devin
   text: 'FIXED 2026-12-23: same root as collect — all logs under ~/contract-intel/ which was missing. Dir created;
     next tick should pass.'
+- at: 2026-12-30 21:01
+  from: devin
+  text: '2026-12-30: latest failure mode was browser-session crash (TargetClosedError on warm goto) — fixed with
+    one full-session retry in contract_set_news.py (5648ffdc681). Prior failures were the born-broken log-dir issue
+    (fixed earlier, first green runs verified). Watch tomorrow 06:50.'
 action:
   status: done

@@ -94,9 +94,20 @@ sections:
         text: Machine learning inference, GPU queue management, embedding services
         tags: [ml, inference, queue]
 
+  - title: Intel iGPU / VA-API Capability (2026-12-30, KNB-3747)
+    icon: 🎬
+    layout: list
+    items:
+      - label: Verdict
+        text: tony-dell (HD 530), mn01 (HD 630), tony-omen (UHD 630) all have Intel iHD 26.1.2 VA-API on /dev/dri/renderD128 with LIBVA_DRIVER_NAME=iHD and tony in group render. GOOD for H.264/HEVC/VP8/VP9/JPEG hardware encode/decode (mn01 4.31x encode / 24.2x decode); NOT for ML, trading math, or headless/GUI Chrome chart rendering (WebGL=false; CPU faster at cast-desktop settings).
+        tags: [igpu, vaapi, capability, verdict]
+      - label: Canonical refs
+        text: Education:Host-Igpu-Evaluation (lesson-8460dd243623, MDDB chaba-lessons :11027); card host-igpu-efficiency-eval-report (KNB-3747); reports docs/reports/host-igpu-evaluation-2026-12-30.md + bench-edu-manage-gate-2026-12-30.md; playbooks infra/ansible/playbooks/{configure-intel-igpu,setup-apt-nopasswd}.yml ([igpu_hosts]); telemetry sudo -n /usr/bin/intel_gpu_top.
+        tags: [pointer, ssot-first]
+
 config:
   version: 1
-  last_updated: 2026-12-08
+  last_updated: 2026-12-30
   maintainer: tony
   related_files:
     - docs/ssot/ssot.mysystem.home.yml

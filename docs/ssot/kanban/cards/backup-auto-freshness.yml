@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-30 19:43
+updated: 2026-12-31 12:03
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -705,6 +705,80 @@ comms:
 - at: 2026-12-30 19:43
   from: chaba
   text: '[backup-freshness-watch] 3 repo(s) failing again — card reopened.'
+- at: 2026-12-30 21:20
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: restic-tony-dell-lab (restic@tony_dell) — no-heartbeat — producer
+    never reported (dead timer/host or heartbeat hook not installed)'
+  req: bfw-restic-tony-dell-lab-new-e0
+- at: 2026-12-30 21:22
+  from: chaba
+  text: '[backup-freshness-watch] RECOVERED: monitor-backup-heartbeat-watchdog — was failing (no-heartbeat — producer
+    never reported (dead timer/host or heartbeat hook not installed)), now green.'
+  req: bfw-monitor-backup-heartbeat-watchdog-rec-e1
+- at: 2026-12-30 21:22
+  from: chaba
+  text: '[backup-freshness-watch] RECOVERED: restic-tony-dell-lab — was failing (no-heartbeat — producer never reported
+    (dead timer/host or heartbeat hook not installed)), now green.'
+  req: bfw-restic-tony-dell-lab-rec-e1
+- at: 2026-12-30 21:22
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-30 21:22
+  from: devin
+  text: 'FIXED 2026-12-30 ~21:25 (devin sweep). The 23-repo alert was stale — all backup repos were actually green
+    (omen recovered). The 3 real findings were declaration gaps, all fixed: (1) dell-restic-lab job had no heartbeat
+    repo — added restic-tony-dell-lab to ssot.backup-repos.yml (commit 99059fe407b on idc03 served checkout); (2)
+    monitor-backup-heartbeat-watchdog drop-in was never installed — backup-heartbeat-converge.yml run on tony-dell
+    installed it + first heartbeat posted 21:20 ok=true; (3) dev'
+- at: 2026-12-30 21:23
+  from: devin
+  text: closed by devin
+- at: 2026-12-30 21:43
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-30 21:43
+  from: chaba
+  text: '[backup-freshness-watch] 2 repo(s) failing again — card reopened.'
+- at: 2026-12-30 21:43
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: repo:restic-tony-dell-lab (undeclared@?) — undeclared-heartbeat-repo
+    — board-api holds heartbeats for ''restic-tony-dell-lab'' not declared in ssot.backup-repos.yml'
+  req: bfw-repo:restic-tony-dell-lab-new-e0
+- at: 2026-12-30 22:44
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-31 02:43
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-31 02:43
+  from: chaba
+  text: '[backup-freshness-watch] 1 repo(s) failing again — card reopened.'
+- at: 2026-12-31 02:43
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: yomi-backup-idc03 (yomi@idc03) — stale — last_ok 26.7h ago > 26h
+    limit — heartbeat-age=26.68h snapshot-age=0.0h'
+  req: bfw-yomi-backup-idc03-new-e2
+- at: 2026-12-31 05:43
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: obsidian-vault-backup-idc03 (vault@idc03) — stale — last_ok 26.7h
+    ago > 26h limit — heartbeat-age=26.71h snapshot-age=0.0h'
+  req: bfw-obsidian-vault-backup-idc03-new-e2
+- at: 2026-12-31 05:43
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: secrets-backup-idc03 (secrets@idc03) — stale — last_ok 26.7h ago
+    > 26h limit — heartbeat-age=26.72h'
+  req: bfw-secrets-backup-idc03-new-e2
+- at: 2026-12-31 06:43
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: restic-idc03-gdrive (restic@idc03) — stale — last_ok 26.2h ago >
+    26h limit — heartbeat-age=26.2h'
+  req: bfw-restic-idc03-gdrive-new-e2
+- at: 2026-12-31 12:03
+  from: chaba
+  text: 'review-sweep(backup-auto-freshness): still failing — backup-heartbeat: 26 repo(s) checked, 4 failing —
+    obsidian-vault-backup-idc03: stale — last_ok 33.0h ago > 26h limit; restic-idc03-gdrive: stale — last_ok 31.5h
+    ago > 26h limit; secrets-backup-idc03: stale — last_ok 33.0h ago > 26h limit; yomi-backup-idc03: stale — last_ok
+    36.0h ago > 26h limit. Card stays in review.'
 action:
   status: done
 spec_verified: '2026-12-29'

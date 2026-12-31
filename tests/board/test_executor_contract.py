@@ -898,6 +898,55 @@ class StagedDispatchShellTest(unittest.TestCase):
             self.assertEqual(err, "")
             shell = sh.call_args.args[0][-1]
             self.assertIn("export OPENCODE_LANES=1", shell)
+            self.assertIn("litellm-devnest.env", shell)
+            self.assertIn(
+                "${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-${LITELLM_KEY_CHABA:-${LITELLM_KEY:-}}}}",
+                shell,
+            )
+
+    def test_opencode_key_shell_defaults_strict_and_rejects_unknown(self):
+        m = _load("runner-agent.py")
+        prefix, err = m._opencode_key_shell("")
+        self.assertEqual(err, "")
+        self.assertIn("litellm-chaba.env", prefix)
+        self.assertIn("litellm-keys.env", prefix)
+        self.assertIn("litellm-devnest.env", prefix)
+        self.assertIn(
+            "export LITELLM_KEY=${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-${LITELLM_KEY_CHABA:-${LITELLM_KEY:-}}}}",
+            prefix,
+        )
+        prefix_ada, err_ada = m._opencode_key_shell("ada")
+        self.assertEqual(err_ada, "")
+        self.assertIn("export LITELLM_KEY=${LITELLM_KEY_ADA:-};", prefix_ada)
+        prefix_bad, err_bad = m._opencode_key_shell("bogus")
+        self.assertEqual(prefix_bad, "")
+        self.assertIn("unknown profile credential alias", err_bad)
+
+    def test_unit_shell_explicit_alias_and_invalid_alias(self):
+        m = _load("runner-agent.py")
+        with tempfile.TemporaryDirectory() as td:
+            taskdir = Path(td) / "task"
+            taskdir.mkdir()
+            (taskdir / "meta.json").write_text(json.dumps({"card": "c"}))
+            wt = Path(td) / "wt"
+            (wt / "v").mkdir(parents=True)
+            (wt / "v/verify.py").write_text("def verify(x): return {}")
+            env = {"id": "job", "timeout_s": 60,
+                   "verifier": {"ref": "v/verify.py"}}
+            with mock.patch.object(m, "opencode_bin",
+                                   return_value="/usr/bin/opencode"), \
+                    mock.patch.object(m, "sh",
+                                      return_value=_proc(0)) as sh:
+                _, _, err = m.launch_profile_dispatch(
+                    _card(llm_key_alias="ada"), env, taskdir, wt, "tid-2")
+            self.assertEqual(err, "")
+            self.assertIn("export LITELLM_KEY=${LITELLM_KEY_ADA:-};",
+                          sh.call_args.args[0][-1])
+            with mock.patch.object(m, "opencode_bin",
+                                   return_value="/usr/bin/opencode"):
+                _, _, err_bad = m.launch_profile_dispatch(
+                    _card(llm_key_alias="bogus"), env, taskdir, wt, "tid-3")
+            self.assertIn("unknown profile credential alias", err_bad)
 
 
 class StagedProfileAdmissionTest(unittest.TestCase):
@@ -2540,6 +2589,120 @@ class ClaudeExecutorContractTest(unittest.TestCase):
     def test_devin_path_unchanged(self):
         """executor=devin still launches DISPATCH with provider from
         model_provider — the claude branch doesn't leak."""
+        card = _card(executor="devin")
+        unit, tid, err = self.mod.start_task(card, "dispatch")
+        self.assertEqual(err, "")
+        argv, kw = self.calls[0]
+        self.assertEqual(argv[0], str(self.mod.DISPATCH))
+        self.assertNotIn("DISPATCH_EFFORT", kw["env"])
+
+
+# ---------------------------------------------- antigravity executor
+
+class AntigravityExecutorContractTest(unittest.TestCase):
+    """executor=antigravity (agy-dispatch sibling lane):
+
+    Same contract as claude/opencode — claimed only where AGY_LANES=1
+    AND agy-dispatch exists, routed to AGY_DISPATCH in start_task,
+    never silently falls back to devin. action.model passes through
+    DISPATCH_MODEL; action.effort becomes DISPATCH_EFFORT; provider is
+    stamped "antigravity" for usage accounting.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("runner-agent.py")
+
+    def setUp(self):
+        m = self.mod
+        self._saved = {k: getattr(m, k) for k in
+                       ("OPENCODE_LANES", "CLAUDE_LANES", "AGY_LANES",
+                        "DISPATCH", "CLAUDE_DISPATCH", "AGY_DISPATCH",
+                        "HOST", "LABELS", "DEVIN_LANE_ON")}
+        self._saved_fn = {k: getattr(m, k) for k in
+                          ("opencode_bin", "push_capable", "shutil_which",
+                           "sh", "dr_module", "enforce_task_limits",
+                           "dt_module", "task_runtime", "api",
+                           "claude_lane_ready", "agy_lane_ready")}
+        m.DISPATCH = str(SCRIPT)
+        # distinct existing path so argv[0] proves which wrapper ran
+        m.AGY_DISPATCH = str(REPO / "scripts/devin/agy-dispatch.sh")
+        m.push_capable = lambda repo: True
+        m.shutil_which = lambda name: True
+        m.HOST = "testhost"
+        m.LABELS = set()
+        m.dr_module = lambda: None
+        m.enforce_task_limits = lambda *a, **k: None
+        m.DEVIN_LANE_ON = False
+        m.dt_module = lambda: None
+        m.task_runtime = lambda: "systemd"
+        m.api = lambda *a, **k: {}
+        m.claude_lane_ready = lambda: False
+        m.agy_lane_ready = lambda: False
+        self.calls = []
+        m.sh = lambda argv, **kw: self.calls.append((argv, kw)) or _proc(
+            0, "fake-agy-tid-456\n")
+
+    def tearDown(self):
+        m = self.mod
+        for k, v in {**self._saved, **self._saved_fn}.items():
+            setattr(m, k, v)
+
+    def test_antigravity_executor_claimable_when_capable(self):
+        self.mod.AGY_LANES = True
+        c = _card(executor="antigravity")
+        self.assertEqual(self.mod.claimable(c), "dispatch")
+
+    def test_antigravity_executor_deferred_when_lanes_off(self):
+        self.mod.AGY_LANES = False
+        c = _card(executor="antigravity")
+        self.assertEqual(self.mod.claimable(c), "")
+        r = self.mod.executor_defer_reason(c)
+        self.assertIn("AGY_LANES=0", r)
+        self.assertIn("never silently fall back", r)
+
+    def test_antigravity_executor_deferred_without_wrapper(self):
+        self.mod.AGY_LANES = True
+        self.mod.AGY_DISPATCH = "/nonexistent/agy-dispatch"
+        c = _card(executor="antigravity")
+        self.assertEqual(self.mod.claimable(c), "")
+        r = self.mod.executor_defer_reason(c)
+        self.assertIn("no agy-dispatch", r)
+
+    def test_antigravity_start_routes_to_agy_dispatch(self):
+        self.mod.AGY_LANES = True
+        unit, tid, err = self.mod.start_task(_card(executor="antigravity"),
+                                             "dispatch")
+        self.assertEqual(err, "")
+        self.assertEqual(unit, "devin-task-fake-agy-tid-456")
+        self.assertEqual(len(self.calls), 1)
+        argv, kw = self.calls[0]
+        self.assertEqual(argv[0], str(REPO / "scripts/devin/agy-dispatch.sh"))
+        self.assertNotEqual(argv[0], str(self.mod.DISPATCH))
+        self.assertEqual(kw["env"]["DISPATCH_EXECUTOR"], "antigravity")
+        self.assertEqual(kw["env"]["DISPATCH_PROVIDER"], "antigravity")
+
+    def test_antigravity_model_and_effort_propagate(self):
+        self.mod.AGY_LANES = True
+        card = _card(executor="antigravity", model="gemini-4-neon-high",
+                     effort="high")
+        unit, tid, err = self.mod.start_task(card, "dispatch")
+        self.assertEqual(err, "")
+        env = self.calls[0][1]["env"]
+        self.assertEqual(env["DISPATCH_MODEL"], "gemini-4-neon-high")
+        self.assertEqual(env["DISPATCH_EFFORT"], "high")
+        self.assertEqual(env["DISPATCH_EXECUTOR"], "antigravity")
+        self.assertEqual(env["DISPATCH_PROVIDER"], "antigravity")
+
+    def test_antigravity_no_effort_leaves_env_unset(self):
+        self.mod.AGY_LANES = True
+        unit, tid, err = self.mod.start_task(_card(executor="antigravity"),
+                                             "dispatch")
+        self.assertEqual(err, "")
+        env = self.calls[0][1]["env"]
+        self.assertNotIn("DISPATCH_EFFORT", env)
+
+    def test_devin_path_unchanged(self):
         card = _card(executor="devin")
         unit, tid, err = self.mod.start_task(card, "dispatch")
         self.assertEqual(err, "")

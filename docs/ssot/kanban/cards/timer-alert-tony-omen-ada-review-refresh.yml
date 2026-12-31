@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ada-review-refresh
 title: Timer ada-review-refresh on tony-omen failing
-column: backlog
-updated: 2026-12-30 13:44
+column: done
+updated: 2026-12-31 09:23
 priority: high
 auto_done_when:
 - job_green:ada-review-refresh@tony_omen
@@ -34,6 +34,12 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 09:23
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-31 09:00 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-31 09:23
+  from: tony
+  text: closed by tony
 spec: Investigate the failure of `ada-review-refresh.service` on host `tony-omen` by inspecting the journal via
   `journalctl --user -u ada-review-refresh.service` and referencing CMS `timer-timeline-tony-omen`. The target host
   is `tony-omen` and the matching repo domain is `chaba` based on fleet ops and systemd service keywords. Constraints
@@ -41,3 +47,5 @@ spec: Investigate the failure of `ada-review-refresh.service` on host `tony-omen
   done-condition is a documented root cause of the timer failure and a plan or fix applied to resolve the systemd
   service error.
 ansible: ansible/playbooks/remediate-timer-alert.yml
+action:
+  status: done

@@ -48,6 +48,14 @@
       {{ (runner_lane_dropins | default({})) | dict2items
          | map(attribute='value') | flatten
          | select('search', 'OPENCODE_LANES=1') | list | length > 0 }}
+    runner_lane_agy_enabled: >-
+      {{ (runner_lane_dropins | default({})) | dict2items
+         | map(attribute='value') | flatten
+         | select('search', 'AGY_LANES=1') | list | length > 0 }}
+    runner_lane_hermes_enabled: >-
+      {{ (runner_lane_dropins | default({})) | dict2items
+         | map(attribute='value') | flatten
+         | select('search', 'HERMES_LANES=1') | list | length > 0 }}
 
   tasks:
     - name: Preflight — opencode binary resolves (OPENCODE_LANES hosts)
@@ -77,6 +85,58 @@
           {{ inventory_hostname }} — install opencode first
           (~/.opencode/bin/opencode or PATH) before enabling the lane.
       when: runner_lane_opencode_enabled | bool
+
+    - name: Preflight — agy binary resolves (AGY_LANES hosts)
+      ansible.builtin.shell: |
+        set -u
+        for c in "${AGY_BIN:-}" "$HOME/.local/bin/agy"; do
+          if [ -n "$c" ] && [ -x "$c" ]; then echo "$c"; exit 0; fi
+        done
+        command -v agy && exit 0
+        exit 1
+      args:
+        executable: /bin/bash
+      register: runner_lane_agy_bin
+      changed_when: false
+      failed_when: false
+      check_mode: false   # read-only probe — run it in --check too
+      when: runner_lane_agy_enabled | bool
+
+    - name: Assert agy binary found
+      ansible.builtin.assert:
+        that:
+          - runner_lane_agy_bin.rc == 0
+        fail_msg: >-
+          AGY_LANES=1 declared but no agy binary resolves on
+          {{ inventory_hostname }} — install agy first
+          (~/.local/bin/agy or PATH) before enabling the lane.
+      when: runner_lane_agy_enabled | bool
+
+    - name: Preflight — hermes binary resolves (HERMES_LANES hosts)
+      ansible.builtin.shell: |
+        set -u
+        for c in "${HERMES_BIN:-}" "$HOME/.local/bin/hermes"; do
+          if [ -n "$c" ] && [ -x "$c" ]; then echo "$c"; exit 0; fi
+        done
+        command -v hermes && exit 0
+        exit 1
+      args:
+        executable: /bin/bash
+      register: runner_lane_hermes_bin
+      changed_when: false
+      failed_when: false
+      check_mode: false   # read-only probe — run it in --check too
+      when: runner_lane_hermes_enabled | bool
+
+    - name: Assert hermes binary found
+      ansible.builtin.assert:
+        that:
+          - runner_lane_hermes_bin.rc == 0
+        fail_msg: >-
+          HERMES_LANES=1 declared but no hermes binary resolves on
+          {{ inventory_hostname }} — install hermes first
+          (~/.local/bin/hermes or PATH) before enabling the lane.
+      when: runner_lane_hermes_enabled | bool
 
     - name: Ensure drop-in directory exists
       ansible.builtin.file:

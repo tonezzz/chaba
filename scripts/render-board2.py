@@ -92,8 +92,15 @@ PAGE = r"""<!doctype html>
     .ex-devin { background:#3b2f63; color:#c4b5fd; }
     .ex-opencode { background:#14352b; color:#6ee7b7; }
     .ex-claude { background:#3a2a12; color:#fbbf24; }
+    .ex-antigravity { background:#10344a; color:#38bdf8; }
     .ex-script { background:#1e293b; color:#94a3b8; }
     .ex-lane { font-size:9px; color:#64748b; }
+    .ex-pill { display:inline-flex; align-items:center; gap:3px; padding:1px 5px;
+               border-radius:4px; border:1px solid #334155; background:#0f172a;
+               font-size:10px; line-height:1.4; cursor:pointer; color:#cbd5e1;
+               white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+    .ex-pill:hover { border-color:#64748b; background:#1e293b; }
+    .ex-pill.on { border-color:#38bdf8; background:#0c2d42; color:#e0f2fe; }
     .col-list { flex:1; min-height:0; overflow-y:auto; padding:2px 6px 6px; }
     .col.drop-hint { border-color:#38bdf8; background:#152238; }
     .col.drop-hint .col-head { color:#7dd3fc; }
@@ -115,6 +122,9 @@ PAGE = r"""<!doctype html>
        hide them with the column strip like the card list (inert on
        board2/3 where #lanes-panel stays in the rail) */
     .col.collapsed #fleet-panel, .col.collapsed #lanes-panel { display:none; }
+    /* board4: give doing extra width when Fleet/Lanes docks are mounted so
+       the host table & executor pills breathe without crowding other columns */
+    .col[data-col="doing"]:not(.collapsed):has(#fleet-panel) { flex:1.65 1 0; min-width:340px; }
     .col-tog { font-size:10px; color:#64748b; line-height:1; }
     .col.collapsed .col-tog { transform:rotate(90deg); }
 
@@ -179,8 +189,20 @@ PAGE = r"""<!doctype html>
       0%{box-shadow:0 0 0 0 rgba(56,189,248,.6);}
       70%{box-shadow:0 0 0 6px rgba(56,189,248,0);}
       100%{box-shadow:0 0 0 0 rgba(56,189,248,0);} }
+    /* fleet host dot — green pulse = actively claiming (board4 table) */
+    .fdot-live { animation:fdotpulse 1.6s infinite; }
+    /* narrow viewports: tighten the fleet table so it fits the doing
+       column instead of relying on overflow scroll alone */
+    @media (max-width: 900px) {
+      #fleet-panel table { font-size:10px; }
+      #fleet-panel td, #fleet-panel th { padding-right:4px; }
+    }
+    @keyframes fdotpulse {
+      0%{box-shadow:0 0 0 0 rgba(110,231,183,.55);}
+      70%{box-shadow:0 0 0 5px rgba(110,231,183,0);}
+      100%{box-shadow:0 0 0 0 rgba(110,231,183,0);} }
     @media (prefers-reduced-motion: reduce) {
-      .card.has-live.inview .act-dot { animation:none; } }
+      .card.has-live.inview .act-dot, .fdot-live { animation:none; } }
 
     /* generic label/value rows — used by the card-detail Activity table */
     .cp-rows { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:12px; color:#cbd5e1; }
@@ -445,10 +467,31 @@ function cardsFor(t) {
   if (t === 'done') hit.sort((a,b) => String(b.updated||'').localeCompare(String(a.updated||'')));
   return hit;
 }
+const EX_ALIAS = {agy: 'antigravity', oc: 'opencode'};
+function effExec(c) {
+  const a = (c && c.action) || {};
+  if (a.executor) return String(a.executor);
+  if (a.lane === 'codemod') return 'script';
+  if (a.lane === 'nlm_batch') return 'nlm_batch';
+  if (a.lane === 'manual') return 'manual';
+  return 'auto';
+}
+function activeExFilter() {
+  const m = String(q || '').toLowerCase().match(/(?:^|\s)(?:ex|executor):([a-z0-9_-]+)/);
+  if (!m) return '';
+  return EX_ALIAS[m[1]] || m[1];
+}
 function matchQ(c, qq) {
   if (!qq) return true;
   const hay = ((c.title||'')+' '+c.id+' '+(c.ref||'')+' '+(c.brief||'')+' '+(c.note||'')+' '+(c.program||'')).toLowerCase();
-  return qq.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+  return qq.toLowerCase().trim().split(/\s+/).every(w => {
+    const em = w.match(/^(?:ex|executor):([a-z0-9_-]+)$/);
+    if (em) {
+      const want = EX_ALIAS[em[1]] || em[1];
+      return effExec(c).toLowerCase() === want;
+    }
+    return hay.includes(w);
+  });
 }
 // card-level ask — one standing decision per card, schema
 // ask: {question, options[]} (board-structured-responses). Option
@@ -524,10 +567,16 @@ function claimAge(c) {
   return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') + 'm';
 }
 const EX_GLYPH = {devin: ['⚡', 'ex-devin'], opencode: ['🔧', 'ex-opencode'],
-                  claude: ['🧠', 'ex-claude'], script: ['📜', 'ex-script'],
-                  ollama: ['🦙', 'ex-script'], free_lane: ['🔧', 'ex-opencode']};
+                  claude: ['🧠', 'ex-claude'], antigravity: ['✦', 'ex-antigravity'],
+                  script: ['📜', 'ex-script'], ollama: ['🦙', 'ex-script'],
+                  free_lane: ['🔧', 'ex-opencode']};
+const EX_COLOR = {antigravity: '#38bdf8', opencode: '#34d399', devin: '#a78bfa',
+                  claude: '#fbbf24', script: '#94a3b8', nlm_batch: '#c084fc',
+                  kk_mac_local: '#2dd4bf', manual: '#64748b', auto: '#475569'};
+const EX_LABEL = {antigravity: 'agy', opencode: 'opencode', devin: 'devin',
+                  claude: 'claude', script: 'script', auto: 'auto'};
 function exBadge(a) {
-  const ex = a.executor || a.lane || '';
+  const ex = (a && (a.executor || a.lane)) || '';
   const g = EX_GLYPH[ex];
   if (!g) return '';
   return `<span class="ex ${g[1]}" title="executor: ${esc(ex)}">${g[0]}</span>`;
@@ -596,6 +645,12 @@ function rowHtml(c, ctx) {
     (nat ? `<span class="badge bg-slate-700/80 text-slate-300" title="attachments">📎${nat}</span> ` : '') +
     (ny ? `<span class="badge bg-amber-800/80 text-amber-100" title="open requests/asks">❓${ny}</span> ` : '') +
     (ncm ? `<span class="badge bg-slate-700/80 text-slate-300" title="comments">💬${ncm}</span>` : '') +
+    (() => { const sg = (typeof SUGGEST !== 'undefined') ? SUGGEST[c.id] : null;
+      if (!sg) return '';
+      const short = {close: '✓close', retry: '↺retry', queue: '▶queue'}[sg.do] || sg.label;
+      const cls = {close: 'bg-teal-800/80 text-teal-100', retry: 'bg-red-800/80 text-red-100',
+                   queue: 'bg-sky-800/70 text-sky-200'}[sg.do] || 'bg-slate-700/80 text-slate-300';
+      return `<span class="badge ${cls}" title="suggested: ${esc(sg.label)}${sg.reason ? ' — ' + esc(sg.reason) : ''}">💡${esc(short)}</span> `; })() +
     `</div></div>`;
 }
 
@@ -1117,20 +1172,19 @@ function nyItemHtml(it) {
 let lanesData = {q: null, dl: null, br: null, err: 0};
 async function pollLanes() {
   try {
-    // board4 adds two cheap reads for the fleet dock: /health (api
-    // uptime + outbox/wp-write vitals) and /lock-stats (held locks)
-    const extra = B4 ? [getApi('/health'), getApi('/lock-stats')] : [];
+    // board4 adds three cheap reads for the fleet dock: /health (api
+    // uptime + outbox/wp-write vitals), /lock-stats (held locks) and
+    // /fleet-vitals (latest host-vitals snapshot — load/mem/disk per
+    // host from the fleet-status producer, ~daily cadence)
+    const extra = B4 ? [getApi('/health'), getApi('/lock-stats'),
+                        getApi('/fleet-vitals')] : [];
     const [q, dl, br, ...rest] = await Promise.all([
       getApi('/queue'), getApi('/devin-lane'), getApi('/brake'), ...extra]);
     lanesData = {q, dl, br, hlth: rest[0] || null,
-                 locks: rest[1] || null, err: 0};
+                 locks: rest[1] || null, fv: rest[2] || null, err: 0};
   } catch (e) { lanesData.err++; }
   renderLanes();
   if (B4) renderFleet();
-}
-function laneOf(c) {
-  const a = c.action || {};
-  return a.lane || (a.executor ? 'free_lane' : 'unassigned');
 }
 function renderLanes() {
   const el = document.getElementById('lanes-panel');
@@ -1140,14 +1194,15 @@ function renderLanes() {
   if (el.className !== cls) el.className = cls;
   const {q, dl, br} = lanesData;
   const queued = (q && Array.isArray(q.queued)) ? q.queued : [];
-  // per-lane rows
-  const lanes = {};
+  const hosts = (q && q.hosts && typeof q.hosts === 'object') ? q.hosts : {};
+  // group queued depth by effective executor (not mislabeling unset lane as free_lane)
+  const exCounts = {};
   let leaks = 0;
   for (const c of queued) {
-    const ln = laneOf(c);
-    lanes[ln] = (lanes[ln] || 0) + 1;
+    const ex = effExec(c);
+    exCounts[ex] = (exCounts[ex] || 0) + 1;
     const a = c.action || {};
-    if ((a.lane || 'free_lane') === 'free_lane' && a.executor === 'devin') leaks++;
+    if (a.lane === 'free_lane' && a.executor === 'devin') leaks++;
   }
   const nowS = Date.now() / 1000;
   let html = '';
@@ -1164,46 +1219,120 @@ function renderLanes() {
     html += `<div class="border border-red-700/50 rounded p-2 mb-1.5 bg-red-950/30 text-xs text-red-200">` +
       `⛔ <b>${esc(b.fam)}</b> brake ${esc(b.sig)} — ${mins}m left${b.by ? ' · by ' + esc(b.by) : ''}</div>`;
   }
-  // devin lane caps
+  // devin semaphore summary (fixes stats.days[today] lookup + surfaces would_deny)
+  const dayStats = (dl && dl.stats && dl.stats.days && dl.stats.today)
+    ? dl.stats.days[dl.stats.today] : null;
   if (dl && dl.ok !== false) {
     const inflight = dl.inflight || 0;
-    const stats = (dl.stats && dl.stats.today) ? dl.stats.today : null;
-    html += `<div class="text-xs text-slate-300 mb-1">devin lane: cap <b>${dl.cap}</b>` +
-      (dl.effective_cap !== dl.cap ? ` → effective <b class="text-amber-300">${dl.effective_cap}</b>` : '') +
-      ` · inflight <b>${inflight}</b>` +
-      (stats && typeof stats === 'object' && stats.rate_limits ? ` · <span class="text-amber-300">${stats.rate_limits} rate-limits today</span>` : '') +
+    const deny = dl.would_deny || '';
+    const denyRetry = (typeof dl.retry_after_s === 'number' && dl.retry_after_s > 0)
+      ? Math.round(dl.retry_after_s / 3600) + 'h' : '';
+    html += `<div class="text-[11px] text-slate-300 mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">` +
+      `<span class="whitespace-nowrap">devin sem: cap <b>${dl.cap}</b>` +
+      (dl.effective_cap !== dl.cap ? ` → <b class="text-amber-300">${dl.effective_cap}</b>` : '') +
+      ` · inflight <b>${inflight}</b></span>` +
+      (dayStats && dayStats.rate_limits ? `<span class="text-amber-300 whitespace-nowrap">${dayStats.rate_limits} 429s</span>` : '') +
+      (deny ? `<span class="px-1 rounded bg-red-950/70 border border-red-700/60 text-red-200 text-[10px] whitespace-nowrap">⛔ ${esc(deny)}${denyRetry ? ' · ' + denyRetry : ''}</span>` : '') +
       `</div>`;
   }
-  // inflight lease rows — what is actually running right now
+  // aggregate per-executor readiness + active runs from /ready meta
+  const poolHosts = {}, poolHold = {}, poolAct = {}, poolCap = {}, poolMeta = {};
+  const liveSeen = new Set();
+  const liveRows = [];
+  for (const [h, hb] of Object.entries(hosts)) {
+    const hs = String(h).replace(/^tony-/, '');
+    const m = (hb && hb.meta) || {};
+    const mlanes = (m.lanes && typeof m.lanes === 'object') ? m.lanes : {};
+    const hCap = (typeof m.cap === 'number' && m.cap > 0) ? m.cap : 0;
+    const unavail = hb && hb.avail && hb.avail !== 'ok';
+    if (!hb.stale && !unavail) {
+      for (const [ln, info] of Object.entries(mlanes)) {
+        if (info && info.ok) {
+          (poolHosts[ln] || (poolHosts[ln] = [])).push(hs);
+          if (hCap) poolCap[ln] = (poolCap[ln] || 0) + hCap;
+          if (!poolMeta[ln] && (info.auth || info.model)) poolMeta[ln] = info;
+        } else if (info && info.hold) {
+          (poolHold[ln] || (poolHold[ln] = [])).push(hs);
+        }
+      }
+    }
+    for (const act of ((hb && hb.active) || [])) {
+      const cid = act.id || '';
+      const ex = act.ex || '';
+      if (ex) poolAct[ex] = (poolAct[ex] || 0) + 1;
+      if (cid) {
+        liveSeen.add(cid);
+        liveRows.push({cid, host: h, ex, unit: act.unit || ''});
+      }
+    }
+  }
   const leases = (dl && Array.isArray(dl.leases)) ? dl.leases : [];
-  if (leases.length) {
-    html += '<div class="mt-1">' + leases.map(l => {
-      const cid = l.card || l.key || '';
-      const short = cid.length > 42 ? cid.slice(0, 41) + '…' : cid;
-      return `<div class="text-xs text-sky-200" title="${esc(cid)}">▶ ${esc(short)} <span class="text-slate-500">on ${esc(l.host || '?')}</span></div>`;
-    }).join('') + '</div>';
+  for (const l of leases) {
+    const cid = l.card || l.key || '';
+    if (cid && !liveSeen.has(cid)) {
+      liveSeen.add(cid);
+      liveRows.push({cid, host: l.host || '?', ex: 'devin', unit: ''});
+    }
   }
-  // per-lane depth rows — board4 prepends a stacked share bar (same
-  // data, shape-first); the host strip moved to the fleet dock
-  const names = Object.keys(lanes).sort();
-  if (B4 && names.length) {
-    const lt = names.reduce((s, ln) => s + lanes[ln], 0);
-    const bar = names.map(ln => {
-      const hue = [...ln].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 360;
-      return `<div style="width:${(lanes[ln] / lt * 100).toFixed(1)}%;background:hsl(${hue} 60% 50%)" title="${esc(ln)} ${lanes[ln]}"></div>`;
+  // unified executor pool strip (clickable -> toggles ex:<name> filter)
+  const corePools = ['antigravity', 'opencode', 'devin', 'claude'];
+  const extraPools = Object.keys(exCounts).filter(k => !corePools.includes(k)).sort();
+  const pools = corePools.concat(extraPools);
+  const curEx = activeExFilter();
+  html += '<div class="flex flex-wrap gap-1 mb-1">';
+  for (const p of pools) {
+    const qn = exCounts[p] || 0;
+    const g = EX_GLYPH[p];
+    const lbl = EX_LABEL[p] || p;
+    const ready = (poolHosts[p] || []).sort();
+    const hold = poolHold[p] || [];
+    const an = poolAct[p] || (p === 'devin' && dl ? (dl.inflight || 0) : 0);
+    const metaInfo = poolMeta[p];
+    const modelShort = metaInfo && metaInfo.model
+      ? String(metaInfo.model).replace(/^gemini-\d+-/, '') : '';
+    const bits = [];
+    if (ready.length) bits.push(ready.join(','));
+    else if (hold.length) bits.push('hold');
+    if (an) bits.push(an + (poolCap[p] ? '/' + poolCap[p] : ''));
+    if (qn) bits.push(qn + 'q');
+    const tipParts = [`click to filter board by ex:${p}`,
+      `${qn} queued`, `${an} active`];
+    if (ready.length) tipParts.push(`ready: ${ready.join(', ')}`);
+    if (hold.length) tipParts.push(`billing hold: ${hold.join(', ')}`);
+    if (metaInfo && metaInfo.model) tipParts.push(`default: ${metaInfo.auth || '?'} · ${metaInfo.model}`);
+    html += `<button type="button" class="ex-pill${curEx === p ? ' on' : ''}" data-exfilter="${esc(p)}" title="${esc(tipParts.join(' · '))}">` +
+      `${g ? `<span class="ex ${g[1]}" style="margin:0">${g[0]}</span>` : ''}` +
+      `<span>${esc(lbl)}</span>` +
+      (bits.length ? `<span class="text-slate-400 text-[9px]">${esc(bits.join(' '))}</span>` : '') +
+      `</button>`;
+  }
+  html += '</div>';
+  // stacked share bar grouped by effective executor
+  const barNames = Object.keys(exCounts).sort();
+  if (B4 && barNames.length) {
+    const lt = barNames.reduce((s, ln) => s + exCounts[ln], 0);
+    const bar = barNames.map(ln => {
+      const col = EX_COLOR[ln] || '#64748b';
+      return `<div style="width:${(exCounts[ln] / lt * 100).toFixed(1)}%;background:${col}" title="${esc(ln)} ${exCounts[ln]}"></div>`;
     }).join('');
-    html += `<div class="mb-0.5" style="display:flex;height:5px;border-radius:3px;overflow:hidden;background:#1e293b">${bar}</div>`;
+    html += `<div class="mb-1" style="display:flex;height:5px;border-radius:3px;overflow:hidden;background:#1e293b">${bar}</div>`;
   }
-  if (names.length) {
-    html += '<div class="text-xs text-slate-400">' + names.map(ln =>
-      `${esc(ln)} <b class="text-slate-200">${lanes[ln]}</b>`).join(' · ') + '</div>';
-  } else {
+  // all-executors live runs list (deduped /ready active[] + devin leases)
+  if (liveRows.length) {
+    html += '<div class="mt-0.5 mb-1">' + liveRows.slice(0, 6).map(r => {
+      const short = r.cid.length > 38 ? r.cid.slice(0, 37) + '…' : r.cid;
+      const g = EX_GLYPH[r.ex];
+      return `<div class="text-[11px] text-sky-200 truncate" title="${esc(r.cid)} ${esc(r.unit || '')}">` +
+        `${g ? `<span class="ex ${g[1]}">${g[0]}</span> ` : '▶ '}${esc(short)} ` +
+        `<span class="text-slate-500">on ${esc(String(r.host || '?').replace(/^tony-/, ''))}</span></div>`;
+    }).join('') +
+      (liveRows.length > 6 ? `<div class="text-[10px] text-slate-600">+${liveRows.length - 6} more running</div>` : '') +
+      '</div>';
+  } else if (!queued.length) {
     html += '<div class="text-[11px] text-slate-600 italic">queue empty</div>';
   }
   if (leaks) html += `<div class="text-xs text-amber-300 mt-1">⚠ ${leaks} free_lane card${leaks > 1 ? 's' : ''} pinned executor=devin (KNB-2301 leak)</div>`;
-  // per-host runner readiness strip — hosts{} ships in /queue already:
-  // heartbeat staleness + active dispatch count at a glance.
-  // board4: subsumed by the fleet dock's richer per-host rows.
+  // per-host runner readiness strip (board2/3 only — board4 uses Fleet dock)
   if (!B4 && q && q.hosts && typeof q.hosts === 'object') {
     const hs = Object.entries(q.hosts).map(([name, h]) => {
       const act = (h.active || []).length;
@@ -1217,8 +1346,6 @@ function renderLanes() {
   const hw = q && Array.isArray(q.human_waiting) ? q.human_waiting.length : 0;
   if (hw) {
     if (B4) {
-      // owner breakdown — 'human' waits on Tony, 'unserved' is a lane
-      // contract gap chaba owns (same _wait_kind split /queue uses)
       const kinds = {};
       for (const w of q.human_waiting) {
         const k = w.owner || w.kind || '?';
@@ -1233,7 +1360,7 @@ function renderLanes() {
   if (lanesData.err) html += `<div class="text-[10px] text-slate-600 mt-1">lane read failing — showing last good</div>`;
   const total = queued.length + brakes.length;
   const full = dockHeadHtml('Lanes', total, collapsed,
-    'lane/dispatch state at one glance — queued depth, brakes, caps (read-only, 30s refresh)') +
+    'executor/lane state at one glance — ready pools, caps, active runs, click pill to filter (read-only, 30s refresh)') +
     `<div class="dock-body">${html}</div>`;
   if (el.dataset.lanesig === full) return;
   el.dataset.lanesig = full;
@@ -1417,9 +1544,28 @@ document.addEventListener('click', async (e) => {
   if (el) { toggleDock(el.closest('.dock')); return; }
   el = e.target.closest('.tk-head');
   if (el) { toggleTicker(); return; }
+  el = e.target.closest('[data-exfilter]');
+  if (el) {
+    const want = el.dataset.exfilter;
+    const cur = String(q || '').trim().split(/\s+/).filter(t => t && !/^(?:ex|executor):/i.test(t));
+    if (activeExFilter() !== want) cur.push('ex:' + want);
+    q = cur.join(' ');
+    const qi = document.getElementById('q');
+    if (qi) qi.value = q;
+    localStorage.setItem('b2-q', q);
+    renderBoard();
+    renderLanes();
+    return;
+  }
   el = e.target.closest('.act,.abtn');
   if (el && el.dataset.do && el.dataset.id) {
-    const r = await api('/action', {id: el.dataset.id, do: el.dataset.do});
+    const body = {id: el.dataset.id, do: el.dataset.do};
+    if (el.dataset.do === 'queue') {
+      const mbody = document.getElementById('dmodal-body');
+      const pick = mbody ? mbody.querySelector(`.ex-pick[data-id="${CSS.escape(el.dataset.id)}"]`) : null;
+      if (pick && pick.value) body.executor = pick.value;
+    }
+    const r = await api('/action', body);
     toast(r && r.ok === false ? (r.error || 'refused') : el.dataset.do + ' ok');
     await load();
     return;
@@ -1531,6 +1677,67 @@ function activityHtml(c) {
     `</div></div>`;
 }
 
+// respond panel (card respond-panel): the consolidated "what do you need
+// from me" surface at the bottom of the card modal — open questions,
+// the suggested verb (from close-assessments.json suggestions), every
+// other status-valid verb, and a one-line why. All controls reuse the
+// existing delegated handlers (.act/.abtn -> /action, .mv -> move,
+// .rq-opt/.ask-opt -> /respond) — nothing here mutates directly.
+function respondPanelHtml(c) {
+  const a = c.action || {};
+  const st = a.status || 'idle';
+  const col = c.column || 'backlog';
+  const sg = SUGGEST[c.id];
+  const w = waitInfo(c);
+  const asks = [];
+  const ao = askOf(c);
+  if (ao && ao.question && ao.status !== 'answered')
+    asks.push({q: ao.question, ctl: askAnswerHtml(c)});
+  for (const r of (c.requests || []))
+    if (r.status !== 'answered')
+      asks.push({q: r.ask, ctl: reqAnswerHtml(c, r)});
+  const live = ['running', 'claimed', 'starting', 'verifying'].includes(st);
+  const B = 'act abtn text-xs rounded px-2 py-1';
+  const id = esc(c.id);
+  let verbs = '';
+  if (st === 'queued')
+    verbs += `<button class="${B} bg-amber-700 hover:bg-amber-600 text-white" data-do="hold" data-id="${id}">⏳ cancel queue</button> `;
+  else if (live)
+    verbs += `<span class="text-xs text-sky-300 self-center">⚙ ${esc(st)} — runner owns it</span> `;
+  else {
+    if (['failed', 'error', 'stalled', 'done'].includes(st))
+      verbs += `<button class="${B} bg-slate-700 hover:bg-slate-600" data-do="retry" data-id="${id}">↺ retry</button> `;
+    if (col !== 'done')
+      verbs += `<button class="${B} ${sg && sg.do === 'close' ? 'bg-teal-700 hover:bg-teal-600' : 'bg-emerald-800 hover:bg-emerald-700'} text-white" data-do="close" data-id="${id}">${sg && sg.do === 'close' ? '✓ safe-close' : '✓ close'}</button> `;
+    if (!['human', 'unserved'].includes(w.kind)
+        && !['queued', 'running', 'done'].includes(st)
+        && (a.type || !['doing', 'done', 'verified', 'review'].includes(col)))
+      verbs += `<button class="${B} ${sg && sg.do === 'queue' ? 'bg-sky-600 hover:bg-sky-500' : 'bg-sky-800 hover:bg-sky-700'} text-white" data-do="queue" data-id="${id}">▶ queue</button> `;
+  }
+  const mvSel = col !== 'done'
+    ? `<select class="mv text-xs bg-slate-800 border border-slate-700 rounded px-2 py-1" data-id="${id}">` +
+      `<option value="">move to…</option>` +
+      (DATA.columns || []).map(x => `<option ${x.id === col ? 'selected' : ''}>${esc(x.id)}</option>`).join('') +
+      `</select>` : '';
+  const why = (sg && sg.reason)
+    || (w && w.kind !== 'triage' ? (w.next || w.reason) : '')
+    || (a.last_failure ? 'last failure: ' + String(a.last_failure).slice(0, 120) : '');
+  if (!asks.length && !verbs && !mvSel && !why) return '';
+  let h = `<div class="mt-4 border border-slate-700/60 rounded-lg bg-slate-900/40 p-3">` +
+    `<div class="text-[10px] uppercase tracking-wide text-slate-400 mb-1.5">✋ respond</div>`;
+  if (asks.length)
+    h += `<div class="text-xs text-amber-300 mb-1">❓ ${asks.length} question${asks.length > 1 ? 's' : ''} need${asks.length > 1 ? '' : 's'} an answer</div>`;
+  for (const q of asks)
+    h += `<div class="text-xs text-slate-300 mb-0.5">· ${esc(q.q)}</div>` + q.ctl;
+  if (sg)
+    h += `<div class="text-[11px] mt-1 ${sg.do === 'close' ? 'text-teal-300' : 'text-amber-300'}">💡 suggested: <b>${esc(sg.label)}</b>${sg.reason ? ' — ' + esc(sg.reason) : ''}</div>`;
+  if (verbs || mvSel)
+    h += `<div class="flex flex-wrap gap-1.5 mt-2 items-center">${verbs}${mvSel}</div>`;
+  if (why && !sg)
+    h += `<div class="text-[10px] text-slate-500 mt-1">${esc(why)}</div>`;
+  return h + '</div>';
+}
+
 function detailHtml(c) {
   const a = c.action || {};
   const ca = CLOSE_AS[c.id];
@@ -1539,7 +1746,7 @@ function detailHtml(c) {
     <div class="text-xs text-slate-500 mt-0.5">${c.ref?`<span class="text-sky-400 font-semibold">${esc(c.ref)}</span> · `:''}${esc(c.id)} · ${esc(c.column||'backlog')} ${c.priority?'· '+esc(c.priority):''}</div>
     <div class="mt-1 flex gap-1 flex-wrap">${badgeHtml(c, c.column || 'backlog')}</div></div>
     <div class="flex flex-col gap-1 items-end shrink-0">
-      ${!['queued','running','done'].includes(a.status||'idle') && !['human','unserved'].includes(waitInfo(c).kind) && (a.type || !['doing','done','verified','review'].includes(c.column||'')) ? `<button class="act text-xs bg-sky-700 hover:bg-sky-600 rounded px-2.5 py-1" data-do="queue" data-id="${esc(c.id)}" title="queue for dispatch — repo defaults to chaba unless action.repo is set">▶ Start</button>`:''}
+      ${!['queued','running','done'].includes(a.status||'idle') && !['human','unserved'].includes(waitInfo(c).kind) && (a.type || !['doing','done','verified','review'].includes(c.column||'')) ? `<div class="flex items-center gap-1"><select class="ex-pick text-xs bg-slate-800 border border-slate-700 rounded px-1.5 py-1" data-id="${esc(c.id)}" title="executor override when queueing"><option value=""${!a.executor?' selected':''}>auto</option><option value="antigravity"${a.executor==='antigravity'?' selected':''}>✦ agy</option><option value="opencode"${a.executor==='opencode'?' selected':''}>🔧 opencode</option><option value="claude"${a.executor==='claude'?' selected':''}>🧠 claude</option><option value="devin"${a.executor==='devin'?' selected':''}>⚡ devin</option></select><button class="act text-xs bg-sky-700 hover:bg-sky-600 rounded px-2.5 py-1" data-do="queue" data-id="${esc(c.id)}" title="queue for dispatch — repo defaults to chaba unless action.repo is set">▶ Start</button></div>`:''}
       ${c.column !== 'done' ? `<button class="act text-xs ${ca ? 'bg-teal-700 hover:bg-teal-600' : 'bg-emerald-800 hover:bg-emerald-700'} rounded px-2.5 py-1" data-do="close" data-id="${esc(c.id)}">${ca ? '✓ safe-close' : '✓ close'}</button>`:''}
       <select class="mv text-xs bg-slate-800 border border-slate-700 rounded px-2 py-1" data-id="${esc(c.id)}">
         <option value="">move to…</option>
@@ -1548,6 +1755,9 @@ function detailHtml(c) {
     </div></div>`;
   if (ca) h += `<div class="text-[10px] text-teal-300/70 mt-1">assessment: close-candidate score ${ca.score}` +
     (ca.signals && ca.signals.length ? ` — ${esc(ca.signals.slice(0,3).join('; '))}` : '') + `</div>`;
+  const sg = SUGGEST[c.id];
+  if (sg) h += `<div class="text-[10px] text-amber-300/80 mt-1">suggested: <b>${esc(sg.label)}</b>` +
+    (sg.reason ? ` — ${esc(sg.reason)}` : '') + `</div>`;
   if (c.brief) h += `<div class="mt-3 border-l-4 border-sky-400 bg-sky-900/25 rounded-r px-3 py-2">` +
     `<div class="text-[10px] uppercase tracking-wide text-sky-300/80 mb-0.5">In plain terms</div>` +
     `<div class="text-[15px] leading-snug text-sky-50 whitespace-pre-wrap">${esc(c.brief)}</div></div>`;
@@ -1566,6 +1776,7 @@ function detailHtml(c) {
     h += '<div class="mt-4"><div class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">Comms</div>' +
       log.map(m => `<div class="text-xs border-l-2 border-slate-700 pl-2 py-1"><span class="text-slate-500">${esc(m.at||m.ts||'')} · ${esc(m.from||m.who||'')}</span><br>${esc(m.text||m.msg||'')}${attachHtml(m.text||m.msg||'')}</div>`).join('') + '</div>';
   }
+  h += respondPanelHtml(c);
   h += `<div class="flex gap-1.5 mt-4"><input id="cm" class="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs" placeholder="comment…">` +
        `<button id="cm-btn" class="text-xs bg-slate-700 hover:bg-slate-600 rounded px-3">Post</button></div>`;
   return h;
@@ -1836,12 +2047,14 @@ async function fetchDeltaCards() {
 // its close button to 'safe-close' when the card is flagged. Fetched once
 // per load — the file only changes on re-render.
 let CLOSE_AS = {};
+let SUGGEST = {};
 async function refreshCloseAssess() {
   try {
     const r = await fetch('close-assessments.json?t=' + Date.now(), {cache: 'no-store'});
     const j = await r.json();
     CLOSE_AS = (j && j.assessments) || {};
-  } catch (e) { CLOSE_AS = {}; }
+    SUGGEST = (j && j.suggestions) || {};
+  } catch (e) { CLOSE_AS = {}; SUGGEST = {}; }
 }
 
 async function load() {
@@ -2084,6 +2297,17 @@ B4_BLOCK_JS = r"""
 // it inside the doing column on every board render
 { const _rl = document.querySelector('#rail #lanes-panel');
   if (_rl) _rl.remove(); }
+// fleet table column sort — null key keeps the default
+// active→eligible→name order; delegated click survives board re-renders
+let fleetSortKey = null, fleetSortDir = 1;
+document.getElementById('board').addEventListener('click', (e) => {
+  const th = e.target.closest('th[data-fsort]');
+  if (!th) return;
+  const k = th.dataset.fsort;
+  if (fleetSortKey === k) fleetSortDir = -fleetSortDir;
+  else { fleetSortKey = k; fleetSortDir = 1; }
+  renderFleet();
+});
 function hostShort(h) { return String(h || '?').replace(/^tony-/, ''); }
 function agoS(s) {
   s = Math.max(0, Math.round(s || 0));
@@ -2124,7 +2348,7 @@ function renderFleet() {
   const collapsed = !!panelCollapsed.fleet;
   const cls = 'dock' + (collapsed ? ' collapsed' : '');
   if (el.className !== cls) el.className = cls;
-  const {q, hlth, locks} = lanesData;
+  const {q, hlth, locks, fv} = lanesData;
   const queued = (q && Array.isArray(q.queued)) ? q.queued : [];
   const claimed = (q && Array.isArray(q.claimed)) ? q.claimed : [];
   const waiting = (q && Array.isArray(q.human_waiting)) ? q.human_waiting : [];
@@ -2169,45 +2393,160 @@ function renderFleet() {
     ((hosts[b].active || []).length - (hosts[a].active || []).length)
     || ((canClaim[b] || 0) - (canClaim[a] || 0))
     || a.localeCompare(b));
+  // host vitals — /fleet-vitals is the fleet-status producer's latest
+  // snapshot (~daily cadence, not live). Normalize dash/underscore so
+  // queue host ids match probe aliases; a stale/missing/failed read
+  // renders cells dimmed or '—', never a crash.
+  const fvHosts = (fv && fv.ok !== false && fv.hosts
+                   && typeof fv.hosts === 'object') ? fv.hosts : {};
+  const fvBy = {};
+  for (const [k, v] of Object.entries(fvHosts))
+    fvBy[String(k).replace(/-/g, '_')] = v;
+  const fvAge = (fv && typeof fv.age_s === 'number') ? fv.age_s : null;
+  const fvStale = fvAge == null || fvAge > ((fv && fv.stale_after_s) || 93600)
+                  || !!(fv && fv.stale);
+  const vitCell = (h) => {
+    const v = fvBy[String(h).replace(/-/g, '_')];
+    if (!v)
+      return '<td class="pr-2 py-px text-slate-700" title="no vitals snapshot for this host">—</td>';
+    const num = x => (typeof x === 'number' && isFinite(x)) ? x : null;
+    const ld = num(v.load), mem = num(v.mem_avail), dsk = num(v.disk);
+    const memC = mem == null ? 'text-slate-600'
+      : mem < 5 ? 'text-red-400' : mem < 10 ? 'text-amber-300'
+      : 'text-slate-300';
+    const dskC = dsk == null ? 'text-slate-600'
+      : dsk > 95 ? 'text-red-400' : dsk > 85 ? 'text-amber-300'
+      : 'text-slate-300';
+    const bits = [`load1 ${ld == null ? '?' : ld.toFixed(2)}`,
+                  `mem avail ${mem == null ? '?' : mem + '%'}`,
+                  `disk used ${dsk == null ? '?' : dsk + '%'}`];
+    if (num(v.failed)) bits.push(`${v.failed} failed unit(s)`);
+    if (v.reboot) bits.push('reboot required');
+    if (num(v.upgradable)) bits.push(`${v.upgradable} upgradable pkgs`);
+    const tip = `vitals snapshot ${fv && fv.at ? fv.at : '?'} ` +
+      `(${fvAge == null ? '?' : agoS(fvAge)} ago)` +
+      (fvStale ? ' — STALE' : '') + '\n' + bits.join(' · ');
+    return `<td class="pr-2 py-px whitespace-nowrap${fvStale ? ' opacity-60' : ''}" title="${esc(tip)}">` +
+      `<span class="text-slate-400">${ld == null ? '·' : ld.toFixed(2)}</span> ` +
+      `<span class="${memC}">${mem == null ? '·' : mem + '%'}</span> ` +
+      `<span class="${dskC}">${dsk == null ? '·' : dsk + '%'}</span></td>`;
+  };
   if (names.length) {
     const topWhy = h => {
       const w = blkWhy[h];
       if (!w) return '';
       return Object.entries(w).sort((a, b) => b[1] - a[1])[0][0];
     };
+    // clickable column sort — null key keeps the default
+    // active→eligible→name order; click toggles asc/desc per column
+    if (fleetSortKey) {
+      const fvLoad = h => {
+        const v = fvBy[String(h).replace(/-/g, '_')];
+        const n = v && v.load;
+        return (typeof n === 'number' && isFinite(n)) ? n : -1;
+      };
+      const sortVal = {
+        host: h => hostShort(h).toLowerCase(),
+        hb: h => (hosts[h] || {}).stale ? 1e15 : (((hosts[h] || {}).age_s) ?? 1e15),
+        vit: fvLoad,
+        act: h => ((hosts[h] || {}).active || []).length,
+        elig: h => canClaim[h] || 0,
+        blk: h => blk[h] || 0,
+        nrpt: h => unr[h] || 0,
+        run: h => runOn[h] || 0,
+        next: h => nextPos[h] ?? 1e9,
+        why: topWhy,
+      }[fleetSortKey];
+      if (sortVal) names.sort((a, b) => {
+        const va = sortVal(a), vb = sortVal(b);
+        const c = (typeof va === 'string')
+          ? va.localeCompare(String(vb)) : (va || 0) - (vb || 0);
+        return c * fleetSortDir || a.localeCompare(b);
+      });
+    }
+    const showNrpt = Object.values(unr).some(n => n > 0);
+    const laneCell = (h) => {
+      const m = ((hosts[h] || {}).meta) || {};
+      const mlanes = (m.lanes && typeof m.lanes === 'object') ? m.lanes : {};
+      const order = ['antigravity', 'opencode', 'claude', 'devin'];
+      const out = [], tips = [];
+      for (const ln of order) {
+        const info = mlanes[ln];
+        if (!info) continue;
+        const g = EX_GLYPH[ln];
+        if (info.ok) {
+          out.push(`<span class="ex ${g[1]}" style="margin:0">${g[0]}</span>`);
+          tips.push(`${ln}: ready` + (info.auth ? ` (${info.auth}${info.model ? ' · ' + info.model : ''})` : ''));
+        } else if (info.hold) {
+          out.push(`<span class="ex ex-script" style="margin:0;opacity:.65" title="${esc(ln)}: billing hold">${g[0]}⊘</span>`);
+          tips.push(`${ln}: billing hold`);
+        }
+      }
+      if (!out.length) return '<td class="pr-2 py-px text-slate-700">—</td>';
+      return `<td class="pr-2 py-px whitespace-nowrap" title="${esc(tips.join('\n'))}">${out.join(' ')}</td>`;
+    };
+    const fth = (key, label, right, tip) =>
+      `<th data-fsort="${key}" class="pr-2 font-normal cursor-pointer select-none hover:text-slate-300${right ? ' text-right' : ''}" title="${esc(tip || 'click to sort')}">${label}${fleetSortKey === key ? (fleetSortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
     body += '<div class="mt-1.5 overflow-x-auto"><table class="w-full text-[11px] leading-4">' +
       '<thead><tr class="text-slate-500 text-left whitespace-nowrap">' +
-      '<th class="pr-2 font-normal">host</th><th class="pr-2 font-normal">hb</th>' +
-      '<th class="pr-2 font-normal text-right" title="live runner claims">▶</th>' +
-      '<th class="pr-2 font-normal text-right" title="queued cards this host can claim">+elig</th>' +
-      '<th class="pr-2 font-normal text-right" title="blocked verdicts">~blk</th>' +
-      '<th class="pr-2 font-normal text-right" title="queued cards this host sent no verdict for">?nrpt</th>' +
-      '<th class="pr-2 font-normal text-right" title="running cards on host">run</th>' +
-      '<th class="pr-2 font-normal text-right" title="lowest queue pos this host can claim">next</th>' +
-      '<th class="font-normal" title="most common block reason">block reason</th>' +
+      fth('host', 'host', false, 'dot: green=pulse claiming · green=idle available · amber=self-gated (overload/disk/cap) · red=stale heartbeat · grey+⊘=policy-blocked — click to sort') +
+      fth('hb', 'hb', false, 'heartbeat age — click to sort (stale last)') +
+      `<th class="pr-2 font-normal" title="ready executor lanes reported by runner-agent">lanes</th>` +
+      fth('vit', 'vitals', false, 'machine vitals from the fleet-status snapshot (~daily): load1 · mem avail% · disk used% — click to sort by load1') +
+      fth('act', 'slots', true, 'active / RUNNER_CAP slots — click to sort') +
+      fth('elig', '+elig', true, 'queued cards this host can claim — click to sort') +
+      fth('blk', '~blk', true, 'blocked verdicts — click to sort') +
+      (showNrpt ? fth('nrpt', '?nrpt', true, 'queued cards this host sent no verdict for — click to sort') : '') +
+      fth('next', 'next', true, 'lowest queue pos this host can claim — click to sort') +
+      fth('why', 'block reason', false, 'most common block reason — click to sort') +
       '</tr></thead><tbody>';
+    // self-gate reasons — the host is alive and eligible but throttling
+    // itself (load/disk/local cap/kill switch/budget cap), as opposed to
+    // card-side mismatches (executor/target/column/pin). Majority of a
+    // host's block reasons matching -> amber 'gated' dot.
+    const GATE_WHY = /overloaded|disk headroom|local cap|executor cap|concurrency cap|kill switch|daily cap/i;
+    const gated = (h) => {
+      const w = blkWhy[h];
+      if (!w) return false;
+      let tot = 0, g = 0;
+      for (const [r, n] of Object.entries(w)) {
+        tot += n;
+        if (GATE_WHY.test(r)) g += n;
+      }
+      return tot > 0 && g / tot >= 0.5;
+    };
     for (const h of names) {
       const hb = hosts[h] || {};
       const act = (hb.active || []).length;
+      const cap = (hb.meta && typeof hb.meta.cap === 'number' && hb.meta.cap > 0) ? hb.meta.cap : 0;
+      const slotTxt = cap ? `${act}/${cap}` : String(act || runOn[h] || '');
+      const slotCls = (cap && act >= cap) ? 'text-amber-300' : 'text-sky-300';
       const stale = !!hb.stale;
       const unavail = hb.avail && hb.avail !== 'ok' ? hb.avail : '';
-      const dotc = stale ? 'text-red-400' : (act ? 'text-emerald-300' : 'text-slate-500');
+      // dot language: red=stale, green pulse=claiming, grey=policy-blocked
+      // (⊘), amber=self-gated, green=available idle
+      const dotc = stale ? 'text-red-400'
+        : act ? 'text-emerald-300 fdot-live'
+        : unavail ? 'text-slate-600'
+        : gated(h) ? 'text-amber-300'
+        : 'text-emerald-300';
       const elig = (eligCards[h] || []).slice(0, 6);
       const tip = [
         `${h}: ${unavail ? unavail.toUpperCase() + (hb.avail_reason ? ' — ' + hb.avail_reason : '') : stale ? 'heartbeat STALE' : 'hb ' + agoS(hb.age_s)}`,
-        act ? `${act} active: ` + hb.active.map(a => a.id || a.unit || '?').join(', ') : 'idle',
+        act ? `${act}${cap ? '/' + cap : ''} active: ` + hb.active.map(a => (a.ex ? '[' + a.ex + '] ' : '') + (a.id || a.unit || '?')).join(', ') : (unavail ? 'policy-blocked' : gated(h) ? 'self-gated (overload/disk/cap)' : 'idle'),
         `${canClaim[h] || 0} queued eligible` + (elig.length ? ': ' + elig.join(', ') + ((eligCards[h] || []).length > 6 ? ', …' : '') : ''),
         `${blk[h] || 0} blocked verdicts`,
         unr[h] ? `${unr[h]} queued with no verdict from this host` : '',
       ].filter(Boolean).join('\n');
       body += `<tr class="border-t border-slate-800/60" title="${esc(tip)}">` +
-        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ` <span class="text-orange-300">⊘${esc(unavail)}</span>` : ''}</td>` +
+        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ' <span class="text-orange-300" title="' + esc(unavail + (hb.avail_reason ? ' — ' + hb.avail_reason : '')) + '">⊘</span>' : ''}</td>` +
         `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</td>` +
-        `<td class="pr-2 py-px text-right text-sky-300">${act || ''}</td>` +
+        laneCell(h) +
+        vitCell(h) +
+        `<td class="pr-2 py-px text-right ${slotCls}">${esc(slotTxt)}</td>` +
         `<td class="pr-2 py-px text-right text-sky-200/80">${canClaim[h] || 0}</td>` +
         `<td class="pr-2 py-px text-right text-slate-500">${blk[h] || ''}</td>` +
-        `<td class="pr-2 py-px text-right ${unr[h] ? 'text-orange-300' : 'text-slate-600'}">${unr[h] || ''}</td>` +
-        `<td class="pr-2 py-px text-right text-violet-300">${runOn[h] || ''}</td>` +
+        (showNrpt ? `<td class="pr-2 py-px text-right ${unr[h] ? 'text-orange-300' : 'text-slate-600'}">${unr[h] || ''}</td>` : '') +
         `<td class="pr-2 py-px text-right text-amber-200/80">${nextPos[h] ? '#' + nextPos[h] : ''}</td>` +
         `<td class="py-px text-slate-500 truncate max-w-[9rem]">${esc(topWhy(h))}</td>` +
         `</tr>`;
@@ -2220,7 +2559,8 @@ function renderFleet() {
     body += '<div class="mt-1">' + claimed.slice(0, 4).map(c => {
       const t = String(c.title || c.id || c.ref || '').slice(0, 42);
       const age = c.at ? agoS(Date.now() / 1000 - c.at) : '';
-      return `<div class="text-[11px] text-sky-200 truncate" title="${esc(c.id)} ${esc(c.unit || '')}${age ? ' · running ' + age : ''}">${esc(hostShort(c.host))} · ${esc(c.ref || c.id)} ${esc(t)}${age ? ` <span class="text-slate-500">${age}</span>` : ''}</div>`;
+      const bg = exBadge(c.action || {});
+      return `<div class="text-[11px] text-sky-200 truncate" title="${esc(c.id)} ${esc(c.unit || '')}${age ? ' · running ' + age : ''}">${bg ? bg + ' ' : ''}${esc(hostShort(c.host))} · ${esc(c.ref || c.id)} ${esc(t)}${age ? ` <span class="text-slate-500">${age}</span>` : ''}</div>`;
     }).join('') +
       (claimed.length > 4
         ? `<div class="text-[10px] text-slate-600">+${claimed.length - 4} more</div>` : '') +
@@ -2232,7 +2572,8 @@ function renderFleet() {
     body += `<div class="mt-1.5"><div class="text-[9px] uppercase tracking-wide text-slate-600 mb-0.5">next up</div>` +
       queued.slice(0, 3).map(it => {
         const elig = (it.eligible || []).slice(0, 3).map(hostShort).join(',');
-        return `<div class="text-[11px] text-amber-100/90 truncate" title="${esc(it.id)}${it.blocked ? ' · blocked: ' + esc(Object.entries(it.blocked).slice(0,3).map(([h,r]) => hostShort(h)+'='+r).join(', ')) : ''}">#${it.pos} ${esc(it.ref || it.id)} → ${elig ? esc(elig) : '<span class="text-slate-500">no eligible host</span>'}</div>`;
+        const bg = exBadge(it.action || {});
+        return `<div class="text-[11px] text-amber-100/90 truncate" title="${esc(it.id)}${it.blocked ? ' · blocked: ' + esc(Object.entries(it.blocked).slice(0,3).map(([h,r]) => hostShort(h)+'='+r).join(', ')) : ''}">#${it.pos} ${bg ? bg + ' ' : ''}${esc(it.ref || it.id)} → ${elig ? esc(elig) : '<span class="text-slate-500">no eligible host</span>'}</div>`;
       }).join('') + '</div>';
   }
 
@@ -2247,12 +2588,14 @@ function renderFleet() {
   }
   const held = (locks && locks.held_now) ? Object.keys(locks.held_now).length : 0;
   if (held) vit.push(`<span class="text-amber-300">${held} lock${held > 1 ? 's' : ''} held</span>`);
+  if (fvAge != null)
+    vit.push(`<span class="${fvStale ? 'text-amber-300' : ''}">vitals snap ${agoS(fvAge)} ago${fvStale ? ' (stale)' : ''}</span>`);
   if (vit.length)
     body += `<div class="text-[10px] text-slate-500 mt-1.5">${vit.join(' · ')}</div>`;
 
   const hostCount = names.length;
   const full = dockHeadHtml('Fleet', hostCount, collapsed,
-    'fleet at one glance — pipeline flow, per-host claims + queue capacity, api vitals (read-only, 30s refresh)') +
+    'fleet at one glance — pipeline flow, per-host claims + queue capacity + vitals snapshot, api vitals (read-only, 30s refresh)') +
     `<div class="dock-body">${body || '<div class="text-[11px] text-slate-600 italic px-1 py-2">no queue data yet</div>'}</div>`;
   if (el.dataset.fleetsig === full) return;
   el.dataset.fleetsig = full;
@@ -2324,16 +2667,56 @@ def main():
     # panel upgrades its close button for flagged ids. Emitted as a
     # static sibling of cards.json (the slim poll never carries it).
     close_assess = {}
+    # score_card needs a BoardIndex for spec-gap/parent lookups — the
+    # render's card set already covers every id on the board, so lazy
+    # board-cli fetches are disabled (max_lookups=0 keeps this path
+    # subprocess-free as the module comment promises).
+    _tcc_index = _tcc.BoardIndex(cards, max_lookups=0)
     for c in cards:
         try:
-            s, sigs, _ev = _tcc.score(c)
+            r = _tcc.score_card(c, _tcc_index)
         except Exception:
             continue
+        if r.get("excluded"):
+            continue
+        s = int(r.get("score") or 0)
         if s >= CLOSE_MIN_SCORE:
             close_assess[c.get("id")] = {"score": s,
-                                         "signals": sigs[:5]}
+                                         "signals": (r.get("signals")
+                                                     or [])[:5]}
+    # Suggested primary action per card — the detail panel shows it so
+    # triage is "read suggestion -> click the matching button" instead
+    # of guessing which of queue/close/retry applies. Advisory only:
+    # the buttons still go through /action's own gates.
+    suggestions = {}
+    for c in cards:
+        cid = c.get("id")
+        if not cid:
+            continue
+        a = c.get("action") or {}
+        st = str(a.get("status") or "idle")
+        col = str(c.get("column") or "")
+        ca = close_assess.get(cid)
+        if col == "review" and ca:
+            suggestions[cid] = {
+                "do": "close", "label": "safe-close",
+                "reason": f"close-candidate score {ca['score']}"}
+        elif st in ("failed", "error", "stalled") \
+                and not c.get("awaiting_action"):
+            lf = str(a.get("last_failure") or a.get("result") or "")[:80]
+            suggestions[cid] = {
+                "do": "retry", "label": "retry",
+                "reason": lf or "last run failed"}
+        elif col == "backlog" and st in ("", "idle") \
+                and a.get("type") != "manual" \
+                and not c.get("awaiting_action") \
+                and (c.get("spec") or c.get("brief")):
+            suggestions[cid] = {
+                "do": "queue", "label": "queue",
+                "reason": "spec present, never dispatched"}
     assess_json = json.dumps({"generated": ts,
-                              "assessments": close_assess},
+                              "assessments": close_assess,
+                              "suggestions": suggestions},
                              ensure_ascii=False)
 
     payload = {

@@ -7,6 +7,7 @@
 #   scripts/board/runner-agent.py        -> ~/.local/bin/runner-agent
 #   scripts/devin/devin-dispatch.sh      -> ~/.local/bin/devin-dispatch
 #   scripts/devin/claude-dispatch.sh     -> ~/.local/bin/claude-dispatch
+#   scripts/devin/agy-dispatch.sh        -> ~/.local/bin/agy-dispatch
 #   scripts/devin/devin-dispatch-prune.sh-> ~/.local/bin/devin-dispatch-prune
 #   scripts/devin/dispatch-queue.sh      -> ~/.local/bin/dispatch-queue
 #   scripts/board/dispatch_repos.py      -> ~/.local/bin/dispatch_repos.py
@@ -190,6 +191,7 @@ _sync_one() {
 _sync_one "scripts/board/runner-agent.py"         "$BIN/runner-agent"
 _sync_one "scripts/devin/devin-dispatch.sh"       "$BIN/devin-dispatch"
 _sync_one "scripts/devin/claude-dispatch.sh"      "$BIN/claude-dispatch"
+_sync_one "scripts/devin/agy-dispatch.sh"         "$BIN/agy-dispatch"
 _sync_one "scripts/devin/devin-dispatch-prune.sh" "$BIN/devin-dispatch-prune"
 _sync_one "scripts/devin/dispatch-queue.sh"       "$BIN/dispatch-queue"
 _sync_one "scripts/board/dispatch_repos.py"       "$BIN/dispatch_repos.py"

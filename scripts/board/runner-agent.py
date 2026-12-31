@@ -307,6 +307,8 @@ DISPATCH = os.environ.get(
     "DEVIN_DISPATCH", str(Path.home() / ".local/bin/devin-dispatch"))
 CLAUDE_DISPATCH = os.environ.get(
     "CLAUDE_DISPATCH", str(Path.home() / ".local/bin/claude-dispatch"))
+AGY_DISPATCH = os.environ.get(
+    "AGY_DISPATCH", str(Path.home() / ".local/bin/agy-dispatch"))
 
 # --- ADA-0024: dispatch job-lifecycle parity -------------------------
 # The board runner is the ada-ocb pane's remote executor. Devin-console
@@ -379,6 +381,11 @@ def _staged_lane_hosts() -> set:
 # Off by default until the pilot cards prove out (eval: sonnet lane was
 # best tokens-per-verified-fix on runner-dispatch-no-timeout).
 CLAUDE_LANES = os.environ.get("CLAUDE_LANES", "0") == "1"
+# antigravity executor gate (agy-dispatch sibling lane):
+# AGY_LANES=1 marks a host that can serve executor=antigravity cards —
+# needs ~/.local/bin/agy-dispatch + an installed `agy` CLI + auth
+# (GEMINI_API_KEY file in api_key mode, or cached login in account mode).
+AGY_LANES = os.environ.get("AGY_LANES", "0") == "1"
 # lane -> task-scoped opencode profile (opencode-task-agent-profiles).
 # The generic build agent is NEVER an unattended executor: a lane only
 # reaches opencode when a profile resolves (action.profile wins, else
@@ -397,7 +404,7 @@ LANE_PROFILES = {
 # dispatch_repos.EXECUTORS — kept local because this file deploys as a
 # single file and may run where dispatch_repos isn't importable.
 EXECUTORS = {"opencode", "devin", "script", "manual", "kk_mac_local",
-            "nlm_batch", "claude"}
+            "nlm_batch", "claude", "antigravity", "hermes"}
 # kk_mac_local executor contract (kk-mac-jev-adapter-integration):
 # bounded read-only LLM lane on KKs-Mac-Studio. Try-first, not strict —
 # the admitted task classes mirror kk_mac_llm.ALLOWED_TASKS; a card the
@@ -424,6 +431,12 @@ CLAUDE_TASK_CLASSES = {
 # (~/.local/bin/nlm + ~/.notebooklm). Output is an artifact file — no
 # repo write, no push creds, so push_capable() does not gate it.
 NLM_LANES = os.environ.get("NLM_LANES", "0") == "1"
+# hermes executor (OPS-1477 shadow pilot v2 18/18, 2026-12-29):
+# bounded non-git Hermes Agent runner for R0/R1 MCP tasks. Disabled by
+# default; HERMES_LIVE_UPSERT=0 defaults the runner to shadow-only.
+HERMES_LANES = os.environ.get("HERMES_LANES", "0") == "1"
+HERMES_BIN = Path(os.environ.get("HERMES_BIN",
+                                 str(Path.home() / ".local/bin/hermes")))
 NLM_BIN = Path(os.environ.get("NLM_BIN",
                               str(Path.home() / ".local/bin/nlm")))
 NLM_PROFILE = Path.home() / ".notebooklm"
@@ -2356,6 +2369,8 @@ def _lane_envelope_conflict(card: dict) -> str:
             resolved = "devin"
         elif lane == "nlm_batch":
             resolved = "nlm_batch"
+        elif lane == "hermes":
+            resolved = "hermes"
         elif lane == "codemod":
             resolved = "script"
         else:
@@ -2542,6 +2557,22 @@ def _claimable(card: dict) -> tuple:
             if not nlm_available():
                 return "", "executor=nlm_batch but no nlm/profile"
             return "dispatch", ""
+        if ex == "antigravity":
+            # Declared Antigravity executor: same contract as claude/
+            # opencode — claimable only where AGY_LANES=1 AND the
+            # agy-dispatch wrapper exists. Never falls back to devin.
+            if not AGY_LANES:
+                return "", "executor=antigravity but AGY_LANES=0"
+            if not Path(AGY_DISPATCH).exists():
+                return "", "executor=antigravity but no agy-dispatch on host"
+        if ex == "hermes" or (not ex and a.get("lane") == "hermes"):
+            # Declared hermes executor: bounded non-git MCP runner.
+            # Requires HERMES_LANES=1 + hermes CLI; never falls back to devin.
+            if not HERMES_LANES:
+                return "", "executor=hermes but HERMES_LANES=0"
+            if not hermes_available():
+                return "", "executor=hermes but no hermes CLI on host"
+            return "dispatch", ""
         if ex == "claude":
             # Declared Claude executor: same contract as opencode —
             # claimable only where the lane can actually run
@@ -2598,6 +2629,13 @@ def _claimable(card: dict) -> tuple:
             staged = _staged_lane_defer(a.get("lane_envelope"))
             if staged:
                 return "", staged
+            # deterministic admission-contract probe (KNB-3781): a
+            # mismatch the start-time contract would reject costs the
+            # card an attempt on every pool host for zero information —
+            # defer instead; re-staging clears it.
+            contract = _lane_contract_defer(card)
+            if contract:
+                return "", contract
             # per-card circuit breaker: a card that already burned
             # LANE_BREAKER_N consecutive same-reason lane failures is
             # held for review instead of spending another attempt
@@ -2660,6 +2698,11 @@ def _claimable(card: dict) -> tuple:
                     staged = _staged_lane_defer(a["lane_envelope"])
                     if staged:
                         return "", staged
+                    # same deterministic-contract probe as the
+                    # declared-executor branch (KNB-3781)
+                    contract = _lane_contract_defer(card)
+                    if contract:
+                        return "", contract
                     # same circuit breaker as the declared-executor
                     # branch — this claim would run on the lane
                     br = _lane_circuit_reason(card)
@@ -2884,6 +2927,67 @@ def _staged_lane_defer(env: dict) -> str:
             "(promotion or requalification); no attempt burned")
 
 
+def _lane_contract_defer(card: dict) -> str:
+    """'' when THIS host's start-time admission contract
+    (prepare_profile_dispatch) would accept the staged envelope, else
+    a board-visible defer reason — the check is deterministic pure
+    validation (all writes happen later, in launch_profile_dispatch),
+    so a claim that ignores it burns an attempt on a guaranteed start
+    failure.
+
+    KNB-3781: opencode-doc-draft-pool-proof-20261228 was staged with
+    litellm/agent-local the same day the doc-draft profile banned that
+    model (scratch-cwd tool denials) — every pool host then claimed it
+    and failed start with the identical host-invariant contract error,
+    burning the whole attempt budget into a human-review cap without
+    one real run. Unlike transient stage/quota denials
+    (_staged_lane_defer), a contract mismatch never heals with time —
+    but it also never heals by retrying: the only cure is re-staging
+    or editing the envelope/card, which clears this defer. The defer
+    note keeps the misconfiguration board-visible (KNB-3574 starvation
+    surfacing covers chronic cases) at zero attempt cost — visibly
+    queued beats loudly failed-and-capped for a card nobody can run
+    as staged. Host-specific mismatches (stale checkout resolving a
+    different model table, a foreign target_host pin) defer the same
+    way and the card waits for a host that satisfies the contract."""
+    a = _act(card)
+    env = a.get("lane_envelope")
+    if not isinstance(env, dict):
+        return ""
+    lane = str(a.get("lane") or "") or classify_lane(card)
+    prof_id = str(card_profile(card) or LANE_PROFILES.get(lane) or "")
+    if not prof_id:
+        return ""           # the claimable() profile hold decides
+    ocp = oc_profiles_module()
+    if ocp is None:
+        return ""           # start fails loudly on the missing module
+    try:
+        prof = ocp.load_profile(prof_id)
+    except SystemExit:
+        return ""           # bad profile refs stay loud at start
+    # model resolution mirrors _start_opencode_lane exactly:
+    # action.model > profile default_for_lane > lane table > profile
+    # default, skipping ids the opencode executor can't validate.
+    model = ""
+    for cand in (str(a.get("model") or "").strip(),
+                 _profile_lane_model(prof, lane),
+                 str(LANE_MODELS.get(lane) or ""),
+                 str(((prof.get("model") or {}).get("default")) or "")):
+        if cand and model_valid_for_executor(cand, "opencode"):
+            model = cand
+            break
+    if not model:
+        return ""           # start's own loud error covers this
+    try:
+        prepare_profile_dispatch(card, "probe", prof, model, ocp)
+    except (ValueError, TypeError, KeyError) as e:
+        return ("staged lane_envelope fails this host's admission "
+                "contract deterministically (" + str(e)[:180] + ") — "
+                "retrying cannot help; re-stage or edit the envelope/"
+                "card to clear (no attempt burned)")
+    return ""
+
+
 def executor_defer_reason(card: dict) -> str:
     """Why this host declines an executor=opencode card it otherwise
     could claim — "" when N/A. The note goes to the board so the card
@@ -2951,12 +3055,26 @@ def executor_defer_reason(card: dict) -> str:
         br = _lane_circuit_reason(card)
         if br:
             return br
+    if ex == "antigravity":
+        missing = []
+        if not AGY_LANES:
+            missing.append("AGY_LANES=0")
+        if not Path(AGY_DISPATCH).exists():
+            missing.append("no agy-dispatch on host")
+        if missing:
+            return (f"executor=antigravity declared but this runner can't "
+                    f"serve it ({', '.join(missing)}) — the card stays "
+                    "queued for an Antigravity-capable runner; it will "
+                    "never silently fall back to devin")
     if ex == "claude":
         missing = []
         if not CLAUDE_LANES:
             missing.append("CLAUDE_LANES=0")
         if not Path(CLAUDE_DISPATCH).exists():
             missing.append("no claude-dispatch on host")
+        hold = claude_billing_hold()
+        if hold:
+            missing.append(hold)
         if missing:
             return (f"executor=claude declared but this runner can't "
                     f"serve it ({', '.join(missing)}) — the card stays "
@@ -2987,6 +3105,11 @@ def executor_defer_reason(card: dict) -> str:
         if (a.get("type") or "dispatch") == "dispatch" and not nlm_available():
             return ("executor=nlm_batch declared but this runner lacks "
                     "nlm — the card stays queued for a NotebookLM-capable "
+                    "runner; it will never silently fall back to devin")
+    if ex == "hermes" or (not ex and a.get("lane") == "hermes"):
+        if (a.get("type") or "dispatch") == "dispatch" and not hermes_available():
+            return ("executor=hermes declared but this runner lacks "
+                    "hermes — the card stays queued for a Hermes-capable "
                     "runner; it will never silently fall back to devin")
     if ex == "devin" and task_runtime() != "systemd" \
             and (a.get("type") or "dispatch") == "dispatch":
@@ -3085,6 +3208,11 @@ def nlm_available() -> bool:
     return NLM_BIN.is_file() and NLM_PROFILE.is_dir()
 
 
+def hermes_available() -> bool:
+    """Hermes CLI binary present (HERMES_BIN or PATH)."""
+    return HERMES_BIN.is_file() or bool(shutil.which("hermes"))
+
+
 def claude_bin() -> str:
     """Resolve the claude binary the way claude-dispatch does —
     $CLAUDE_BIN, PATH, ~/.local/bin/claude, then the node_modules
@@ -3131,15 +3259,108 @@ def claude_auth_ok() -> bool:
     return ok
 
 
+CLAUDE_BILLING_HOLD = Path(os.environ.get(
+    "CLAUDE_BILLING_HOLD",
+    str(Path.home() / ".local/state/chaba/claude-billing-hold")))
+CLAUDE_BILLING_HOLD_S = float(os.environ.get(
+    "CLAUDE_BILLING_HOLD_S", "21600"))  # 6h — claude-dispatch stamps
+# the file on billing_error; a clean run clears it, TTL is the backstop
+
+
+def claude_billing_hold() -> str:
+    """Board-visible hold reason while a fresh billing-dead stamp sits
+    in CLAUDE_BILLING_HOLD, else "". claude auth status stays green
+    with empty credits (OPS-3768) — the stamp is the only honest
+    signal, written by claude-dispatch from the run transcript."""
+    try:
+        ts = float(CLAUDE_BILLING_HOLD.read_text().split()[0])
+    except Exception:
+        return ""
+    age = time.time() - ts
+    if age < 0 or age > CLAUDE_BILLING_HOLD_S:
+        return ""
+    left = int((CLAUDE_BILLING_HOLD_S - age) / 3600)
+    return (f"claude billing hold ({int(age / 3600)}h old — credits "
+            f"exhausted, auto-lifts in ~{left}h or on a clean run; "
+            f"rm {CLAUDE_BILLING_HOLD} to clear early)")
+
+
+def agy_bin() -> str:
+    """Resolve the agy binary the way agy-dispatch does —
+    $AGY_BIN, PATH, then ~/.local/bin/agy. "" when absent."""
+    env = os.environ.get("AGY_BIN") or ""
+    if env and Path(env).is_file():
+        return env
+    for p in os.environ.get("PATH", "").split(":"):
+        c = Path(p) / "agy"
+        if c.is_file() and os.access(c, os.X_OK):
+            return str(c)
+    c = Path.home() / ".local/bin/agy"
+    if c.is_file() and os.access(c, os.X_OK):
+        return str(c)
+    return ""
+
+
+_AGY_AUTH = [0.0, None]
+
+
+def _agy_key_file_ok(path: Path) -> bool:
+    try:
+        for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("export "):
+                line = line[7:].strip()
+            if line.startswith("GEMINI_API_KEY="):
+                val = line.split("=", 1)[1].strip().strip('"').strip("'")
+                return bool(val) and not val.startswith("sk-")
+    except OSError:
+        return False
+    return False
+
+
+def agy_auth_ok() -> bool:
+    """Cheap local auth probe for the antigravity lane (zero tokens,
+    cached ~60s). Returns True when agy_bin() resolves AND either
+    AGY_AUTH_MODE=account, GEMINI_API_KEY is non-empty in env, or a
+    resolved key file contains a non-empty GEMINI_API_KEY= line."""
+    now = time.time()
+    if now - _AGY_AUTH[0] < 60 and _AGY_AUTH[1] is not None:
+        return _AGY_AUTH[1]
+    ok = False
+    if agy_bin():
+        mode = (os.environ.get("AGY_AUTH_MODE") or "api_key").strip()
+        if mode == "account":
+            ok = True
+        elif (os.environ.get("GEMINI_API_KEY") or "").strip():
+            ok = True
+        else:
+            explicit = (os.environ.get("AGY_API_KEY_FILE") or "").strip()
+            candidates = ([Path(explicit)] if explicit else
+                          [Path.home() / ".config/secrets/agy-gemini.env",
+                           Path.home() / ".config/secrets/ada-pi-pwa.env"])
+            ok = any(p.is_file() and _agy_key_file_ok(p) for p in candidates)
+    _AGY_AUTH[0], _AGY_AUTH[1] = now, ok
+    return ok
+
+
+def agy_lane_ready() -> bool:
+    """May this host serve executor=antigravity RIGHT NOW:
+    AGY_LANES=1 + agy-dispatch wrapper + agy binary + auth check."""
+    return bool(AGY_LANES) and Path(AGY_DISPATCH).exists() and agy_auth_ok()
+
+
 def claude_lane_ready() -> bool:
     """May this host serve executor=claude RIGHT NOW — the full gate
     the auto-route needs: CLAUDE_LANES=1 + the claude-dispatch
-    wrapper + a resolvable authed claude install. Stricter than the
-    declared-executor claim gate (env+wrapper only): an auto-routed
-    card declared nothing, so it must not burn a claim on a host
-    whose claude can't authenticate — it takes the normal lanes."""
+    wrapper + a resolvable authed claude install + no fresh billing
+    hold. Stricter than the declared-executor claim gate (env+wrapper
+    only): an auto-routed card declared nothing, so it must not burn
+    a claim on a host whose claude can't authenticate — it takes the
+    normal lanes."""
     return bool(CLAUDE_LANES) and Path(CLAUDE_DISPATCH).exists() \
-        and claude_auth_ok()
+        and claude_auth_ok() and not claude_billing_hold()
 
 
 def executor_auto(a: dict) -> bool:
@@ -4731,6 +4952,27 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
     return env
 
 
+def _opencode_key_shell(raw_alias) -> tuple[str, str]:
+    """Return (shell_prefix, err) resolving LITELLM_KEY for OpenCode runs.
+    Empty alias defaults to DEVNEST with ADA -> CHABA -> LITELLM_KEY fallback;
+    explicit aliases stay strict so a misconfigured pin fails loudly."""
+    raw = str(raw_alias or "").strip()
+    alias = (raw or "devnest").upper()
+    if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE",
+                     "DEVNEST", "OCB"):
+        return "", "unknown profile credential alias"
+    key_expr = ("${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-${LITELLM_KEY_CHABA:-${LITELLM_KEY:-}}}}"
+                if not raw else "${LITELLM_KEY_" + alias + ":-}")
+    return (
+        "set -a; "
+        "[ -f $$HOME/.config/secrets/litellm-chaba.env ] && . $$HOME/.config/secrets/litellm-chaba.env; "
+        "[ -f $$HOME/.config/secrets/litellm-keys.env ] && . $$HOME/.config/secrets/litellm-keys.env; "
+        "[ -f $$HOME/.config/secrets/litellm-devnest.env ] && . $$HOME/.config/secrets/litellm-devnest.env; "
+        f"export LITELLM_KEY={key_expr}; ",
+        "",
+    )
+
+
 def launch_profile_dispatch(card, env, taskdir, worktree, tid):
     # resolve through opencode_bin() — the same $OPENCODE_BIN/PATH/install-
     # location chain the claim gates use; bare shutil.which misses
@@ -4750,18 +4992,12 @@ def launch_profile_dispatch(card, env, taskdir, worktree, tid):
     meta.update(executor="opencode:profile-run", lane_envelope=env, opencode_binary=oc_bin,
                 verifier_sha256=hashlib.sha256(verifier.read_bytes()).hexdigest())
     meta_path.write_text(json.dumps(meta, indent=1))
-    raw_alias = str((_act(card)).get("llm_key_alias") or "").strip()
-    alias = (raw_alias or "devnest").upper()
-    if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE",
-                     "DEVNEST", "OCB"):
-        return "", "", "unknown profile credential alias"
-    key_expr = ("${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-}}"
-                if not raw_alias else "${LITELLM_KEY_" + alias + ":-}")
+    key_shell, key_err = _opencode_key_shell((_act(card)).get("llm_key_alias"))
+    if key_err:
+        return "", "", key_err
     shell = (
-        "set -a; if [ -f $$HOME/.config/secrets/litellm-keys.env ]; then "
-        f". $$HOME/.config/secrets/litellm-keys.env; export LITELLM_KEY={key_expr}; "
-        "else . $$HOME/.config/secrets/litellm-chaba.env; fi; "
-        "export LITELLM_KEY_BENCH=$$LITELLM_KEY; "
+        key_shell
+        + "export LITELLM_KEY_BENCH=$$LITELLM_KEY; "
         # transient devin-task-* units don't inherit runner-agent.service
         # drop-in env — admit()'s S1+ env_gate needs OPENCODE_LANES=1 in
         # the unit's own env (idc02 staged-dispatch failure, 2026-11-14)
@@ -5068,9 +5304,9 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
     # The event stream tees to events.jsonl — durable proof for the
     # finish pass (artifact extraction, tool-call audit) that also
     # survives journal rotation.
-    key_alias = str(a.get("llm_key_alias") or "ada").strip().lower()
-    key_env_var = "LITELLM_KEY_" + key_alias.upper()
-    key_expr = "${" + key_env_var + ":-}"
+    key_shell, key_err = _opencode_key_shell(a.get("llm_key_alias"))
+    if key_err:
+        return "", "", key_err
     oc_argv = [oc_bin, "run", "--format", "json"]
     if opencode_needs_standalone(oc_bin):
         oc_argv.append("--standalone")
@@ -5105,9 +5341,7 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
                  f"tee {shlex.quote(str(events))}")
         rc_expr = "$${PIPESTATUS[0]}"
     shell = (
-        "set -a; if [ -f $$HOME/.config/secrets/litellm-keys.env ]; then "
-        f". $$HOME/.config/secrets/litellm-keys.env; export LITELLM_KEY={key_expr}; "
-        "else . $$HOME/.config/secrets/litellm-chaba.env; fi; "
+        key_shell +
         f"export OPENCODE_CONFIG={shlex.quote(str(confdir / 'opencode.json'))}; "
         f"cd {shlex.quote(str(worktree))} && "
         f"{inner}; "
@@ -5335,6 +5569,122 @@ def finish_nlm_lane(cid: str, ent: dict, card: dict) -> tuple:
                    f"run.log tail: {log or '(none)'}"]
 
 
+def start_hermes_lane(card: dict, unit: str) -> tuple:
+    """Run a bounded non-git Hermes Agent task (OPS-1477 v2).
+
+    Shells scripts/hermes/hermes_lesson_polish_runner.py inside an
+    isolated per-task HERMES_HOME under the task dir; never touches
+    ~/.hermes/config.yaml or ~/.hermes/kanban.db. Defaults to shadow-only
+    unless HERMES_LIVE_UPSERT=1."""
+    if not HERMES_LANES:
+        return "", "", ("HERMES_LANES=0 on this runner — the hermes "
+                        "executor is disabled; it will never fall back "
+                        "to devin")
+    if not hermes_available():
+        return "", "", ("hermes lane needs ~/.local/bin/hermes or "
+                        "hermes on PATH")
+    a = _act(card)
+    cid = card.get("id") or ""
+    repo = str(a.get("repo") or "chaba")
+    dr = dr_module()
+    ent = (dr.repos().get(repo) if dr else None) or {}
+    root = Path(ent.get("path") or "")
+    script = root / "scripts" / "hermes" / "hermes_lesson_polish_runner.py"
+    if not script.is_file():
+        return "", "", f"scripts/hermes/hermes_lesson_polish_runner.py missing in {root}"
+    tc = str(a.get("task_class") or "lesson_polish").strip()
+    model = str(a.get("model") or os.environ.get("HERMES_MODEL",
+                                                 "gemini-3.5-flash-lite")).strip()
+    seed_rel = a.get("hermes_seed_file")
+    if seed_rel is not None:
+        if (not isinstance(seed_rel, str) or len(seed_rel) > 200
+                or seed_rel.startswith("/") or ".." in seed_rel.split("/")
+                or not seed_rel.startswith("evals/hermes-lesson-polish/")):
+            return "", "", (f"hermes_seed_file {seed_rel!r} must be a safe "
+                            "repo-relative path under evals/hermes-lesson-polish/")
+    max_l = a.get("hermes_max_lessons")
+    if max_l is not None:
+        if (not isinstance(max_l, int) or isinstance(max_l, bool)
+                or not (1 <= max_l <= 20)):
+            return "", "", f"hermes_max_lessons {max_l!r} must be int 1..20"
+    tid = unit.removeprefix("runner-")
+    taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
+    try:
+        taskdir.mkdir(parents=True, exist_ok=True)
+        (taskdir / "meta.json").write_text(json.dumps({
+            "card": cid, "task": tid, "host": HOST,
+            "executor": "hermes", "repo": repo,
+            "task_class": tc, "model": model}, indent=1))
+    except OSError as e:
+        return "", "", f"taskdir: {e}"
+    argv_h = [
+        "python3", str(script),
+        "--task-class", tc,
+        "--card-id", cid,
+        "--board-api", API,
+        "--out-dir", str(taskdir),
+        "--repo-root", str(root),
+        "--model", model,
+    ]
+    if seed_rel:
+        argv_h += ["--seed-file", seed_rel]
+    if max_l is not None:
+        argv_h += ["--max-lessons", str(max_l)]
+    shell = (f"cd {shlex.quote(str(taskdir))} && "
+             f"{shlex.join(argv_h)} > run.log 2>&1")
+    u2 = f"devin-task-{tid}"
+    try:
+        htmax = int(a.get("timeout_s") or 0) or 900
+    except (TypeError, ValueError):
+        htmax = 900
+    err = rt_launch(u2, f"runner {cid} hermes {tc}", shell,
+                    timeout_s=htmax)
+    if err:
+        return "", "", err
+    return u2, tid, ""
+
+
+def finish_hermes_lane(cid: str, ent: dict, card: dict) -> tuple:
+    """hermes closeout: verdict.json in the task dir is the evidence.
+    Returns (may_merge, notes) — always False (non-git executor, no
+    branch merge) so finish posts review with pass/fail counts."""
+    tid = ent.get("tid") or ""
+    if not tid:
+        u = ent.get("unit") or ""
+        tid = (u[len("devin-task-"):]
+               if u.startswith("devin-task-") else "")
+    if not tid:
+        return True, []
+    taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
+    try:
+        meta = json.loads((taskdir / "meta.json").read_text())
+    except Exception:
+        return True, []
+    if str(meta.get("executor") or "") != "hermes":
+        return True, []
+    vpath = taskdir / "verdict.json"
+    if vpath.is_file() and vpath.stat().st_size:
+        try:
+            v = json.loads(vpath.read_text())
+        except Exception as e:
+            return False, [f"hermes verdict.json unreadable: {e}"]
+        status = "pass" if v.get("ok") else "fail"
+        return False, [
+            f"hermes {status} ({v.get('mode', 'shadow')}): "
+            f"{v.get('passed', 0)}/{v.get('total', 0)} passed, "
+            f"{v.get('upserted', 0)} upserted, "
+            f"model={v.get('model', '?')} "
+            f"({vpath})"
+        ]
+    log = ""
+    try:
+        log = (taskdir / "run.log").read_text()[-300:]
+    except OSError:
+        pass
+    return False, [f"hermes produced no verdict.json — "
+                   f"run.log tail: {log or '(none)'}"]
+
+
 def start_task(card: dict, typ: str) -> tuple:
     """Kick off the claimed card; returns (unit_name, task_id, error)."""
     cid = card["id"]
@@ -5434,6 +5784,12 @@ def start_task(card: dict, typ: str) -> tuple:
                 return start_nlm_lane(card, unit)
             except Exception as e:
                 return "", "", f"nlm_batch executor: {e}"
+        if ex == "hermes" or (not ex and
+                              str(a.get("lane") or "") == "hermes"):
+            try:
+                return start_hermes_lane(card, unit)
+            except Exception as e:
+                return "", "", f"hermes executor: {e}"
         if ex == "manual" or (ex and ex not in EXECUTORS):
             return "", "", (f"action.executor={ex or '?'!r} cannot be "
                             "auto-claimed — fail closed")
@@ -5509,7 +5865,12 @@ def start_task(card: dict, typ: str) -> tuple:
         # through DISPATCH_MODEL; claude-dispatch validates it against
         # claude ids (sonnet|opus|haiku|claude-*) and falls back to its
         # own default — litellm/lane ids never reach --model.
-        dispatch_bin = CLAUDE_DISPATCH if ex == "claude" else DISPATCH
+        if ex == "antigravity":
+            dispatch_bin = AGY_DISPATCH
+        elif ex == "claude":
+            dispatch_bin = CLAUDE_DISPATCH
+        else:
+            dispatch_bin = DISPATCH
         argv = [dispatch_bin, "start", a.get("repo", "chaba"), task]
     env = dict(os.environ)
     # Executor-aware model resolution
@@ -5586,6 +5947,10 @@ def start_task(card: dict, typ: str) -> tuple:
             # claude-dispatch accepts --effort; action.effort is the
             # card-level knob (eval-tuned: low skipped tests on a code
             # card, so default stays unset = claude's own default).
+            if a.get("effort"):
+                env["DISPATCH_EFFORT"] = str(a["effort"])
+        elif (env.get("DISPATCH_EXECUTOR") or "") == "antigravity":
+            env["DISPATCH_PROVIDER"] = "antigravity"
             if a.get("effort"):
                 env["DISPATCH_EFFORT"] = str(a["effort"])
         else:
@@ -5869,6 +6234,9 @@ def finish_pass(st: dict) -> bool:
                     changed = True
                     continue  # still claimed — no finish post yet
             elif may_merge:
+                if may_merge:
+                    may_merge, hermes_notes = finish_hermes_lane(cid, ent, card)
+                    notes += hermes_notes
                 if may_merge:
                     may_merge, nlm_notes = finish_nlm_lane(cid, ent, card)
                     notes += nlm_notes
@@ -6524,6 +6892,9 @@ def claim_executor(card: dict) -> str:
     if ex == "nlm_batch" or \
             (not ex and str(a.get("lane") or "") == "nlm_batch"):
         return "nlm_batch"
+    if ex == "hermes" or \
+            (not ex and str(a.get("lane") or "") == "hermes"):
+        return "hermes"
     if ex:
         return ex
     if not declared and os.environ.get("JEV_LANE", "0") == "1":
@@ -7393,9 +7764,30 @@ def verdict_pass(st: dict) -> None:
             g = gpu_preflight(c)
             verdicts[cid] = {"ok": not g, "reason": g or ""}
         active = [{"id": cid, "unit": v.get("unit", ""),
-                   "at": v.get("at", 0)} for cid, v in st.items()]
+                   "at": v.get("at", 0),
+                   "ex": str(v.get("ex") or "")} for cid, v in st.items()]
+        meta = {
+            "cap": int(CAP),
+            "remote_cap": int(REMOTE_CAP),
+            "lanes": {
+                "devin": {"ok": Path(DISPATCH).exists()},
+                "opencode": {"ok": bool(OPENCODE_LANES and opencode_bin())},
+                "antigravity": {
+                    "ok": bool(agy_lane_ready()),
+                    "enabled": bool(AGY_LANES),
+                    "auth": (os.environ.get("AGY_AUTH_MODE") or "api_key").strip()[:24],
+                    "model": (os.environ.get("AGY_MODEL") or "gemini-4-hydrogen-high").strip()[:64],
+                },
+                "claude": {
+                    "ok": bool(claude_lane_ready()),
+                    "enabled": bool(CLAUDE_LANES),
+                    "hold": bool(claude_billing_hold()),
+                },
+                "nlm_batch": {"ok": bool(NLM_LANES and nlm_available())},
+            },
+        }
         h = hashlib.sha1(json.dumps(
-            {"v": verdicts, "a": sorted(x["id"] for x in active)},
+            {"v": verdicts, "a": sorted(x["id"] for x in active), "m": meta},
             sort_keys=True).encode()).hexdigest()
         last = {}
         try:
@@ -7406,7 +7798,8 @@ def verdict_pass(st: dict) -> None:
                 time.time() - (last.get("at") or 0) < READY_FORCE_S:
             return
         resp = api("/ready",
-                   {"host": HOST, "verdicts": verdicts, "active": active})
+                   {"host": HOST, "verdicts": verdicts, "active": active,
+                    "meta": meta})
         if resp.get("error"):
             print(f"warn: /ready report failed: {resp['error']}")
             return

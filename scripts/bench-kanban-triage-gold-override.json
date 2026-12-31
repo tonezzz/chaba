@@ -1,0 +1,160 @@
+{
+  "meta": {
+    "adjudicated_by": "devin (SWE-2 Flash) — rule-independent read of comms_tail[-10:]",
+    "adjudicated_at": "2026-12-31",
+    "corpus": "live board-api /cards?action_status=queued, 25 cards, snapshot ~2026-12-31 08:30 ICT",
+    "note": "Replaces regex-derived gold for listed refs only; unlisted refs keep classify_comms gold. Motivation: regex gold is circular with the l0 lane (same function) — with --comms-window 10 l0 scored macro-F1 1.000 by construction, making the promotion gate unwinnable. These labels were assigned by reading the deferral comms and judging the current actionable blocker, not by running the taxonomy regex. Primary = most specific persistent actionable blocker; transient throttle (daily_cap, staggered release, rate-limit hold, host overload) maps to provider_cooldown/host_overload and never masks a fixable blocker. Review/adjust freely — this file is the human-gold surface."
+  },
+  "cards": {
+    "MEM-3634": {
+      "blocker_classes": ["provider_cooldown", "runner_drift", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "provider rate-limited — devin lane claims held", "installed runner-agent drifted"],
+      "rationale": "Freshest fleet-wide blocker is the devin-lane daily cap + rate-limit hold (06:41/03:49); runner_drift defers are ambient across all hosts and push_guard was a single-host transient."
+    },
+    "ADA-3238": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Last 10 comms are entirely devin-lane daily_cap + staggered release throttle; one host_overload is transient."
+    },
+    "OPS-3788": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "fleet devin rate-limit hold active", "staggered release window"],
+      "rationale": "Dominant blocker is devin-lane rate-limit hold + daily_cap; host_overload entries are transient."
+    },
+    "OPS-3738": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Same throttle pattern: daily_cap + staggered release across all hosts."
+    },
+    "SYS-3737": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Same throttle pattern."
+    },
+    "BEN-3793": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Same throttle pattern."
+    },
+    "KNB-3773": {
+      "blocker_classes": ["provider_cooldown"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Pure lane-gate throttle, no other blocker class present."
+    },
+    "OPS-3688": {
+      "blocker_classes": ["provider_cooldown"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Pure lane-gate throttle."
+    },
+    "OPS-3182": {
+      "blocker_classes": ["unstaged_envelope", "host_overload"],
+      "primary_actionable": "unstaged_envelope",
+      "evidence": ["action.lane_envelope is not staged", "executor=opencode declared but this runner can't serve it"],
+      "rationale": "Persistent actionable blocker: envelope unstaged / executor=opencode unservable — fix is stage envelope or pin executor=devin. host_overload entries are transient."
+    },
+    "OPS-3775": {
+      "blocker_classes": ["provider_cooldown"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Pure lane-gate throttle."
+    },
+    "OPS-3794": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "host overloaded"],
+      "rationale": "Lane-gate throttle dominates; one borderline host_overload (0.70) is transient."
+    },
+    "OPS-3765": {
+      "blocker_classes": ["unstaged_envelope", "host_overload"],
+      "primary_actionable": "unstaged_envelope",
+      "evidence": ["action.lane_envelope is not staged", "executor=opencode declared but this runner can't serve it"],
+      "rationale": "executor=opencode + unstaged envelope is the persistent actionable blocker; host_overload streak is transient."
+    },
+    "OPS-3768": {
+      "blocker_classes": ["unstaged_envelope", "host_overload"],
+      "primary_actionable": "unstaged_envelope",
+      "evidence": ["action.lane_envelope is not staged", "executor=opencode declared but this runner can't serve it"],
+      "rationale": "Same executor/envelope blocker pattern."
+    },
+    "KNB-2858": {
+      "blocker_classes": ["provider_cooldown"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Pure lane-gate throttle — regex gold said needs_human but nothing here needs a human; it resets at the daily cap window."
+    },
+    "OPS-2742": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "host overloaded"],
+      "rationale": "Lane-gate throttle dominates."
+    },
+    "BEN-3079": {
+      "blocker_classes": ["unstaged_envelope", "host_overload"],
+      "primary_actionable": "unstaged_envelope",
+      "evidence": ["action.lane_envelope is not staged", "executor=opencode declared but this runner can't serve it"],
+      "rationale": "executor=opencode + unstaged envelope is the actionable blocker."
+    },
+    "AUD-3734": {
+      "blocker_classes": ["provider_cooldown"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Pure lane-gate throttle."
+    },
+    "AUD-3782": {
+      "blocker_classes": ["provider_cooldown"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Pure lane-gate throttle."
+    },
+    "OPS-3763": {
+      "blocker_classes": ["provider_cooldown"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Pure lane-gate throttle."
+    },
+    "DEV-3779": {
+      "blocker_classes": ["provider_cooldown"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "staggered release window"],
+      "rationale": "Pure lane-gate throttle."
+    },
+    "OPS-3659": {
+      "blocker_classes": ["provider_cooldown", "runner_drift", "push_guard", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "provider rate-limited — devin lane claims held"],
+      "rationale": "Latest defers (03:49 rate-limit hold, 06:41 daily_cap) are lane throttle; runner_drift/push_guard/host_overload are older ambient signals."
+    },
+    "AUD-3234": {
+      "blocker_classes": ["unstaged_envelope", "host_overload"],
+      "primary_actionable": "unstaged_envelope",
+      "evidence": ["action.lane_envelope is not staged", "executor=opencode declared but this runner can't serve it"],
+      "rationale": "executor=opencode + unstaged envelope is the actionable blocker; host_overload streak transient."
+    },
+    "KNB-3792": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "host overloaded"],
+      "rationale": "Lane-gate throttle dominates."
+    },
+    "OPS-2681": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "host overloaded"],
+      "rationale": "Lane-gate throttle dominates."
+    },
+    "MEM-3684": {
+      "blocker_classes": ["provider_cooldown", "host_overload"],
+      "primary_actionable": "provider_cooldown",
+      "evidence": ["devin-lane gate: daily_cap", "host overloaded"],
+      "rationale": "Lane-gate throttle dominates."
+    }
+  }
+}

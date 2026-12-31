@@ -1,0 +1,111 @@
+title: 'SET NVDR/short-sales backfill committed into tracked lab data dir — durable series via gold-thb-usd-data-commit'
+subtitle: Card set-investor-flow-direction-dig-072c65-spec--spec-gap-707a87 — gen-3 spec-gap remainder
+date: 2026-12-31
+ref: OPS-3588 (residual scope shrank — see below)
+
+card: set-investor-flow-direction-dig-072c65-spec--spec-gap-707a87
+parent_card: set-investor-flow-direction-dig-072c65
+dispatch: 20261231-012655-remainder-of-set-investor-flow
+
+problem:
+  summary: >
+    The gen-2 spec-gap dispatch (20261229-130305, con01) ran
+    fetch_set_market_live.py --backfill-nvdr and extended the per-stock
+    NVDR window 6 -> 18 sessions — but wrote into the worktree-local
+    (gitignored) data dir, which merge-sweep GC'd. The backfill was
+    LOST; the tier still had only the forward-accrual sessions. This
+    gen-3 run repeated the fetch on tony-macbook and, critically,
+    committed the CSVs so the data can no longer be lost.
+
+what_changed:
+  - >
+    experiments/gold-thb-usd-causality/data/set_nvdr_stock_daily.csv
+    (git add -f past the data/ ignore): 3,409 -> 9,113 keys,
+    19 sessions 2026-11-30..12-29
+  - >
+    set_nvdr_outstanding.csv: 6,621 -> 17,970 keys
+    (paid_up_capital_shares feeds feat_mcap)
+  - >
+    set_nvdr_{overview,comparative,method,sector}_daily.csv +
+    set_short_sales_daily.csv: same window (short-sales 8 sessions)
+  - >
+    All verified strict supersets of tier state (0 missing keys) so
+    git-safe-pull's upstream-wins untracked-collision resolution loses
+    nothing on the exec checkout.
+
+why_tracked_is_safe_and_self_refreshing:
+  - >
+    experiments/gold-thb-usd-causality/data/ already hosts git-tracked
+    lab CSVs (usd_thb, xau_usd, ...) refreshed daily by the lab job.
+  - >
+    gold-thb-usd-data-commit.sh runs as ExecStart[1] of
+    gold-thb-usd-lab.service on tony-dell — `git add -u --
+    experiments/gold-thb-usd-causality/data` + git-safe-push; commits
+    TRACKED modifications only, daily.
+  - >
+    fetch_set_market_live.py (set-market-expansion, 07:20 daily)
+    upserts these same filenames — once tracked, every refresh is
+    auto-committed within ~a day and reaches every host via
+    kanban-commit convergence + the nightly chaba-data-sync tier
+    mirror. Effect: the NVDR series is now durable AND self-updating
+    with zero new wiring.
+  - >
+    Exec-checkout collision path: untracked local copies move aside to
+    <name>.local-<TS> on pull (git-safe-pull.sh
+    _resolve_untracked_collisions); upstream (this commit) wins.
+    Local sidecar preserved.
+
+technique:
+  name: set-or-th-nvdr-backfill-from-host-with-system-chrome
+  summary: >
+    On hosts with /usr/bin/google-chrome (tony-macbook, tony-dell),
+    playwright needs NO chrome-headless-shell and NO .deb lib
+    extraction — `p.chromium.launch(executable_path='/usr/bin/
+    google-chrome', headless=True)` passes Incapsula directly. Only
+    `python3 -m venv .venv-<name> && pip install playwright pandas
+    numpy scipy` (~2min). The con01 recipe
+    (docs/ssot/jobs/trading/2026-12-29-set-or-th-nvdr-backfill-from-
+    dispatch.yml) is only needed on hosts WITHOUT system chrome.
+  worktree_data_dir_wiring: >
+    fetch_set_market_live.py writes to experiments/gold-
+    thb-usd-causality/data relative to itself — gitignored in a
+    worktree. Populate it as a merged view: `cp` (never symlink) every
+    CSV the script upserts (open(path,'w') writes through symlinks to
+    the read-only tier), `ln -s` everything else the consumer needs
+    (set_pit_stocks/, set_jump_risk_scores*.csv, set-foreign-trade.csv,
+    settrade_flow/, set.csv). Then the dig runs with
+    --data experiments/gold-thb-usd-causality/data.
+  endpoint_probe_negative: >
+    Per-stock investor-type does NOT exist free (probed 2026-12-31):
+    PTT quote-page XHR sniff shows only quote/financial/news calls;
+    10 candidate /api/set/stock/{sym}/investor-* paths all 404;
+    /api/set/market/{SET,mai}/investor-type ignores all date params
+    (latest day only); settrade /api/set/* 403s plain urllib.
+    NVDR flow is the only per-stock pressure proxy; literal
+    foreign/institutional/local per-stock breakdown = paid SET product
+    or multi-year accrual.
+
+ops3588_residual:
+  - >
+    --backfill-short N (~6mo short sales) on tony-dell — same script,
+    needs set.csv present in the data dir (trading_dates() source)
+  - >
+    mirror fdi-sector set_flow_daily.csv / set_flow_monthly_api.csv /
+    set-investor-type-monthly-trs.csv into the shared tier (they live
+    only in the canonical exec checkout)
+  - >
+    verify set-market-expansion / set-flow-daily / settrade-flow-collect
+    timers are firing
+  - >
+    NOTE — after this commit merges, the exec checkout's untracked
+    set_nvdr_*.csv / set_short_sales_daily.csv resolve upstream-wins
+    automatically; no manual rm needed, .local-* sidecars keep the old
+    copies just in case
+
+verification: >
+  wc -l experiments/gold-thb-usd-causality/data/set_nvdr_stock_daily.csv
+  # expect 9114 lines (9113 keys + header), dates 2026-11-30..12-29
+  python3 -c "import json; d=json.load(open('docs/reports/trading-
+  strategy-eval/set-investor-flow-2026-12-28.json')); print(len(d
+  ['nvdr_per_stock']['dates']), d['nvdr_per_stock']['n_symbol_days'])"
+  # expect 19 / 9113
