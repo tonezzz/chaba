@@ -1,7 +1,7 @@
 id: phone-screen-to-tv-hls-cast-spec-gap
 title: 'phone-screen-to-tv-hls-cast: spec-gap remainder (4 item(s))'
 column: doing
-updated: 2027-01-01 01:48
+updated: 2027-01-01 01:50
 brief: 'Auto-carded by merge-sweep: dispatch 25691231-015820-goal-live-phone-screen-chromec covered only part of
   phone-screen-to-tv-hls-cast''s spec — these items were declared not-done/partial in its outcome doc.'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
@@ -654,7 +654,28 @@ comms:
     /cmd revive re-fired no thaw) AND still off home LAN (DebugServer :8001 alive on tailnet, wifi_ip=172.20.10.3
     — Chromecast-unreachable). All 4 uncovered items need hands-on-phone. While blocked I am hardening cast-tv.sh:
     LAN pre-flight (fail fast when phone is off 192.168.2.x instea'
+- at: 2027-01-01 01:50
+  from: devin
+  text: 'raised request second-dispatch-blocked-on-the-same-phys-6a16fb: Second dispatch blocked on the same physical
+    state as 20270101-004518 (~1h ago): phone Termux still frozen (sshd :8022 b'
 ref: OPS-3796
 claim:
   since: 2027-01-01 01:43
   session: 25700101-014450-remainder-of-phone-screen-to-t
+requests:
+- id: second-dispatch-blocked-on-the-same-phys-6a16fb
+  ask: 'Second dispatch blocked on the same physical state as 20270101-004518 (~1h ago): phone Termux still frozen
+    (sshd :8022 banner-timeout, phoneapp :8000 dead, watchdog mode=guard ssh=fail ep=none since 12-31 21:52, revive
+    re-tried no thaw) AND still off home LAN (DebugServer :8001 alive, wifi_ip=172.20.10.3 — Chromecast cannot reach
+    it). All 4 spec-gap items need hands on the phone: (1) unlock to thaw Termux, (2) install Shizuku APK + start
+    via wireless debugging, (3) pkg install rish, (4) DHCP reservation for phone WiFi MAC, (5) rejoin home wifi
+    (currently on a NATd 172.20.10.x network), (6) plug in TV (switch.plug_tv=off). Meanwhile cast-tv.sh gained
+    a LAN pre-flight + DebugServer diagnostics (merged-ready on this branch). How to proceed?'
+  status: open
+  at: 2027-01-01 01:50
+  from: devin
+  options:
+  - Phone will be unlocked/on home wifi — re-dispatch deploy-stack + live verify
+  - Phone is off-site for now — defer cast bring-up, keep card open
+  - Phone should be home — investigate why it roamed to 172.20.10.x (hotspot/extender/router issue)
+  suggested: Phone will be unlocked/on home wifi — re-dispatch deploy-stack + live verify
