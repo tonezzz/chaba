@@ -44,7 +44,7 @@ def _fetch_flagged_lessons(board_api: str, audit_one, max_lessons: int) -> list[
     url = board_api.rstrip("/") + "/lesson"
     req = urllib.request.Request(
         url,
-        data=json.dumps({"op": "list", "content": 1}).encode("utf-8"),
+        data=json.dumps({"op": "list", "content": 1, "source": "wiki"}).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=90) as r:
@@ -68,6 +68,7 @@ def _fetch_flagged_lessons(board_api: str, audit_one, max_lessons: int) -> list[
                 "slug": slug,
                 "topic": topic,
                 "level": level,
+                "source": str(rec.get("source") or "").strip(),
                 "next_review": nxt,
                 "content": content,
                 "flags_seed": aud["flags"],
@@ -80,13 +81,16 @@ def _fetch_flagged_lessons(board_api: str, audit_one, max_lessons: int) -> list[
 def _live_upsert(board_api: str, rec: dict) -> tuple[bool, str]:
     url = board_api.rstrip("/") + "/lesson"
     payload = {
-        "op": "upsert",
-        "slug": rec["slug"],
+        "from": "chaba",
         "topic": rec["topic"],
         "level": rec["level"],
         "next_review": rec["next_review"],
         "content": rec["content"],
+        "format": "wikitext",
+        "no_th": True,
     }
+    if rec.get("source"):
+        payload["source"] = rec["source"]
     req = urllib.request.Request(
         url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
