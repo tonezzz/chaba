@@ -1,7 +1,7 @@
 id: checkout-untracked-artifact-hygiene
 title: Checkout untracked-artifact hygiene — audit-auto cards, collision litter, fleet lint wiring
 column: backlog
-updated: 2026-12-31 08:44
+updated: 2026-12-31 08:49
 brief: 'Follow-up to PRs #555/#560 (stranded docs/ssot artifacts in tony-dell mirror).'
 priority: medium
 spec: 'Three leftovers from the 2026-12-30 untracked-artifact dig:
@@ -366,6 +366,13 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 08:49
+  from: devin
+  text: 'OPS-3765 all three parts shipped. (1) Triage: 7 stale audit-auto-* card dupes in the tony-dell mirror deleted
+    inline — confirmed regenerated on the served checkout, archive copies committed upstream. (2) Clean: 3 collision-litter
+    files (.local-conflict-*/.bak-*) removed after ref check. (3) Wire: check-single-writer.sh now scheduled — new
+    job single-writer-audit (daily 06:50 +07, tony_dell, systemd) wraps scripts/ops/single-writer-audit.py, posts
+    one deduped (24h) board-api /inbox entry on findi'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-code-work, no infra mutation'
 action:
