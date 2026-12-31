@@ -1,7 +1,7 @@
 id: trading-tracks-consolidation
 title: Collapse scripts/vi-*, set-*, gold-* into tracks/ CLIs on trading_core
 column: backlog
-updated: 2026-12-31 20:08
+updated: 2026-12-31 20:09
 brief: Move the ~61 flat trading scripts in scripts/ into a tracks/ layout where each track (vi-score, vi-paper,
   set-*-paper, gold-*, settrade) is a thin CLI over the shared trading_core package.
 priority: medium
@@ -38,9 +38,6 @@ spec: 'Depends on trading-core-library (OPS-3707) — can run parallel with OPS-
   ExecStart resolves; a dry-run of one job per track (vi-paper-refresh, set-paper-trade, gold-paper-trade) succeeds.'
 ref: OPS-3710
 comms:
-- at: 2026-12-30 10:39
-  from: chaba
-  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
 - at: 2026-12-30 10:44
   from: chaba
   text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
@@ -721,6 +718,11 @@ comms:
 - at: 2026-12-31 20:08
   from: chaba
   text: 'mn01 defers: fleet devin daily completed cap reached (~231m until ICT reset)'
+- at: 2026-12-31 20:09
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
+    behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
 action:
