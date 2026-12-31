@@ -1,6 +1,6 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
-column: doing
+column: backlog
 updated: 2026-12-31 07:59
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
@@ -29,8 +29,8 @@ spec: 'Follow-up from retrieval bench (docs/reports/bench-retrieval-mddb-vs-weav
   now.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798678349
+  status: queued
+  queued_at: 1798678790
   touched_paths:
   - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
   - host:kk-dev
@@ -39,16 +39,17 @@ action:
   executor_source: queue
   repo: chaba
   attempts: 1
-  last_failure: 'exit=1 evin-task-20261231-043017-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
-    | devin-task-20261231-043017-follow-up-from-retrieval-bench.service: Consumed 4.705s CPU time over 5.008s wall
-    clock time, 290.4M memory peak.'
+  last_failure: 'exit=1  devin-task-20261231-075929-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
+    | devin-task-20261231-075929-follow-up-from-retrieval-bench.service: Consumed 3.303s CPU time over 3.737s wall
+    clock time, 206M memory peak.'
   sweep:
     close_held: 2026-12-30 03:51
     spec_cov_carded: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap
     stale_running: 2026-12-31 04:32
     verify_hold: 2026-12-31 04:32
-  runner: tony-omen
-  task_id: 20261231-075929-follow-up-from-retrieval-bench
+  result: 'exit=1  devin-task-20261231-075929-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
+    | devin-task-20261231-075929-follow-up-from-retrieval-bench.service: Consumed 3.303s CPU time over 3.737s wall
+    clock time, 206M memory peak.'
 comms:
 - at: 2026-12-29 21:07
   from: chaba
@@ -592,10 +593,16 @@ comms:
     primer injected 8 lesson(s): [; [weaviate-ada-cms-pages-coverage-dual-sto-5c5-spec-gap-474bbd] possible duplicat;
     [weaviate-search-recency-dedup-recurring-titles-spec-gap] possible duplicate/ove; [bench-v2-recurring-event-qrel-staleness]
     possible duplicate/'
+- at: 2026-12-31 07:59
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261231-075929-follow-up-from-retrieval-bench.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-31 07:59
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-31 08:29'
 ref: MEM-3665
 claim:
   since: 2026-12-31 07:57
-  session: 20261231-075929-follow-up-from-retrieval-bench
 requests:
 - id: dual-store-decision-for-weaviate-ada-cms-5f6034
   ask: 'Dual-store decision for weaviate ada-cms-pages (~2.3k mddb-only CMS docs). Verified: KNB-3664 code merged,
