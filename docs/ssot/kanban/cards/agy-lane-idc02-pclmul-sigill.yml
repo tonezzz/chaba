@@ -1,7 +1,7 @@
 id: agy-lane-idc02-pclmul-sigill
 title: idc02 agy lane blocked — copied CLI SIGILLs on missing pclmul CPU feature
 column: backlog
-updated: 2026-12-31 16:00
+updated: 2026-12-31 16:01
 brief: 'PR #616 declares idc02 AGY-enabled, but the controller agy binary cannot execute on idc02 (missing pclmul).
   Choose/build a compatible path or drop the declaration.'
 priority: medium
@@ -82,6 +82,11 @@ comms:
   from: devin
   text: 'raised request idc02-cannot-run-the-controller-s-unmodi-2c37e2: idc02 cannot run the controller''s unmodified
     agy binary because the QEMU vCPU lacks pclmul (SIGILL verified; bad copy ro'
+- at: 2026-12-31 16:01
+  from: devin
+  text: 'Evidence trail landed on master: a44fc139bec docs(jobs): record idc02 agy sigill blocker -> docs/ssot/jobs/ops/2026-12-31-idc02-agy-cli-sigill.yml.
+    Rollback verified: the just-copied ~/.local/bin/agy was removed; runner-lane was never applied. Awaiting Tony
+    decision on build-portable-agy ★ / vm-cpu-flag / drop-idc02-agy / hold.'
 requests:
 - id: idc02-cannot-run-the-controller-s-unmodi-2c37e2
   ask: idc02 cannot run the controller's unmodified agy binary because the QEMU vCPU lacks pclmul (SIGILL verified;
