@@ -2,7 +2,7 @@ id: devin-desktop-drift-remediation-2026-12-31
 title: 'devin-desktop drift remediation: gpu-off mn01+macbook done; earlyoom-avoid mn01+omen pending; dell renderer
   code-132 under mem pressure'
 column: doing
-updated: 2026-12-31 09:45
+updated: 2026-12-31 09:47
 brief: 'Fleet drift found by devin-desktop-health playbook (PR #601). gpu-off pin applied+verified on mn01/tony-macbook
   2026-12-31. Remaining: earlyoom-avoid on mn01+tony-omen (playbook parameterized, needs approved run); dell renderer-gone
   code 132 (SIGILL) crashes correlate with ~3.5GiB free + heavy swap — needs memory-pressure correlation study.'
@@ -66,3 +66,16 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/earlyoom-avoid-devin-desktop.yml limit=— apply=True check=False rc=0 dur=7s
     git=949bca4df77 host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 09:47
+  from: devin
+  text: 'DONE 2026-12-31 — drift remediation complete fleet-wide, crash root-caused.
+
+
+    DRIFT FIXES (all verified):
+
+    - gpu-off pin: deploy-devin-desktop-gpu-off.yml applied mn01+tony-macbook, argv.json re-read pinned on both
+
+    - earlyoom-avoid: playbook parameterized (hosts: earlyoom_avoid_hosts|default tony-dell, PR #602 merged); applied
+    mn01+tony-omen with approved=true + this card_id; running argv verified --avoid (^|/)(devin-desktop|devin)$
+
+    - devin-desktop-health --check re-run: all 4 hosts converged (mac'
