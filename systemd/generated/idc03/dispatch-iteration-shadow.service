@@ -1,0 +1,9 @@
+[Unit]
+Description=Kanban iteration shadow tick — collect/catalog/decide/ledger (OPS-3866) (job:dispatch-iteration-shadow, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=!%h/var/chaba/state/saturation-shed.active
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/dispatch_iteration.py --once --repo /home/tony/CascadeProjects/chaba-tony-dell
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job dispatch-iteration-shadow --host idc03 --unit %n
