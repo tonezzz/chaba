@@ -1,7 +1,7 @@
 id: ada-memory-merge-proposals-cms-publish-hardening
 title: Harden ada-memory-merge-proposals CMS publish against MDDB wedge/restart
 column: backlog
-updated: 2026-12-31 12:42
+updated: 2026-12-31 14:26
 brief: 'Follow-up from timer-alert-idc03-ada-memory-merge-proposals (2026-12-29): the weekly job''s proposal scan
   is healthy, but publish_report still has two sharp edges — the commit-but-drop verify can surface a bare HTTP
   404 instead of the real /add failure, and the 10-attempt CMS retry budget can exceed the unit''s 1200s TimeoutStartSec
@@ -234,6 +234,11 @@ comms:
 - at: 2026-12-31 12:42
   from: chaba
   text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 14:26
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 ref: MEM-3634
 spec_verified: '2026-12-29'
 ansible: 'na: python script + unit tests only; no host/service config change'
