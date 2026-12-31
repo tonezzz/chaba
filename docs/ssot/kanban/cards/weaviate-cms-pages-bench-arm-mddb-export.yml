@@ -1,7 +1,7 @@
 id: weaviate-cms-pages-bench-arm-mddb-export
 title: weaviate CMSPage bench arm — mddb ada-cms-pages export + hybrid retrieval bench (decides dual-store a/b)
 column: review
-updated: 2026-12-31 19:06
+updated: 2026-12-31 20:02
 brief: 'Bench-before-build step from weaviate-ada-cms-pages-coverage-dual-sto-5c5a49: one-shot export of mddb ada-cms-pages
   banks into a weaviate CMSPage class, extend the retrieval bench with a cms-pages weaviate arm, and let recall@5/MRR
   decide whether the recurring sync job (option a) is worth building or we stay mddb-only (option b).'
@@ -79,6 +79,7 @@ action:
   sweep:
     stale_running: 2026-12-31 05:02
     verify_deferred: 2026-12-31 05:02
+    close_held: 2026-12-31 20:02
   executor: antigravity
   executor_source: queue
   runner: tony-omen
@@ -645,6 +646,11 @@ comms:
   from: chaba
   text: dispatch/20261231-183002-gate-first-do-not-start-ingest already in origin/master (ancestor check after merge
     failure)
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261231-183002-gate-first-do-not-start-ingest.md
+    declares not-done/partial: "Step 3: Chunk 512/50, embed MiniLM, idempotent upsert per (c", "Step 5 & DECISION
+    RULE: Run full bench, write docs/reports/b")'
 claim:
   since: 2026-12-31 18:28
 review_kind: verify
