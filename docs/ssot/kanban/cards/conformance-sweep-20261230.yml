@@ -1,7 +1,7 @@
 id: conformance-sweep-20261230
 title: 'conformance-sweep 20261230: 5 units vs SSOT (auto-queued)'
 column: backlog
-updated: 2026-12-31 14:26
+updated: 2026-12-31 14:29
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -38,8 +38,6 @@ spec: "SSOT-CONFORMANCE SWEEP — analyze contract (verbatim, do not paraphrase)
 action:
   type: dispatch
   repo: chaba
-  executor: devin
-  lane: free_lane
   touched_paths:
   - ansible/playbooks/network-speed-bench.yml
   - ansible/playbooks/opencode-upgrade.yml
@@ -53,7 +51,7 @@ action:
   - docs/ssot/infrastructure/ssot.host-software.yml
   - host:idc03
   - scripts/ops/conformance-frontier.py
-  status: queued
+  status: idle
   queued_at: 1798641202
 ansible: 'na: uncategorized — triage on first touch'
 ref: AUD-3782
@@ -449,3 +447,14 @@ comms:
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:29
+  from: devin
+  text: 'routing edited: lane cleared, executor cleared by devin: lanes-restructure: re-route free_lane+devin via
+    PR #612 rules'
+- at: 2026-12-31 14:29
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 14:29
+  from: devin
+  text: 'put on hold — lanes-restructure: unqueue for fresh routing'
