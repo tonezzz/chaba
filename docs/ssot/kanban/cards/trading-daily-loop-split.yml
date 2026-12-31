@@ -1,7 +1,7 @@
 id: trading-daily-loop-split
 title: Decompose daily_loop.py (150KB) into per-strategy adapters
-column: doing
-updated: 2027-01-01 01:08
+column: review
+updated: 2027-01-01 01:13
 brief: Split the monolithic experiments/trading-strategy-eval/daily_loop.py into a strategies/ adapter layout —
   one module per registry strategy — without changing journal/plan/reconcile semantics.
 priority: medium
@@ -36,18 +36,6 @@ spec: 'Depends on trading-core-library (OPS-3707) — queue after it merges.
   a dry-run of trading-daily-brief produces byte-identical plan records vs pre-refactor baseline.'
 ref: OPS-3709
 comms:
-- at: 2026-12-30 12:02
-  from: chaba
-  text: 'tony-macbook defers: staggered release window (~235s left)'
-- at: 2026-12-30 12:02
-  from: chaba
-  text: 'tony-dell defers: staggered release window (~133s left)'
-- at: 2026-12-30 12:02
-  from: chaba
-  text: 'mn01 defers: staggered release window (~10s left)'
-- at: 2026-12-30 12:02
-  from: chaba
-  text: 'con01 defers: staggered release window (~48s left)'
 - at: 2026-12-30 12:05
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -726,22 +714,36 @@ comms:
   text: 'no-op: work already merged upstream — PR #570 (commit dffeb468650, OPS-3709) split daily_loop.py 3,872→752-line
     orchestrator + strategies/ adapters + looplib/ on 2026-12-30; verified in dispatch worktree: all 6 named actives
     have adapter files, monitor-fallback contract intact, formats preserved. Outcome doc: dispatch-outcome-20270101-010713-depends-on-trading-core-librar.md'
+- at: 2027-01-01 01:13
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20270101-010713-depends-on-trading-core-librar/transcript.json
+    | devin-task-20270101-'
+- at: 2027-01-01 01:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2027-01-01 01:13
+  from: chaba
+  text: pushed dispatch/20270101-010713-depends-on-trading-core-librar to origin
+- at: 2027-01-01 01:13
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798623241
   lane: devin
   lane_source: kw
   repo: chaba
   attempts: 2
-  result: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
-    session holds the slot'
+  result: 'exit=0 /share/devin-dispatch/tasks/20270101-010713-depends-on-trading-core-librar/transcript.json | devin-task-20270101-010713-depends-on-trading-core-librar.service:
+    Consumed 17.706s CPU time over 1min 22.408s wall clock time, 612.5M memory peak.'
   last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
     session holds the slot'
   runner: tony-macbook
   task_id: 20270101-010713-depends-on-trading-core-librar
+  verified: true
 claim:
   since: 2027-01-01 01:06
-  session: 20270101-010713-depends-on-trading-core-librar
+review_kind: verify
