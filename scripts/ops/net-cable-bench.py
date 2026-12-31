@@ -350,17 +350,24 @@ def wan_speed(url, upload_path=None, timeout=300, bind=None):
     # source address so the test follows the wired iface's route even
     # when Wi-Fi wins the default route.
     metric = "speed_upload" if upload_path else "speed_download"
-    iface_opt = (" --interface %s" % bind) if bind else ""
+    if bind:
+        v4_flag = "-4 " if ("." in bind and ":" not in bind) else ""
+        iface_opt = " %s--interface %s " % (v4_flag, bind)
+    else:
+        iface_opt = " "
     if upload_path:
         w = ("curl -sS -o /dev/null --max-time %d "
-             "-w '%%{%s} %%{time_total}' %s"
-             "-X POST --data-binary @%s '%s' 2>/dev/null"
+             "-w '%%{%s} %%{time_total}'%s"
+             "-X POST --data-binary @%s '%s'"
              % (timeout, metric, iface_opt, upload_path, url))
     else:
         w = ("curl -sS -o /dev/null --max-time %d "
-             "-w '%%{%s} %%{time_total}' %s'%s' 2>/dev/null"
+             "-w '%%{%s} %%{time_total}'%s'%s'"
              % (timeout, metric, iface_opt, url))
     rc, so, se = sh(w, timeout=timeout + 30)
+    if rc != 0:
+        return {"mbps": None,
+                "error": ((se or so).strip() or ("curl rc=%d" % rc))[:160]}
     parts = so.strip().split()
     try:
         speed_bps = float(parts[0])
