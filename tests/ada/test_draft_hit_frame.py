@@ -137,6 +137,7 @@ def _load_patched_memory(patched_tree, tmp_path, monkeypatch):
             memory_search=None,          # per-test coroutine
             is_transcript_shaped=lambda *a, **k: False,
             _keyword_rank=lambda docs, q: docs,
+            log_search_ledger_bg=lambda *a, **k: None,
         )
         def _first(v, default=None):
             if isinstance(v, list):

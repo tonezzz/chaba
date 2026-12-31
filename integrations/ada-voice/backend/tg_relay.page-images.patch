@@ -1,8 +1,8 @@
 diff --git a/backend/tg_relay.py b/backend/tg_relay.py
-index 2559886..16f5254 100644
+index 61e4968..3041f4d 100644
 --- a/backend/tg_relay.py
 +++ b/backend/tg_relay.py
-@@ -710,8 +710,11 @@ class TgRelay:
+@@ -744,8 +744,11 @@ class TgRelay:
              await self.tg("sendMessage",
                            **{**params, "text": text[i:i + REPLY_CHUNK]})
  
@@ -16,7 +16,7 @@ index 2559886..16f5254 100644
          assert self.http is not None
          try:
              r = await self.http.get(url, timeout=120)
-@@ -725,9 +728,11 @@ class TgRelay:
+@@ -759,9 +762,11 @@ class TgRelay:
                  files={"photo": (f"cam{ext}", r.content, ct)})
              if not resp.json().get("ok"):
                  raise RuntimeError(str(resp.json()))
@@ -28,7 +28,7 @@ index 2559886..16f5254 100644
  
      async def send_video(self, chat_id: int, url: str, caption: str
                           ) -> None:
-@@ -1206,9 +1211,11 @@ class TgRelay:
+@@ -1286,9 +1291,11 @@ class TgRelay:
      def _send_endpoint(self):
          """The loopback /send contract shared by webhook and polling
          modes — chat_send's path. Accepts {chat_id?, text?,
@@ -43,7 +43,7 @@ index 2559886..16f5254 100644
          TG_PUSH_DENY refuses listed chats with 403 — replies inside a
          real inbound turn don't come through here."""
          from starlette.responses import JSONResponse
-@@ -1234,9 +1241,12 @@ class TgRelay:
+@@ -1314,9 +1321,12 @@ class TgRelay:
                                      status_code=403)
              # chat_send posts image_url; keep photo_url as the legacy alias.
              photo = body.get("photo_url") or body.get("image_url")
@@ -57,7 +57,7 @@ index 2559886..16f5254 100644
                  return JSONResponse({"ok": False,
                                       "error": "nothing to send"},
                                      status_code=400)
-@@ -1246,6 +1256,13 @@ class TgRelay:
+@@ -1326,6 +1336,13 @@ class TgRelay:
                  if photo:
                      await self.send_photo(cid, str(photo),
                                            str(body.get("caption") or ""))
@@ -71,15 +71,15 @@ index 2559886..16f5254 100644
                  if video:
                      await self.send_video(cid, video,
                                            str(body.get("caption") or ""))
-@@ -1255,7 +1272,10 @@ class TgRelay:
-                     await self.send_voice(
-                         cid, ogg, str(body.get("caption") or ""),
-                         int(body.get("duration_ms") or 0))
+@@ -1342,7 +1359,10 @@ class TgRelay:
+                     "/send ok: chat=%s text=%d photo=%s video=%s audio=%s",
+                     cid, len(str(body.get("text") or "")),
+                     bool(photo), bool(video), bool(audio_b64))
 -                return JSONResponse({"ok": True, "chat_id": cid})
 +                out = {"ok": True, "chat_id": cid}
 +                if img_res:
 +                    out["images"] = img_res
 +                return JSONResponse(out)
              except Exception as exc:
+                 logger.warning("/send failed: chat=%s %s", cid, exc)
                  return JSONResponse({"ok": False, "error": str(exc)},
-                                     status_code=502)

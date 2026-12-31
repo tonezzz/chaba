@@ -126,6 +126,22 @@ class TestPatchedRelay:
         apply_patch(DROP / "backend/line_relay.reply-routing.patch",
                     tmp_path)
         monkeypatch.setenv("LINE_NAME_BACKENDS", "ada:ws://lane")
+        # Upstream line_relay.ensure() does `from backend.auth import
+        # ws_connect` (SEC-3013 x-api-key header path). The relay is
+        # loaded standalone here, so stub the package; ws_connect just
+        # delegates to websockets.connect which the tests already patch.
+        import types
+        import websockets as _ws_mod
+        backend = types.ModuleType("backend")
+        auth = types.ModuleType("backend.auth")
+
+        def _ws_connect(url, api_key=None, **kw):
+            return _ws_mod.connect(url, **kw)
+
+        auth.ws_connect = _ws_connect
+        backend.auth = auth
+        monkeypatch.setitem(sys.modules, "backend", backend)
+        monkeypatch.setitem(sys.modules, "backend.auth", auth)
         spec = importlib.util.spec_from_file_location(
             "line_relay_patched", target)
         mod = importlib.util.module_from_spec(spec)
