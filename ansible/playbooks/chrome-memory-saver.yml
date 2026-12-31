@@ -1,0 +1,89 @@
+---
+# chrome-memory-saver.yml — enable Chrome Memory Saver (High Efficiency
+# Mode) on Linux chrome hosts to cut the renderer memory footprint that
+# is driving tony-dell's devin-desktop code-132 crashes.
+#
+# Why: 2026-12-31 devin-desktop-health assessment showed chrome holding
+# ~5.1GB RSS across renderers on tony-dell (15.4GiB total, swap 12.7/16Gi
+# used). Electron renderers die with IMMEDIATE_CRASH (exit 132) when the
+# system can't satisfy allocations — ERR_INSUFFICIENT_RESOURCES appears
+# in main.log in the same second. Memory Saver discards inactive tabs,
+# attacking the largest consumer directly.
+#
+# Policies (verified against Chrome Enterprise policy list for Chrome
+# 159 — dell's installed version, 2026-12-31):
+#   HighEfficiencyModeEnabled : bool — enables Memory Saver tab discard
+#   MemorySaverModeSavings    : int 0|1|2 — moderate|balanced|maximum
+# Both apply WITHOUT a browser restart (per policy docs); Chrome picks
+# them up on next policy refresh / window open. chrome_mem_savings=1
+# (balanced) is the default — maximum (2) reloads tabs noticeably more.
+#
+# Deploys /etc/opt/chrome/policies/managed/chaba-mem-saver.json — a NEW
+# file alongside any existing managed policies (e.g. line-extension.json);
+# it does not modify them.
+#
+# Scope: LINUX chrome hosts only. macOS Chrome ignores /etc/opt/chrome —
+# it needs an MCX configuration profile (out of scope; tony-macbook has
+# ~6.8GiB available anyway and is not memory-pressured).
+#
+# Usage (run from ansible/):
+#   ansible-run.sh playbooks/chrome-memory-saver.yml --check
+#   ansible-run.sh playbooks/chrome-memory-saver.yml
+#   ansible-run.sh playbooks/chrome-memory-saver.yml --limit tony-dell
+#   ansible-run.sh playbooks/chrome-memory-saver.yml -e chrome_mem_savings=2
+#
+# Verify on a host: chrome://policy shows HighEfficiencyModeEnabled +
+# MemorySaverModeSavings under "Platform policies" after next refresh.
+
+- name: Enable Chrome Memory Saver on Linux chrome hosts
+  hosts: "{{ chrome_mem_hosts | default('tony-dell,mn01,idc02,tony-omen') }}"
+  gather_facts: true
+  become: true
+
+  vars:
+    chrome_mem_savings: 1
+    policy_dir: /etc/opt/chrome/policies/managed
+    policy_file: chaba-mem-saver.json
+
+  tasks:
+    - name: Require a Linux host (macOS uses MCX profiles, not /etc/opt/chrome)
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] in ['Debian', 'RedHat']
+        fail_msg: >-
+          {{ inventory_hostname }} is {{ ansible_facts['os_family'] }} —
+          /etc/opt/chrome/policies is Linux-only; use an MCX profile on macOS.
+
+    - name: Ensure the managed policy dir exists
+      ansible.builtin.file:
+        path: "{{ policy_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Deploy Memory Saver policy
+      ansible.builtin.template:
+        src: chrome-mem-saver.json.j2
+        dest: "{{ policy_dir }}/{{ policy_file }}"
+        mode: "0644"
+        backup: true
+      register: policy_deploy
+
+    - name: Verify deployed policy parses and carries the keys
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json
+        d = json.load(open("{{ policy_dir }}/{{ policy_file }}"))
+        ok = d.get("HighEfficiencyModeEnabled") is True and \
+             d.get("MemorySaverModeSavings") == {{ chrome_mem_savings }}
+        print("policy-ok" if ok else f"policy-MISMATCH {d}")
+        raise SystemExit(0 if ok else 1)
+        PYEOF
+      changed_when: false
+      check_mode: false
+      when: not ansible_check_mode
+
+    - name: Report convergence
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ 'updated' if policy_deploy.changed else 'in-sync' }}
+          (savings={{ chrome_mem_savings }}, no restart needed)
