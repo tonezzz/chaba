@@ -1,7 +1,7 @@
 id: trading-pairs-hedged-groups-explore
 title: Pairs / hedged-group exploration — market-neutral drawdown killer?
 column: doing
-updated: 2027-01-01 01:29
+updated: 2027-01-01 01:59
 brief: 'Tony 2026-12-19: pairs or equity groups that balance each other — reduced profit but kills drawdown and
   other risk. Precedent exists: sector-mom12-ls (dollar-neutral sector LS, borrow feasibility resolved 2026-12-18).
   This card explores the single-name pairs + residual-neutral group version under the same 5-gate contract.'
@@ -36,9 +36,6 @@ spec: 'PHASE A — cheap screens on set_pit_stocks TR panel (~20y daily PIT): (a
   stress replay 2020/2022 required. Depends on OPS-2712 meta-policy layer for eventual sleeve integration.'
 ref: OPS-2713
 comms:
-- at: 2026-12-25 20:37
-  from: chaba
-  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
 - at: 2026-12-25 20:37
   from: chaba
   text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T14:06:52Z)
@@ -745,6 +742,13 @@ comms:
     (commits 70b2702, ecc0935). Phase C machinery written: pairs_eval.py (PIT monthly roster, frozen spread params,
     cost-v2 both legs + 3.5%/yr borrow, delist force-close) + pairs_wf.py (purged WF grid z_in{1.5,2.0,2.5}xN{5,10}
     + DSR) + resid_mom_book.py. Commits checkpointed through'
+- at: 2027-01-01 01:59
+  from: devin
+  text: 'DONE all phases A-E. VERDICTS: set-pairs-zfade REJECTED (canonical -25.9%/Sharpe -0.37 cost-v2, negative
+    at flat-15bps too; purged-WF OOS Sharpe -0.21, DSR 0.011; z_stop-dominated exits=adverse selection; registry
+    status=rejected). set-resid-mom-ls MARGINAL (+72.2%/Sharpe 0.57/maxDD -16.8%, positive all cost levels; DSR
+    0.97@n3 but 0.14 vs cumulative ~1993; status=candidate, forward OOS arbiter). Found+fixed kappa_t sign bug (was
+    selecting divergent pairs, strict=0 -> corrected 148). Oracle boun'
 action:
   type: dispatch
   status: running
