@@ -1,7 +1,7 @@
 id: conformance-ollama-models-gated-apply-idc02-fold
 title: 'ollama-models.yml: gated-apply card traceability + idc02 litellm fold bug'
-column: doing
-updated: 2026-12-31 14:36
+column: review
+updated: 2026-12-31 14:37
 brief: 'Conformance drift from sweep 20261229: model-pull apply lacks card_id/approval gate and the LiteLLM leg
   check is folded on the wrong host.'
 priority: medium
@@ -50,10 +50,11 @@ action:
   - host:idc03
   - playbooks/ollama-models.yml
   - scripts/ops/ollama-catalog-check.py
-  status: running
+  status: done
   queued_at: 1798702183
   attempts: 2
-  result: 'zombie claim: restart failed: devin-lane gate: devin-lane gate: daily_cap'
+  result: 'exit=0 ns":17594,"cache_read_tokens":5293371,"total_tokens":264962}}} | devin-task-25691231-143153-context-conformance-audit-of-a.service:
+    Consumed 2min 17.456s CPU time over 4min 22.025s wall clock time, 1.2G memory peak, 152.8M memory swap peak.'
   last_failure: 'zombie claim: restart failed: devin-lane gate: devin-lane gate: daily_cap'
   task_class: verify_only
   executor: antigravity
@@ -62,28 +63,6 @@ action:
   task_id: 25691231-143153-context-conformance-audit-of-a
 ref: AUD-3734
 comms:
-- at: 2026-12-30 10:22
-  from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
-- at: 2026-12-30 10:22
-  from: chaba
-  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
-    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-30 10:22
-  from: chaba
-  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
-    via /card-set'
-- at: 2026-12-30 10:22
-  from: chaba
-  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
-    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
-    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
-- at: 2026-12-30 10:22
-  from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
-    (host:idc03); ada-opencode-approval-probe (host:idc02); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
-    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
 - at: 2026-12-30 10:22
   from: chaba
   text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
@@ -753,8 +732,25 @@ comms:
     under --check), registered ollama-models.yml in ssot.ansible-change-procedure.yml and ansible/README.md, confirmed
     litellm_endpoints already clean (4fcc251d035, 13 legs, 0 dangling), updated verdict to conformant, and added
     tests/ops/test_ollama_models_playbook.py (59/59 tes'
+- at: 2026-12-31 14:37
+  from: tony-dell
+  text: 'finished (ok): exit=0 ns":17594,"cache_read_tokens":5293371,"total_tokens":264962}}} | devin-task-25691231-143153-context-conformance-a'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-high
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-25691231-143153-context-conformance-audit-of-a'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 8 le'
+- at: 2026-12-31 14:37
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-31 14:37
+  from: chaba
+  text: 'worktree kept: dirty — 8 uncommitted file(s)'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
 claim:
   since: 2026-12-31 14:30
-  session: 25691231-143153-context-conformance-audit-of-a
+review_kind: verify
