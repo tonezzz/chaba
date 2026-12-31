@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-31 08:13
+updated: 2026-12-31 08:14
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -63,20 +63,6 @@ action:
     Consumed 37.319s CPU time over 8min 13.228s wall clock time, 649.6M memory peak.'
 ref: OPS-3725
 comms:
-- at: 2026-12-29 16:19
-  from: devin
-  text: 'attempt 9 (160542, con01): Phase 5 wiring DONE — GEMINI_FREE_KEYS_07/_08 turned out already minted (real
-    values found in tony-dell mddb-gemini.env; copied live to idc02+idc03, never committed). Both keys probed 200
-    on flash-lite. Added 6 zero-price legs to stacks/idc02/litellm/config.yaml (flash-free _05.._08, lite-free 10,
-    pro-free 10), deployed via surgical scp + litellm restart — liveliness 200, chat probe served via -free group.
-    Commit a447524. flash-free sibling restore (_01.._04/_09/_10) N'
-- at: 2026-12-29 16:23
-  from: devin
-  text: 'attempt 10 (161852, con01) DONE — recovered stranded 160542 work: cherry-picked a447524 (6 GEMINI_FREE_KEYS_07/_08
-    zero-price litellm legs, stacks/idc02/litellm/config.yaml) + its outcome doc onto this branch as 75c14d5/47a4c5e,
-    added own outcome d7da0ab. Live re-verified: stage.json=S3 on 5 hosts, OPENCODE_STAGED_LANE_HOSTS 5-host env
-    live, idc02 litellm config md5==repo + active + keys len=53. Phase 5 sibling restore still gated — gemini-3.5-flash
-    re-probed 503 high-demand. Phases 3/4 still aw'
 - at: 2026-12-29 16:23
   from: devin
   text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
@@ -809,6 +795,12 @@ comms:
 - at: 2026-12-31 08:13
   from: chaba
   text: 'idc02 defers: staggered release window (~230s left)'
+- at: 2026-12-31 08:14
+  from: chaba
+  text: 'mn01 defers: staggered release window (~10s left)'
+- at: 2026-12-31 08:14
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~119s left)'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
