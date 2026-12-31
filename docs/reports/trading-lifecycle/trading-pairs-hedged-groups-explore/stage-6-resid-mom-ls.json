@@ -1,0 +1,33 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "trading-pairs-hedged-groups-explore",
+ "strategy": "set-resid-mom-ls",
+ "stage": 6,
+ "verdict": "marginal",
+ "metrics": {
+  "verdict": "marginal",
+  "reason": "canonical Sharpe 0.57 positive at all cost levels; DSR clears small family (n<=3) but fails registry cumulative (~1990 trials) -> cannot promote on in-sample; forward OOS paper ledger is the arbiter",
+  "registry_writeback": "strategy-registry.json set-resid-mom-ls status stays candidate (forward evidence pending)"
+ },
+ "reproduce_cmd": "python3 experiments/trading-strategy-eval/pairs_screen.py --data experiments/gold-thb-usd-causality/data --out docs/reports/trading-strategy-eval/pairs-screen-2027-01-01",
+ "data_snapshot": {
+  "window": [
+   "1984-01-03",
+   "2026-12-29"
+  ],
+  "sources": [
+   "experiments/gold-thb-usd-causality/data/set_pit_stocks_tr",
+   "experiments/gold-thb-usd-causality/data/set_pit_sectors.csv",
+   "experiments/gold-thb-usd-causality/data/set_constituents_pit.csv",
+   "experiments/gold-thb-usd-causality/research/set_sbl_bualuang_2026-12-04.txt",
+   "experiments/gold-thb-usd-causality/research/set_ssf_kasikorn_2026-12-18.txt",
+   "data/cost-model-v2/cost_panel.pkl"
+  ]
+ },
+ "cost_model_version": "cost-model-v2",
+ "created": "2027-01-01",
+ "notes": "Residual-momentum sector-neutral LS is a real but modest defensive diversifier: +72%/20y, Sharpe 0.57, maxDD -16.8% vs SET +125%/~-50%DD. Honest framing: it lowers beta/drawdown more than it adds return - deleveraging-with-timing, not standalone alpha. Sleeve integration depends on OPS-2712 meta-policy layer.",
+ "evidence": [
+  "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/metrics_resid_mom_ls_v2x1.0.json"
+ ]
+}

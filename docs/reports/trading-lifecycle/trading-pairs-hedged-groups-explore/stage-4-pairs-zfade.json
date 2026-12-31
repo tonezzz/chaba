@@ -1,0 +1,88 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "trading-pairs-hedged-groups-explore",
+ "strategy": "set-pairs-zfade",
+ "stage": 4,
+ "verdict": "fail",
+ "metrics": {
+  "canonical": {
+   "z_in": 2.0,
+   "n_pairs": 10,
+   "pair_frac": 0.1,
+   "total_ret_pct": -25.86,
+   "cagr_pct": -1.49,
+   "ann_vol_pct": 3.96,
+   "sharpe": -0.371,
+   "maxdd_pct": -27.13,
+   "bench_total_ret_pct": 125.38,
+   "excess_pp": -151.24
+  },
+  "sensitivities": {
+   "flat15bps": {
+    "total_ret_pct": -22.48,
+    "sharpe": -0.313
+   },
+   "costv2_x1": {
+    "total_ret_pct": -25.86,
+    "sharpe": -0.371
+   },
+   "costv2_x2": {
+    "total_ret_pct": -44.72,
+    "sharpe": -0.747
+   }
+  },
+  "sim_stats": {
+   "n_entries": 826,
+   "n_exits": 822,
+   "cost_total_frac_eq": 0.258,
+   "borrow_total_frac_eq": 0.079,
+   "turnover_x": 146.3,
+   "exit_reasons": {
+    "z_out": 163,
+    "z_stop": 296,
+    "time_stop": 18,
+    "roster_drop": 345
+   },
+   "pair_open_max": 8
+  },
+  "wf_purged": {
+   "n_folds": 19,
+   "stitched_oos_sharpe": -0.2082,
+   "oos_total_ret": -0.10942,
+   "dsr_n_trials7": 0.0114,
+   "clears_5pct": false,
+   "required_sharpe_ann": 0.7097
+  },
+  "oracle_bound": {
+   "n_opportunistic_months": 59,
+   "total_ret_pct_no_costs": 1341.78,
+   "note": "hindsight-best roster pair/month, pair_frac gross, NO costs - ceiling"
+  }
+ },
+ "reproduce_cmd": "python3 experiments/trading-strategy-eval/pairs_screen.py --data experiments/gold-thb-usd-causality/data --out docs/reports/trading-strategy-eval/pairs-screen-2027-01-01",
+ "data_snapshot": {
+  "window": [
+   "1984-01-03",
+   "2026-12-29"
+  ],
+  "sources": [
+   "experiments/gold-thb-usd-causality/data/set_pit_stocks_tr",
+   "experiments/gold-thb-usd-causality/data/set_pit_sectors.csv",
+   "experiments/gold-thb-usd-causality/data/set_constituents_pit.csv",
+   "experiments/gold-thb-usd-causality/research/set_sbl_bualuang_2026-12-04.txt",
+   "experiments/gold-thb-usd-causality/research/set_ssf_kasikorn_2026-12-18.txt",
+   "data/cost-model-v2/cost_panel.pkl"
+  ]
+ },
+ "cost_model_version": "cost-model-v2",
+ "created": "2027-01-01",
+ "notes": "PIT monthly roster (756d trailing gates, frozen spread params) + daily z-fade book, mark-only close-to-close, cost-v2 BOTH legs + 3.5%/yr borrow on every negative-share leg, delist/roster-drop force-close. NEGATIVE at every cost level incl flat-15bps -> signal loses gross-of-most-costs; z_stop exits (36%) dominate = adverse selection at extreme z; roster_drop 42% = pairs lose eligibility mid-trade. Purged WF OOS Sharpe -0.21, DSR 0.011 -> dead under contract.",
+ "evidence": [
+  "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/metrics_pairs_z2.0_n10_v2x1.0.json",
+  "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/wf-dsr-set-pairs-zfade.json",
+  "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/oos_nav_pairs_zfade.csv",
+  "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/oracle_pairs.json",
+  "experiments/trading-strategy-eval/pairs_eval.py",
+  "experiments/trading-strategy-eval/pairs_wf.py"
+ ]
+}
