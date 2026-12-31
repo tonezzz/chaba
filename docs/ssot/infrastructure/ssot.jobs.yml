@@ -3318,11 +3318,12 @@ jobs:
   host: tony_omen
   dispatch: systemd
   emit_run: true
-  on_calendar: 'Sun *-*-* 04:30:00'
+  on_calendar: '*-*-* 04:30:00'
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
-    identical unit on all 5 job hosts.'
+  note: 'daily on tony_omen since 2026-12-31 (OPS-3763) — dispatch churn
+    (~17G/day, /home hit 100% on 2026-12-30) outpaced the weekly cadence;
+    same fix idc02 got 2026-12-12.'
 - id: dispatch-wt-clean
   name: Dispatch worktree cleanup (merged/pushed fast-paths, 7d/3d-dispatch retention, salvage dirty)
   host: mn01
