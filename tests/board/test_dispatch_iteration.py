@@ -1,0 +1,324 @@
+"""Tests for scripts/board/dispatch_iteration.py — the shadow-mode
+iteration loop (card kanban-iteration-control, OPS-3866).
+
+Covers: collect fail-softness, catalog normalization/dedup, urgency x
+resource-fit scoring, the shadow activation plan, ledger writes, and
+the structural no-mutation invariant (GET paths only, --activate
+refused).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import time
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts" / "board"))
+
+_spec = importlib.util.spec_from_file_location(
+    "dispatch_iteration",
+    REPO / "scripts" / "board" / "dispatch_iteration.py")
+di = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(di)
+
+NOW = datetime(2026, 12, 31, 12, 0, tzinfo=di._BANGKOK)
+
+
+def card(cid, column="backlog", **kw):
+    c = {"id": cid, "ref": f"OPS-{cid}", "title": f"card {cid}",
+         "column": column, "priority": "medium",
+         "updated": (NOW - timedelta(days=2)).isoformat(),
+         "spec": "do the thing", "action": {"status": "idle",
+                                          "executor": "devin",
+                                          "type": "repo"},
+         "requests": [], "claim": {}, "awaiting_action": False}
+    c.update(kw)
+    return c
+
+
+def payloads(**over):
+    base = {
+        "queue": {"ok": True, "queued": [], "human_waiting": [],
+                  "claimed": [], "counts": {"queued": 0,
+                                            "human_waiting": 0,
+                                            "claimed": 0},
+                  "hosts": {}},
+        "cards": {"cards": []},
+        "devin_lane": {"ok": True, "would_deny": None, "inflight": 0,
+                       "cap": 8, "effective_cap": 8},
+        "brake": {"ok": True, "families": {}},
+        "needs_you": {"items": []},
+        "fleet_vitals": {"ok": True, "hosts": {}},
+        "job_health": None,
+        "focus_inbox": {"entries": []},
+    }
+    base.update(over)
+    return base
+
+
+class FakeFetch:
+    """Records every request; serves canned payloads by path prefix."""
+
+    def __init__(self, routes):
+        self.routes = routes
+        self.calls = []
+
+    def __call__(self, api, path, timeout=30):
+        self.calls.append((api, path))
+        for prefix, value in self.routes.items():
+            if path.startswith(prefix):
+                if isinstance(value, Exception):
+                    raise value
+                return value
+        return {}
+
+
+class Collect(unittest.TestCase):
+    def test_all_sources_ok(self):
+        fetch = FakeFetch({"/queue": {"ok": True},
+                           "/cards": {"cards": []},
+                           "/devin-lane": {"ok": True},
+                           "/brake": {"ok": True},
+                           "/board/needs-you": {"items": []},
+                           "/fleet-vitals": {"ok": True}})
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "docs/ssot/focus-inbox").mkdir(parents=True)
+            p, health = di.collect(fetch, "http://x", repo)
+        self.assertTrue(all(v["ok"] for v in health.values()))
+        # job_health has no local file in tmp HOME? it reads real HOME —
+        # either ok or a recorded degradation, never an exception.
+        self.assertIn("queue", p)
+        self.assertTrue(all(not c[0].endswith("POST") for c in fetch.calls))
+
+    def test_dead_source_degrades_not_fatal(self):
+        fetch = FakeFetch({"/queue": RuntimeError("down"),
+                           "/cards": {"cards": []}})
+        with tempfile.TemporaryDirectory() as td:
+            p, health = di.collect(fetch, "http://x", Path(td))
+        self.assertFalse(health["queue"]["ok"])
+        self.assertIn("error", health["queue"])
+        self.assertIsNone(p["queue"])
+
+
+class Catalog(unittest.TestCase):
+    def test_dispatch_candidate_detection(self):
+        cards = [card("a"),
+                 card("b", spec=None, brief=None),          # no spec -> no
+                 card("c", awaiting_action=True),           # parked -> no
+                 card("d", action={"status": "queued"}),    # queued -> no
+                 card("e", action={"executor": "manual"})]  # manual -> still candidate? see decide
+        p = payloads(cards={"cards": cards})
+        items = di.catalog(p, NOW)
+        cands = [i for i in items if i["kind"] == "dispatch-candidate"]
+        ids = {i["id"] for i in cands}
+        self.assertIn("a", ids)
+        self.assertIn("e", ids)   # catalog includes; decide skips manual
+        self.assertNotIn("b", ids)
+        self.assertNotIn("c", ids)
+        self.assertNotIn("d", ids)
+
+    def test_failed_and_awaiting_kinds(self):
+        cards = [card("f", action={"status": "failed", "executor": "devin"}),
+                 card("g", awaiting_action=True,
+                      requests=[{"id": "r1", "status": "open"}])]
+        items = di.catalog(payloads(cards={"cards": cards}), NOW)
+        kinds = {(i["kind"], i["id"]) for i in items}
+        self.assertIn(("failed", "f"), kinds)
+        self.assertIn(("awaiting", "g"), kinds)
+
+    def test_needs_you_maps_and_dedups(self):
+        c = card("h", column="review")
+        p = payloads(cards={"cards": [c]},
+                     needs_you={"items": [
+                         {"kind": "stale-review", "card": {"id": "h"}},
+                         {"kind": "request",
+                          "card": {"id": "h"},
+                          "request": {"id": "r1"}}]})
+        items = di.catalog(p, NOW)
+        kinds = [i["kind"] for i in items if i["id"] == "h"]
+        self.assertIn("review-stale", kinds)
+        self.assertIn("ask", kinds)
+
+    def test_queue_items_become_queued_kind(self):
+        p = payloads(queue={"queued": [{"id": "q1", "eligible": ["idc02"],
+                                        "blocked": {}}],
+                             "human_waiting": [{"id": "w1",
+                                                "kind": "human",
+                                                "reason": "needs tony"}],
+                             "claimed": [{"id": "c1", "host": "mn01",
+                                          "status": "running"}],
+                             "counts": {}, "hosts": {}})
+        items = di.catalog(p, NOW)
+        kinds = {(i["kind"], i["id"]) for i in items}
+        self.assertIn(("queued", "q1"), kinds)
+        self.assertIn(("wait", "w1"), kinds)
+        self.assertIn(("claimed", "c1"), kinds)
+
+    def test_job_health_failures_become_items(self):
+        p = payloads(job_health={"host": "idc03", "jobs_bad": {
+            "nightly-thing": {"state": "failing", "consec": 5,
+                              "last_error": "boom"}}})
+        items = di.catalog(p, NOW)
+        jf = [i for i in items if i["kind"] == "job-failure"]
+        self.assertEqual(len(jf), 1)
+        self.assertEqual(jf[0]["id"], "job:idc03:nightly-thing")
+
+
+class Decide(unittest.TestCase):
+    def _plan(self, items, p):
+        cards = ((p.get("cards") or {}).get("cards")) or []
+        by_id = {c.get("id"): c for c in cards}
+        return di.decide(items, p, by_id)["plan"]
+
+    def test_high_priority_queues_low_holds(self):
+        hi = card("hi", priority="high", age_days=0)
+        hi["updated"] = NOW.isoformat()
+        lo = card("lo", priority="low")
+        lo["updated"] = NOW.isoformat()
+        lo["spec"] = None
+        lo["brief"] = None
+        p = payloads(cards={"cards": [hi, lo]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)
+                if x["kind"] == "dispatch-candidate"}
+        # hi: 30 urgency -> would-queue; lo lacks spec so not a candidate
+        self.assertEqual(plan["hi"]["verdict"], "would-queue")
+        self.assertNotIn("lo", plan)
+
+    def test_devin_lane_deny_holds(self):
+        c = card("x", priority="high")
+        p = payloads(cards={"cards": [c]},
+                     devin_lane={"ok": True, "would_deny": "rate-limited",
+                                 "inflight": 3, "cap": 8,
+                                 "effective_cap": 8})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["x"]["verdict"], "would-hold")
+        self.assertIn("rate-limited", plan["x"]["reason"])
+
+    def test_devin_lane_saturation_holds(self):
+        c = card("x", priority="high")
+        p = payloads(cards={"cards": [c]},
+                     devin_lane={"ok": True, "would_deny": None,
+                                 "inflight": 8, "cap": 8,
+                                 "effective_cap": 8})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["x"]["verdict"], "would-hold")
+        self.assertIn("saturated", plan["x"]["reason"])
+
+    def test_manual_executor_skipped(self):
+        c = card("m", action={"status": "idle", "executor": "manual",
+                              "type": "manual"})
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["m"]["verdict"], "skip")
+
+    def test_failed_card_proposes_retry(self):
+        c = card("f", action={"status": "failed", "executor": "devin"})
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["f"]["verdict"], "would-retry")
+
+    def test_opencode_executor_maps_to_free_line(self):
+        c = card("oc", action={"status": "idle", "executor": "opencode",
+                               "type": "report"}, priority="high")
+        c["updated"] = NOW.isoformat()
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["oc"]["line"], "agent-work/free-opencode")
+
+    def test_active_brake_family_holds_executor(self):
+        c = card("cl", action={"status": "idle", "executor": "claude",
+                               "type": "repo"}, priority="high")
+        c["updated"] = NOW.isoformat()
+        future = time.time() + 3600
+        p = payloads(cards={"cards": [c]},
+                     brake={"ok": True, "now": time.time(),
+                            "families": {"claude": {"until": future,
+                                                    "sig": "BillingHold",
+                                                    "source": "quota",
+                                                    "by": "tony-omen"}}})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["cl"]["verdict"], "would-hold")
+        self.assertIn("BillingHold", plan["cl"]["reason"])
+
+    def test_expired_brake_family_ignored(self):
+        c = card("oc2", action={"status": "idle", "executor": "opencode",
+                                "type": "report"}, priority="high")
+        c["updated"] = NOW.isoformat()
+        p = payloads(cards={"cards": [c]},
+                     brake={"ok": True, "now": time.time(),
+                            "families": {"opencode": {"until": time.time() - 10,
+                                                      "sig": "429"}}})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["oc2"]["verdict"], "would-queue")
+
+    def test_timer_alert_becomes_triage_not_dispatch(self):
+        c = card("timer-alert-x-thing", priority="high")
+        c["updated"] = NOW.isoformat()
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        kinds = {i["kind"] for i in items}
+        self.assertIn("alert-triage", kinds)
+        self.assertNotIn("dispatch-candidate", kinds)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["timer-alert-x-thing"]["verdict"],
+                         "would-triage")
+
+
+class RunOnce(unittest.TestCase):
+    def _routes(self):
+        return {"/queue": {"ok": True, "queued": [], "human_waiting": [],
+                           "claimed": [], "counts": {}, "hosts": {}},
+                "/cards": {"cards": [card("a", priority="high")]},
+                "/devin-lane": {"ok": True, "would_deny": None,
+                                "inflight": 0, "cap": 8,
+                                "effective_cap": 8},
+                "/brake": {"ok": True, "families": {}},
+                "/board/needs-you": {"items": []},
+                "/fleet-vitals": {"ok": True}}
+
+    def test_ledger_written_and_get_only(self):
+        fetch = FakeFetch(self._routes())
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "state"
+            rec = di.run_once("http://test", Path(td), fetch=fetch,
+                              state_dir=state)
+            self.assertTrue((state / "iterations.jsonl").exists())
+            latest = json.loads((state / "latest.json").read_text())
+            self.assertEqual(latest["mode"], "shadow")
+            self.assertEqual(rec["decision"]["summary"]["items"] > 0, True)
+        # structural invariant: fetch_json only issues GETs and the
+        # module exposes no POST helper — the only mutation endpoints
+        # are the POST-only board-api doors, none of which are read.
+        for _api, path in fetch.calls:
+            self.assertTrue(path.startswith("/"))
+            for door in ("/action", "/comment", "/respond", "/card-set",
+                         "/request", "/inbox", "/ready"):
+                self.assertFalse(path.startswith(door),
+                                 f"shadow tick touched mutation door {door}")
+
+    def test_activate_refused(self):
+        rc = di.main(["--activate"])
+        self.assertEqual(rc, 2)
+
+    def test_once_flag_required(self):
+        with self.assertRaises(SystemExit):
+            di.main([])
+
+
+if __name__ == "__main__":
+    unittest.main()
