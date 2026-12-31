@@ -1,7 +1,7 @@
 id: chaba-phone-status-signals
 title: 'Chaba App: enrich debug /status + instrument silent agents'
 column: doing
-updated: 2027-01-01 00:37
+updated: 2027-01-01 00:38
 brief: Debug /status emits only version/persona/ws_state/log_tail while the app knows far more. Merge DeviceOps.statusJson
   fields, expose per-agent Diagnostics chips, control/hb/screen-capture/dcim state; add Diagnostics.status emitters
   to agents that report nothing (dcim, location, wakeword, recorder, screencapture, debugserver).
@@ -37,9 +37,6 @@ action:
   attempts: 1
   task_id: 20270101-002420-two-part-signal-upgrade-for-th
 comms:
-- at: 2026-12-30 16:48
-  from: chaba
-  text: classified as devin (kw:diagnos* conf 1.00)
 - at: 2026-12-30 16:48
   from: devin
   text: card captured via board-api
@@ -727,6 +724,10 @@ comms:
 - at: 2027-01-01 00:37
   from: devin
   text: 'raised request test-a94a8f: test'
+- at: 2027-01-01 00:38
+  from: devin
+  text: 'raised request feat-debug-status-signals-is-complete-ve-1c6142: feat/debug-status-signals is complete +
+    verified but cannot be pushed from dispatch (guard blocks; chaba-phone has no me'
 note: Repo ~/CascadeProjects/chaba-phone. Follow-up to OPS-3760 debug server. Manual/session work — repo not in
   dispatch whitelist.
 ref: OPS-3775
@@ -742,3 +743,17 @@ requests:
   options:
   - proceed
   - hold
+- id: feat-debug-status-signals-is-complete-ve-1c6142
+  ask: feat/debug-status-signals is complete + verified but cannot be pushed from dispatch (guard blocks; chaba-phone
+    has no merge-sweep path). Delta commit 597caff closes the last spec gaps — patch+bundle committed at docs/reports/2027-01-01-chaba-phone-status-signals-597caff.patch
+    and .bundle on dispatch branch cd9094348fe (base origin/feat/debug-status-signals@5225cd7). JVM suite + assembleDebug
+    verified green on tony-omen merged tree. Who lands it on chaba-phone main?
+  status: open
+  at: 2027-01-01 00:38
+  from: devin
+  options:
+  - tony-dell session (OPS-3754 owner) fetches bundle onto feat/debug-status-signals then merges to main — no publish-apk.sh
+  - operator applies patch manually on omen ~/chaba-phone
+  - leave unmerged — branch stays on origin for later
+  suggested: tony-dell session (OPS-3754 owner) fetches bundle onto feat/debug-status-signals then merges to main
+    — no publish-apk.sh
