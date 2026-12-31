@@ -113,6 +113,9 @@
       # leaf payloads captured from device 2026-12-30 (OPS-3567) — were
       # device-only until now; conf leaves reference them via require-path.
       - { name: telemetry.py,       dst: "telemetry.py",         mode: "0644" }
+      # kill-matrix verifier (spec-gap card) — run detached on-device:
+      #   ssh ... 'nohup bash ~/verify-supervisor.sh > ~/verify-supervisor.out 2>&1 &'
+      - { name: verify-supervisor.sh, dst: "verify-supervisor.sh", mode: "0755" }
     # Guarded stanza appended once to ~/start-all.sh by proxy-apply —
     # starts ~/opencode-proxy.sh when nothing listens on 127.0.0.1:4096.
     phone_proxy_stanza_file: "{{ playbook_dir }}/../files/chaba-phone/start-all-opencode-proxy.snippet"
@@ -489,7 +492,7 @@
       ansible.builtin.command: >-
         timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
         {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-        'ts=$(date +%Y%m%d-%H%M%S); for f in svc.sh start-all.sh nest-agent.py nest_outbox.py opencode-proxy.sh .chaba-services.conf cast-hls.sh hls-serve.py telemetry.py; do [ -f ~/"$f" ] && cp ~/"$f" ~/"$f.bak-$ts"; done; true'
+        'ts=$(date +%Y%m%d-%H%M%S); for f in svc.sh start-all.sh nest-agent.py nest_outbox.py opencode-proxy.sh .chaba-services.conf cast-hls.sh hls-serve.py telemetry.py verify-supervisor.sh; do [ -f ~/"$f" ] && cp ~/"$f" ~/"$f.bak-$ts"; done; true'
       changed_when: false
       when: phone_action == 'deploy-stack'
 
@@ -509,11 +512,11 @@
         cd {{ phone_stack_stage_dir }}
         want=$(for f in {{ phone_stack_files | map(attribute='name') | join(' ') }}; do sha256sum "$f"; done | awk '{print $1"  "$2}' | sort)
         got=$(timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }} {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }} \
-          'cd ~ && sha256sum svc.sh start-all.sh .chaba-services.conf nest_outbox.py nest-agent.py opencode-proxy.sh cast-hls.sh hls-serve.py telemetry.py 2>/dev/null' \
+          'cd ~ && sha256sum svc.sh start-all.sh .chaba-services.conf nest_outbox.py nest-agent.py opencode-proxy.sh cast-hls.sh hls-serve.py telemetry.py verify-supervisor.sh 2>/dev/null' \
           | awk '{n=$2; sub(/^\./,"",n); print $1"  "n}' | sort)
         [ "$want" = "$got" ] || { echo "SHA MISMATCH"; echo "want: $want"; echo "got:  $got"; exit 1; }
         timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }} {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }} \
-          'chmod 755 ~/svc.sh ~/start-all.sh ~/opencode-proxy.sh ~/cast-hls.sh ~/hls-serve.py && chmod 644 ~/.chaba-services.conf ~/nest-agent.py ~/nest_outbox.py ~/telemetry.py && echo modes-ok'
+          'chmod 755 ~/svc.sh ~/start-all.sh ~/opencode-proxy.sh ~/cast-hls.sh ~/hls-serve.py ~/verify-supervisor.sh && chmod 644 ~/.chaba-services.conf ~/nest-agent.py ~/nest_outbox.py ~/telemetry.py && echo modes-ok'
         echo "sha256 all match ($(echo "$want" | wc -l) files); modes set"
       register: phone_stack_sha
       changed_when: false
