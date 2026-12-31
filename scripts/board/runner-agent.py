@@ -2613,6 +2613,13 @@ def _claimable(card: dict) -> tuple:
             staged = _staged_lane_defer(a.get("lane_envelope"))
             if staged:
                 return "", staged
+            # deterministic admission-contract probe (KNB-3781): a
+            # mismatch the start-time contract would reject costs the
+            # card an attempt on every pool host for zero information —
+            # defer instead; re-staging clears it.
+            contract = _lane_contract_defer(card)
+            if contract:
+                return "", contract
             # per-card circuit breaker: a card that already burned
             # LANE_BREAKER_N consecutive same-reason lane failures is
             # held for review instead of spending another attempt
@@ -2675,6 +2682,11 @@ def _claimable(card: dict) -> tuple:
                     staged = _staged_lane_defer(a["lane_envelope"])
                     if staged:
                         return "", staged
+                    # same deterministic-contract probe as the
+                    # declared-executor branch (KNB-3781)
+                    contract = _lane_contract_defer(card)
+                    if contract:
+                        return "", contract
                     # same circuit breaker as the declared-executor
                     # branch — this claim would run on the lane
                     br = _lane_circuit_reason(card)
@@ -2897,6 +2909,67 @@ def _staged_lane_defer(env: dict) -> str:
             "lane right now (" + ", ".join(transient) + ") — the card "
             "stays queued until the lane stage/quota admits it "
             "(promotion or requalification); no attempt burned")
+
+
+def _lane_contract_defer(card: dict) -> str:
+    """'' when THIS host's start-time admission contract
+    (prepare_profile_dispatch) would accept the staged envelope, else
+    a board-visible defer reason — the check is deterministic pure
+    validation (all writes happen later, in launch_profile_dispatch),
+    so a claim that ignores it burns an attempt on a guaranteed start
+    failure.
+
+    KNB-3781: opencode-doc-draft-pool-proof-20261228 was staged with
+    litellm/agent-local the same day the doc-draft profile banned that
+    model (scratch-cwd tool denials) — every pool host then claimed it
+    and failed start with the identical host-invariant contract error,
+    burning the whole attempt budget into a human-review cap without
+    one real run. Unlike transient stage/quota denials
+    (_staged_lane_defer), a contract mismatch never heals with time —
+    but it also never heals by retrying: the only cure is re-staging
+    or editing the envelope/card, which clears this defer. The defer
+    note keeps the misconfiguration board-visible (KNB-3574 starvation
+    surfacing covers chronic cases) at zero attempt cost — visibly
+    queued beats loudly failed-and-capped for a card nobody can run
+    as staged. Host-specific mismatches (stale checkout resolving a
+    different model table, a foreign target_host pin) defer the same
+    way and the card waits for a host that satisfies the contract."""
+    a = _act(card)
+    env = a.get("lane_envelope")
+    if not isinstance(env, dict):
+        return ""
+    lane = str(a.get("lane") or "") or classify_lane(card)
+    prof_id = str(card_profile(card) or LANE_PROFILES.get(lane) or "")
+    if not prof_id:
+        return ""           # the claimable() profile hold decides
+    ocp = oc_profiles_module()
+    if ocp is None:
+        return ""           # start fails loudly on the missing module
+    try:
+        prof = ocp.load_profile(prof_id)
+    except SystemExit:
+        return ""           # bad profile refs stay loud at start
+    # model resolution mirrors _start_opencode_lane exactly:
+    # action.model > profile default_for_lane > lane table > profile
+    # default, skipping ids the opencode executor can't validate.
+    model = ""
+    for cand in (str(a.get("model") or "").strip(),
+                 _profile_lane_model(prof, lane),
+                 str(LANE_MODELS.get(lane) or ""),
+                 str(((prof.get("model") or {}).get("default")) or "")):
+        if cand and model_valid_for_executor(cand, "opencode"):
+            model = cand
+            break
+    if not model:
+        return ""           # start's own loud error covers this
+    try:
+        prepare_profile_dispatch(card, "probe", prof, model, ocp)
+    except (ValueError, TypeError, KeyError) as e:
+        return ("staged lane_envelope fails this host's admission "
+                "contract deterministically (" + str(e)[:180] + ") — "
+                "retrying cannot help; re-stage or edit the envelope/"
+                "card to clear (no attempt burned)")
+    return ""
 
 
 def executor_defer_reason(card: dict) -> str:
