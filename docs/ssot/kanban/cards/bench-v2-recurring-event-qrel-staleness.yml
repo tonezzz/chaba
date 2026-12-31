@@ -1,7 +1,7 @@
 id: bench-v2-recurring-event-qrel-staleness
 title: 'bench v2: recurring-event qrels go stale under newest-sibling dedupe'
 column: doing
-updated: 2027-01-01 00:06
+updated: 2027-01-01 00:15
 priority: medium
 tags:
 - bench
@@ -548,6 +548,13 @@ comms:
     siblings in top hits (group-aware qrels will flip them); k05 qrel itself ranks 6th — its top hit is the a36937
     chain-sibling in a DIFFERENT parent dir, so strict (title,dir) grouping keeps it a miss; will surface it via
     explicit cross-dir sibling diagnostics. Implementing option (a) now.'
+- at: 2027-01-01 00:15
+  from: devin
+  text: 'DONE — option (a) implemented + verified. hit_dedupe.path_group_key() + bench build_path_groups() (git
+    ls-files, once, no live calls) expand each path qrel to its (normalize_title, parent-dir) sibling set; score()
+    reports match_kind=exact|group + cross_dir_siblings diagnostics; --strict-qrels A/B flag. Bench v2 rerun live:
+    weaviate recall@5 0.875->0.9583 — i01/i02 flip to HIT rank1 match_kind=group (i02 pinned file even deleted from
+    git, siblings still resolve); k05 stays rank-6 miss but now EXP'
 ref: BEN-3793
 claim:
   since: 2027-01-01 00:00
