@@ -235,7 +235,8 @@ class StartTaskPropsTest(unittest.TestCase):
 
     def setUp(self):
         m = self.mod
-        self._saved = (m.sh, m.LIMITS_ON, m.enforce_task_limits)
+        self._saved = (m.sh, m.LIMITS_ON, m.enforce_task_limits,
+                       m.devin_lane_acquire, m.devin_lane_release)
         m.LIMITS_ON = True
         m.TASK_NICE = 10
         m.TASK_CPU_QUOTA = "500%"
@@ -246,10 +247,16 @@ class StartTaskPropsTest(unittest.TestCase):
             _proc(out="20261010-120000-test\n"))[1]
         m.enforce_task_limits = lambda unit: self.captured.update(
             enforced=unit)
+        # Hermetic: OPS-2527 semaphore posts to the live /devin-lane
+        # door — a fleet daily_cap window must not fail dispatch starts.
+        m.devin_lane_acquire = lambda cid: (True, "ok")
+        m.devin_lane_release = lambda *a, **k: None
 
     def tearDown(self):
         (self.mod.sh, self.mod.LIMITS_ON,
-         self.mod.enforce_task_limits) = self._saved
+         self.mod.enforce_task_limits,
+         self.mod.devin_lane_acquire,
+         self.mod.devin_lane_release) = self._saved
 
     def test_container_argv_has_props(self):
         card = {"id": "c1", "action": {

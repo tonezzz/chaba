@@ -400,7 +400,9 @@ def test_antigravity_registry_rows_match_tier1_surface():
         or "antigravity" in (r.get("surfaces") or {})
     ]
     assert sorted(r["name"] for r in rows) == [
-        "mcp.ada_control", "mcp.debug", "mcp.health", "mcp.postgres"]
-    observed = {"ada_control", "mcp_debug", "mcp_health", "postgres"}
+        "mcp.ada_control", "mcp.debug", "mcp.health", "mcp.kanban",
+        "mcp.postgres"]
+    observed = {"ada_control", "mcp_debug", "mcp_health", "kanban",
+                "postgres"}
     for row in rows:
         assert mcp._row_verdict(row, "antigravity", observed)[0] == "observed"
