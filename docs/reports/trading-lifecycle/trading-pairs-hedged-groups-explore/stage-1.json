@@ -1,0 +1,54 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "trading-pairs-hedged-groups-explore",
+ "strategy": "set-pairs-zfade + set-resid-mom-ls",
+ "stage": 1,
+ "verdict": "pass",
+ "metrics": {
+  "pairs_funnel": {
+   "syms": 288,
+   "pairs_total": 41328,
+   "corr_gate": 12688,
+   "coint_pass5": 1055,
+   "strict_registered_hl3_60": 148,
+   "strict_borrowable": 55,
+   "strict_alive_2025": 94,
+   "strict_screen_hl3_120": 281
+  },
+  "resid_mom_screen": {
+   "n_months": 431,
+   "mean_daily_bp": 1.94,
+   "ann_pct_gross": 4.88,
+   "nw_t": 1.68,
+   "p": 0.0934,
+   "sharpe_daily": 0.3,
+   "ic_mean": 0.0487,
+   "ic_nw_t": 4.24,
+   "pos_months": "244/431"
+  },
+  "sign_bug_fixed": "kappa_t slope-sign error selected divergent pairs (strict=0); corrected -slope/se -> 148"
+ },
+ "reproduce_cmd": "python3 experiments/trading-strategy-eval/pairs_screen.py --data experiments/gold-thb-usd-causality/data --out docs/reports/trading-strategy-eval/pairs-screen-2027-01-01",
+ "data_snapshot": {
+  "window": [
+   "1984-01-03",
+   "2026-12-29"
+  ],
+  "sources": [
+   "experiments/gold-thb-usd-causality/data/set_pit_stocks_tr",
+   "experiments/gold-thb-usd-causality/data/set_pit_sectors.csv",
+   "experiments/gold-thb-usd-causality/data/set_constituents_pit.csv",
+   "experiments/gold-thb-usd-causality/research/set_sbl_bualuang_2026-12-04.txt",
+   "experiments/gold-thb-usd-causality/research/set_ssf_kasikorn_2026-12-18.txt",
+   "data/cost-model-v2/cost_panel.pkl"
+  ]
+ },
+ "cost_model_version": "cost-model-v2",
+ "created": "2027-01-01",
+ "notes": "Phase A cheap screens on set_pit_stocks_tr (288 names, 10,518d, TR, incl delisted). Pair funnel survives to 148 strict pairs at registered gates; residual-momentum LS marginal (NW t=1.68) with significant IC (t=4.24). Zero trials burned; registry entries written BEFORE scoring.",
+ "evidence": [
+  "docs/reports/trading-strategy-eval/pairs-screen-2027-01-01.md",
+  "docs/reports/trading-strategy-eval/pairs-screen-2027-01-01/pairs_gates.json",
+  "docs/reports/trading-strategy-eval/pairs-screen-2027-01-01/resid_mom_screen.json"
+ ]
+}

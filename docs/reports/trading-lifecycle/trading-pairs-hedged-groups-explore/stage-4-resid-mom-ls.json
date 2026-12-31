@@ -1,0 +1,72 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "trading-pairs-hedged-groups-explore",
+ "strategy": "set-resid-mom-ls",
+ "stage": 4,
+ "verdict": "marginal",
+ "metrics": {
+  "canonical": {
+   "total_ret_pct": 72.2,
+   "cagr_pct": 2.76,
+   "ann_vol_pct": 5.2,
+   "sharpe": 0.567,
+   "maxdd_pct": -16.83,
+   "bench_total_ret_pct": 125.38,
+   "excess_pp": -53.18
+  },
+  "sensitivities": {
+   "flat15bps": {
+    "total_ret_pct": 87.6,
+    "sharpe": 0.653,
+    "maxdd_pct": -16.23
+   },
+   "costv2_x1": {
+    "total_ret_pct": 72.2,
+    "sharpe": 0.567
+   },
+   "costv2_x2": {
+    "total_ret_pct": 38.78,
+    "sharpe": 0.349,
+    "maxdd_pct": -18.56
+   }
+  },
+  "sim_stats": {
+   "n_rebalances": 239,
+   "regime_flat_months": 101,
+   "cost_total_frac_eq": 0.291,
+   "borrow_total_frac_eq": 0.27
+  },
+  "dsr": {
+   "sharpe_ann": 0.567,
+   "n_obs": 4866,
+   "dsr_n3": 0.9665,
+   "dsr_n7": 0.8914,
+   "dsr_n1990_registry_cumulative": 0.1428,
+   "clears_small_family": true,
+   "clears_registry_cumulative": false
+  }
+ },
+ "reproduce_cmd": "python3 experiments/trading-strategy-eval/pairs_screen.py --data experiments/gold-thb-usd-causality/data --out docs/reports/trading-strategy-eval/pairs-screen-2027-01-01",
+ "data_snapshot": {
+  "window": [
+   "1984-01-03",
+   "2026-12-29"
+  ],
+  "sources": [
+   "experiments/gold-thb-usd-causality/data/set_pit_stocks_tr",
+   "experiments/gold-thb-usd-causality/data/set_pit_sectors.csv",
+   "experiments/gold-thb-usd-causality/data/set_constituents_pit.csv",
+   "experiments/gold-thb-usd-causality/research/set_sbl_bualuang_2026-12-04.txt",
+   "experiments/gold-thb-usd-causality/research/set_ssf_kasikorn_2026-12-18.txt",
+   "data/cost-model-v2/cost_panel.pkl"
+  ]
+ },
+ "cost_model_version": "cost-model-v2",
+ "created": "2027-01-01",
+ "notes": "Monthly EW top/bottom-tercile residual-momentum LS (sector-beta-stripped 252d signal), borrow-gated shorts, regime6m flat gate, cost-v2 both legs + 3.5%/yr borrow. Positive at all cost levels, degrades gracefully; Sharpe 0.57 canonical vs sector-mom12-ls v2 0.53 with smaller maxDD (-16.8 vs -28.3). DSR clears at n_trials<=3 but fails vs registry cumulative (~1990) -> marginal; forward OOS is the arbiter.",
+ "evidence": [
+  "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/metrics_resid_mom_ls_v2x1.0.json",
+  "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/nav_resid_mom_ls_v2x1.0.csv",
+  "experiments/trading-strategy-eval/resid_mom_book.py"
+ ]
+}

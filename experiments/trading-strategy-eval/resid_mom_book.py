@@ -243,13 +243,24 @@ def simulate_book(px, lut, mom, month_ends, trading_days, set_idx,
                 if abs(holdings[s] * px_s) < 1e-9:
                     holdings.pop(s, None)
             stats["n_rebalances"] += 1
+            longs_h = sorted(
+                (s, round(w, 5)) for s, w in tw.items() if w > 0)
+            shorts_h = sorted(
+                (s, round(w, 5)) for s, w in tw.items() if w < 0)
             ledger.append({"day": str(day.date()),
+                           "earn_month": str(day.date()),
                            "event": "rebalance",
-                           "n_long": sum(1 for w in tw.values()
-                                         if w > 0),
-                           "n_short": sum(1 for w in tw.values()
-                                          if w < 0),
-                           "regime_ok": bool(ok)})
+                           "n_long": len(longs_h),
+                           "n_short": len(shorts_h),
+                           "long_holdings": "|".join(
+                               f"{s}:{w}" for s, w in longs_h),
+                           "short_holdings": "|".join(
+                               f"{s}:{w}" for s, w in shorts_h),
+                           "short_notional": round(
+                               sum(-w for w in tw.values()
+                                   if w < 0), 4),
+                           "regime_ok": bool(ok),
+                           "equity": round(equity, 6)})
 
         pos_val = 0.0
         for s, q in holdings.items():

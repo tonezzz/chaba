@@ -2105,7 +2105,7 @@
    "id": "set-pairs-zfade",
    "name": "SET PIT Stock Pairs Z-Score Fade (Cointegrated Spread)",
    "wave": null,
-   "status": "candidate",
+   "status": "rejected",
    "registered": "2027-01-01",
    "asset_class": "thai-equities",
    "primary_horizon": "H10-trading-days",
@@ -2145,7 +2145,13 @@
     "Borrow coverage is name-level SBL+SSF snapshot (191 names) not PIT - same bounded caveat as sector-mom12-ls; short-side borrow narrower than sector-level memo.",
     "Delisting is the dominant pair-killer: 288-name panel incl. delisted; force-close at last common print on >45d staleness; dark-cohort bound applies doubly (both legs must stay live).",
     "Pairs fail regime-dependently (correlations ->1 in crashes); stress replay 2020/2022 required before any verdict."
-   ]
+   ],
+   "status_reason": "TRL verdict 2027-01-01 (OPS-2713): canonical -25.9%/Sharpe -0.37 at cost-v2, negative at flat-15bps too; purged-WF OOS Sharpe -0.21, DSR 0.011. z_stop-dominated exits = adverse selection at extreme z. Dead - do not re-run under new z-bands without new mechanism evidence.",
+   "evidence": {
+    "report": "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/stage-6-pairs-zfade.json",
+    "wf_dsr": "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/wf-dsr-set-pairs-zfade.json",
+    "oracle": "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/oracle_pairs.json"
+   }
   },
   {
    "id": "set-resid-mom-ls",
@@ -2187,7 +2193,13 @@
     "Registered 2027-01-01 under card trading-pairs-hedged-groups-explore (OPS-2713) PHASE B - register-first.",
     "Sector map is a CURRENT snapshot not PIT - same bounded caveat as sector-mom12-ls; delisted names may carry stale sector labels.",
     "Prior Phase-A screen (prior dispatch, 2026-12-30) showed residual momentum +45bp/mo t=1.74 q_BH=0.33 = maybe-reject in-sample uncorrected; this scored variant applies the full 5-gate contract."
-   ]
+   ],
+   "status_reason": "TRL verdict 2027-01-01 (OPS-2713): marginal - canonical Sharpe 0.57/maxDD -16.8% at cost-v2, positive at all cost levels; DSR clears small family (n<=3) but fails registry cumulative (~1990). Forward OOS paper ledger is the arbiter; defensive diversifier not standalone alpha.",
+   "evidence": {
+    "report": "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/stage-6-resid-mom-ls.json",
+    "metrics": "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/metrics_resid_mom_ls_v2x1.0.json",
+    "stress": "docs/reports/trading-lifecycle/trading-pairs-hedged-groups-explore/stress-replay-pairs-resid.json"
+   }
   }
  ],
  "multiple_testing": {
@@ -2202,9 +2214,9 @@
    "note": "distinct scored parameterizations across registry+wave1+eval_mtf grid+gold papers+research evals+signal screens+VI backtests; re-scores of identical rules on corrected data count once"
   },
   "trials": {
-   "cumulative_scored_variants": 1983,
-   "last_census": "2026-12-29",
-   "last_increment": "set-ma-announcement-veto (+9: 3 entries x 3 horizons) + set-political-event-drift (+4: all/dedup30d x t0/t1) = +13 scored variants. cumulative 1970->1983.",
+   "cumulative_scored_variants": 1993,
+   "last_census": "2027-01-01",
+   "last_increment": "set-pairs-zfade (+7: WF grid z_in{1.5,2,2.5}xN{5,10} scored cells) + set-resid-mom-ls (+3: canonical + flat15 + costx2) = +10 scored variants; cumulative 1983->1993.",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment",
    "pending_pre_registrations": {
     "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants \u2014 increment happens per scored parameterization at scoring \u2014 trendline-god-family FULLY CONSUMED 2026-12-19 (phase-1 +32 canonical; phase-2 +35 = T3 canonical x3 + all declared sensitivities +32: decile cohort +8 basket, pre-2016 index +24); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation); donchian-overlay-ext +10 CONSUMED 2026-12-20 at re-land (ordinals 1195-1204 after phase-2 merge; all 10 reject); wave-3 unscored pre-registrations added 2026-12-31 (OPS-3818, +0 trials): tfex-options-sentiment, set-biglot-flow, set-short-interest, set-fundamental-value"
