@@ -1,7 +1,7 @@
 id: litellm-ollama-qwen7b-alias-has-no-fallb-f55e83
 title: 'litellm: ollama-qwen7b alias has no fallback group — terminal fails on ollama busy bursts'
 column: backlog
-updated: 2026-12-31 08:33
+updated: 2026-12-31 16:02
 priority: low
 tags:
 - litellm
@@ -77,4 +77,11 @@ comms:
   from: tony
   text: 'card stamped: spec_verified=2026-12-31 by tony: verified live on idc02: SpendLogs failures + router no-fallback
     log + config fallbacks list'
+- at: 2026-12-31 16:02
+  from: devin
+  text: 'Implemented inline: PR #627 merged (squash) — added router_settings.fallbacks entry ollama-qwen7b: [chat-local].
+    Same qwen2.5:7b-instruct@tonydell deployment; cooldown makes the retry fail-fast, then chat-local chain (kkmac
+    -> CF -> or-free pins -> llama3.2) absorbs ollama busy 503s. Verified: YAML parses, 0 dangling refs, name set
+    identical to live idc02 config. PENDING: deploy via litellm-idc02-migration.yml --limit idc02 + litellm restart
+    — awaiting approval.'
 spec_verified: '2026-12-31'
