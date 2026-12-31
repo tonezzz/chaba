@@ -1,7 +1,7 @@
 id: phone-screen-to-tv-hls-cast
 title: Phone screen -> TV cast lane (Shizuku+rish capture, phone-hosted HLS)
 column: review
-updated: 2026-12-31 02:30
+updated: 2026-12-31 07:51
 brief: 'Cast the Honor phone''s live screen to TONY-TV (Chromecast media_player.tony_tv_cast) with the phone as
   the only host — no tony-omen/dell in the data path. Verified 2026-12-29/30: Termux uid cannot capture (screenrecord
   ''ERROR: no display'', screencap fails); ffmpeg+python3 present; path = Shizuku+rish shell-uid capture -> ffmpeg
@@ -445,6 +445,13 @@ comms:
     (4 item(s): CAPTURE: Shizuku APK + rish shell-uid screenrecord on device; MANUAL/TONY STEPS: Shizuku install,
     wireless-debug start, DHCP reservation, TV plug; VERIFY: on-device h264 proof, LAN curl 200, play_media->TV,
     latency, clean stop, svc respawn; Deploy via phone-node.yml deploy-stack)'
+- at: 2026-12-31 07:51
+  from: tony
+  text: 'answered cast-lane-code-is-complete-locally-verif-b475dc: I will do the phone steps now — re-dispatch deploy-stack
+    + live verify after'
+- at: 2026-12-31 07:51
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 ref: MED-3756
 spec_verified: '2026-12-30'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
@@ -456,7 +463,7 @@ requests:
     yet ssh/phoneapp/adb all dead — Termux frozen, needs unlock). Manual steps: (1) unlock phone to thaw Termux,
     (2) install Shizuku APK + start via wireless debugging, (3) pkg install rish in Termux, (4) DHCP reservation
     for phone WiFi MAC on router, (5) plug in TV. How should we proceed?'
-  status: open
+  status: answered
   at: 2026-12-31 02:16
   from: devin
   options:
@@ -464,4 +471,6 @@ requests:
   - Leave code as-is — card stays open until phone recovers on its own
   - Split — merge code side, file a separate on-device bring-up card
   suggested: I will do the phone steps now — re-dispatch deploy-stack + live verify after
+  answer: I will do the phone steps now — re-dispatch deploy-stack + live verify after
 review_kind: verify
+awaiting_action: true
