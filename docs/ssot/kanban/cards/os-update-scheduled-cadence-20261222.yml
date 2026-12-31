@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2027-01-01 04:20
+updated: 2027-01-01 04:21
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -12,13 +12,6 @@ spec: 'Playbook: ansible/playbooks/os-update.yml (added 2026-12-22, card OPS-297
   + render-jobs.py --install. Reboot stays a separate gated decision either way.'
 ref: OPS-2975
 comms:
-- at: 2026-12-30 22:26
-  from: chaba
-  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261230-021329-playbook-ansible-playbooks-os- ended 20h ago
-    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
-    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
-    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261230-021329-playbook-ansible-playbooks-os-
-    transcript if the work matters.'
 - at: 2026-12-30 22:27
   from: chaba
   text: 'dispatch-outcome-landing (OPS-2755): dispatch-wt-20261230-021329-playbook-ansible-playbooks-os- ended 20h
@@ -691,6 +684,9 @@ comms:
 - at: 2027-01-01 04:20
   from: chaba
   text: 'tony-omen defers: staggered release window (~172s left)'
+- at: 2027-01-01 04:21
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~225s left)'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
