@@ -564,11 +564,38 @@ def _artifact_relpath(fpath: str) -> str:
     return p.as_posix()
 
 
+def _newline_outside_quotes(cmd: str) -> bool:
+    """True when a newline appears outside single/double quotes — inside
+    quotes a newline is just message text (multi-line git commit messages
+    are normal practice); outside quotes it is shell command chaining."""
+    q = None
+    esc = False
+    for ch in cmd:
+        if esc:
+            esc = False
+            continue
+        if ch == "\\" and q != "'":
+            esc = True
+            continue
+        if q:
+            if ch == q:
+                q = None
+        elif ch in ("'", '"'):
+            q = ch
+        elif ch == "\n":
+            return True
+    return False
+
+
 def _is_branch_code_safe_commit(cmd: str) -> bool:
     """True only when cmd is a single standalone `git commit ...` command
     with no shell chaining, redirections, or subshells (branch-code
-    profile.yml permits worktree-local git commit)."""
-    if not cmd or "`" in cmd or "$(" in cmd or "\n" in cmd:
+    profile.yml permits worktree-local git commit). Backticks and $( are
+    rejected anywhere — inside double quotes the shell would still
+    expand them. Newlines are fine inside quotes (commit message text),
+    chaining outside them."""
+    if not cmd or "`" in cmd or "$(" in cmd \
+            or _newline_outside_quotes(cmd):
         return False
     try:
         lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)

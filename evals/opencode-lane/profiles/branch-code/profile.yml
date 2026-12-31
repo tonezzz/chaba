@@ -81,6 +81,23 @@ permission:
     "ls *": allow
     "cat *": allow
     "find *": allow
+    # benign inspection/setup reads — pilots showed the agent needs these
+    # just to orient and create the artifact dir (OPS-3865 run 1: 10
+    # denials, all benign exploration). git branch/rev-parse/show are
+    # read-only forms; branch mutation flags stay denied by the "*" rule.
+    "head *": allow
+    "tail *": allow
+    "pwd": allow
+    "echo": allow
+    "echo *": allow
+    "which *": allow
+    "mkdir *": allow
+    "mkdir": allow
+    "git branch --show-current": allow
+    "git rev-parse": allow
+    "git rev-parse *": allow
+    "git show": allow
+    "git show *": allow
 mcp:
   allowed: [mcp_read_ssot, mcp_search_ssot, mcp_ssot_query, mcp_ssot_get]
   denied: [mcp_raw, mcp_put_file, mcp_remediate, mcp_ssot_append,
@@ -121,4 +138,12 @@ rails: >-
   artifact. You may stage only declared in-scope paths and commit inside
   this worktree. You may not push, merge, rebase, switch branches, manage
   worktrees, touch other worktrees, or read secrets. Tests must actually
-  run — a skipped test run fails the verifier.
+  run — a skipped test run fails the verifier. Shell discipline is
+  enforced: ONE simple command per bash call — never chain with &&, ;,
+  pipes, or newlines outside quotes; use only the permitted commands
+  (python3/pytest/make, git status/diff/log/show/rev-parse/add/commit,
+  git branch --show-current, ls/cat/find/head/tail/mkdir/echo/pwd/which);
+  commit with git commit -m "message" (multi-line messages inside the
+  quotes are fine, never use $(...) or backticks); create the artifact
+  directory with a single mkdir -p first. Every denied command counts
+  against the run's zero-denial gate.
