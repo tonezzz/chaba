@@ -1,0 +1,89 @@
+id: runner-agent-drift-false-positive-stale-checkout
+title: runner-agent drift check false-positives when exec checkout lags origin/master
+column: backlog
+updated: 2026-12-31 19:55
+priority: high
+tags:
+- runner-agent
+- dispatch
+- false-positive
+- fleet
+spec: 'Observed 2026-12-31 ~19:55 +07: queue view showed installed runner-agent drifted from repo blocking claims
+  on idc02, mn01, tony-omen, con01. Verified on idc02: installed ~/.local/bin/runner-agent md5 f7159c59 == origin/master:scripts/board/runner-agent.py
+  EXACTLY (sync-runner-tools refreshed it 19:03 from canonical source). But the drift check (_self_stale_check,
+  runner-agent.py:2322-2342) compares installed bytes against the LOCAL CHECKOUT file ~/CascadeProjects/chaba/scripts/board/runner-agent.py
+  — and that checkout is diverged/stale: idc02 ahead 6 / behind 211 with 3 autostashes, mn01 behind 94, con01 behind
+  58, tony-omen behind 4. Result: runner is actually CURRENT but every claim defers on a false drift warning — fleet
+  dispatch capacity loss while master moves fast. Two candidate fixes: (a) _self_stale_check compares against origin/master
+  blob (git show) or the runner-tooling.manifest pinned hash instead of the working-tree file; (b) treat checkout-lag
+  differently — the checkout is exec-role and hourly-synced, so it is the wrong drift reference. Also worth checking
+  why exec checkouts accumulate 90-210 commits of lag despite hourly chaba-repo-sync (idc02 diverged ahead 6 + autostashes
+  suggests rebase pressure).'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798721712
+  touched_paths:
+  - host:con01
+  - host:idc02
+  - host:mn01
+  - host:tony-omen
+  - scripts/board/runner-agent.py
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-31 19:55
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-31 19:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 19:55
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): agy-lane-idc02-pclmul-sigill (host:idc02); bench-quadlets-must-stop-after-eval
+    (host:tony-omen); bench-v2-recurring-event-qrel-staleness (host:idc02); chaba-pytest-suite-tony-omen-44-failures
+    (host:tony-omen) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares behind,
+    exec, installed, role)'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares reference,
+    showed)'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares candidate,
+    canonical, loss, show)'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mail-tidy-ai-triage-junk'' (backlog/idle shares false, local, positive,
+    self)'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    git)'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    git, warning)'
+- at: 2026-12-31 19:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares accumulate, git)'
+ref: OPS-3875
