@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+"""dispatch-iteration.py — shadow-mode iteration loop for the kanban
+production-line complex.
+
+Card: kanban-iteration-control (OPS-3866). Taxonomy:
+docs/ssot/infrastructure/ssot.production-lines.yml — this script is the
+phase-2 seed of the `iteration:` contract declared there.
+
+One tick runs collect -> catalog -> decide -> ledger:
+
+  collect  read every signal source in ONE pass (board-api GETs +
+           local state files). Every source is fail-soft — a dead
+           source is recorded, never fatal.
+  catalog  normalize the raw payloads into deduped work items
+           (dispatch-candidate / queued / failed / review-stale /
+           ask / wait / stale-claim / intake / job-failure).
+  decide   score each item urgency x resource-fit and emit an
+           activation PLAN — ordered verdicts with reasons. Shadow
+           mode: the plan is a proposal, nothing is executed.
+  ledger   append the iteration record to
+           ~/.local/state/dispatch-iteration/iterations.jsonl and
+           refresh latest.json. Next tick's collect reads outcomes.
+
+SHADOW MODE ONLY — by design there is no code path that POSTs.
+`--activate` is reserved for phase 6 (graduated autonomy) and exits
+with an error today. Diff `would_queue` vs the board's actual `queued`
+set across iterations to measure agreement before any autonomy.
+
+Usage:
+  dispatch-iteration.py --once [--api URL] [--repo PATH] [--json]
+  dispatch-iteration.py --activate   # refused — phase 6 gate
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+API_DEFAULT = os.environ.get("BOARD_API") or "http://127.0.0.1:8787"
+STATE_DIR = Path.home() / ".local" / "state" / "dispatch-iteration"
+REPO_DEFAULT = Path(__file__).resolve().parents[2]
+FETCH_TIMEOUT = 30
+
+_BANGKOK = timezone(timedelta(hours=7))
+
+# Executor -> production line (mirrors ssot.production-lines.yml
+# lines.agent-work.sub_lines; declared executor wins, absent = devin).
+EXECUTOR_LINE = {
+    "devin": "agent-work/devin",
+    "claude": "agent-work/claude",
+    "opencode": "agent-work/free-opencode",
+    "antigravity": "agent-work/antigravity",
+    "kk_mac_local": "agent-work/kk_mac_local",
+    "nlm_batch": "agent-work/nlm_batch",
+    "hermes": "agent-work/hermes",
+    "manual": "manual/operator",
+}
+METERED_EXECUTORS = {"devin", "claude", "antigravity"}
+MANUAL_EXECUTORS = {"manual"}
+
+PRIORITY_SCORE = {"high": 30, "medium": 20, "low": 10}
+AGE_CAP_SCORE = 20          # backlog age contributes up to +20
+FAILED_BONUS = 15           # last action failed -> retry candidate
+BLOCKED_BONUS = 10          # open requests/awaiting -> someone must act
+QUEUE_FLOOR = 20            # minimum urgency to propose queueing
+
+
+def now_iso() -> str:
+    return datetime.now(_BANGKOK).isoformat(timespec="seconds")
+
+
+def fetch_json(api: str, path: str, timeout: int = FETCH_TIMEOUT):
+    """GET-only client. There is intentionally no POST helper — shadow
+    mode must be structurally incapable of mutating the board."""
+    url = api.rstrip("/") + path
+    req = urllib.request.Request(url, method="GET")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def _get(fetch, api: str, path: str, out: dict, key: str) -> dict | None:
+    try:
+        data = fetch(api, path)
+        out[key] = {"ok": True}
+        return data if isinstance(data, dict) else {"_raw": data}
+    except Exception as e:
+        out[key] = {"ok": False, "error": str(e)[:200]}
+        return None
+
+
+def collect(fetch, api: str, repo: Path) -> tuple[dict, dict]:
+    """One pass over every signal source. Returns (payloads, health)."""
+    p: dict = {}
+    health: dict = {}
+
+    p["queue"] = _get(fetch, api, "/queue", health, "queue")
+    p["cards"] = _get(
+        fetch, api,
+        "/cards?fields=id,ref,title,column,priority,updated,action_status,"
+        "awaiting_action,spec,brief,action,requests,claim,review_kind,tags",
+        health, "cards")
+    p["devin_lane"] = _get(fetch, api, "/devin-lane", health, "devin_lane")
+    p["brake"] = _get(fetch, api, "/brake", health, "brake")
+    p["needs_you"] = _get(fetch, api, "/board/needs-you", health, "needs_you")
+    p["fleet_vitals"] = _get(fetch, api, "/fleet-vitals", health, "fleet_vitals")
+
+    # Local state files — present only on hosts that run the producers.
+    jhs = Path.home() / ".local" / "state" / "job-health-sweep.json"
+    try:
+        d = json.loads(jhs.read_text())
+        jobs = d.get("jobs") or {}
+        bad = {n: j for n, j in jobs.items()
+               if isinstance(j, dict) and j.get("state") not in (None, "ok")}
+        p["job_health"] = {"host": d.get("host"),
+                           "last_run": d.get("last_run"),
+                           "jobs_total": len(jobs), "jobs_bad": bad}
+        health["job_health"] = {"ok": True}
+    except FileNotFoundError:
+        p["job_health"] = None
+        health["job_health"] = {"ok": False, "error": "no local file"}
+    except Exception as e:
+        p["job_health"] = None
+        health["job_health"] = {"ok": False, "error": str(e)[:200]}
+
+    # Focus-inbox — newest entries only; full dir scan is the sweeps' job.
+    inbox = repo / "docs" / "ssot" / "focus-inbox"
+    try:
+        files = sorted(inbox.glob("*.yml"), key=lambda f: f.stat().st_mtime,
+                       reverse=True)[:20]
+        entries = []
+        for f in files:
+            try:
+                head = f.read_text(errors="replace")[:2000]
+                entries.append({"file": f.name, "head": head})
+            except Exception:
+                pass
+        p["focus_inbox"] = {"dir": str(inbox), "entries": entries}
+        health["focus_inbox"] = {"ok": True, "count": len(entries)}
+    except Exception as e:
+        p["focus_inbox"] = None
+        health["focus_inbox"] = {"ok": False, "error": str(e)[:200]}
+
+    return p, health
+
+
+def _act(card: dict) -> dict:
+    a = card.get("action")
+    return a if isinstance(a, dict) else {}
+
+
+def _open_requests(card: dict) -> list:
+    return [r for r in (card.get("requests") or [])
+            if isinstance(r, dict) and r.get("status") != "answered"]
+
+
+def _age_days(updated: str, now: datetime) -> float:
+    try:
+        t = datetime.fromisoformat(str(updated).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=_BANGKOK)
+        return max(0.0, (now - t).total_seconds() / 86400)
+    except Exception:
+        return 0.0
+
+
+def catalog(payloads: dict, now: datetime) -> list[dict]:
+    """Normalize collect output into deduped work items."""
+    items: list[dict] = []
+    seen: set[str] = set()
+
+    def add(kind: str, card: dict | None, **kw):
+        cid = (card or {}).get("id") or kw.get("id") or ""
+        key = f"{kind}:{cid or kw.get('ref') or len(items)}"
+        if key in seen:
+            return
+        seen.add(key)
+        items.append({"kind": kind, "id": cid,
+                      "ref": (card or {}).get("ref") or "",
+                      "title": ((card or {}).get("title") or "")[:120],
+                      "column": (card or {}).get("column") or "",
+                      **kw})
+
+    cards = ((payloads.get("cards") or {}).get("cards")) or []
+    card_by_id = {c.get("id"): c for c in cards if isinstance(c, dict)}
+
+    queue = payloads.get("queue") or {}
+    for q in queue.get("queued") or []:
+        add("queued", card_by_id.get(q.get("id")), id=q.get("id"),
+            eligible=q.get("eligible") or [],
+            blocked=sorted((q.get("blocked") or {}).keys()))
+    for w in queue.get("human_waiting") or []:
+        add("wait", card_by_id.get(w.get("id")), id=w.get("id"),
+            wait_kind=w.get("kind"), reason=(w.get("reason") or "")[:160],
+            next_action=(w.get("next_action") or "")[:160])
+    for c in queue.get("claimed") or []:
+        add("claimed", card_by_id.get(c.get("id")), id=c.get("id"),
+            host=c.get("host") or "", status=c.get("status") or "")
+
+    for c in cards:
+        if not isinstance(c, dict):
+            continue
+        cid = c.get("id") or ""
+        col = c.get("column") or ""
+        a = _act(c)
+        status = a.get("status") or ""
+        awaiting = bool(c.get("awaiting_action"))
+
+        if col == "backlog" and (c.get("spec") or c.get("brief")) \
+                and not awaiting and status not in ("queued", "failed"):
+            # timer-alert-* are machine-generated findings — they need
+            # triage/spec work before dispatch, not blind queueing
+            # (auto_dispatch_batch.py excludes them for the same reason).
+            kind = ("alert-triage" if cid.startswith("timer-alert-")
+                    else "dispatch-candidate")
+            add(kind, c,
+                executor=a.get("executor") or "devin",
+                task_type=a.get("type") or "",
+                priority=c.get("priority") or "",
+                age_days=round(_age_days(c.get("updated"), now), 2))
+        if status in ("failed", "error") and col != "done":
+            add("failed", c, status=status,
+                executor=a.get("executor") or "")
+        if awaiting and status not in ("queued", "running", "claimed"):
+            add("awaiting", c, open_requests=len(_open_requests(c)))
+
+    ny = (payloads.get("needs_you") or {}).get("items") or []
+    for it in ny:
+        kind = it.get("kind") or ""
+        view = it.get("card") or {}
+        cid = view.get("id") if isinstance(view, dict) else None
+        full = card_by_id.get(cid) if cid else None
+        map_kind = {"request": "ask", "ask": "ask", "wait": "wait",
+                    "stale-review": "review-stale", "stale-claim": "stale-claim",
+                    "failed": "failed"}.get(kind)
+        if map_kind:
+            add(map_kind, full or {"id": cid, "ref": view.get("ref"),
+                                   "title": view.get("title"),
+                                   "column": view.get("column")},
+                detail=(it.get("wait") or it.get("ask") or
+                        it.get("request") or {}).get("reason")
+                if isinstance(it.get("wait") or it.get("ask")
+                              or it.get("request"), dict) else "")
+
+    jh = payloads.get("job_health")
+    if jh:
+        for name, j in (jh.get("jobs_bad") or {}).items():
+            add("job-failure", None, id=f"job:{jh.get('host')}:{name}",
+                title=name, host=jh.get("host"),
+                state=j.get("state"), consec=j.get("consec"),
+                last_error=(j.get("last_error") or "")[:160])
+
+    return items
+
+
+# Brake family names are provider-scoped; map executors onto them.
+BRAKE_FAMILY = {
+    "claude": ["claude"],
+    "antigravity": ["antigravity", "agy"],
+    "opencode": ["opencode", "litellm", "gemini"],
+    "devin": ["devin"],
+    "hermes": ["hermes"],
+    "kk_mac_local": ["kk_mac_local", "ollama"],
+    "nlm_batch": ["nlm", "notebooklm"],
+}
+
+
+def _active_brake_families(brake: dict) -> dict:
+    """families entries are {until, sig, by, source, ...} — active while
+    until > now. Returns {family: entry} for live ones only."""
+    families = (brake or {}).get("families") or {}
+    now_ts = (brake or {}).get("now") or time.time()
+    return {name: v for name, v in families.items()
+            if isinstance(v, dict) and (v.get("until") or 0) > now_ts}
+
+
+def _lane_available(executor: str, signals: dict) -> tuple[bool, str]:
+    """Resource-fit check against live lane signals."""
+    dl = signals.get("devin_lane") or {}
+    brake = signals.get("brake") or {}
+    active = _active_brake_families(brake) if brake.get("ok") else {}
+
+    # Provider-scoped brake hits first — applies to every executor.
+    wanted = BRAKE_FAMILY.get(executor, [executor])
+    hits = [f for f in active if f in wanted]
+    if hits:
+        f = hits[0]
+        e = active[f]
+        return False, (f"brake {f} active sig={e.get('sig')} "
+                       f"source={e.get('source')} by={e.get('by')}")
+
+    if executor == "devin":
+        if dl.get("ok") is False:
+            return True, "devin-lane signal unavailable — fail open"
+        deny = dl.get("would_deny")
+        if deny:
+            return False, f"devin-lane gate: {deny}"
+        inflight = dl.get("inflight") or 0
+        cap = dl.get("effective_cap") or dl.get("cap") or 0
+        if cap and inflight >= cap:
+            return False, f"devin-lane saturated {inflight}/{cap}"
+        return True, "devin-lane open"
+
+    if executor in ("claude", "opencode", "antigravity", "hermes",
+                    "kk_mac_local", "nlm_batch"):
+        # Non-devin lanes have no shared semaphore on board-api; env
+        # gates + per-host claim probes are the real check at dispatch.
+        return True, f"{executor} lane (env-gated per host at claim)"
+
+    if executor in MANUAL_EXECUTORS:
+        return False, "manual lane — never auto-activated"
+    return True, f"executor {executor!r} unclassified — fail open"
+
+
+def _urgency(item: dict, card: dict | None) -> int:
+    score = PRIORITY_SCORE.get(item.get("priority") or "", 0)
+    score += min(AGE_CAP_SCORE, int((item.get("age_days") or 0) * 2))
+    if item.get("kind") == "failed" or \
+            (_act(card or {}) or {}).get("status") in ("failed", "error"):
+        score += FAILED_BONUS
+    if item.get("kind") in ("awaiting", "ask") or item.get("open_requests"):
+        score += BLOCKED_BONUS
+    return score
+
+
+def decide(items: list[dict], payloads: dict,
+           card_by_id: dict) -> dict:
+    """Score items and emit the shadow activation plan."""
+    plan = []
+    for it in items:
+        kind = it["kind"]
+        card = card_by_id.get(it.get("id")) or {}
+        executor = it.get("executor") or _act(card).get("executor") or "devin"
+        line = EXECUTOR_LINE.get(executor, "agent-work/devin")
+        urgency = _urgency(it, card)
+
+        verdict, reason = "observe", "informational — already in flight or waiting"
+        if kind == "dispatch-candidate":
+            if executor in MANUAL_EXECUTORS or line == "manual/operator":
+                verdict, reason = "skip", "manual executor — human-owned"
+            else:
+                ok, why = _lane_available(executor, payloads)
+                if not ok:
+                    verdict, reason = "would-hold", why
+                elif urgency >= QUEUE_FLOOR:
+                    verdict, reason = "would-queue", \
+                        f"urgency={urgency} line={line} ({why})"
+                else:
+                    verdict, reason = "observe", \
+                        f"urgency {urgency} < floor {QUEUE_FLOOR}"
+        elif kind == "failed":
+            ok, why = _lane_available(executor or "devin", payloads)
+            verdict = "would-retry" if ok else "would-hold"
+            reason = why if not ok else "failed — retry candidate"
+        elif kind in ("ask", "awaiting", "wait"):
+            verdict, reason = "would-answer", "open ask/wait — answer-sweep candidate"
+        elif kind == "review-stale":
+            verdict, reason = "would-flag", "stale review — close-assess candidate"
+        elif kind == "stale-claim":
+            verdict, reason = "would-flag", "stale claim — runner-fleet candidate"
+        elif kind == "alert-triage":
+            verdict, reason = "would-triage", \
+                "machine alert — needs spec/triage before dispatch"
+        elif kind == "job-failure":
+            verdict, reason = "would-card", "job failure — intake producer candidate"
+
+        plan.append({"id": it.get("id"), "kind": kind, "ref": it.get("ref"),
+                     "title": it.get("title"), "executor": executor,
+                     "line": line, "urgency": urgency,
+                     "verdict": verdict, "reason": reason})
+
+    order = {"would-queue": 0, "would-retry": 1, "would-answer": 2,
+             "would-card": 3, "would-triage": 4, "would-flag": 5,
+             "would-hold": 6, "observe": 7, "skip": 8}
+    plan.sort(key=lambda p: (order.get(p["verdict"], 9), -p["urgency"]))
+
+    # Shadow diff: what the board actually has queued vs what we would queue.
+    actual_queued = {q.get("id") for q in (payloads.get("queue") or {}).get("queued") or []}
+    would_queue = {p["id"] for p in plan if p["verdict"] == "would-queue"}
+    backlog_ids = {p["id"] for p in plan if p["kind"] == "dispatch-candidate"}
+
+    return {
+        "at": now_iso(),
+        "plan": plan,
+        "summary": {
+            "items": len(items),
+            "by_kind": _hist(it["kind"] for it in items),
+            "by_verdict": _hist(p["verdict"] for p in plan),
+            "shadow_diff": {
+                # Snapshot comparison only — a card can't be both a
+                # backlog candidate and already-queued in one tick, so
+                # real agreement is measured ACROSS iterations.jsonl
+                # (plan at T vs board state at T+1).
+                "would_queue": sorted(would_queue),
+                "actual_queued_count": len(actual_queued),
+                "backlog_candidates": len(backlog_ids),
+            },
+        },
+    }
+
+
+def _hist(values) -> dict:
+    out: dict = {}
+    for v in values:
+        out[v] = out.get(v, 0) + 1
+    return dict(sorted(out.items()))
+
+
+def run_once(api: str, repo: Path, fetch=fetch_json,
+             state_dir: Path = STATE_DIR, write_ledger: bool = True) -> dict:
+    started = time.time()
+    payloads, health = collect(fetch, api, repo)
+    now = datetime.now(_BANGKOK)
+    items = catalog(payloads, now)
+    cards = ((payloads.get("cards") or {}).get("cards")) or []
+    card_by_id = {c.get("id"): c for c in cards if isinstance(c, dict)}
+    decision = decide(items, payloads, card_by_id)
+
+    record = {
+        "iteration": len(_read_iterations(state_dir)) + 1 if write_ledger else 0,
+        "at": now_iso(),
+        "api": api,
+        "duration_s": round(time.time() - started, 2),
+        "mode": "shadow",
+        "sources": health,
+        "decision": decision,
+    }
+
+    if write_ledger:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        with (state_dir / "iterations.jsonl").open("a") as f:
+            f.write(json.dumps(record, separators=(",", ":")) + "\n")
+        tmp = state_dir / "latest.json.tmp"
+        tmp.write_text(json.dumps(record, indent=2, sort_keys=True))
+        os.replace(tmp, state_dir / "latest.json")
+    return record
+
+
+def _read_iterations(state_dir: Path) -> list:
+    f = state_dir / "iterations.jsonl"
+    if not f.exists():
+        return []
+    try:
+        return [json.loads(ln) for ln in f.read_text().splitlines() if ln.strip()]
+    except Exception:
+        return []
+
+
+def print_summary(record: dict) -> None:
+    d = record["decision"]
+    s = d["summary"]
+    print(f"[{record['at']}] shadow iteration #{record['iteration']} "
+          f"({record['duration_s']}s, api={record['api']})")
+    bad = [k for k, v in record["sources"].items() if not v.get("ok")]
+    print(f"  sources: {len(record['sources']) - len(bad)} ok"
+          + (f", degraded: {', '.join(bad)}" if bad else ""))
+    print(f"  items: {s['items']}  by_kind={s['by_kind']}")
+    print(f"  verdicts: {s['by_verdict']}")
+    sd = s["shadow_diff"]
+    print(f"  would-queue: {len(sd['would_queue'])} of "
+          f"{sd['backlog_candidates']} backlog candidates "
+          f"(board queued now: {sd['actual_queued_count']})")
+    for p in d["plan"][:15]:
+        print(f"    {p['verdict']:<12} {p['urgency']:>3} {p['kind']:<15} "
+              f"{p['id']}  {p['reason'][:80]}")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--once", action="store_true", help="run a single tick")
+    ap.add_argument("--activate", action="store_true",
+                    help="reserved for phase 6 — refused in shadow mode")
+    ap.add_argument("--api", default=API_DEFAULT)
+    ap.add_argument("--repo", default=str(REPO_DEFAULT), type=Path)
+    ap.add_argument("--state-dir", default=STATE_DIR, type=Path)
+    ap.add_argument("--no-ledger", action="store_true")
+    ap.add_argument("--json", action="store_true", help="dump full record")
+    args = ap.parse_args(argv)
+
+    if args.activate:
+        print("dispatch-iteration is shadow-only — activation is the "
+              "phase-6 graduated-autonomy gate, not implemented.",
+              file=sys.stderr)
+        return 2
+    if not args.once:
+        ap.error("nothing to do — pass --once (shadow tick)")
+
+    record = run_once(args.api, args.repo, state_dir=args.state_dir,
+                      write_ledger=not args.no_ledger)
+    if args.json:
+        print(json.dumps(record, indent=2, sort_keys=True))
+    else:
+        print_summary(record)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
