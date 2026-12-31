@@ -1,16 +1,13 @@
 id: job-mddb-follower-con01-bind-addr
 title: 'mddb-follower con01: bind cannot-assign-requested-address (restart x11)'
 column: doing
-updated: 2026-12-31 15:59
+updated: 2026-12-31 16:11
 spec: 'Job mddb-follower.service on con01 dies with `listen tcp 100.72.146.39:11123: bind: cannot assign requested
   address` (restart counter 11, journalctl --user -u mddb-follower.service). Tailscale IP not present when unit
   starts, or stale after tailscale reconfig. Fix: add ExecStartPre wait-for-tailscale/address check, or bind to
   a stable interface address. Found during fleet-chronic-job-failures-triage 2026-12-30.'
 ref: MEM-3683
 comms:
-- at: 2026-12-30 01:34
-  from: tony
-  text: card captured via board-api
 - at: 2026-12-30 01:34
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
@@ -714,6 +711,13 @@ comms:
   from: devin
   text: Starting investigation of mddb-follower.service on con01 (checking ansible/systemd definitions and live
     state).
+- at: 2026-12-31 16:11
+  from: devin
+  text: 'done (commit 795c4626ebd on dispatch/20261231-155845-job-mddb-follower-service-on-c, not pushed/deployed):
+    root-caused Dec 30 con01 boot failure (tailscale0 took ~230s to get 100.72.146.39 while default RestartSec=100ms
+    tripped StartLimitBurst=5 at 00:45:56). Updated stacks/con01/mddb-follower/mddb-follower.container (ExecStartPre
+    300s wait for 100.72.146.39/ on tailscale0, RestartSec=10, TimeoutStartSec=360; kept tailnet-only bind). Verified
+    with podman-user-generator + systemd-analyze verify o'
 action:
   type: dispatch
   status: running
