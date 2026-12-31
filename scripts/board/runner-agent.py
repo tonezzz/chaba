@@ -786,6 +786,18 @@ RATE_LIMIT_PAT = re.compile(
     r"\b429\b|\b529\b|resource.?exhaust|quota (?:exceeded|exhausted)|"
     r"exceed\w*.{0,25}quota|insufficient.?quota|overloaded_error|"
     r"throttl)", re.I)
+# Quota-exhaustion subset: the provider's daily/window budget is spent,
+# not a transient 429 — retrying in 30min just re-trips the wall. These
+# signatures earn a hold until the provider's reset window instead of
+# the standard cooldown (agy-quota-meter: Gemini API keys reset at
+# midnight Pacific, ~15:00-16:00 ICT).
+QUOTA_PAT = re.compile(
+    r"(quota (?:exceeded|exhausted)|insufficient.?quota|"
+    r"resource.?exhaust|exceed\w*.{0,25}quota|daily quota)", re.I)
+# Families whose quota holds run to the provider reset, not the
+# transient cooldown — agy shares one GEMINI_API_KEY across the pool
+# so one host's exhaustion is fleet exhaustion.
+QUOTA_HOLD_FAMILIES = {"antigravity"}
 
 # --- fleet-shared rate-limit brake (KNB-2301, proposed) ---------------
 # Advisory shared signal via board-api /brake. A local 429 POSTs the
@@ -6364,14 +6376,30 @@ def finish_pass(st: dict) -> bool:
             sig = rate_limit_scan(unit, result)
             if sig:
                 fam = _rl_family(str(ent.get("ex") or ""))
-                ratelimit_record(unit, sig, fam)
-                notes.append(
-                    f"provider rate-limit signature on {unit} "
-                    f"({sig}) — {HOST} holds {fam}-lane claims "
-                    f"~{max(1, RATELIMIT_COOLDOWN_S // 60)}m; "
-                    "other lanes keep flowing")
-                print(f"{cid}: rate-limit signature ({sig}) — "
-                      f"claim cooldown armed for {fam} lane")
+                # Quota-exhaustion (daily budget spent) holds until the
+                # provider's reset window — a 30min cooldown just
+                # re-trips the wall. Scoped to families that share one
+                # provider budget (agy = one GEMINI_API_KEY fleet-wide).
+                qsig = quota_scan(unit, result) \
+                    if fam in QUOTA_HOLD_FAMILIES else ""
+                hold_s = _quota_hold_ttl_s() if qsig else None
+                ratelimit_record(unit, sig, fam, ttl_s=hold_s,
+                                 source="quota" if qsig else "ratelimit")
+                if qsig:
+                    notes.append(
+                        f"provider quota exhausted on {unit} "
+                        f"({qsig}) — {fam} lane held until the daily "
+                        "quota reset; other lanes keep flowing")
+                    print(f"{cid}: quota signature ({qsig}) — "
+                          f"{fam} lane held ~{hold_s // 3600}h")
+                else:
+                    notes.append(
+                        f"provider rate-limit signature on {unit} "
+                        f"({sig}) — {HOST} holds {fam}-lane claims "
+                        f"~{max(1, RATELIMIT_COOLDOWN_S // 60)}m; "
+                        "other lanes keep flowing")
+                    print(f"{cid}: rate-limit signature ({sig}) — "
+                          f"claim cooldown armed for {fam} lane")
         if ok and ent.get("type") == "dispatch":
             if cards is None:
                 cards = {c.get("id"): c for c in
@@ -6445,6 +6473,11 @@ def finish_pass(st: dict) -> bool:
                     verified = False
             else:
                 verified = False
+        # agy-quota-meter: fold this run's token usage into the fleet
+        # daily meter so the lane gate can enforce a consumption budget
+        # (best-effort — runs for ok and failed finishes alike).
+        if ent.get("ex") == "antigravity" and ent.get("tid"):
+            agy_meter_post(_agy_usage_tokens(str(ent["tid"])))
         # Lane-usage evidence (kk-mac-usage-to-lane-savings): a lane
         # closeout may stash a compact token fragment on the state entry
         # (ent["result_extra"]). Prepend so it survives board-api's
@@ -6627,21 +6660,21 @@ def reconcile_pass(st: dict) -> bool:
     return changed
 
 
-def rate_limit_hit(text: str) -> str:
+def rate_limit_hit(text: str, pat: "re.Pattern" = RATE_LIMIT_PAT) -> str:
     """Provider throttle signature found in `text`, else ''."""
     if not text:
         return ""
-    m = RATE_LIMIT_PAT.search(text)
+    m = pat.search(text)
     return (m.group(0)[:80] if m else "")
 
 
-def rate_limit_scan(unit: str, result: str) -> str:
+def _rl_scan(unit: str, result: str, pat: "re.Pattern") -> str:
     """Signature from a finished unit's output — the collect() result
     tail first, then the dispatch taskdir's lane logs (opencode/profile
     runs redirect provider errors to stderr.log/events.jsonl, not the
     unit journal), then a wider journal/log read (the 240-char result
     tail can truncate the throttle line out of view)."""
-    sig = rate_limit_hit(result)
+    sig = rate_limit_hit(result, pat)
     if sig:
         return sig
     tid = unit[len("devin-task-"):] \
@@ -6649,13 +6682,13 @@ def rate_limit_scan(unit: str, result: str) -> str:
     if tid:
         tdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
         for name in ("stderr.log", "events.jsonl", "run.json",
-                     "usage.json", "verdict.json"):
+                     "usage.json", "verdict.json", "transcript.jsonl"):
             try:
                 tail = (tdir / name).read_text(
                     errors="replace")[-8000:]
             except OSError:
                 continue
-            sig = rate_limit_hit(tail)
+            sig = rate_limit_hit(tail, pat)
             if sig:
                 return sig
     if task_runtime() == "launchd":
@@ -6667,7 +6700,69 @@ def rate_limit_scan(unit: str, result: str) -> str:
         tail = (sh(["journalctl", "--user", "-u", unit, "-n", "80",
                     "--no-pager", "-o", "cat"], timeout=15).stdout
                 or "")[-8000:]
-    return rate_limit_hit(tail)
+    return rate_limit_hit(tail, pat)
+
+
+def rate_limit_scan(unit: str, result: str) -> str:
+    return _rl_scan(unit, result, RATE_LIMIT_PAT)
+
+
+def quota_scan(unit: str, result: str) -> str:
+    """Quota-exhaustion signature (subset of the throttle patterns) —
+    distinguishes 'budget spent, hold until reset' from a transient
+    429 that clears in minutes."""
+    return _rl_scan(unit, result, QUOTA_PAT)
+
+
+def _quota_hold_ttl_s() -> int:
+    """Seconds until the next provider daily-quota reset. Gemini API
+    keys reset at midnight Pacific — approximated as the next 08:00 UTC
+    boundary (PST wall clock; during PDT the real reset is an hour
+    earlier, so this errs on holding longer, never shorter)."""
+    now = time.time()
+    day = 86400
+    base = int(now) // day * day
+    for cand in (base + 8 * 3600, base + day + 8 * 3600):
+        if cand > now:
+            return max(300, cand - int(now))
+    return day
+
+
+def _agy_usage_tokens(tid: str) -> int:
+    """Sum stream-json usage.total_tokens across an agy taskdir's
+    transcript.jsonl step events. 0 when absent/unparseable — the
+    meter is best-effort evidence, never a gate on the finish path."""
+    tdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
+    total = 0
+    try:
+        fh = (tdir / "transcript.jsonl").open(errors="replace")
+    except OSError:
+        return 0
+    with fh:
+        for line in fh:
+            if '"usage"' not in line:
+                continue
+            try:
+                ev = json.loads(line)
+            except Exception:
+                continue
+            su = ((ev.get("step_update") or {}).get("usage") or {})
+            try:
+                total += int(su.get("total_tokens") or 0)
+            except (TypeError, ValueError):
+                continue
+    return total
+
+
+def agy_meter_post(tokens: int) -> None:
+    """Report an agy run's token usage to board-api's daily meter.
+    Best-effort — a dead door must never break the finish path."""
+    if tokens <= 0:
+        return
+    try:
+        api("/agy-usage", {"tokens": int(tokens)})
+    except Exception:
+        pass
 
 
 def _rl_family(ex: str) -> str:
@@ -6679,16 +6774,20 @@ def _rl_family(ex: str) -> str:
     return str(ex or "").strip() or "devin"
 
 
-def ratelimit_record(unit: str, sig: str, family: str = "devin") -> None:
+def ratelimit_record(unit: str, sig: str, family: str = "devin",
+                     ttl_s: int | None = None,
+                     source: str = "ratelimit") -> None:
     """Arm/extend the claim cooldown — best-effort, a state-dir write
     failure must never break the finish path. Family-attributed: the
     per-family windows let the brake hold only the throttled provider's
-    lane while opencode/claude/script keep flowing."""
+    lane while opencode/claude/script keep flowing. ttl_s overrides the
+    standard cooldown (quota-exhaustion holds run to provider reset)."""
     try:
         log = json.loads(RATELIMIT_FILE.read_text())
     except Exception:
         log = {}
-    until = time.time() + RATELIMIT_COOLDOWN_S
+    hold = int(ttl_s) if ttl_s else RATELIMIT_COOLDOWN_S
+    until = time.time() + hold
     log.update(until=until,
                hits=int(log.get("hits") or 0) + 1, last=unit, sig=sig,
                at=int(time.time()))
@@ -6705,7 +6804,7 @@ def ratelimit_record(unit: str, sig: str, family: str = "devin") -> None:
     # Fleet-shared signal (KNB-2301, advisory): best-effort POST so other
     # runners slow this family without probing the wall. Failure degrades
     # to local-only (today's behavior) — never blocks the finish path.
-    fleet_brake_post(family, sig, unit)
+    fleet_brake_post(family, sig, unit, source=source, ttl_s=hold)
 
 
 def ratelimit_blocked() -> set:
@@ -6817,13 +6916,19 @@ def _claim_reject_record(card: dict, reason: str) -> None:
         pass
 
 
-def fleet_brake_post(family: str, sig: str, unit: str) -> None:
+def fleet_brake_post(family: str, sig: str, unit: str,
+                     source: str = "ratelimit",
+                     ttl_s: int | None = None) -> None:
     """Best-effort POST to board-api /brake (advisory). Never raises,
-    never blocks the finish path. Outside the card flock."""
+    never blocks the finish path. Outside the card flock. source=quota
+    asks the server for its long quota-hold TTL ceiling."""
     if not FLEET_BRAKE_ENABLED:
         return
     body = {"host": HOST, "family": family, "sig": str(sig)[:120],
-            "ttl_s": RATELIMIT_COOLDOWN_S, "escalate": True}
+            "ttl_s": int(ttl_s) if ttl_s else RATELIMIT_COOLDOWN_S,
+            "escalate": source != "quota"}
+    if source == "quota":
+        body["source"] = "quota"
     try:
         req = urllib.request.Request(
             API + "/brake", data=json.dumps(body).encode(),
