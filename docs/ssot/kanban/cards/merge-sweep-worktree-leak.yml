@@ -1,7 +1,7 @@
 id: merge-sweep-worktree-leak
 title: merge-sweep leaks locked /tmp worktree registrations (~150 found on idc03)
 column: backlog
-updated: 2026-12-30 15:37
+updated: 2026-12-31 17:14
 brief: merge-sweep.timer (15min) creates /tmp/merge-sweep-* git worktrees in the served checkout, locks them, and
   leaks the .git/worktrees/ registrations when runs are killed or dirs are cleaned by tmpfiles. Found 151 stale
   locked entries on idc03 2026-12-30; git worktree prune skips locked entries so they accumulate forever.
@@ -67,3 +67,8 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''tony-dell-repo-sync-vault-conflict'' (backlog/queued shares 15min,
     checkout, git)'
+- at: 2026-12-31 17:14
+  from: devin
+  text: 'kanban-iteration-control consolidation (OPS-3866, Tony directive 2026-12-31): this card touches the dispatch/ansible-iteration
+    control surface now owned by one session. If you are a session working it: post your current state/findings
+    as a comm, then stop — do not implement further. Backlog cards need no action; OPS-3866 catalogs them.'
