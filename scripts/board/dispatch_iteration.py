@@ -77,7 +77,7 @@ METERED_FLOOR_BONUS = 10    # metered lanes must clear floor+10 — spend is sca
 # conservative capacities — shadow mode measures, phase 6 enforces.
 STATIC_LINE_CAPACITY = {
     "agent-work/free-opencode": 4,   # idc02/con01/mn01/tony-omen pool
-    "agent-work/antigravity": 2,
+    "agent-work/antigravity": 3,     # agy runner pool: con01/mn01/omen
     "agent-work/claude": 2,
     "agent-work/kk_mac_local": 1,
     "agent-work/nlm_batch": 2,
@@ -120,7 +120,8 @@ def collect(fetch, api: str, repo: Path) -> tuple[dict, dict]:
     p["cards"] = _get(
         fetch, api,
         "/cards?fields=id,ref,title,column,priority,updated,action_status,"
-        "awaiting_action,spec,brief,action,requests,claim,review_kind,tags",
+        "awaiting_action,spec,brief,action,requests,claim,review_kind,tags,"
+        "ansible",
         health, "cards")
     p["devin_lane"] = _get(fetch, api, "/devin-lane", health, "devin_lane")
     p["brake"] = _get(fetch, api, "/brake", health, "brake")
@@ -485,7 +486,16 @@ def decide(items: list[dict], payloads: dict,
 
         verdict, reason = "observe", "informational — already in flight or waiting"
         if kind == "dispatch-candidate":
-            if executor in MANUAL_EXECUTORS or line == "manual/operator":
+            ansible = str(card.get("ansible") or "")
+            if ansible.startswith(("ansible/playbooks/", "playbooks/")) \
+                    and ansible.endswith((".yml", ".yaml")):
+                # OPS-3150 ansible= stamp: the fix is a declared
+                # playbook — route to the infra-actuation line, not an
+                # agent lane. Shadow only proposes; activation is the
+                # gated apply path's job.
+                verdict, reason = "would-run-playbook", \
+                    f"ansible-stamped -> {ansible}"
+            elif executor in MANUAL_EXECUTORS or line == "manual/operator":
                 verdict, reason = "skip", "manual executor — human-owned"
             else:
                 ok, why = _lane_available(executor, payloads)
@@ -522,9 +532,9 @@ def decide(items: list[dict], payloads: dict,
                      "carried": carried,
                      "verdict": verdict, "reason": reason})
 
-    order = {"would-queue": 0, "would-retry": 1, "would-answer": 2,
-             "would-card": 3, "would-triage": 4, "would-flag": 5,
-             "would-hold": 6, "observe": 7, "skip": 8}
+    order = {"would-queue": 0, "would-run-playbook": 1, "would-retry": 2,
+             "would-answer": 3, "would-card": 4, "would-triage": 5,
+             "would-flag": 6, "would-hold": 7, "observe": 8, "skip": 9}
     plan.sort(key=lambda p: (order.get(p["verdict"], 9), -p["urgency"]))
 
     # Capacity pass: would-queue proposals are only as real as the
