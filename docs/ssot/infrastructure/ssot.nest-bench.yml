@@ -183,14 +183,25 @@ domains:
                            # (self-final 76-82% vs heldout 67-70%;
                            # worst: rust-h-open-req-issues 8/9 self
                            # vs 2/9 heldout). STAGE-1 SCREEN:
-                           # or-free-gemma31b parse_ok 19/22 (86%) —
-                           # small open models CAN clear the JSON
-                           # gate; omen ollama screen partial
-                           # (host overloaded, qwen3:14b pending).
-                           # WEAK STAGE-2 (gemma31b/llama3.2:3b
-                           # direct-vs-pct): partial at dispatch
-                           # close — resume via same run_eval.py
-                           # command (dedup makes it idempotent).
+                           # or-free-gemma31b parse_ok 19/22 (86%);
+                           # omen screen 2026-12-31
+                           # (nestcode-p0-followup-tails, 63/110 rows):
+                           # qwen3:14b 18/22 (82%, CLEARS 80% gate),
+                           # hermes3:8b 9/12 (pc 8/11=73%, pct 1/1),
+                           # qwen3:0.6b 9/22 (41%, FAILS), hermes3:3b 0/7
+                           # (partial); 47 rows (hermes3:8b pct 10,
+                           # hermes3:3b 15, phi3 22) remain (omen load
+                           # 12-18 > ~10). WEAK STAGE-2 VERDICT
+                           # 2026-12-31: or-free-gemma31b (44/44
+                           # complete + heldout) direct 1st 41% / self
+                           # 68% / heldout 68% vs pct 45% / self 77% /
+                           # heldout 64% — pct self-inflates without
+                           # heldout gain (matching P1); or-free-gemma31b
+                           # now retired (HTTP 400) so pc arm cannot be
+                           # retro-added, and llama3.2:3b @ omen remains
+                           # unrun (omen load >10) — pc edge under weak
+                           # stage-2 remains unverified directly (test
+                           # pc on cf-gemma4-26b or idle llama3.2:3b).
                            # Infra revisit (bitnet.cpp,
                            # Qwen3-Coder-8B) now motivated but should
                            # target a code-tuned SMALL STAGE-1
