@@ -1,7 +1,7 @@
 id: triage-taxonomy-missing-lane-gate-classes
 title: triage_taxonomy missing lane-gate deferral classes (daily_cap, staggered release, executor-unservable)
-column: backlog
-updated: 2026-12-31 12:10
+column: done
+updated: 2026-12-31 12:35
 priority: medium
 spec: 'Found via OPS-3719 gold adjudication (PR #591): the fleet''s dominant queued-card blocker is devin-lane gate:
   daily_cap + staggered release window + fleet rate-limit hold + executor=opencode OPENCODE_LANES=0 — none map to
@@ -12,7 +12,7 @@ spec: 'Found via OPS-3719 gold adjudication (PR #591): the fleet''s dominant que
   consider regenerating l0 gold. Verified live 2026-12-31: ~15/25 queued cards blocked purely by lane-gate throttle.'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798681334
   touched_paths:
   - scripts/triage_taxonomy.py
@@ -177,4 +177,13 @@ comms:
 - at: 2026-12-31 12:10
   from: chaba
   text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:35
+  from: devin
+  text: 'SHIPPED — PR #606 merged. Added lane_gate_daily_cap, staggered_release, fleet_rate_limit_hold, executor_unservable
+    to RULES + ACTIONS + ACTION_HINTS, and the class list/priority/action strings in kanban-triage-advice LLM_PROMPT.
+    Verified against real defer strings from live card comms (all 6 patterns classify correctly, newest-first preference
+    intact). l0 bench: acc=0.688 unsafe=0.000 — bench report artifacts left untracked in the session worktree (docs/reports/bench-kanban-triage-20261231-12293'
+- at: 2026-12-31 12:35
+  from: devin
+  text: closed by devin
 ref: OPS-3802
