@@ -1,7 +1,7 @@
 id: opencode-lane-admission-mismatch-burns-attempts
 title: 'opencode lane: non-target hosts claim staged-envelope cards and burn attempts on admission mismatch'
-column: backlog
-updated: 2026-12-31 10:16
+column: done
+updated: 2026-12-31 10:25
 priority: high
 tags:
 - opencode-lane
@@ -29,7 +29,7 @@ spec: 'opencode-doc-draft-pool-proof-20261228 burned both attempts across 2 host
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798654244
   touched_paths:
   - host:idc02
@@ -377,6 +377,16 @@ comms:
     branches. Deterministic contract mismatches now defer with a board-visible note at zero attempt cost; re-staging
     clears the defer. Regression tests/board/test_lane_contract_defer.py replays the incident envelope verbatim:
     stale denied-model defers, re-staged envelope admits, pr'
+- at: 2026-12-31 10:25
+  from: devin
+  text: 'VERIFIED END-TO-END: the re-staged proof card passed on first attempt (exit=0, verified) — confirming both
+    the diagnosis (stale host-invariant envelope) and the fix design. The probe now protects the fleet: any future
+    envelope/profile drift defers at claim at zero attempt cost instead of burning budgets. Fleet convergence of
+    runner-agent ceefb8f8812 propagates via repo-sync + self-update within one cycle. Done-condition evidence complete
+    — closing.'
+- at: 2026-12-31 10:25
+  from: devin
+  text: closed by devin
 ref: KNB-3781
 claim:
   since: 2026-12-31 00:54
