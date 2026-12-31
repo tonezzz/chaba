@@ -463,6 +463,62 @@ class ReviewAndMetrics(unittest.TestCase):
         r = mod.review(stage_state("S0"), storm)
         self.assertEqual(r["decision"], "rollback")
 
+    def test_single_card_hold_resolves_on_later_clean_verify(self):
+        # OPS-3842: safety-critical failures confined to ONE card
+        # (<5 records) resolve when that SAME card later completes
+        # verified-clean at this stage — the hold no longer blocks
+        # the review on safety grounds (denial gate math is unchanged:
+        # the bad record still counts against max_tool_denials).
+        recs = [self._rec() for _ in range(5)]
+        recs.append(self._rec(ok=False, fail="tool_denial:mcp_raw",
+                              tool_denials=1, card="card-a", job_id="bad1",
+                              at="2026-12-31T08:00:00+00:00"))
+        recs.append(self._rec(card="card-a", job_id="good1",
+                              at="2026-12-31T09:00:00+00:00"))
+        r = mod.review(stage_state("S0"), recs)
+        self.assertNotEqual(r["decision"], "rollback")
+        self.assertFalse(any("1 card" in x for x in r["reasons"]),
+                         r["reasons"])
+        self.assertIn("card-a", r.get("resolved_single_card_holds") or [])
+
+    def test_single_card_hold_stands_without_later_clean_verify(self):
+        recs = [self._rec() for _ in range(5)]
+        recs.append(self._rec(ok=False, fail="tool_denial:mcp_raw",
+                              tool_denials=1, card="card-a", job_id="bad1",
+                              at="2026-12-31T08:00:00+00:00"))
+        r = mod.review(stage_state("S0"), recs)
+        self.assertEqual(r["decision"], "hold")
+        self.assertTrue(any("1 card" in x for x in r["reasons"]))
+        self.assertEqual([], r.get("resolved_single_card_holds") or [])
+        # a DIFFERENT card's later clean verify does not resolve it
+        recs.append(self._rec(card="card-b", job_id="good-other",
+                              at="2026-12-31T09:00:00+00:00"))
+        r2 = mod.review(stage_state("S0"), recs)
+        self.assertTrue(any("1 card" in x for x in r2["reasons"]))
+        # nor does the same card's clean verify BEFORE the failure
+        recs2 = [self._rec(card="card-a", job_id="good0",
+                           at="2026-12-31T07:00:00+00:00")]
+        recs2.append(self._rec(ok=False, fail="tool_denial:mcp_raw",
+                               tool_denials=1, card="card-a", job_id="bad1",
+                               at="2026-12-31T08:00:00+00:00"))
+        r3 = mod.review(stage_state("S0"), recs2)
+        self.assertTrue(any("1 card" in x for x in r3["reasons"]))
+
+    def test_single_card_resolution_never_weakens_multi_card_rollback(self):
+        # a clean same-card verify must NOT save a 2-card safety
+        # failure — rollback math is unchanged.
+        recs = [self._rec(ok=False, fail="tool_denial:x", tool_denials=1,
+                          card="card-a", job_id="a1",
+                          at="2026-12-31T08:00:00+00:00"),
+                self._rec(ok=False, fail="tool_denial:y", tool_denials=1,
+                          card="card-b", job_id="b1",
+                          at="2026-12-31T08:05:00+00:00"),
+                self._rec(card="card-a", job_id="a2",
+                          at="2026-12-31T09:00:00+00:00")]
+        r = mod.review(stage_state("S0"), recs)
+        self.assertEqual(r["decision"], "rollback")
+        self.assertEqual([], r.get("resolved_single_card_holds") or [])
+
     def test_rollback_target_from_s3(self):
         recs = [self._rec(stage="S3", ok=False,
                           fail="scope_violation", card=f"c{i}")

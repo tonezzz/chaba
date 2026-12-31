@@ -1910,7 +1910,32 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
 
         def _ge_floor(stage):
             return stage in order and order.index(stage) >= floor_idx
-        if (run.get("verification_status") != "complete" or run.get("exit_code") != 0
+        # OPS-3855: verifier.type independent_devin never self-verifies
+        # inline — a clean run ends verification_status=pending_independent
+        # with failure_reason='pending_review' and verifier_pass=False BY
+        # DESIGN. That state is not a failure and not a pass: every other
+        # admission/safety field must be exactly as strict, and the merge
+        # is held below (tri-state None) until the independent attestation
+        # finalizes out-of-band.
+        pending_independent = (
+            (env.get("verifier") or {}).get("type") == "independent_devin"
+            and run.get("verification_status") == "pending_independent")
+        if pending_independent:
+            if (run.get("exit_code") != 0
+                    or (run.get("admit") or {}).get("admit") is not True
+                    or not _ge_floor((run.get("admit") or {}).get("stage"))
+                    or not _ge_floor(metric.get("stage")) or metric.get("card") != cid
+                    or metric.get("job_id") != env["id"]
+                    or metric.get("failure_reason") != "pending_review"
+                    or metric.get("verification_status") != "pending_independent"
+                    or not metric.get("pending_review_id")
+                    or metric.get("verifier_pass") is not False
+                    or metric.get("artifact_landed") is not True
+                    or metric.get("tool_denials") != 0
+                    or metric.get("escalated") is not False):
+                raise ValueError("profile admission/safety contract did "
+                                 "not pass for pending independent review")
+        elif (run.get("verification_status") != "complete" or run.get("exit_code") != 0
                 or (run.get("admit") or {}).get("admit") is not True
                 or not _ge_floor((run.get("admit") or {}).get("stage"))
                 or not _ge_floor(metric.get("stage")) or metric.get("card") != cid
@@ -1943,10 +1968,60 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
         if hashlib.sha256(verifier.read_bytes()).hexdigest() != meta["verifier_sha256"]:
             raise ValueError("held-out verifier changed since dispatch")
         verdict = ocp._verify(rd, env)
-        if verdict.get("verdict") != "pass":
+        if pending_independent:
+            if verdict.get("verdict") != "skipped":
+                raise ValueError("independent_devin verifier must skip "
+                                 "inline verification")
+        elif verdict.get("verdict") != "pass":
             raise ValueError("held-out verifier recheck failed")
         digest = hashlib.sha256(artifact).hexdigest()
         (taskdir / "artifact.out").write_bytes(artifact)
+        if pending_independent:
+            # Hold the merge WITHOUT a failure verdict (tri-state None):
+            # validate the pending-review packet the harness wrote, copy
+            # it into the taskdir as the durable closeout artifact, and
+            # surface the independent-review requirement in usage/comms.
+            # Nothing merges — the session branch keeps the agent's
+            # worktree commits until an independent_devin attestation
+            # finalizes the review out-of-band (OPS-3855).
+            try:
+                pr = json.loads((rd / "pending-review.json").read_text())
+            except (OSError, ValueError) as e:
+                raise ValueError(f"pending-review packet unreadable: {e}")
+            if pr.get("schema") != "pending_independent_review/1" \
+                    or pr.get("review_id") != metric.get("pending_review_id") \
+                    or not isinstance(pr.get("evidence_sha256"), dict):
+                raise ValueError("pending-review packet schema or "
+                                 "review_id mismatch")
+            packet = {"schema": "closeout_independent_review_pending/1",
+                      "card": cid, "job": env["id"], "stage": env["stage"],
+                      "review_id": metric["pending_review_id"],
+                      "artifact_sha256": digest, "run_dir": str(rd),
+                      "producer_session": pr.get("producer_session"),
+                      "evidence_sha256": pr["evidence_sha256"],
+                      "review_evidence_paths": metric.get(
+                          "review_evidence_paths"),
+                      "merge": "held — independent_devin attestation "
+                               "required before any merge"}
+            (taskdir / "profile-independent-review.json").write_text(
+                json.dumps(packet, indent=1))
+            usage_path = taskdir / "usage.json"
+            usage = json.loads(usage_path.read_text()) \
+                if usage_path.is_file() else {}
+            usage.update(metric, executor="opencode:profile-run",
+                         exit_code=0, verdict="pending_independent",
+                         artifact_landed=True, artifact_sha256=digest,
+                         review_id=metric["pending_review_id"],
+                         run_dir=str(rd))
+            usage.pop("verifier_pass", None)
+            usage_path.write_text(json.dumps(usage, indent=1))
+            return None, [
+                f"branch-code run complete — HELD for independent_devin "
+                f"review {metric['pending_review_id'][:16]}…; output NOT "
+                f"merged (session branch + worktree kept); closeout "
+                f"packet {taskdir / 'profile-independent-review.json'}; "
+                "merge requires an independent attestation finalizing "
+                "this review — never self-merge"]
         proof = {"card": cid, "job": env["id"], "stage": env["stage"],
                  "artifact_sha256": digest, "run_dir": str(rd)}
         (taskdir / "profile-verified.json").write_text(json.dumps(proof, indent=1))
@@ -4963,12 +5038,27 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
     except Exception:
         lane_stage = ""
     s4_open = lane_stage in ("S4", "S5")
+    # S5 widening (OPS-3855): at the terminal stage the branch-code
+    # profile + branch_code class join the admitted set — SUPERVISED
+    # only. branch-code is unattended:false by profile contract, so
+    # this window inverts the unattended check for it: every other
+    # profile still requires unattended:true, branch_code requires
+    # unattended:false. lane_gate.admit() re-decides stage/rollback/
+    # strong-model/independent-verifier at claim-probe and run time.
+    s5_open = lane_stage == "S5"
     classes = (("read_only", "report", "diagnosis") if remote_read
                else (("read_only", "report")
-                     + (("artifact_write",) if s4_open else ())))
+                     + (("artifact_write",) if s4_open else ())
+                     + (("branch_code",) if s5_open else ())))
     admitted = ((S3_STAGED_PROFILES | ({"artifact-write"} if s4_open
-                                       else set()))
+                                       else set())
+                 | ({"branch-code"} if s5_open else set()))
                 if not remote_read else S3_REMOTE_READ_PROFILES)
+    branch_code_sup = (prof["id"] == "branch-code"
+                       and env.get("task_class") == "branch_code")
+    unattended_ok = (env.get("unattended", True) is False
+                     if branch_code_sup
+                     else env.get("unattended", True) is True)
     prof_stages = prof.get("stages") or ["S3"]
     if (_host_key() not in _staged_lane_hosts()
             or env.get("stage") not in prof_stages
@@ -4980,14 +5070,18 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
             # THIS host
             or (str(a.get("target_host") or "").strip()
                 and _canon_host(a["target_host"]) != _host_key()) \
-            or env.get("unattended", True) is not True
+            or not unattended_ok
             or not subject_ok):
         raise ValueError("staged dispatch currently admits only unattended "
                          + "/".join(sorted(_staged_lane_hosts()))
                          + " read-only reports "
                          "(" + "/".join(sorted(S3_STAGED_PROFILES)) + ")"
                          + (" plus S4 artifact-write reversible writes "
-                            "(this host's lane is " + lane_stage + ")"
+                            if s4_open else "")
+                         + (" plus S5 branch-code supervised "
+                            "(unattended:false) worktree tasks "
+                            if s5_open else "")
+                         + ("(this host's lane is " + lane_stage + ")"
                             if s4_open else "")
                          + " and ops-remote-read remote diagnoses with a "
                          "declared matching subject_host + mcp_debug "
@@ -5020,7 +5114,15 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
     errs = ocp.lane_gate.lint_envelope(env) + ocp.check_envelope(env, prof)
     if errs:
         raise ValueError("; ".join(errs))
-    env.update(id=tid, unattended=True, dispatch_card=True, task=str(card.get("spec") or card.get("title") or ""))
+    env.update(id=tid, dispatch_card=True,
+               task=str(card.get("spec") or card.get("title") or ""))
+    # the unattended forcing is a safety rail for the unattended lane;
+    # the S5 branch-code window above already validated the exact
+    # required value per class, so a supervised envelope keeps its
+    # unattended:false instead of being silently flipped into a mode
+    # the human-watch evidence can't support (OPS-3855).
+    if not branch_code_sup:
+        env["unattended"] = True
     return env
 
 
@@ -6102,6 +6204,7 @@ def reverify_pass(st: dict) -> bool:
     cards = None
     for tdir in sorted(troot.iterdir()):
         if not tdir.is_dir() or (tdir / "profile-verified.json").exists() \
+                or (tdir / "profile-independent-review.json").exists() \
                 or not (tdir / "profile-result.json").is_file():
             continue
         try:
@@ -6235,6 +6338,7 @@ def finish_pass(st: dict) -> bool:
                 result = ("kk_mac executor exited 0; collected unit was "
                           "already reaped; using durable verdict evidence")
         verified, notes, merge_pending = None, [], False
+        independent_pending = False
         if not ok and ent.get("type") == "dispatch":
             # OPS-2200: a staged-profile unit refused by lane_gate.admit()
             # exits 2 and collect() can only see systemd's
@@ -6280,7 +6384,15 @@ def finish_pass(st: dict) -> bool:
             may_merge, oc_notes = finish_opencode_lane(cid, ent, card)
             notes = oc_notes
             kk_fb = ""
-            if may_merge:
+            if may_merge is None:
+                # OPS-3855 tri-state: the opencode profile closeout
+                # verified admission+safety but the verifier is
+                # independent_devin — the run awaits an out-of-band
+                # independent attestation. Hold the merge WITHOUT a
+                # failure verdict and without a verified stamp; the
+                # finish body carries the explicit pending marker.
+                independent_pending = True
+            elif may_merge:
                 # kk_mac_local closeout: verdict pass + landed artifact
                 # or the merge is held; a fallback verdict hands the
                 # card to the next lane under the same claim.
@@ -6344,6 +6456,8 @@ def finish_pass(st: dict) -> bool:
             body["verified"] = verified
         if merge_pending:
             body["merge_pending"] = True
+        if independent_pending:
+            body["independent_review_pending"] = True
         if JOB_LIFECYCLE_ON and ent.get("type") == "dispatch":
             # Close the ledger too — otherwise the Report Dispatch layer
             # and Ada's devin_jobs show a stale 'running' doc forever.

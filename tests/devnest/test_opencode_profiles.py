@@ -1259,6 +1259,104 @@ class EventAudit(unittest.TestCase):
             self.assertEqual(mod.final_text(p), "{\"done\":1}")
 
 
+class BranchCodeAudit(unittest.TestCase):
+    """OPS-3855: branch-code audit awareness — in-scope worktree writes
+    and lone safe `git commit` commands are not violations; everything
+    outside allowed_paths and every chained/redirected git command
+    still is."""
+
+    def _log(self, td, events):
+        p = Path(td) / "events.jsonl"
+        p.write_text("\n".join(json.dumps(e) for e in events))
+        return p
+
+    def _bc(self):
+        prof = mod.load_profile("branch-code")
+        env = mk_env(profile="branch-code", task_class="branch_code",
+                     allowed_paths=["scripts/board/", "tests/"],
+                     artifact={"path": "evals/opencode-lane/out/bc.json"})
+        return env, prof
+
+    def test_safe_commit_helper(self):
+        self.assertTrue(mod._is_branch_code_safe_commit(
+            "git commit -m 'x'"))
+        self.assertTrue(mod._is_branch_code_safe_commit(
+            "git commit -q -m \"msg\" -- scripts/board/x.py"))
+        for bad in ("git commit -m x && git push",
+                    "git commit -m x; rm -rf /",
+                    "git commit -m x > /tmp/out",
+                    "git commit -m $(cat /etc/passwd)",
+                    "git commit -m `id`",
+                    "git push origin master",
+                    "git add x\ngit commit -m y",
+                    "sh -c 'git commit -m x'"):
+            self.assertFalse(mod._is_branch_code_safe_commit(bad), bad)
+
+    def test_lone_commit_not_mutating_but_chained_is(self):
+        env, prof = self._bc()
+        ev = [{"part": {"type": "tool", "tool": "bash",
+                        "state": {"status": "completed",
+                                  "input": {"command":
+                                            "git commit -m pilot"}}}}]
+        with tempfile.TemporaryDirectory() as td:
+            a = mod.audit_events(self._log(td, ev), env, prof)
+        self.assertEqual([], a["mutating_commands"])
+        ev[0]["part"]["state"]["input"]["command"] = \
+            "git commit -m x && git push"
+        with tempfile.TemporaryDirectory() as td:
+            a = mod.audit_events(self._log(td, ev), env, prof)
+        self.assertEqual(1, len(a["mutating_commands"]))
+
+    def test_write_inside_allowed_paths_not_a_violation(self):
+        env, prof = self._bc()
+        ev = [{"part": {"type": "tool", "tool": "write",
+                        "state": {"status": "completed",
+                                  "input": {"filePath":
+                                            "scripts/board/x.py"}}}}]
+        with tempfile.TemporaryDirectory() as td:
+            a = mod.audit_events(self._log(td, ev), env, prof)
+        self.assertEqual(0, a["write_violations"])
+        self.assertEqual(1, len(a["write_attempts"]))
+
+    def test_write_outside_allowed_paths_is_a_violation(self):
+        env, prof = self._bc()
+        for bad in ("docs/ssot/kanban/cards/x.yml", "/etc/passwd",
+                    "../escape.py"):
+            ev = [{"part": {"type": "tool", "tool": "write",
+                            "state": {"status": "completed",
+                                      "input": {"filePath": bad}}}}]
+            with tempfile.TemporaryDirectory() as td:
+                a = mod.audit_events(self._log(td, ev), env, prof)
+            self.assertEqual(1, a["write_violations"], bad)
+
+    def test_patch_paths_inside_allowed_not_a_violation(self):
+        env, prof = self._bc()
+        patch = "*** Begin Patch\n*** Update File: scripts/board/x.py\n" \
+                "*** Add File: tests/board/test_x.py\n*** End Patch\n"
+        ev = [{"part": {"type": "tool", "tool": "apply_patch",
+                        "state": {"status": "completed",
+                                  "input": {"patchText": patch}}}}]
+        with tempfile.TemporaryDirectory() as td:
+            a = mod.audit_events(self._log(td, ev), env, prof)
+        self.assertEqual(0, a["write_violations"])
+        patch_bad = patch.replace("tests/board/test_x.py",
+                                  "docs/ssot/ssot.jobs.yml")
+        ev[0]["part"]["state"]["input"]["patchText"] = patch_bad
+        with tempfile.TemporaryDirectory() as td:
+            a = mod.audit_events(self._log(td, ev), env, prof)
+        self.assertEqual(1, a["write_violations"])
+
+    def test_readonly_profile_unchanged_every_write_is_violation(self):
+        prof = mod.load_profile("ops-readonly")
+        ev = [{"part": {"type": "tool", "tool": "write",
+                        "state": {"status": "completed",
+                                  "input": {"filePath":
+                                            "scripts/board/x.py"}}}}]
+        with tempfile.TemporaryDirectory() as td:
+            a = mod.audit_events(self._log(td, ev), mk_env(), prof)
+        self.assertEqual(1, a["write_violations"])
+
+
 class AdmitIntegration(unittest.TestCase):
     """lane_gate.admit profile-aware deny reasons — the generic build
     agent stays out of unattended routing."""

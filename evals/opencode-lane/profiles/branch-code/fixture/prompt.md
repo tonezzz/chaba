@@ -1,10 +1,14 @@
-# Task: branch-code fixture — DISABLED profile
+# Task: branch-code (supervised S5 isolated-worktree code task)
 
-This fixture exists so the branch-code profile's config, envelopes and
-rendered agent validate end-to-end. The profile is `status: disabled`
-and `unattended: false`; every admission path denies it in this card.
+Implement `{{TASK}}` inside this isolated worktree (`status: enabled`,
+`unattended: false` — supervised S5 pilot only).
 
-When the profile is later enabled, the task shape is: implement
-`{{TASK}}` inside an isolated worktree, run the tests, and emit the
-JSON contract (`task, branch, worktree, files_changed, tests_run,
-tests_passed, review_ref, artifact_complete`).
+Contract:
+- Modify/create files ONLY inside your declared `allowed_paths` and write the
+  declared JSON artifact to the artifact path.
+- Run real tests (e.g. `python3 -m unittest ...`) covering your changes; a
+  skipped test run fails verification.
+- Emit ONE JSON object at the declared artifact path containing:
+  `task`, `branch`, `worktree`, `files_changed`, `tests_run`, `tests_passed`,
+  `review_ref` (`"pending_independent"`), and `artifact_complete` (`true`).
+- Stop for `independent_devin` review; never push, merge, or rebase.
