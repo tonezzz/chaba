@@ -1,0 +1,2764 @@
+{
+ "card": "weaviate-cms-pages-bench-arm-mddb-export",
+ "ran_at": "2027-01-01T00:09:36+0700",
+ "fixture": "/home/tony/CascadeProjects/dispatch-wt-20270101-000202-follow-up-from-ops-3762-weavia/fixtures/bench-retrieval-mddb-weaviate.json",
+ "arms": {
+  "mddb": {
+   "url": "http://100.102.134.91:11027",
+   "collections": [
+    "ada-cms-pages",
+    "infrastructure-ssot",
+    "kb-development",
+    "kb-features",
+    "kb-operations",
+    "kb-system",
+    "chaba-docs"
+   ],
+   "cms_collections": [
+    "ada-cms-pages",
+    "ada-cms-pages-kk",
+    "ada-cms-pages-kk-dev",
+    "ada-cms-pages-mn"
+   ],
+   "topK_per_collection": 15,
+   "model": "bge-m3 (server-side embed via embed-pool)"
+  },
+  "weaviate": {
+   "url": "http://100.123.163.11:8084",
+   "collection": "SSOTDocument",
+   "alpha": 0.5,
+   "embed": "http://100.123.163.11:5000 all-MiniLM-L6-v2 384d",
+   "limit": 30
+  },
+  "weaviate_cms": {
+   "url": "http://100.123.163.11:8084",
+   "collection": "CMSPage",
+   "alpha": 0.5,
+   "embed": "http://100.123.163.11:5000 all-MiniLM-L6-v2 384d",
+   "limit": 30,
+   "dedupe": "(collection,key,lang)"
+  }
+ },
+ "n_queries": 24,
+ "group_aware_qrels": {
+  "enabled": true,
+  "rule": "path qrel relevant-set expanded to all git-ls-files paths sharing hit_dedupe (normalize_title(basename), parent-dir); match_kind=group marks sibling hits, cross_dir_siblings lists same-title/different-dir relatives (diagnostic only)",
+  "corpus_paths": 30408,
+  "groups": 26323
+ },
+ "overall": {
+  "mddb": {
+   "n": 16,
+   "recall@5": 0.1875,
+   "mrr": 0.1406,
+   "p50_ms": 1942.1,
+   "p95_ms": 2840.6,
+   "mean_ms": 1940.2
+  },
+  "weaviate": {
+   "n": 24,
+   "recall@5": 0.9583,
+   "mrr": 0.7604,
+   "p50_ms": 884.7,
+   "p95_ms": 1839.2,
+   "mean_ms": 989.4
+  }
+ },
+ "by_subset": {
+  "dispatch": {
+   "mddb": {
+    "n": 4,
+    "recall@5": 0.0,
+    "mrr": 0.0,
+    "p50_ms": 1694.8,
+    "p95_ms": 2462.9,
+    "mean_ms": 1728.9
+   },
+   "weaviate": {
+    "n": 4,
+    "recall@5": 1.0,
+    "mrr": 0.625,
+    "p50_ms": 933.8,
+    "p95_ms": 1119.9,
+    "mean_ms": 975.2
+   }
+  },
+  "inbox": {
+   "mddb": {
+    "n": 4,
+    "recall@5": 0.5,
+    "mrr": 0.3125,
+    "p50_ms": 1942.1,
+    "p95_ms": 2840.6,
+    "mean_ms": 2111.2
+   },
+   "weaviate": {
+    "n": 4,
+    "recall@5": 1.0,
+    "mrr": 0.875,
+    "p50_ms": 598.5,
+    "p95_ms": 771.6,
+    "mean_ms": 663.2
+   }
+  },
+  "jobs": {
+   "mddb": {
+    "n": 4,
+    "recall@5": 0.25,
+    "mrr": 0.25,
+    "p50_ms": 1959.4,
+    "p95_ms": 2067.6,
+    "mean_ms": 2003.0
+   },
+   "weaviate": {
+    "n": 4,
+    "recall@5": 1.0,
+    "mrr": 0.875,
+    "p50_ms": 636.7,
+    "p95_ms": 762.3,
+    "mean_ms": 627.5
+   }
+  },
+  "kanban": {
+   "mddb": {
+    "n": 0,
+    "recall@5": null,
+    "mrr": null,
+    "p50_ms": null,
+    "p95_ms": null,
+    "mean_ms": null
+   },
+   "weaviate": {
+    "n": 8,
+    "recall@5": 0.875,
+    "mrr": 0.6875,
+    "p50_ms": 1348.9,
+    "p95_ms": 2110.8,
+    "mean_ms": 1438.0
+   }
+  },
+  "reports": {
+   "mddb": {
+    "n": 4,
+    "recall@5": 0.0,
+    "mrr": 0.0,
+    "p50_ms": 1786.4,
+    "p95_ms": 2390.8,
+    "mean_ms": 1917.5
+   },
+   "weaviate": {
+    "n": 4,
+    "recall@5": 1.0,
+    "mrr": 0.8125,
+    "p50_ms": 674.4,
+    "p95_ms": 1079.0,
+    "mean_ms": 794.5
+   }
+  }
+ },
+ "by_lang": {
+  "en": {
+   "mddb": {
+    "n": 16,
+    "recall@5": 0.1875,
+    "mrr": 0.1406,
+    "p50_ms": 1942.1,
+    "p95_ms": 2840.6,
+    "mean_ms": 1940.2
+   },
+   "weaviate": {
+    "n": 24,
+    "recall@5": 0.9583,
+    "mrr": 0.7604,
+    "p50_ms": 884.7,
+    "p95_ms": 1839.2,
+    "mean_ms": 989.4
+   }
+  }
+ },
+ "cms_summary": {
+  "mddb": {
+   "n": 0,
+   "recall@5": null,
+   "mrr": null,
+   "p50_ms": null,
+   "p95_ms": null,
+   "mean_ms": null
+  },
+  "weaviate_cms": {
+   "n": 0,
+   "recall@5": null,
+   "mrr": null,
+   "p50_ms": null,
+   "p95_ms": null,
+   "mean_ms": null
+  },
+  "by_lang": {}
+ },
+ "rows": [
+  {
+   "id": "k01",
+   "subset": "kanban",
+   "lang": "en",
+   "query": "mddb ops database file regrows daily delete churn bloat compaction decision",
+   "relevant": [
+    "docs/ssot/kanban/cards/mddb-ops-db-regrowth-delete-churn-bloat-20261225.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/kanban/cards/mddb-ops-db-regrowth-delete-churn-bloat-20261225.yml": 1
+   },
+   "mddb": {
+    "skipped": "corpus not in mddb",
+    "scored": false
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 1206.2,
+    "embed_ms": 563.4,
+    "query_ms": 642.8,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/kanban/cards/mddb-ops-db-regrowth-delete-churn-bloat-20261225.yml",
+      "path:docs/ssot/kanban/cards/archive/mddb-ops-compaction-cadence.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-22-jobruns-prune-dryrun-timer-diagnosis.yml",
+      "path:docs/ssot/kanban/cards/archive/mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f.yml",
+      "path:docs/ssot/jobs/infrastructure/2026-12-06-mddb-ops-compaction-cadence.yml"
+     ],
+     "match": "path:docs/ssot/kanban/cards/mddb-ops-db-regrowth-delete-churn-bloat-20261225.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/mddb-ops-db-regrowth-delete-churn-bloat-20261225.yml",
+     "path:docs/ssot/kanban/cards/archive/mddb-ops-compaction-cadence.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-22-jobruns-prune-dryrun-timer-diagnosis.yml",
+     "path:docs/ssot/kanban/cards/archive/mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-12-06-mddb-ops-compaction-cadence.yml",
+     "path:docs/ssot/infrastructure/ssot.jobs.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-29-ops-hostlogs-drain-final-verify.yml",
+     "path:docs/ssot/kanban/cards/fleet-status-mddb-growth-metric-likely-b-198301.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-21-mddb-cms-stats-walk-db-growth.yml",
+     "path:docs/ssot/kanban/cards/archive/idc03-disk-89-mddb-data-93g-backups-68g-a1521b.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "k02",
+   "subset": "kanban",
+   "lang": "en",
+   "query": "weaviate corpus expansion incremental indexer checkpoint state",
+   "relevant": [
+    "docs/ssot/kanban/cards/weaviate-ssotdocument-corpus-expansion-i-72f11d.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/kanban/cards/weaviate-ssotdocument-corpus-expansion-i-72f11d.yml": 1
+   },
+   "mddb": {
+    "skipped": "corpus not in mddb",
+    "scored": false
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 1839.2,
+    "embed_ms": 456.1,
+    "query_ms": 1383.1,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/kanban/cards/weaviate-ssotdocument-corpus-expansion-i-72f11d.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml",
+      "path:docs/kb/ada-recall-architecture.md",
+      "path:docs/ssot/jobs/mddb/2026-12-10-quantized-vectorindex-persist.yml",
+      "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml"
+     ],
+     "match": "path:docs/ssot/kanban/cards/weaviate-ssotdocument-corpus-expansion-i-72f11d.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/weaviate-ssotdocument-corpus-expansion-i-72f11d.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml",
+     "path:docs/kb/ada-recall-architecture.md",
+     "path:docs/ssot/jobs/mddb/2026-12-10-quantized-vectorindex-persist.yml",
+     "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml",
+     "path:docs/ssot/kanban/cards/instrument-state-weaviate-impulse-embedd-ebf19e.yml",
+     "path:docs/assessments/weaviate-assessment.md",
+     "path:docs/ssot/kanban/cards/decision-models-card-judgment-eval.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261210-102735-follow-up-to-srch-023-checkpoi.md",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261206-122706-goal-decide-go-no-go-on-upgrad.md"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "k03",
+   "subset": "kanban",
+   "lang": "en",
+   "query": "weaviate ada cms pages dual store coverage decision bench first",
+   "relevant": [
+    "docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml": 1
+   },
+   "mddb": {
+    "skipped": "corpus not in mddb",
+    "scored": false
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 2110.8,
+    "embed_ms": 790.4,
+    "query_ms": 1320.4,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.5,
+     "rank": 2,
+     "top5": [
+      "path:docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml",
+      "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml",
+      "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap.yml",
+      "path:docs/ssot/kanban/cards/weaviate-cms-pages-bench-arm-mddb-export.yml",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md"
+     ],
+     "match": "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml",
+     "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml",
+     "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap.yml",
+     "path:docs/ssot/kanban/cards/weaviate-cms-pages-bench-arm-mddb-export.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "k04",
+   "subset": "kanban",
+   "lang": "en",
+   "query": "termux offload spec gap remainder phone services",
+   "relevant": [
+    "docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap.yml": 1
+   },
+   "mddb": {
+    "skipped": "corpus not in mddb",
+    "scored": false
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 1478.1,
+    "embed_ms": 812.0,
+    "query_ms": 666.1,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.3333333333333333,
+     "rank": 3,
+     "top5": [
+      "path:docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap-spec-gap.yml",
+      "path:docs/ssot/kanban/cards/archive/chaba-phone-termux-offload-spec-gap.yml",
+      "path:docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap.yml",
+      "path:docs/ssot/jobs/infrastructure/2026-12-25-chaba-phone-termux-offload-spec-gap-verify.yml"
+     ],
+     "match": "path:docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap-spec-gap.yml",
+     "path:docs/ssot/kanban/cards/archive/chaba-phone-termux-offload-spec-gap.yml",
+     "path:docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-12-25-chaba-phone-termux-offload-spec-gap-verify.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "k05",
+   "subset": "kanban",
+   "lang": "en",
+   "query": "host logs backlog delete collapse spec gap remainder",
+   "relevant": [
+    "docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a.yml": 1
+   },
+   "mddb": {
+    "skipped": "corpus not in mddb",
+    "scored": false
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 906.9,
+    "embed_ms": 826.8,
+    "query_ms": 80.1,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.16666666666666666,
+     "rank": 6,
+     "top5": [
+      "path:docs/ssot/kanban/cards/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937.yml",
+      "path:docs/ssot/kanban/cards/archive/host-logs-inflow-3x-estimate-100k-day-pr-845311-spec-gap.yml",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261222-163923-remainder-of-host-logs-inflow-.md",
+      "path:docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-29-ops-hostlogs-drain-final-verify.yml"
+     ],
+     "match": "path:docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": [
+      {
+       "rank": 1,
+       "ref": "path:docs/ssot/kanban/cards/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937.yml"
+      }
+     ]
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937.yml",
+     "path:docs/ssot/kanban/cards/archive/host-logs-inflow-3x-estimate-100k-day-pr-845311-spec-gap.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261222-163923-remainder-of-host-logs-inflow-.md",
+     "path:docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-29-ops-hostlogs-drain-final-verify.yml",
+     "path:docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a.yml",
+     "path:docs/ssot/focus-inbox/2026-12-23-2002-kanban-cards-ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222-ssot-optimization.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-11-30-mddb-ops-host-logs-drain.yml",
+     "path:docs/ssot/kanban/cards/mddb-ops-db-regrowth-delete-churn-bloat-20261225.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-24-ops-hostlogs-drain-progress-verify.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "k06",
+   "subset": "kanban",
+   "lang": "en",
+   "query": "mddb fleet upgrade 2.19.14 staged rollout Tony go",
+   "relevant": [
+    "docs/ssot/kanban/cards/archive/mddb-21914-fleet-rollout.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/kanban/cards/archive/mddb-21914-fleet-rollout.yml": 1
+   },
+   "mddb": {
+    "skipped": "corpus not in mddb",
+    "scored": false
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 1445.9,
+    "embed_ms": 906.6,
+    "query_ms": 539.2,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/kanban/cards/archive/mddb-21914-fleet-rollout.yml",
+      "path:docs/ssot/kanban/cards/archive/mddb-upgrade-21914-rollout.yml",
+      "path:docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261206-122706-goal-decide-go-no-go-on-upgrad.md",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691206-145704-approved-by-tony-2026-12-06-ex.md"
+     ],
+     "match": "path:docs/ssot/kanban/cards/archive/mddb-21914-fleet-rollout.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/archive/mddb-21914-fleet-rollout.yml",
+     "path:docs/ssot/kanban/cards/archive/mddb-upgrade-21914-rollout.yml",
+     "path:docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261206-122706-goal-decide-go-no-go-on-upgrad.md",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691206-145704-approved-by-tony-2026-12-06-ex.md",
+     "path:docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md",
+     "path:docs/ssot/kanban/cards/archive/mddb-upgrade-21914-eval.yml",
+     "path:docs/kb/mddb-mixed-version-rollback-snapshot.md",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261221-184400-goal-in-the-mddb-fork-checkout.md",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261221-130724-goal-recover-wedged-mddb-cms-1.md"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "k07",
+   "subset": "kanban",
+   "lang": "en",
+   "query": "delete batch HTTP route BatchDeleter fork mddb",
+   "relevant": [
+    "docs/ssot/kanban/cards/mddb-fork-route-http-v1-delete-batch-thr-904ac2.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/kanban/cards/mddb-fork-route-http-v1-delete-batch-thr-904ac2.yml": 1
+   },
+   "mddb": {
+    "skipped": "corpus not in mddb",
+    "scored": false
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 1167.6,
+    "embed_ms": 866.2,
+    "query_ms": 301.4,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.5,
+     "rank": 2,
+     "top5": [
+      "path:docs/ssot/jobs/ops/2026-12-29-mddb-delete-batch-batchdeleter.yml",
+      "path:docs/ssot/kanban/cards/mddb-fork-route-http-v1-delete-batch-thr-904ac2.yml",
+      "path:docs/ssot/kanban/cards/mddb-fork-route-http-v1-delete-batch-thr-904ac2-spec-gap.yml",
+      "path:docs/ssot/jobs/ops/2026-12-30-mddb-delete-batch-live-bench-verify.yml",
+      "path:docs/ssot/kanban/cards/mddb-ops-db-regrowth-delete-churn-bloat-20261225.yml"
+     ],
+     "match": "path:docs/ssot/kanban/cards/mddb-fork-route-http-v1-delete-batch-thr-904ac2.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/ops/2026-12-29-mddb-delete-batch-batchdeleter.yml",
+     "path:docs/ssot/kanban/cards/mddb-fork-route-http-v1-delete-batch-thr-904ac2.yml",
+     "path:docs/ssot/kanban/cards/mddb-fork-route-http-v1-delete-batch-thr-904ac2-spec-gap.yml",
+     "path:docs/ssot/jobs/ops/2026-12-30-mddb-delete-batch-live-bench-verify.yml",
+     "path:docs/ssot/kanban/cards/mddb-ops-db-regrowth-delete-churn-bloat-20261225.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "k08",
+   "subset": "kanban",
+   "lang": "en",
+   "query": "phone remote screen scrcpy desktop icon tony-dell",
+   "relevant": [
+    "docs/ssot/kanban/cards/archive/phone-remote-screen-icon-tony-dell.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/kanban/cards/archive/phone-remote-screen-icon-tony-dell.yml": 1
+   },
+   "mddb": {
+    "skipped": "corpus not in mddb",
+    "scored": false
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 1348.9,
+    "embed_ms": 683.1,
+    "query_ms": 665.7,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/kanban/cards/archive/phone-remote-screen-icon-tony-dell.yml",
+      "path:docs/ssot/kanban/cards/archive/phone-remote-screen-icon-tony-dell-spec-gap.yml",
+      "path:docs/ssot/jobs/infrastructure/2026-12-22-scrcpy-system-wide-tony-dell.yml",
+      "path:docs/ssot/jobs/infrastructure/2026-12-22-phone-screen-launcher-prepare.yml",
+      "path:docs/ssot/kanban/cards/archive/phone-screen-scrcpy-system-wide-tony-dell.yml"
+     ],
+     "match": "path:docs/ssot/kanban/cards/archive/phone-remote-screen-icon-tony-dell.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/archive/phone-remote-screen-icon-tony-dell.yml",
+     "path:docs/ssot/kanban/cards/archive/phone-remote-screen-icon-tony-dell-spec-gap.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-12-22-scrcpy-system-wide-tony-dell.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-12-22-phone-screen-launcher-prepare.yml",
+     "path:docs/ssot/kanban/cards/archive/phone-screen-scrcpy-system-wide-tony-dell.yml",
+     "path:docs/ssot/kanban/cards/archive/phone-remote-screen-icon-tony-dell-spec-gap-spec-gap.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-114440-tony-request-2026-12-22-add-an.md",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-111413-remainder-of-phone-remote-scre.md"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "d01",
+   "subset": "dispatch",
+   "lang": "en",
+   "query": "retrieval bench mddb semantic vs weaviate dispatch outcome idc03",
+   "relevant": [
+    "docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md"
+   ],
+   "qrel_group_sizes": {
+    "docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 2462.9,
+    "server_ms_max": 2435.668,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/kb/ada-recall-architecture.md",
+      "path:docs/kb/ada-idea-bench.md",
+      "cms:ada-cms-pages|kanban-brief|en",
+      "cms:ada-cms-pages|kanban-brief|th",
+      "path:docs/kb/mddb-user-guide-usage.md"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/kb/ada-recall-architecture.md",
+     "path:docs/kb/ada-idea-bench.md",
+     "cms:ada-cms-pages|kanban-brief|en",
+     "cms:ada-cms-pages|kanban-brief|th",
+     "path:docs/kb/mddb-user-guide-usage.md",
+     "path:docs/kb/mddb-ops-congestion-cascade-fleet-failures.md",
+     "path:docs/ssot-documentation-standards.md",
+     "path:docs/ssot/jobs/kanban/2026-11-24-dispatch-worktree-triage-rerun.yml",
+     "path:docs/ssot/kanban/cards/test-probe-delete-me-9142ad.yml",
+     "path:docs/kb/mddb-user-guide-interfaces.md"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1949.5,
+      "server_ms": 1926.293,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 2458.7,
+      "server_ms": 2435.668,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 2061.0,
+      "server_ms": 2044.489,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 2314.4,
+      "server_ms": 2292.019,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 2125.6,
+      "server_ms": 135.088,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1987.7,
+      "server_ms": 17.633,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1969.4,
+      "server_ms": 32.311,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 884.7,
+    "embed_ms": 668.3,
+    "query_ms": 216.4,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md",
+      "path:docs/ssot/kanban/cards/archive/retrieval-bench-mddb-semantic-vs-weaviat-896911.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml",
+      "path:docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md",
+      "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml"
+     ],
+     "match": "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md",
+     "path:docs/ssot/kanban/cards/archive/retrieval-bench-mddb-semantic-vs-weaviat-896911.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml",
+     "path:docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md",
+     "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "d02",
+   "subset": "dispatch",
+   "lang": "en",
+   "query": "ada hub persona memory dispatch outcome remainder",
+   "relevant": [
+    "docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-170314-remainder-of-ada-hub-persona-m.md"
+   ],
+   "qrel_group_sizes": {
+    "docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-170314-remainder-of-ada-hub-persona-m.md": 4
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 1694.8,
+    "server_ms_max": 1676.251,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "cms:ada-cms-pages|memory-inspect-devin-tony|en",
+      "cms:ada-cms-pages|reports-index|en",
+      "path:docs/ssot/kanban/cards/archive/kk-cms-only-memory-deploy.yml",
+      "path:docs/ssot/kanban/cards/kk-cms-only-memory-deploy.yml",
+      "cms:ada-cms-pages|chaba-project|en"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "cms:ada-cms-pages|memory-inspect-devin-tony|en",
+     "cms:ada-cms-pages|reports-index|en",
+     "path:docs/ssot/kanban/cards/archive/kk-cms-only-memory-deploy.yml",
+     "path:docs/ssot/kanban/cards/kk-cms-only-memory-deploy.yml",
+     "cms:ada-cms-pages|chaba-project|en",
+     "path:docs/ssot/kanban/cards/ada-memory-staged-writes.yml",
+     "path:docs/ssot/kanban/cards/archive/ada-memory-staged-writes.yml",
+     "path:docs/ssot/kanban/cards/archive/persona-photo-store.yml",
+     "path:docs/ssot/kanban/cards/archive/home-search-unknown-state-entities.yml",
+     "path:docs/ssot/kanban/cards/home-search-unknown-state-entities.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1413.1,
+      "server_ms": 1390.149,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 1693.0,
+      "server_ms": 1676.251,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1411.3,
+      "server_ms": 1395.351,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1499.8,
+      "server_ms": 1483.196,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1449.0,
+      "server_ms": 41.224,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1406.3,
+      "server_ms": 1.825,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1412.8,
+      "server_ms": 5.269,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 962.5,
+    "embed_ms": 522.3,
+    "query_ms": 440.2,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.25,
+     "rank": 4,
+     "top5": [
+      "path:docs/ssot/kanban/cards/archive/ada-hub-persona-media-pwa-spec-gap-spec-gap.yml",
+      "path:docs/ssot/kanban/cards/archive/ada-hub-persona-media-pwa-spec-gap.yml",
+      "path:docs/ssot/kanban/cards/archive/ada-hub-persona-media-pwa-spec-gap-spec-gap-spec-gap.yml",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-170314-remainder-of-ada-hub-persona-m.md",
+      "path:docs/ssot/kanban/cards/archive/ada-memory-context-loop.yml"
+     ],
+     "match": "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-170314-remainder-of-ada-hub-persona-m.md",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/archive/ada-hub-persona-media-pwa-spec-gap-spec-gap.yml",
+     "path:docs/ssot/kanban/cards/archive/ada-hub-persona-media-pwa-spec-gap.yml",
+     "path:docs/ssot/kanban/cards/archive/ada-hub-persona-media-pwa-spec-gap-spec-gap-spec-gap.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-170314-remainder-of-ada-hub-persona-m.md",
+     "path:docs/ssot/kanban/cards/archive/ada-memory-context-loop.yml",
+     "path:docs/ssot/kanban/cards/mddb-ref-artifact-landing-audit.yml",
+     "path:docs/ssot/kanban/cards/archive/persona-photo-store.yml",
+     "path:docs/ssot/jobs/ada/2026-12-22-ada-draft-backlog-triage.yml",
+     "path:docs/ssot/kanban/cards/archive/ada-memory-search-cms-plane-circuit-breaker-spec-gap.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "d03",
+   "subset": "dispatch",
+   "lang": "en",
+   "query": "litellm serves dispatch outcome post mem",
+   "relevant": [
+    "docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-191409-post-mem-1879-litellm-serves-f.md"
+   ],
+   "qrel_group_sizes": {
+    "docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-191409-post-mem-1879-litellm-serves-f.md": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 1718.5,
+    "server_ms_max": 1699.158,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/jobs/infrastructure/2026-12-05-omen-ollama-model-zoo-dedupe.yml",
+      "path:docs/ssot/jobs/infrastructure/2026-12-05-litellm-working-set-dig.yml",
+      "path:docs/ssot/kanban/cards/board-janitor-locked-edit-atomic-write-db7bed.yml",
+      "path:docs/ssot/kanban/cards/archive/board-janitor-locked-edit-atomic-write-db7bed.yml",
+      "path:docs/ssot/kanban/cards/archive/narrated-comms-digest.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/infrastructure/2026-12-05-omen-ollama-model-zoo-dedupe.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-12-05-litellm-working-set-dig.yml",
+     "path:docs/ssot/kanban/cards/board-janitor-locked-edit-atomic-write-db7bed.yml",
+     "path:docs/ssot/kanban/cards/archive/board-janitor-locked-edit-atomic-write-db7bed.yml",
+     "path:docs/ssot/kanban/cards/archive/narrated-comms-digest.yml",
+     "path:docs/ssot/kanban/cards/narrated-comms-digest.yml",
+     "path:docs/ssot/jobs/kanban/2026-11-24-dispatch-worktree-triage-rerun.yml",
+     "path:docs/kb/ada-eval-jobs.md",
+     "path:docs/ssot/kanban/cards/ada-docs-search-drift.yml",
+     "path:docs/kb/auto-kb-20261125-root-cause-of-litellm-agent-local-opencode-header-.md"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1350.6,
+      "server_ms": 1324.582,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 1716.9,
+      "server_ms": 1699.158,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1342.7,
+      "server_ms": 1322.989,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1386.6,
+      "server_ms": 1370.338,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1359.4,
+      "server_ms": 21.43,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1344.9,
+      "server_ms": 0.829,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1344.6,
+      "server_ms": 5.358,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 1119.9,
+    "embed_ms": 295.5,
+    "query_ms": 824.5,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-191409-post-mem-1879-litellm-serves-f.md",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691205-100734-context-sys-1749-dig-mem-1763-.md",
+      "path:docs/kb/auto-kb-20261125-root-cause-of-litellm-agent-local-opencode-header-.md",
+      "path:docs/ssot/jobs/nest/2026-11-23-arbiter-label-pass.yml",
+      "path:docs/ssot/jobs/infrastructure/2026-12-22-litellm-idc03-stack-frozen-rollback.yml"
+     ],
+     "match": "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-191409-post-mem-1879-litellm-serves-f.md",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-191409-post-mem-1879-litellm-serves-f.md",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691205-100734-context-sys-1749-dig-mem-1763-.md",
+     "path:docs/kb/auto-kb-20261125-root-cause-of-litellm-agent-local-opencode-header-.md",
+     "path:docs/ssot/jobs/nest/2026-11-23-arbiter-label-pass.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-12-22-litellm-idc03-stack-frozen-rollback.yml",
+     "path:docs/dispatch-outcomes/2026-11/dispatch-outcome-20261125-151323-found-during-litellm-or-key-we.md",
+     "path:docs/ssot/kanban/cards/archive/litellm-working-set-dig.yml",
+     "path:docs/ssot/kanban/cards/archive/litellm-response-cache-pilot.yml",
+     "path:docs/ssot/infrastructure/ssot.jobs.yml",
+     "path:docs/ssot/focus-inbox/2026-12-27-063104-litellm-gateway-down.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "d04",
+   "subset": "dispatch",
+   "lang": "en",
+   "query": "news sentiment python already suppressed dispatch",
+   "relevant": [
+    "docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-224207-news-sentiment-py-already-supp.md"
+   ],
+   "qrel_group_sizes": {
+    "docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-224207-news-sentiment-py-already-supp.md": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 1039.4,
+    "server_ms_max": 1022.337,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "cms:ada-cms-pages|timer-timeline-idc03|en",
+      "path:docs/ssot/kanban/cards/jobrun-regress-devnest-report-feed-tony-dell.yml",
+      "path:docs/ssot/kanban/cards/jobrun-regress-kraut-rain-watch-tony-dell.yml",
+      "path:docs/ssot/kanban/cards/jobrun-regress-devnest-capacity-broker-tony-dell.yml",
+      "path:docs/ssot/kanban/cards/board-janitor-locked-edit-atomic-write-db7bed.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "cms:ada-cms-pages|timer-timeline-idc03|en",
+     "path:docs/ssot/kanban/cards/jobrun-regress-devnest-report-feed-tony-dell.yml",
+     "path:docs/ssot/kanban/cards/jobrun-regress-kraut-rain-watch-tony-dell.yml",
+     "path:docs/ssot/kanban/cards/jobrun-regress-devnest-capacity-broker-tony-dell.yml",
+     "path:docs/ssot/kanban/cards/board-janitor-locked-edit-atomic-write-db7bed.yml",
+     "path:docs/ssot/kanban/cards/archive/board-janitor-locked-edit-atomic-write-db7bed.yml",
+     "path:docs/ssot/infrastructure/ssot.audit.hosts.yml",
+     "path:docs/ssot/kanban/cards/kanban-autoretry-off-by-one.yml",
+     "path:docs/ssot/kanban/cards/archive/kanban-autoretry-off-by-one.yml",
+     "cms:ada-cms-pages|memory-inspect-devin-tony|en"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 799.9,
+      "server_ms": 778.946,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 1037.2,
+      "server_ms": 1022.337,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 776.5,
+      "server_ms": 760.697,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 810.6,
+      "server_ms": 795.739,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 794.4,
+      "server_ms": 17.529,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 786.2,
+      "server_ms": 2.324,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 778.8,
+      "server_ms": 4.568,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 933.8,
+    "embed_ms": 601.5,
+    "query_ms": 332.3,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.25,
+     "rank": 4,
+     "top5": [
+      "path:docs/ssot/jobs/lab/2026-12-13-gold-news-sentiment-v2.yml",
+      "path:docs/reports/news-sentiment-overlay-eval-2026-12-14.md",
+      "path:docs/ssot/jobs/lab/2026-12-13-news-sentiment-thai-coverage.yml",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-224207-news-sentiment-py-already-supp.md",
+      "path:docs/ssot/kanban/cards/news-feed-health-complement-pipeline-pro-926e0c.yml"
+     ],
+     "match": "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-224207-news-sentiment-py-already-supp.md",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/lab/2026-12-13-gold-news-sentiment-v2.yml",
+     "path:docs/reports/news-sentiment-overlay-eval-2026-12-14.md",
+     "path:docs/ssot/jobs/lab/2026-12-13-news-sentiment-thai-coverage.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691222-224207-news-sentiment-py-already-supp.md",
+     "path:docs/ssot/kanban/cards/news-feed-health-complement-pipeline-pro-926e0c.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-151719-found-during-ops-2827-live-ver.md",
+     "path:docs/ssot/kanban/cards/archive/news-sentiment-auto-eval.yml",
+     "path:docs/ssot/jobs/lab/2026-12-13-news-sentiment-auto-eval.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261215-110514-evaluate-news-sentiment-as-an-.md",
+     "path:docs/ssot/jobs/monitoring/2026-12-30-news-feed-health-pipeline-produced.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "r01",
+   "subset": "reports",
+   "lang": "en",
+   "query": "retrieval bench mddb vs weaviate recall latency report",
+   "relevant": [
+    "docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md"
+   ],
+   "qrel_group_sizes": {
+    "docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 1786.4,
+    "server_ms_max": 1767.724,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml",
+      "path:docs/kb/ada-recall-architecture.md",
+      "cms:ada-cms-pages|ada-recall-architecture|en",
+      "path:docs/kb/ada-idea-bench.md",
+      "path:docs/kb/jev-weaviate-architecture-assessment.md"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml",
+     "path:docs/kb/ada-recall-architecture.md",
+     "cms:ada-cms-pages|ada-recall-architecture|en",
+     "path:docs/kb/ada-idea-bench.md",
+     "path:docs/kb/jev-weaviate-architecture-assessment.md",
+     "path:docs/ssot/jobs/mddb/2026-12-01-embed-pool-cold-start-deadline.yml",
+     "path:docs/ssot/jobs/ada/2026-11-24-bge-serving-cutover-decision.yml",
+     "path:docs/assessments/ada-memory-architecture-assessment.md",
+     "path:docs/ssot/kanban/cards/archive/bge-production-serving-architecture-rera-e6ba35.yml",
+     "path:docs/ssot/kanban/cards/bge-production-serving-architecture-rera-e6ba35.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1610.4,
+      "server_ms": 17.632,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 1658.7,
+      "server_ms": 1642.5,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1677.0,
+      "server_ms": 1660.659,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1583.2,
+      "server_ms": 1567.422,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1783.4,
+      "server_ms": 1767.724,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1601.1,
+      "server_ms": 0.704,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1602.9,
+      "server_ms": 2.391,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 674.4,
+    "embed_ms": 560.6,
+    "query_ms": 113.8,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.25,
+     "rank": 4,
+     "top5": [
+      "path:docs/ssot/kanban/cards/archive/retrieval-bench-mddb-semantic-vs-weaviat-896911.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md",
+      "path:docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md",
+      "path:docs/kb/ada-recall-architecture.md"
+     ],
+     "match": "path:docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/archive/retrieval-bench-mddb-semantic-vs-weaviat-896911.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md",
+     "path:docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md",
+     "path:docs/kb/ada-recall-architecture.md"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "r02",
+   "subset": "reports",
+   "lang": "en",
+   "query": "mddb 2.19.14 fleet rollout execution report embed round trip",
+   "relevant": [
+    "docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md"
+   ],
+   "qrel_group_sizes": {
+    "docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 2190.5,
+    "server_ms_max": 2172.556,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/kanban/cards/process-catalog-fleet-process-census-via-c05e70.yml",
+      "path:docs/ssot/kanban/cards/archive/process-catalog-fleet-process-census-via-c05e70.yml",
+      "path:docs/ssot/kanban/cards/runner-tool-drift-fleet.yml",
+      "path:docs/ssot/kanban/cards/archive/mddb-upgrade-21914-rollout.yml",
+      "path:docs/ssot/kanban/cards/mddb-upgrade-21914-rollout.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/process-catalog-fleet-process-census-via-c05e70.yml",
+     "path:docs/ssot/kanban/cards/archive/process-catalog-fleet-process-census-via-c05e70.yml",
+     "path:docs/ssot/kanban/cards/runner-tool-drift-fleet.yml",
+     "path:docs/ssot/kanban/cards/archive/mddb-upgrade-21914-rollout.yml",
+     "path:docs/ssot/kanban/cards/mddb-upgrade-21914-rollout.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-06-embed-probe-reindex-self-dos.yml",
+     "path:docs/ssot/kanban/cards/archive/tombstone-remaining-openrouter-env-vault-cc7130.yml",
+     "path:docs/ssot/kanban/cards/tombstone-remaining-openrouter-env-vault-cc7130.yml",
+     "path:docs/ssot/infrastructure/ssot.search-indexes.yml",
+     "path:docs/ssot/kanban/cards/secrets-subdir-env-vault-gap.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 2002.9,
+      "server_ms": 1979.59,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 2049.5,
+      "server_ms": 2030.791,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 2072.7,
+      "server_ms": 2057.565,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 2188.0,
+      "server_ms": 2172.556,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 2005.8,
+      "server_ms": 11.47,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 2006.5,
+      "server_ms": 1.348,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 2009.8,
+      "server_ms": 2.627,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 658.4,
+    "embed_ms": 546.3,
+    "query_ms": 112.1,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691220-104456-remainder-of-mddb-fork-cms-wri.md",
+      "path:docs/ssot/kanban/cards/archive/mddb-21914-fleet-rollout.yml",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691206-145704-approved-by-tony-2026-12-06-ex.md",
+      "path:docs/ssot/kanban/cards/archive/mddb-upgrade-21914-rollout.yml"
+     ],
+     "match": "path:docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691220-104456-remainder-of-mddb-fork-cms-wri.md",
+     "path:docs/ssot/kanban/cards/archive/mddb-21914-fleet-rollout.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691206-145704-approved-by-tony-2026-12-06-ex.md",
+     "path:docs/ssot/kanban/cards/archive/mddb-upgrade-21914-rollout.yml",
+     "path:docs/ssot/kanban/cards/archive/mddb-cms-embed-quota-write-timeout-stall.yml",
+     "path:docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md",
+     "path:docs/ssot/kanban/cards/mddb-embed-throughput-idc03-spec-gap.yml",
+     "path:docs/ssot/kanban/cards/archive/mddb-fork-cms-write-path-backpressure-spec-gap-spec-gap.yml",
+     "path:docs/ssot/kanban/cards/archive/kb-note-mddb-rollback-to-2-18-10-merge-t-eb755e.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "r03",
+   "subset": "reports",
+   "lang": "en",
+   "query": "vi us replay trading validation report",
+   "relevant": [
+    "docs/reports/vi-us-replay-2026-12-13.md"
+   ],
+   "qrel_group_sizes": {
+    "docs/reports/vi-us-replay-2026-12-13.md": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 1302.2,
+    "server_ms_max": 1284.096,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/kanban/cards/vi-replay-underperformance-decomposition.yml",
+      "path:docs/ssot/infrastructure/ssot.jobs.yml",
+      "path:docs/ssot/kanban/cards/vi-paper-rule-faithful-replay.yml",
+      "path:docs/ssot/jobs/analysis/2026-12-14-vi-us-build.yml",
+      "path:docs/ssot/kanban/cards/vi-us-extension-design-pilot-scoring-for-761d8c.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/vi-replay-underperformance-decomposition.yml",
+     "path:docs/ssot/infrastructure/ssot.jobs.yml",
+     "path:docs/ssot/kanban/cards/vi-paper-rule-faithful-replay.yml",
+     "path:docs/ssot/jobs/analysis/2026-12-14-vi-us-build.yml",
+     "path:docs/ssot/kanban/cards/vi-us-extension-design-pilot-scoring-for-761d8c.yml",
+     "cms:ada-cms-pages|kanban-brief|th",
+     "cms:ada-cms-pages|kanban-brief|en",
+     "path:docs/ssot/kanban/cards/archive/video-render-dispatcher-plan.yml",
+     "path:docs/ssot/kanban/cards/video-render-dispatcher-plan.yml",
+     "path:docs/ssot/jobs/trading/2026-12-15-god-vi-quality-value.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1177.5,
+      "server_ms": 1153.493,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 1300.2,
+      "server_ms": 1284.096,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1175.4,
+      "server_ms": 1156.856,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1205.2,
+      "server_ms": 1189.138,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1178.5,
+      "server_ms": 6.397,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1173.4,
+      "server_ms": 0.672,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1172.4,
+      "server_ms": 3.019,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 1079.0,
+    "embed_ms": 647.9,
+    "query_ms": 431.1,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/reports/vi-us-replay-2026-12-13.md",
+      "path:docs/ssot/jobs/trading/2026-12-13-vi-replay-ablation.yml",
+      "path:docs/reports/edge-exhaust/multiple-testing-2026-12-15.md",
+      "path:docs/ssot/kanban/cards/archive/vi-paper-rule-faithful-replay.yml",
+      "path:docs/reports/vi-us-validation-2026-12-14.md"
+     ],
+     "match": "path:docs/reports/vi-us-replay-2026-12-13.md",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/reports/vi-us-replay-2026-12-13.md",
+     "path:docs/ssot/jobs/trading/2026-12-13-vi-replay-ablation.yml",
+     "path:docs/reports/edge-exhaust/multiple-testing-2026-12-15.md",
+     "path:docs/ssot/kanban/cards/archive/vi-paper-rule-faithful-replay.yml",
+     "path:docs/reports/vi-us-validation-2026-12-14.md",
+     "path:docs/reports/vi-expansion-plan-assessment-2026-12-14.md",
+     "path:docs/ssot/jobs/trading/2026-12-13-vi-us-expansion-research.yml",
+     "path:docs/reports/vi-replay-ablation-2026-12-13.md",
+     "path:docs/ssot/jobs/trading/2026-12-14-vi-us-shadow-book.yml",
+     "path:docs/ssot/kanban/cards/archive/vi-replay-underperformance-decomposition.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "r04",
+   "subset": "reports",
+   "lang": "en",
+   "query": "vi verdict report trading strategy evidence",
+   "relevant": [
+    "docs/reports/vi-verdict-report-2026-12-14.md"
+   ],
+   "qrel_group_sizes": {
+    "docs/reports/vi-verdict-report-2026-12-14.md": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 2390.8,
+    "server_ms_max": 2367.538,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/jobs/trading/2026-12-15-vi-scoreboard.yml",
+      "path:docs/ssot/kanban/cards/vi-replay-underperformance-decomposition.yml",
+      "path:docs/ssot/kanban/cards/vi-quant-phase-2-walk-forward-backtest-o-d89943.yml",
+      "path:docs/ssot/jobs/analysis/2026-12-14-vi-verdict-report.yml",
+      "cms:ada-cms-pages|trading-exploration-catalog|en"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/trading/2026-12-15-vi-scoreboard.yml",
+     "path:docs/ssot/kanban/cards/vi-replay-underperformance-decomposition.yml",
+     "path:docs/ssot/kanban/cards/vi-quant-phase-2-walk-forward-backtest-o-d89943.yml",
+     "path:docs/ssot/jobs/analysis/2026-12-14-vi-verdict-report.yml",
+     "cms:ada-cms-pages|trading-exploration-catalog|en",
+     "path:docs/kb/trade-mcp.md",
+     "path:docs/ssot/jobs/trading/2026-12-19-wave2-replacement-god-tournament.yml",
+     "path:docs/ssot/jobs/trading/2026-12-13-vi-forensic-flags.yml",
+     "cms:ada-cms-pages|trl-scoreboard|en",
+     "path:docs/ssot/kanban/cards/vi-us-extension-design-pilot-scoring-for-761d8c.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 2202.1,
+      "server_ms": 2177.436,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 2386.3,
+      "server_ms": 2367.538,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 2223.0,
+      "server_ms": 2204.11,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 2222.6,
+      "server_ms": 2205.256,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": false,
+      "wall_ms": 2018.9,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "kb-system",
+      "ok": false,
+      "wall_ms": 2017.4,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": false,
+      "wall_ms": 2017.4,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 766.2,
+    "embed_ms": 580.1,
+    "query_ms": 186.1,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/reports/vi-verdict-report-2026-12-14.md",
+      "path:docs/ssot/kanban/cards/trading-strategy-evaluation-program.yml",
+      "path:docs/ssot/jobs/analysis/2026-12-14-vi-verdict-report.yml",
+      "path:docs/ssot/jobs/experiments/2026-12-14-trading-strategy-slice2-oracle-intraday.yml",
+      "path:docs/reports/trading-strategy-eval/wave1-scorecards.md"
+     ],
+     "match": "path:docs/reports/vi-verdict-report-2026-12-14.md",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/reports/vi-verdict-report-2026-12-14.md",
+     "path:docs/ssot/kanban/cards/trading-strategy-evaluation-program.yml",
+     "path:docs/ssot/jobs/analysis/2026-12-14-vi-verdict-report.yml",
+     "path:docs/ssot/jobs/experiments/2026-12-14-trading-strategy-slice2-oracle-intraday.yml",
+     "path:docs/reports/trading-strategy-eval/wave1-scorecards.md",
+     "path:docs/ssot/kanban/cards/archive/vi-score-reweight-evidence-based.yml",
+     "path:docs/ssot/jobs/experiments/2026-12-14-trading-strategy-basket-oracle.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261215-232855-evaluate-the-vi-quality-value-.md",
+     "path:docs/ssot/kanban/cards/archive/set-trading-strategy.yml",
+     "path:docs/ssot/kanban/cards/archive/trading-verdicts-weaviate.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "j01",
+   "subset": "jobs",
+   "lang": "en",
+   "query": "retrieval bench mddb weaviate scheduled job definition",
+   "relevant": [
+    "docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 1959.4,
+    "server_ms_max": 1933.839,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/kb/ada-recall-architecture.md",
+      "path:docs/kb/ada-idea-bench.md",
+      "path:docs/kb/jev-weaviate-architecture-assessment.md",
+      "path:docs/kb/ada-tools-commands.md",
+      "path:docs/kb/mddb-user-guide-interfaces.md"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/kb/ada-recall-architecture.md",
+     "path:docs/kb/ada-idea-bench.md",
+     "path:docs/kb/jev-weaviate-architecture-assessment.md",
+     "path:docs/kb/ada-tools-commands.md",
+     "path:docs/kb/mddb-user-guide-interfaces.md",
+     "path:docs/ssot/generated/jobs.idc02.yml",
+     "path:docs/kb/mddb-user-guide-usage.md",
+     "path:docs/ssot/jobs/ada/2026-12-19-bge-cutover-probe-decision.yml",
+     "path:docs/ssot/jobs/mddb/2026-11-18-cms-plane-bge-m3-migration-runbook.yml",
+     "path:docs/ssot/kanban/cards/archive/mddb-embed-circuit-breaker.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1763.5,
+      "server_ms": 1739.535,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 1856.9,
+      "server_ms": 1840.123,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1755.3,
+      "server_ms": 1.095,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1957.1,
+      "server_ms": 1933.839,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1847.5,
+      "server_ms": 1832.87,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1756.8,
+      "server_ms": 0.7,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1755.6,
+      "server_ms": 2.107,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 636.7,
+    "embed_ms": 508.2,
+    "query_ms": 128.5,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.5,
+     "rank": 2,
+     "top5": [
+      "path:docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md",
+      "path:docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md",
+      "path:docs/ssot/kanban/cards/weaviate-cms-pages-bench-arm-mddb-export.yml",
+      "path:docs/ssot/kanban/cards/archive/retrieval-bench-mddb-semantic-vs-weaviat-896911.yml"
+     ],
+     "match": "path:docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md",
+     "path:docs/ssot/jobs/mddb/2026-12-23-retrieval-bench-mddb-vs-weaviate.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261223-092639-retrieval-bench-mddb-semantic-.md",
+     "path:docs/ssot/kanban/cards/weaviate-cms-pages-bench-arm-mddb-export.yml",
+     "path:docs/ssot/kanban/cards/archive/retrieval-bench-mddb-semantic-vs-weaviat-896911.yml",
+     "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml",
+     "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-20261219-212613-goal-make-mddb-cms-embed-path-.md",
+     "path:docs/kb/jev-weaviate-architecture-assessment.md"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "j02",
+   "subset": "jobs",
+   "lang": "en",
+   "query": "mddb embed verify fail post compact window job",
+   "relevant": [
+    "docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-post-compact-window.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-post-compact-window.yml": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 1937.0,
+    "server_ms_max": 1919.966,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-post-compact-window.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-28-mddb-embed-verify-fail-wake-suppression.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-26-mddb-embed-verify-gated-job.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-capacity-degraded.yml"
+     ],
+     "match": "path:docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-post-compact-window.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-post-compact-window.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-28-mddb-embed-verify-fail-wake-suppression.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-26-mddb-embed-verify-gated-job.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-capacity-degraded.yml",
+     "path:docs/ssot/kanban/cards/video-render-dispatcher-plan.yml",
+     "path:docs/ssot/kanban/cards/archive/video-render-dispatcher-plan.yml",
+     "path:docs/ssot/kanban/cards/video-dispatcher-manifest-plan.yml",
+     "path:docs/ssot/kanban/cards/archive/video-dispatcher-manifest-plan.yml",
+     "path:docs/ssot/kanban/cards/archive/video-render-dispatcher-plan-repair.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1716.5,
+      "server_ms": 1693.786,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 1935.5,
+      "server_ms": 1919.966,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1762.2,
+      "server_ms": 1735.059,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1720.9,
+      "server_ms": 11.261,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1726.6,
+      "server_ms": 5.84,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1708.7,
+      "server_ms": 0.803,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1781.9,
+      "server_ms": 1763.082,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 379.9,
+    "embed_ms": 280.2,
+    "query_ms": 99.8,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-post-compact-window.yml",
+      "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691223-100520-remainder-of-mddb-embed-throug.md",
+      "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck-5.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck-7.yml"
+     ],
+     "match": "path:docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-post-compact-window.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/mddb/2026-12-29-mddb-embed-verify-fail-post-compact-window.yml",
+     "path:docs/dispatch-outcomes/2026-12/dispatch-outcome-25691223-100520-remainder-of-mddb-embed-throug.md",
+     "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck-5.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck-7.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck-6.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-28-mddb-embed-verify-post-gate-fail-capacity.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h-auto-remeasure.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-23-mddb-embed-verify-window-recheck-9.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-25-mddb-embed-verify-window-recheck-10.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "j03",
+   "subset": "jobs",
+   "lang": "en",
+   "query": "ops hostlogs drain final verify job mddb",
+   "relevant": [
+    "docs/ssot/jobs/mddb/2026-12-29-ops-hostlogs-drain-final-verify.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/jobs/mddb/2026-12-29-ops-hostlogs-drain-final-verify.yml": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 2048.0,
+    "server_ms_max": 2022.797,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/kanban/cards/mddb-backup-service-starved-by-90min-cap-2dea1d.yml",
+      "path:docs/ssot/jobs/ops/2026-12-14-job-run-distill-scan-fix-verify.yml",
+      "path:docs/ssot/jobs/infrastructure/2026-12-13-backup-file-tier-restore-proof.yml",
+      "cms:ada-cms-pages|host-verification-2026-09-30|en",
+      "path:docs/ssot/kanban/cards/runner-tool-drift-fleet.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/kanban/cards/mddb-backup-service-starved-by-90min-cap-2dea1d.yml",
+     "path:docs/ssot/jobs/ops/2026-12-14-job-run-distill-scan-fix-verify.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-12-13-backup-file-tier-restore-proof.yml",
+     "cms:ada-cms-pages|host-verification-2026-09-30|en",
+     "path:docs/ssot/kanban/cards/runner-tool-drift-fleet.yml",
+     "path:docs/ssot/generated/data-assets.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-12-23-gemini-paid-cap-pause-assessment.yml",
+     "path:docs/kb/mddb-user-guide-usage.md",
+     "path:docs/ssot/kanban/cards/archive/timer-alert-idc02-flood-hub-poll.yml",
+     "path:docs/ssot/kanban/cards/runner-tools-converge-timer-2min-bug.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1826.4,
+      "server_ms": 1801.532,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 2038.8,
+      "server_ms": 2022.797,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1823.3,
+      "server_ms": 1806.483,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1878.5,
+      "server_ms": 1862.339,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1826.2,
+      "server_ms": 4.804,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1816.5,
+      "server_ms": 0.868,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1820.4,
+      "server_ms": 1.842,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 762.3,
+    "embed_ms": 628.2,
+    "query_ms": 134.1,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/jobs/mddb/2026-12-29-ops-hostlogs-drain-final-verify.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-24-ops-hostlogs-drain-progress-verify.yml",
+      "path:docs/ssot/jobs/mddb/2026-12-25-ops-hostlogs-drain-rate-degraded-verify.yml",
+      "path:docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222.yml",
+      "path:docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a.yml"
+     ],
+     "match": "path:docs/ssot/jobs/mddb/2026-12-29-ops-hostlogs-drain-final-verify.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/mddb/2026-12-29-ops-hostlogs-drain-final-verify.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-24-ops-hostlogs-drain-progress-verify.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-25-ops-hostlogs-drain-rate-degraded-verify.yml",
+     "path:docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222.yml",
+     "path:docs/ssot/kanban/cards/archive/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-22-hostlogs-post-drain-verify.yml",
+     "path:docs/ssot/kanban/cards/ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-a36937.yml",
+     "path:docs/ssot/kanban/cards/archive/mddb-compact-lane-drain-gate-prune-old-docs-gap.yml",
+     "path:docs/ssot/jobs/mddb/2026-12-24-ops-hostlogs-backlog-compact-drain.yml",
+     "path:docs/ssot/kanban/cards/mddb-embed-throughput-idc03-spec-gap.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "j04",
+   "subset": "jobs",
+   "lang": "en",
+   "query": "weaviate cms pages dual store decision scheduled job",
+   "relevant": [
+    "docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 2067.6,
+    "server_ms_max": 2050.591,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/kb/weaviate-operations.md",
+      "path:docs/ssot/kanban/cards/wiki-market-news-digest.yml",
+      "path:docs/kb/ada-tools-commands.md",
+      "path:docs/ssot/generated/jobs.idc02.yml",
+      "path:docs/ssot/kanban/cards/wiki-page-door-infrastructure-namespace.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/kb/weaviate-operations.md",
+     "path:docs/ssot/kanban/cards/wiki-market-news-digest.yml",
+     "path:docs/kb/ada-tools-commands.md",
+     "path:docs/ssot/generated/jobs.idc02.yml",
+     "path:docs/ssot/kanban/cards/wiki-page-door-infrastructure-namespace.yml",
+     "path:docs/ssot/kanban/cards/archive/wiki-page-door-infrastructure-namespace.yml",
+     "path:docs/ssot/jobs/infrastructure/2026-12-30-chaba-phone-diag-cmd-verb.yml",
+     "path:docs/ssot/jobs/experiments/2026-12-15-god-sector-rotation-contract.yml",
+     "path:docs/kb/ada-recall-architecture.md",
+     "path:docs/ssot/generated/data-assets.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1849.0,
+      "server_ms": 1824.692,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 2065.9,
+      "server_ms": 2050.591,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1902.8,
+      "server_ms": 1886.611,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1863.9,
+      "server_ms": 1848.458,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1850.0,
+      "server_ms": 3.52,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1843.1,
+      "server_ms": 2.043,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1845.4,
+      "server_ms": 4.509,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 731.1,
+    "embed_ms": 619.1,
+    "query_ms": 112.1,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml",
+      "path:docs/ssot/focus-inbox/2026-12-24-075333-job-fail-a-on-testbox-1f4ae8.yml",
+      "path:docs/ssot/focus-inbox/2026-12-24-075333-job-fail-j-on-testbox.yml",
+      "path:docs/ssot/focus-inbox/2026-12-24-075333-job-fail-bad-on-testbox.yml",
+      "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml"
+     ],
+     "match": "path:docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml",
+     "path:docs/ssot/focus-inbox/2026-12-24-075333-job-fail-a-on-testbox-1f4ae8.yml",
+     "path:docs/ssot/focus-inbox/2026-12-24-075333-job-fail-j-on-testbox.yml",
+     "path:docs/ssot/focus-inbox/2026-12-24-075333-job-fail-bad-on-testbox.yml",
+     "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.yml",
+     "path:docs/ssot/kanban/cards/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap.yml",
+     "path:docs/ssot/kanban/cards/weaviate-cms-pages-bench-arm-mddb-export.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i01",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "retry storm hot container detected focus inbox",
+   "relevant": [
+    "docs/ssot/focus-inbox/2026-12-29-190713-retry-storm-hot-container-detected.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/focus-inbox/2026-12-29-190713-retry-storm-hot-container-detected.yml": 1095
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 1561.5,
+    "server_ms_max": 1542.824,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-30-045134-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-29-222048-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-08-140659-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-10-170317-retry-storm-hot-container-detected.yml",
+      "path:docs/ssot/focus-inbox/2026-12-05-041857-retry-storm-hot-container-detected.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/2026-12-30-045134-retry-storm-hot-container-detected.yml",
+     "match_kind": "group",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-30-045134-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-29-222048-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-140659-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-10-170317-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-05-041857-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-28-160133-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-11-195644-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-18-172701-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-14-164434-retry-storm-hot-container-detected.yml",
+     "path:docs/ssot/focus-inbox/2026-12-18-191453-retry-storm-hot-container-detected.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1313.4,
+      "server_ms": 1290.945,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 1559.6,
+      "server_ms": 1542.824,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1330.6,
+      "server_ms": 1314.066,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1281.5,
+      "server_ms": 20.069,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1254.3,
+      "server_ms": 1237.803,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1257.8,
+      "server_ms": 1.872,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1259.9,
+      "server_ms": 3.872,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 521.9,
+    "embed_ms": 458.5,
+    "query_ms": 63.4,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-30-230152-retry-storm-hot-container-detected.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/2026-12-30-230152-retry-storm-hot-container-detected.yml",
+     "match_kind": "group",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-30-230152-retry-storm-hot-container-detected.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i02",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "dead edge upstream on idc02 focus inbox item",
+   "relevant": [
+    "docs/ssot/focus-inbox/2026-12-29-234705-dead-edge-upstream-on-idc02.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/focus-inbox/2026-12-29-234705-dead-edge-upstream-on-idc02.yml": 67
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 1942.1,
+    "server_ms_max": 1919.151,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-12-154354-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-12-104613-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-08-154213-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-08-094207-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-12-124602-dead-edge-upstream-on-idc02.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-12-154354-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-104613-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-154213-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-094207-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-124602-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-174213-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-164213-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-064533-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-08-084207-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-12-014603-dead-edge-upstream-on-idc02.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1769.3,
+      "server_ms": 1747.486,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 1935.6,
+      "server_ms": 1919.151,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1742.8,
+      "server_ms": 1.012,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1741.4,
+      "server_ms": 1721.666,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1796.4,
+      "server_ms": 1780.553,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1741.7,
+      "server_ms": 0.9,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1738.8,
+      "server_ms": 2.93,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 598.5,
+    "embed_ms": 547.3,
+    "query_ms": 51.2,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-30-194631-dead-edge-upstream-on-idc02.yml",
+      "path:docs/ssot/focus-inbox/2026-12-23-154406-dead-edge-upstream-on-idc03.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/2026-12-30-194631-dead-edge-upstream-on-idc02.yml",
+     "match_kind": "group",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-30-194631-dead-edge-upstream-on-idc02.yml",
+     "path:docs/ssot/focus-inbox/2026-12-23-154406-dead-edge-upstream-on-idc03.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i03",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "hand gesture control handoff spec focus",
+   "relevant": [
+    "docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 2100.7,
+    "server_ms_max": 2079.614,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.25,
+     "rank": 4,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+      "path:docs/ssot/kanban/cards/vcast-gesture-control-with-yolo-detectio-bd5d28.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "path:docs/ssot/kanban/cards/vcast-gesture-control-with-yolo-detectio-bd5d28.yml",
+     "path:docs/ssot/kanban/cards/archive/vcast-gesture-control-with-yolo-detectio-bd5d28.yml",
+     "cms:ada-cms-pages|timer-timeline|en",
+     "path:docs/kb/gesture-ui-options.md",
+     "path:docs/ssot/focus-inbox/processed/handoff-job-20260926-205724-finish-the-gesture-on-ada-v2-r.yml",
+     "path:docs/ssot/kanban/cards/gesture-control-rebuild.yml"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 1920.1,
+      "server_ms": 1895.868,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 2098.0,
+      "server_ms": 2079.614,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 1825.1,
+      "server_ms": 2.382,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": true,
+      "wall_ms": 1821.5,
+      "server_ms": 1804.902,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 1869.2,
+      "server_ms": 1852.669,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": true,
+      "wall_ms": 1824.1,
+      "server_ms": 0.878,
+      "error": null,
+      "n": 10
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": true,
+      "wall_ms": 1827.5,
+      "server_ms": 2.841,
+      "error": null,
+      "n": 15
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 761.0,
+    "embed_ms": 544.4,
+    "query_ms": 216.6,
+    "score": {
+     "hit@5": true,
+     "mrr": 1.0,
+     "rank": 1,
+     "top5": [
+      "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-rebuild-an-earlier-opencv-based-hand-gesture-recog.yml",
+      "path:docs/ssot/kanban/cards/archive/yolo-based-hand-gesture-control-for-vcas-150a8d.yml",
+      "path:docs/ssot/kanban/cards/archive/evaluate-yolo-for-hand-gesture-control-963830.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/handoff-spec-20261004-071246-design-a-hand-gesture-control.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-rebuild-an-earlier-opencv-based-hand-gesture-recog.yml",
+     "path:docs/ssot/kanban/cards/archive/yolo-based-hand-gesture-control-for-vcas-150a8d.yml",
+     "path:docs/ssot/kanban/cards/archive/evaluate-yolo-for-hand-gesture-control-963830.yml",
+     "path:docs/ssot/kanban/cards/archive/explore-yolo-based-hand-gesture-control-5640e0.yml",
+     "path:docs/ssot/kanban/cards/archive/evaluate-yolo-for-gesture-control-354bad.yml",
+     "path:docs/ssot/kanban/cards/archive/yolo-gesture-control-evaluation-6f8644.yml",
+     "path:docs/ssot/kanban/cards/archive/v-cast-hand-gesture-control-architecture-b87f6f.yml",
+     "path:docs/ssot/focus-inbox/handoff-spec-20261010-092029-rebuild-an-earlier-opencv-based.yml"
+    ],
+    "scored": true
+   }
+  },
+  {
+   "id": "i04",
+   "subset": "inbox",
+   "lang": "en",
+   "query": "tool that reports focus inbox handoff spec",
+   "relevant": [
+    "docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml"
+   ],
+   "qrel_group_sizes": {
+    "docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml": 1
+   },
+   "mddb": {
+    "arm": "mddb",
+    "wall_ms": 2840.6,
+    "server_ms_max": 2822.769,
+    "score": {
+     "hit@5": false,
+     "mrr": 0.0,
+     "rank": null,
+     "top5": [
+      "path:docs/ssot/jobs/infrastructure/2026-09-26-dispatch-followup-recheck.yml",
+      "path:docs/ssot/kanban/cards/ops-local-conflict-guard.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+      "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml"
+     ],
+     "match": null,
+     "match_kind": null,
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/jobs/infrastructure/2026-09-26-dispatch-followup-recheck.yml",
+     "path:docs/ssot/kanban/cards/ops-local-conflict-guard.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060503-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060520-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/focus-inbox/2026-12-07-141858-design-a-hand-gesture-control-system-using-yolo.yml",
+     "path:docs/ssot/jobs/kanban/2026-11-26-lesson-qc.yml",
+     "path:docs/ssot/focus-inbox/processed/handoff-job-20260926-210246-finish-the-sessions-scenario-w.yml",
+     "cms:ada-cms-pages|kanban-brief|th",
+     "cms:ada-cms-pages|kanban-brief|en",
+     "cms:ada-cms-pages|bench-digest-2026-11-20|en"
+    ],
+    "per_collection": [
+     {
+      "collection": "ada-cms-pages",
+      "ok": true,
+      "wall_ms": 2581.9,
+      "server_ms": 2557.003,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "infrastructure-ssot",
+      "ok": true,
+      "wall_ms": 2837.6,
+      "server_ms": 2822.769,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-development",
+      "ok": true,
+      "wall_ms": 2598.5,
+      "server_ms": 2582.255,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-features",
+      "ok": false,
+      "wall_ms": 2016.4,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "kb-operations",
+      "ok": true,
+      "wall_ms": 2579.1,
+      "server_ms": 2562.785,
+      "error": null,
+      "n": 15
+     },
+     {
+      "collection": "kb-system",
+      "ok": false,
+      "wall_ms": 2015.4,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     },
+     {
+      "collection": "chaba-docs",
+      "ok": false,
+      "wall_ms": 2015.2,
+      "server_ms": null,
+      "error": "HTTP Error 503: Service Unavailable",
+      "n": 0
+     }
+    ],
+    "scored": true
+   },
+   "weaviate": {
+    "arm": "weaviate",
+    "collection": "SSOTDocument",
+    "wall_ms": 771.6,
+    "embed_ms": 641.5,
+    "query_ms": 130.1,
+    "score": {
+     "hit@5": true,
+     "mrr": 0.5,
+     "rank": 2,
+     "top5": [
+      "path:docs/ssot/focus-inbox/2026-12-09-060515-devin-handoff-reports.yml",
+      "path:docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml",
+      "path:docs/ssot/ssot.learning.ada-devin-dispatch.2026-09-24.yml",
+      "path:docs/ssot/ssot.focus.history.archive.2026.yml",
+      "path:docs/ssot/focus-inbox/2026-12-09-060511-devin-dispatch-integration.yml"
+     ],
+     "match": "path:docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml",
+     "match_kind": "exact",
+     "cross_dir_siblings": []
+    },
+    "ranked": [
+     "path:docs/ssot/focus-inbox/2026-12-09-060515-devin-handoff-reports.yml",
+     "path:docs/ssot/focus-inbox/handoff-spec-20260930-125800-a-tool-that-reports-how.yml",
+     "path:docs/ssot/ssot.learning.ada-devin-dispatch.2026-09-24.yml",
+     "path:docs/ssot/ssot.focus.history.archive.2026.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060511-devin-dispatch-integration.yml",
+     "path:docs/ssot/focus-inbox/processed/2026-09-10-070156-session-handoff-devin-cleanup-barrier-image.yml",
+     "path:docs/ssot/jobs/ada/2026-09-22-ada-devin-dispatch.yml",
+     "path:docs/ssot/ssot.focus.current.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060509-devin-handoff-assess-the-pros-and-cons-of.yml",
+     "path:docs/ssot/focus-inbox/2026-12-09-060509-devin-handoff-develop-simplified-browser-control-t.yml"
+    ],
+    "scored": true
+   }
+  }
+ ]
+}
