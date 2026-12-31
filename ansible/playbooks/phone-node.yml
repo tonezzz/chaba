@@ -110,6 +110,9 @@
       # inert until ~/cast-hls.on exists; safe to ship any time.
       - { name: cast-hls.sh,         dst: "cast-hls.sh",          mode: "0755" }
       - { name: hls-serve.py,        dst: "hls-serve.py",         mode: "0755" }
+      # leaf payloads captured from device 2026-12-30 (OPS-3567) — were
+      # device-only until now; conf leaves reference them via require-path.
+      - { name: telemetry.py,       dst: "telemetry.py",         mode: "0644" }
     # Guarded stanza appended once to ~/start-all.sh by proxy-apply —
     # starts ~/opencode-proxy.sh when nothing listens on 127.0.0.1:4096.
     phone_proxy_stanza_file: "{{ playbook_dir }}/../files/chaba-phone/start-all-opencode-proxy.snippet"
@@ -145,6 +148,37 @@
       changed_when: false
       failed_when: false
 
+    - name: Probe supervisor daemon + conf leaves on phone
+      ansible.builtin.command: >-
+        timeout 30 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
+        {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
+        'd=dead;
+         (exec 9>>$HOME/.svc-daemon.lock; flock -n 9) 2>/dev/null || d=alive;
+         n=0; ok=0; miss="";
+         while IFS="$(printf "\t")" read -r name check req cmd health; do
+           case "$name" in ""|\#*) continue;; esac
+           [ "$req" != "-" ] && [ ! -e "$req" ] && continue
+           n=$((n+1)); good=0
+           case "$check" in
+             tcp:*)
+               port=${check#tcp:}
+               b=$(timeout 5 bash -c "exec 3<>/dev/tcp/127.0.0.1/$port; head -c 4 <&3" 2>/dev/null)
+               [ -n "$b" ] && good=1 ;;
+             pgrep:*)
+               pats=${check#pgrep:}; oldIFS=$IFS; IFS=","
+               for p in $pats; do
+                 pgrep -f "$p" >/dev/null 2>&1 && { good=1; break; }
+               done
+               IFS=$oldIFS ;;
+           esac
+           [ "$good" = 1 ] && ok=$((ok+1)) || miss="$miss $name"
+         done < $HOME/.chaba-services.conf
+         echo "DAEMON=$d LEAVES=$ok/$n MISSING:${miss:- none}"'
+      register: phone_svc_probe
+      changed_when: false
+      failed_when: false
+      when: phone_action in ['status', 'deploy-stack']
+
     - name: Report phone node status
       ansible.builtin.debug:
         msg:
@@ -153,6 +187,7 @@
           - "phoneapp={{ 'ok' if (phone_app_probe.rc | default(1)) == 0 else 'fail' }}"
           - "watchdog_log_tail:"
           - "{{ phone_wd_log.stdout_lines | default([]) | join('\n') }}"
+          - "supervisor: {{ phone_svc_probe.stdout_lines | default(['(probe skipped/ssh down)']) | join(' ') }}"
 
     # ---------- apply gate for mutating verbs ----------
 
@@ -454,7 +489,7 @@
       ansible.builtin.command: >-
         timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }}
         {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }}
-        'ts=$(date +%Y%m%d-%H%M%S); for f in svc.sh start-all.sh nest-agent.py nest_outbox.py opencode-proxy.sh .chaba-services.conf cast-hls.sh hls-serve.py; do [ -f ~/"$f" ] && cp ~/"$f" ~/"$f.bak-$ts"; done; true'
+        'ts=$(date +%Y%m%d-%H%M%S); for f in svc.sh start-all.sh nest-agent.py nest_outbox.py opencode-proxy.sh .chaba-services.conf cast-hls.sh hls-serve.py telemetry.py; do [ -f ~/"$f" ] && cp ~/"$f" ~/"$f.bak-$ts"; done; true'
       changed_when: false
       when: phone_action == 'deploy-stack'
 
@@ -474,11 +509,11 @@
         cd {{ phone_stack_stage_dir }}
         want=$(for f in {{ phone_stack_files | map(attribute='name') | join(' ') }}; do sha256sum "$f"; done | awk '{print $1"  "$2}' | sort)
         got=$(timeout 25 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }} {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }} \
-          'cd ~ && sha256sum svc.sh start-all.sh .chaba-services.conf nest_outbox.py nest-agent.py opencode-proxy.sh cast-hls.sh hls-serve.py 2>/dev/null' \
+          'cd ~ && sha256sum svc.sh start-all.sh .chaba-services.conf nest_outbox.py nest-agent.py opencode-proxy.sh cast-hls.sh hls-serve.py telemetry.py 2>/dev/null' \
           | awk '{n=$2; sub(/^\./,"",n); print $1"  "n}' | sort)
         [ "$want" = "$got" ] || { echo "SHA MISMATCH"; echo "want: $want"; echo "got:  $got"; exit 1; }
         timeout 20 ssh -i {{ phone_ssh_key }} -p {{ phone_ssh_port }} {{ phone_ssh_opts }} tony@{{ phone_tailnet_ip }} \
-          'chmod 755 ~/svc.sh ~/start-all.sh ~/opencode-proxy.sh ~/cast-hls.sh ~/hls-serve.py && chmod 644 ~/.chaba-services.conf ~/nest-agent.py ~/nest_outbox.py && echo modes-ok'
+          'chmod 755 ~/svc.sh ~/start-all.sh ~/opencode-proxy.sh ~/cast-hls.sh ~/hls-serve.py && chmod 644 ~/.chaba-services.conf ~/nest-agent.py ~/nest_outbox.py ~/telemetry.py && echo modes-ok'
         echo "sha256 all match ($(echo "$want" | wc -l) files); modes set"
       register: phone_stack_sha
       changed_when: false
