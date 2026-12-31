@@ -1,7 +1,7 @@
 id: vi-turnover-target
 title: 'VI turnover: add >=2-quarter min-hold shadow variant (live rebalance turns ~14%/qtr, bleeds on spreads)'
 column: backlog
-updated: 2026-12-31 07:21
+updated: 2026-12-31 07:52
 priority: high
 tags:
 - vi
@@ -475,6 +475,9 @@ comms:
   from: local
   text: 'pub alert: card fail: vi-turnover-target on idc03 — retry-cap auto re-arms exhausted (2/2) — needs human
     review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-4b057310469f73ca]'
+- at: 2026-12-31 07:52
+  from: tony
+  text: retry requested
 action:
   sweep:
     stalled_claim: 2026-12-26 09:51
@@ -483,21 +486,16 @@ action:
     spec_cov_carded: vi-turnover-target-spec-gap
     verify_hold: 2026-12-31 00:17
   type: dispatch
-  status: failed
-  queued_at: 1798650935
+  status: queued
+  queued_at: 1798678345
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261231-031928-problem-the-live-vi-paper-quar.service: Failed with result ''exit-code''.
     | devin-task-20261231-031928-problem-the-live-vi-paper-quar.service: Consumed 4.118s CPU time over 4.413s wall
     clock time, 275.5M memory peak.'
-  result: 'exit=1 evin-task-20261231-031928-problem-the-live-vi-paper-quar.service: Failed with result ''exit-code''.
-    | devin-task-20261231-031928-problem-the-live-vi-paper-quar.service: Consumed 4.118s CPU time over 4.413s wall
-    clock time, 275.5M memory peak.'
-  runner: tony-omen
-  task_id: 20261231-031928-problem-the-live-vi-paper-quar
 spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 claim:
@@ -524,4 +522,3 @@ requests:
   answer: 'Loosen retention: keep <2q incumbent while still scored+tradable (bars+score present), drop only when
     it leaves the investable universe — measures the real turnover-vs-alpha tradeoff'
 review_kind: verify
-awaiting_action: true
