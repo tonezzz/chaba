@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
 """bench-retrieval-mddb-weaviate.py — retrieval bench: mddb-semantic vs
-weaviate-hybrid, recall@5 + latency (card
-retrieval-bench-mddb-semantic-vs-weaviat-896911; plan item 4 of
-docs/kb/jev-weaviate-architecture-assessment.md).
+weaviate-hybrid, recall@5 + latency (cards
+retrieval-bench-mddb-semantic-vs-weaviat-896911 &
+weaviate-cms-pages-bench-arm-mddb-export).
 
 Arms (same queries, known-item qrels — fixtures/bench-retrieval-
 mddb-weaviate.json):
 
-  mddb    fan-out POST :11027/v1/vector-search (text query — includes the
-          server-side embed, i.e. the path a user actually hits) over the
-          content collections: ada-cms-pages + kb-* + infrastructure-ssot
-          + chaba-docs. Hits merged by score, deduped to doc level.
-  weaviate POST :5000/embed-single (all-MiniLM-L6-v2, 384d) then GraphQL
-          hybrid search alpha=0.5 on SSOTDocument. No ada-cms-pages
-          counterpart exists — cms-subset queries are mddb-only and
-          reported as a coverage gap, not a recall miss.
+  mddb          fan-out POST :11027/v1/vector-search (text query —
+                includes server-side embed via embed-pool).
+                - shared subset: 7 content collections
+                  (ada-cms-pages + infrastructure-ssot + kb-* + chaba-docs).
+                - cms subset: all 4 ada-cms-pages* collections
+                  (ada-cms-pages, -kk, -kk-dev, -mn), deduped to
+                  (collection, key, lang).
+  weaviate      POST :5000/embed-single (all-MiniLM-L6-v2, 384d) then
+                GraphQL hybrid search alpha=0.5 on SSOTDocument
+                (shared/kanban subsets).
+  weaviate-cms  same :5000/embed-single path then GraphQL hybrid search
+                alpha=0.5 on CMSPage (cms subset), deduped to
+                (collection, key, lang).
 
 Scoring: recall@5 = relevant doc in top-5 deduped docs; MRR over the
 ranked doc list; p50/p95 wall latency per arm, split by subset/lang.
@@ -22,6 +27,7 @@ ranked doc list; p50/p95 wall latency per arm, split by subset/lang.
 Usage:
   python3 scripts/bench-retrieval-mddb-weaviate.py                # run + report
   python3 scripts/bench-retrieval-mddb-weaviate.py --no-publish   # skip MDDB doc
+  python3 scripts/bench-retrieval-mddb-weaviate.py --subset cms   # cms subset only
   python3 scripts/bench-retrieval-mddb-weaviate.py --limit 10     # smoke
 
 Env overrides: MDDB_CMS_URL (default http://100.102.134.91:11027),
@@ -32,6 +38,7 @@ bench-retrieval-inventory.py when absent).
 """
 import argparse
 import concurrent.futures as cf
+import datetime
 import json
 import math
 import os
@@ -52,26 +59,29 @@ EMBED = os.environ.get("EMBED_URL", "http://100.123.163.11:5000").rstrip("/")
 INV_DIR = Path(os.environ.get("BENCH_INVENTORY_DIR",
                               REPO / "data" / "bench-retrieval"))
 FIXTURE = REPO / "fixtures" / "bench-retrieval-mddb-weaviate.json"
-OUT_JSON = REPO / "data" / "bench-retrieval" / "bench-results.json"
-OUT_MD = REPO / "reports" / "bench-retrieval-mddb-vs-weaviate-2026-12-23.md"
+TODAY = datetime.date.today().isoformat()
+OUT_JSON = REPO / "docs" / "reports" / f"bench-retrieval-cms-pages-{TODAY}.json"
+OUT_MD = REPO / "docs" / "reports" / f"bench-retrieval-cms-pages-{TODAY}.md"
 REPO_PREFIX = "/home/tony/CascadeProjects/chaba/"
 
 # :11027 content plane — the collections holding the shared repo-doc
-# corpus plus ada-cms-pages (card: "ada-cms-pages + kb collections").
+# corpus plus ada-cms-pages.
 MDDB_COLLECTIONS = [
     "ada-cms-pages", "infrastructure-ssot", "kb-development", "kb-features",
     "kb-operations", "kb-system", "chaba-docs",
+]
+MDDB_CMS_COLLECTIONS = [
+    "ada-cms-pages", "ada-cms-pages-kk", "ada-cms-pages-kk-dev",
+    "ada-cms-pages-mn",
 ]
 TOPK_MERGE = 15         # per-collection candidates before doc-level merge
                         # (matches memory_ops.memory_search topK=15)
 WV_LIMIT = 30           # hybrid hits before doc-level dedupe
 ALPHA = 0.5
 
-# Subset -> which arms can score it. "cms" is mddb-only (weaviate has no
-# ada-cms-pages collection); "kanban" is weaviate-only (sync-ssot-to-mddb
-# EXCLUDE_PREFIXES drops kanban/cards + card-archive). Everything else
-# runs both arms.
-MDDB_ONLY_SUBSETS = {"cms"}
+# Subset -> which arms skip it. "cms" now runs both mddb (4 CMS
+# collections) and weaviate-cms (CMSPage); "kanban" is weaviate-only.
+MDDB_ONLY_SUBSETS = set()
 WEAVIATE_ONLY_SUBSETS = {"kanban"}
 
 
@@ -96,7 +106,10 @@ def mddb_search_one(collection, query):
         hits = []
         for x in (d.get("results") or []):
             doc = x.get("document") or {}
-            hits.append({"key": doc.get("key"), "score": x.get("score") or 0,
+            hits.append({"key": doc.get("key"),
+                         "lang": doc.get("lang") or "en",
+                         "id": doc.get("id") or "",
+                         "score": x.get("score") or 0,
                          "collection": collection})
         return {"collection": collection, "ok": True, "wall_ms": wall,
                 "server_ms": stats.get("durationMs"), "hits": hits,
@@ -106,12 +119,12 @@ def mddb_search_one(collection, query):
                 "wall_ms": (time.time() - t0) * 1000, "error": str(e)}
 
 
-def mddb_arm(query):
-    """Parallel fan-out over MDDB_COLLECTIONS; merge by score."""
+def mddb_arm(query, collections=None):
+    """Parallel fan-out over MDDB collections; merge by score."""
+    colls = collections or MDDB_COLLECTIONS
     t0 = time.time()
-    with cf.ThreadPoolExecutor(max_workers=len(MDDB_COLLECTIONS)) as ex:
-        per = list(ex.map(lambda c: mddb_search_one(c, query),
-                          MDDB_COLLECTIONS))
+    with cf.ThreadPoolExecutor(max_workers=len(colls)) as ex:
+        per = list(ex.map(lambda c: mddb_search_one(c, query), colls))
     wall = (time.time() - t0) * 1000
     merged = []
     for r in per:
@@ -126,7 +139,7 @@ def mddb_arm(query):
                                 "error": r.get("error"),
                                 "n": len(r.get("hits") or [])}
                                for r in per],
-            "raw_hits": merged[:40]}
+            "raw_hits": merged[:60]}
 
 
 def embed_query(text):
@@ -166,25 +179,64 @@ def weaviate_arm(query):
             "raw_hits": hits}
 
 
+def weaviate_cms_arm(query):
+    vec, emb_ms = embed_query(query)
+    t0 = time.time()
+    gql = ("{ Get { CMSPage(hybrid: {query: %s, vector: %s, alpha: %s}, "
+           "limit: %d) { path key collection lang title updated "
+           "_additional { score } } } }"
+           % (json.dumps(query), json.dumps(vec), ALPHA, WV_LIMIT))
+    d = post(f"{WV}/v1/graphql", {"query": gql}, timeout=60)
+    q_ms = (time.time() - t0) * 1000
+    if d.get("errors"):
+        raise RuntimeError("; ".join(e.get("message", "?")
+                                     for e in d["errors"]))
+    objs = ((d.get("data") or {}).get("Get") or {}).get("CMSPage") or []
+    hits = []
+    for o in objs:
+        sc = (o.get("_additional") or {}).get("score") or 0
+        try:
+            sc = float(sc)
+        except (TypeError, ValueError):
+            sc = 0.0
+        hits.append({
+            "collection": o.get("collection") or "",
+            "key": o.get("key") or "",
+            "lang": o.get("lang") or "en",
+            "path": o.get("path") or "",
+            "title": o.get("title") or "",
+            "score": sc,
+        })
+    return {"wall_ms": emb_ms + q_ms, "embed_ms": emb_ms, "query_ms": q_ms,
+            "raw_hits": hits}
+
+
 # ------------------------------------------------------------- scoring
 def load_inventory():
-    mddb_docs = json.loads((INV_DIR / "mddb-docs.json").read_text())
-    # key -> canonical docref per collection
+    inv_file = INV_DIR / "mddb-docs.json"
+    if not inv_file.exists():
+        return {}
+    mddb_docs = json.loads(inv_file.read_text())
     key2ref = {}
     for coll, docs in mddb_docs.items():
         for key, d in docs.items():
             rp = d.get("rel_path")
-            key2ref[(coll, key)] = ("path:" + rp) if rp else ("cms:" + key)
+            if rp:
+                key2ref[(coll, key)] = "path:" + rp
     return key2ref
 
 
-def mddb_docrefs(arm_result, key2ref):
+def mddb_docrefs(arm_result, key2ref, subset):
     """Dedupe raw hits to docrefs, best score first."""
     best = {}
     for h in arm_result["raw_hits"]:
-        ref = key2ref.get((h["collection"], h["key"]))
-        if not ref:
-            ref = f"mddb:{h['collection']}/{h['key']}"
+        coll = h["collection"]
+        key = h["key"]
+        lang = h.get("lang") or "en"
+        if subset == "cms" or coll.startswith("ada-cms-pages"):
+            ref = f"cms:{coll}|{key}|{lang}"
+        else:
+            ref = key2ref.get((coll, key)) or f"mddb:{coll}/{key}"
         if ref not in best or (h.get("score") or 0) > best[ref]:
             best[ref] = h.get("score") or 0
     ranked = sorted(best.items(), key=lambda kv: -kv[1])
@@ -192,10 +244,6 @@ def mddb_docrefs(arm_result, key2ref):
 
 
 def weaviate_docrefs(arm_result):
-    # Recurring-title collapse (OPS-3762): same post-processing as the
-    # search_kb MCP wrapper so the bench measures what agents see —
-    # N identical-title siblings (focus-inbox events, spec-gap cards,
-    # dispatch outcomes) fold to the newest doc per (title, dir).
     deduped, collapsed = dedupe_hits(arm_result["raw_hits"])
     arm_result["dedup_collapsed"] = collapsed
     best = {}
@@ -207,28 +255,45 @@ def weaviate_docrefs(arm_result):
     return [r for r, _ in ranked]
 
 
-def qrel_refs(q):
-    if q["subset"] == "cms":
-        return {"cms:" + k for k in q["relevant"]}
-    return {"path:" + k for k in q["relevant"]}
+def weaviate_cms_docrefs(arm_result):
+    """Doc-level dedupe to (collection, key, lang)."""
+    best = {}
+    for h in arm_result["raw_hits"]:
+        ref = f"cms:{h['collection']}|{h['key']}|{h['lang']}"
+        if ref not in best or h["score"] > best[ref]:
+            best[ref] = h["score"]
+    ranked = sorted(best.items(), key=lambda kv: -kv[1])
+    return [r for r, _ in ranked]
 
 
-def score(ranked_refs, rel_refs):
+def matches_qrel(ref, subset, rel_specs):
+    if subset == "cms":
+        for spec in rel_specs:
+            if "|" in spec:
+                if ref == f"cms:{spec}":
+                    return True
+            else:
+                if ref == f"cms:{spec}" or ref.startswith(f"cms:ada-cms-pages|{spec}|"):
+                    return True
+        return False
+    return ref in {"path:" + k for k in rel_specs}
+
+
+def score(ranked_refs, subset, rel_specs):
     seen = []
     for r in ranked_refs:
         if r not in seen:
             seen.append(r)
     top5 = seen[:5]
-    hit5 = any(r in rel_refs for r in top5)
+    hit5 = any(matches_qrel(r, subset, rel_specs) for r in top5)
     rr = 0.0
+    rank = None
     for i, r in enumerate(seen, 1):
-        if r in rel_refs:
+        if matches_qrel(r, subset, rel_specs):
             rr = 1.0 / i
+            rank = i
             break
-    return {"hit@5": bool(hit5), "mrr": rr,
-            "rank": next((i for i, r in enumerate(seen, 1)
-                          if r in rel_refs), None),
-            "top5": top5}
+    return {"hit@5": bool(hit5), "mrr": rr, "rank": rank, "top5": top5}
 
 
 def pct(vals, p):
@@ -246,8 +311,9 @@ def summarize(rows, arm):
             if r.get(arm) and r[arm].get("scored")]
     mrrs = [r[arm]["score"]["mrr"] for r in rows
             if r.get(arm) and r[arm].get("scored")]
-    return {"n": len(hits), "recall@5": (sum(hits) / len(hits)) if hits else None,
-            "mrr": (sum(mrrs) / len(mrrs)) if mrrs else None,
+    return {"n": len(hits),
+            "recall@5": round(sum(hits) / len(hits), 4) if hits else None,
+            "mrr": round(sum(mrrs) / len(mrrs), 4) if mrrs else None,
             "p50_ms": pct(lat, 50), "p95_ms": pct(lat, 95),
             "mean_ms": round(statistics.mean(lat), 1) if lat else None}
 
@@ -255,12 +321,16 @@ def summarize(rows, arm):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture", default=str(FIXTURE))
+    ap.add_argument("--subset", default="all", help="all, shared, or cms")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--out", default=str(OUT_JSON))
+    ap.add_argument("--out-md", default=str(OUT_MD))
     args = ap.parse_args()
 
     queries = json.loads(Path(args.fixture).read_text())["queries"]
+    if args.subset != "all":
+        queries = [q for q in queries if q["subset"] == args.subset]
     if args.limit:
         queries = queries[:args.limit]
     key2ref = load_inventory()
@@ -269,33 +339,53 @@ def main():
     for i, q in enumerate(queries):
         row = {"id": q["id"], "subset": q["subset"], "lang": q["lang"],
                "query": q["query"], "relevant": q["relevant"]}
-        rel = qrel_refs(q)
 
         if q["subset"] in WEAVIATE_ONLY_SUBSETS:
             row["mddb"] = {"skipped": "corpus not in mddb", "scored": False}
         else:
-            m = mddb_arm(q["query"])
-            refs = mddb_docrefs(m, key2ref)
-            row["mddb"] = {"wall_ms": round(m["wall_ms"], 1),
+            colls = MDDB_CMS_COLLECTIONS if q["subset"] == "cms" else MDDB_COLLECTIONS
+            m = mddb_arm(q["query"], collections=colls)
+            refs = mddb_docrefs(m, key2ref, q["subset"])
+            row["mddb"] = {"arm": "mddb-cms" if q["subset"] == "cms" else "mddb",
+                           "wall_ms": round(m["wall_ms"], 1),
                            "server_ms_max": m["server_ms_max"],
-                           "score": score(refs, rel), "ranked": refs[:10],
-                           "per_collection": m["per_collection"]}
-            row["mddb"]["scored"] = True
+                           "score": score(refs, q["subset"], q["relevant"]),
+                           "ranked": refs[:10],
+                           "per_collection": m["per_collection"],
+                           "scored": True}
 
         if q["subset"] in MDDB_ONLY_SUBSETS:
-            row["weaviate"] = {"skipped": "no ada-cms-pages corpus", "scored": False}
+            row["weaviate"] = {"skipped": "no corpus", "scored": False}
+        elif q["subset"] == "cms":
+            try:
+                w = weaviate_cms_arm(q["query"])
+                wrefs = weaviate_cms_docrefs(w)
+                row["weaviate"] = {
+                    "arm": "weaviate-cms",
+                    "collection": "CMSPage",
+                    "wall_ms": round(w["wall_ms"], 1),
+                    "embed_ms": round(w["embed_ms"], 1),
+                    "query_ms": round(w["query_ms"], 1),
+                    "score": score(wrefs, q["subset"], q["relevant"]),
+                    "ranked": wrefs[:10],
+                    "scored": True}
+            except Exception as e:
+                row["weaviate"] = {"arm": "weaviate-cms", "error": str(e), "scored": False}
         else:
             try:
                 w = weaviate_arm(q["query"])
                 wrefs = weaviate_docrefs(w)
                 row["weaviate"] = {
+                    "arm": "weaviate",
+                    "collection": "SSOTDocument",
                     "wall_ms": round(w["wall_ms"], 1),
                     "embed_ms": round(w["embed_ms"], 1),
                     "query_ms": round(w["query_ms"], 1),
-                    "score": score(wrefs, rel), "ranked": wrefs[:10]}
-                row["weaviate"]["scored"] = True
+                    "score": score(wrefs, q["subset"], q["relevant"]),
+                    "ranked": wrefs[:10],
+                    "scored": True}
             except Exception as e:
-                row["weaviate"] = {"error": str(e), "scored": False}
+                row["weaviate"] = {"arm": "weaviate", "error": str(e), "scored": False}
 
         rows.append(row)
         ms = (row.get("mddb") or {}).get("score") or {}
@@ -303,142 +393,195 @@ def main():
         print(f"[{i+1}/{len(queries)}] {q['id']} {q['subset']}/{q['lang']} "
               f"mddb hit={ms.get('hit@5','-')} rank={ms.get('rank','-')} "
               f"{(row.get('mddb') or {}).get('wall_ms','-')}ms | "
-              f"wv hit={ws.get('hit@5','-')} "
+              f"wv hit={ws.get('hit@5','-')} rank={ws.get('rank','-')} "
               f"{(row.get('weaviate') or {}).get('wall_ms','-')}ms",
               flush=True)
 
     # ---- aggregate ----
-    def group(rows, key):
+    def group(sub_rows, key):
         out = {}
-        for k in sorted({r[key] for r in rows}):
-            sub = [r for r in rows if r[key] == k]
+        for k in sorted({r[key] for r in sub_rows}):
+            sub = [r for r in sub_rows if r[key] == k]
             out[k] = {"mddb": summarize(sub, "mddb"),
                       "weaviate": summarize(sub, "weaviate")}
         return out
 
+    cms_rows = [r for r in rows if r["subset"] == "cms"]
+    cms_by_lang = group(cms_rows, "lang")
+    cms_summary = {
+        "mddb": summarize(cms_rows, "mddb"),
+        "weaviate_cms": summarize(cms_rows, "weaviate"),
+        "by_lang": cms_by_lang,
+    }
+
     result = {
-        "card": "retrieval-bench-mddb-semantic-vs-weaviat-896911",
+        "card": "weaviate-cms-pages-bench-arm-mddb-export",
         "ran_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "fixture": str(FIXTURE),
         "arms": {
             "mddb": {"url": MDDB,
                      "collections": MDDB_COLLECTIONS,
+                     "cms_collections": MDDB_CMS_COLLECTIONS,
                      "topK_per_collection": TOPK_MERGE,
                      "model": "bge-m3 (server-side embed via embed-pool)"},
             "weaviate": {"url": WV, "collection": "SSOTDocument",
                          "alpha": ALPHA, "embed": f"{EMBED} all-MiniLM-L6-v2 384d",
-                         "limit": WV_LIMIT}},
+                         "limit": WV_LIMIT},
+            "weaviate_cms": {"url": WV, "collection": "CMSPage",
+                             "alpha": ALPHA, "embed": f"{EMBED} all-MiniLM-L6-v2 384d",
+                             "limit": WV_LIMIT,
+                             "dedupe": "(collection,key,lang)"}},
         "n_queries": len(rows),
         "overall": {"mddb": summarize(rows, "mddb"),
                     "weaviate": summarize(rows, "weaviate")},
         "by_subset": group(rows, "subset"),
         "by_lang": group(rows, "lang"),
+        "cms_summary": cms_summary,
         "rows": rows,
     }
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(result, indent=1, ensure_ascii=False))
-    print(f"\nwrote {args.out}")
+    out_json = Path(args.out)
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(result, indent=1, ensure_ascii=False))
+    print(f"\nwrote {out_json}")
 
     # ---- markdown report ----
     o = result["overall"]
     sh = result["by_subset"].get("shared") or {
         "mddb": summarize([], "mddb"), "weaviate": summarize([], "weaviate")}
-    md = f"""# Retrieval bench — mddb-semantic vs weaviate-hybrid ({result['ran_at']})
+    cm = result["by_subset"].get("cms") or {
+        "mddb": summarize([], "mddb"), "weaviate": summarize([], "weaviate")}
+    wv_beats = (
+        cm["weaviate"]["n"] > 0 and cm["mddb"]["n"] > 0
+        and ((cm["weaviate"]["recall@5"] or 0) > (cm["mddb"]["recall@5"] or 0)
+             or ((cm["weaviate"]["recall@5"] or 0) == (cm["mddb"]["recall@5"] or 0)
+                 and (cm["weaviate"]["mrr"] or 0) > (cm["mddb"]["mrr"] or 0)))
+    )
+    verdict_label = (
+        "OPTION (a): weaviate-cms beats mddb-semantic on cms subset — file recurring CMSPage sync job"
+        if wv_beats else
+        "OPTION (b): weaviate-cms does NOT beat mddb-semantic on cms subset — delete CMSPage, mddb keeps ada-cms-pages"
+    )
 
-Card `retrieval-bench-mddb-semantic-vs-weaviat-896911` · fixture
-`fixtures/bench-retrieval-mddb-weaviate.json` (62 queries: 50 shared-corpus
-known-item + 12 ada-cms-pages) · raw results `data/bench-retrieval/bench-results.json`.
+    md = f"""# Retrieval bench — mddb-semantic vs weaviate-hybrid incl. CMSPage ({result['ran_at']})
+
+Card `weaviate-cms-pages-bench-arm-mddb-export` (decision doc `docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml`) · fixture
+`fixtures/bench-retrieval-mddb-weaviate.json` (n={result['n_queries']} queries) · raw results `{args.out}`.
+
+## Verdict (pre-registered decision rule)
+
+**{verdict_label}**
+
+- CMS subset (`n={cm['mddb']['n']}`):
+  - `mddb` (bge-m3 vector-only across 4 `ada-cms-pages*` collections): recall@5={cm['mddb']['recall@5']}, MRR={cm['mddb']['mrr']}, p50={cm['mddb']['p50_ms']}ms, p95={cm['mddb']['p95_ms']}ms
+  - `weaviate-cms` (`CMSPage` hybrid alpha={ALPHA}, MiniLM-L6-v2 384d): recall@5={cm['weaviate']['recall@5']}, MRR={cm['weaviate']['mrr']}, p50={cm['weaviate']['p50_ms']}ms, p95={cm['weaviate']['p95_ms']}ms
 
 ## Arms
 
 | arm | endpoint | corpus | query path |
 |---|---|---|---|
-| mddb | `{MDDB}/v1/vector-search` × {len(MDDB_COLLECTIONS)} collections | ada-cms-pages, infrastructure-ssot, kb-*, chaba-docs | text query → server-side embed (bge-m3 via embed-pool) + int8 quantized search + oversample=10 rescore |
-| weaviate | `{WV}/v1/graphql` hybrid α={ALPHA} on `SSOTDocument` | repo docs only (ssot/kb/docs/session — **no ada-cms-pages**) | client embeds via `{EMBED}/embed-single` (all-MiniLM-L6-v2 384d, CPU) + BM25⊕vector |
+| mddb (shared) | `{MDDB}/v1/vector-search` × {len(MDDB_COLLECTIONS)} collections | ada-cms-pages, infrastructure-ssot, kb-*, chaba-docs | server-side bge-m3 embed + int8 quantized search + oversample=10 |
+| mddb (cms) | `{MDDB}/v1/vector-search` × {len(MDDB_CMS_COLLECTIONS)} CMS collections | ada-cms-pages, -kk, -kk-dev, -mn | server-side bge-m3 embed + doc dedupe `(collection,key,lang)` |
+| weaviate (shared) | `{WV}/v1/graphql` hybrid alpha={ALPHA} on `SSOTDocument` | expanded KNB-3664 repo docs | `{EMBED}/embed-single` (all-MiniLM-L6-v2 384d) + BM25+vector |
+| weaviate-cms | `{WV}/v1/graphql` hybrid alpha={ALPHA} on `CMSPage` | all 4 `ada-cms-pages*` collections (2,307 docs) | `{EMBED}/embed-single` (all-MiniLM-L6-v2 384d) + BM25+vector + dedupe `(collection,key,lang)` |
 
-## Results — all scored queries
+## CMS subset (`n={cm['mddb']['n']}`: 12 original + 6 kk/mn)
+
+| arm | n | recall@5 | MRR | p50 ms | p95 ms | mean ms |
+|---|---|---|---|---|---|---|
+| mddb-cms | {cm['mddb']['n']} | {cm['mddb']['recall@5']} | {cm['mddb']['mrr']} | {cm['mddb']['p50_ms']} | {cm['mddb']['p95_ms']} | {cm['mddb']['mean_ms']} |
+| weaviate-cms | {cm['weaviate']['n']} | {cm['weaviate']['recall@5']} | {cm['weaviate']['mrr']} | {cm['weaviate']['p50_ms']} | {cm['weaviate']['p95_ms']} | {cm['weaviate']['mean_ms']} |
+
+### CMS subset by language
+
+| lang | arm | n | recall@5 | MRR | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|
+"""
+    for lang, g in cms_by_lang.items():
+        for arm in ("mddb", "weaviate"):
+            s = g[arm]
+            arm_label = "mddb-cms" if arm == "mddb" else "weaviate-cms"
+            md += (f"| {lang} | {arm_label} | {s['n']} | {s['recall@5']} | "
+                   f"{s['mrr']} | {s['p50_ms']} | {s['p95_ms']} |\n")
+
+    md += f"""
+## Shared corpus (`n={sh['mddb']['n']}`)
+
+| arm | n | recall@5 | MRR | p50 ms | p95 ms |
+|---|---|---|---|---|---|
+| mddb | {sh['mddb']['n']} | {sh['mddb']['recall@5']} | {sh['mddb']['mrr']} | {sh['mddb']['p50_ms']} | {sh['mddb']['p95_ms']} |
+| weaviate | {sh['weaviate']['n']} | {sh['weaviate']['recall@5']} | {sh['weaviate']['mrr']} | {sh['weaviate']['p50_ms']} | {sh['weaviate']['p95_ms']} |
+
+## Overall — all scored queries (`n={result['n_queries']}`)
 
 | arm | n | recall@5 | MRR | p50 ms | p95 ms | mean ms |
 |---|---|---|---|---|---|---|
 | mddb | {o['mddb']['n']} | {o['mddb']['recall@5']} | {o['mddb']['mrr']} | {o['mddb']['p50_ms']} | {o['mddb']['p95_ms']} | {o['mddb']['mean_ms']} |
 | weaviate | {o['weaviate']['n']} | {o['weaviate']['recall@5']} | {o['weaviate']['mrr']} | {o['weaviate']['p50_ms']} | {o['weaviate']['p95_ms']} | {o['weaviate']['mean_ms']} |
 
-## Shared corpus only (the apples-to-apples subset, n=50)
+## Overall by language
 
-| arm | recall@5 | MRR | p50 ms | p95 ms |
-|---|---|---|---|---|
-| mddb | {sh['mddb']['recall@5']} | {sh['mddb']['mrr']} | {sh['mddb']['p50_ms']} | {sh['mddb']['p95_ms']} |
-| weaviate | {sh['weaviate']['recall@5']} | {sh['weaviate']['mrr']} | {sh['weaviate']['p50_ms']} | {sh['weaviate']['p95_ms']} |
-
-## By language
-
-| lang | arm | n | recall@5 | p50 ms | p95 ms |
-|---|---|---|---|---|---|
+| lang | arm | n | recall@5 | MRR | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|
 """
     for lang, g in result["by_lang"].items():
         for arm in ("mddb", "weaviate"):
             s = g[arm]
             md += (f"| {lang} | {arm} | {s['n']} | {s['recall@5']} | "
-                   f"{s['p50_ms']} | {s['p95_ms']} |\n")
-    md += """
-## Notes
+                   f"{s['mrr']} | {s['p50_ms']} | {s['p95_ms']} |\n")
 
-- **Coverage asymmetry**: weaviate `SSOTDocument` has no ada-cms-pages
-  equivalent (~2k CMS docs on mddb). The 12 cms-subset queries are scored
-  mddb-only; they quantify the gap Weaviate would need a new collection
-  to close.
-- **Latency caveat**: mddb wall time is dominated by the server-side
-  query embed through the degraded embed-pool (embed-pool-shim →
-  tony-omen ollama; see ops-embed-pool-degraded-to-single-upstre-ba85be).
-  `server_ms_max` per row isolates the pure search share.
-- **Cost**: both arms are self-hosted — marginal $0. mddb embed burns
-  tony-omen GPU time; weaviate MiniLM is CPU on idc02.
-- Known-item proxy: relevant = the single source doc per query; recall@5
-  measures "can the system surface the doc this query was written from".
+    md += """
+## Per-query CMS detail
+
+| id | lang | query | mddb hit@5 (rank) | weaviate-cms hit@5 (rank) |
+|---|---|---|---|---|
 """
-    OUT_MD.parent.mkdir(parents=True, exist_ok=True)
-    OUT_MD.write_text(md)
-    print(f"wrote {OUT_MD}")
+    for r in cms_rows:
+        ms = r["mddb"].get("score") or {}
+        ws = r["weaviate"].get("score") or {}
+        qtxt = r["query"].replace("|", "\\|")[:55]
+        md += (f"| {r['id']} | {r['lang']} | {qtxt} | "
+               f"{ms.get('hit@5','-')} ({ms.get('rank','-')}) | "
+               f"{ws.get('hit@5','-')} ({ws.get('rank','-')}) |\n")
+
+    out_md = Path(args.out_md)
+    out_md.parent.mkdir(parents=True, exist_ok=True)
+    out_md.write_text(md)
+    print(f"wrote {out_md}")
 
     if not args.no_publish:
-        publish(result)
+        publish(result, out_md, out_json)
 
 
-def publish(result):
-    from datetime import datetime
-    now = datetime.now().astimezone()
+def publish(result, out_md, out_json):
+    now = datetime.datetime.now().astimezone()
     ts = now.strftime("%Y%m%d-%H%M%S")
     o = result["overall"]
     sh = result["by_subset"].get("shared") or {
+        "mddb": summarize([], "mddb"), "weaviate": summarize([], "weaviate")}
+    cm = result["by_subset"].get("cms") or {
         "mddb": summarize([], "mddb"), "weaviate": summarize([], "weaviate")}
     payload = {
         "card": result["card"], "n_queries": result["n_queries"],
         "mddb": o["mddb"], "weaviate": o["weaviate"],
         "shared_mddb": sh["mddb"], "shared_weaviate": sh["weaviate"],
+        "cms_mddb": cm["mddb"], "cms_weaviate": cm["weaviate"],
+        "cms_by_lang": result["cms_summary"]["by_lang"],
         "by_lang": result["by_lang"], "ran_at": result["ran_at"],
-        "report": str(OUT_MD), "raw": str(OUT_JSON)}
-    md = f"""# Retrieval bench — mddb vs weaviate ({now:%Y-%m-%d %H:%M})
+        "report": str(out_md), "raw": str(out_json)}
+    md = f"""# Retrieval bench — mddb vs weaviate CMSPage ({now:%Y-%m-%d %H:%M})
 
 kind:benchmark · suite `retrieval-bench` · card
-`retrieval-bench-mddb-semantic-vs-weaviat-896911` · n={result['n_queries']}
-queries (50 shared-corpus + 12 ada-cms-pages, known-item qrels, EN/TH mix).
+`weaviate-cms-pages-bench-arm-mddb-export` · n={result['n_queries']}
+queries (50 shared-corpus + 18 ada-cms-pages*, known-item qrels, EN/TH mix).
 
-## Headline (shared corpus, n=50)
+## CMS subset (n={cm['mddb']['n']})
 
 | arm | recall@5 | MRR | p50 | p95 |
 |---|---|---|---|---|
-| mddb :11027 vector-search ×7 collections | {sh['mddb']['recall@5']} | {sh['mddb']['mrr']} | {sh['mddb']['p50_ms']}ms | {sh['mddb']['p95_ms']}ms |
-| weaviate :8084 hybrid α=0.5 SSOTDocument | {sh['weaviate']['recall@5']} | {sh['weaviate']['mrr']} | {sh['weaviate']['p50_ms']}ms | {sh['weaviate']['p95_ms']}ms |
+| mddb-cms :11027 ×4 CMS collections | {cm['mddb']['recall@5']} | {cm['mddb']['mrr']} | {cm['mddb']['p50_ms']}ms | {cm['mddb']['p95_ms']}ms |
+| weaviate-cms :8084 hybrid alpha=0.5 CMSPage | {cm['weaviate']['recall@5']} | {cm['weaviate']['mrr']} | {cm['weaviate']['p50_ms']}ms | {cm['weaviate']['p95_ms']}ms |
 
-All-queries (incl. 12 cms-only, mddb-scored): mddb recall@5
-{o['mddb']['recall@5']} p50 {o['mddb']['p50_ms']}ms — weaviate N/A on cms
-(no collection; coverage gap).
-
-By lang: """ + "; ".join(
-        f"{lang} mddb r@5={g['mddb']['recall@5']}/wv={g['weaviate']['recall@5']}"
-        for lang, g in result["by_lang"].items()) + f"""
-
-Full report: `{OUT_MD}` · raw: `{OUT_JSON}` · fixture:
+Full report: `{out_md}` · raw: `{out_json}` · fixture:
 `fixtures/bench-retrieval-mddb-weaviate.json` · runner:
 `scripts/bench-retrieval-mddb-weaviate.py`.
 
@@ -446,17 +589,17 @@ Full report: `{OUT_MD}` · raw: `{OUT_JSON}` · fixture:
 {json.dumps(payload, indent=2, ensure_ascii=False)}
 ```
 """
-    key = f"bench/retrieval-mddb-vs-weaviate-{ts}"
+    key = f"bench/retrieval-cms-pages-{ts}"
     post(f"{MDDB_OPS}/v1/add", {
         "collection": "ada-ha-scenario-reports", "key": key, "lang": "en",
         "contentMd": md,
         "meta": {"kind": ["benchmark"], "suite": ["retrieval-bench"],
-                 "engine": ["mddb-vs-weaviate"],
+                 "engine": ["mddb-vs-weaviate-cms"],
                  "card": [result["card"]],
-                 "score": [f"{sh['mddb']['recall@5']:.4f}"],
-                 "champ_score": [f"{sh['weaviate']['recall@5']:.4f}"],
-                 "p50_ms": [str(sh["mddb"]["p50_ms"])],
-                 "p95_ms": [str(sh["mddb"]["p95_ms"])],
+                 "score": [f"{(cm['mddb']['recall@5'] or 0):.4f}"],
+                 "champ_score": [f"{(cm['weaviate']['recall@5'] or 0):.4f}"],
+                 "p50_ms": [str(cm["mddb"]["p50_ms"])],
+                 "p95_ms": [str(cm["mddb"]["p95_ms"])],
                  "ts": [now.isoformat(timespec="seconds")]}})
     print(f"[publish] {key} -> {MDDB_OPS}/v1/add")
 
