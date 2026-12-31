@@ -1,6 +1,6 @@
 id: bench-quadlets-must-stop-after-eval
 title: Bench-class quadlets hoard swap — declare-inactive or auto-stop after eval
-column: backlog
+column: doing
 updated: 2026-12-31 21:56
 brief: Post-eval TEI bench units (tei-embed-bge-m3, tei-rerank-bge, tei-rerank-gte) sat idle with zero connections
   and hoarded ~21G swap on tony-omen, filling swap 100% and driving netdata alert storms (OPS-3369).
@@ -159,11 +159,14 @@ comms:
 - at: 2026-12-31 21:56
   from: tony
   text: retry requested
+- at: 2026-12-31 21:56
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
   task_class: report_triage
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1798728980
   executor: opencode
   agent_profile: ops-bounded-report
@@ -209,12 +212,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 in-task-bench-quadlets-must-stop-after-eval-1798722151.service: Failed with result ''exit-code''.
     | devin-task-bench-quadlets-must-stop-after-eval-1798722151.service: Consumed 20.662s CPU time over 26.808s
     wall clock time, 657.7M memory peak.'
+  runner: tony-omen
 claim:
-  since: 2026-12-31 20:02
+  since: 2026-12-31 21:56
 auto_done_when:
 - options analysis recorded for bench-quadlet swap hoarding
 - recommendation among declare-inactive / auto-stop hook / MemoryMax drop-ins
