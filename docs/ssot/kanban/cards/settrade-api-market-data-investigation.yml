@@ -1,7 +1,7 @@
 id: settrade-api-market-data-investigation
 title: Settrade API investigation — odd-lot + intraday market data access
 column: backlog
-updated: 2026-12-31 11:17
+updated: 2026-12-31 13:29
 tags:
 - trading
 - set
@@ -633,15 +633,19 @@ comms:
 - at: 2026-12-31 11:17
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 1.10 > 0.75)'
+- at: 2026-12-31 13:29
+  from: devin
+  text: 'routing edited: lane cleared, executor=devin, task_class cleared, model cleared by devin: PR #580 stranded-lane
+    repair: executor=opencode was pinned without lane_envelope; opencode staged lane admits only read_only/report.
+    Clearing the stale claude/opencode routing artifacts (model/task_class) and re-pinning to the executable executor
+    contract.'
 spec_verified: '2026-12-29'
 ansible: 'na: investigation/research card'
 action:
   type: dispatch
   status: queued
   queued_at: 1798678311
-  task_class: verify_only
-  executor: opencode
-  executor_source: queue
+  executor: devin
   repo: chaba
   attempts: 0
   last_failure: 'exit=1  devin-task-20261230-182031-from-report-win-manipulation-s.service: Failed with result ''exit-code''.
@@ -651,7 +655,6 @@ action:
     stale_running: 2026-12-29 18:53
     zero_commit: 2026-12-29 18:54
     zero_commit_streak: 1
-  model: litellm/or-free-nemotron-ultra
   llm_key_alias: chaba
 claim:
   since: 2026-12-30 18:19
