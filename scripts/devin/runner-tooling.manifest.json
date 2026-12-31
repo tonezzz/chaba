@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). catalog_only = ansible-rendered/content:-inline/host-local installs with no single byte source to hash (OPS-3186) \u2014 presence cataloged per declared hosts, bytes intentionally unchecked, never a deploy target. class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
       "source": "scripts/board/runner-agent.py",
       "dest": "runner-agent",
-      "sha256": "6ff6574bfb7c543b8ba6779fe08d9deb8c35c8f8155ea53da0b09cf78a36b262",
+      "sha256": "5c4ca8e761ed16c8c63d73759048039eadbc9b5fac82fef9189c33b88ea02a26",
       "class": "required",
       "delivery": [
         "repo-sync",
@@ -35,7 +35,7 @@
     "claude_dispatch": {
       "source": "scripts/devin/claude-dispatch.sh",
       "dest": "claude-dispatch",
-      "sha256": "c77b463bf2db37562fa7399905ec0dadd99c36e2d45373dc7c057210900a3fa5",
+      "sha256": "5b7c728ca21724ce5e5543179d069a71d35a7376d93fd590271ef32088b53805",
       "class": "leaf",
       "delivery": [
         "repo-sync",
