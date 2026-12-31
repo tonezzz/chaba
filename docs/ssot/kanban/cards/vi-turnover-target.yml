@@ -1,7 +1,7 @@
 id: vi-turnover-target
 title: 'VI turnover: add >=2-quarter min-hold shadow variant (live rebalance turns ~14%/qtr, bleeds on spreads)'
-column: backlog
-updated: 2026-12-31 21:22
+column: done
+updated: 2026-12-31 21:27
 priority: high
 tags:
 - vi
@@ -24,12 +24,6 @@ spec: 'Problem: the live vi-paper quarterly rebalance turns over ~14%/qtr of the
   vi-cost-model-realistic, vi-paper-rank-shadow-variant.'
 ref: OPS-3298
 comms:
-- at: 2026-12-29 17:26
-  from: con01
-  text: claimed
-- at: 2026-12-29 17:26
-  from: chaba
-  text: claude auto-route not servable on this host — falling back to devin
 - at: 2026-12-29 17:28
   from: chaba
   text: started devin-task-20261229-172756-problem-the-live-vi-paper-quar on con01 (dispatch executor=claude)
@@ -753,6 +747,15 @@ comms:
 - at: 2026-12-31 21:22
   from: chaba
   text: 'idc03 defers: fleet devin daily completed cap reached (~157m until ICT reset)'
+- at: 2026-12-31 21:27
+  from: tony
+  text: '[antigravity] Verified landed and seeded (commit ab14943134a). Added shadow-only min_hold_q incumbent-retention
+    support and registered v1-minhold2q (scorer=v1, min_hold_q=2, live selector untouched) in scripts/vi-paper.py;
+    tests/test_vi_paper_minhold.py passing; already seeded in docs/reports/vi-paper-ledger.json (2026-12-29, 5 names,
+    held_quarters=1). Closing to done.'
+- at: 2026-12-31 21:27
+  from: tony
+  text: moved backlog -> done
 action:
   sweep:
     stalled_claim: 2026-12-26 09:51
@@ -761,7 +764,7 @@ action:
     spec_cov_carded: vi-turnover-target-spec-gap
     verify_hold: 2026-12-31 00:17
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798692367
   executor: devin
   repo: chaba
@@ -795,4 +798,3 @@ requests:
   answer: 'Loosen retention: keep <2q incumbent while still scored+tradable (bars+score present), drop only when
     it leaves the investable universe — measures the real turnover-vs-alpha tradeoff'
 review_kind: verify
-awaiting_action: true
